@@ -56,6 +56,10 @@ async function runChecks(window) {
     await sleep(90);
   };
   const open = async (/** @type {string} */ query) => {
+    // A window macOS counts as covered is throttled: its timers slow down and it stops painting, so saves and captures lag. Raise it
+    // (without taking focus) before every page the check opens.
+    window.showInactive();
+    window.moveTop();
     const ready = new Promise((resolve) => {
       const listener = (/** @type {any} */ event) => { if (String(event?.message).startsWith("SYLF_FOUNDATION ")) { contents.off("console-message", listener); resolve(true); } };
       contents.on("console-message", listener);
@@ -157,6 +161,7 @@ async function runChecks(window) {
   if (runs("gallery")) await galleryGroup(env);
   // Last: it leaves a Sylvie conversation in the fixture, which earlier groups expect to be empty.
   if (runs("sylvie-blocks")) await sylvieBlocksGroup(env);
+  if (runs("sylvie-canvas")) await sylvieCanvasGroup(env);
   if (GROUPS.includes("visual")) await visualGroup(env);
   else if (GROUPS.includes("visual-scroll")) await visualGroup(env, true);
 
@@ -293,6 +298,172 @@ async function sylvieBlocksGroup(t) {
   for (const card of ["diagram", "practice", "quiz"]) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-compact-light-${card}`); }
   checks.sylvieBlocksCompactNoOverflow = !(await t.overflow());
   await t.resize(1280, 820);
+}
+
+/**
+ * Sylvie on the grid (Stage 2): a Sylvie window opens as a window, goes onto the canvas, answers there as cards placed clear of each
+ * other and of windows, joined by dotted lines, with the camera following; a card drags and stays; a pan stops Follow; places survive a
+ * restart; another layout shows her window again; the overview shows titles only; forty cards keep panning smooth; and she goes back
+ * to a window. Captures in dark, light and a custom accent. The fixture's reply is text, not a model.
+ * @param {any} t
+ */
+async function sylvieCanvasGroup(t) {
+  const { checks, results, js } = t;
+  const id = (/** @type {string} */ name) => `[data-testid=${JSON.stringify(name)}]`;
+  const until = async (/** @type {() => Promise<boolean>} */ test, tries = 100) => { for (let attempt = 0; attempt < tries; attempt++) { if (await test()) return true; await t.sleep(100); } return false; };
+  const wake = async () => {
+    const owner = BrowserWindow.fromWebContents(t.contents);
+    owner?.showInactive();
+    owner?.moveTop();
+    t.contents.sendInputEvent({ type: "mouseMove", x: 4, y: 300 });
+    t.contents.invalidate();
+    await t.sleep(150);
+  };
+  const CARD = '[data-testid^="sylvie-canvas-card-"]';
+  const cards = () => js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].map((e) => { const r = e.getBoundingClientRect(); return { key: e.dataset.testid.slice(19), x: r.x, y: r.y, width: r.width, height: r.height }; })`);
+  const canvasRecord = async () => (await t.stored())?.snapshots?.sylvieCanvas ?? null;
+  const threadCards = async () => { const record = await canvasRecord(); const threads = Object.values(record?.threads ?? {}); return /** @type {any} */ (threads.sort((/** @type {any} */ a, /** @type {any} */ b) => b.used - a.used)[0])?.cards ?? {}; };
+  const sylvieWindow = async () => (await t.workspace())?.windows?.find((/** @type {any} */ w) => w.tool === "sylvie") ?? null;
+  const frames = (/** @type {number} */ n) => `window.__frames = new Promise((resolve) => { const stamps = []; let last = performance.now(); const tick = (now) => { stamps.push(now - last); last = now; if (stamps.length < ${n}) requestAnimationFrame(tick); else { const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }); true`;
+  const panFrames = async () => { await wake(); await js(frames(150)); const mid = { x: 640, y: 120 }; for (let i = 0; i < 60; i++) await t.wheel(mid, i % 20 < 10 ? 30 : -30, i % 14 < 7 ? 14 : -14); return js("window.__frames"); };
+  const ask = async (/** @type {string} */ words) => {
+    await t.clickOn(id("sylvie-ask"));
+    t.contents.insertText(words);
+    await t.sleep(150);
+    await t.clickOn(id("sylvie-ask-send"));
+  };
+  const answered = async (/** @type {number} */ count) => until(async () => (await t.count(CARD)) >= count && !(await t.has(id("sylvie-canvas-marker"))) && !(await t.has(id("sylvie-pill-stop"))), 250);
+  const dark = "theme=signature&mode=dark";
+
+  await t.resize(1280, 820);
+  await t.fresh(`wsOpen=sylvie&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-to-canvas")));
+  const before = await sylvieWindow();
+  checks.sylvieCanvasOpensAsAWindow = !!before && (await t.has(id(`workspace-window-${before.id}`))) && !(await t.has(id("sylvie-pill")));
+  results.sylvieCanvasBaselinePan = await panFrames();
+  await t.clickOn(id("sylvie-to-canvas"));
+  // The record is saved a moment after a change, so the check waits for it.
+  checks.sylvieCanvasToggleShowsPillAndAskBar = (await until(() => t.has(id("sylvie-pill")))) && (await t.has(id("sylvie-ask"))) && !(await t.has(id(`workspace-window-${before.id}`))) && (await until(async () => (await sylvieWindow())?.state?.presence === "canvas", 30));
+  await t.shot("sylvie-canvas-dark-empty");
+
+  // One question: cards appear as she writes, with her marker, and the camera follows.
+  await ask("Help me with forces on a slope");
+  let sawMarker = false;
+  let slid = false;
+  for (let attempt = 0; attempt < 200 && !(await t.has(id("sylvie-pill-stop"))); attempt++) await t.sleep(30);
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (!sawMarker && await t.has(id("sylvie-canvas-marker"))) {
+      sawMarker = true;
+      await t.sleep(400);
+      await wake();
+      await t.shot("sylvie-canvas-dark-writing");
+      // While she writes, the dots on the branches into her row slide along them.
+      const offset = () => js(`(() => { const strip = document.querySelector('[data-testid=sylvie-branch-active] > div'); return strip ? getComputedStyle(strip).transform : null; })()`);
+      const a = await offset();
+      await t.sleep(170);
+      await wake();
+      const b = await offset();
+      slid = a !== null && b !== null && a !== b;
+    }
+    if (!(await t.has(id("sylvie-pill-stop")))) break;
+    await t.sleep(60);
+  }
+  checks.sylvieCanvasMarkerWhileWriting = sawMarker;
+  results.sylvieCanvasBranchesSlid = slid;
+  checks.sylvieCanvasAnswersAsCards = await answered(7);
+  await t.sleep(800);
+  await wake();
+  const first = await cards();
+  results.sylvieCanvasFirstCards = first;
+  const stored = await threadCards();
+  results.sylvieCanvasStoredKeys = Object.keys(stored);
+  checks.sylvieCanvasPlacesKeptUnderSavedKeys = Object.keys(stored).length >= 7 && Object.keys(stored).every((key) => /^\d+:/.test(key));
+  checks.sylvieCanvasCardsDoNotOverlap = !first.some((/** @type {any} */ a, /** @type {number} */ i) => first.some((/** @type {any} */ b, /** @type {number} */ j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1));
+  checks.sylvieCanvasConnectors = (await t.count(`${id("sylvie-canvas")} svg line`)) >= first.length - 1;
+  checks.sylvieCanvasBranchesSlideWhileWriting = slid;
+  checks.sylvieCanvasBranchesStillWhenDone = !(await t.has(id("sylvie-branch-active")));
+  const newest = [...first].sort((/** @type {any} */ a, /** @type {any} */ b) => b.x - a.x)[0];
+  checks.sylvieCanvasFollowShowsNewestCard = !!newest && newest.x >= 0 && newest.x + Math.min(newest.width, 200) <= 1280 && newest.y >= 0 && newest.y < 820;
+  checks.sylvieCanvasBlocksDrawOnCards = (await t.has(`${CARD} [data-testid=sylvie-drawing]`)) && (await t.has(`${CARD} [data-testid=sylvie-quiz]`));
+  await t.shot("sylvie-canvas-dark-answered");
+
+  // A card dragged by its title bar stays where it was put, snapped to the grid. Follow may have moved the view, so it is one in view.
+  const answer = first.find((/** @type {any} */ card) => !card.key.endsWith(":q") && card.x > 140 && card.x + 200 < 1180 && card.y > 80 && card.y + 40 < 640);
+  if (answer) {
+    const bar = await t.center(`[data-testid="sylvie-canvas-bar-${answer.key}"]`);
+    await t.drag({ x: bar.x - 60, y: bar.y }, { x: bar.x - 60 - 140, y: bar.y + 120 }, 24, 16);
+    await t.sleep(500);
+    const place = (await threadCards())[answer.key];
+    results.sylvieCanvasDragged = place;
+    checks.sylvieCanvasDragMovesAndKeepsACard = !!place && place.moved === true && place.x % 28 === 0 && place.y % 28 === 0;
+  } else checks.sylvieCanvasDragMovesAndKeepsACard = false;
+
+  // Moving the view yourself stops Follow; the eye button turns it back on.
+  await t.wheel({ x: 640, y: 120 }, 0, 120);
+  await t.sleep(400);
+  checks.sylvieCanvasPanStopsFollow = (await canvasRecord())?.follow === false;
+  await t.clickOn(id("sylvie-follow"));
+  await t.sleep(200);
+  checks.sylvieCanvasFollowTurnsBackOn = (await canvasRecord())?.follow === true;
+
+  // A restart: places, presence and the conversation all come back.
+  const kept = await threadCards();
+  await t.open(`space=workspace&${dark}`);
+  await wake();
+  checks.sylvieCanvasRestartRestores = (await until(async () => (await t.count(CARD)) >= 7, 150)) && JSON.stringify(await threadCards()) === JSON.stringify(kept) && (await t.has(id("sylvie-pill")));
+
+  // Another layout shows her window; the Canvas layout puts her back with her cards where they were.
+  await t.open(`space=workspace&wsLayout=split&${dark}`);
+  await wake();
+  checks.sylvieCanvasOtherLayoutsShowTheWindow = (await until(() => t.has(id(`workspace-window-${before.id}`)))) && !(await t.has(id("sylvie-pill"))) && (await t.has(id("sylvie-canvas-later")));
+  await t.shot("sylvie-canvas-split-fallback");
+  await t.open(`space=workspace&wsLayout=free&${dark}`);
+  await wake();
+  checks.sylvieCanvasCanvasLayoutPutsHerBack = (await until(async () => (await t.count(CARD)) >= 7, 150)) && JSON.stringify(await threadCards()) === JSON.stringify(kept);
+
+  // Far out, cards show their titles only.
+  await t.open(`space=workspace&wsZoom=0.3&${dark}`);
+  await wake();
+  await until(async () => (await t.count(CARD)) >= 7, 150);
+  checks.sylvieCanvasOverviewShowsTitlesOnly = (await t.count(CARD)) >= 7 && !(await t.has(`${CARD} [data-testid=sylvie-drawing]`));
+  await t.shot("sylvie-canvas-dark-overview");
+
+  // Forty cards and more: the canvas still pans at full speed.
+  await t.open(`space=workspace&wsZoom=0.6&${dark}`);
+  await wake();
+  for (let round = 2; round <= 6; round++) { await ask(`Round ${round}: more on slopes`); await answered(round * 7); }
+  await t.sleep(600);
+  results.sylvieCanvasCardCount = await t.count(CARD);
+  results.sylvieCanvasFullPan = await panFrames();
+  checks.sylvieCanvasFortyCards = results.sylvieCanvasCardCount >= 40;
+  const all = await cards();
+  results.sylvieCanvasOverlaps = all.flatMap((/** @type {any} */ a, /** @type {number} */ i) => all.filter((/** @type {any} */ b, /** @type {number} */ j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1).map((/** @type {any} */ b) => [a, b]));
+  results.sylvieCanvasPlacesAtForty = await threadCards();
+  checks.sylvieCanvasFortyCardsDoNotOverlap = !all.some((/** @type {any} */ a, /** @type {number} */ i) => all.some((/** @type {any} */ b, /** @type {number} */ j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1));
+  // Branches run only across and down: every line is level or upright.
+  checks.sylvieCanvasBranchesAreStraight = await js(`[...document.querySelectorAll('[data-testid^=sylvie-branch] svg line')].every((line) => line.getAttribute('x1') === line.getAttribute('x2') || line.getAttribute('y1') === line.getAttribute('y2'))`);
+  checks.sylvieCanvasFortyCardsPanHolds60 = results.sylvieCanvasFullPan.p95 < 25 && results.sylvieCanvasFullPan.p95 <= results.sylvieCanvasBaselinePan.p95 + 8;
+  await t.open(`space=workspace&wsZoom=0.45&${dark}`);
+  await wake();
+  await t.shot("sylvie-canvas-dark-forty");
+
+  // The same canvas in light and in a custom accent.
+  for (const [name, query] of [["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]) {
+    await t.open(`space=workspace&wsZoom=0.8&${query}`);
+    await wake();
+    await until(async () => (await t.count(CARD)) >= 7, 150);
+    await t.sleep(400);
+    await wake();
+    await t.shot(`sylvie-canvas-${name}`);
+  }
+
+  // Back to a window: the window returns, the pill and ask bar go.
+  await t.open(`space=workspace&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-to-window")));
+  await t.clickOn(id("sylvie-to-window"));
+  checks.sylvieCanvasBackToAWindow = (await until(() => t.has(id(`workspace-window-${before.id}`)))) && !(await t.has(id("sylvie-pill"))) && !(await t.has(id("sylvie-ask"))) && (await until(async () => (await sylvieWindow())?.state?.presence === "window", 30));
 }
 
 /** @param {any} t */

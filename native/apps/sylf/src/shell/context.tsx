@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useControlHeight, useTheme } from "@sylf/design-system";
-import { placeDock, type HomeNavigation, type SessionReadout, type SpacesSnapshot, type SpacesStore, type StudySessionModel, type StudySessionState, type WorkspaceModel, type WorkspaceState, type WorldController, type WorldRuntime } from "@sylf/spaces";
+import { placeDock, type HomeNavigation, type SessionReadout, type SpacesSnapshot, type SpacesStore, type StudySessionModel, type StudySessionState, type SylvieCanvasModel, type SylvieCanvasState, type WorkspaceModel, type WorkspaceState, type WorldController, type WorldRuntime } from "@sylf/spaces";
 import { DEV_TOOLS } from "./dev-surface";
 
 const StoreContext = createContext<SpacesStore | null>(null);
@@ -12,6 +12,9 @@ const HomeContext = createContext<HomeNavigation | null>(null);
 export const HomeNavigationProvider = HomeContext.Provider;
 const WorkspaceContext = createContext<WorkspaceModel | null>(null);
 export const WorkspaceModelProvider = WorkspaceContext.Provider;
+/** Where Sylvie's cards sit on the Workspace canvas (sylvie-canvas.ts). */
+const SylvieCanvasContext = createContext<SylvieCanvasModel | null>(null);
+export const SylvieCanvasModelProvider = SylvieCanvasContext.Provider;
 const WorldContext = createContext<WorldController | null>(null);
 export const WorldControllerProvider = WorldContext.Provider;
 const SessionContext = createContext<StudySessionModel | null>(null);
@@ -42,6 +45,17 @@ export function useWorkspaceModel() {
 
 export function useWorkspaceState(): WorkspaceState {
   const model = useWorkspaceModel();
+  return useSyncExternalStore(model.subscribe, model.state, model.state);
+}
+
+export function useSylvieCanvasModel() {
+  const model = useContext(SylvieCanvasContext);
+  if (!model) throw new Error("useSylvieCanvasModel needs a <SylvieCanvasModelProvider>.");
+  return model;
+}
+
+export function useSylvieCanvasState(): SylvieCanvasState {
+  const model = useSylvieCanvasModel();
   return useSyncExternalStore(model.subscribe, model.state, model.state);
 }
 

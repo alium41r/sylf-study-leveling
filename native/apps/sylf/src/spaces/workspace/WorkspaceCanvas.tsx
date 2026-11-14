@@ -43,7 +43,9 @@ function WorldEdge() {
   );
 }
 
-export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, commit, stop, onViewport, children, overlay }: {
+const nothing = () => {};
+
+export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, commit, stop, onViewport, onUserMove = nothing, children, overlay }: {
   camera: CameraValues;
   viewport: Size | null;
   regions: PinchRegion[];
@@ -54,6 +56,8 @@ export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, comm
   commit: (camera: Camera) => void;
   stop: () => void;
   onViewport: (size: Size) => void;
+  /** The person moved the view themselves (a drag, a pinch, the wheel). Sylvie's Follow stops then. */
+  onUserMove?: () => void;
   children: ReactNode;
   overlay?: ReactNode;
 }) {
@@ -97,6 +101,7 @@ export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, comm
       startY.value = y.value;
       held.value = false;
     },
+    onActivate: () => { "worklet"; scheduleOnRN(onUserMove); },
     onUpdate: (event) => {
       "worklet";
       // A finger left down after a pinch carries on from where the pinch put the camera.
@@ -151,6 +156,7 @@ export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, comm
     onActivate: (event) => {
       "worklet";
       if (ceded.value) return;
+      scheduleOnRN(onUserMove);
       cancelAnimation(x);
       cancelAnimation(y);
       cancelAnimation(zoom);
@@ -180,10 +186,11 @@ export function WorkspaceCanvas({ camera, viewport, regions, stacked, hand, comm
   });
 
   useCanvasWheel(stage, {
-    pan(dx, dy) { if (stacked) return; stop(); place({ x: x.value + dx / zoom.value, y: y.value + dy / zoom.value, zoom: zoom.value }); },
+    pan(dx, dy) { if (stacked) return; stop(); onUserMove(); place({ x: x.value + dx / zoom.value, y: y.value + dy / zoom.value, zoom: zoom.value }); },
     zoom(factor, focusX, focusY) {
       if (stacked) return;
       stop();
+      onUserMove();
       const viewportNow = { width: width.value, height: height.value };
       place(zoomAt({ x: x.value, y: y.value, zoom: zoom.value }, zoom.value * factor, { x: focusX, y: focusY }, viewportNow));
     },

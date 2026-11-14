@@ -1,0 +1,46 @@
+// A dotted branch from one card to the next: only across and down (`routeConnector`). Each straight run is a thin strip of its own,
+// never one SVG across the world (a full-window SVG rasterizes to about 50 MB on Android: DotGrid, Phase 5). While Sylvie is working on
+// a row, its dots slide along the branch towards the card she is writing, moved by a transform on the UI thread; with reduced motion
+// they stand still.
+import { memo, useEffect } from "react";
+import { View } from "react-native";
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
+import Svg, { Line } from "react-native-svg";
+import { useTheme } from "@sylf/design-system";
+import type { Rect } from "@sylf/spaces";
+import { routeConnector, type Run } from "./connectors";
+
+/** One dot and the gap after it. The strip slides by exactly this much, so the loop is seamless. */
+const PERIOD = 9;
+const THICK = 4;
+const SLIDE_MS = 560;
+
+const RunStrip = memo(function RunStrip({ run, active }: { run: Run; active: boolean }) {
+  const { color, motion } = useTheme();
+  const moving = active && !motion.reduced && motion.amount > 0;
+  const shift = useSharedValue(0);
+  useEffect(() => {
+    if (moving) { shift.value = 0; shift.value = withRepeat(withTiming(1, { duration: SLIDE_MS, easing: Easing.linear }), -1, false); }
+    else { cancelAnimation(shift); shift.value = 0; }
+    return () => cancelAnimation(shift);
+  }, [moving, shift]);
+  const direction = run.backwards ? -1 : 1;
+  const vertical = run.vertical;
+  const slide = useAnimatedStyle(() => (vertical ? { transform: [{ translateY: shift.value * PERIOD * direction }] } : { transform: [{ translateX: shift.value * PERIOD * direction }] }));
+  const length = run.length + PERIOD * 2;
+  const stroke = active ? color.accent.mote : color.lineStrong;
+  return (
+    <View pointerEvents="none" testID={active ? "sylvie-branch-active" : "sylvie-branch"} style={{ position: "absolute", left: vertical ? run.x - THICK / 2 : run.x, top: vertical ? run.y : run.y - THICK / 2, width: vertical ? THICK : run.length, height: vertical ? run.length : THICK, overflow: "hidden" }}>
+      <Animated.View style={[{ position: "absolute", left: vertical ? 0 : -PERIOD, top: vertical ? -PERIOD : 0, width: vertical ? THICK : length, height: vertical ? length : THICK }, slide]}>
+        <Svg width={vertical ? THICK : length} height={vertical ? length : THICK}>
+          <Line x1={vertical ? THICK / 2 : 0} y1={vertical ? 0 : THICK / 2} x2={vertical ? THICK / 2 : length} y2={vertical ? length : THICK / 2} stroke={stroke} strokeWidth={2.2} strokeDasharray={`0.5 ${PERIOD - 0.5}`} strokeLinecap="round" />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+});
+
+export const Connector = memo(function Connector({ from, to, active }: { from: Rect; to: Rect; active: boolean }) {
+  const route = routeConnector(from, to);
+  return <>{route.map((run, index) => <RunStrip key={index} run={run} active={active} />)}</>;
+});

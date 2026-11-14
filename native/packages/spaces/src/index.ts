@@ -11,5 +11,6 @@ export * from "./world/lobby";
 export * from "./workspace/canvas";
 export * from "./workspace/lifecycle";
 export * from "./workspace/model";
+export * from "./workspace/sylvie-canvas";
 export * from "./workspace/tools";
 export * from "./workspace/windows";

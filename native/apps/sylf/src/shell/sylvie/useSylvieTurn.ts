@@ -78,10 +78,18 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     setProposal(null); setDismissed(offered.token); setWorking(false); setConfirming(false);
   }, [backend, offered, working]);
 
+  /** Stops a turn in flight and keeps what she had written so far on screen. The server may still finish and save the reply. */
+  const stop = useCallback(() => {
+    const controller = flight.current;
+    if (!controller) return;
+    flight.current = null;
+    controller.abort();
+    setWorking(false); setStatus(null);
+  }, []);
   /** Stops a turn in flight and forgets its words. */
   const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setWorking(false); }, []);
   /** Continue an earlier conversation (or start a fresh one with null). The words of the last turn are cleared, and the thread's own history is read by the caller. */
   const adopt = useCallback((id: number | null) => { reset(); if (!owned) setOwnChatId(id); }, [owned, reset]);
   const dismiss = useCallback(() => { if (offered) setDismissed(offered.token); setProposal(null); }, [offered]);
-  return { asked, text: working ? reply : answer ?? reply, status, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset };
+  return { asked, text: working ? reply : answer ?? reply, status, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset, stop };
 }

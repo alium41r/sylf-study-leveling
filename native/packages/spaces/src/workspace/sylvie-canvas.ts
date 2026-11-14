@@ -1,0 +1,382 @@
+// Sylvie on the Workspace canvas: where her cards sit, and nothing else. What the cards say is the conversation's (it reloads from
+// the server), and which window she belongs to is the Workspace's (`presence` in the Sylvie window's tool state). This is the third
+// piece: a small record of card positions per conversation, kept on this device under its own Spaces snapshot key, with its own
+// parser and caps, so it never grows the Workspace record or a window's 2 KB of tool state.
+//
+// Placement is pure and testable. Cards flow to the right in rows, one row per question and answer, the next row below the last;
+// every new card is snapped to the grid, kept in the world, and moved clear of windows and other cards. A card the student moved
+// keeps its place, and a card already placed is never recomputed, so cards never jump as other cards grow.
+import { GRID, WORLD, clamp, intersects, snapToGrid, type Point, type Rect, type Size } from "./canvas";
+import type { SpacesStore } from "../store";
+import type { WorkspaceState, WorkspaceWindow } from "./windows";
+
+export const SYLVIE_CANVAS_LIMITS = { threads: 3, cards: 120, key: 120 } as const;
+/** Space between cards, and between a card and anything else on the canvas. */
+export const CARD_GAP = GRID * 2;
+export const CARD_SIZE = {
+  question: { width: GRID * 11, height: GRID * 4 },
+  card: { width: GRID * 15, height: GRID * 6 },
+  answer: { width: GRID * 15, height: GRID * 6 },
+  min: GRID * 8,
+  max: GRID * 24,
+} as const;
+
+export interface CardPlace extends Point {
+  width: number;
+  /** The student put it there: it is never placed again. */
+  moved: boolean;
+  /** The student removed it from the canvas. The conversation still has it. */
+  hidden: boolean;
+}
+export interface CanvasThread {
+  /** Where the conversation's first row starts. */
+  anchor: Point;
+  /** By card key (`<messageId>:<cardId>`, or `live:<cardId>` while a reply is arriving), in the order they were placed. */
+  cards: Record<string, CardPlace>;
+  /** When it was last used, for keeping only the most recent conversations. */
+  used: number;
+}
+export interface SylvieCanvasState {
+  version: 1;
+  threads: Record<string, CanvasThread>;
+  /** The camera follows the card Sylvie is writing. A pan turns it off; the Follow button turns it back on. */
+  follow: boolean;
+  sequence: number;
+}
+
+export const INITIAL_SYLVIE_CANVAS: SylvieCanvasState = { version: 1, threads: {}, follow: true, sequence: 0 };
+/** A conversation that has not been given an id by the server yet. */
+export const NEW_THREAD = "new";
+export const threadKey = (id: number | null) => (id === null ? NEW_THREAD : String(id));
+
+const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const KEY = /^[\w:-]{1,120}$/;
+const cardWidth = (width: number) => clamp(snapToGrid(width), CARD_SIZE.min, CARD_SIZE.max);
+const inWorld = (point: Point, width = CARD_SIZE.min): Point => ({ x: clamp(point.x, 0, WORLD.width - width), y: clamp(point.y, 0, WORLD.height - GRID * 2) });
+
+function parsePlace(raw: unknown): CardPlace | null {
+  if (!isRecord(raw) || !finite(raw.x) || !finite(raw.y) || !finite(raw.width)) return null;
+  const width = cardWidth(raw.width);
+  return { ...inWorld({ x: raw.x, y: raw.y }, width), width, moved: raw.moved === true, hidden: raw.hidden === true };
+}
+
+function capCards(cards: Record<string, CardPlace>): Record<string, CardPlace> {
+  const keys = Object.keys(cards);
+  if (keys.length <= SYLVIE_CANVAS_LIMITS.cards) return cards;
+  // The oldest go first: they belong to the earliest replies, which the canvas no longer shows.
+  return Object.fromEntries(keys.slice(keys.length - SYLVIE_CANVAS_LIMITS.cards).map((key) => [key, cards[key]!]));
+}
+
+function capThreads(threads: Record<string, CanvasThread>): Record<string, CanvasThread> {
+  const entries = Object.entries(threads);
+  if (entries.length <= SYLVIE_CANVAS_LIMITS.threads) return threads;
+  return Object.fromEntries(entries.sort((a, b) => b[1].used - a[1].used).slice(0, SYLVIE_CANVAS_LIMITS.threads));
+}
+
+/** Reads a stored record. Anything malformed is dropped, never trusted: a bad record must not stop Workspace from opening. */
+export function parseSylvieCanvas(raw: unknown): SylvieCanvasState {
+  if (!isRecord(raw) || raw.version !== 1) return INITIAL_SYLVIE_CANVAS;
+  const threads: Record<string, CanvasThread> = {};
+  if (isRecord(raw.threads)) {
+    for (const [key, value] of Object.entries(raw.threads)) {
+      if (!KEY.test(key) || !isRecord(value) || !isRecord(value.anchor) || !finite(value.anchor.x) || !finite(value.anchor.y)) continue;
+      const cards: Record<string, CardPlace> = {};
+      if (isRecord(value.cards)) for (const [cardKey, place] of Object.entries(value.cards)) { const parsed = KEY.test(cardKey) ? parsePlace(place) : null; if (parsed) cards[cardKey] = parsed; }
+      threads[key] = { anchor: inWorld({ x: value.anchor.x, y: value.anchor.y }), cards: capCards(cards), used: finite(value.used) ? value.used : 0 };
+    }
+  }
+  return { version: 1, threads: capThreads(threads), follow: raw.follow !== false, sequence: finite(raw.sequence) ? raw.sequence : 0 };
+}
+
+/** The conversation's record, made with its anchor if it has none, and marked as just used. */
+export function ensureThread(state: SylvieCanvasState, key: string, anchor: Point): SylvieCanvasState {
+  const sequence = state.sequence + 1;
+  const existing = state.threads[key];
+  const thread: CanvasThread = existing ? { ...existing, used: sequence } : { anchor: inWorld({ x: snapToGrid(anchor.x), y: snapToGrid(anchor.y) }), cards: {}, used: sequence };
+  return { ...state, sequence, threads: capThreads({ ...state.threads, [key]: thread }) };
+}
+
+/** Keeps places for cards that have none. A card already placed keeps its place. */
+export function placeCards(state: SylvieCanvasState, key: string, places: Record<string, Rect>): SylvieCanvasState {
+  const thread = state.threads[key];
+  if (!thread) return state;
+  const added = Object.entries(places).filter(([cardKey]) => !thread.cards[cardKey] && KEY.test(cardKey));
+  if (!added.length) return state;
+  const cards = { ...thread.cards };
+  for (const [cardKey, rect] of added) cards[cardKey] = { ...inWorld({ x: snapToGrid(rect.x), y: snapToGrid(rect.y) }, rect.width), width: cardWidth(rect.width), moved: false, hidden: false };
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards: capCards(cards) } } };
+}
+
+/** Cards pushed down by a card above that grew: their places change, and they stay the canvas's own (not moved by the student). */
+export function shiftCards(state: SylvieCanvasState, key: string, places: Record<string, Point>): SylvieCanvasState {
+  const thread = state.threads[key];
+  if (!thread) return state;
+  const changes = Object.entries(places).filter(([cardKey, at]) => { const card = thread.cards[cardKey]; return card && !card.moved && (card.x !== snapToGrid(at.x) || card.y !== snapToGrid(at.y)); });
+  if (!changes.length) return state;
+  const cards = { ...thread.cards };
+  for (const [cardKey, at] of changes) cards[cardKey] = { ...cards[cardKey]!, ...inWorld({ x: snapToGrid(at.x), y: snapToGrid(at.y) }, cards[cardKey]!.width) };
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards } } };
+}
+
+export function moveCard(state: SylvieCanvasState, key: string, cardKey: string, x: number, y: number): SylvieCanvasState {
+  const thread = state.threads[key];
+  const card = thread?.cards[cardKey];
+  if (!thread || !card) return state;
+  const at = inWorld({ x: snapToGrid(x), y: snapToGrid(y) }, card.width);
+  if (at.x === card.x && at.y === card.y && card.moved) return state;
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards: { ...thread.cards, [cardKey]: { ...card, ...at, moved: true } } } } };
+}
+
+export function hideCard(state: SylvieCanvasState, key: string, cardKey: string): SylvieCanvasState {
+  const thread = state.threads[key];
+  const card = thread?.cards[cardKey];
+  if (!thread || !card || card.hidden) return state;
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards: { ...thread.cards, [cardKey]: { ...card, hidden: true } } } } };
+}
+
+/**
+ * A reply that was arriving has been saved: its live cards take their saved keys, keeping their places. A name of null forgets a
+ * live card the saved reply has no place for (the "Thinking" card shown before any text arrived).
+ */
+export function renameCards(state: SylvieCanvasState, key: string, names: Record<string, string | null>): SylvieCanvasState {
+  const thread = state.threads[key];
+  if (!thread || !Object.keys(names).some((from) => thread.cards[from])) return state;
+  const cards: Record<string, CardPlace> = {};
+  for (const [cardKey, place] of Object.entries(thread.cards)) {
+    if (cardKey in names) {
+      const next = names[cardKey];
+      if (next && KEY.test(next)) cards[next] = place;
+    } else if (!(cardKey in cards)) cards[cardKey] = place;
+  }
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards } } };
+}
+
+/** A new conversation got its id from the server. */
+export function renameThread(state: SylvieCanvasState, from: string, to: string): SylvieCanvasState {
+  const thread = state.threads[from];
+  if (!thread || from === to || !KEY.test(to)) return state;
+  const rest = { ...state.threads };
+  delete rest[from];
+  return { ...state, threads: capThreads({ ...rest, [to]: thread }) };
+}
+
+/**
+ * The Sylvie window that is on the canvas right now, if any: the first open (not minimized) Sylvie window whose presence is "canvas",
+ * and only in the free Canvas layout. In any other layout she shows as a window, and nothing is lost: the canvas draws the same thread.
+ */
+export function canvasSylvieWindow(state: WorkspaceState): WorkspaceWindow | null {
+  if (state.layout !== "free") return null;
+  return state.windows.find((window) => window.tool === "sylvie" && !window.minimized && window.state.presence === "canvas") ?? null;
+}
+
+/** The patches that put one Sylvie window on the canvas: at most one is there, so any other goes back to a window. */
+export function presencePatches(state: WorkspaceState, id: string, presence: "window" | "canvas"): { id: string; presence: "window" | "canvas" }[] {
+  const others = presence === "canvas" ? state.windows.filter((window) => window.id !== id && window.tool === "sylvie" && window.state.presence === "canvas").map((window) => ({ id: window.id, presence: "window" as const })) : [];
+  return [...others, { id, presence }];
+}
+
+export const setFollow = (state: SylvieCanvasState, follow: boolean): SylvieCanvasState => (state.follow === follow ? state : { ...state, follow });
+
+/**
+ * The first free place for a card: snapped to the grid, wholly inside the world, and clear of every obstacle by a gap. It looks
+ * straight down from `start` first, then in the next columns to the right, and then for the free place nearest the start anywhere
+ * in the world, so cards never pile up against an edge. Only a world with no room left at all gets an overlapping place.
+ */
+export function placeCard(start: Point, size: Size, obstacles: readonly Rect[], gap = GRID): Rect {
+  const width = cardWidth(size.width);
+  const height = Math.max(GRID, size.height);
+  const at = (x: number, y: number): Rect => ({ x: snapToGrid(x), y: snapToGrid(y), width, height: size.height });
+  const fits = (rect: Rect) => rect.x >= 0 && rect.y >= 0 && rect.x + width <= WORLD.width && rect.y + height <= WORLD.height && !obstacles.some((obstacle) => intersects({ ...rect, height }, obstacle, gap - 1));
+  for (let column = 0; column < 12; column++) {
+    const x = start.x + column * (width + CARD_GAP);
+    if (snapToGrid(x) + width > WORLD.width) break;
+    for (let step = 0; step < 48; step++) {
+      const y = start.y + step * GRID;
+      if (snapToGrid(y) + height > WORLD.height) break;
+      const rect = at(x, y);
+      if (fits(rect)) return rect;
+    }
+  }
+  let best: Rect | null = null;
+  let distance = Infinity;
+  for (let y = GRID * 2; y + height <= WORLD.height; y += GRID * 4) {
+    for (let x = GRID * 2; x + width <= WORLD.width; x += GRID * 4) {
+      const rect = at(x, y);
+      const away = Math.hypot(x - start.x, y - start.y);
+      if (away < distance && fits(rect)) { best = rect; distance = away; }
+    }
+  }
+  return best ?? { ...inWorld({ x: snapToGrid(start.x), y: snapToGrid(start.y) }, width), width, height: size.height };
+}
+
+export interface FlowCard { key: string; size: Size }
+export interface FlowLayout {
+  /** Where each card is, including ones that only now got a place. Hidden cards are left out. */
+  rects: Record<string, Rect>;
+  /** The places to keep for cards that had none. */
+  added: Record<string, Rect>;
+  /** Cards already placed that a growing card above pushed down, with their new places. */
+  shifted: Record<string, Rect>;
+}
+
+/** How far below a card still being written nothing new is placed, because it is about to grow into that space. */
+export const GROWING_ROOM = GRID * 20;
+/** A turn wraps onto a new line, under its answer, past this width, so one reply never runs off the side of the world. */
+export const ROW_WIDTH = GRID * 64;
+/** A new row needs at least this much room above the world's bottom edge, or it starts a new column at the top. */
+const ROW_ROOM = GRID * 20;
+const below = (value: number) => Math.ceil(value / GRID) * GRID;
+const sharesColumn = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width;
+
+/**
+ * Lays out a conversation: one row per turn, each row below the one before. A new card joins its row to the right of everything
+ * already in it, so it never lands under a card that is still growing. Cards already placed stay where they are, unless a card
+ * above them grew into them, in which case they move down just enough; a card the student moved is never moved. `heights` are the
+ * cards' measured heights (a card not measured yet counts at its size's height), and `growing` names the cards still being written.
+ */
+export function layoutThread({ thread, turns, heights, obstacles, fallback = {}, growing = [] }: {
+  thread: CanvasThread;
+  turns: FlowCard[][];
+  heights: Record<string, number>;
+  obstacles: readonly Rect[];
+  /** Another key whose place a card may borrow (a saved reply borrowing its live cards' places until they are renamed). */
+  fallback?: Record<string, string>;
+  growing?: readonly string[];
+}): FlowLayout {
+  const rects: Record<string, Rect> = {};
+  const added: Record<string, Rect> = {};
+  const shifted: Record<string, Rect> = {};
+  const growingSet = new Set(growing);
+  const known = (key: string) => thread.cards[key] ?? (fallback[key] ? thread.cards[fallback[key]!] : undefined);
+  const heightOf = (key: string, size: Size) => heights[key] ?? size.height;
+  const asObstacle = (key: string, rect: Rect): Rect => (growingSet.has(key) ? { ...rect, height: rect.height + GROWING_ROOM } : rect);
+  // Every card that already has a place is an obstacle for new ones, wherever it is in the conversation.
+  const taken: Rect[] = [];
+  for (const row of turns) for (const card of row) {
+    const place = known(card.key);
+    if (place && !place.hidden) taken.push(asObstacle(card.key, { x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }));
+  }
+  let rowTop = thread.anchor.y;
+  let rowLeft = thread.anchor.x;
+  const rightmost = () => Math.max(thread.anchor.x, ...taken.map((rect) => rect.x + rect.width), ...Object.values(rects).map((rect) => rect.x + rect.width));
+  /** The world is finite: a row with no room left below starts a new column at the top, to the right of the conversation (or at the left edge). */
+  const roomFor = (top: number) => {
+    if (top + ROW_ROOM <= WORLD.height - GRID * 2) return { x: rowLeft, y: top };
+    const x = rightmost() + CARD_GAP * 2;
+    return { x: x + CARD_SIZE.question.width <= WORLD.width - GRID ? x : GRID * 2, y: GRID * 4 };
+  };
+  for (const row of turns) {
+    // The row reads on from its rightmost card the student left in place; a card they moved away is not followed.
+    const row_: { last: Rect | null; first: Rect | null; bottom: number } = { last: null, first: null, bottom: rowTop };
+    const follow = (rect: Rect) => {
+      if (!row_.first) row_.first = rect;
+      if (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width) row_.last = rect;
+      row_.bottom = Math.max(row_.bottom, rect.y + rect.height);
+    };
+    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }); }
+    for (const card of row) {
+      const place = known(card.key);
+      const height = heightOf(card.key, card.size);
+      if (place) {
+        if (!place.hidden) rects[card.key] = { x: place.x, y: place.y, width: place.width, height };
+        continue;
+      }
+      let start: Point;
+      const from = row_.last;
+      if (!from) {
+        const room = roomFor(rowTop);
+        rowLeft = room.x;
+        start = room;
+      } else if (from.x + from.width + CARD_GAP + card.size.width > (row_.first?.x ?? rowLeft) + ROW_WIDTH) {
+        // Wrap: a new line under the row so far, lined up with the card after the question.
+        const first = row_.first ?? from;
+        start = { x: first.x + first.width + CARD_GAP, y: below(row_.bottom + CARD_GAP) };
+      } else start = { x: from.x + from.width + CARD_GAP, y: from.y };
+      const rect = placeCard(start, { width: card.size.width, height }, [...obstacles, ...taken], CARD_GAP);
+      added[card.key] = rect;
+      rects[card.key] = rect;
+      taken.push(asObstacle(card.key, rect));
+      follow(rect);
+    }
+    rowLeft = row_.first?.x ?? rowLeft;
+    rowTop = below(row_.bottom + CARD_GAP);
+  }
+  // A card that grew pushes the cards under it down, so nothing overlaps. A card the student moved never moves: a card of hers
+  // that it sits on goes below it instead.
+  const fixed = (key: string) => !!known(key)?.moved;
+  const keys = Object.keys(rects);
+  const push = (key: string, under: Rect, above: Rect) => {
+    let moved: Rect = { ...under, y: below(above.y + above.height + CARD_GAP) };
+    // Pushed past the bottom of the world, it goes to the nearest free place instead.
+    if (moved.y + under.height > WORLD.height) moved = { ...placeCard(under, under, [...obstacles, ...Object.entries(rects).filter(([other]) => other !== key).map(([, rect]) => rect)], CARD_GAP), height: under.height };
+    if (moved.x === under.x && moved.y === under.y) return false;
+    rects[key] = moved;
+    if (added[key]) added[key] = moved; else shifted[key] = moved;
+    return true;
+  };
+  for (let pass = 0; pass < 32; pass++) {
+    let changed = false;
+    keys.sort((a, b) => rects[a]!.y - rects[b]!.y || rects[a]!.x - rects[b]!.x);
+    for (let upper = 0; upper < keys.length; upper++) {
+      for (let lower = upper + 1; lower < keys.length; lower++) {
+        const top = keys[upper]!;
+        const bottom = keys[lower]!;
+        const above = rects[top]!;
+        const under = rects[bottom]!;
+        if (!sharesColumn(above, under) || under.y >= above.y + above.height + CARD_GAP) continue;
+        if (!fixed(bottom)) changed = push(bottom, under, above) || changed;
+        else if (!fixed(top)) changed = push(top, above, under) || changed;
+      }
+    }
+    if (!changed) break;
+  }
+  return { rects, added, shifted };
+}
+
+export interface SylvieCanvasModel {
+  state(): SylvieCanvasState;
+  subscribe(listener: () => void): () => void;
+  ensureThread(key: string, anchor: Point): void;
+  place(key: string, places: Record<string, Rect>): void;
+  shift(key: string, places: Record<string, Point>): void;
+  move(key: string, cardKey: string, x: number, y: number): void;
+  hide(key: string, cardKey: string): void;
+  renameCards(key: string, names: Record<string, string | null>): void;
+  renameThread(from: string, to: string): void;
+  setFollow(follow: boolean): void;
+}
+
+/** The owner of the record, outside React like the Workspace model, writing through the Spaces store under `sylvieCanvas`. */
+export function createSylvieCanvasModel(store: Pick<SpacesStore, "getSnapshot" | "setSpaceSnapshot" | "subscribe">): SylvieCanvasModel {
+  let raw = store.getSnapshot().state.snapshots.sylvieCanvas;
+  let current = parseSylvieCanvas(raw);
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+  store.subscribe(() => {
+    const next = store.getSnapshot().state.snapshots.sylvieCanvas;
+    if (next === raw) return;
+    raw = next;
+    current = parseSylvieCanvas(next);
+    notify();
+  });
+  const write = (next: SylvieCanvasState) => {
+    if (next === current) return;
+    current = next;
+    raw = next;
+    store.setSpaceSnapshot("sylvieCanvas", next);
+    notify();
+  };
+  return {
+    state: () => current,
+    subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    ensureThread: (key, anchor) => { if (!current.threads[key] || current.threads[key]!.used !== current.sequence) write(ensureThread(current, key, anchor)); },
+    place: (key, places) => write(placeCards(current, key, places)),
+    shift: (key, places) => write(shiftCards(current, key, places)),
+    move: (key, cardKey, x, y) => write(moveCard(current, key, cardKey, x, y)),
+    hide: (key, cardKey) => write(hideCard(current, key, cardKey)),
+    renameCards: (key, names) => write(renameCards(current, key, names)),
+    renameThread: (from, to) => write(renameThread(current, from, to)),
+    setFollow: (follow) => write(setFollow(current, follow)),
+  };
+}

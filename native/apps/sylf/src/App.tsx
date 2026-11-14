@@ -7,8 +7,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppearanceProvider, NoticeHost, OverlayHost, createAppearanceStore, useAppearanceStore } from "@sylf/design-system";
 import { createAdapters, detectCapabilities, windowSizeClass } from "@sylf/platform";
 import { runParitySuite } from "@sylf/shared/parity";
-import { availableSpaces, createHomeNavigation, createSpacesStore, createStudySessionModel, createWorkspaceModel, createWorldController } from "@sylf/spaces";
-import { HomeNavigationProvider, SpacesProvider, StudySessionProvider, WorkspaceModelProvider, WorldControllerProvider } from "./shell/context";
+import { availableSpaces, createHomeNavigation, createSpacesStore, createStudySessionModel, createSylvieCanvasModel, createWorkspaceModel, createWorldController } from "@sylf/spaces";
+import { HomeNavigationProvider, SpacesProvider, StudySessionProvider, SylvieCanvasModelProvider, WorkspaceModelProvider, WorldControllerProvider } from "./shell/context";
 import { connectBackend, currentBackend, noteForeground, prepareBackend, useBackend, useBackendPhase } from "./shell/backend";
 import { DEV_TOOLS, closeShowcase, openProbe, openShowcase, setWorldHostScenario, useDevSurface, worldHostScenario } from "./shell/dev-surface";
 import { parseAppLink } from "./shell/links";
@@ -29,6 +29,7 @@ const appearanceStore = createAppearanceStore(adapters.preferences);
 const spacesStore = createSpacesStore(adapters.preferences, detectCapabilities().formFactor);
 const homeNavigation = createHomeNavigation(spacesStore);
 const workspaceModel = createWorkspaceModel(spacesStore);
+const sylvieCanvasModel = createSylvieCanvasModel(spacesStore);
 // The one study session. It is a shell service: it outlives every Space, and every surface that shows it is a view of this object.
 const studySession = createStudySessionModel(adapters.preferences, {
   createKey: () => adapters.crypto.randomUUID(),
@@ -155,11 +156,13 @@ export default function App() {
               <SpacesProvider value={spacesStore}>
                 <HomeNavigationProvider value={homeNavigation}>
                   <WorkspaceModelProvider value={workspaceModel}>
-                    <WorldControllerProvider value={worldController}>
-                      <StudySessionProvider value={studySession}>
-                        <Root />
-                      </StudySessionProvider>
-                    </WorldControllerProvider>
+                    <SylvieCanvasModelProvider value={sylvieCanvasModel}>
+                      <WorldControllerProvider value={worldController}>
+                        <StudySessionProvider value={studySession}>
+                          <Root />
+                        </StudySessionProvider>
+                      </WorldControllerProvider>
+                    </SylvieCanvasModelProvider>
                   </WorkspaceModelProvider>
                 </HomeNavigationProvider>
               </SpacesProvider>

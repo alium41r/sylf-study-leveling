@@ -1,0 +1,260 @@
+import { describe, expect, it } from "vitest";
+import { createSpacesStore } from "../store";
+import { GRID, WORLD, intersects, type Frame, type Rect } from "./canvas";
+import { createWorkspaceModel } from "./model";
+import { INITIAL_WORKSPACE, applyLayout, minimizeWindow, openWindow, setToolState } from "./windows";
+import {
+  CARD_GAP, CARD_SIZE, GROWING_ROOM, ROW_WIDTH, INITIAL_SYLVIE_CANVAS, canvasSylvieWindow, presencePatches, shiftCards, NEW_THREAD, SYLVIE_CANVAS_LIMITS, createSylvieCanvasModel, ensureThread, hideCard, layoutThread, moveCard,
+  parseSylvieCanvas, placeCard, placeCards, renameCards, renameThread, setFollow, threadKey, type FlowCard, type SylvieCanvasState,
+} from "./sylvie-canvas";
+
+const memory = () => { const values = new Map<string, string>(); return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), values }; };
+const card = (key: string, size = CARD_SIZE.card): FlowCard => ({ key, size });
+const turn = (id: number, ...cards: string[]): FlowCard[] => [card(`${id}:q`, CARD_SIZE.question), ...cards.map((name) => card(`${id + 1}:${name}`)), card(`${id + 1}:answer`, CARD_SIZE.answer)];
+const withThread = (anchor = { x: 560, y: 560 }) => ensureThread(INITIAL_SYLVIE_CANVAS, "7", anchor);
+const overlaps = (rects: Rect[]) => rects.some((a, i) => rects.some((b, j) => i !== j && intersects(a, b)));
+
+describe("Sylvie canvas record", () => {
+  it("starts empty, following, and parses its own output back unchanged", () => {
+    expect(parseSylvieCanvas(undefined)).toEqual(INITIAL_SYLVIE_CANVAS);
+    const state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: CARD_SIZE.question.width, height: 112 } });
+    expect(parseSylvieCanvas(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it("drops malformed records, keys and places, and keeps cards inside the world", () => {
+    expect(parseSylvieCanvas({ version: 2 })).toEqual(INITIAL_SYLVIE_CANVAS);
+    expect(parseSylvieCanvas("nonsense")).toEqual(INITIAL_SYLVIE_CANVAS);
+    const parsed = parseSylvieCanvas({
+      version: 1, follow: false, sequence: 3,
+      threads: {
+        "7": { anchor: { x: -500, y: 99999 }, used: 3, cards: { "1:q": { x: 99999, y: -5, width: 99999 }, "bad key!": { x: 1, y: 1, width: 300 }, "2:a": { x: "1", y: 1, width: 1 } } },
+        "<script>": { anchor: { x: 1, y: 1 }, cards: {} },
+        "8": { anchor: "nope", cards: {} },
+      },
+    });
+    expect(parsed.follow).toBe(false);
+    expect(Object.keys(parsed.threads)).toEqual(["7"]);
+    const thread = parsed.threads["7"]!;
+    expect(thread.anchor.x).toBe(0);
+    expect(thread.anchor.y).toBeLessThanOrEqual(WORLD.height);
+    expect(Object.keys(thread.cards)).toEqual(["1:q"]);
+    expect(thread.cards["1:q"]).toMatchObject({ width: CARD_SIZE.max, y: 0, moved: false, hidden: false });
+    expect(thread.cards["1:q"]!.x + thread.cards["1:q"]!.width).toBeLessThanOrEqual(WORLD.width);
+  });
+
+  it("keeps only the most recent conversations and the newest card places", () => {
+    let state = INITIAL_SYLVIE_CANVAS;
+    for (let id = 1; id <= SYLVIE_CANVAS_LIMITS.threads + 2; id++) state = ensureThread(state, String(id), { x: 0, y: 0 });
+    expect(Object.keys(state.threads).sort()).toEqual(["3", "4", "5"]);
+    const places = Object.fromEntries(Array.from({ length: SYLVIE_CANVAS_LIMITS.cards + 10 }, (_, index) => [`m:${index}`, { x: 0, y: 0, width: 420, height: 100 }]));
+    state = placeCards(state, "5", places);
+    const keys = Object.keys(state.threads["5"]!.cards);
+    expect(keys).toHaveLength(SYLVIE_CANVAS_LIMITS.cards);
+    expect(keys[0]).toBe("m:10");
+  });
+
+  it("never re-places a card, moves one onto the grid for good, hides one, and changes nothing for a no-op", () => {
+    let state: SylvieCanvasState = placeCards(withThread(), "7", { "1:q": { x: 561, y: 559, width: 300, height: 100 } });
+    expect(state.threads["7"]!.cards["1:q"]).toMatchObject({ x: 560, y: 560, width: 308 });
+    const again = placeCards(state, "7", { "1:q": { x: 2000, y: 2000, width: 300, height: 100 } });
+    expect(again).toBe(state);
+    state = moveCard(state, "7", "1:q", 1000, 1010);
+    expect(state.threads["7"]!.cards["1:q"]).toMatchObject({ x: 1008, y: 1008, moved: true });
+    expect(moveCard(state, "7", "1:q", 1000, 1010)).toBe(state);
+    expect(moveCard(state, "7", "missing", 1, 1)).toBe(state);
+    state = hideCard(state, "7", "1:q");
+    expect(state.threads["7"]!.cards["1:q"]!.hidden).toBe(true);
+    expect(hideCard(state, "7", "1:q")).toBe(state);
+    expect(setFollow(state, true)).toBe(state);
+    expect(setFollow(state, false).follow).toBe(false);
+  });
+
+  it("gives a saved reply its live cards' places, and a new conversation its id", () => {
+    let state = placeCards(ensureThread(INITIAL_SYLVIE_CANVAS, NEW_THREAD, { x: 0, y: 0 }), NEW_THREAD, { "live:q": { x: 280, y: 280, width: 308, height: 100 }, "live:answer": { x: 700, y: 280, width: 420, height: 100 } });
+    state = renameThread(state, NEW_THREAD, "42");
+    expect(Object.keys(state.threads)).toEqual(["42"]);
+    state = placeCards(state, "42", { "live:status": { x: 700, y: 280, width: 308, height: 100 } });
+    state = renameCards(state, "42", { "live:q": "11:q", "live:answer": "12:answer", "live:status": null });
+    expect(state.threads["42"]!.cards).toEqual({ "11:q": expect.objectContaining({ x: 280 }), "12:answer": expect.objectContaining({ x: 700 }) });
+    expect(threadKey(null)).toBe(NEW_THREAD);
+    expect(threadKey(42)).toBe("42");
+  });
+});
+
+describe("placeCard", () => {
+  it("lands on the grid, inside the world, clear of every obstacle", () => {
+    const window = { x: 560, y: 560, width: 420, height: 616 };
+    const rect = placeCard({ x: 600, y: 600 }, CARD_SIZE.card, [window]);
+    expect(rect.x % GRID).toBe(0);
+    expect(rect.y % GRID).toBe(0);
+    expect(intersects(rect, window, GRID - 1)).toBe(false);
+    const edge = placeCard({ x: WORLD.width + 400, y: WORLD.height + 400 }, CARD_SIZE.card, []);
+    expect(edge.x + edge.width).toBeLessThanOrEqual(WORLD.width);
+    expect(edge.y).toBeLessThanOrEqual(WORLD.height);
+  });
+  it("always returns a place, even on a full canvas", () => {
+    const everything = [{ x: 0, y: 0, width: WORLD.width, height: WORLD.height }];
+    expect(placeCard({ x: 100, y: 100 }, CARD_SIZE.card, everything)).toMatchObject({ width: CARD_SIZE.card.width });
+  });
+});
+
+describe("layoutThread", () => {
+  it("reads left to right in rows: question, cards, answer, each row below the last, with nothing overlapping", () => {
+    const thread = withThread().threads["7"]!;
+    const turns = [turn(1, "diagram", "chart"), turn(3, "quiz")];
+    const heights = { "2:diagram": 400, "2:chart": 300 };
+    const { rects, added } = layoutThread({ thread, turns, heights, obstacles: [] });
+    expect(Object.keys(added)).toEqual(Object.keys(rects));
+    const first = turns[0]!.map((item) => rects[item.key]!);
+    expect(first.map((rect) => rect.y)).toEqual(first.map(() => 560));
+    for (let index = 1; index < first.length; index++) expect(first[index]!.x).toBe(first[index - 1]!.x + first[index - 1]!.width + CARD_GAP);
+    expect(rects["3:q"]!.y).toBeGreaterThanOrEqual(560 + 400 + CARD_GAP);
+    expect(rects["3:q"]!.x).toBe(560);
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("keeps placed and moved cards where they are, steps around windows, and leaves hidden cards out", () => {
+    const window = { x: 1288, y: 560, width: 420, height: 616 };
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 } });
+    state = moveCard(state, "7", "1:q", 2800, 2800);
+    state = placeCards(state, "7", { "2:answer": { x: 924, y: 560, width: 420, height: 168 } });
+    state = hideCard(state, "7", "2:answer");
+    const { rects, added } = layoutThread({ thread: state.threads["7"]!, turns: [turn(1, "chart"), turn(3)], heights: {}, obstacles: [window] });
+    expect(rects["1:q"]).toMatchObject({ x: 2800, y: 2800 });
+    expect(rects["2:answer"]).toBeUndefined();
+    expect(added["2:answer"]).toBeUndefined();
+    expect(intersects(rects["2:chart"]!, window, CARD_GAP - 1)).toBe(false);
+    // The moved question does not pull the next row down to it.
+    expect(rects["3:q"]!.y).toBeLessThan(2800);
+  });
+
+  it("adds a new card to the right of everything in its row, never under a card that is still being written", () => {
+    // The answer arrived first and took the place beside the question; the diagram comes later and goes to its right.
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "2:answer": { x: 924, y: 560, width: 420, height: 168 } });
+    const row = [card("1:q", CARD_SIZE.question), card("2:diagram"), card("2:answer", CARD_SIZE.answer)];
+    const { added } = layoutThread({ thread: state.threads["7"]!, turns: [row], heights: { "2:answer": 168 }, obstacles: [], growing: ["2:answer"] });
+    expect(added["2:diagram"]).toMatchObject({ x: 924 + 420 + CARD_GAP, y: 560 });
+    // With the row's right side blocked, it still keeps clear of the room the growing answer needs below it.
+    state = placeCards(state, "7", {});
+    const wall = { x: 1400, y: 0, width: 4200, height: 3640 };
+    const blocked = layoutThread({ thread: state.threads["7"]!, turns: [row], heights: { "2:answer": 168 }, obstacles: [wall], growing: ["2:answer"] }).added["2:diagram"]!;
+    expect(intersects(blocked, { x: 924, y: 560, width: 420, height: 168 + GROWING_ROOM }, CARD_GAP - 1)).toBe(false);
+    expect(intersects(blocked, wall, CARD_GAP - 1)).toBe(false);
+  });
+
+  it("pushes cards down when a card above them grows, and never moves a card the student moved", () => {
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "3:q": { x: 560, y: 784, width: 308, height: 112 }, "5:q": { x: 560, y: 1008, width: 308, height: 112 } });
+    state = moveCard(state, "7", "5:q", 560, 1008);
+    const turns = [[card("1:q", CARD_SIZE.question)], [card("3:q", CARD_SIZE.question)], [card("5:q", CARD_SIZE.question)]];
+    const { rects, shifted } = layoutThread({ thread: state.threads["7"]!, turns, heights: { "1:q": 600 }, obstacles: [] });
+    expect(shifted["3:q"]!.y).toBeGreaterThanOrEqual(560 + 600 + CARD_GAP);
+    expect(rects["3:q"]!.y % GRID).toBe(0);
+    expect(shifted["5:q"]).toBeUndefined();
+    expect(rects["5:q"]).toMatchObject({ x: 560, y: 1008 });
+    state = shiftCards(state, "7", shifted);
+    expect(state.threads["7"]!.cards["3:q"]).toMatchObject({ y: shifted["3:q"]!.y, moved: false });
+    expect(shiftCards(state, "7", shifted)).toBe(state);
+    expect(shiftCards(state, "7", { "5:q": { x: 0, y: 0 } })).toBe(state);
+  });
+
+  it("moves a card of hers out from under a card the student dropped on it, and never the student's card", () => {
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "2:answer": { x: 560, y: 1120, width: 420, height: 168 } });
+    state = moveCard(state, "7", "1:q", 560, 1092);
+    const { rects, shifted } = layoutThread({ thread: state.threads["7"]!, turns: [[card("1:q", CARD_SIZE.question), card("2:answer", CARD_SIZE.answer)]], heights: { "1:q": 112 }, obstacles: [] });
+    expect(rects["1:q"]).toMatchObject({ x: 560, y: 1092 });
+    expect(shifted["2:answer"]!.y).toBeGreaterThanOrEqual(1092 + 112 + CARD_GAP);
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("lets a saved reply borrow its live cards' places until they are renamed", () => {
+    const state = placeCards(withThread(), "7", { "live:q": { x: 1400, y: 1400, width: 308, height: 112 } });
+    const { rects, added } = layoutThread({ thread: state.threads["7"]!, turns: [[card("9:q", CARD_SIZE.question)]], heights: {}, obstacles: [], fallback: { "9:q": "live:q" } });
+    expect(rects["9:q"]).toMatchObject({ x: 1400, y: 1400 });
+    expect(added).toEqual({});
+  });
+
+  it("wraps a long reply onto new lines and starts a new column when the world runs out below, with nothing overlapping", () => {
+    const thread = withThread({ x: 2604, y: 1512 }).threads["7"]!;
+    const turns = Array.from({ length: 6 }, (_, index) => turn(index * 2 + 1, "a", "b", "c", "d", "e"));
+    const heights = Object.fromEntries(turns.flat().map((item) => [item.key, 560]));
+    const { rects } = layoutThread({ thread, turns, heights, obstacles: [] });
+    const all = Object.values(rects);
+    expect(all).toHaveLength(42);
+    expect(overlaps(all)).toBe(false);
+    for (const rect of all) {
+      expect(rect.x + rect.width).toBeLessThanOrEqual(WORLD.width);
+      expect(rect.y).toBeLessThanOrEqual(WORLD.height - GRID * 2);
+    }
+    // One reply is never wider than a row may be.
+    const first = turns[0]!.map((item) => rects[item.key]!);
+    expect(Math.max(...first.map((rect) => rect.x + rect.width)) - first[0]!.x).toBeLessThanOrEqual(ROW_WIDTH);
+  });
+
+  it("lays out forty cards quickly", () => {
+    const thread = withThread({ x: 280, y: 280 }).threads["7"]!;
+    const turns = Array.from({ length: 6 }, (_, index) => turn(index * 2 + 1, "a", "b", "c", "d", "e"));
+    const started = performance.now();
+    const { rects } = layoutThread({ thread, turns, heights: {}, obstacles: [{ x: 3000, y: 300, width: 588, height: 644 }] });
+    expect(Object.keys(rects)).toHaveLength(42);
+    expect(overlaps(Object.values(rects))).toBe(false);
+    expect(performance.now() - started).toBeLessThan(150);
+  });
+});
+
+describe("Sylvie canvas model", () => {
+  it("persists under its own snapshot key and survives a restart", () => {
+    const storage = memory();
+    const store = createSpacesStore(storage, "tablet");
+    const model = createSylvieCanvasModel(store);
+    model.ensureThread("7", { x: 560, y: 560 });
+    model.place("7", { "1:q": { x: 560, y: 560, width: 308, height: 112 } });
+    model.move("7", "1:q", 840, 840);
+    model.setFollow(false);
+    store.flush();
+    const saved = JSON.parse(storage.values.get("sylf.native.spaces.v1")!);
+    expect(saved.snapshots.sylvieCanvas.threads["7"].cards["1:q"]).toMatchObject({ x: 840, y: 840, moved: true });
+    expect(saved.snapshots.workspace).toBeUndefined();
+    const reborn = createSylvieCanvasModel(createSpacesStore(storage, "tablet"));
+    expect(reborn.state().threads["7"]!.cards["1:q"]).toMatchObject({ x: 840, y: 840 });
+    expect(reborn.state().follow).toBe(false);
+  });
+  it("tells listeners only when something changed", () => {
+    const model = createSylvieCanvasModel(createSpacesStore(memory(), "tablet"));
+    let calls = 0;
+    model.subscribe(() => calls++);
+    model.ensureThread("7", { x: 0, y: 0 });
+    model.ensureThread("7", { x: 0, y: 0 });
+    model.setFollow(true);
+    expect(calls).toBe(1);
+  });
+});
+
+describe("revealArea", () => {
+  const frame: Frame = { viewport: { width: 1280, height: 820 }, insets: { top: 72, right: 16, bottom: 96, left: 16 } };
+  it("moves the camera only as far as it must to show an area clear of the chrome", () => {
+    const model = createWorkspaceModel(createSpacesStore(memory(), "tablet"));
+    model.setFrame(frame);
+    const before = model.state().camera;
+    model.revealArea({ x: before.x - 100, y: before.y - 100, width: 200, height: 200 });
+    expect(model.state().camera).toEqual(before);
+    model.revealArea({ x: before.x + 2000, y: before.y, width: 420, height: 300 });
+    const after = model.state().camera;
+    expect(after.x).toBeGreaterThan(before.x);
+    expect(after.zoom).toBe(before.zoom);
+  });
+});
+
+describe("Sylvie's presence", () => {
+  const frame: Frame = { viewport: { width: 1280, height: 820 }, insets: { top: 72, right: 16, bottom: 96, left: 16 } };
+  it("is a window by default, on the canvas only in the free layout, and gone while minimized", () => {
+    let state = openWindow(openWindow(INITIAL_WORKSPACE, "sylvie", frame).state, "sylvie", frame).state;
+    const [first, second] = state.windows;
+    expect(canvasSylvieWindow(state)).toBeNull();
+    state = setToolState(state, first!.id, { presence: "canvas" });
+    expect(canvasSylvieWindow(state)?.id).toBe(first!.id);
+    expect(canvasSylvieWindow(applyLayout(state, "split", frame))).toBeNull();
+    expect(canvasSylvieWindow(minimizeWindow(state, first!.id))).toBeNull();
+    expect(presencePatches(state, second!.id, "canvas")).toEqual([{ id: first!.id, presence: "window" }, { id: second!.id, presence: "canvas" }]);
+    expect(presencePatches(state, first!.id, "window")).toEqual([{ id: first!.id, presence: "window" }]);
+  });
+});

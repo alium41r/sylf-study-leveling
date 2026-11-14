@@ -1,7 +1,7 @@
 // The Spaces store lives outside React for the same reason the appearance store does: Android can recreate the React
 // root, and the first frame must already show the right Space. Which Space is active is written at once. Snapshots change
 // often (a scroll position, say), so they wait for a short pause or a flush when the app is backgrounded.
-import { INITIAL_SPACES_STATE, availableSpaces, parseSpacesState, type FormFactor, type SpaceId, type SpacesRestorationState } from "./contracts";
+import { INITIAL_SPACES_STATE, availableSpaces, parseSpacesState, type FormFactor, type SnapshotKey, type SpaceId, type SpacesRestorationState } from "./contracts";
 import { nextWorldPhase, worldHoldsNavigation, type WorldEvent, type WorldPhase } from "./world";
 
 export interface SpacesStorage { getItem(key: string): string | null; setItem(key: string, value: string): void }
@@ -21,7 +21,7 @@ export interface SpacesStore {
   available(): SpaceId[];
   /** Returns false when the Space is unavailable here or World's own flow holds navigation. */
   select(space: SpaceId): boolean;
-  setSpaceSnapshot(space: SpaceId, value: unknown): void;
+  setSpaceSnapshot(space: SnapshotKey, value: unknown): void;
   worldEvent(event: WorldEvent): void;
   flush(): void;
 }

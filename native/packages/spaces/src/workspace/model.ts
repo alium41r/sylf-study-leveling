@@ -37,6 +37,8 @@ export interface WorkspaceModel {
   zoomTo(zoom: number): void;
   /** Shows a window without changing what is focused, for a window that took keyboard focus off screen. */
   reveal(id: string): void;
+  /** The smallest camera move that shows an area of the world clear of the chrome: Sylvie's Follow uses it for the card she is writing. */
+  revealArea(rect: Rect): void;
   frameWindow(id: string): void;
   clear(): void;
   flush(): void;
@@ -148,6 +150,7 @@ export function createWorkspaceModel(store: Pick<SpacesStore, "getSnapshot" | "s
       const window = windowOf(id);
       if (window) pointCamera(revealRect(current.camera, window, frame));
     },
+    revealArea(rect) { pointCamera(revealRect(current.camera, rect, frame)); },
     frameWindow(id) {
       const window = windowOf(id);
       if (window) pointCamera(frameRect(window, frame, 28, 1));

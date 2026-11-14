@@ -12,13 +12,15 @@ export function availableSpaces(formFactor: FormFactor): SpaceId[] {
 
 /** The Spaces a person studies in. Leaving World returns to the last one of these. */
 export type StudySpaceId = Exclude<SpaceId, "world">;
+/** What the store keeps a snapshot for: each Space, and Sylvie's place on the Workspace canvas, which has its own owner (sylvie-canvas.ts). */
+export type SnapshotKey = SpaceId | "sylvieCanvas";
 
 export interface SpacesRestorationState {
   version: 1;
   activeSpace: SpaceId;
   returnSpace: StudySpaceId;
   /** Each Space owns its own small serialized snapshot; heavy resources are never persisted here. */
-  snapshots: Partial<Record<SpaceId, unknown>>;
+  snapshots: Partial<Record<SnapshotKey, unknown>>;
 }
 
 export const INITIAL_SPACES_STATE: SpacesRestorationState = { version: 1, activeSpace: "home", returnSpace: "home", snapshots: {} };

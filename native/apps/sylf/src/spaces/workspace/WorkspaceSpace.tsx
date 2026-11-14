@@ -6,8 +6,12 @@ import { View } from "react-native";
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon, Plane, Stack, Text, useNotice, useNoticeClearance, useTheme, useWindowClass, type ViewHandle } from "@sylf/design-system";
-import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
-import { useShellMetrics, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
+import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, canvasSylvieWindow, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
+import { useShellMetrics, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
+import { AskBar, ASK_BAR_HEIGHT } from "./sylvie/AskBar";
+import { SylvieCanvasProvider } from "./sylvie/SylvieCanvasContext";
+import { SylvieLayer } from "./sylvie/SylvieLayer";
+import { PILL_HEIGHT, StatusPill } from "./sylvie/StatusPill";
 import { useKeyboardLift } from "../../shell/useKeyboardLift";
 import { CommandCenter, type ToolDrag } from "./CommandCenter";
 import { TOOL_ICONS } from "./icons";
@@ -40,9 +44,16 @@ export default function WorkspaceSpace() {
   const [hand, setHand] = useState(false);
   const mountedIds = useRef(new Set(state.windows.map((window) => window.id)));
   const compact = size === "compact";
+  // Sylvie on the canvas: only in the free Canvas layout on a wide screen. Her window steps aside and her cards take its place.
+  const sylvieCanvas = useSylvieCanvasModel();
+  const canvasWindow = compact ? null : canvasSylvieWindow(state);
+  const canvasId = canvasWindow?.id ?? null;
+  const obstacles = useMemo(() => state.windows.filter((window) => !window.minimized && window.id !== canvasId).map(({ x, y, width, height }) => ({ x, y, width, height })), [state.windows, canvasId]);
+  const userMoved = useCallback(() => { if (canvasId && sylvieCanvas.state().follow) sylvieCanvas.setFollow(false); }, [canvasId, sylvieCanvas]);
   const dockHeight = control + space.sm * 2 + 8;
-  const clearTop = top + control + space.xs;
-  const clearBottom = dockHeight + edge * 2 + insets.bottom;
+  const barTop = top + control + space.xs;
+  const clearTop = barTop + (canvasId ? PILL_HEIGHT + space.sm : 0);
+  const clearBottom = dockHeight + edge * 2 + insets.bottom + (canvasId ? ASK_BAR_HEIGHT + space.xs : 0);
   useNoticeClearance(clearBottom);
   const library = useNotesLibrary();
   const root = useRef<ViewHandle>(null);
@@ -123,7 +134,7 @@ export default function WorkspaceSpace() {
     frameFocused() { if (state.focused) model.frameWindow(state.focused); },
     zoomIn() { model.zoomBy(ZOOM.step); },
     zoomOut() { model.zoomBy(1 / ZOOM.step); },
-    pan(dx, dy) { const resting = model.state().camera; model.commitCamera({ ...resting, x: resting.x + dx / resting.zoom, y: resting.y + dy / resting.zoom }); },
+    pan(dx, dy) { userMoved(); const resting = model.state().camera; model.commitCamera({ ...resting, x: resting.x + dx / resting.zoom, y: resting.y + dy / resting.zoom }); },
     leaveFocus() { if (state.layout === "free") return false; model.setLayout("free"); return true; },
     hand: setHand,
   });
@@ -164,6 +175,7 @@ export default function WorkspaceSpace() {
   }), [panes, fillArea, model]);
 
   return (
+    <SylvieCanvasProvider window={canvasWindow} obstacles={obstacles}>
     <FillArrangeContext.Provider value={arrange}>
     <Animated.View ref={root} testID="workspace-root" collapsable={false} aria-label="Workspace" style={[{ flex: 1 }, lifted]}>
       <WorkspaceCanvas
@@ -175,6 +187,7 @@ export default function WorkspaceSpace() {
         commit={commit}
         stop={stop}
         onViewport={setViewport}
+        onUserMove={userMoved}
         overlay={
           <>
             {empty ? (
@@ -185,6 +198,7 @@ export default function WorkspaceSpace() {
                 </Stack>
               </View>
             ) : null}
+            {canvasId ? <StatusPill top={barTop + space.xs} /> : null}
             {fillArea ? <FillSeams area={fillArea} state={state} model={model} /> : null}
             {drop ? <DropPreview rect={drop.preview} /> : null}
             {placing ? (
@@ -196,12 +210,15 @@ export default function WorkspaceSpace() {
               </Animated.View>
             ) : null}
             {!pageOnly ? <DockShelf state={state} model={model} tuckable={tuckTools} bottom={insets.bottom + edge} safeBottom={insets.bottom} sides={{ left: insets.left + edge, right: insets.right + edge }}>
+              {canvasId ? <AskBar /> : null}
               <CommandCenter state={state} height={dockHeight} drag={!compact && state.layout === "free" ? drag : undefined} />
             </DockShelf> : null}
           </>
         }
       >
+        {canvasId ? <SylvieLayer overview={overview} zoom={zoom} /> : null}
         {state.windows.map((window) => {
+          if (window.id === canvasId) return null;
           const pane = panes?.[window.id];
           const atBottom = pane && viewport && pane.y + pane.height >= viewport.height - insets.bottom - 1;
           const bottomInset = tuckTools && !pageOnly && atBottom ? TOOLS_HANDLE_HEIGHT : 0;
@@ -225,5 +242,6 @@ export default function WorkspaceSpace() {
       </WorkspaceCanvas>
     </Animated.View>
     </FillArrangeContext.Provider>
+    </SylvieCanvasProvider>
   );
 }

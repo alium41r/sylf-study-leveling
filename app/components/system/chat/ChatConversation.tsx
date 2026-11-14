@@ -11,6 +11,7 @@ import type { ChatMessage } from "./useSylvieChat";
 import styles from "./Chat.module.css";
 import { resolveApiUrl } from "@/lib/api-transport";
 import { OUTPUT_LIMIT_NOTICE } from "@/lib/ai/sylvie/completion";
+import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
 
 const Message = memo(function Message({ message, latest, busy, onConfirm, onSave, showModel, onReuse }: {
   message: ChatMessage; latest: boolean; busy: boolean; onConfirm: (token: string) => void;
@@ -36,7 +37,7 @@ const Message = memo(function Message({ message, latest, busy, onConfirm, onSave
     </a>
       : message.attachmentName && <span className={styles.attachment}><FileText size={16} />{message.attachmentName}</span>}
     {pending ? <div className={styles.thinking} role="status">Thinking<span aria-hidden="true">•••</span></div>
-      : <ChatText content={message.content} />}
+      : <ChatText content={assistant ? plainCanvasMarkup(message.content) : message.content} />}
     {message.status === "streaming" && message.content && <span className={styles.streamIndicator} aria-label="Receiving reply" />}
     {message.error && <p className={styles.error} role="alert">{message.error}</p>}
     {message.status === "incomplete" && <p className={styles.notice} role="status">{OUTPUT_LIMIT_NOTICE}</p>}

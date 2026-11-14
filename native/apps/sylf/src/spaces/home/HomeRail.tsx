@@ -36,14 +36,22 @@ function RailItem({ id, selected, labelled, width, height, onSelect }: { id: Hom
   );
 }
 
-/** The way to the account, under the rail or at the end of the bar. It exists only in a build with a backend. */
+/** The way to Settings and the account, under the rail or at the end of the bar. Exists only with a backend. */
 function AccountControl({ extent }: { extent: number }) {
   const { shape } = useTheme();
   const entry = useAccountEntry();
   const stats = useStats();
   if (!entry) return null;
   const name = stats?.name || stats?.username || "Account";
-  return <Press testID="home-account" label={`Account. ${name}`} onPress={entry.open} height={extent} radius={shape.radius.md} bodyStyle={{ width: extent, height: extent, alignItems: "center", justifyContent: "center" }}><Avatar name={name} size={28} /></Press>;
+  return (
+    <Tooltip text={`Settings · ${name}`}>
+      {(tooltip) => (
+        <Press {...tooltip} testID="home-account" label={`Settings. ${name}`} onPress={entry.open} height={extent} radius={shape.radius.md} bodyStyle={{ width: extent, height: extent, alignItems: "center", justifyContent: "center" }}>
+          <Avatar name={name} size={28} />
+        </Press>
+      )}
+    </Tooltip>
+  );
 }
 
 export function HomeRail({ destination, axis }: { destination: HomeDestination; axis: "vertical" | "horizontal" }) {

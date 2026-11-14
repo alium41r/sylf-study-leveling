@@ -1,53 +1,143 @@
-// Privacy: each setting, and who it lets see what, in a sentence. Three levels, because the database has three. A change saves at once and reads back, so
-// the page never shows a setting the server did not keep.
+// Privacy: audience controls grouped into Visibility, Study record, and Contact using Aloft Segmented controls.
+import { useState } from "react";
 import { View } from "react-native";
-import { Callout, Select, Stack, Text, useNotice } from "@sylf/design-system";
+import { Button, Callout, Divider, Icon, Placeholder, Segmented, Stack, Text, useNotice, useTheme, useWindowClass, type IconName } from "@sylf/design-system";
 import type { PrivacyLevel, PrivacySetting } from "@sylf/backend";
 import { useLiveBackend } from "../../backend";
 import { describeFailureText } from "../failure";
 import { usePrivacy } from "../useAccount";
-import { AccountSection } from "./Section";
+import { AccountSection, SettingsGroup } from "./Section";
 
-// The three levels the database has. `@sylf/backend` stays behind import(), so the list is here and its type is the package's.
 const PRIVACY_LEVELS: readonly PrivacyLevel[] = ["PUBLIC", "FRIENDS", "PRIVATE"];
-const LEVEL_NAMES: Record<PrivacyLevel, string> = { PUBLIC: "Everyone", FRIENDS: "Friends", PRIVATE: "Only me" };
-const SETTINGS: { id: PrivacySetting; label: string; says: (level: string) => string }[] = [
-  { id: "profileVisibility", label: "Your profile", says: (l) => `${l} can open your profile.` },
-  { id: "showOnlineStatus", label: "When you're online", says: (l) => `${l} can see when you're online.` },
-  { id: "showCurrentSession", label: "What you're studying now", says: (l) => `${l} can see your session while it runs.` },
-  { id: "showStudyHours", label: "Study time", says: (l) => `${l} can see your hours, and they count you in the rankings.` },
-  { id: "showRank", label: "Level and rank", says: (l) => `${l} can see your level and rank, and they count you in the rankings.` },
-  { id: "showAchievements", label: "Honours", says: (l) => `${l} can see what you've earned.` },
-  { id: "allowFriendRequests", label: "Friend requests", says: (l) => `${l} can send you a friend request.` },
-  { id: "allowDirectMessages", label: "Messages", says: (l) => `${l} can message you.` },
+const LEVEL_OPTIONS: { value: PrivacyLevel; label: string }[] = [
+  { value: "PUBLIC", label: "Everyone" },
+  { value: "FRIENDS", label: "Friends" },
+  { value: "PRIVATE", label: "Only me" },
 ];
 
-export function PrivacySection({ onPlace }: { onPlace: (id: string, y: number) => void }) {
+interface PrivacyGroup {
+  label: string;
+  items: { id: PrivacySetting; title: string; icon: IconName }[];
+}
+
+const PRIVACY_GROUPS: PrivacyGroup[] = [
+  {
+    label: "Presence",
+    items: [
+      { id: "profileVisibility", title: "Profile", icon: "user" },
+      { id: "showOnlineStatus", title: "Online status", icon: "eye" },
+      { id: "showCurrentSession", title: "Current session", icon: "timer" },
+    ],
+  },
+  {
+    label: "Study record",
+    items: [
+      { id: "showStudyHours", title: "Study hours", icon: "progress" },
+      { id: "showRank", title: "Level & rank", icon: "today" },
+      { id: "showAchievements", title: "Honours", icon: "bookmark" },
+    ],
+  },
+  {
+    label: "Contact",
+    items: [
+      { id: "allowFriendRequests", title: "Friend requests", icon: "circle" },
+      { id: "allowDirectMessages", title: "Messages", icon: "mail" },
+    ],
+  },
+];
+
+export function PrivacySection() {
+  const { color, space } = useTheme();
+  const { size } = useWindowClass();
+  const stacked = size !== "expanded";
   const backend = useLiveBackend();
   const notice = useNotice();
   const result = usePrivacy();
   const data = result?.data;
+  const [saving, setSaving] = useState<PrivacySetting | null>(null);
+
   const change = async (setting: PrivacySetting, level: PrivacyLevel) => {
-    if (!backend) return;
-    try { await backend.reads.account.savePrivacy({ [setting]: level }); }
-    catch (error) { notice(describeFailureText(error)); }
-    backend.resources.invalidate("account-privacy");
-    backend.resources.invalidate("progress");
+    if (!backend || saving !== null) return;
+    setSaving(setting);
+    try {
+      await backend.reads.account.savePrivacy({ [setting]: level });
+    } catch (error) {
+      notice(describeFailureText(error));
+    } finally {
+      setSaving((current) => (current === setting ? null : current));
+      backend.resources.invalidate("account-privacy");
+      backend.resources.invalidate("progress");
+    }
   };
+
   return (
-    <AccountSection id="privacy" title="Privacy" detail="Who sees what. Changes save at once." onPlace={onPlace}>
-      {!result ? <Text tone="soft">Loading your settings.</Text> : !data ? <Callout tone="caution" title="Privacy didn't load" message={result.live.failure ?? "Try again in a moment."} /> : (
+    <AccountSection title="Privacy" testID="account-section-privacy">
+      {!result ? (
+        <SettingsGroup label="Loading">
+          <View style={{ padding: space.md, gap: space.md }}>
+            <Placeholder height={16} width="55%" />
+            <Placeholder height={16} width="75%" />
+            <Placeholder height={16} width="65%" />
+          </View>
+        </SettingsGroup>
+      ) : !data ? (
+        <Stack gap="md">
+          <Callout
+            tone={result.live.offline ? "caution" : "critical"}
+            title={result.live.offline ? "Offline" : "Privacy settings unavailable"}
+            message={result.live.offline ? "Connect to manage privacy settings." : result.live.failure ?? "Try again in a moment."}
+          />
+          <View style={{ flexDirection: "row" }}>
+            <Button title="Retry" icon="reset" size="small" variant="quiet" onPress={() => result.live.retry()} />
+          </View>
+        </Stack>
+      ) : (
         <Stack gap="lg">
-          {SETTINGS.map(({ id, label, says }) => {
-            const level = (data[id] ?? "PUBLIC") as PrivacyLevel;
-            const known = (PRIVACY_LEVELS as readonly string[]).includes(level);
-            return (
-              <View key={id} testID={`account-privacy-${id}`}>
-                <Select label={label} value={known ? level : "FRIENDS"} options={PRIVACY_LEVELS.map((value) => ({ value, label: LEVEL_NAMES[value] }))} onChange={(value) => void change(id, value as PrivacyLevel)} />
-                <Text variant="caption" tone="soft">{says(known ? LEVEL_NAMES[level] : "Friends")}</Text>
-              </View>
-            );
-          })}
+          {PRIVACY_GROUPS.map((group) => (
+            <SettingsGroup key={group.label} label={group.label}>
+              {group.items.map((item, idx) => {
+                const raw = (data[item.id] ?? "PUBLIC") as PrivacyLevel;
+                const value: PrivacyLevel = (PRIVACY_LEVELS as readonly string[]).includes(raw) ? raw : "FRIENDS";
+                return (
+                  <View
+                    key={item.id}
+                    testID={`account-privacy-${item.id}`}
+                    style={saving === item.id ? { opacity: 0.65 } : undefined}
+                  >
+                    <View
+                      style={{
+                        flexDirection: stacked ? "column" : "row",
+                        alignItems: stacked ? "stretch" : "center",
+                        justifyContent: "space-between",
+                        gap: stacked ? space.xs : space.md,
+                        paddingHorizontal: space.md,
+                        paddingVertical: space.sm + 2,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, minWidth: 0, flex: stacked ? undefined : 1 }}>
+                        <Icon name={item.icon} size={18} color={color.inkSoft} />
+                        <Text variant="small" numberOfLines={2} style={{ flex: 1 }}>{item.title}</Text>
+                      </View>
+                      <Segmented<PrivacyLevel>
+                        label={item.title}
+                        fit={stacked}
+                        value={value}
+                        options={LEVEL_OPTIONS}
+                        onChange={(next) => {
+                          if (next !== value) void change(item.id, next);
+                        }}
+                      />
+                    </View>
+                    {idx < group.items.length - 1 ? (
+                      <View style={{ paddingLeft: space.md + 18 + space.md }}>
+                        <Divider />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </SettingsGroup>
+          ))}
         </Stack>
       )}
     </AccountSection>

@@ -19,7 +19,11 @@ const TRACKS = [
  */
 const fence = (language, value) => ["```" + language, typeof value === "string" ? value : JSON.stringify(value), "```"];
 export const SYLVIE_FIXTURE_REPLY = [
-  "Here is a quick set for **inclined planes**. Resolve along and across the slope: $R = mg\\cos\\theta$.",
+  "Here is a quick set for **inclined planes**. Resolve along and across the slope: $R = mg\\cos\\theta$, and on a rough slope \\(\\mu_s R\\) is the most friction can give.",
+  "",
+  "\\[",
+  "a = \\frac{mg\\sin\\theta - \\mu R}{m} = g\\left(\\sin\\theta - \\mu\\cos\\theta\\right)",
+  "\\]",
   "",
   "> [!tip] Remember",
   "> Draw the forces before you write any equations.",

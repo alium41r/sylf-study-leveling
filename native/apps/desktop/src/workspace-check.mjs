@@ -221,6 +221,10 @@ async function sylvieBlocksGroup(t) {
   checks.sylvieBlocksCardsAreSections = (await Promise.all(CARDS.map((card) => t.has(reply(`sylvie-card-${card}`))))).every(Boolean) && await says("Block on a slope") && await says("Practice this week");
   checks.sylvieBlocksNoDirectiveText = !(await says(":::")) && !(await says("```"));
   checks.sylvieBlocksCallouts = (await t.has(reply("sylvie-callout-tip"))) && (await t.has(reply("sylvie-callout-warning")));
+  // Maths is typeset (KaTeX as MathML): inline $…$ and \(…\), and a \[…\] display block, with no raw LaTeX left on screen.
+  await until(async () => (await t.count(`${id("sylvie-reply")} math`)) >= 3, 60);
+  results.sylvieBlocksMath = await js(`(() => { const r = document.querySelector(${JSON.stringify(id("sylvie-reply"))}); return { inline: r.querySelectorAll("[data-testid=math] math").length, block: r.querySelectorAll("[data-testid=math-block] math[display=block]").length, fractions: r.querySelectorAll("mfrac").length, raw: /\\\\(?:frac|theta|mu|sin|cos)|\\\\[()\\[\\]]/.test(r.innerText) }; })()`);
+  checks.sylvieBlocksMathTypeset = results.sylvieBlocksMath.inline >= 2 && results.sylvieBlocksMath.block === 1 && results.sylvieBlocksMath.fractions >= 1 && !results.sylvieBlocksMath.raw;
   results.sylvieBlocksDrawing = await js(`(() => {
     const svg = document.querySelector(${JSON.stringify(`${reply("sylvie-drawing")} svg`)});
     if (!svg) return null;
@@ -251,6 +255,7 @@ async function sylvieBlocksGroup(t) {
       await wake();
       checks[`sylvieBlocksShows_${look}`] = await until(() => t.has(reply("sylvie-quiz")), 200);
     }
+    await reveal(id("sylvie-reply")); await t.sleep(250); await t.shot(`sylvie-blocks-${look}-answer`);
     for (const card of CARDS) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-${look}-${card}`); }
     checks[`sylvieBlocksNoOverflow_${look}`] = !(await t.overflow());
   }

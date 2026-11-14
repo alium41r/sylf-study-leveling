@@ -10,10 +10,17 @@ const SYMBOLS: Record<string, string> = {
   to: "→", rightarrow: "→", leftarrow: "←", leftrightarrow: "↔", Rightarrow: "⇒", Leftarrow: "⇐", Leftrightarrow: "⇔", implies: "⇒", iff: "⇔", mapsto: "↦",
   in: "∈", notin: "∉", subset: "⊂", subseteq: "⊆", supset: "⊃", cup: "∪", cap: "∩", emptyset: "∅", forall: "∀", exists: "∃", neg: "¬", land: "∧", lor: "∨",
   sum: "∑", prod: "∏", int: "∫", oint: "∮", sqrt: "√", ldots: "…", cdots: "⋯", dots: "…", degree: "°", circ: "∘", angle: "∠", perp: "⊥", parallel: "∥", hbar: "ħ", ell: "ℓ",
+  vdots: "⋮", ddots: "⋱", prime: "′", triangle: "△", gets: "←", longrightarrow: "⟶", longleftarrow: "⟵", ll: "≪", gg: "≫", cong: "≅", simeq: "≃", star: "⋆", bullet: "•",
+  setminus: "∖", mid: "∣", nmid: "∤", top: "⊤", bot: "⊥", oplus: "⊕", otimes: "⊗", langle: "⟨", rangle: "⟩", lvert: "|", rvert: "|", lVert: "‖", rVert: "‖", "|": "‖",
+  displaystyle: "", textstyle: "", scriptstyle: "", limits: "", nolimits: "", big: "", Big: "", bigg: "", Bigg: "", bigl: "", bigr: "", Bigl: "", Bigr: "",
   mathbb: "", mathrm: "", mathbf: "", mathit: "", text: "", operatorname: "", left: "", right: "", quad: " ", qquad: "  ", ",": " ", ";": " ", "!": "", " ": " ",
 };
-const SUPERSCRIPT: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", n: "ⁿ", i: "ⁱ", x: "ˣ", y: "ʸ", a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", k: "ᵏ", m: "ᵐ", t: "ᵗ" };
-const SUBSCRIPT: Record<string, string> = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎", a: "ₐ", e: "ₑ", i: "ᵢ", j: "ⱼ", k: "ₖ", m: "ₘ", n: "ₙ", o: "ₒ", x: "ₓ", t: "ₜ" };
+const SUPERSCRIPT: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "−": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", n: "ⁿ", i: "ⁱ", x: "ˣ", y: "ʸ", a: "ᵃ", b: "ᵇ", c: "ᶜ", d: "ᵈ", e: "ᵉ", k: "ᵏ", m: "ᵐ", t: "ᵗ",
+  f: "ᶠ", g: "ᵍ", h: "ʰ", j: "ʲ", l: "ˡ", o: "ᵒ", p: "ᵖ", r: "ʳ", s: "ˢ", u: "ᵘ", v: "ᵛ", w: "ʷ", z: "ᶻ", "∘": "°", "°": "°", "′": "′", "*": "*", T: "ᵀ" };
+const SUBSCRIPT: Record<string, string> = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋", "−": "₋", "=": "₌", "(": "₍", ")": "₎", a: "ₐ", e: "ₑ", i: "ᵢ", j: "ⱼ", k: "ₖ", m: "ₘ", n: "ₙ", o: "ₒ", x: "ₓ", t: "ₜ",
+  h: "ₕ", l: "ₗ", p: "ₚ", r: "ᵣ", s: "ₛ", u: "ᵤ", v: "ᵥ" };
+/** Blackboard letters, for \mathbb{R} and friends. */
+const DOUBLE_STRUCK: Record<string, string> = { R: "ℝ", N: "ℕ", Z: "ℤ", Q: "ℚ", C: "ℂ", P: "ℙ", E: "𝔼" };
 
 /** Reads a `{...}` group starting at `from`, which must be the opening brace. Returns the inside and where it ended, or null if it never closes. */
 function group(source: string, from: number): { inner: string; end: number } | null {
@@ -62,9 +69,16 @@ export function readMath(source: string): string {
         if (text[at] === "[") { const close = text.indexOf("]", at); if (close > at) { root = readMath(text.slice(at + 1, close)); at = close + 1; } }
         const body = argument(text, at);
         if (body) { out += `${root ? `${script(root, SUPERSCRIPT, "^")}` : ""}√${wrap(readMath(body.inner))}`; at = body.end; continue; }
-      } else if (["mathbb", "mathrm", "mathbf", "mathit", "text", "operatorname", "mathcal"].includes(word)) {
+      } else if (word === "mathbb") {
+        const body = argument(text, at);
+        if (body) { out += [...body.inner].map((letter) => DOUBLE_STRUCK[letter] ?? letter).join(""); at = body.end; continue; }
+      } else if (["mathrm", "mathbf", "mathit", "mathsf", "mathtt", "boldsymbol", "bm", "text", "textrm", "textbf", "textit", "mbox", "operatorname", "mathcal", "boxed"].includes(word)) {
         const body = argument(text, at);
         if (body) { out += readMath(body.inner); at = body.end; continue; }
+      } else if (word === "begin" || word === "end") {
+        // An environment's frame (aligned, cases, matrix…) has no reading of its own; its rows are read as they come.
+        const name = text[at] === "{" ? group(text, at) : null;
+        if (name) { at = name.end; if (word === "begin" && /^(?:array|tabular)$/.test(name.inner) && text[at] === "{") at = group(text, at)?.end ?? at; if (word === "end") out += " "; continue; }
       } else if (word === "binom") {
         const top = argument(text, at);
         const bottom = top ? argument(text, top.end) : null;
@@ -75,7 +89,7 @@ export function readMath(source: string): string {
       } else if (["sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "det", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh"].includes(word)) { out += word; continue; }
       else if (word in SYMBOLS) { out += SYMBOLS[word]; continue; }
       else if (word === "{" || word === "}" || word === "%" || word === "$" || word === "_" || word === "&" || word === "#") { out += word; continue; }
-      else if (word === "\\") { out += " "; continue; }
+      else if (word === "\\") { out += "; "; continue; }
       // Not known: keep it exactly as written, braces and all.
       out += `\\${word}`;
       const kept = text[at] === "{" ? group(text, at) : null;
@@ -87,8 +101,9 @@ export function readMath(source: string): string {
       if (body) { out += script(readMath(body.inner), char === "^" ? SUPERSCRIPT : SUBSCRIPT, char); at = body.end; continue; }
     }
     if (char === "{" || char === "}") { at++; continue; }
+    if (char === "&") { out += " "; at++; continue; }
     out += char;
     at++;
   }
-  return out.replace(/ {2,}/g, " ");
+  return out.replace(/ {2,}/g, " ").replace(/(?:\s*;\s*)+$/, "").replace(/\s*;\s*;/g, ";").replace(/\s+;/g, ";").trim();
 }

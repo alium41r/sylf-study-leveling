@@ -10,7 +10,7 @@ describe("parseInline", () => {
   it("keeps only http and https link targets, and shows the label for anything else", () => {
     expect(parseInline("[ok](https://example.com/a)")).toEqual([{ kind: "link", text: "ok", href: "https://example.com/a" }]);
     expect(parseInline("[bad](javascript:alert(1))").some((span) => span.kind === "link")).toBe(false);
-    expect(parseInline("[bad](javascript:alert(1))")[0]).toEqual({ kind: "text", text: "bad" });
+    expect(parseInline("[bad](javascript:alert(1))")[0]).toEqual({ kind: "text", text: "bad)" });
     expect(safeHref("data:text/html,x")).toBeNull();
     expect(safeHref("sylf-native://x")).toBeNull();
   });
@@ -91,5 +91,32 @@ describe("fenced payloads", () => {
     expect(parseRichText(chart.slice(0, -3), { live: true })).toEqual([{ kind: "pending", payload: "chart" }]);
     expect(parseRichText(chart.slice(0, -3))[0]).toMatchObject({ kind: "payload" });
     expect(parseRichText("```ts\nconst a", { live: true })).toEqual([{ kind: "code", text: "const a", language: "ts" }]);
+  });
+});
+
+describe("maths delimiters", () => {
+  const math = (source: string) => parseInline(source).filter((span) => span.kind === "math").map((span) => span.text);
+  it("reads $…$, \\(…\\) and $$…$$ inside a line", () => {
+    expect(math("so $W\\sin\\theta$ and \\(a = g\\sin\\theta\\) and $$F = ma$$ too")).toEqual(["W\\sin\\theta", "a = g\\sin\\theta", "F = ma"]);
+    expect(math("$x$ and $\\mu_s=0.5$")).toEqual(["x", "\\mu_s=0.5"]);
+  });
+  it("leaves money as money, and reads \\$ as a dollar", () => {
+    expect(math("It costs $5 and $10 today.")).toEqual([]);
+    expect(parseInline("It costs $5 and $10 today.")).toEqual([{ kind: "text", text: "It costs $5 and $10 today." }]);
+    expect(parseInline("Pay \\$20, then solve $x$.")).toEqual([{ kind: "text", text: "Pay $20, then solve " }, { kind: "math", text: "x" }, { kind: "text", text: "." }]);
+  });
+  it("reads display maths in every form models write it", () => {
+    const blocks = (source: string) => parseRichText(source).filter((block) => block.kind === "math").map((block) => (block as { text: string }).text);
+    expect(blocks("$$\nx^2\n$$")).toEqual(["x^2"]);
+    expect(blocks("$$x^2 + 1$$")).toEqual(["x^2 + 1"]);
+    expect(blocks("$$x^2\n+ 1$$")).toEqual(["x^2\n+ 1"]);
+    expect(blocks("\\[\n\\frac{a}{b}\n\\]")).toEqual(["\\frac{a}{b}"]);
+    expect(blocks("\\[ E = mc^2 \\]")).toEqual(["E = mc^2"]);
+    expect(blocks("Before\n\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}\nAfter")).toEqual(["\\begin{aligned}\na &= b \\\\\nc &= d\n\\end{aligned}"]);
+    expect(parseRichText("Before\n\\begin{aligned}\na &= b\n\\end{aligned}\nAfter").map((block) => block.kind)).toEqual(["paragraph", "math", "paragraph"]);
+  });
+  it("does not read maths inside code", () => {
+    expect(parseRichText("```\n$$x$$\n\\[y\\]\n```")).toEqual([{ kind: "code", text: "$$x$$\n\\[y\\]", language: "" }]);
+    expect(math("`$x$`")).toEqual([]);
   });
 });

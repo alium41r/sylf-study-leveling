@@ -1,0 +1,83 @@
+{
+  "summary": {
+    "passed": true,
+    "total": 22,
+    "failed": []
+  },
+  "checks": {
+    "sylvieBlocksQuestionShownOnceWhileStreaming": true,
+    "sylvieBlocksReplyRecorded": true,
+    "sylvieBlocksCardsAreSections": true,
+    "sylvieBlocksNoDirectiveText": true,
+    "sylvieBlocksCallouts": true,
+    "sylvieBlocksMathTypeset": true,
+    "sylvieBlocksDrawingDropsUnsafe": true,
+    "sylvieBlocksDrawingKeepsContent": true,
+    "sylvieBlocksDrawingIdsArePrivate": true,
+    "sylvieBlocksDrawingTakesThemeInk": true,
+    "sylvieBlocksChartDraws": true,
+    "sylvieBlocksNoOverflow_dark": true,
+    "sylvieBlocksShows_light": true,
+    "sylvieBlocksNoOverflow_light": true,
+    "sylvieBlocksShows_custom": true,
+    "sylvieBlocksNoOverflow_custom": true,
+    "sylvieBlocksFlashcardsFlipAndStep": true,
+    "sylvieBlocksQuizMarksAndReveals": true,
+    "sylvieBlocksChecklistTicks": true,
+    "sylvieBlocksShows_compact": true,
+    "sylvieBlocksCompactNoOverflow": true,
+    "noConsoleErrors": true
+  },
+  "results": {
+    "sylvieBlocksQuestionCopiesWhileStreaming": 1,
+    "sylvieBlocksSawPendingPlaceholder": true,
+    "sylvieBlocksMath": {
+      "inline": 6,
+      "block": 1,
+      "fractions": 1,
+      "raw": false
+    },
+    "sylvieBlocksDrawing": {
+      "tags": [
+        "g",
+        "defs",
+        "marker",
+        "path",
+        "polygon",
+        "rect",
+        "line",
+        "text"
+      ],
+      "handlers": 0,
+      "texts": [
+        "mg",
+        "R",
+        "θ = 24°"
+      ],
+      "markers": [
+        "d_r_1_-arrow"
+      ],
+      "ends": [
+        "url(#d_r_1_-arrow)",
+        "url(#d_r_1_-arrow)"
+      ],
+      "slope": "#eceaf3",
+      "block": "#1e1c24"
+    },
+    "sylvieBlocksChartBars": 10,
+    "sylvieBlocksFlashcardFront": "Card 1 of 3: Weight component down the slope",
+    "sylvieBlocksFlashcardBack": "Answer 1 of 3: mgsinθ",
+    "sylvieBlocksFlashcardNext": "Card 2 of 3: Weight component into the slope",
+    "sylvieBlocksChecklistBefore": [
+      "true",
+      "false",
+      "false"
+    ],
+    "sylvieBlocksChecklistAfter": [
+      "true",
+      "true",
+      "false"
+    ],
+    "consoleErrors": []
+  }
+}

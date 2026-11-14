@@ -33,31 +33,69 @@ export interface RichTextOptions {
 
 export const safeHref = (href: string) => (/^https?:\/\/[^\s]+$/i.test(href.trim()) ? href.trim() : null);
 
-const INLINE = /(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$[^$\n]+\$)|(\[[^\]\n]+\]\([^)\s]+\))/g;
+// Inline maths is `$…$` (Pandoc's rule: no space just inside either dollar, and no digit right after the closing one, so "$5 and $10" stays money),
+// `\\(…\\)` or `$$…$$` written inside a line. `\\$` is a literal dollar.
+const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))/g;
 export function parseInline(source: string): Span[] {
   const spans: Span[] = [];
   let last = 0;
+  const text = (value: string) => { const previous = spans[spans.length - 1]; if (previous?.kind === "text") previous.text += value; else spans.push({ kind: "text", text: value }); };
   for (const match of source.matchAll(INLINE)) {
     const at = match.index ?? 0;
-    if (at > last) spans.push({ kind: "text", text: source.slice(last, at) });
+    if (at > last) text(source.slice(last, at));
     const token = match[0];
-    if (match[1]) spans.push({ kind: "bold", text: token.slice(2, -2) });
-    else if (match[2]) spans.push({ kind: "italic", text: token.slice(1, -1) });
-    else if (match[3]) spans.push({ kind: "code", text: token.slice(1, -1) });
-    else if (match[4]) spans.push({ kind: "math", text: token.slice(1, -1) });
+    if (match[1]) text("$");
+    else if (match[2]) spans.push({ kind: "bold", text: token.slice(2, -2) });
+    else if (match[3]) spans.push({ kind: "italic", text: token.slice(1, -1) });
+    else if (match[4]) spans.push({ kind: "code", text: token.slice(1, -1) });
+    else if (match[5]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });
+    else if (match[6]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });
+    else if (match[7]) spans.push({ kind: "math", text: token.slice(1, -1) });
     else {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
       const href = link ? safeHref(link[2]!) : null;
-      spans.push(href && link ? { kind: "link", text: link[1]!, href } : { kind: "text", text: link ? link[1]! : token });
+      if (href && link) spans.push({ kind: "link", text: link[1]!, href });
+      else text(link ? link[1]! : token);
     }
     last = at + token.length;
   }
-  if (last < source.length) spans.push({ kind: "text", text: source.slice(last) });
+  if (last < source.length) text(source.slice(last));
   return spans;
 }
 
 const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
 const isRule = (line: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+
+const ENVIRONMENTS = "equation|align|aligned|alignat|gather|gathered|multline|split|cases|matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|array";
+/**
+ * Display maths starting at `lines[start]`: `$$` or `\\[` on their own lines, either one wrapping its formula on a single line, a formula that opens on the
+ * first line and closes on a later one, or a bare `\\begin{aligned}`-style environment. Returns the formula and the last line it used, or null.
+ */
+function readDisplayMath(lines: string[], start: number): { text: string; end: number } | null {
+  const line = lines[start]!.trim();
+  const pairs: [string, string][] = [["$$", "$$"], ["\\[", "\\]"]];
+  for (const [open, close] of pairs) {
+    if (!line.startsWith(open)) continue;
+    const first = line.slice(open.length);
+    if (first.trimEnd().endsWith(close) && first.trim().length >= close.length && first.trim() !== "") return { text: first.trimEnd().slice(0, -close.length).trim(), end: start };
+    const body = first.trim() ? [first] : [];
+    let at = start + 1;
+    for (; at < lines.length; at++) {
+      const next = lines[at]!.trimEnd();
+      if (next.trim() === close) break;
+      if (next.endsWith(close)) { body.push(next.slice(0, -close.length)); break; }
+      body.push(lines[at]!);
+    }
+    return { text: body.join("\n").trim(), end: Math.min(at, lines.length - 1) };
+  }
+  const environment = new RegExp(`^\\\\begin\\{(${ENVIRONMENTS})(\\*?)\\}`).exec(line);
+  if (!environment) return null;
+  const closing = `\\end{${environment[1]}${environment[2]}}`;
+  const body: string[] = [];
+  let at = start;
+  for (; at < lines.length; at++) { body.push(lines[at]!); if (lines[at]!.includes(closing)) break; }
+  return { text: body.join("\n").trim(), end: Math.min(at, lines.length - 1) };
+}
 
 const CALLOUT = /^>\s?\[!([A-Za-z]{1,16})\]\s*(.*)$/;
 const CALLOUT_TONES: Record<string, CalloutTone> = { tip: "tip", hint: "tip", success: "tip", warning: "warning", caution: "warning", danger: "warning", important: "warning" };
@@ -87,11 +125,11 @@ export function parseRichText(source: string, options: RichTextOptions = {}, dep
       blocks.push({ kind: "code", text: body.join("\n"), language: fence[1] ?? "" });
       continue;
     }
-    if (/^\s*\$\$\s*$/.test(line)) {
+    const display = readDisplayMath(lines, index);
+    if (display) {
       flush();
-      const body: string[] = [];
-      for (index++; index < lines.length && !/^\s*\$\$\s*$/.test(lines[index]!); index++) body.push(lines[index]!);
-      blocks.push({ kind: "math", text: body.join("\n").trim() });
+      blocks.push({ kind: "math", text: display.text });
+      index = display.end;
       continue;
     }
     const heading = /^(#{1,6})\s+(.+)$/.exec(line);

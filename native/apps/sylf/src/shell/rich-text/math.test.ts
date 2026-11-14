@@ -26,3 +26,18 @@ describe("readMath", () => {
     expect(readMath("")).toBe("");
   });
 });
+
+describe("readMath, more of what models write", () => {
+  it("reads the letters and degree signs Unicode has small forms for", () => {
+    expect(readMath("\\mu_s")).toBe("μₛ");
+    expect(readMath("\\mu_k")).toBe("μₖ");
+    expect(readMath("30^\\circ")).toBe("30°");
+    expect(readMath("A^T")).toBe("Aᵀ");
+  });
+  it("reads environments row by row, and blackboard letters", () => {
+    expect(readMath("\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}")).toBe("a = b; c = d");
+    expect(readMath("x \\in \\mathbb{R}")).toBe("x ∈ ℝ");
+    expect(readMath("\\boxed{x = 2}")).toBe("x = 2");
+    expect(readMath("\\displaystyle \\left( \\frac{1}{2} \\right)")).toBe("( 1⁄2 )");
+  });
+});

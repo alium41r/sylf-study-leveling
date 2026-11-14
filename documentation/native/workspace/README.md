@@ -2,6 +2,8 @@
 
 **Phases 7, 8 and 10, 31 October 2026.** The current contract for the Workspace Space in Sylf Native. Source wins if anything here disagrees: [`native/packages/spaces/src/workspace`](../../../native/packages/spaces/src/workspace/) and [`native/apps/sylf/src/spaces/workspace`](../../../native/apps/sylf/src/spaces/workspace/). Decisions are in [ADR 0006](../decisions/0006-workspace-canvas-and-windows.md), and the evidence is in the [Phase 7](../reports/phase-7/report.md) and [Phase 8](../reports/phase-8/report.md) reports.
 
+**Proposed, 14 November 2026, not built.** Sylvie living on the canvas (cards on the dot grid, visible steps, reading open windows with consent, and a floating-window mode) is planned in [sylvie-canvas/plan-simple.md](sylvie-canvas/plan-simple.md) and [sylvie-canvas/plan-detailed.md](sylvie-canvas/plan-detailed.md), and awaits the owner's approval. Nothing below describes it yet.
+
 Labels: **Confirmed** came from the owner's brief or master plan. **Proposed** is a decision from these phases the owner can still change.
 
 **Updated 4 November 2026 (Expansion Part 2).** Workspace has **eight tools**: Notes, PDFs, Whiteboard, Sylvie, Calculator, Timer, Audio and Resources. **Planner and Calendar moved to Home's Plan** once its parity list passed ([ADR 0014](../decisions/0014-home-hub-and-workspace-scope.md)), and Alt+1 to 9 and Alt+0 follow the new order. A saved layout that held them still opens, because unknown tools are dropped and the rest survives. The Timer tool offers **Enter focus**, and Audio is the one native engine, shared with the Focus environment. Text below that names Planner or Calendar describes Workspace as it was in Phase 13.

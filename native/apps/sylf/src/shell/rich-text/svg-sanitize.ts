@@ -178,15 +178,49 @@ export function svgFrame(root: SvgNode): { x: number; y: number; width: number; 
   return { x: 0, y: 0, width: 300, height: 150 };
 }
 
-const INKS = new Set(["currentcolor", "black", "#000", "#000f", "#000000", "#000000ff", "#111", "#111111", "#222", "#222222", "#333", "#333333"]);
-const PAPERS = new Set(["white", "#fff", "#ffff", "#ffffff", "#ffffffff"]);
+/** Named greys, read as amounts of ink like any other neutral. Every other name is a colour and is kept. */
+const NAMED_NEUTRALS: Record<string, string> = { black: "#000000", white: "#ffffff", gray: "#808080", grey: "#808080", silver: "#c0c0c0", lightgray: "#d3d3d3", lightgrey: "#d3d3d3", darkgray: "#a9a9a9", darkgrey: "#a9a9a9", dimgray: "#696969", slategray: "#708090" };
+/** A colour whose channels differ by no more than this (of 255) reads as grey: ink on paper, not a colour the drawing means. */
+const NEUTRAL_SPREAD = 51;
+
+/** Reads #rgb, #rgba, #rrggbb, #rrggbbaa and rgb()/rgba() into channels (0 to 255) and alpha (0 to 1), or null. */
+export function readColor(value: string): [number, number, number, number] | null {
+  const key = value.trim().toLowerCase();
+  const named = NAMED_NEUTRALS[key];
+  if (named) return readColor(named);
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(key)?.[1];
+  if (hex) {
+    const full = hex.length <= 4 ? [...hex].map((digit) => digit + digit).join("") : hex;
+    const channel = (at: number) => parseInt(full.slice(at, at + 2), 16);
+    return [channel(0), channel(2), channel(4), full.length === 8 ? channel(6) / 255 : 1];
+  }
+  const rgb = /^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/.exec(key);
+  if (!rgb) return null;
+  const part = (text: string, scale: number) => Math.min(scale, Math.max(0, text.endsWith("%") ? (Number.parseFloat(text) / 100) * scale : Number.parseFloat(text)));
+  const alpha = rgb[4] === undefined ? 1 : part(rgb[4], 1);
+  const channels = [part(rgb[1]!, 255), part(rgb[2]!, 255), part(rgb[3]!, 255)];
+  return channels.every(Number.isFinite) && Number.isFinite(alpha) ? [channels[0]!, channels[1]!, channels[2]!, alpha] : null;
+}
+
+const toHex = (channels: number[]) => `#${channels.map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
+
 /**
- * The theme's colour for a paint the model chose. `currentColor`, black and near-black become the ink of the current theme, and white becomes the card's
- * surface, so a drawing made for white paper reads the same in dark mode. Every other colour (and `none`, and a local gradient) is kept as written.
+ * The theme's colour for a paint the model chose. A model draws for white paper, so its greys are read as amounts of ink on that paper: black and
+ * `currentColor` become the theme's ink, white becomes the surface the drawing sits on, and every grey between (slate text, a light fill) lands the same
+ * share of the way from ink to surface. A drawing made for white paper then reads the same in dark mode and with custom colours. Real colours (a red
+ * force arrow, a blue label), `none` and local gradients are kept exactly as written. Alpha is kept.
  */
 export function themePaint(value: string, theme: { ink: string; surface: string }): string {
-  const key = value.trim().toLowerCase();
-  if (INKS.has(key)) return theme.ink;
-  if (PAPERS.has(key)) return theme.surface;
-  return value;
+  if (value.trim().toLowerCase() === "currentcolor") return theme.ink;
+  const color = readColor(value);
+  if (!color) return value;
+  const [red, green, blue, alpha] = color;
+  const spread = Math.max(red, green, blue) - Math.min(red, green, blue);
+  if (spread > NEUTRAL_SPREAD) return value;
+  const ink = readColor(theme.ink);
+  const paper = readColor(theme.surface);
+  const lightness = (Math.max(red, green, blue) + Math.min(red, green, blue)) / 2 / 255;
+  if (!ink || !paper) return lightness < 0.5 ? theme.ink : theme.surface;
+  const mixed = [0, 1, 2].map((index) => ink[index]! + (paper[index]! - ink[index]!) * lightness);
+  return alpha < 1 ? `rgba(${mixed.map(Math.round).join(", ")}, ${+alpha.toFixed(3)})` : toHex(mixed);
 }

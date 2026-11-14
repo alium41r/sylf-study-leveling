@@ -5,7 +5,7 @@
 // SYLF_WORKSPACE_CHECK_OUT. SYLF_WORKSPACE_CHECK_ONLY=<group,group> runs part of it.
 import fs from "node:fs";
 import path from "node:path";
-import { app } from "electron";
+import { app, BrowserWindow } from "electron";
 import { APP_ORIGIN } from "./security.mjs";
 
 const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
@@ -181,12 +181,23 @@ async function sylvieBlocksGroup(t) {
   const reply = (/** @type {string} */ name) => `${id("sylvie-reply")} ${id(name)}`;
   const until = async (/** @type {() => Promise<boolean>} */ test, tries = 100) => { for (let attempt = 0; attempt < tries; attempt++) { if (await test()) return true; await t.sleep(100); } return false; };
   const says = (/** @type {string} */ text) => js(`document.body.innerText.includes(${JSON.stringify(text)})`);
-  const reveal = (/** @type {string} */ selector) => js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.scrollIntoView({ block: "start" }); return true; })()`);
+  // A window macOS counts as covered stops painting, and then nothing measures its size (the chart) or shows in a capture. This keeps it painting
+  // without taking focus: raise it, nudge the pointer, and ask for a frame.
+  const wake = async () => {
+    const owner = BrowserWindow.fromWebContents(t.contents);
+    owner?.showInactive();
+    owner?.moveTop();
+    t.contents.sendInputEvent({ type: "mouseMove", x: 4, y: 300 });
+    t.contents.invalidate();
+    await t.sleep(150);
+  };
+  const reveal = async (/** @type {string} */ selector) => { const found = await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.scrollIntoView({ block: "start" }); return true; })()`); await wake(); return found; };
   const CARDS = ["diagram", "practice", "facts", "quiz", "today"];
   const looks = /** @type {[string, string][]} */ ([["dark", "theme=signature&mode=dark"], ["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]);
   const title = await js("document.title");
   await t.resize(1280, 820);
   await t.fresh(`wsOpen=sylvie&wsLayout=focus&${looks[0][1]}`);
+  await wake();
   await until(() => t.has(id("sylvie-input")));
   await t.clickOn(id("sylvie-input"));
   t.contents.insertText("Help me with forces on a slope");
@@ -230,11 +241,16 @@ async function sylvieBlocksGroup(t) {
   checks.sylvieBlocksDrawingIdsArePrivate = !!drawing && drawing.markers.length === 1 && drawing.markers[0] !== "arrow" && drawing.ends.every((/** @type {string} */ end) => end === `url(#${drawing.markers[0]})`);
   checks.sylvieBlocksDrawingTakesThemeInk = !!drawing && !["black", "#000", "#000000"].includes(String(drawing.slope).toLowerCase()) && String(drawing.block).toLowerCase() !== "white";
   // The chart measures its width before it draws.
-  await until(async () => (await t.count(`${reply("sylvie-chart")} svg rect`)) > 0, 40);
+  await until(async () => { await wake(); return (await t.count(`${reply("sylvie-chart")} svg rect`)) > 0; }, 60);
   results.sylvieBlocksChartBars = await t.count(`${reply("sylvie-chart")} svg rect`);
   checks.sylvieBlocksChartDraws = results.sylvieBlocksChartBars === 10 && await says("Slopes") && await says("Pulleys");
   for (const [look, query] of looks) {
-    if (look !== "dark") { await t.open(`space=workspace&wsClear=1&wsOpen=sylvie&wsLayout=focus&${query}`); await until(() => t.has(reply("sylvie-quiz"))); }
+    if (look !== "dark") {
+      await t.open(`space=workspace&wsClear=1&wsOpen=sylvie&wsLayout=focus&${query}`);
+      // A window that never appears must fail here, not leave blank screenshots behind.
+      await wake();
+      checks[`sylvieBlocksShows_${look}`] = await until(() => t.has(reply("sylvie-quiz")), 200);
+    }
     for (const card of CARDS) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-${look}-${card}`); }
     checks[`sylvieBlocksNoOverflow_${look}`] = !(await t.overflow());
   }
@@ -267,7 +283,8 @@ async function sylvieBlocksGroup(t) {
   // A compact window: the blocks fit a phone-sized width with no sideways scroll.
   await t.resize(480, 800);
   await t.open(`space=workspace&wsClear=1&wsOpen=sylvie&wsLayout=focus&${looks[1][1]}`);
-  await until(() => t.has(reply("sylvie-quiz")));
+  await wake();
+  checks.sylvieBlocksShows_compact = await until(() => t.has(reply("sylvie-quiz")), 200);
   for (const card of ["diagram", "practice", "quiz"]) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-compact-light-${card}`); }
   checks.sylvieBlocksCompactNoOverflow = !(await t.overflow());
   await t.resize(1280, 820);

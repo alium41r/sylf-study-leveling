@@ -1,7 +1,7 @@
 {
   "summary": {
     "passed": true,
-    "total": 18,
+    "total": 21,
     "failed": []
   },
   "checks": {
@@ -16,11 +16,14 @@
     "sylvieBlocksDrawingTakesThemeInk": true,
     "sylvieBlocksChartDraws": true,
     "sylvieBlocksNoOverflow_dark": true,
+    "sylvieBlocksShows_light": true,
     "sylvieBlocksNoOverflow_light": true,
+    "sylvieBlocksShows_custom": true,
     "sylvieBlocksNoOverflow_custom": true,
     "sylvieBlocksFlashcardsFlipAndStep": true,
     "sylvieBlocksQuizMarksAndReveals": true,
     "sylvieBlocksChecklistTicks": true,
+    "sylvieBlocksShows_compact": true,
     "sylvieBlocksCompactNoOverflow": true,
     "noConsoleErrors": true
   },

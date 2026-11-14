@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SVG_LIMITS, SVG_TAGS, sanitizeSvg, svgFrame, themePaint, type SvgChild, type SvgNode } from "./svg-sanitize";
+import { SVG_LIMITS, SVG_TAGS, readColor, sanitizeSvg, svgFrame, themePaint, type SvgChild, type SvgNode } from "./svg-sanitize";
 
 /** Every element and attribute left in a tree, so a test can assert nothing unsafe survived anywhere in it. */
 function walk(node: SvgNode, out: { tags: string[]; attrs: [string, string][]; text: string[] } = { tags: [], attrs: [], text: [] }) {
@@ -136,15 +136,38 @@ describe("svgFrame and themePaint", () => {
     expect(svgFrame(sanitizeSvg(`<svg width="80" height="40"/>`)!)).toEqual({ x: 0, y: 0, width: 80, height: 40 });
     expect(svgFrame(sanitizeSvg(`<svg width="100%" height="40"/>`)!)).toEqual({ x: 0, y: 0, width: 300, height: 150 });
   });
-  it("maps ink and paper to the theme and keeps every other colour", () => {
+  it("maps ink and paper to the theme and keeps every real colour", () => {
     const theme = { ink: "#eeeeee", surface: "#202020" };
     expect(themePaint("currentColor", theme)).toBe("#eeeeee");
     expect(themePaint("BLACK", theme)).toBe("#eeeeee");
     expect(themePaint("#000000", theme)).toBe("#eeeeee");
     expect(themePaint("#FFF", theme)).toBe("#202020");
     expect(themePaint("white", theme)).toBe("#202020");
-    expect(themePaint("red", theme)).toBe("red");
-    expect(themePaint("none", theme)).toBe("none");
-    expect(themePaint("url(#fade)", theme)).toBe("url(#fade)");
+    for (const kept of ["red", "#dc2626", "#2563eb", "#16a34a", "rgb(124, 58, 237)", "none", "url(#fade)", "transparent"]) expect(themePaint(kept, theme)).toBe(kept);
+  });
+  it("reads every grey as an amount of ink, so a drawing made for white paper reads on a dark theme", () => {
+    // A real DeepSeek drawing (14 November 2026) used Tailwind slate greys meant for white paper.
+    const dark = { ink: "#ffffff", surface: "#000000" };
+    expect(themePaint("#808080", dark)).toBe("#7f7f7f");
+    const slateText = readColor(themePaint("#334155", dark))!;
+    const nearWhiteFill = readColor(themePaint("#eef2f6", dark))!;
+    expect(slateText[0]).toBeGreaterThan(170);
+    expect(nearWhiteFill[0]).toBeLessThan(20);
+    // On white paper with black ink, a grey stays (almost exactly) where it was.
+    const light = { ink: "#000000", surface: "#ffffff" };
+    const kept = readColor(themePaint("#475569", light))!;
+    expect(Math.abs(kept[0] - 0x55)).toBeLessThan(12);
+    // Alpha is kept, and an unreadable theme falls back to plain ink or surface.
+    expect(themePaint("rgba(0, 0, 0, 0.5)", dark)).toBe("rgba(255, 255, 255, 0.5)");
+    expect(themePaint("#11111180", dark)).toMatch(/^rgba\(\d+, \d+, \d+, 0\.502\)$/);
+    expect(themePaint("#222", { ink: "oklch(0.9 0 0)", surface: "oklch(0.2 0 0)" })).toBe("oklch(0.9 0 0)");
+  });
+  it("reads colours in the forms a drawing uses, and refuses the rest", () => {
+    expect(readColor("#abc")).toEqual([0xaa, 0xbb, 0xcc, 1]);
+    expect(readColor("#aabbcc80")?.[3]).toBeCloseTo(0.502, 3);
+    expect(readColor("rgb(10%, 20%, 30%)")).toEqual([25.5, 51, 76.5, 1]);
+    expect(readColor("rgba(1, 2, 3, 0.4)")).toEqual([1, 2, 3, 0.4]);
+    expect(readColor("SlateGray")).toEqual([0x70, 0x80, 0x90, 1]);
+    for (const bad of ["red", "#12", "hsl(1, 2%, 3%)", "rgb(1,2)", "url(#x)"]) expect(readColor(bad)).toBeNull();
   });
 });

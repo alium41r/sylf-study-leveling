@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Button, ListRow, Sheet, Stack, Text, TextField, useTheme } from "@sylf/design-system";
-import { RichText } from "../../../shell/rich-text/RichText";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
+import { SylvieMessage } from "../../../shell/sylvie/SylvieMessage";
 import { useSylvieTurn } from "../../../shell/sylvie/useSylvieTurn";
 import { useHomeNavigation } from "../../../shell/context";
 import { setPlanPrefill } from "../plan/prefill";
@@ -38,10 +38,10 @@ export function QuickAsk({ open, onClose, onLeave }: { open: boolean; onClose: (
             <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 340 }} contentContainerStyle={{ gap: space.md }} testID="quick-ask-conversation">
               {history.map((message, index) => message.type === "USER"
                 ? <View key={message.id} style={{ alignSelf: "flex-end", maxWidth: "88%", paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: shape.radius.md, backgroundColor: color.selected }}><Text variant="small">{message.content}</Text></View>
-                : <RichText key={message.id} text={message.content} {...(index === history.length - 1 ? { testID: "quick-ask-reply" } : {})} />)}
+                : <SylvieMessage key={message.id} text={message.content} {...(index === history.length - 1 ? { testID: "quick-ask-reply" } : {})} />)}
               {turn.asked && !recorded ? <View style={{ alignSelf: "flex-end", maxWidth: "88%", paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: shape.radius.md, backgroundColor: color.selected }}><Text variant="small">{turn.asked}</Text></View> : null}
               {turn.working && !turn.text ? <Text variant="small" tone="soft" testID="quick-ask-status">{turn.status ?? "Thinking"}</Text> : null}
-              {turn.text && !recorded ? <RichText text={turn.text} testID="quick-ask-reply" /> : null}
+              {turn.text && !recorded ? <SylvieMessage text={turn.text} live={turn.working} testID="quick-ask-reply" /> : null}
             </ScrollView>
           ) : null}
           {turn.proposal ? (

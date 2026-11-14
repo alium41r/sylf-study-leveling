@@ -1,8 +1,8 @@
 # Sylvie on the Workspace canvas: detailed implementation plan
 
-**Status:** Proposed, awaiting owner approval (14 November 2026). Nothing is implemented.
-**Owner-facing summary:** [plan-simple.md](plan-simple.md). Its section 14 lists the owner's open questions. Read the owner's answers before starting, and record them in section 12 below.
-**Branch:** `native/sylvie-canvas-plan` (from `main` at 167cba2). Implementation starts on a new branch from `main` once this plan is approved.
+**Status:** Approved by the owner (14 November 2026), with the answers in section 12. Stage 1 is built on `native/sylvie-canvas-stage-1`; see [reports/stage-1](reports/stage-1/README.md). Later stages wait for the owner's approval.
+**Owner-facing summary:** [plan-simple.md](plan-simple.md). Its section 14 lists the owner's questions; the answers are in section 12 below.
+**Branch:** the plan is on `native/sylvie-canvas-plan` (from `main` at 167cba2). Each stage is built on `native/sylvie-canvas-stage-<n>`, branched from the previous stage.
 
 This document is for the coding agent. It names the existing owners to extend, the new pieces, the order to build them in, and how each stage is verified. Labels follow the Native convention: **Confirmed** means it was read in the code on 14 November 2026, **Proposed** is this plan's design, and **Open** waits on the owner.
 
@@ -289,10 +289,20 @@ A student on the desktop and tablet can open Sylvie on the canvas, ask the exam-
 
 | # | Question (see plan-simple.md §14) | Owner's answer |
 | --- | --- | --- |
-| 1 | Default presence: canvas or window | |
-| 2 | Consent: ask once or every time | |
-| 3 | Reasoning card: off, optional, or always | |
-| 4 | Web research: automatic or per-turn permission | |
-| 5 | Web app rendering of new cards: later or now | |
-| 6 | Card look: Sylf tokens with the recording's dotted connectors and pill | |
-| 7 | Should a canvas turn count as heavier against the daily Sylvie allowance? | |
+| 1 | Default presence: canvas or window | **In a window, with the canvas one tap away.** |
+| 2 | Consent: ask once or every time | **Ask once and remember.** |
+| 3 | Reasoning card: off, optional, or always | **Only the steps.** |
+| 4 | Web research: automatic or per-turn permission | **Whenever it helps.** |
+| 5 | Web app rendering of new cards: later or now | **Only Native.** |
+| 6 | Card look: Sylf tokens with the recording's dotted connectors and pill | **Sylf's own colours and themes.** |
+| 7 | Should a canvas turn count as heavier against the daily Sylvie allowance? | Not answered yet. |
+
+Answers recorded on 14 November 2026, before Stage 1. Where they differ from the plan above, they win:
+
+- **Q1.** A new Sylvie window opens as a window. `presence` defaults to `"window"`, and the canvas is one tap away (Stage 2).
+- **Q2.** The workspace consent prompt appears once and the answer is remembered as a device preference (Stage 4). The "Sylvie can see" strip and per-window hide stay.
+- **Q3.** No "How I'm thinking" card and no reasoning setting. Section 3.6, the `reasoning` body field, the `reasoning` SSE event and the `onReasoningDelta` wiring are **dropped** from Stage 3. Steps stay.
+- **Q4.** Sylvie searches the web whenever it helps, with no per-turn permission. Source cards always show what she read (Stage 5).
+- **Q5.** The website does not get the new cards. Stage 2 still adds the display fallback (section 9), so messages written on Native read as clean text on the web rather than showing `:::card` lines or `sylf-*` trailers.
+- **Q6.** Cards use Sylf's own colours and themes (semantic tokens, light and dark, custom accents). The recording's layout ideas (dotted connectors, status pill) may be borrowed, but not its colours.
+- **Q7.** Open. Stage 3 implements only the weight hook at weight 1 (no change to the allowance) until the owner decides.

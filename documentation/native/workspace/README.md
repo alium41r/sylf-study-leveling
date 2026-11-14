@@ -2,7 +2,7 @@
 
 **Phases 7, 8 and 10, 31 October 2026.** The current contract for the Workspace Space in Sylf Native. Source wins if anything here disagrees: [`native/packages/spaces/src/workspace`](../../../native/packages/spaces/src/workspace/) and [`native/apps/sylf/src/spaces/workspace`](../../../native/apps/sylf/src/spaces/workspace/). Decisions are in [ADR 0006](../decisions/0006-workspace-canvas-and-windows.md), and the evidence is in the [Phase 7](../reports/phase-7/report.md) and [Phase 8](../reports/phase-8/report.md) reports.
 
-**Proposed, 14 November 2026, not built.** Sylvie living on the canvas (cards on the dot grid, visible steps, reading open windows with consent, and a floating-window mode) is planned in [sylvie-canvas/plan-simple.md](sylvie-canvas/plan-simple.md) and [sylvie-canvas/plan-detailed.md](sylvie-canvas/plan-detailed.md), and awaits the owner's approval. Nothing below describes it yet.
+**In progress, 14 November 2026.** Sylvie living on the canvas (cards on the dot grid, visible steps, reading open windows with consent, and a floating-window mode) is planned in [sylvie-canvas/plan-simple.md](sylvie-canvas/plan-simple.md) and [sylvie-canvas/plan-detailed.md](sylvie-canvas/plan-detailed.md), approved by the owner with the answers in the plan's section 12, and built one stage at a time. **Stage 1 is built** ([report](sylvie-canvas/reports/stage-1/README.md)): the Sylvie window draws her `:::card` directives as titled sections, and drawings (sanitized SVG), charts, flashcards, quizzes, checklists and callouts from checked payloads. Sylvie on the grid itself (Stage 2 onward) is not built yet.
 
 Labels: **Confirmed** came from the owner's brief or master plan. **Proposed** is a decision from these phases the owner can still change.
 
@@ -106,7 +106,7 @@ Every tool uses its existing backend or local owner. Calendar and Plan are in Ho
 | Notes | `lib/notes` formats, local library (`@sylf/notes`) | **Phase 14:** typed notes (BlockNote) and handwriting, templates, notebooks, search | Sync with web Notes (ADR 0018) |
 | PDFs | `lib/notes/pdf` (`sylf-pdf/1`), local library | **Phase 14:** import, pages, pen and highlighter, notes beside | Text search, PDF export, sync |
 | Whiteboard | A Notes drawing document, `sylf-ink/1` | **Phase 14:** a 3200 × 2200 board, pan and zoom, full ink tools | Text boxes and images |
-| Sylvie | `lib/ai`, `ChatSession`, `/api/system-messages/chat` | Real threads, and a real turn read as it arrives, on the route the web uses | Rich text, images, and confirming a proposal, which stays on the web |
+| Sylvie | `lib/ai`, `ChatSession`, `/api/system-messages/chat` | Real threads, and a real turn read as it arrives, on the route the web uses (the turn runs on `useSylvieTurn`, shared with quick-ask). Images, confirming a proposal, cards as titled sections, and drawings, charts, flashcards, quizzes, checklists and callouts ([Sylvie on the canvas, Stage 1](sylvie-canvas/reports/stage-1/README.md)) | Sylvie on the canvas itself (Stages 2 to 6), maths typesetting |
 | Timer | `lib/timer-engine`, `StudySession`, `/api/sessions` | A window on the one study session: the same session as the dock and Focus, with nothing of its own. Tracked on this device, and it says so | Delivery to the server (Phase 13) |
 | Calculator | `lib/calculator/math-engine`, through `@sylf/shared` | **Everything. This tool is real** | Nothing |
 | Audio | `/api/acoustics`, shell audio player | Catalog and local-file playback, pause, retry and volume | Codec support depends on the runtime |

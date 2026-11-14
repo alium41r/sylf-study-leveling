@@ -1,0 +1,14 @@
+native: npm run verify, 14 November 2026, branch native/sylvie-canvas-stage-1 (final Stage 1 code)
+Steps run in order; any failure stops the chain, so exit 0 means every step passed.
+
+npm notice run typecheck
+npm notice run lint
+npm notice run test
+ Test Files  58 passed (58)
+      Tests  696 passed | 1 skipped (697)
+npm notice run check:boundaries
+  "violations": []
+npm notice run check:single-copy
+npm notice run build:web
+Exported: dist
+exit 0

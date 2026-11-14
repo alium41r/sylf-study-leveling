@@ -1,15 +1,17 @@
-// A conversation with Sylvie. With an account she answers for real, as she types: `sendToSylvie` reads the same route the web uses, so quotas, tools,
-// confirmations and every model choice stay on the server, and a proposal she makes is previewed here and applied only when the person confirms it. The Assistant layout puts this window beside the main tool.
-import { useEffect, useMemo, useRef, useState } from "react";
+// A conversation with Sylvie. With an account she answers for real, as she types: the turn runs on `useSylvieTurn`, the same machinery as quick-ask,
+// which reads the route the web uses, so quotas, tools, confirmations and every model choice stay on the server, and a proposal she makes is previewed here
+// and applied only when the person confirms it. Her replies are drawn by `SylvieMessage`: cards become titled sections, and drawings, charts, flashcards
+// and quizzes are drawn only from checked payloads. The Assistant layout puts this window beside the main tool.
+import { useCallback, useMemo, useRef, useState } from "react";
 import { type ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
 import { Button, EmptyState, IconButton, Select, Text, TextField, useTheme } from "@sylf/design-system";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
-import { describeFailureText } from "../../../shell/account/failure";
 import { toLiveResult } from "../../../shell/live-result";
 import type { Backend, ChatImage as ChatImageRecord, PickedFile } from "@sylf/backend";
-import { RichText } from "../../../shell/rich-text/RichText";
 import { ChatImage } from "../../../shell/sylvie/ChatImage";
+import { SylvieMessage } from "../../../shell/sylvie/SylvieMessage";
+import { useSylvieTurn } from "../../../shell/sylvie/useSylvieTurn";
 import { pickImages } from "../../../shell/files/pick";
 import { ToolLoading, ToolPage, type ToolProps } from "./shared";
 
@@ -27,81 +29,61 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
   const { color, space } = useTheme();
   const threadsResource = useMemo(() => backend.resources.resource({ key: "sylvie-threads", tags: ["sylvie"], ttlMs: 60_000, load: (signal) => backend.reads.chats(signal) }), [backend]);
   const threads = toLiveResult(useOptionalResource(threadsResource), threadsResource);
-  const chosen = typeof window.state.thread === "number" ? window.state.thread : null;
-  const threadId = chosen ?? threads?.data?.sessions[0]?.id ?? null;
+  // A window that never chose a thread continues the latest one. "New" stores null, which is a fresh conversation until the server opens one.
+  const chosen = window.state.thread;
+  const threadId = typeof chosen === "number" ? chosen : chosen === null ? null : threads?.data?.sessions[0]?.id ?? null;
   const messagesResource = useMemo(() => (threadId === null ? null : backend.resources.resource({ key: `sylvie-thread-${threadId}`, tags: ["sylvie"], ttlMs: 60_000, load: async (signal) => (await backend.reads.chatMessages(threadId, signal)).messages.filter((message) => message.type === "USER" || message.type === "INFO").reverse() })), [backend, threadId]);
   const messages = useOptionalResource(messagesResource)?.data ?? [];
+  // A proposal she made before this window opened is read back from the thread's last message, so it can still be applied or set aside.
+  const last = messages[messages.length - 1];
+  const persisted = last && last.type !== "USER" && last.pendingAction && threadId !== null ? { chatId: threadId, token: last.pendingAction.token, summary: last.pendingAction.summary } : null;
+  const onSession = useCallback((id: number) => patch({ thread: id }), [patch]);
+  const turn = useSylvieTurn(backend, { chatId: threadId, onSession, persisted });
   const [text, setText] = useState("");
   const [attached, setAttached] = useState<PickedFile[]>([]);
-  const [turn, setTurn] = useState<{ asked: string; reply: string } | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [status, setStatus] = useState<string | null>(null);
-  const [proposal, setProposal] = useState<{ chatId: number; token: string; summary: string } | null>(null);
-  const [confirming, setConfirming] = useState(false);
-  const [dismissed, setDismissed] = useState<string | null>(null);
-  const flight = useRef<AbortController | null>(null);
+  const [pickFailure, setPickFailure] = useState<string | null>(null);
+  // How many messages the thread had when the last turn was sent. The live copy of a turn steps aside once the thread's own record of it has loaded.
+  const [baseline, setBaseline] = useState<{ thread: number | null; count: number } | null>(null);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => () => flight.current?.abort(), []);
 
   const send = async () => {
     const asked = text.trim();
     const sending = attached;
-    if ((!asked && !sending.length) || turn) return;
-    const controller = new AbortController();
-    flight.current = controller;
-    setText(""); setAttached([]); setFailure(null); setStatus(null); setProposal(null); setTurn({ asked, reply: "" });
-    try {
-      const { chatId, pendingAction } = await backend.reads.sendToSylvie(asked, threadId, {
-        onStatus: setStatus,
-        onDelta: (reply) => setTurn({ asked, reply }),
-        onReset: () => setTurn({ asked, reply: "" }),
-        onSession: (id) => { if (id !== threadId) patch({ thread: id }); },
-      }, controller.signal, sending);
-      if (chatId !== null) patch({ thread: chatId });
-      if (pendingAction && chatId !== null) setProposal({ chatId, token: pendingAction.token, summary: pendingAction.summary });
-      backend.resources.invalidate("sylvie");
-    } catch (error) {
-      if ((error as { kind?: string }).kind !== "cancelled") { setFailure(describeFailureText(error)); setText(asked); setAttached(sending); }
-    }
-    setTurn(null); setStatus(null);
-    flight.current = null;
+    if ((!asked && !sending.length) || turn.working) return;
+    setText(""); setAttached([]); setPickFailure(null); setBaseline({ thread: threadId, count: messages.length });
+    if (!(await turn.send(asked, sending))) { setText(asked); setAttached(sending); }
   };
-  // A proposal is only ever what the server signed. It is confirmed once and on purpose, and a newer message makes the server refuse it.
-  const last = messages[messages.length - 1];
-  const found = proposal ?? (last && last.type !== "USER" && last.pendingAction && threadId !== null ? { chatId: threadId, token: last.pendingAction.token, summary: last.pendingAction.summary }  : null);
-  const offered = found && found.token !== dismissed ? found : null;
-  const confirm = async () => {
-    if (!offered || confirming) return;
-    setConfirming(true); setFailure(null);
-    try {
-      await backend.reads.confirmSylvieAction(offered.chatId, offered.token);
-      for (const tag of ["sylvie", "plan", "today", "progress"]) backend.resources.invalidate(tag);
-    } catch (error) { setFailure(describeFailureText(error)); }
-    setProposal(null); setDismissed(offered.token); setConfirming(false);
-  };
+  const base = baseline === null ? messages.length : baseline.thread === threadId ? baseline.count : 0;
+  const recorded = baseline !== null && messages.length >= base + 2;
+  const live = turn.working || (turn.asked !== null && !turn.failure && !recorded);
+  // While the live copy shows, the thread's own copy of the same turn (the server saves the question first, and a new thread loads mid-turn) waits.
+  const shown = live ? messages.slice(0, base) : messages;
+  const switchTo = (thread: number | null) => { turn.reset(); setBaseline(null); patch({ thread }); };
   const limits = backend.reads.sylvieImages;
   const attach = async () => {
     const room = limits.limit - attached.length;
-    if (room <= 0 || turn) return;
+    if (room <= 0 || turn.working) return;
     const picked = await pickImages(room).catch(() => []);
     const tooBig = picked.filter((file) => file.size !== undefined && file.size > limits.bytes);
-    if (tooBig.length) setFailure(`Each image must be ${Math.round(limits.bytes / 1024 / 1024)} MB or less.`);
+    setPickFailure(tooBig.length ? `Each image must be ${Math.round(limits.bytes / 1024 / 1024)} MB or less.` : null);
     setAttached((old) => [...old, ...picked.filter((file) => !tooBig.includes(file))].slice(0, limits.limit));
   };
   const list = threads?.data?.sessions ?? [];
   if (!threads) return <ToolLoading />;
-  const empty = !messages.length && !turn;
+  const empty = !shown.length && !live;
+  const offered = turn.proposal && (!turn.working || turn.confirming) ? turn.proposal : null;
+  const failure = pickFailure ?? turn.failure;
   const column = { width: "100%" as const, maxWidth: 680, alignSelf: "center" as const };
   return (
     <View style={{ flex: 1 }}>
-      {list.length > 1 ? <View style={[column, { paddingHorizontal: space.md, paddingTop: space.sm, flexDirection: "row", gap: space.sm, alignItems: "center" }]}><View style={{ flex: 1, minWidth: 0 }}><Select label="Conversation" hideLabel value={String(threadId)} options={list.map((item) => ({ value: String(item.id), label: item.title }))} onChange={(value) => patch({ thread: Number(value) })} /></View><Button title="New" size="small" variant="ghost" onPress={() => patch({ thread: null })} /></View> : null}
+      {list.length > 1 ? <View style={[column, { paddingHorizontal: space.md, paddingTop: space.sm, flexDirection: "row", gap: space.sm, alignItems: "center" }]}><View style={{ flex: 1, minWidth: 0 }}><Select label="Conversation" hideLabel value={String(threadId)} options={list.map((item) => ({ value: String(item.id), label: item.title }))} onChange={(value) => switchTo(Number(value))} /></View><Button title="New" size="small" variant="ghost" onPress={() => switchTo(null)} /></View> : null}
       <ToolPage ref={scroller} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={[column, { flexGrow: 1, justifyContent: empty ? "center" : "flex-start", padding: space.md, gap: space.lg }]}>
         {empty ? <View testID="sylvie-empty"><EmptyState compact icon="sylvie" title="Ask Sylvie" message="Get help with your plan, your progress or what you’re studying." /></View> : null}
-        {messages.map((message) => (message.type === "USER" ? <PersonBubble key={message.id} text={message.content} images={message.attachments} /> : <RichText key={message.id} text={message.content} testID="sylvie-reply" />))}
-        {turn ? <PersonBubble text={turn.asked} /> : null}
-        {turn ? (turn.reply ? <RichText text={turn.reply} testID="sylvie-streaming" /> : <Text variant="small" tone="soft" testID="sylvie-streaming">{status ?? "Thinking"}</Text>) : null}
-        {offered && !turn ? <View testID="sylvie-proposal" style={{ gap: space.sm, padding: space.md, borderRadius: 12, borderWidth: 1, borderColor: color.line }}><Text variant="small" tone="soft">Sylvie suggests</Text><Text variant="small">{offered.summary}</Text><View style={{ flexDirection: "row", gap: space.sm }}><Button title={confirming ? "Applying" : "Apply"} size="small" variant="emphasis" disabled={confirming} testID="sylvie-confirm" onPress={() => void confirm()} /><Button title="Not now" size="small" disabled={confirming} testID="sylvie-dismiss" onPress={() => { setProposal(null); setDismissed(offered.token); }} /></View></View> : null}
+        {shown.map((message) => (message.type === "USER" ? <PersonBubble key={message.id} text={message.content} images={message.attachments} /> : <SylvieMessage key={message.id} text={message.content} testID="sylvie-reply" />))}
+        {live && turn.asked !== null ? <PersonBubble text={turn.asked} /> : null}
+        {live ? (turn.text ? <SylvieMessage text={turn.text} live={turn.working} testID="sylvie-streaming" /> : <Text variant="small" tone="soft" testID="sylvie-streaming">{turn.status ?? "Thinking"}</Text>) : null}
+        {offered ? <View testID="sylvie-proposal" style={{ gap: space.sm, padding: space.md, borderRadius: 12, borderWidth: 1, borderColor: color.line }}><Text variant="small" tone="soft">Sylvie suggests</Text><Text variant="small">{offered.summary}</Text><View style={{ flexDirection: "row", gap: space.sm }}><Button title={turn.confirming ? "Applying" : "Apply"} size="small" variant="emphasis" disabled={turn.confirming} testID="sylvie-confirm" onPress={() => void turn.confirm()} /><Button title="Not now" size="small" disabled={turn.confirming} testID="sylvie-dismiss" onPress={turn.dismiss} /></View></View> : null}
       </ToolPage>
       <View style={[column, { paddingHorizontal: space.md, paddingBottom: space.sm, gap: space.xs }]}>
         {failure ? <View testID="sylvie-failure"><Text variant="caption" tone="critical">{failure}</Text></View> : null}
@@ -113,7 +95,7 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
             <Text variant="caption" tone="soft">Sylvie sends attached images to an AI model to read them. Up to {limits.limit}, {Math.round(limits.bytes / 1024 / 1024)} MB each.</Text>
           </View>
         ) : null}
-        <TextField label="Ask Sylvie" hideLabel placeholder="Ask Sylvie" value={text} onChangeText={setText} testID="sylvie-input" returnKeyType="send" editable={!turn} onSubmitEditing={() => void send()} trailing={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}><IconButton icon="plus" label="Attach an image" bare disabled={turn !== null || attached.length >= limits.limit} testID="sylvie-attach" onPress={() => void attach()} /><Button title="Send" size="small" variant="ghost" disabled={(!text.trim() && !attached.length) || turn !== null} testID="sylvie-send" onPress={() => void send()} /></View>} />
+        <TextField label="Ask Sylvie" hideLabel placeholder="Ask Sylvie" value={text} onChangeText={setText} testID="sylvie-input" returnKeyType="send" editable={!turn.working} onSubmitEditing={() => void send()} trailing={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}><IconButton icon="plus" label="Attach an image" bare disabled={turn.working || attached.length >= limits.limit} testID="sylvie-attach" onPress={() => void attach()} /><Button title="Send" size="small" variant="ghost" disabled={(!text.trim() && !attached.length) || turn.working} testID="sylvie-send" onPress={() => void send()} /></View>} />
       </View>
     </View>
   );

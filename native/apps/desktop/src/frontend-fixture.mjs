@@ -12,6 +12,59 @@ const TRACKS = [
   { id: 10, title: "Mechanical Typing Room", category: "AMBIENT", audioUrl: "/audio/ambient/keyboard.wav" },
   { id: 999, title: "Unavailable track", category: "AMBIENT", audioUrl: "/audio/missing.wav" },
 ];
+/**
+ * Sylvie's reply in the fixture: fixed text, not a model. It uses every block a window can draw (a card per kind, a drawing with a script and a
+ * remote image in it that must never reach the screen, a chart, flashcards, a quiz, a checklist and callouts), so the workspace check can see them
+ * drawn without a provider or any cost.
+ */
+const fence = (language, value) => ["```" + language, typeof value === "string" ? value : JSON.stringify(value), "```"];
+export const SYLVIE_FIXTURE_REPLY = [
+  "Here is a quick set for **inclined planes**. Resolve along and across the slope: $R = mg\\cos\\theta$.",
+  "",
+  "> [!tip] Remember",
+  "> Draw the forces before you write any equations.",
+  "",
+  ':::card id=diagram title="Block on a slope" near=answer',
+  ...fence("svg", [
+    '<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg">',
+    '  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs>',
+    '  <polygon points="10,140 230,140 230,40" fill="none" stroke="black" stroke-width="2"/>',
+    '  <rect x="120" y="70" width="36" height="24" transform="rotate(-24.4 138 82)" fill="white" stroke="black" stroke-width="2"/>',
+    '  <line x1="138" y1="82" x2="138" y2="132" stroke="#d64545" stroke-width="2" marker-end="url(#arrow)"/>',
+    '  <text x="144" y="130" font-size="12">mg</text>',
+    '  <line x1="138" y1="82" x2="117" y2="36" stroke="#2f7de1" stroke-width="2" marker-end="url(#arrow)"/>',
+    '  <text x="100" y="34" font-size="12">R</text>',
+    '  <script>document.title = "unsafe"</script><image href="https://tracker.invalid/pixel.png" width="1" height="1"/>',
+    '  <text x="16" y="132" font-size="11" onclick="alert(1)">&#952; = 24&#176;</text>',
+    "</svg>",
+  ].join("\n")),
+  ":::",
+  "",
+  ':::card id=practice title="Practice this week"',
+  ...fence("chart", { type: "bar", title: "Questions done", labels: ["Mon", "Tue", "Wed", "Thu", "Fri"], series: [{ name: "Slopes", values: [4, 6, 3, 8, 5] }, { name: "Pulleys", values: [2, 3, 5, 4, 6] }] }),
+  ":::",
+  "",
+  ':::card id=facts title="Key facts"',
+  ...fence("flashcards", [{ front: "Weight component down the slope", back: "$mg\\sin\\theta$" }, { front: "Weight component into the slope", back: "$mg\\cos\\theta$" }, { front: "Limiting friction", back: "$F = \\mu R$" }]),
+  ":::",
+  "",
+  ':::card id=quiz title="Quick quiz"',
+  ...fence("quiz", [
+    { question: "A block rests on a smooth slope at angle $\\theta$. What is the normal reaction?", choices: ["$mg$", "$mg\\cos\\theta$", "$mg\\sin\\theta$"], answer: 1, explain: "Only the part of the weight across the slope is balanced by the reaction." },
+    { question: "Name the force that stops a block sliding down a rough slope.", answer: "Friction" },
+  ]),
+  ":::",
+  "",
+  ':::card id=today title="Today"',
+  "- [x] Read the notes on friction",
+  "- [ ] Draw three force diagrams",
+  "- [ ] Try the quiz above",
+  ":::",
+  "",
+  "> [!warning]",
+  "> Keep units in newtons until the last line.",
+].join("\n");
+
 const media = new Map(TRACKS.slice(0, 2).map(({ audioUrl }) => [audioUrl, fileURLToPath(new URL(`../../../../public${audioUrl}`, import.meta.url))]));
 const dayKey = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 const dayAt = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return dayKey(date); };
@@ -39,6 +92,8 @@ export async function startFrontendFixture() {
   const partyInvites = [{ id: 91, partyName: "Night owls", senderName: "Aiko Tanaka", senderUsername: "aiko" }];
   const goals = [{ id: 5, title: "Mechanics exam", status: "ACTIVE", targetDate: dayAt(20), quests: [{ id: 30, status: "COMPLETED" }, { id: 31, status: "PENDING" }, { id: 32, status: "PENDING" }] }];
   const mediaResponses = [];
+  const chats = [];
+  let nextMessage = 1;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const path = url.pathname;
@@ -89,6 +144,26 @@ export async function startFrontendFixture() {
     const user = tokens.get(req.headers.authorization?.replace(/^Bearer /, ""));
     if (!user) return json({ error: "Sign in to continue" }, 401);
     const full = user.id === 801;
+    // Sylvie: one in-memory thread per person, answered with the fixed reply above, streamed line by line as the real route does.
+    if (path === "/api/system-messages/chat" && req.method === "POST") {
+      const { message, sessionId } = await body();
+      let thread = chats.find((item) => item.userId === user.id && item.id === sessionId);
+      if (!thread) { thread = { id: 9000 + chats.length + 1, userId: user.id, title: String(message || "Conversation").slice(0, 40), messages: [] }; chats.unshift(thread); }
+      thread.messages.push({ id: nextMessage++, type: "USER", content: String(message ?? "") });
+      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+      const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      send("status", { label: "Thinking" });
+      send("session", { sessionId: thread.id });
+      for (const line of SYLVIE_FIXTURE_REPLY.split("\n")) { send("delta", { text: `${line}\n` }); await new Promise((resolve) => setTimeout(resolve, 45)); }
+      thread.messages.push({ id: nextMessage++, type: "INFO", content: SYLVIE_FIXTURE_REPLY });
+      send("result", { reply: SYLVIE_FIXTURE_REPLY, sessionId: thread.id });
+      return res.end();
+    }
+    if (path === "/api/system-messages" && url.searchParams.has("sessionId")) {
+      const thread = chats.find((item) => item.userId === user.id && item.id === Number(url.searchParams.get("sessionId")));
+      return json({ messages: thread ? [...thread.messages].reverse() : [] });
+    }
+    if (path === "/api/chats") return json({ sessions: chats.filter((item) => item.userId === user.id).map(({ id, title }) => ({ id, title })), nextCursor: null });
     const schedule = { dailyGoalMinutes: full ? 90 : 0, restDays: [] };
     if (path === "/api/quests") return json(url.searchParams.has("all") ? { quests: full ? quests : [], nextCursor: null } : full ? quests.filter((quest) => quest.scheduledFor === today) : []);
     if (full && path.startsWith("/api/quests/") && req.method === "PATCH") {
@@ -128,7 +203,6 @@ export async function startFrontendFixture() {
       "/api/focus-backgrounds": { categories: [] },
       "/api/focus-backgrounds/preference": { selection: { source: "classic" } },
       "/api/system-messages": { messages: [] },
-      "/api/chats": { sessions: [], nextCursor: null },
       "/api/insights": [],
       "/api/cosmetics": { cosmetics: [], active: { activeTitle: null, activeAvatar: null, activeFrame: null, activeNameColor: null } },
       "/api/achievements": { achievements: [] },

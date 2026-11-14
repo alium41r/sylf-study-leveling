@@ -1,6 +1,10 @@
 // Sylvie's Markdown, as data. Model output is untrusted, so this is a small parser that produces blocks and spans and nothing else: no HTML passes
 // through, links keep only http(s) targets, and what the renderer draws is always text. Maths (`$...$`, `$$...$$`) is marked so a renderer that can
 // typeset it may, and one that cannot shows the source as code. Unknown syntax stays as plain text.
+// Checklists (`- [ ]`, `- [x]`) and callouts (`> [!tip]`, `> [!warning]`, `> [!note]`) are read too, and fenced ```svg, ```chart, ```flashcards and ```quiz
+// payloads become structured blocks only after `parsePayload` has checked them; anything it refuses is shown as code.
+import { isPayloadKind, parsePayload, type Payload, type PayloadKind } from "./payloads";
+
 export type Span =
   | { kind: "text"; text: string }
   | { kind: "bold"; text: string }
@@ -15,7 +19,17 @@ export type Block =
   | { kind: "code"; text: string; language: string }
   | { kind: "math"; text: string }
   | { kind: "quote"; spans: Span[] }
-  | { kind: "table"; header: Span[][]; rows: Span[][][] };
+  | { kind: "table"; header: Span[][]; rows: Span[][][] }
+  | { kind: "checklist"; items: { checked: boolean; spans: Span[] }[] }
+  | { kind: "callout"; tone: CalloutTone; title: Span[]; blocks: Block[] }
+  | { kind: "payload"; payload: Payload }
+  /** A payload fence still being written. Shown as a quiet placeholder rather than half a drawing or half the JSON. */
+  | { kind: "pending"; payload: PayloadKind };
+export type CalloutTone = "tip" | "warning" | "note";
+export interface RichTextOptions {
+  /** True while the text is still arriving. An unclosed payload fence then waits as `pending`; in finished text it is read as it stands. */
+  live?: boolean;
+}
 
 export const safeHref = (href: string) => (/^https?:\/\/[^\s]+$/i.test(href.trim()) ? href.trim() : null);
 
@@ -45,7 +59,13 @@ export function parseInline(source: string): Span[] {
 const cells = (line: string) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
 const isRule = (line: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
 
-export function parseRichText(source: string): Block[] {
+const CALLOUT = /^>\s?\[!([A-Za-z]{1,16})\]\s*(.*)$/;
+const CALLOUT_TONES: Record<string, CalloutTone> = { tip: "tip", hint: "tip", success: "tip", warning: "warning", caution: "warning", danger: "warning", important: "warning" };
+/** Callouts inside callouts are read this deep; below it, `[!tip]` is just a quote. */
+const CALLOUT_DEPTH = 2;
+const CHECKBOX = /^\[( |x|X)\](?:\s+(.*))?$/;
+
+export function parseRichText(source: string, options: RichTextOptions = {}, depth = 0): Block[] {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
   let paragraph: string[] = [];
@@ -57,6 +77,13 @@ export function parseRichText(source: string): Block[] {
       flush();
       const body: string[] = [];
       for (index++; index < lines.length && !/^```\s*$/.test(lines[index]!); index++) body.push(lines[index]!);
+      const closed = index < lines.length;
+      const language = (fence[1] ?? "").toLowerCase();
+      if (isPayloadKind(language)) {
+        if (!closed && options.live) { blocks.push({ kind: "pending", payload: language }); continue; }
+        const payload = parsePayload(language, body.join("\n"));
+        if (payload) { blocks.push({ kind: "payload", payload }); continue; }
+      }
       blocks.push({ kind: "code", text: body.join("\n"), language: fence[1] ?? "" });
       continue;
     }
@@ -80,6 +107,19 @@ export function parseRichText(source: string): Block[] {
     }
     const bullet = /^\s*(?:[-*•])\s+(.+)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
+    if (bullet && CHECKBOX.test(bullet[1]!.trim())) {
+      flush();
+      const items: { checked: boolean; spans: Span[] }[] = [];
+      for (; index < lines.length; index++) {
+        const item = /^\s*(?:[-*•])\s+(.+)$/.exec(lines[index]!);
+        if (!item) break;
+        const box = CHECKBOX.exec(item[1]!.trim());
+        items.push(box ? { checked: box[1] !== " ", spans: parseInline(box[2] ?? "") } : { checked: false, spans: parseInline(item[1]!) });
+      }
+      index--;
+      blocks.push({ kind: "checklist", items });
+      continue;
+    }
     if (bullet || numbered) {
       flush();
       const ordered = !!numbered;
@@ -93,6 +133,15 @@ export function parseRichText(source: string): Block[] {
       blocks.push({ kind: "list", ordered, items });
       continue;
     }
+    const callout = depth < CALLOUT_DEPTH ? CALLOUT.exec(line) : null;
+    if (callout) {
+      flush();
+      const body: string[] = [];
+      for (index++; index < lines.length && /^>/.test(lines[index]!); index++) body.push(lines[index]!.replace(/^>\s?/, ""));
+      index--;
+      blocks.push({ kind: "callout", tone: CALLOUT_TONES[callout[1]!.toLowerCase()] ?? "note", title: parseInline(callout[2]!.trim()), blocks: parseRichText(body.join("\n"), options, depth + 1) });
+      continue;
+    }
     const quote = /^>\s?(.*)$/.exec(line);
     if (quote) { flush(); blocks.push({ kind: "quote", spans: parseInline(quote[1]!) }); continue; }
     if (line.trim() === "") { flush(); continue; }
@@ -102,5 +151,8 @@ export function parseRichText(source: string): Block[] {
   return blocks;
 }
 
+const spansHaveMath = (spans: Span[]) => spans.some((span) => span.kind === "math");
 /** True when a reply has maths, so a typesetter loads only then. */
-export const hasMath = (blocks: Block[]): boolean => blocks.some((block) => block.kind === "math" || ("spans" in block && block.spans.some((span) => span.kind === "math")) || (block.kind === "list" && block.items.some((item) => item.some((span) => span.kind === "math"))));
+export const hasMath = (blocks: Block[]): boolean => blocks.some((block) => block.kind === "math" || ("spans" in block && spansHaveMath(block.spans))
+  || (block.kind === "list" && block.items.some(spansHaveMath)) || (block.kind === "checklist" && block.items.some((item) => spansHaveMath(item.spans)))
+  || (block.kind === "callout" && (spansHaveMath(block.title) || hasMath(block.blocks))));

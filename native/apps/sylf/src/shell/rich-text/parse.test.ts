@@ -36,3 +36,60 @@ describe("parseRichText", () => {
     expect(hasMath(parseRichText("plain"))).toBe(false);
   });
 });
+
+describe("checklists and callouts", () => {
+  it("reads a checklist, with unboxed items in the same list unticked", () => {
+    expect(parseRichText("- [ ] Read 4.2\n- [x] Past paper **Q3**\n- tidy notes\n\nafter")).toEqual([
+      { kind: "checklist", items: [
+        { checked: false, spans: [{ kind: "text", text: "Read 4.2" }] },
+        { checked: true, spans: [{ kind: "text", text: "Past paper " }, { kind: "bold", text: "Q3" }] },
+        { checked: false, spans: [{ kind: "text", text: "tidy notes" }] },
+      ] },
+      { kind: "paragraph", spans: [{ kind: "text", text: "after" }] },
+    ]);
+  });
+  it("keeps a plain list plain, including a link that starts with a bracket", () => {
+    expect(parseRichText("- a\n- [x](https://example.com)")[0]).toMatchObject({ kind: "list" });
+  });
+  it("reads tip, warning and note callouts with their own blocks, and maps other alert names", () => {
+    const blocks = parseRichText("> [!tip] Remember\n> Resolve forces **first**.\n> - along the slope\n> - across it\n\n> [!WARNING]\n> Units!\n\n> [!important] Big\n> x\n\n> [!foo]\n> y");
+    expect(blocks.map((block) => block.kind === "callout" ? block.tone : block.kind)).toEqual(["tip", "warning", "warning", "note"]);
+    expect(blocks[0]).toMatchObject({ kind: "callout", title: [{ kind: "text", text: "Remember" }] });
+    expect((blocks[0] as { blocks: { kind: string }[] }).blocks.map((block) => block.kind)).toEqual(["paragraph", "list"]);
+    expect(blocks[1]).toMatchObject({ title: [] });
+  });
+  it("reads a plain quote as before and stops nesting callouts at a fixed depth", () => {
+    expect(parseRichText("> just a quote")).toEqual([{ kind: "quote", spans: [{ kind: "text", text: "just a quote" }] }]);
+    const deep = parseRichText(">".repeat(1) + " [!note]\n> > [!note]\n> > > [!note]\n> > > deepest");
+    const inner = (deep[0] as { blocks: { kind: string; blocks?: { kind: string }[] }[] }).blocks[0]!;
+    expect(inner.kind).toBe("callout");
+    expect(inner.blocks!.map((block) => block.kind)).toEqual(["quote", "quote"]);
+  });
+  it("finds maths inside checklists and callouts", () => {
+    expect(hasMath(parseRichText("- [ ] solve $x^2$"))).toBe(true);
+    expect(hasMath(parseRichText("> [!tip]\n> $$\n> a\n> $$"))).toBe(true);
+  });
+});
+
+describe("fenced payloads", () => {
+  const chart = '```chart\n{"type":"bar","labels":["Mon"],"series":[{"name":"h","values":[2]}]}\n```';
+  it("turns a valid payload into its block", () => {
+    expect(parseRichText(chart)[0]).toMatchObject({ kind: "payload", payload: { kind: "chart", chart: { type: "bar", labels: ["Mon"] } } });
+    expect(parseRichText("```svg\n<svg viewBox=\"0 0 4 4\"><rect width=\"4\" height=\"4\"/></svg>\n```")[0]).toMatchObject({ kind: "payload", payload: { kind: "svg" } });
+    expect(parseRichText('```flashcards\n[{"front":"a","back":"b"}]\n```')[0]).toMatchObject({ kind: "payload", payload: { kind: "flashcards" } });
+    expect(parseRichText('```QUIZ\n[{"question":"q","answer":"a"}]\n```')[0]).toMatchObject({ kind: "payload", payload: { kind: "quiz" } });
+  });
+  it("shows an invalid or hostile payload as its source", () => {
+    expect(parseRichText("```chart\n{\"type\":\"pie\"}\n```")).toEqual([{ kind: "code", text: "{\"type\":\"pie\"}", language: "chart" }]);
+    expect(parseRichText("```svg\n<script>alert(1)</script>\n```")).toEqual([{ kind: "code", text: "<script>alert(1)</script>", language: "svg" }]);
+    expect(parseRichText("```quiz\nnot json\n```")[0]).toMatchObject({ kind: "code" });
+  });
+  it("waits on an unclosed payload while live, and reads it as it stands when finished", () => {
+    const partial = '```flashcards\n[{"front":"a","back":';
+    expect(parseRichText(partial, { live: true })).toEqual([{ kind: "pending", payload: "flashcards" }]);
+    expect(parseRichText(partial)).toEqual([{ kind: "code", text: '[{"front":"a","back":', language: "flashcards" }]);
+    expect(parseRichText(chart.slice(0, -3), { live: true })).toEqual([{ kind: "pending", payload: "chart" }]);
+    expect(parseRichText(chart.slice(0, -3))[0]).toMatchObject({ kind: "payload" });
+    expect(parseRichText("```ts\nconst a", { live: true })).toEqual([{ kind: "code", text: "const a", language: "ts" }]);
+  });
+});

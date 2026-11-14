@@ -155,6 +155,8 @@ async function runChecks(window) {
   if (runs("homescroll")) await homeScrollGroup(env);
   if (runs("notes")) await notesGroup(env);
   if (runs("gallery")) await galleryGroup(env);
+  // Last: it leaves a Sylvie conversation in the fixture, which earlier groups expect to be empty.
+  if (runs("sylvie-blocks")) await sylvieBlocksGroup(env);
   if (GROUPS.includes("visual")) await visualGroup(env);
   else if (GROUPS.includes("visual-scroll")) await visualGroup(env, true);
 
@@ -165,6 +167,110 @@ async function runChecks(window) {
   fs.writeFileSync(path.join(out, "electron-workspace-check.json"), JSON.stringify({ summary, checks, results }, null, 2));
   console.log("SYLF_WORKSPACE_CHECK " + JSON.stringify(summary));
   app.exit(summary.passed ? 0 : 1);
+}
+
+/**
+ * Sylvie's window draws every block she can write (cards, a drawing, a chart, flashcards, a quiz, a checklist and callouts) from the fixture's fixed
+ * reply, which is text, not a model. Checks the drawing lost its script, image and handler, the interactions work, no directive or fence shows as
+ * text, and captures each card in dark, light and a custom accent, wide and compact.
+ * @param {any} t
+ */
+async function sylvieBlocksGroup(t) {
+  const { checks, results, js } = t;
+  const id = (/** @type {string} */ name) => `[data-testid=${name}]`;
+  const reply = (/** @type {string} */ name) => `${id("sylvie-reply")} ${id(name)}`;
+  const until = async (/** @type {() => Promise<boolean>} */ test, tries = 100) => { for (let attempt = 0; attempt < tries; attempt++) { if (await test()) return true; await t.sleep(100); } return false; };
+  const says = (/** @type {string} */ text) => js(`document.body.innerText.includes(${JSON.stringify(text)})`);
+  const reveal = (/** @type {string} */ selector) => js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.scrollIntoView({ block: "start" }); return true; })()`);
+  const CARDS = ["diagram", "practice", "facts", "quiz", "today"];
+  const looks = /** @type {[string, string][]} */ ([["dark", "theme=signature&mode=dark"], ["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]);
+  const title = await js("document.title");
+  await t.resize(1280, 820);
+  await t.fresh(`wsOpen=sylvie&wsLayout=focus&${looks[0][1]}`);
+  await until(() => t.has(id("sylvie-input")));
+  await t.clickOn(id("sylvie-input"));
+  t.contents.insertText("Help me with forces on a slope");
+  await t.sleep(200);
+  await t.clickOn(id("sylvie-send"));
+  // While the reply arrives, a drawing still being written waits as a placeholder rather than half an SVG.
+  let sawPending = false;
+  for (let attempt = 0; attempt < 160 && !(await t.has(reply("sylvie-quiz"))); attempt++) {
+    if (!sawPending && await t.has(`${id("sylvie-streaming")} ${id("sylvie-pending-block")}`)) {
+      sawPending = true;
+      await t.sleep(120);
+      await t.shot("sylvie-blocks-streaming");
+      // The thread's saved copy of the question waits while the live turn shows it, so it is never shown twice.
+      results.sylvieBlocksQuestionCopiesWhileStreaming = await js(`[...document.querySelectorAll("div")].filter((e) => e.childElementCount === 0 && e.textContent === "Help me with forces on a slope").length`);
+    }
+    await t.sleep(40);
+  }
+  results.sylvieBlocksSawPendingPlaceholder = sawPending;
+  checks.sylvieBlocksQuestionShownOnceWhileStreaming = results.sylvieBlocksQuestionCopiesWhileStreaming === 1;
+  checks.sylvieBlocksReplyRecorded = await until(() => t.has(reply("sylvie-quiz")));
+  checks.sylvieBlocksCardsAreSections = (await Promise.all(CARDS.map((card) => t.has(reply(`sylvie-card-${card}`))))).every(Boolean) && await says("Block on a slope") && await says("Practice this week");
+  checks.sylvieBlocksNoDirectiveText = !(await says(":::")) && !(await says("```"));
+  checks.sylvieBlocksCallouts = (await t.has(reply("sylvie-callout-tip"))) && (await t.has(reply("sylvie-callout-warning")));
+  results.sylvieBlocksDrawing = await js(`(() => {
+    const svg = document.querySelector(${JSON.stringify(`${reply("sylvie-drawing")} svg`)});
+    if (!svg) return null;
+    const all = [...svg.querySelectorAll("*")];
+    return {
+      tags: [...new Set(all.map((e) => e.tagName.toLowerCase()))],
+      handlers: all.filter((e) => [...e.attributes].some((a) => /^on/i.test(a.name) || /href/i.test(a.name))).length,
+      texts: [...svg.querySelectorAll("text")].map((e) => e.textContent),
+      markers: [...svg.querySelectorAll("marker")].map((e) => e.id),
+      ends: [...svg.querySelectorAll("line")].map((e) => e.getAttribute("marker-end")),
+      slope: svg.querySelector("polygon")?.getAttribute("stroke"),
+      block: svg.querySelector("rect")?.getAttribute("fill"),
+    };
+  })()`);
+  const drawing = results.sylvieBlocksDrawing;
+  checks.sylvieBlocksDrawingDropsUnsafe = !!drawing && !drawing.tags.some((/** @type {string} */ tag) => ["script", "image", "foreignobject", "use", "a", "style"].includes(tag)) && drawing.handlers === 0 && (await js("document.title")) === title;
+  checks.sylvieBlocksDrawingKeepsContent = !!drawing && drawing.texts.includes("mg") && drawing.texts.includes("R") && drawing.texts.some((/** @type {string} */ text) => text.includes("θ"));
+  checks.sylvieBlocksDrawingIdsArePrivate = !!drawing && drawing.markers.length === 1 && drawing.markers[0] !== "arrow" && drawing.ends.every((/** @type {string} */ end) => end === `url(#${drawing.markers[0]})`);
+  checks.sylvieBlocksDrawingTakesThemeInk = !!drawing && !["black", "#000", "#000000"].includes(String(drawing.slope).toLowerCase()) && String(drawing.block).toLowerCase() !== "white";
+  // The chart measures its width before it draws.
+  await until(async () => (await t.count(`${reply("sylvie-chart")} svg rect`)) > 0, 40);
+  results.sylvieBlocksChartBars = await t.count(`${reply("sylvie-chart")} svg rect`);
+  checks.sylvieBlocksChartDraws = results.sylvieBlocksChartBars === 10 && await says("Slopes") && await says("Pulleys");
+  for (const [look, query] of looks) {
+    if (look !== "dark") { await t.open(`space=workspace&wsClear=1&wsOpen=sylvie&wsLayout=focus&${query}`); await until(() => t.has(reply("sylvie-quiz"))); }
+    for (const card of CARDS) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-${look}-${card}`); }
+    checks[`sylvieBlocksNoOverflow_${look}`] = !(await t.overflow());
+  }
+  // Interactions, in the custom look: flip and step the flashcards, answer the quiz, tick the checklist.
+  await reveal(reply("sylvie-card-facts"));
+  await t.sleep(200);
+  const flashLabel = () => js(`document.querySelector(${JSON.stringify(reply("sylvie-flashcard"))})?.getAttribute("aria-label") ?? ""`);
+  results.sylvieBlocksFlashcardFront = await flashLabel();
+  await t.clickOn(reply("sylvie-flashcard"));
+  results.sylvieBlocksFlashcardBack = await flashLabel();
+  await t.shot("sylvie-blocks-custom-flashcard-flipped");
+  await t.clickOn(reply("sylvie-flashcard-next"));
+  results.sylvieBlocksFlashcardNext = await flashLabel();
+  checks.sylvieBlocksFlashcardsFlipAndStep = String(results.sylvieBlocksFlashcardFront).startsWith("Card 1 of 3: Weight component down the slope") && String(results.sylvieBlocksFlashcardBack).startsWith("Answer 1 of 3") && String(results.sylvieBlocksFlashcardNext).startsWith("Card 2 of 3");
+  await reveal(reply("sylvie-card-quiz"));
+  await t.sleep(200);
+  await t.clickOn(reply("sylvie-quiz-choice-1-0"));
+  await t.clickOn(reply("sylvie-quiz-show-2"));
+  await t.sleep(150);
+  checks.sylvieBlocksQuizMarksAndReveals = (await says("Not quite. The answer is B.")) && (await says("Friction")) && (await js(`document.querySelector(${JSON.stringify(reply("sylvie-quiz-score"))})?.textContent ?? ""`)) === "0 of 1 right";
+  await t.shot("sylvie-blocks-custom-quiz-answered");
+  await reveal(reply("sylvie-card-today"));
+  await t.sleep(200);
+  const ticked = () => js(`[...document.querySelectorAll(${JSON.stringify(`${reply("sylvie-checklist")} [role=checkbox]`)})].map((e) => e.getAttribute("aria-checked"))`);
+  results.sylvieBlocksChecklistBefore = await ticked();
+  await t.clickOn(reply("sylvie-check-1"));
+  results.sylvieBlocksChecklistAfter = await ticked();
+  checks.sylvieBlocksChecklistTicks = JSON.stringify(results.sylvieBlocksChecklistBefore) === JSON.stringify(["true", "false", "false"]) && JSON.stringify(results.sylvieBlocksChecklistAfter) === JSON.stringify(["true", "true", "false"]);
+  await t.shot("sylvie-blocks-custom-checklist-ticked");
+  // A compact window: the blocks fit a phone-sized width with no sideways scroll.
+  await t.resize(480, 800);
+  await t.open(`space=workspace&wsClear=1&wsOpen=sylvie&wsLayout=focus&${looks[1][1]}`);
+  await until(() => t.has(reply("sylvie-quiz")));
+  for (const card of ["diagram", "practice", "quiz"]) { await reveal(reply(`sylvie-card-${card}`)); await t.sleep(250); await t.shot(`sylvie-blocks-compact-light-${card}`); }
+  checks.sylvieBlocksCompactNoOverflow = !(await t.overflow());
+  await t.resize(1280, 820);
 }
 
 /** @param {any} t */

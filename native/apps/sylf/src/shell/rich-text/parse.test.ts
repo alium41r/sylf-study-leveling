@@ -120,3 +120,13 @@ describe("maths delimiters", () => {
     expect(math("`$x$`")).toEqual([]);
   });
 });
+
+describe("maths inside bold and italic", () => {
+  it("keeps the formula and the emphasis", () => {
+    expect(parseInline("**5. Quick check at $x=0$.** Done")).toEqual([
+      { kind: "bold", text: "5. Quick check at " }, { kind: "math", text: "x=0" }, { kind: "bold", text: "." }, { kind: "text", text: " Done" },
+    ]);
+    expect(parseInline("*so $a$ grows*")).toEqual([{ kind: "italic", text: "so " }, { kind: "math", text: "a" }, { kind: "italic", text: " grows" }]);
+    expect(parseInline("**plain**")).toEqual([{ kind: "bold", text: "plain" }]);
+  });
+});

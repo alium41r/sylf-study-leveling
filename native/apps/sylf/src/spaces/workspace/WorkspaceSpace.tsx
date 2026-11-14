@@ -6,9 +6,9 @@ import { View } from "react-native";
 import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon, Plane, Stack, Text, useNotice, useNoticeClearance, useTheme, useWindowClass, type ViewHandle } from "@sylf/design-system";
-import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, canvasSylvieWindow, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
+import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, canvasSylvieWindow, isUprightDock, type DockPlace, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
 import { useShellMetrics, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
-import { AskBar, ASK_BAR_HEIGHT } from "./sylvie/AskBar";
+import { AskBar, ASK_BAR_HEIGHT, ASK_BESIDE_MIN_WIDTH } from "./sylvie/AskBar";
 import { SylvieCanvasProvider } from "./sylvie/SylvieCanvasContext";
 import { SylvieLayer } from "./sylvie/SylvieLayer";
 import { PILL_HEIGHT, StatusPill } from "./sylvie/StatusPill";
@@ -27,6 +27,8 @@ import { importPdfBytes } from "./notes/pdf-import";
 import { useNotesLibrary } from "../../shell/notes/library";
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, index) => id === b[index]);
+/** The width, inside the gutters, below which Sylvie's ask bar sits above the Command Center rather than beside it. */
+const ASK_BESIDE_FROM = 900;
 
 export default function WorkspaceSpace() {
   const lifted = useKeyboardLift();
@@ -53,7 +55,26 @@ export default function WorkspaceSpace() {
   const dockHeight = control + space.sm * 2 + 8;
   const barTop = top + control + space.xs;
   const clearTop = barTop + (canvasId ? PILL_HEIGHT + space.sm : 0);
-  const clearBottom = dockHeight + edge * 2 + insets.bottom + (canvasId ? ASK_BAR_HEIGHT + space.xs : 0);
+  const empty = !state.windows.some((window) => !window.minimized);
+  const pageOnly = state.layout === "fill" && state.windows.some((window) => !window.minimized && window.state.bare === true);
+  const fill = state.layout === "fill" && (!compact || pageOnly) && !empty;
+  const tuckTools = !compact && (state.layout === "focus" || fill);
+  const preset = !compact && state.layout !== "free" && state.layout !== "fill" && !empty;
+  // Where the Command Center rests. A compact screen, and a layout that tucks the tools away, keep it along the bottom, where its
+  // handle is. Upright against a side, it takes its own width and a gutter from that side of the canvas.
+  const place: DockPlace = compact || tuckTools ? "bottom" : state.dock;
+  const upright = isUprightDock(place);
+  const dockSpan = dockHeight + edge;
+  const frameLeft = insets.left + edge + (place === "left" ? dockSpan : 0);
+  const frameRight = insets.right + edge + (place === "right" ? dockSpan : 0);
+  const areaLeft = insets.left + (place === "left" ? edge + dockSpan : 0);
+  const areaRight = insets.right + (place === "right" ? edge + dockSpan : 0);
+  const askBeside = !!canvasId && !upright && !!viewport && viewport.width - frameLeft - frameRight >= ASK_BESIDE_FROM;
+  const clearBottom = upright
+    ? insets.bottom + edge + (canvasId ? ASK_BAR_HEIGHT + edge : 0)
+    : dockHeight + edge * 2 + insets.bottom + (canvasId && !askBeside ? ASK_BAR_HEIGHT + space.xs : 0);
+  const dockTop = barTop + space.xs;
+  const dockRoom = !viewport ? undefined : upright ? viewport.height - dockTop - insets.bottom - edge : viewport.width - frameLeft - frameRight - (askBeside ? ASK_BESIDE_MIN_WIDTH + space.sm : 0);
   useNoticeClearance(clearBottom);
   const library = useNotesLibrary();
   const root = useRef<ViewHandle>(null);
@@ -72,12 +93,12 @@ export default function WorkspaceSpace() {
       if (cancelled || !viewport) return;
       root.current?.measureInWindow((left, top) => {
         const at = { x: x - left, y: y - top };
-        if (at.x < insets.left || at.x >= viewport.width - insets.right || at.y < clearTop || at.y >= viewport.height - clearBottom) return;
+        if (at.x < areaLeft || at.x >= viewport.width - areaRight || at.y < clearTop || at.y >= viewport.height - clearBottom) return;
         commit({ x: camera.x.value, y: camera.y.value, zoom: camera.zoom.value });
         if (!model.openAt(tool, at)) notice("The Workspace is full. Close a window first.");
       });
     },
-  }), [point, origin, stop, viewport, insets.left, insets.right, clearTop, clearBottom, commit, camera, model, notice]);
+  }), [point, origin, stop, viewport, areaLeft, areaRight, clearTop, clearBottom, commit, camera, model, notice]);
   const carried = useAnimatedStyle(() => ({ transform: [{ translateX: point.value.x - origin.value.x + space.sm }, { translateY: point.value.y - origin.value.y - control - space.sm }] }));
   // A drop lands where it was let go: the window's title bar sits under the pointer.
   const worldAt = (at: Point) => viewport ? screenToWorld({ x: at.x - 48, y: at.y - 16 }, { x: camera.x.value, y: camera.y.value, zoom: camera.zoom.value }, viewport) : null;
@@ -95,8 +116,8 @@ export default function WorkspaceSpace() {
   });
 
   useEffect(() => {
-    if (viewport) model.setFrame({ viewport, insets: { top: clearTop, right: insets.right + edge, bottom: clearBottom, left: insets.left + edge } });
-  }, [model, viewport, clearTop, clearBottom, insets.right, insets.left, edge]);
+    if (viewport) model.setFrame({ viewport, insets: { top: clearTop, right: frameRight, bottom: clearBottom, left: frameLeft } });
+  }, [model, viewport, clearTop, clearBottom, frameRight, frameLeft]);
   useEffect(() => () => { model.flush(); model.detach(); }, [model]);
   // One tool at a time has to be some tool: a compact window never shows nothing while windows are open.
   useEffect(() => {
@@ -142,19 +163,14 @@ export default function WorkspaceSpace() {
   const lifecycles = useMemo(() => planLifecycles(state, seen), [state, seen]);
   const fillOrder = useMemo(() => new Map(state.recent.map((id, index) => [id, index])), [state.recent]);
   const stackedRect = useMemo<Rect | null>(() => (compact && viewport ? { x: insets.left, y: clearTop, width: viewport.width - insets.left - insets.right, height: Math.max(0, viewport.height - clearTop - clearBottom) } : null), [compact, viewport, insets.left, insets.right, clearTop, clearBottom]);
-  const empty = !state.windows.some((window) => !window.minimized);
-  const pageOnly = state.layout === "fill" && state.windows.some((window) => !window.minimized && window.state.bare === true);
-  const fill = state.layout === "fill" && (!compact || pageOnly) && !empty;
-  const tuckTools = !compact && (state.layout === "focus" || fill);
-  const preset = !compact && state.layout !== "free" && state.layout !== "fill" && !empty;
   const fillArea = useMemo(() => (fill && viewport ? { x: insets.left, y: insets.top, width: Math.max(0, viewport.width - insets.left - insets.right), height: Math.max(0, viewport.height - insets.top - insets.bottom) } : null), [fill, viewport, insets.left, insets.right, insets.top, insets.bottom]);
   const presetBottom = state.layout === "focus" ? insets.bottom : clearBottom + (state.windows.some((window) => window.minimized) ? 36 + space.xs : 0);
   const panes = useMemo(() => {
     if (fillArea) return fillTiles(state, fillArea);
     if (!preset || !viewport) return null;
-    const area = { x: insets.left, y: clearTop, width: Math.max(0, viewport.width - insets.left - insets.right), height: Math.max(0, viewport.height - clearTop - presetBottom) };
+    const area = { x: areaLeft, y: clearTop, width: Math.max(0, viewport.width - areaLeft - areaRight), height: Math.max(0, viewport.height - clearTop - presetBottom) };
     return presetTiles(state, area, viewport.height > viewport.width);
-  }, [fillArea, state, preset, viewport, insets.left, insets.right, clearTop, presetBottom]);
+  }, [fillArea, state, preset, viewport, areaLeft, areaRight, clearTop, presetBottom]);
   // Moving a tool by its title bar in full screen: where it would land, shown while dragging, applied on release.
   const [arranging, setArranging] = useState<{ id: string; x: number; y: number } | null>(null);
   const latestTile = useRef<typeof arranging>(null);
@@ -209,10 +225,10 @@ export default function WorkspaceSpace() {
                 </Plane>
               </Animated.View>
             ) : null}
-            {!pageOnly ? <DockShelf state={state} model={model} tuckable={tuckTools} bottom={insets.bottom + edge} safeBottom={insets.bottom} sides={{ left: insets.left + edge, right: insets.right + edge }}>
-              {canvasId ? <AskBar /> : null}
-              <CommandCenter state={state} height={dockHeight} drag={!compact && state.layout === "free" ? drag : undefined} />
-            </DockShelf> : null}
+            {!pageOnly ? <DockShelf state={state} model={model} tuckable={tuckTools} place={place} top={dockTop} bottom={insets.bottom + edge} safeBottom={insets.bottom}
+              edges={{ left: insets.left + edge, right: insets.right + edge }} sides={{ left: frameLeft, right: frameRight }} askBeside={askBeside}
+              ask={canvasId ? <AskBar beside={askBeside} /> : null}
+              tools={<CommandCenter state={state} height={dockHeight} place={place} room={dockRoom} magnify={!compact} drag={!compact && state.layout === "free" ? drag : undefined} />} /> : null}
           </>
         }
       >

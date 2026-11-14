@@ -2,7 +2,7 @@
 // recreated root and a process kill. There is no second copy and no second persistence path: the state is the `workspace`
 // snapshot. Screens call these actions and read `state()`. The camera commits here only when it comes to rest.
 import { HOME_CAMERA, NO_INSETS, clampCamera, frameRect, revealRect, screenToWorld, zoomAt, GRID, type Camera, type Frame, type Point, type Rect, type Size } from "./canvas";
-import { INITIAL_WORKSPACE, applyLayout, applyNamedLayout, closeWindow, cycleFocus, deleteNamedLayout, fitWorkspace, focusWindow, minimizeWindow, moveWindow, openWindow, parseWorkspaceState, reflowPreset, resizeWindow, restoreArrangement, restoreWindow, dockInFill, resizeFillSeam, saveNamedLayout, setCamera, setToolState, type DockZone, type ToolState, type WorkspaceLayout, type WorkspaceState } from "./windows";
+import { INITIAL_WORKSPACE, applyLayout, applyNamedLayout, closeWindow, cycleFocus, deleteNamedLayout, fitWorkspace, focusWindow, minimizeWindow, moveWindow, openWindow, parseWorkspaceState, reflowPreset, resizeWindow, restoreArrangement, restoreWindow, dockInFill, resizeFillSeam, saveNamedLayout, setCamera, setDockPlace, setToolState, type DockPlace, type DockZone, type ToolState, type WorkspaceLayout, type WorkspaceState } from "./windows";
 import type { ToolId } from "./tools";
 import type { SpacesStore } from "../store";
 
@@ -29,6 +29,8 @@ export interface WorkspaceModel {
   patchTool(id: string, patch: ToolState): void;
   cycle(direction: 1 | -1): void;
   setLayout(layout: WorkspaceLayout): void;
+  /** Moves the Command Center to another edge of the screen. */
+  setDock(place: DockPlace): void;
   /** The camera came to rest here. */
   commitCamera(camera: Camera): void;
   fit(): void;
@@ -141,6 +143,7 @@ export function createWorkspaceModel(store: Pick<SpacesStore, "getSnapshot" | "s
       write(window ? setCamera(next, revealRect(next.camera, window, frame), frame.viewport) : next);
     },
     setLayout: (layout) => write(applyLayout(current, layout, frame)),
+    setDock: (place) => write(setDockPlace(current, place)),
     commitCamera: pointCamera,
     fit: () => pointCamera(fitWorkspace(current, frame)),
     resetView: () => pointCamera(clampCamera(HOME_CAMERA, frame.viewport)),

@@ -1,0 +1,118 @@
+{
+  "source": "full workspace check, 15 November 2026 (every group in one run)",
+  "dockPlaces": {
+    "dockRestsSmall": true,
+    "dockGrowsUnderPointer": true,
+    "dockGrowsFromItsEdge": true,
+    "dockSettlesBack": true,
+    "dockStaysGrownWithItsMenu": true,
+    "dockBottomLeft": true,
+    "dockBottomRight": true,
+    "dockLeftStandsUpright": true,
+    "dockLeftKeepsWindowsClear": true,
+    "dockLeftGrowsFromTheSide": true,
+    "dockRightStandsUpright": true,
+    "dockUprightFitsAShortWindow": true,
+    "dockPlaceSurvivesRestart": true,
+    "dockCompactStaysAtBottom": true,
+    "dockBackToBottomCentre": true
+  },
+  "dock": {
+    "dockHas_notes": true,
+    "dockHas_pdfs": true,
+    "dockHas_whiteboard": true,
+    "dockHas_sylvie": true,
+    "dockHas_timer": true,
+    "dockHas_calculator": true,
+    "dockHas_resources": true,
+    "dockLeavesAudioToTimer": true,
+    "dockCentered": true,
+    "dockButtonsAligned": true,
+    "dockOpensTool": true,
+    "dockMenuOpens": true,
+    "dockMenuOpensNewWindow": true,
+    "dockListsInstances": true,
+    "dockSwitchesToolInCompact": true,
+    "dockFits_wide": true,
+    "dockFits_expanded": true,
+    "dockFits_medium": true,
+    "dockFits_short": true,
+    "dockFits_compact": true
+  },
+  "results": {
+    "dock": {
+      "x": 441.17742919921875,
+      "y": 700.3984375,
+      "width": 397.64483642578125,
+      "height": 39.5999755859375
+    },
+    "dockButtonCentres": [
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720
+    ],
+    "dockRest": {
+      "x": 441,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockGrown": {
+      "x": 339,
+      "y": 683,
+      "width": 602,
+      "height": 60
+    },
+    "dockBottomLeft": {
+      "x": 12,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockBottomRight": {
+      "x": 870,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockLeft": {
+      "x": 12,
+      "y": 235,
+      "width": 40,
+      "height": 329
+    },
+    "dockLeftWindow": {
+      "x": 412,
+      "y": 108,
+      "width": 529,
+      "height": 579
+    },
+    "dockRight": {
+      "x": 1228,
+      "y": 235,
+      "width": 40,
+      "height": 329
+    },
+    "dockRightShort": {
+      "x": 1228,
+      "y": 133,
+      "width": 40,
+      "height": 298
+    },
+    "dockCompact": {
+      "x": 15,
+      "y": 683,
+      "width": 391,
+      "height": 60
+    }
+  }
+}

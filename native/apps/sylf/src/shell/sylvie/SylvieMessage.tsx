@@ -4,18 +4,20 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 import { Text, useTheme } from "@sylf/design-system";
+import { parseInline } from "../rich-text/parse";
 import { RichText } from "../rich-text/RichText";
+import { plainText, Spans } from "../rich-text/Spans";
 import { splitCards, type CardSegment } from "./cards";
 
 function CardSection({ card, live }: { card: CardSegment; live: boolean }) {
   const { color, shape, space } = useTheme();
   const writing = live && card.open;
   return (
-    <View testID={`sylvie-card-${card.id}`} accessibilityRole="summary" accessibilityLabel={card.title || undefined}
+    <View testID={`sylvie-card-${card.id}`} accessibilityRole="summary" accessibilityLabel={card.title ? plainText(parseInline(card.title)) : undefined}
       style={{ gap: space.sm, padding: space.md, borderRadius: shape.radius.md, borderWidth: 1, borderColor: color.line, backgroundColor: color.plane }}>
       {card.title || writing ? (
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-          {card.title ? <Text variant="subheading" role="heading" aria-level={3} style={{ flex: 1 }}>{card.title}</Text> : <View style={{ flex: 1 }} />}
+          {card.title ? <Spans spans={parseInline(card.title)} variant="subheading" role="heading" aria-level={3} style={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
           {writing ? <Text variant="caption" tone="soft">Writing…</Text> : null}
         </View>
       ) : null}

@@ -36,6 +36,12 @@ export const safeHref = (href: string) => (/^https?:\/\/[^\s]+$/i.test(href.trim
 // Inline maths is `$…$` (Pandoc's rule: no space just inside either dollar, and no digit right after the closing one, so "$5 and $10" stays money),
 // `\\(…\\)` or `$$…$$` written inside a line. `\\$` is a literal dollar.
 const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))/g;
+/** Bold or italic text keeps the maths, code and links inside it: `**Check at $x=0$.**` is bold words around a formula. */
+function styled(kind: "bold" | "italic", inner: string): Span[] {
+  if (!/[$`\\[]/.test(inner)) return [{ kind, text: inner }];
+  return parseInline(inner).map((span) => (span.kind === "text" ? { kind, text: span.text } : span));
+}
+
 export function parseInline(source: string): Span[] {
   const spans: Span[] = [];
   let last = 0;
@@ -45,8 +51,8 @@ export function parseInline(source: string): Span[] {
     if (at > last) text(source.slice(last, at));
     const token = match[0];
     if (match[1]) text("$");
-    else if (match[2]) spans.push({ kind: "bold", text: token.slice(2, -2) });
-    else if (match[3]) spans.push({ kind: "italic", text: token.slice(1, -1) });
+    else if (match[2]) spans.push(...styled("bold", token.slice(2, -2)));
+    else if (match[3]) spans.push(...styled("italic", token.slice(1, -1)));
     else if (match[4]) spans.push({ kind: "code", text: token.slice(1, -1) });
     else if (match[5]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });
     else if (match[6]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });

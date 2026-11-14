@@ -1,12 +1,16 @@
 {
   "summary": {
     "passed": true,
-    "total": 24,
+    "total": 28,
     "failed": []
   },
   "checks": {
     "sylvieCanvasOpensAsAWindow": true,
     "sylvieCanvasToggleShowsPillAndAskBar": true,
+    "sylvieCanvasAskBesideTools": true,
+    "sylvieAskKeepsToolsSteady": true,
+    "sylvieAskDoesNotGrowTools": true,
+    "sylvieAskKeepsBottomWithToolsOnSide": true,
     "sylvieCanvasMarkerWhileWriting": true,
     "sylvieCanvasAnswersAsCards": true,
     "sylvieCanvasPlacesKeptUnderSavedKeys": true,
@@ -34,56 +38,70 @@
     "sylvieCanvasBaselinePan": {
       "frames": 145,
       "p50": 16.7,
-      "p95": 17.6,
-      "max": 17.7
+      "p95": 17.7,
+      "max": 1116.6
+    },
+    "sylvieAskBeside": {
+      "ask": {
+        "x": 622.90625,
+        "y": 704,
+        "width": 440,
+        "height": 36
+      },
+      "tools": {
+        "x": 217.1774139404297,
+        "y": 700.3984375,
+        "width": 397.64483642578125,
+        "height": 39.5999755859375
+      }
     },
     "sylvieCanvasBranchesSlid": true,
     "sylvieCanvasFirstCards": [
       {
         "key": "1:q",
-        "x": -467.59716796875,
+        "x": -467.59765625,
         "y": 100,
         "width": 308,
         "height": 44
       },
       {
         "key": "2:answer",
-        "x": -103.59716796875,
+        "x": -103.59765625,
         "y": 100,
         "width": 420,
         "height": 312.8203125
       },
       {
         "key": "2:diagram",
-        "x": 372.40283203125,
+        "x": 372.40234375,
         "y": 100,
         "width": 420,
         "height": 302
       },
       {
         "key": "2:practice",
-        "x": 848.40283203125,
+        "x": 848.40234375,
         "y": 100,
         "width": 420,
         "height": 306
       },
       {
         "key": "2:facts",
-        "x": -103.59716796875,
+        "x": -103.59765625,
         "y": 492,
         "width": 420,
         "height": 210
       },
       {
         "key": "2:quiz",
-        "x": -103.59716796875,
+        "x": -103.59765625,
         "y": 772,
         "width": 420,
         "height": 336
       },
       {
         "key": "2:today",
-        "x": -103.59716796875,
+        "x": -103.59765625,
         "y": 1164,
         "width": 420,
         "height": 112
@@ -109,8 +127,8 @@
     "sylvieCanvasFullPan": {
       "frames": 145,
       "p50": 16.7,
-      "p95": 17.6,
-      "max": 17.8
+      "p95": 16.7,
+      "max": 17.7
     },
     "sylvieCanvasOverlaps": [],
     "sylvieCanvasPlacesAtForty": {
@@ -123,7 +141,7 @@
       },
       "2:answer": {
         "x": 2968,
-        "y": 1988,
+        "y": 1512,
         "width": 420,
         "moved": false,
         "hidden": false
@@ -144,147 +162,147 @@
       },
       "2:facts": {
         "x": 2968,
-        "y": 2380,
+        "y": 1876,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "2:quiz": {
         "x": 2968,
-        "y": 2660,
+        "y": 2156,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "2:today": {
         "x": 2968,
-        "y": 3052,
+        "y": 2548,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "3:q": {
+        "x": 2604,
+        "y": 2716,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "4:answer": {
+        "x": 2968,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:diagram": {
+        "x": 3444,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:practice": {
+        "x": 3920,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:facts": {
+        "x": 3444,
+        "y": 3444,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:quiz": {
+        "x": 2408,
+        "y": 3416,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:today": {
+        "x": 2968,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "5:q": {
         "x": 4452,
         "y": 112,
         "width": 308,
         "moved": false,
         "hidden": false
       },
-      "4:answer": {
+      "6:answer": {
         "x": 4816,
         "y": 112,
         "width": 420,
         "moved": false,
         "hidden": false
       },
-      "4:diagram": {
-        "x": 5096,
-        "y": 504,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
-      "4:practice": {
-        "x": 5096,
-        "y": 952,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
-      "4:facts": {
-        "x": 5096,
-        "y": 1400,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
-      "4:quiz": {
-        "x": 4536,
-        "y": 504,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
-      "4:today": {
-        "x": 4536,
-        "y": 952,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
-      "5:q": {
-        "x": 56,
-        "y": 112,
-        "width": 308,
-        "moved": false,
-        "hidden": false
-      },
-      "6:answer": {
-        "x": 420,
-        "y": 112,
-        "width": 420,
-        "moved": false,
-        "hidden": false
-      },
       "6:diagram": {
-        "x": 896,
-        "y": 112,
+        "x": 5096,
+        "y": 392,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "6:practice": {
-        "x": 1372,
-        "y": 112,
+        "x": 5096,
+        "y": 616,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "6:facts": {
-        "x": 896,
-        "y": 3360,
+        "x": 5096,
+        "y": 840,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "6:quiz": {
-        "x": 1820,
-        "y": 3304,
+        "x": 5096,
+        "y": 1064,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "6:today": {
-        "x": 2772,
-        "y": 3472,
+        "x": 5096,
+        "y": 1288,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "7:q": {
         "x": 56,
-        "y": 224,
+        "y": 112,
         "width": 308,
         "moved": false,
         "hidden": false
       },
       "8:answer": {
         "x": 420,
-        "y": 504,
+        "y": 112,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "8:diagram": {
         "x": 896,
-        "y": 504,
+        "y": 112,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "8:practice": {
         "x": 1372,
-        "y": 504,
+        "y": 112,
         "width": 420,
         "moved": false,
         "hidden": false
@@ -297,64 +315,64 @@
         "hidden": false
       },
       "8:quiz": {
-        "x": 952,
-        "y": 2968,
+        "x": 392,
+        "y": 3192,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "8:today": {
-        "x": 2296,
-        "y": 3472,
+        "x": 952,
+        "y": 3416,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "9:q": {
         "x": 56,
-        "y": 336,
+        "y": 280,
         "width": 308,
         "moved": false,
         "hidden": false
       },
       "10:answer": {
         "x": 420,
-        "y": 896,
+        "y": 336,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "10:diagram": {
         "x": 896,
-        "y": 896,
+        "y": 336,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "10:practice": {
         "x": 1372,
-        "y": 896,
+        "y": 336,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "10:facts": {
-        "x": 392,
-        "y": 3136,
+        "x": 952,
+        "y": 3192,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "10:quiz": {
         "x": 392,
-        "y": 2744,
+        "y": 2968,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "10:today": {
         "x": 952,
-        "y": 2744,
+        "y": 2968,
         "width": 420,
         "moved": false,
         "hidden": false
@@ -368,42 +386,42 @@
       },
       "12:answer": {
         "x": 420,
-        "y": 1288,
+        "y": 560,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "12:diagram": {
         "x": 896,
-        "y": 1288,
+        "y": 560,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "12:practice": {
         "x": 1372,
-        "y": 1288,
+        "y": 560,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "12:facts": {
-        "x": 1512,
-        "y": 2968,
+        "x": 392,
+        "y": 2744,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "12:quiz": {
-        "x": 392,
-        "y": 2296,
+        "x": 1512,
+        "y": 3416,
         "width": 420,
         "moved": false,
         "hidden": false
       },
       "12:today": {
         "x": 952,
-        "y": 2520,
+        "y": 2744,
         "width": 420,
         "moved": false,
         "hidden": false

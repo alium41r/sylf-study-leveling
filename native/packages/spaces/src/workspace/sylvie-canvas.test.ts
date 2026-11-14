@@ -79,6 +79,17 @@ describe("Sylvie canvas record", () => {
     expect(threadKey(null)).toBe(NEW_THREAD);
     expect(threadKey(42)).toBe("42");
   });
+
+  it("never lets a passing new-conversation record replace a conversation's saved places", () => {
+    let state = placeCards(ensureThread(INITIAL_SYLVIE_CANVAS, "42", { x: 560, y: 560 }), "42", { "11:q": { x: 560, y: 560, width: 308, height: 100 } });
+    state = moveCard(state, "42", "11:q", 840, 840);
+    // While her conversations load, or while she shows as a window, the canvas briefly has no conversation id.
+    state = ensureThread(state, NEW_THREAD, { x: 0, y: 0 });
+    state = renameThread(state, NEW_THREAD, "42");
+    expect(Object.keys(state.threads)).toEqual(["42"]);
+    expect(state.threads["42"]!.anchor).toEqual({ x: 560, y: 560 });
+    expect(state.threads["42"]!.cards["11:q"]).toMatchObject({ x: 840, y: 840, moved: true });
+  });
 });
 
 describe("placeCard", () => {
@@ -185,9 +196,36 @@ describe("layoutThread", () => {
       expect(rect.x + rect.width).toBeLessThanOrEqual(WORLD.width);
       expect(rect.y).toBeLessThanOrEqual(WORLD.height - GRID * 2);
     }
-    // One reply is never wider than a row may be.
-    const first = turns[0]!.map((item) => rects[item.key]!);
-    expect(Math.max(...first.map((rect) => rect.x + rect.width)) - first[0]!.x).toBeLessThanOrEqual(ROW_WIDTH);
+    // Every reply reads from its question to the right; none jumps back past its question to wherever there is room.
+    for (const row of turns) for (const item of row) expect(rects[item.key]!.x).toBeGreaterThanOrEqual(rects[row[0]!.key]!.x);
+  });
+
+  it("wraps a reply that has room below within one row's width", () => {
+    const thread = withThread({ x: 560, y: 560 }).threads["7"]!;
+    const turns = [turn(1, "a", "b", "c", "d", "e")];
+    const heights = Object.fromEntries(turns.flat().map((item) => [item.key, 380]));
+    const { rects } = layoutThread({ thread, turns, heights, obstacles: [] });
+    const row = turns[0]!.map((item) => rects[item.key]!);
+    expect(overlaps(row)).toBe(false);
+    expect(Math.max(...row.map((rect) => rect.x + rect.width)) - row[0]!.x).toBeLessThanOrEqual(ROW_WIDTH);
+    expect(new Set(row.map((rect) => rect.y)).size).toBeGreaterThan(1);
+  });
+
+  it("near the world's bottom, a reply reads on to the right of its question instead of wrapping where there is no room", () => {
+    const thread = withThread({ x: 2604, y: WORLD.height - 700 }).threads["7"]!;
+    const turns = [turn(1, "a", "b", "c")];
+    const heights = Object.fromEntries(turns.flat().map((item) => [item.key, 380]));
+    const { rects } = layoutThread({ thread, turns, heights, obstacles: [] });
+    const row = turns[0]!.map((item) => rects[item.key]!);
+    expect(overlaps(row)).toBe(false);
+    for (const rect of row) {
+      expect(rect.x).toBeGreaterThanOrEqual(row[0]!.x);
+      expect(rect.y).toBe(row[0]!.y);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(WORLD.width);
+      expect(rect.y + rect.height).toBeLessThanOrEqual(WORLD.height);
+    }
+    // In reading order, left to right.
+    for (let index = 1; index < row.length; index++) expect(row[index]!.x).toBeGreaterThan(row[index - 1]!.x);
   });
 
   it("lays out forty cards quickly", () => {

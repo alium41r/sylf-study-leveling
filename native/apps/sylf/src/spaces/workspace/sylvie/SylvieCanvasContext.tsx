@@ -12,6 +12,8 @@ import { putSylvieInWindow } from "./presence";
 import { buildTurns, livePlaces, type CanvasCard } from "./turns";
 
 const FOLLOW_EVERY_MS = 320;
+/** How far apart two turns' first cards may be and still be one column, joined by a trunk. */
+const TRUNK_REACH = 28 * 8;
 /** How long a new card may wait to be measured before it is placed by its size instead. */
 const PLACE_WITHIN_MS = 900;
 export interface PlacedCard extends CanvasCard {
@@ -60,11 +62,17 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState("");
 
-  // Her place on the canvas starts where her window was.
-  useEffect(() => { if (window) canvas.ensureThread(key, { x: window.x, y: window.y }); }, [canvas, key, windowId]);
-  // A new conversation got its id: its cards keep their places under it.
-  const lastKey = useRef(key);
-  useEffect(() => { if (lastKey.current === NEW_THREAD && key !== NEW_THREAD) canvas.renameThread(NEW_THREAD, key); lastKey.current = key; }, [canvas, key]);
+  // Her place on the canvas starts where her window was. While her conversations are still loading there is no conversation to
+  // keep places for yet, so nothing is made.
+  const settledKey = window && !conversation.loading ? key : null;
+  useEffect(() => { if (window && settledKey) canvas.ensureThread(settledKey, { x: window.x, y: window.y }); }, [canvas, settledKey, windowId]);
+  // A new conversation got its id: its cards keep their places under it. (A conversation that already had places keeps those.)
+  const lastKey = useRef(settledKey);
+  useEffect(() => {
+    if (settledKey === null) return;
+    if (lastKey.current === NEW_THREAD && settledKey !== NEW_THREAD) canvas.renameThread(NEW_THREAD, settledKey);
+    lastKey.current = settledKey;
+  }, [canvas, settledKey]);
   // Leaving the canvas stops a turn here; her window starts its own.
   const { reset } = turn;
   useEffect(() => { if (!windowId) reset(); }, [windowId, reset]);
@@ -77,7 +85,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const growing = useMemo(() => built.turns.flat().filter((card) => card.open).map((card) => card.key), [built]);
   const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing]);
 
-  // New cards keep their first place; a saved reply takes over its live cards' places.
+  // New cards keep their first place; a saved reply takes over its live cards' places. A card pushed down by one above it that grew
+  // is pushed again on every layout from the heights of the moment, never saved, so places cannot drift down over many visits.
   // A place is kept only once every card on the canvas has been measured, because each row starts below the real height of the
   // rows above it. Until then a new card is laid out out of sight (one frame, usually), so nothing is placed by a guessed height.
   const allMeasured = !!layout && Object.keys(layout.rects).every((cardKey) => heights[cardKey] !== undefined);
@@ -93,8 +102,6 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   useEffect(() => {
     if (!window || !layout || !measured) return;
     if (Object.keys(layout.added).length) canvas.place(key, layout.added);
-    // A card pushed down by one above that grew keeps its new place, under its saved key (or its live one, until the rename).
-    if (Object.keys(layout.shifted).length) canvas.shift(key, Object.fromEntries(Object.entries(layout.shifted).map(([cardKey, rect]) => [placed[cardKey] ? cardKey : fallback[cardKey] ?? cardKey, rect])));
   }, [canvas, key, layout, window, placed, fallback, measured]);
   // Once the live row has gone (saved, failed or stopped and replaced), its cards' places go to the saved reply or are forgotten.
   useEffect(() => {
@@ -118,8 +125,9 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     sorted.forEach((row, index) => {
       const active = turn.working && index === sorted.length - 1;
       for (let at = 1; at < row.length; at++) list.push({ from: row[at - 1]!.rect, to: row[at]!.rect, key: `${row[at - 1]!.key}>${row[at]!.key}`, active });
+      // The trunk joins a turn to the one above it in the same column; a turn that starts a new column starts a new branch.
       const above = sorted[index - 1]?.[0];
-      if (above && row[0]) list.push({ from: above.rect, to: row[0].rect, key: `${above.key}>${row[0].key}`, active });
+      if (above && row[0] && row[0].rect.y > above.rect.y && Math.abs(row[0].rect.x - above.rect.x) <= TRUNK_REACH) list.push({ from: above.rect, to: row[0].rect, key: `${above.key}>${row[0].key}`, active });
     });
     return list;
   }, [rows, turn.working]);

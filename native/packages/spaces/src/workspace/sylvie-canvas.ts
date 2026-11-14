@@ -153,11 +153,16 @@ export function renameCards(state: SylvieCanvasState, key: string, names: Record
 }
 
 /** A new conversation got its id from the server. */
+/**
+ * A new conversation got its id: its record moves under the id. A conversation that already has a record keeps it, and the other
+ * one is dropped, so a record made while the conversation was still loading can never replace the places it already has.
+ */
 export function renameThread(state: SylvieCanvasState, from: string, to: string): SylvieCanvasState {
   const thread = state.threads[from];
   if (!thread || from === to || !KEY.test(to)) return state;
   const rest = { ...state.threads };
   delete rest[from];
+  if (rest[to]) return { ...state, threads: rest };
   return { ...state, threads: capThreads({ ...rest, [to]: thread }) };
 }
 
@@ -216,7 +221,7 @@ export interface FlowLayout {
   rects: Record<string, Rect>;
   /** The places to keep for cards that had none. */
   added: Record<string, Rect>;
-  /** Cards already placed that a growing card above pushed down, with their new places. */
+  /** Cards already placed that a growing card above pushed down, with where they show now. Worked out on every layout, not kept. */
   shifted: Record<string, Rect>;
 }
 
@@ -264,7 +269,8 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   const roomFor = (top: number) => {
     if (top + ROW_ROOM <= WORLD.height - GRID * 2) return { x: rowLeft, y: top };
     const x = rightmost() + CARD_GAP * 2;
-    return { x: x + CARD_SIZE.question.width <= WORLD.width - GRID ? x : GRID * 2, y: GRID * 4 };
+    // The new column needs room for the question and a card beside it, or the reply would have to run back to its left.
+    return { x: x + CARD_SIZE.question.width + CARD_GAP + CARD_SIZE.card.width <= WORLD.width - GRID ? x : GRID * 2, y: GRID * 4 };
   };
   for (const row of turns) {
     // The row reads on from its rightmost card the student left in place; a card they moved away is not followed.
@@ -288,11 +294,15 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
         const room = roomFor(rowTop);
         rowLeft = room.x;
         start = room;
-      } else if (from.x + from.width + CARD_GAP + card.size.width > (row_.first?.x ?? rowLeft) + ROW_WIDTH) {
+      } else if (from.x + from.width + CARD_GAP + card.size.width > (row_.first?.x ?? rowLeft) + ROW_WIDTH && below(row_.bottom + CARD_GAP) + height <= WORLD.height - GRID * 2) {
         // Wrap: a new line under the row so far, lined up with the card after the question.
         const first = row_.first ?? from;
         start = { x: first.x + first.width + CARD_GAP, y: below(row_.bottom + CARD_GAP) };
-      } else start = { x: from.x + from.width + CARD_GAP, y: from.y };
+      } else {
+        // Along the row; also when there is no room below to wrap into, near the world's bottom, so the reply reads on to the
+        // right rather than jumping to wherever there is room.
+        start = { x: from.x + from.width + CARD_GAP, y: from.y };
+      }
       const rect = placeCard(start, { width: card.size.width, height }, [...obstacles, ...taken], CARD_GAP);
       added[card.key] = rect;
       rects[card.key] = rect;
@@ -339,7 +349,6 @@ export interface SylvieCanvasModel {
   subscribe(listener: () => void): () => void;
   ensureThread(key: string, anchor: Point): void;
   place(key: string, places: Record<string, Rect>): void;
-  shift(key: string, places: Record<string, Point>): void;
   move(key: string, cardKey: string, x: number, y: number): void;
   hide(key: string, cardKey: string): void;
   renameCards(key: string, names: Record<string, string | null>): void;
@@ -372,7 +381,6 @@ export function createSylvieCanvasModel(store: Pick<SpacesStore, "getSnapshot" |
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     ensureThread: (key, anchor) => { if (!current.threads[key] || current.threads[key]!.used !== current.sequence) write(ensureThread(current, key, anchor)); },
     place: (key, places) => write(placeCards(current, key, places)),
-    shift: (key, places) => write(shiftCards(current, key, places)),
     move: (key, cardKey, x, y) => write(moveCard(current, key, cardKey, x, y)),
     hide: (key, cardKey) => write(hideCard(current, key, cardKey)),
     renameCards: (key, names) => write(renameCards(current, key, names)),

@@ -171,7 +171,7 @@ export function ContextArea({ items, label, children }: { items: MenuItem[]; lab
 }
 
 /** Hover or keyboard focus shows it; touch shows it on long press. Touch users never depend on it for essentials. */
-export function Tooltip({ text, shortcut, children }: { text: string; shortcut?: string; children: (handlers: { onHover: (hovering: boolean) => void; onFocusChange: (focused: boolean) => void; onLongPress: () => void }) => ReactNode }) {
+export function Tooltip({ text, shortcut, side = "top", children }: { text: string; shortcut?: string; side?: Side; children: (handlers: { onHover: (hovering: boolean) => void; onFocusChange: (focused: boolean) => void; onLongPress: () => void }) => ReactNode }) {
   const { space, color, shape } = useTheme();
   const anchor = useRef<ViewHandle>(null);
   const [open, setOpen] = useState(false);
@@ -184,12 +184,12 @@ export function Tooltip({ text, shortcut, children }: { text: string; shortcut?:
   return (
     <View ref={anchor} collapsable={false} style={{ alignSelf: "flex-start" }}>
       {children({ onHover: show, onFocusChange: show, onLongPress: () => { setOpen(true); setTimeout(() => setOpen(false), 1600); } })}
-      {open ? <Portal><TooltipBody anchor={anchor} text={text} shortcut={shortcut} colors={color} radius={shape.radius.sm} gap={space.sm} /></Portal> : null}
+      {open ? <Portal><TooltipBody anchor={anchor} text={text} shortcut={shortcut} side={side} colors={color} radius={shape.radius.sm} gap={space.sm} /></Portal> : null}
     </View>
   );
 }
 
-function TooltipBody({ anchor, text, shortcut, colors, radius, gap }: { anchor: RefObject<ViewHandle | null>; text: string; shortcut?: string; colors: ReturnType<typeof useTheme>["color"]; radius: number; gap: number }) {
+function TooltipBody({ anchor, text, shortcut, side, colors, radius, gap }: { anchor: RefObject<ViewHandle | null>; text: string; shortcut?: string; side: Side; colors: ReturnType<typeof useTheme>["color"]; radius: number; gap: number }) {
   const windowSize = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { motion } = useTheme();
@@ -197,7 +197,7 @@ function TooltipBody({ anchor, text, shortcut, colors, radius, gap }: { anchor: 
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const opacity = useSharedValue(0);
   useEffect(() => { anchor.current?.measureInWindow((x, y, width, height) => setRect({ x, y, width, height })); opacity.value = fade(1, motion); }, [anchor, motion, opacity]);
-  const placement = rect && size ? placeFloating(rect, size, windowSize, insets, "top", 6) : null;
+  const placement = rect && size ? placeFloating(rect, size, windowSize, insets, side, 6) : null;
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <Animated.View pointerEvents="none" role="tooltip" onLayout={(e) => setSize(e.nativeEvent.layout)} style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, flexDirection: "row", gap, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius, backgroundColor: colors.inverse.fill }, animated]}>

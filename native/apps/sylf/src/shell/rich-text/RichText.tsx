@@ -9,7 +9,7 @@ import { Text, useTheme } from "@sylf/design-system";
 import { BlockMath } from "./MathText";
 import { parseRichText, type Block } from "./parse";
 import type { Payload, PayloadKind } from "./payloads";
-import { plainText, Spans } from "./Spans";
+import { Spans } from "./Spans";
 import { Callout } from "./blocks/Callout";
 import { ChartBlock } from "./blocks/ChartBlock";
 import { Checklist } from "./blocks/Checklist";
@@ -32,7 +32,7 @@ function PayloadView({ payload }: { payload: Payload }) {
 function BlockView({ block }: { block: Block }) {
   const { color, shape, space } = useTheme();
   switch (block.kind) {
-    case "heading": return <Text variant={block.level === 1 ? "heading" : "subheading"} role="heading" aria-level={block.level + 1}>{plainText(block.spans)}</Text>;
+    case "heading": return <Spans spans={block.spans} variant={block.level === 1 ? "heading" : "subheading"} role="heading" aria-level={block.level + 1} />;
     case "list": return <View style={{ gap: space.xs }}>{block.items.map((item, index) => <View key={index} style={{ flexDirection: "row", gap: space.sm }}><Text variant="small" tone="soft">{block.ordered ? `${index + 1}.` : "•"}</Text><View style={{ flex: 1 }}><Spans spans={item} /></View></View>)}</View>;
     case "checklist": return <Checklist items={block.items} />;
     case "code": return <ScrollView horizontal keyboardShouldPersistTaps="handled" style={{ backgroundColor: color.sunken, borderRadius: shape.radius.sm }} contentContainerStyle={{ padding: space.sm }}><Text variant="small" style={{ fontFamily: "monospace" }}>{block.text}</Text></ScrollView>;
@@ -41,7 +41,7 @@ function BlockView({ block }: { block: Block }) {
     case "callout": return <Callout tone={block.tone} title={block.title}>{block.blocks.map((inner, index) => <BlockView key={index} block={inner} />)}</Callout>;
     case "table": return (
       <ScrollView horizontal keyboardShouldPersistTaps="handled"><View style={{ borderWidth: 1, borderColor: color.line, borderRadius: shape.radius.sm }}>
-        {[block.header, ...block.rows].map((row, rowIndex) => <View key={rowIndex} style={{ flexDirection: "row", borderTopWidth: rowIndex ? 1 : 0, borderTopColor: color.line }}>{row.map((cell, cellIndex) => <View key={cellIndex} style={{ minWidth: 88, padding: space.sm }}>{rowIndex === 0 ? <Text variant="small" style={{ fontWeight: "700" }}>{plainText(cell)}</Text> : <Spans spans={cell} />}</View>)}</View>)}
+        {[block.header, ...block.rows].map((row, rowIndex) => <View key={rowIndex} style={{ flexDirection: "row", borderTopWidth: rowIndex ? 1 : 0, borderTopColor: color.line }}>{row.map((cell, cellIndex) => <View key={cellIndex} style={{ minWidth: 88, padding: space.sm }}>{rowIndex === 0 ? <Spans spans={cell} style={{ fontWeight: "700" }} /> : <Spans spans={cell} />}</View>)}</View>)}
       </View></ScrollView>
     );
     case "payload": return <PayloadView payload={block.payload} />;

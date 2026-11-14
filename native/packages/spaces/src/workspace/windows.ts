@@ -28,6 +28,15 @@ export interface SavedArrangement { camera: Camera; windows: (Rect & { id: strin
 export interface NamedLayout { id: string; name: string; camera: Camera; windows: (Rect & { tool: ToolId; minimized: boolean; state: ToolState })[] }
 export const MAX_NAMED_LAYOUTS = 8;
 
+/**
+ * Where the Command Center rests, on a wide screen: along the bottom (centred, or at either end, with Sylvie's ask bar beside it), or
+ * upright against either side. A compact screen, and a layout that tucks the tools away, keep it centred along the bottom.
+ */
+export const DOCK_PLACES = ["bottom", "bottom-left", "bottom-right", "left", "right"] as const;
+export type DockPlace = (typeof DOCK_PLACES)[number];
+export const DOCK_LABELS: Record<DockPlace, string> = { bottom: "Bottom, centred", "bottom-left": "Bottom left", "bottom-right": "Bottom right", left: "Left side", right: "Right side" };
+export const isUprightDock = (place: DockPlace) => place === "left" || place === "right";
+
 export interface WorkspaceState {
   version: 1;
   camera: Camera;
@@ -42,13 +51,15 @@ export interface WorkspaceState {
   layouts: NamedLayout[];
   /** How full screen divides the screen, once someone has arranged it: rows and columns of windows, with their shares. */
   fill: FillNode | null;
+  /** Where the Command Center rests, on this device. */
+  dock: DockPlace;
 }
 
 /** A full-screen arrangement: a window, or a row or column of arrangements with relative weights. */
 export type FillNode = { id: string } | { dir: "row" | "col"; children: FillNode[]; weights: number[] };
 export type DockZone = "left" | "right" | "top" | "bottom" | "center";
 
-export const INITIAL_WORKSPACE: WorkspaceState = { version: 1, camera: HOME_CAMERA, windows: [], focused: null, layout: "free", saved: null, recent: [], sequence: 0, layouts: [], fill: null };
+export const INITIAL_WORKSPACE: WorkspaceState = { version: 1, camera: HOME_CAMERA, windows: [], focused: null, layout: "free", saved: null, recent: [], sequence: 0, layouts: [], fill: null, dock: "bottom" };
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
@@ -110,7 +121,7 @@ export function parseWorkspaceState(raw: unknown): WorkspaceState {
   for (const window of windows) if (!recent.includes(window.id)) recent.push(window.id);
   const focused = windows.some((window) => window.id === value.focused && !window.minimized) ? (value.focused as string) : null;
   const layout = WORKSPACE_LAYOUTS.includes(value.layout as WorkspaceLayout) ? (value.layout as WorkspaceLayout) : "free";
-  return { version: 1, camera: parseCamera(value.camera), windows, focused, layout, saved: parseSaved(value.saved, seen), recent, sequence: finite(value.sequence) ? Math.max(0, Math.floor(value.sequence)) : windows.length, layouts: parseNamedLayouts(value.layouts), fill: parseFill(value.fill, seen, 0) };
+  return { version: 1, camera: parseCamera(value.camera), windows, focused, layout, saved: parseSaved(value.saved, seen), recent, sequence: finite(value.sequence) ? Math.max(0, Math.floor(value.sequence)) : windows.length, layouts: parseNamedLayouts(value.layouts), fill: parseFill(value.fill, seen, 0), dock: DOCK_PLACES.includes(value.dock as DockPlace) ? (value.dock as DockPlace) : "bottom" };
 }
 
 /** A layout that cannot be read is dropped, and so is a window in it whose tool no longer exists; the rest survive. */
@@ -124,6 +135,10 @@ function parseNamedLayouts(raw: unknown): NamedLayout[] {
     if (windows.length) layouts.push({ id: value.id.slice(0, 64), name: value.name.slice(0, 40), camera: parseCamera(value.camera), windows });
   }
   return layouts;
+}
+
+export function setDockPlace(state: WorkspaceState, place: DockPlace): WorkspaceState {
+  return DOCK_PLACES.includes(place) && state.dock !== place ? { ...state, dock: place } : state;
 }
 
 /** Keeps the current arrangement under a name. A name already in use is replaced, so saving again updates it. */

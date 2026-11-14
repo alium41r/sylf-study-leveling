@@ -4,7 +4,7 @@ import { EDGE_GUTTER, GRID, HOME_CAMERA, MIN_DOT_SPACING, OVERVIEW_ZOOM, WORLD, 
 import { DEFAULT_BUDGET, planLifecycles, seenWindowIds } from "./lifecycle";
 import { createWorkspaceModel } from "./model";
 import { TOOLS, TOOL_IDS } from "./tools";
-import { INITIAL_WORKSPACE, MAX_TOOL_STATE, MAX_WINDOWS, applyLayout, applyNamedLayout, closeWindow, deleteNamedLayout, saveNamedLayout, cycleFocus, fitWorkspace, focusWindow, minimizeWindow, minimizedWindows, moveWindow, openWindow, openWindows, parseWorkspaceState, pinchOwner, pinchRegions, resizeWindow, restoreArrangement, restoreWindow, setToolState, windowTitle, fillTiles, presetTiles, fillSeams, effectiveFill, dockInFill, resizeFillSeam, parseWorkspaceState as parse2, type WorkspaceState } from "./windows";
+import { INITIAL_WORKSPACE, MAX_TOOL_STATE, MAX_WINDOWS, applyLayout, applyNamedLayout, closeWindow, deleteNamedLayout, saveNamedLayout, cycleFocus, fitWorkspace, focusWindow, minimizeWindow, minimizedWindows, moveWindow, openWindow, openWindows, parseWorkspaceState, pinchOwner, pinchRegions, resizeWindow, restoreArrangement, restoreWindow, setToolState, windowTitle, fillTiles, presetTiles, fillSeams, effectiveFill, dockInFill, resizeFillSeam, parseWorkspaceState as parse2, setDockPlace, isUprightDock, DOCK_PLACES, type WorkspaceState } from "./windows";
 
 const viewport = { width: 1280, height: 820 };
 const frame: Frame = { viewport, insets: { top: 72, right: 16, bottom: 96, left: 16 } };
@@ -745,5 +745,46 @@ describe("full screen", () => {
     expect(tiles[noteA].y).toBe(0);
     expect(tiles[calc].height).toBe(1000);
 
+  });
+});
+
+describe("where the Command Center rests", () => {
+  it("starts centred along the bottom, and an old record without a place reads the same", () => {
+    expect(INITIAL_WORKSPACE.dock).toBe("bottom");
+    const old: Record<string, unknown> = { ...opened(INITIAL_WORKSPACE, "notes") };
+    delete old.dock;
+    expect(parseWorkspaceState(old).dock).toBe("bottom");
+  });
+
+  it("keeps every place it knows, and reads anything else as the bottom", () => {
+    for (const place of DOCK_PLACES) expect(parseWorkspaceState({ ...INITIAL_WORKSPACE, dock: place }).dock).toBe(place);
+    expect(parseWorkspaceState({ ...INITIAL_WORKSPACE, dock: "top" }).dock).toBe("bottom");
+    expect(parseWorkspaceState({ ...INITIAL_WORKSPACE, dock: 3 }).dock).toBe("bottom");
+  });
+
+  it("moves without touching the windows, and moving to where it already is changes nothing", () => {
+    const state = opened(INITIAL_WORKSPACE, "notes", "calculator");
+    const left = setDockPlace(state, "left");
+    expect(left.dock).toBe("left");
+    expect(left.windows).toBe(state.windows);
+    expect(setDockPlace(left, "left")).toBe(left);
+    expect(setDockPlace(left, "middle" as never)).toBe(left);
+    expect(DOCK_PLACES.filter(isUprightDock)).toEqual(["left", "right"]);
+  });
+
+  it("is remembered through the model, and survives a layout and a restart", () => {
+    vi.useFakeTimers();
+    const storage = memory();
+    const model = createWorkspaceModel(createSpacesStore(storage, "tablet"));
+    model.setFrame(frame);
+    model.open("notes");
+    model.setDock("right");
+    model.setLayout("split");
+    model.setLayout("free");
+    vi.advanceTimersByTime(300);
+    expect(model.state().dock).toBe("right");
+    const restarted = createWorkspaceModel(createSpacesStore(storage, "tablet"));
+    expect(restarted.state().dock).toBe("right");
+    vi.useRealTimers();
   });
 });

@@ -1,12 +1,13 @@
-// Holds the Command Center and the row of minimized windows. In Focus it steps out of the way (master plan §3.3): it slides below
-// the edge, a small handle stays, and a hover, a press or keyboard focus brings it back. Pen strokes near the edge never reveal it,
-// because only a press on the handle does.
+// Holds the Command Center, Sylvie's ask bar and the row of minimized windows. The Command Center lies along the bottom, centred or
+// at either end with the ask bar beside it, or stands upright against a side while the ask bar keeps the bottom (`place`). In Focus
+// it steps out of the way (master plan §3.3): it slides below the edge, a small handle stays, and a hover, a press or keyboard focus
+// brings it back. Pen strokes near the edge never reveal it, because only a press on the handle does.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { Icon, Press, Text, getInputMode, move, useTheme } from "@sylf/design-system";
 import { setChromeRevealed } from "./chrome-reveal";
-import { minimizedWindows, windowTitle, type WorkspaceModel, type WorkspaceState } from "@sylf/spaces";
+import { isUprightDock, minimizedWindows, windowTitle, type DockPlace, type WorkspaceModel, type WorkspaceState } from "@sylf/spaces";
 import { TOOL_ICONS } from "./icons";
 
 const LINGER_MS = 1800;
@@ -31,12 +32,32 @@ function MinimizedRow({ state, model }: { state: WorkspaceState; model: Workspac
   );
 }
 
-export function DockShelf({ state, model, tuckable, bottom, safeBottom, sides, children }: { state: WorkspaceState; model: WorkspaceModel; tuckable: boolean; bottom: number; safeBottom: number; sides: { left: number; right: number }; children: ReactNode }) {
+export function DockShelf({ state, model, tuckable, place, top, bottom, safeBottom, edges, sides, tools, ask, askBeside }: {
+  state: WorkspaceState;
+  model: WorkspaceModel;
+  tuckable: boolean;
+  /** Where the Command Center rests now; a layout that tucks it away keeps it centred along the bottom. */
+  place: DockPlace;
+  /** Where an upright Command Center may begin, below the bar at the top. */
+  top: number;
+  bottom: number;
+  safeBottom: number;
+  /** The screen's edges, inside the safe area and the gutter. */
+  edges: { left: number; right: number };
+  /** Where the bottom band begins and ends: clear of an upright Command Center. */
+  sides: { left: number; right: number };
+  tools: ReactNode;
+  ask: ReactNode;
+  /** The ask bar sits on the same line as the Command Center rather than above it. */
+  askBeside: boolean;
+}) {
   const { color, motion, space, surface } = useTheme();
   const [revealed, setRevealed] = useState(false);
   const away = useSharedValue(tuckable ? 1 : 0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tucked = tuckable && !revealed;
+  const upright = isUprightDock(place);
+  const align = place === "bottom-left" ? "flex-start" : place === "bottom-right" ? "flex-end" : "center";
 
   useEffect(() => { away.value = move(tucked ? 1 : 0, motion, "glide"); }, [tucked, away, motion]);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -64,10 +85,20 @@ export function DockShelf({ state, model, tuckable, bottom, safeBottom, sides, c
           </Pressable>
         </View>
       ) : null}
+      {upright ? (
+        <View pointerEvents="box-none" testID="workspace-dock-side" style={{ position: "absolute", top, bottom, ...(place === "left" ? { left: edges.left } : { right: edges.right }), justifyContent: "center", alignItems: place === "left" ? "flex-start" : "flex-end" }}>
+          {tools}
+        </View>
+      ) : null}
       {/* The band is as wide as the canvas and only its children are controls, so a window beside them stays pressable. */}
-      <Animated.View {...web as object} pointerEvents="box-none" aria-hidden={tucked || undefined} importantForAccessibility={tucked ? "no-hide-descendants" : "auto"} style={[{ position: "absolute", left: sides.left, right: sides.right, bottom, alignItems: "center", gap: space.xs }, animated]}>
+      <Animated.View {...web as object} pointerEvents="box-none" aria-hidden={tucked || undefined} importantForAccessibility={tucked ? "no-hide-descendants" : "auto"} style={[{ position: "absolute", left: sides.left, right: sides.right, bottom, alignItems: align, gap: space.xs }, animated]}>
         <MinimizedRow state={state} model={model} />
-        {children}
+        {upright ? ask : askBeside && ask ? (
+          // The ask bar takes the side of the Command Center that faces the middle of the screen.
+          <View pointerEvents="box-none" testID="workspace-dock-row" style={{ flexDirection: "row", alignItems: "flex-end", gap: space.sm, maxWidth: "100%" }}>
+            {place === "bottom-right" ? <>{ask}{tools}</> : <>{tools}{ask}</>}
+          </View>
+        ) : <>{ask}{tools}</>}
       </Animated.View>
     </>
   );

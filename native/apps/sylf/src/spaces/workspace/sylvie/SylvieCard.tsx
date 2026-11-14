@@ -2,14 +2,16 @@
 // they can be moved. It sits in the world layer under the camera's one transform, so a pan or zoom lays nothing out. The title row
 // moves it, on the UI thread like a window's, and the drop is kept by the canvas owner, snapped to the grid, never to be placed again.
 // Below the overview zoom it shows only its title, as windows do. Everything inside is the same renderer her window uses.
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View, type LayoutChangeEvent, type ViewStyle } from "react-native";
 import { GestureDetector, MouseButton, usePanGesture } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Activity, Button, Icon, IconButton, Menu, Text, move, useNotice, useTheme, type IconName, type MenuItem, type ViewHandle } from "@sylf/design-system";
 import { WORLD, clamp } from "@sylf/spaces";
+import { parseInline } from "../../../shell/rich-text/parse";
 import { RichText } from "../../../shell/rich-text/RichText";
+import { plainText, Spans } from "../../../shell/rich-text/Spans";
 import { ChatImage } from "../../../shell/sylvie/ChatImage";
 import { useCanvasPinch } from "../WorkspaceCanvas";
 import { useSylvieCanvas, type PlacedCard } from "./SylvieCanvasContext";
@@ -83,7 +85,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   const onLayout = (event: LayoutChangeEvent) => { if (!overview) session?.reportHeight(card.key, event.nativeEvent.layout.height); };
 
   const items: MenuItem[] = [
-    { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${card.title}”: `) },
+    { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${spoken}”: `) },
     ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" ? card.body : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
     { key: "hide", label: "Remove from the canvas", detail: "It stays in the conversation", icon: "trash", destructive: true, onSelect: () => session?.hide(card.key) },
   ];
@@ -91,22 +93,25 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   // thin accent line beside it, because it waits on the student's Apply.
   const decision = card.kind === "proposal" ? { borderLeftWidth: 2, borderLeftColor: color.accent.line, paddingLeft: space.sm } : null;
   const writing = card.open && card.kind !== "status";
+  const titleSpans = useMemo(() => parseInline(card.title), [card.title]);
+  const spoken = plainText(titleSpans);
 
   return (
-    <Animated.View testID={`sylvie-canvas-card-${card.key}`} role="group" aria-label={`${card.kind === "question" ? "Your question" : card.title}`} onLayout={onLayout}
+    <Animated.View testID={`sylvie-canvas-card-${card.key}`} role="group" aria-label={card.kind === "question" ? "Your question" : spoken} onLayout={onLayout}
       aria-hidden={card.provisional || undefined} pointerEvents={card.provisional ? "none" : "auto"}
       style={[{ position: "absolute", left: 0, top: 0, width: card.rect.width, zIndex: 0, opacity: card.provisional ? 0 : 1 }, placedStyle]}>
       <View style={decision}>
         <GestureDetector gesture={drag} userSelect="none">
-          <View testID={`sylvie-canvas-bar-${card.key}`} accessible role="button" aria-label={`${card.title}. Drag to move.`}
+          <View testID={`sylvie-canvas-bar-${card.key}`} accessible role="button" aria-label={`${spoken}. Drag to move.`}
             style={[{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: space.xs }, webOnly({ cursor: "grab", touchAction: "none" })]}>
             {/* A quiet grip says the words can be picked up and moved, with no box around them. */}
             <Icon name="grip" size={14} color={color.inkFaint} />
             <Icon name={KIND_ICON[card.kind]} size={14} color={card.kind === "question" ? color.inkFaint : color.accent.ink} />
             {/* Far out, the title is drawn large, like a window's name in the overview, so it can still be read. */}
-            <Text variant={overview ? "heading" : "small"} tone={card.kind === "question" ? "soft" : "ink"} numberOfLines={overview ? 2 : 1} style={[{ flex: 1, marginLeft: 2, fontWeight: card.kind === "question" ? undefined : "700" }, overview ? { fontSize: OVERVIEW_TITLE, lineHeight: OVERVIEW_TITLE * 1.2 } : null]}>{card.title}</Text>
+            {/* Titles are read like her other words, so maths in a title is typeset, not shown as LaTeX. */}
+            <Spans spans={titleSpans} variant={overview ? "heading" : "small"} tone={card.kind === "question" ? "soft" : "ink"} numberOfLines={overview ? 2 : 1} style={[{ flex: 1, marginLeft: 2, fontWeight: card.kind === "question" ? undefined : "700" }, overview ? { fontSize: OVERVIEW_TITLE, lineHeight: OVERVIEW_TITLE * 1.2 } : null]} />
             {writing && !overview ? <Text variant="caption" tone="soft">Writing…</Text> : null}
-            {overview ? null : <View ref={menuAnchor} collapsable={false} style={{ opacity: 0.6 }}><IconButton icon="more" size="small" bare label={`More for ${card.title}`} testID={`sylvie-canvas-menu-${card.key}`} onPress={() => setMenuOpen(true)} /></View>}
+            {overview ? null : <View ref={menuAnchor} collapsable={false} style={{ opacity: 0.6 }}><IconButton icon="more" size="small" bare label={`More for ${spoken}`} testID={`sylvie-canvas-menu-${card.key}`} onPress={() => setMenuOpen(true)} /></View>}
           </View>
         </GestureDetector>
         {overview ? null : (
@@ -129,7 +134,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
           </View>
         )}
       </View>
-      <Menu open={menuOpen} anchor={menuAnchor} onClose={() => setMenuOpen(false)} items={items} label={card.title} side="bottom" />
+      <Menu open={menuOpen} anchor={menuAnchor} onClose={() => setMenuOpen(false)} items={items} label={spoken} side="bottom" />
     </Animated.View>
   );
 });

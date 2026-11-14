@@ -1,0 +1,1750 @@
+{
+  "summary": {
+    "passed": true,
+    "total": 336,
+    "failed": []
+  },
+  "checks": {
+    "opensWithEmptyCanvas": true,
+    "noPageOverflow": true,
+    "dragPansCanvas": true,
+    "wheelPans": true,
+    "pinchZooms": true,
+    "pinchHoldsPoint": true,
+    "panStopsAtWorldEdge": true,
+    "zoomStopsAtMinimum": true,
+    "zoomStopsAtMaximum": true,
+    "resetViewReturnsHome": true,
+    "fitShowsWholeWorldWhenEmpty": true,
+    "cameraSurvivesReload": true,
+    "dotsAtEveryZoom": true,
+    "dotsKeepOneSize": true,
+    "dotSpacingFollowsZoom": true,
+    "dotsSpreadWhenZoomingIn": true,
+    "touchPinchZoomsIn": true,
+    "touchPinchHoldsPoint": true,
+    "touchPinchZoomsOut": true,
+    "touchPinchOutHoldsPoint": true,
+    "pinchEndsWithoutASnap": true,
+    "pinchOverOrdinaryToolZoomsCanvas": true,
+    "pinchAcrossWindowEdgeZoomsCanvas": true,
+    "pinchOn_notes_LeavesCanvasStill": true,
+    "pinchOn_pdfs_LeavesCanvasStill": true,
+    "pinchOn_whiteboard_LeavesCanvasStill": true,
+    "pinchAcrossNotesEdgeZoomsCanvas": true,
+    "pinchFromTitleBarZoomsCanvas": true,
+    "pinchFromTitleBarLeavesWindow": true,
+    "dockHas_notes": true,
+    "dockHas_pdfs": true,
+    "dockHas_whiteboard": true,
+    "dockHas_sylvie": true,
+    "dockHas_timer": true,
+    "dockHas_calculator": true,
+    "dockHas_resources": true,
+    "dockLeavesAudioToTimer": true,
+    "dockCentered": true,
+    "dockButtonsAligned": true,
+    "dockOpensTool": true,
+    "toolInView": true,
+    "singleToolNotDoubled": true,
+    "dockMenuOpens": true,
+    "dockMenuOpensNewWindow": true,
+    "dockListsInstances": true,
+    "zoomMenuOpens": true,
+    "closeButtonCloses": true,
+    "dockRestsSmall": true,
+    "dockGrowsUnderPointer": true,
+    "dockGrowsFromItsEdge": true,
+    "dockSettlesBack": true,
+    "dockStaysGrownWithItsMenu": true,
+    "dockBottomLeft": true,
+    "dockBottomRight": true,
+    "dockLeftStandsUpright": true,
+    "dockLeftKeepsWindowsClear": true,
+    "dockLeftGrowsFromTheSide": true,
+    "dockRightStandsUpright": true,
+    "dockUprightFitsAShortWindow": true,
+    "dockPlaceSurvivesRestart": true,
+    "dockCompactStaysAtBottom": true,
+    "dockBackToBottomCentre": true,
+    "opens_notes": true,
+    "opens_pdfs": true,
+    "opens_whiteboard": true,
+    "opens_sylvie": true,
+    "opens_timer": true,
+    "opens_calculator": true,
+    "opens_audio": true,
+    "opens_resources": true,
+    "calculatorUsesRealEngine": true,
+    "calculatorKeepsState": true,
+    "twoInstancesOfOneTool": true,
+    "dragMovesWindow": true,
+    "dragLandsOnGrid": true,
+    "dragLeavesOthersAlone": true,
+    "pressFocuses": true,
+    "focusRaises": true,
+    "pressInsideFocusesAndActs": true,
+    "cornerResizes": true,
+    "resizeStopsAtToolMinimum": true,
+    "leadingEdgeResizeHoldsFarEdge": true,
+    "cameraLeavesWindowsAlone": true,
+    "minimizeKeepsWindow": true,
+    "minimizedShowsChip": true,
+    "minimizedLeavesTabOrder": true,
+    "restoreKeepsPlace": true,
+    "instancesAreIndependent": true,
+    "stageNeverScrolls": true,
+    "dragStaysInWorld": true,
+    "focusFillsWithOneTool": true,
+    "focusClosesNothing": true,
+    "focusIsAt100Percent": true,
+    "focusTucksCommandCenter": true,
+    "handleBringsCommandCenterBack": true,
+    "splitPlacesTwoSideBySide": true,
+    "splitUsesLandscapeWidth": true,
+    "splitUsesPortraitWidth": true,
+    "assistantPutsSylvieBeside": true,
+    "backRestoresArrangement": true,
+    "backReturnsCamera": true,
+    "adjustmentBecomesFree": true,
+    "layoutSurvivesRestart": true,
+    "restoredWindowsAreOnScreen": true,
+    "restoredToolStateShows": true,
+    "layoutSurvivesSpaceChange": true,
+    "badWindowDroppedOthersKept": true,
+    "corruptWorkspaceOpensEmpty": true,
+    "minimizedToolIsBackground": true,
+    "overviewReleasesContent": true,
+    "framesRemainInOverview": true,
+    "overviewPressFrames": true,
+    "toolReturnsAfterOverview": true,
+    "timerKeptTimeWhileAway": true,
+    "hiddenTimerRendersNothing": true,
+    "idleWorkspaceWritesNothing": true,
+    "altDigitOpensTool": true,
+    "altBracketCycles": true,
+    "altMMinimizes": true,
+    "altWCloses": true,
+    "altFFocus": true,
+    "escapeLeavesFocus": true,
+    "commandKOpensPalette": true,
+    "switcherOpensByTyping": true,
+    "arrowsMoveWindow": true,
+    "shiftArrowsResizeWindow": true,
+    "spaceShowsHand": true,
+    "spaceDragPansOverWindow": true,
+    "spaceReleaseEndsHand": true,
+    "stageIgnoresScrollIntoView": true,
+    "compactShowsOneTool": true,
+    "compactFillsWidth": true,
+    "crossingWidthDoesNotRemount": true,
+    "compactNoOverflow": true,
+    "dockSwitchesToolInCompact": true,
+    "compactNeverBlank": true,
+    "compactChangesNoWorldPosition": true,
+    "everyControlNamed": true,
+    "textContrastAtLeast45": true,
+    "minimizedNotTabbable": true,
+    "toolbarNamed": true,
+    "windowsNamed": true,
+    "reducedMotionOpensTool": true,
+    "reducedMotionDoesNotCoast": true,
+    "contrast_signature-light": true,
+    "contrast_signature-dark": true,
+    "contrast_studio-light": true,
+    "contrast_studio-dark": true,
+    "contrast_arcane-light": true,
+    "contrast_arcane-dark": true,
+    "contrast_voxel-light": true,
+    "contrast_voxel-dark": true,
+    "contrast_cozy-light": true,
+    "contrast_cozy-dark": true,
+    "contrast_student-light": true,
+    "contrast_student-dark": true,
+    "contrast_custom-dark": true,
+    "contrast_custom-light": true,
+    "panHolds60": true,
+    "zoomHolds60": true,
+    "dragHolds60": true,
+    "resizeHolds60": true,
+    "fullWorkspacePanHolds60": true,
+    "mountedContentStaysInBudget": true,
+    "entersUnder300ms": true,
+    "noOverflow_wide": true,
+    "dockFits_wide": true,
+    "noOverflow_expanded": true,
+    "dockFits_expanded": true,
+    "noOverflow_medium": true,
+    "dockFits_medium": true,
+    "noOverflow_short": true,
+    "dockFits_short": true,
+    "noOverflow_compact": true,
+    "dockFits_compact": true,
+    "renders_signature_light": true,
+    "renders_signature_dark": true,
+    "renders_studio_light": true,
+    "renders_studio_dark": true,
+    "renders_arcane_light": true,
+    "renders_arcane_dark": true,
+    "renders_voxel_light": true,
+    "renders_voxel_dark": true,
+    "renders_cozy_light": true,
+    "renders_cozy_dark": true,
+    "renders_student_light": true,
+    "renders_student_dark": true,
+    "windowsRetainNoNodes": true,
+    "windowsRetainNoHeap": true,
+    "spaceRetainsNoNodes": true,
+    "spaceRetainsNoHeap": true,
+    "probeRetainsNoHeap_views": true,
+    "probeRetainsNoNodes_views": true,
+    "probeRetainsNoHeap_text": true,
+    "probeRetainsNoNodes_text": true,
+    "probeRetainsNoHeap_pressable": true,
+    "probeRetainsNoNodes_pressable": true,
+    "notesStartsWithNewAndStyle": true,
+    "newAsksForAName": true,
+    "typedHeadingFromMarkdown": true,
+    "typedListFromMarkdown": true,
+    "slashMenuOpens": true,
+    "formattingMenuAppliesAndResumesTyping": true,
+    "typedNoteSaves": true,
+    "typedNoteTitledFromFirstLine": true,
+    "noteZoomStopsAt300": true,
+    "noteZoomStopsAt50": true,
+    "noteZoomLeavesCanvasAlone": true,
+    "typedNoteSurvivesReload": true,
+    "libraryOpensFolder": true,
+    "libraryRestoresQuery": true,
+    "libraryRestoresFolder": true,
+    "newOpensTheNamedNote": true,
+    "noteSwitchesToWriting": true,
+    "mouseStrokeInks": true,
+    "penStrokesInk": true,
+    "penHandlerFast": true,
+    "penFramesSmooth": true,
+    "penTurnsFingersToScrolling": true,
+    "eraserRemovesStroke": true,
+    "undoRestoresStroke": true,
+    "eraserRemovesEveryStroke": true,
+    "oneUndoPerSweep": true,
+    "eraserSettingsOpen": true,
+    "eraserSettingsClose": true,
+    "lostLiftStopsErasing": true,
+    "toolsKeepTheirPlace": true,
+    "penWritesAfterErasing": true,
+    "zoomShowsWhileChanging": true,
+    "zoomShowsAtTopRight": true,
+    "zoomBadgeLeaves": true,
+    "noPermanentPullZone": true,
+    "scrollingStopsAtPaper": true,
+    "pullShowsProgress": true,
+    "pullAddsPage": true,
+    "pagePickerJumpsToFirstPage": true,
+    "pagePickerAddsAndOpensPage": true,
+    "pagePickerRestoresPage": true,
+    "pageOnlyFillsAndHidesBars": true,
+    "pageOnlyRestoresWindows": true,
+    "renameFromTitleBar": true,
+    "penSettingsReachable": true,
+    "endlessNoteGrows": true,
+    "pdfDropOpensWindow": true,
+    "pdfPageRenders": true,
+    "pdfShowsPageCount": true,
+    "notesBesideOpensSecondWindow": true,
+    "notesBesideRestoresCanvas": true,
+    "notesBesideUsesTemplate": true,
+    "linkedDocumentInOptions": true,
+    "savedLayoutReopensSameDocuments": true,
+    "boardZoomKeptInWindow": true,
+    "boardInks": true,
+    "shelfListsLibrary": true,
+    "shelfOpensDocument": true,
+    "paletteTypedQuery": true,
+    "paletteOpensNoteByText": true,
+    "compactWritingToolsStayReachable": true,
+    "compactPageOnlyCanExit": true,
+    "galleryShowsWideRail": true,
+    "galleryShowsTenBasicPapers": true,
+    "galleryShowsRealSpacing": true,
+    "galleryAcademicPapers": true,
+    "galleryPlannerPapers": true,
+    "galleryJournalPaper": true,
+    "galleryCanCollapseTree": true,
+    "galleryCanExpandTree": true,
+    "galleryTreeOpensChild": true,
+    "galleryDarkPaperReadable": true,
+    "galleryManualOrderApplies": true,
+    "galleryNameSortWorks": true,
+    "galleryListViewWorks": true,
+    "galleryGridViewReturns": true,
+    "galleryRendersRealInk": true,
+    "galleryRendersImportedPdf": true,
+    "galleryAggregatesDocuments": true,
+    "galleryKeepsExcerptOnQuickReturn": true,
+    "galleryFiltersImportedPdfs": true,
+    "galleryManualOrderSurvivesIndexedDb": true,
+    "galleryExpandedFolderKeepsItsTitle": true,
+    "galleryDesktopCardsFit": true,
+    "galleryTabletUsesDrawer": true,
+    "galleryDrawerPreservesPosition": true,
+    "galleryPhoneCardsFit": true,
+    "galleryStylePreservesPosition": true,
+    "gallery320CardsFit": true,
+    "gallerySplitUsesPaneWidth": true,
+    "sylvieBlocksQuestionShownOnceWhileStreaming": true,
+    "sylvieBlocksReplyRecorded": true,
+    "sylvieBlocksCardsAreSections": true,
+    "sylvieBlocksNoDirectiveText": true,
+    "sylvieBlocksCallouts": true,
+    "sylvieBlocksMathTypeset": true,
+    "sylvieBlocksDrawingDropsUnsafe": true,
+    "sylvieBlocksDrawingKeepsContent": true,
+    "sylvieBlocksDrawingIdsArePrivate": true,
+    "sylvieBlocksDrawingTakesThemeInk": true,
+    "sylvieBlocksChartDraws": true,
+    "sylvieBlocksNoOverflow_dark": true,
+    "sylvieBlocksShows_light": true,
+    "sylvieBlocksNoOverflow_light": true,
+    "sylvieBlocksShows_custom": true,
+    "sylvieBlocksNoOverflow_custom": true,
+    "sylvieBlocksFlashcardsFlipAndStep": true,
+    "sylvieBlocksQuizMarksAndReveals": true,
+    "sylvieBlocksChecklistTicks": true,
+    "sylvieBlocksShows_compact": true,
+    "sylvieBlocksCompactNoOverflow": true,
+    "sylvieCanvasOpensAsAWindow": true,
+    "sylvieCanvasToggleShowsPillAndAskBar": true,
+    "sylvieCanvasAskBesideTools": true,
+    "sylvieAskKeepsToolsSteady": true,
+    "sylvieAskDoesNotGrowTools": true,
+    "sylvieAskKeepsBottomWithToolsOnSide": true,
+    "sylvieCanvasMarkerWhileWriting": true,
+    "sylvieCanvasAnswersAsCards": true,
+    "sylvieCanvasPlacesKeptUnderSavedKeys": true,
+    "sylvieCanvasCardsDoNotOverlap": true,
+    "sylvieCanvasConnectors": true,
+    "sylvieCanvasBranchesSlideWhileWriting": true,
+    "sylvieCanvasBranchesStillWhenDone": true,
+    "sylvieCanvasFollowShowsNewestCard": true,
+    "sylvieCanvasBlocksDrawOnCards": true,
+    "sylvieCanvasDragMovesAndKeepsACard": true,
+    "sylvieCanvasPanStopsFollow": true,
+    "sylvieCanvasFollowTurnsBackOn": true,
+    "sylvieCanvasRestartRestores": true,
+    "sylvieCanvasOtherLayoutsShowTheWindow": true,
+    "sylvieCanvasCanvasLayoutPutsHerBack": true,
+    "sylvieCanvasOverviewShowsTitlesOnly": true,
+    "sylvieCanvasFortyCards": true,
+    "sylvieCanvasFortyCardsDoNotOverlap": true,
+    "sylvieCanvasBranchesAreStraight": true,
+    "sylvieCanvasFortyCardsPanHolds60": true,
+    "sylvieCanvasBackToAWindow": true,
+    "noConsoleErrors": true
+  },
+  "results": {
+    "afterPan": {
+      "x": 3191.179573221792,
+      "y": 2015.6696617965779,
+      "zoom": 1
+    },
+    "afterPinch": {
+      "x": 3511.181445515851,
+      "y": 2141.379346139724,
+      "zoom": 1.822118800390509
+    },
+    "atCorner": {
+      "x": 520,
+      "y": 256,
+      "zoom": 1
+    },
+    "dots": {
+      "1": {
+        "count": 72,
+        "light": 1667,
+        "spacing": 28
+      },
+      "2": {
+        "count": 20,
+        "light": 1667,
+        "spacing": 56
+      },
+      "0.2": {
+        "count": 399,
+        "light": 1650,
+        "spacing": 11.2
+      },
+      "0.35": {
+        "count": 591,
+        "light": 1665,
+        "spacing": 9.8
+      },
+      "0.5": {
+        "count": 289,
+        "light": 1668,
+        "spacing": 14
+      },
+      "0.71": {
+        "count": 144,
+        "light": 1656,
+        "spacing": 19.9
+      },
+      "1.4": {
+        "count": 36,
+        "light": 1661,
+        "spacing": 39.3
+      }
+    },
+    "dotSpacingExpected": {
+      "1": 28,
+      "2": 56,
+      "0.2": 11.2,
+      "0.35": 9.8,
+      "0.5": 14,
+      "0.71": 19.9,
+      "1.4": 39.2
+    },
+    "pinch": {
+      "emptyIn": {
+        "ratio": 1.311,
+        "error": 2.5,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2801.875,
+          "y": 1811.45,
+          "zoom": 1.3114754098360657
+        }
+      },
+      "emptyOut": {
+        "ratio": 0.582,
+        "error": 1.6,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2797.1875,
+          "y": 1845.875,
+          "zoom": 0.5818181818181817
+        }
+      },
+      "fingersLift": {
+        "ratio": 1.626,
+        "error": 0,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2800,
+          "y": 1806.1335544088433,
+          "zoom": 1.6264897781449994
+        }
+      },
+      "calculatorInside": {
+        "ratio": 1.311,
+        "error": 2.5,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2801.875,
+          "y": 1823.325,
+          "zoom": 1.3114754098360657
+        }
+      },
+      "calculatorEdge": {
+        "ratio": 1.311,
+        "error": 2.5,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2841.775,
+          "y": 1823.325,
+          "zoom": 1.3114754098360657
+        }
+      },
+      "notesInside": {
+        "ratio": 1,
+        "error": 0,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        }
+      },
+      "pdfsInside": {
+        "ratio": 1,
+        "error": 0,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        }
+      },
+      "whiteboardInside": {
+        "ratio": 1,
+        "error": 0,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        }
+      },
+      "notesEdge": {
+        "ratio": 1.311,
+        "error": 2.5,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2875.025,
+          "y": 1823.325,
+          "zoom": 1.3114754098360657
+        }
+      },
+      "fromTitleBar": {
+        "ratio": 1.309,
+        "error": 0,
+        "windowMoved": false,
+        "before": {
+          "x": 2800,
+          "y": 1820,
+          "zoom": 1
+        },
+        "after": {
+          "x": 2825.943396226415,
+          "y": 1764.811320754717,
+          "zoom": 1.308641975308642
+        }
+      }
+    },
+    "dock": {
+      "x": 441.17742919921875,
+      "y": 700.3984375,
+      "width": 397.64483642578125,
+      "height": 39.5999755859375
+    },
+    "dockButtonCentres": [
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720,
+      720
+    ],
+    "dockRest": {
+      "x": 441,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockGrown": {
+      "x": 339,
+      "y": 683,
+      "width": 602,
+      "height": 60
+    },
+    "dockBottomLeft": {
+      "x": 12,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockBottomRight": {
+      "x": 870,
+      "y": 703,
+      "width": 398,
+      "height": 40
+    },
+    "dockLeft": {
+      "x": 12,
+      "y": 235,
+      "width": 40,
+      "height": 329
+    },
+    "dockLeftWindow": {
+      "x": 412,
+      "y": 108,
+      "width": 529,
+      "height": 579
+    },
+    "dockRight": {
+      "x": 1228,
+      "y": 235,
+      "width": 40,
+      "height": 329
+    },
+    "dockRightShort": {
+      "x": 1228,
+      "y": 133,
+      "width": 40,
+      "height": 298
+    },
+    "dockCompact": {
+      "x": 15,
+      "y": 683,
+      "width": 391,
+      "height": 60
+    },
+    "calculatorPreview": "8",
+    "moved": {
+      "from": [
+        2520,
+        1512
+      ],
+      "to": [
+        2744,
+        1652
+      ],
+      "zoom": 0.6
+    },
+    "resized": {
+      "from": [
+        336,
+        532
+      ],
+      "to": [
+        448,
+        616
+      ]
+    },
+    "scrollers": [
+      false
+    ],
+    "assistant": [
+      [
+        "calculator",
+        560
+      ],
+      [
+        "sylvie",
+        392
+      ]
+    ],
+    "timerRunning": "24:59",
+    "overviewMounted": 3,
+    "timerAfter": "24:54",
+    "compactShown": [
+      "workspace-window-w2"
+    ],
+    "audit": {
+      "controls": 76,
+      "unnamed": 0,
+      "names": [],
+      "lowest": 4.52,
+      "sample": {
+        "text": "25 min",
+        "ratio": 4.52
+      },
+      "hiddenTabbable": 0
+    },
+    "reducedPan": {
+      "first": {
+        "x": 2650,
+        "y": 1790,
+        "zoom": 1
+      },
+      "second": {
+        "x": 2650,
+        "y": 1790,
+        "zoom": 1
+      },
+      "start": {
+        "x": 640,
+        "y": 378
+      }
+    },
+    "contrast": {
+      "signature-light": {
+        "lowest": 4.68,
+        "sample": {
+          "text": "New note",
+          "ratio": 4.68
+        }
+      },
+      "signature-dark": {
+        "lowest": 4.52,
+        "sample": {
+          "text": "25 min",
+          "ratio": 4.52
+        }
+      },
+      "studio-light": {
+        "lowest": 5.24,
+        "sample": {
+          "text": "25 min",
+          "ratio": 5.24
+        }
+      },
+      "studio-dark": {
+        "lowest": 4.52,
+        "sample": {
+          "text": "25 min",
+          "ratio": 4.52
+        }
+      },
+      "arcane-light": {
+        "lowest": 5.3,
+        "sample": {
+          "text": "New note",
+          "ratio": 5.3
+        }
+      },
+      "arcane-dark": {
+        "lowest": 5.6,
+        "sample": {
+          "text": "Notes",
+          "ratio": 5.6
+        }
+      },
+      "voxel-light": {
+        "lowest": 5.33,
+        "sample": {
+          "text": "New note",
+          "ratio": 5.33
+        }
+      },
+      "voxel-dark": {
+        "lowest": 5.62,
+        "sample": {
+          "text": "Notes",
+          "ratio": 5.62
+        }
+      },
+      "cozy-light": {
+        "lowest": 5.52,
+        "sample": {
+          "text": "25 min",
+          "ratio": 5.52
+        }
+      },
+      "cozy-dark": {
+        "lowest": 4.54,
+        "sample": {
+          "text": "25 min",
+          "ratio": 4.54
+        }
+      },
+      "student-light": {
+        "lowest": 5.48,
+        "sample": {
+          "text": "25 min",
+          "ratio": 5.48
+        }
+      },
+      "student-dark": {
+        "lowest": 4.5,
+        "sample": {
+          "text": "25 min",
+          "ratio": 4.5
+        }
+      },
+      "custom-dark": {
+        "lowest": 5.43,
+        "sample": {
+          "text": "25 min",
+          "ratio": 5.43
+        }
+      },
+      "custom-light": {
+        "lowest": 4.91,
+        "sample": {
+          "text": "No subject",
+          "ratio": 4.91
+        }
+      }
+    },
+    "panFrames": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 18.7,
+      "p99": 18.8,
+      "max": 18.8
+    },
+    "zoomFrames": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 18.7,
+      "p99": 18.7,
+      "max": 18.7
+    },
+    "dragFrames": {
+      "frames": 95,
+      "p50": 16.7,
+      "p95": 18.1,
+      "p99": 18.5,
+      "max": 18.5
+    },
+    "resizeFrames": {
+      "frames": 95,
+      "p50": 16.7,
+      "p95": 18.2,
+      "p99": 18.7,
+      "max": 18.7
+    },
+    "fullWorkspace": {
+      "nodes": 2108,
+      "mounted": 11
+    },
+    "fullPanFrames": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 18.6,
+      "p99": 18.7,
+      "max": 18.7
+    },
+    "enterMs": [
+      26.4,
+      19.2,
+      20.8,
+      18.6,
+      19.6
+    ],
+    "memory": {
+      "processes": 4,
+      "workingSetMb": 711,
+      "rendererMb": 382
+    },
+    "windowRetention": [
+      {
+        "nodes": 263,
+        "listeners": 358,
+        "heapMb": 20.17
+      },
+      {
+        "nodes": 264,
+        "listeners": 358,
+        "heapMb": 21
+      },
+      {
+        "nodes": 264,
+        "listeners": 358,
+        "heapMb": 21.09
+      },
+      {
+        "nodes": 448,
+        "listeners": 390,
+        "heapMb": 21.33
+      },
+      {
+        "nodes": 448,
+        "listeners": 390,
+        "heapMb": 21.41
+      },
+      {
+        "nodes": 448,
+        "listeners": 390,
+        "heapMb": 21.45
+      },
+      {
+        "nodes": 448,
+        "listeners": 390,
+        "heapMb": 21.46
+      },
+      {
+        "nodes": 448,
+        "listeners": 390,
+        "heapMb": 21.5
+      }
+    ],
+    "spaceRetention": [
+      {
+        "nodes": 735,
+        "listeners": 663,
+        "heapMb": 21.48
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 22.83
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 23.42
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 23.74
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 23.99
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 24.13
+      },
+      {
+        "nodes": 735,
+        "listeners": 668,
+        "heapMb": 24.23
+      }
+    ],
+    "probe_views": [
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.54,
+        "status": "views 5"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.61,
+        "status": "views 26"
+      },
+      {
+        "nodes": 355,
+        "listeners": 187,
+        "heapMb": 14.22,
+        "status": "views 46"
+      },
+      {
+        "nodes": 355,
+        "listeners": 187,
+        "heapMb": 14.41,
+        "status": "views 67"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.7,
+        "status": "views 88"
+      },
+      {
+        "nodes": 355,
+        "listeners": 187,
+        "heapMb": 14.29,
+        "status": "views 108"
+      },
+      {
+        "nodes": 355,
+        "listeners": 187,
+        "heapMb": 14.3,
+        "status": "views 129"
+      }
+    ],
+    "probe_text": [
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.49,
+        "status": "text 5"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.64,
+        "status": "text 26"
+      },
+      {
+        "nodes": 955,
+        "listeners": 187,
+        "heapMb": 14.43,
+        "status": "text 46"
+      },
+      {
+        "nodes": 955,
+        "listeners": 187,
+        "heapMb": 14.47,
+        "status": "text 67"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.74,
+        "status": "text 88"
+      },
+      {
+        "nodes": 955,
+        "listeners": 187,
+        "heapMb": 14.51,
+        "status": "text 108"
+      },
+      {
+        "nodes": 955,
+        "listeners": 187,
+        "heapMb": 14.52,
+        "status": "text 129"
+      }
+    ],
+    "probe_pressable": [
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.62,
+        "status": "pressable 5"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.74,
+        "status": "pressable 26"
+      },
+      {
+        "nodes": 355,
+        "listeners": 787,
+        "heapMb": 15.81,
+        "status": "pressable 46"
+      },
+      {
+        "nodes": 355,
+        "listeners": 787,
+        "heapMb": 16.07,
+        "status": "pressable 67"
+      },
+      {
+        "nodes": 55,
+        "listeners": 187,
+        "heapMb": 13.81,
+        "status": "pressable 88"
+      },
+      {
+        "nodes": 355,
+        "listeners": 787,
+        "heapMb": 15.87,
+        "status": "pressable 108"
+      },
+      {
+        "nodes": 355,
+        "listeners": 787,
+        "heapMb": 15.9,
+        "status": "pressable 129"
+      }
+    ],
+    "homeScrollThrottled": {
+      "today": {
+        "valid": true,
+        "frames": 115,
+        "p50": 16.7,
+        "p95": 18.2,
+        "max": 18.5,
+        "over20": 0,
+        "events": 109
+      },
+      "focus": {
+        "valid": true,
+        "frames": 115,
+        "p50": 16.7,
+        "p95": 18.4,
+        "max": 18.6,
+        "over20": 0,
+        "events": 108
+      },
+      "circle": {
+        "valid": true,
+        "frames": 115,
+        "p50": 16.7,
+        "p95": 18.4,
+        "max": 18.7,
+        "over20": 0,
+        "events": 109
+      },
+      "progress": {
+        "valid": true,
+        "frames": 115,
+        "p50": 16.7,
+        "p95": 18.2,
+        "max": 18.7,
+        "over20": 0,
+        "events": 108
+      },
+      "showcase": {
+        "valid": true,
+        "frames": 115,
+        "p50": 16.7,
+        "p95": 18.2,
+        "max": 18.5,
+        "over20": 0,
+        "events": 108
+      }
+    },
+    "penStroke": {
+      "handlerP50": 0.3999999761581421,
+      "handlerP95": 0.6000000238418579,
+      "frameP50": 16.69999999999891,
+      "frameP95": 18.700000000000728,
+      "frames": 73
+    },
+    "penStroke2": {
+      "handlerP50": 0.3999999761581421,
+      "handlerP95": 0.6999999284744263,
+      "frameP50": 16.600000000000364,
+      "frameP95": 18.69999999999891,
+      "frames": 120
+    },
+    "inkPixels": 2764,
+    "inkAfterSweep": 0,
+    "zoomBadge": {
+      "seen": [
+        "106%",
+        "113%",
+        "120%",
+        "127%",
+        "135%",
+        "143%",
+        "152%",
+        "162%"
+      ],
+      "side": {
+        "right": 10,
+        "top": 10
+      }
+    },
+    "pagesAfterPull": {
+      "before": 1,
+      "after": 2
+    },
+    "renameField": {
+      "open": true,
+      "focused": "window-title-input"
+    },
+    "titlesAfterRename": [
+      "Renamed",
+      null
+    ],
+    "endlessPage": {
+      "before": 1210,
+      "after": 1865.59375
+    },
+    "pdfPagePixels": 1958,
+    "pdfHighlight": {
+      "handlerP50": 0.5,
+      "handlerP95": 0.6000000238418579,
+      "frameP50": 16.699999999999818,
+      "frameP95": 18.700000000000728,
+      "frames": 24
+    },
+    "boardStroke": {
+      "handlerP50": 0.2999999523162842,
+      "handlerP95": 0.5,
+      "frameP50": 16.699999999999818,
+      "frameP95": 18.699999999999818,
+      "frames": 70
+    },
+    "shelfRows": 6,
+    "gallery": {
+      "wide": {
+        "width": 1280,
+        "height": 755,
+        "pane": 1279
+      },
+      "tablet": {
+        "width": 820,
+        "height": 755,
+        "pane": 819
+      },
+      "phone": {
+        "width": 390,
+        "height": 720,
+        "pane": 390
+      },
+      "small": {
+        "width": 320,
+        "height": 640,
+        "pane": 320
+      },
+      "split": {
+        "width": 1280,
+        "height": 755,
+        "pane": 639
+      }
+    },
+    "sylvieBlocksQuestionCopiesWhileStreaming": 1,
+    "sylvieBlocksSawPendingPlaceholder": true,
+    "sylvieBlocksMath": {
+      "inline": 6,
+      "block": 1,
+      "fractions": 1,
+      "raw": false
+    },
+    "sylvieBlocksDrawing": {
+      "tags": [
+        "g",
+        "defs",
+        "marker",
+        "path",
+        "polygon",
+        "rect",
+        "line",
+        "text"
+      ],
+      "handlers": 0,
+      "texts": [
+        "mg",
+        "R",
+        "θ = 24°"
+      ],
+      "markers": [
+        "d_r_1_-arrow"
+      ],
+      "ends": [
+        "url(#d_r_1_-arrow)",
+        "url(#d_r_1_-arrow)"
+      ],
+      "slope": "#eceaf3",
+      "block": "#1e1c24"
+    },
+    "sylvieBlocksChartBars": 10,
+    "sylvieBlocksFlashcardFront": "Card 1 of 3: Weight component down the slope",
+    "sylvieBlocksFlashcardBack": "Answer 1 of 3: mgsinθ",
+    "sylvieBlocksFlashcardNext": "Card 2 of 3: Weight component into the slope",
+    "sylvieBlocksChecklistBefore": [
+      "true",
+      "false",
+      "false"
+    ],
+    "sylvieBlocksChecklistAfter": [
+      "true",
+      "true",
+      "false"
+    ],
+    "sylvieCanvasBaselinePan": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 18.7,
+      "max": 18.8
+    },
+    "sylvieAskBeside": {
+      "ask": {
+        "x": 626.8046875,
+        "y": 707,
+        "width": 440,
+        "height": 36
+      },
+      "tools": {
+        "x": 213.25772094726562,
+        "y": 703.3984375,
+        "width": 405.4823913574219,
+        "height": 39.5999755859375
+      }
+    },
+    "sylvieCanvasBranchesSlid": true,
+    "sylvieCanvasFirstCards": [
+      {
+        "key": "1:q",
+        "x": -1419.5029296875,
+        "y": -1053,
+        "width": 308,
+        "height": 44
+      },
+      {
+        "key": "2:answer",
+        "x": -1055.5029296875,
+        "y": -1053,
+        "width": 420,
+        "height": 381.1484375
+      },
+      {
+        "key": "2:diagram",
+        "x": -579.5029296875,
+        "y": -1053,
+        "width": 420,
+        "height": 302
+      },
+      {
+        "key": "2:practice",
+        "x": -103.5029296875,
+        "y": -1053,
+        "width": 420,
+        "height": 315
+      },
+      {
+        "key": "2:facts",
+        "x": -1055.5029296875,
+        "y": -605,
+        "width": 420,
+        "height": 210
+      },
+      {
+        "key": "2:quiz",
+        "x": -1055.5029296875,
+        "y": -325,
+        "width": 420,
+        "height": 371
+      },
+      {
+        "key": "2:today",
+        "x": -1055.5029296875,
+        "y": 123,
+        "width": 420,
+        "height": 127
+      },
+      {
+        "key": "3:q",
+        "x": -1419.5029296875,
+        "y": 319,
+        "width": 308,
+        "height": 44
+      },
+      {
+        "key": "4:answer",
+        "x": -1055.5029296875,
+        "y": 319,
+        "width": 420,
+        "height": 381.1484375
+      },
+      {
+        "key": "4:diagram",
+        "x": -579.5029296875,
+        "y": 319,
+        "width": 420,
+        "height": 302
+      },
+      {
+        "key": "4:practice",
+        "x": -103.5029296875,
+        "y": 319,
+        "width": 420,
+        "height": 315
+      },
+      {
+        "key": "4:facts",
+        "x": -1055.5029296875,
+        "y": 767,
+        "width": 420,
+        "height": 210
+      },
+      {
+        "key": "4:quiz",
+        "x": 372.4970703125,
+        "y": 319,
+        "width": 420,
+        "height": 371
+      },
+      {
+        "key": "4:today",
+        "x": 848.4970703125,
+        "y": 319,
+        "width": 420,
+        "height": 127
+      }
+    ],
+    "sylvieCanvasStoredKeys": [
+      "1:q",
+      "2:answer",
+      "2:diagram",
+      "2:practice",
+      "2:facts",
+      "2:quiz",
+      "2:today",
+      "3:q",
+      "4:answer",
+      "4:diagram",
+      "4:practice",
+      "4:facts",
+      "4:quiz",
+      "4:today"
+    ],
+    "sylvieCanvasDragged": {
+      "x": 4256,
+      "y": 2996,
+      "width": 420,
+      "moved": true,
+      "hidden": false
+    },
+    "sylvieCanvasLayoutBackDiff": [],
+    "sylvieCanvasCardCount": 42,
+    "sylvieCanvasFullPan": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 18.6,
+      "max": 18.7
+    },
+    "sylvieCanvasOverlaps": [],
+    "sylvieCanvasPlacesAtForty": {
+      "1:q": {
+        "x": 2604,
+        "y": 1512,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "2:answer": {
+        "x": 2968,
+        "y": 1512,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:diagram": {
+        "x": 3444,
+        "y": 1512,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:practice": {
+        "x": 3920,
+        "y": 1512,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:facts": {
+        "x": 2968,
+        "y": 1960,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:quiz": {
+        "x": 2968,
+        "y": 2240,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:today": {
+        "x": 2968,
+        "y": 2688,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "3:q": {
+        "x": 2604,
+        "y": 2884,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "4:answer": {
+        "x": 2968,
+        "y": 2884,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:diagram": {
+        "x": 3444,
+        "y": 2884,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:practice": {
+        "x": 3920,
+        "y": 2884,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:facts": {
+        "x": 2968,
+        "y": 3276,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:quiz": {
+        "x": 4256,
+        "y": 2996,
+        "width": 420,
+        "moved": true,
+        "hidden": false
+      },
+      "4:today": {
+        "x": 4872,
+        "y": 2884,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "5:q": {
+        "x": 56,
+        "y": 112,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "6:answer": {
+        "x": 420,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:diagram": {
+        "x": 896,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:practice": {
+        "x": 1372,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:facts": {
+        "x": 1848,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:quiz": {
+        "x": 2324,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:today": {
+        "x": 2800,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "7:q": {
+        "x": 56,
+        "y": 224,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "8:answer": {
+        "x": 420,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:diagram": {
+        "x": 896,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:practice": {
+        "x": 1372,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:facts": {
+        "x": 1848,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:quiz": {
+        "x": 2324,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:today": {
+        "x": 2800,
+        "y": 560,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "9:q": {
+        "x": 56,
+        "y": 336,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "10:answer": {
+        "x": 420,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:diagram": {
+        "x": 896,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:practice": {
+        "x": 1372,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:facts": {
+        "x": 1848,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:quiz": {
+        "x": 2324,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:today": {
+        "x": 2800,
+        "y": 1008,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "11:q": {
+        "x": 56,
+        "y": 448,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "12:answer": {
+        "x": 420,
+        "y": 1456,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:diagram": {
+        "x": 896,
+        "y": 1456,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:practice": {
+        "x": 1372,
+        "y": 1456,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:facts": {
+        "x": 1848,
+        "y": 1456,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:quiz": {
+        "x": 2324,
+        "y": 1624,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:today": {
+        "x": 3752,
+        "y": 1904,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "13:q": {
+        "x": 56,
+        "y": 560,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "14:answer": {
+        "x": 896,
+        "y": 1820,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "14:diagram": {
+        "x": 1372,
+        "y": 1848,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "14:practice": {
+        "x": 1848,
+        "y": 1848,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "14:facts": {
+        "x": 2324,
+        "y": 2072,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "14:quiz": {
+        "x": 2800,
+        "y": 2072,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "14:today": {
+        "x": 3276,
+        "y": 2072,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      }
+    },
+    "consoleErrors": []
+  }
+}

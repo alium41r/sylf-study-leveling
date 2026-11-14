@@ -1,0 +1,5 @@
+npm run verify (native), 15 November 2026, after the toolbar and layout fixes
+ Test Files  62 passed (62)
+      Tests  743 passed | 1 skipped (744)
+Exported: dist
+typecheck, lint, check:boundaries, check:single-copy: no errors; exit code 0

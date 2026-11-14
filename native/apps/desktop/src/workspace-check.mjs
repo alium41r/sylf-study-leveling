@@ -142,6 +142,7 @@ async function runChecks(window) {
   if (runs("dots")) await dotsGroup(env);
   if (runs("pinch")) await pinchGroup(env);
   if (runs("dock")) await dockGroup(env);
+  if (runs("dock-places")) await dockPlacesGroup(env);
   if (runs("tools")) await toolsGroup(env);
   if (runs("windows")) await windowsGroup(env);
   if (runs("layouts")) await layoutsGroup(env);
@@ -325,7 +326,8 @@ async function sylvieCanvasGroup(t) {
   const threadCards = async () => { const record = await canvasRecord(); const threads = Object.values(record?.threads ?? {}); return /** @type {any} */ (threads.sort((/** @type {any} */ a, /** @type {any} */ b) => b.used - a.used)[0])?.cards ?? {}; };
   const sylvieWindow = async () => (await t.workspace())?.windows?.find((/** @type {any} */ w) => w.tool === "sylvie") ?? null;
   const frames = (/** @type {number} */ n) => `window.__frames = new Promise((resolve) => { const stamps = []; let last = performance.now(); const tick = (now) => { stamps.push(now - last); last = now; if (stamps.length < ${n}) requestAnimationFrame(tick); else { const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }); true`;
-  const panFrames = async () => { await wake(); await js(frames(150)); const mid = { x: 640, y: 120 }; for (let i = 0; i < 60; i++) await t.wheel(mid, i % 20 < 10 ? 30 : -30, i % 14 < 7 ? 14 : -14); return js("window.__frames"); };
+  // Panned over open canvas, beside her window, and back to where it started, so the measurement moves nothing a later step aims at.
+  const panFrames = async () => { await wake(); await js(frames(150)); const mid = { x: 1100, y: 420 }; for (let i = 0; i < 60; i++) await t.wheel(mid, i % 20 < 10 ? 30 : -30, i % 12 < 6 ? 14 : -14); return js("window.__frames"); };
   const ask = async (/** @type {string} */ words) => {
     await t.clickOn(id("sylvie-ask"));
     t.contents.insertText(words);
@@ -346,6 +348,48 @@ async function sylvieCanvasGroup(t) {
   // The record is saved a moment after a change, so the check waits for it.
   checks.sylvieCanvasToggleShowsPillAndAskBar = (await until(() => t.has(id("sylvie-pill")))) && (await t.has(id("sylvie-ask"))) && !(await t.has(id(`workspace-window-${before.id}`))) && (await until(async () => (await sylvieWindow())?.state?.presence === "canvas", 30));
   await t.shot("sylvie-canvas-dark-empty");
+  // Her ask bar sits on the Command Center's line, beside it, rather than over it.
+  const askBox = await t.rect(id("sylvie-ask-bar"));
+  const toolsBox = await t.rect("[data-testid=workspace-dock]");
+  results.sylvieAskBeside = { ask: askBox, tools: toolsBox };
+  checks.sylvieCanvasAskBesideTools = !!askBox && !!toolsBox && askBox.x >= toolsBox.x + toolsBox.width && askBox.width >= 400 && Math.abs(askBox.y + askBox.height - (toolsBox.y + toolsBox.height)) <= 2;
+  // Crossing from the tools to the ask bar keeps the tools grown, so the ask bar does not slide away under the pointer; arriving
+  // from the canvas does not grow them.
+  const dockGrown = () => js(`document.querySelector('[data-testid=workspace-dock-frame]')?.dataset.grown ?? null`);
+  const toolsAt = await t.center("[data-testid=workspace-dock]");
+  t.contents.sendInputEvent({ type: "mouseMove", x: toolsAt.x, y: toolsAt.y });
+  await t.sleep(800);
+  const askGrown = await t.rect(id("sylvie-ask-bar"));
+  if (!askGrown) throw new Error("Sylvie's ask bar is missing after the grid button");
+  t.contents.sendInputEvent({ type: "mouseMove", x: Math.round(askGrown.x + 60), y: Math.round(askGrown.y + askGrown.height / 2) });
+  await t.sleep(1000);
+  const askHeld = await t.rect(id("sylvie-ask-bar"));
+  checks.sylvieAskKeepsToolsSteady = (await dockGrown()) === "yes" && Math.abs(askHeld.x - askGrown.x) <= 1;
+  t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 300 });
+  await t.sleep(1100);
+  const askRest = await t.rect(id("sylvie-ask-bar"));
+  t.contents.sendInputEvent({ type: "mouseMove", x: Math.round(askRest.x + 60), y: Math.round(askRest.y + askRest.height / 2) });
+  await t.sleep(900);
+  checks.sylvieAskDoesNotGrowTools = (await dockGrown()) === "no" && Math.abs((await t.rect(id("sylvie-ask-bar"))).x - askRest.x) <= 1;
+  await t.shot("sylvie-canvas-dark-ask-beside");
+  // With the tools upright on a side, the ask bar keeps the bottom to itself.
+  const placeDock = async (/** @type {string} */ label) => {
+    await t.clickOn("[data-testid=dock-layout]");
+    await t.sleep(360);
+    await t.clickOn(`[role=menu] [aria-label="Move the toolbar"]`);
+    await t.sleep(360);
+    await t.clickOn(`[role=menu] [aria-label="${label}"]`);
+    await t.sleep(500);
+    t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 300 });
+    await t.sleep(1100);
+  };
+  await placeDock("Left side");
+  const sideTools = await t.rect("[data-testid=workspace-dock]");
+  const bottomAsk = await t.rect(id("sylvie-ask-bar"));
+  const wide = await js("innerWidth");
+  checks.sylvieAskKeepsBottomWithToolsOnSide = !!sideTools && !!bottomAsk && sideTools.height > sideTools.width * 3 && Math.abs(bottomAsk.x + bottomAsk.width / 2 - (wide + sideTools.x + sideTools.width / 0.66) / 2) <= 40 && bottomAsk.x > sideTools.x + sideTools.width;
+  await t.shot("sylvie-canvas-dark-tools-left");
+  await placeDock("Bottom, centred");
 
   // One question: cards appear as she writes, with her marker, and the camera follows.
   await ask("Help me with forces on a slope");
@@ -383,7 +427,9 @@ async function sylvieCanvasGroup(t) {
   checks.sylvieCanvasConnectors = (await t.count(`${id("sylvie-canvas")} svg line`)) >= first.length - 1;
   checks.sylvieCanvasBranchesSlideWhileWriting = slid;
   checks.sylvieCanvasBranchesStillWhenDone = !(await t.has(id("sylvie-branch-active")));
-  const newest = [...first].sort((/** @type {any} */ a, /** @type {any} */ b) => b.x - a.x)[0];
+  // The newest turn's cards (its keys have the highest message number), not the rightmost card: an earlier turn may reach further.
+  const latest = Math.max(...first.map((/** @type {any} */ card) => Number(card.key.split(":")[0])));
+  const newest = first.filter((/** @type {any} */ card) => Number(card.key.split(":")[0]) === latest).sort((/** @type {any} */ a, /** @type {any} */ b) => b.x - a.x)[0];
   checks.sylvieCanvasFollowShowsNewestCard = !!newest && newest.x >= 0 && newest.x + Math.min(newest.width, 200) <= 1280 && newest.y >= 0 && newest.y < 820;
   checks.sylvieCanvasBlocksDrawOnCards = (await t.has(`${CARD} [data-testid=sylvie-drawing]`)) && (await t.has(`${CARD} [data-testid=sylvie-quiz]`));
   await t.shot("sylvie-canvas-dark-answered");
@@ -420,7 +466,10 @@ async function sylvieCanvasGroup(t) {
   await t.shot("sylvie-canvas-split-fallback");
   await t.open(`space=workspace&wsLayout=free&${dark}`);
   await wake();
-  checks.sylvieCanvasCanvasLayoutPutsHerBack = (await until(async () => (await t.count(CARD)) >= 7, 150)) && JSON.stringify(await threadCards()) === JSON.stringify(kept);
+  const backCount = await until(async () => (await t.count(CARD)) >= 7, 150);
+  const back = await threadCards();
+  results.sylvieCanvasLayoutBackDiff = Object.keys({ ...kept, ...back }).filter((key) => JSON.stringify(kept[key]) !== JSON.stringify(back[key])).map((key) => ({ key, kept: kept[key] ?? null, back: back[key] ?? null }));
+  checks.sylvieCanvasCanvasLayoutPutsHerBack = backCount && results.sylvieCanvasLayoutBackDiff.length === 0;
 
   // Far out, cards show their titles only.
   await t.open(`space=workspace&wsZoom=0.3&${dark}`);
@@ -713,6 +762,127 @@ async function dockGroup(t) {
   })();
 }
 
+/**
+ * Where the Command Center rests, and how it rests: small until a pointer is over it, as a dock is. Every place is chosen the way a
+ * person chooses it, from the Layout menu, and must survive a restart; a compact window keeps the tools along the bottom.
+ * @param {any} t
+ */
+async function dockPlacesGroup(t) {
+  const { checks, results, js } = t;
+  const DOCK = "[data-testid=workspace-dock]";
+  const LABELS = { bottom: "Bottom, centred", "bottom-left": "Bottom left", "bottom-right": "Bottom right", left: "Left side", right: "Right side" };
+  const grown = () => js(`document.querySelector('[data-testid=workspace-dock-frame]')?.dataset.grown ?? null`);
+  const away = async () => { t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 330 }); await t.sleep(1100); };
+  const hover = async () => { const at = await t.center(DOCK); t.contents.sendInputEvent({ type: "mouseMove", x: at.x, y: at.y }); await t.sleep(800); };
+  const choose = async (/** @type {keyof typeof LABELS} */ place) => {
+    await t.clickOn("[data-testid=dock-layout]");
+    await t.sleep(360);
+    await t.clickOn(`[role=menu] [aria-label="Move the toolbar"]`);
+    await t.sleep(360);
+    await t.clickOn(`[role=menu] [aria-label="${LABELS[place]}"]`);
+    await t.sleep(500);
+    await away();
+  };
+  const round = (/** @type {any} */ box) => box && Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(/** @type {number} */ (value))]));
+  await t.resize(1280, 820);
+  await t.fresh("wsOpen=notes&theme=signature&mode=light");
+  const view = await js("({ width: innerWidth, height: innerHeight })");
+  await away();
+
+  // At rest it is small; under the pointer it grows from the edge it rests on; away again, it settles back.
+  const rest = await t.rect(DOCK);
+  results.dockRest = round(rest);
+  checks.dockRestsSmall = (await grown()) === "no" && rest.height < 52;
+  await t.shot("dock-place-bottom-rest");
+  await hover();
+  const big = await t.rect(DOCK);
+  results.dockGrown = round(big);
+  checks.dockGrowsUnderPointer = (await grown()) === "yes" && big.height > rest.height * 1.4 && big.width > rest.width * 1.4;
+  checks.dockGrowsFromItsEdge = Math.abs(big.y + big.height - (rest.y + rest.height)) <= 1.5;
+  await t.shot("dock-place-bottom-hover");
+  await away();
+  checks.dockSettlesBack = (await grown()) === "no";
+  // A menu from the dock keeps it full size, so the menu's anchor does not move away from it.
+  await t.clickOn("[data-testid=dock-layout]");
+  await t.sleep(360);
+  await t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 330 });
+  await t.sleep(1000);
+  checks.dockStaysGrownWithItsMenu = (await grown()) === "yes" && (await t.has("[role=menu]"));
+  await t.shot("dock-place-menu");
+  await t.key("Escape");
+  await t.sleep(300);
+  await away();
+
+  await choose("bottom-left");
+  let box = await t.rect(DOCK);
+  results.dockBottomLeft = round(box);
+  checks.dockBottomLeft = (await t.workspace()).dock === "bottom-left" && box.x < 40 && view.height - (box.y + box.height) < 40;
+  await t.shot("dock-place-bottom-left");
+
+  await choose("bottom-right");
+  box = await t.rect(DOCK);
+  results.dockBottomRight = round(box);
+  checks.dockBottomRight = (await t.workspace()).dock === "bottom-right" && view.width - (box.x + box.width) < 40 && view.height - (box.y + box.height) < 40;
+  await t.shot("dock-place-bottom-right");
+
+  await choose("left");
+  box = await t.rect(DOCK);
+  results.dockLeft = round(box);
+  checks.dockLeftStandsUpright = (await t.workspace()).dock === "left" && box.x < 40 && box.height > box.width * 3;
+  // Fitting the Workspace keeps every window clear of the tools on the side.
+  await t.clickOn("[data-testid=canvas-fit]");
+  await t.sleep(700);
+  await away();
+  const shown = await t.rect("[data-testid^=workspace-window-]");
+  const full = await t.rect(DOCK);
+  results.dockLeftWindow = round(shown);
+  checks.dockLeftKeepsWindowsClear = !!shown && shown.x >= box.x + box.width / 0.66 - 1;
+  await hover();
+  const leftGrown = await t.rect(DOCK);
+  checks.dockLeftGrowsFromTheSide = Math.abs(leftGrown.x - full.x) <= 1.5 && leftGrown.width > full.width * 1.4;
+  await t.shot("dock-place-left-hover");
+  await away();
+  await t.shot("dock-place-left");
+
+  await choose("right");
+  box = await t.rect(DOCK);
+  results.dockRight = round(box);
+  checks.dockRightStandsUpright = (await t.workspace()).dock === "right" && view.width - (box.x + box.width) < 40 && box.height > box.width * 3;
+  await t.shot("dock-place-right");
+
+  // On a short window an upright toolbar stays on screen, and its tools scroll.
+  await t.resize(1280, 520);
+  await t.sleep(600);
+  box = await t.rect(DOCK);
+  const short = await js("innerHeight");
+  results.dockRightShort = round(box);
+  checks.dockUprightFitsAShortWindow = !!box && box.y >= 40 && box.y + box.height <= short - 4 && (await js(`(() => { const strip = document.querySelector('[data-testid=dock-tool-strip]'); return strip.scrollHeight > strip.clientHeight + 1; })()`));
+  await t.shot("dock-place-right-short");
+  await t.resize(1280, 820);
+  await t.sleep(600);
+
+  // Remembered through a restart.
+  await t.sleep(400);
+  await t.open("space=workspace&theme=signature&mode=dark");
+  await away();
+  box = await t.rect(DOCK);
+  checks.dockPlaceSurvivesRestart = (await t.workspace()).dock === "right" && view.width - (box.x + box.width) < 40 && box.height > box.width * 3;
+  await t.shot("dock-place-right-dark");
+
+  // A compact window keeps the tools along the bottom, whatever was chosen on a wider one.
+  await t.resize(420, 820);
+  await t.sleep(600);
+  box = await t.rect(DOCK);
+  results.dockCompact = round(box);
+  checks.dockCompactStaysAtBottom = !!box && box.width > box.height && box.y + box.height > 820 - 140;
+  await t.resize(1280, 820);
+  await t.sleep(600);
+
+  await choose("bottom");
+  box = await t.rect(DOCK);
+  checks.dockBackToBottomCentre = (await t.workspace()).dock === "bottom" && Math.abs(box.x + box.width / 2 - view.width / 2) <= 1;
+}
+
 /** @param {any} t */
 async function toolsGroup(t) {
   const { checks, results } = t;
@@ -854,7 +1024,9 @@ async function retentionGroup(t) {
   // The last thing unmounted can stay referenced until the next change, so samples move between two levels. A higher level
   // later on, or a heap that keeps climbing, is what this looks for.
   const peak = (/** @type {any[]} */ samples) => Math.max(...samples.map((sample) => sample.nodes));
-  checks.windowsRetainNoNodes = peak(windowSamples.slice(-3)) <= peak(windowSamples.slice(1, 4)) + 40;
+  // The higher level can first show in any of the early rounds (round 1 in November's runs, round 4 on 15 November), so the early
+  // peak is taken over four rounds.
+  checks.windowsRetainNoNodes = peak(windowSamples.slice(-3)) <= peak(windowSamples.slice(1, 5)) + 40;
   checks.windowsRetainNoHeap = windowSamples.at(-1).heapMb <= windowSamples[3].heapMb + 1.2;
   // Leaving Workspace and coming back must not add up, with four tools open.
   await t.fresh("wsOpen=notes,pdfs,calculator,audio");

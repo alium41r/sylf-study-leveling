@@ -7,9 +7,10 @@
 // message, so one made before the window reopened can still be applied or set aside.
 //
 // On the canvas (`surface: "canvas"`) she can also show the steps she is taking and end a turn on a question. `steps` and `question` are the
-// live turn's, as the server streams them; a reply read back from the thread carries its own (`readSylvieTrailers`).
+// live turn's, as the server streams them; a reply read back from the thread carries its own (`readSylvieTrailers`). So are `sources`, the pages
+// she found and read on the web for her steps (Stage 5).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Backend, PickedFile, SylvieAction, SylvieQuestion, SylvieStep, SylvieStepEvent, SylvieWorkspace } from "@sylf/backend";
+import type { Backend, PickedFile, SylvieAction, SylvieQuestion, SylvieSource, SylvieStep, SylvieStepEvent, SylvieWorkspace } from "@sylf/backend";
 import { describeFailureText } from "../account/failure";
 
 export interface Proposal { chatId: number; token: string; summary: string }
@@ -49,6 +50,7 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
   const [failure, setFailure] = useState<string | null>(null);
   const [steps, setSteps] = useState<SylvieStep[]>([]);
   const [question, setQuestion] = useState<SylvieQuestion | null>(null);
+  const [sources, setSources] = useState<SylvieSource[]>([]);
   /** The question this turn answers, while it is being sent. */
   const [answering, setAnswering] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
@@ -76,14 +78,16 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     if (!backend || working || (!text && !images.length)) return false;
     const controller = new AbortController();
     flight.current = controller;
-    setAsked(text); setReply(""); setAnswer(null); setStatus(null); setFailure(null); setProposal(null); setPlanRequest(null); setSteps([]); setQuestion(null); setAnswering(answers); setWorking(true);
+    setAsked(text); setReply(""); setAnswer(null); setStatus(null); setFailure(null); setProposal(null); setPlanRequest(null); setSteps([]); setQuestion(null); setSources([]); setAnswering(answers); setWorking(true);
     let ok = false;
     try {
       const turn = {
         onDelta: setReply, onSession: setChatId, onStatus: setStatus,
-        // A fallback attempt starts her reply again, and with it her steps and question.
-        onReset: () => { setReply(""); setSteps([]); setQuestion(null); },
+        // A fallback attempt starts her reply again, and with it her steps, sources and question.
+        onReset: () => { setReply(""); setSteps([]); setQuestion(null); setSources([]); },
         onStep: (event: SylvieStepEvent) => setSteps((old) => mergeStep(old, event)),
+        // The stream reader keeps the turn's pages, merged and bounded as the server keeps them.
+        onSource: (_source: SylvieSource, all: SylvieSource[]) => setSources(all),
         onQuestion: setQuestion,
         onAction: (action: SylvieAction) => { if (flight.current === controller) actions.current?.(action); },
       };
@@ -123,9 +127,9 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     setWorking(false); setStatus(null);
   }, []);
   /** Stops a turn in flight and forgets its words. */
-  const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setSteps([]); setQuestion(null); setAnswering(null); setWorking(false); }, []);
+  const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setSteps([]); setQuestion(null); setSources([]); setAnswering(null); setWorking(false); }, []);
   /** Continue an earlier conversation (or start a fresh one with null). The words of the last turn are cleared, and the thread's own history is read by the caller. */
   const adopt = useCallback((id: number | null) => { reset(); if (!owned) setOwnChatId(id); }, [owned, reset]);
   const dismiss = useCallback(() => { if (offered) setDismissed(offered.token); setProposal(null); }, [offered]);
-  return { asked, text: working ? reply : answer ?? reply, status, steps, question, answering, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset, stop };
+  return { asked, text: working ? reply : answer ?? reply, status, steps, question, sources, answering, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset, stop };
 }

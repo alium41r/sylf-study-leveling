@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { CANVAS_LIMITS, boundActionEvent, boundQuestionEvent, boundStepEvent, oneLine, type ActionEvent, type QuestionEvent, type StepEvent } from "./canvas-tools";
+import { CANVAS_LIMITS, boundActionEvent, boundQuestionEvent, boundSourceEvent, boundStepEvent, oneLine, type ActionEvent, type QuestionEvent, type SourceEvent, type StepEvent } from "./canvas-tools";
 
 export interface ChatStreamSink {
   signal: AbortSignal;
@@ -16,6 +16,8 @@ export interface ChatStreamSink {
   label: (text: string) => void;
   /** Canvas surface only: a window she asked the app to bring forward (`openWindow`). Display only; the app checks it again. */
   action: (event: ActionEvent) => void;
+  /** Canvas surface only: a page she found or read on the web (Stage 5). Display only; bounded here again, at most `sourceEvents` a stream. */
+  source: (event: SourceEvent) => void;
 }
 
 /** Final result follows persistence AND telemetry settlement. JSON remains the default API contract. */
@@ -58,12 +60,19 @@ export function streamChat(request: NextRequest, run: (sink: ChatStreamSink) => 
         actions++;
         emit("action", event);
       };
-      // A fallback attempt starts the reply again: its steps and question start again too. A window it already brought forward stays.
-      const reset = () => { stepIds.clear(); stepEvents = 0; asked = false; emit("reset", {}); };
+      let sources = 0;
+      const source = (raw: SourceEvent) => {
+        const event = boundSourceEvent(raw);
+        if (!event || sources >= CANVAS_LIMITS.sourceEvents) return;
+        sources++;
+        emit("source", event);
+      };
+      // A fallback attempt starts the reply again: its steps, sources and question start again too. A window it already brought forward stays.
+      const reset = () => { stepIds.clear(); stepEvents = 0; sources = 0; asked = false; emit("reset", {}); };
       emit("status", { message: "Thinking" });
       heartbeat = setInterval(() => emit("ping", {}), 15000);
       try {
-        const response = await run({ signal, delta: text => emit("delta", { text }), reset, session: value => emit("session", value), status: phase => emit("status", { phase }), step, question, label, action });
+        const response = await run({ signal, delta: text => emit("delta", { text }), reset, session: value => emit("session", value), status: phase => emit("status", { phase }), step, question, label, action, source });
         const data = await response.json();
         emit(response.ok ? "result" : "error", response.ok ? data : { status: response.status, ...data });
       } catch {

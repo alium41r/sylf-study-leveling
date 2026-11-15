@@ -18,7 +18,8 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn } from "@/lib/ai/sylvie/canvas-tools";
+import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
@@ -501,8 +502,16 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const currentAgent = workloadResult.agent;
     const knowledge = retrieveSylvieKnowledge({ message: messageText, page, recentUserMessages: normalizedHistory.filter((turn) => turn.role === "user").map((turn) => turn.content ?? "") });
     const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge), formatSylvieWorkspace(workspace)].filter(Boolean).join("\n\n");
-    // The canvas adds its display tools (steps, a question, bringing a window forward); they are never mutation tools and never reach the executor.
-    const toolsForTurn = canvas ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page), ...CANVAS_TOOLS] : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
+    // The canvas adds its display tools (steps, a question, bringing a window forward) and its web research (`searchWeb`, `readWebPage`);
+    // none is a mutation tool and none reaches the executor. The window's `googleSearch` (a Gemini summary with no pages behind it) is left
+    // out there: on the canvas every finding comes from a page she can show as a source.
+    const toolsForTurn = canvas
+      ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page).filter((tool) => tool.name !== "googleSearch"), ...CANVAS_TOOLS, ...RESEARCH_TOOLS]
+      : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
+    // The pages she may read before she searches: links in the student's message and the sources of her earlier replies here. Any other
+    // address (one a page or a note suggests) is refused. Searches and pages are counted across fallback attempts.
+    const knownPages = canvas ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
+    const researchBudget: ResearchBudget = { searches: 0, pages: 0 };
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
     const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "");
     const pendingOperations: SylvieOperation[] = [];
@@ -565,8 +574,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
       // ── Canvas surface: her words from every round are streamed and kept, she can show steps and ask one question, and a round that
       //    runs out of time or fails after she started ends the turn with what she finished rather than failing it. ──
-      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label, action: stream.action } : null, { documents: workspaceDocuments(workspace) }) : null;
+      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label, action: stream.action, source: stream.source } : null, { documents: workspaceDocuments(workspace) }) : null;
       canvasTurnForReply = canvasTurn;
+      const research = canvasTurn ? createCanvasResearch(canvasTurn, { known: knownPages, budget: researchBudget }) : null;
       let collected = "";
       let streamed = "";
       let roundStreamed = false;
@@ -600,7 +610,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
       let iterations = 0;
       const run = async (): Promise<{ text: string; usage: LLMUsage; truncated?: boolean }> => {
-      let toolContextRemaining = 24000;
+      // Web pages need more room than the window's reads: the canvas reads up to `CANVAS_LIMITS.toolContext` characters a turn.
+      let toolContextRemaining = canvas ? CANVAS_LIMITS.toolContext : 24000;
       const providedReads = new Set<string>();
       const allowedToolNames = new Set(tools.map((tool) => tool.name));
       let response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
@@ -628,6 +639,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           toolResults: []
         };
 
+        // Her searches and page reads in this round start in order (after any steps she showed before them) and run side by side, each
+        // with its own deadline; their results are bounded once the round's other tools have run.
+        const researching: { entry: NonNullable<NormalizedMessage["toolResults"]>[number]; pending: Promise<Record<string, unknown>> | null }[] = [];
         for (const tc of response.toolCalls) {
           let result;
           if (!allowedToolNames.has(tc.name)) {
@@ -635,6 +649,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           } else if (canvasTurn && CANVAS_TOOL_NAMES.has(tc.name)) {
             // Display only: steps and a question. Never a mutation, never the executor.
             result = canvasTurn.call(tc.name, tc.args);
+          } else if (research && RESEARCH_TOOL_NAMES.has(tc.name)) {
+            // Web research: read only, bounded like every read, and labelled untrusted reference data. Never a mutation, never the executor.
+            const entry = { toolCallId: tc.id, name: tc.name, result: null as unknown };
+            toolResultsMsg.toolResults!.push(entry);
+            researching.push({ entry, pending: toolContextRemaining >= 512 ? research.call(tc.name, tc.args, signal) : null });
+            continue;
           } else if (MUTATION_TOOLS.has(tc.name)) {
             let args = { ...tc.args };
             delete args.confirmationToken; // A model can never authorize its own proposal.
@@ -673,6 +693,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
             toolContextRemaining -= JSON.stringify(result).length;
           }
           toolResultsMsg.toolResults!.push({ toolCallId: tc.id, name: tc.name, result });
+        }
+        for (const { entry, pending } of researching) {
+          entry.result = pending && toolContextRemaining >= 512
+            ? boundSylvieToolResult(await pending, Math.min(8000, toolContextRemaining))
+            : { contextTruncated: true, error: "Reference context limit reached. Write with what you have." };
+          toolContextRemaining -= JSON.stringify(entry.result).length;
         }
 
         runHistory.push(toolResultsMsg);
@@ -926,10 +952,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     }
 
     // ── Save AI response to DB ──────────────────────────────
-    // On the canvas, what she showed (steps, the question she ended on) is kept after her words as fenced trailers.
+    // On the canvas, a Markdown image in her words becomes a link (the website would load it unasked), and what she showed (steps, the
+    // pages she found, the question she ended on) is kept after her words as fenced trailers.
+    if (canvas) aiResponseText = neutralizeMarkdownImages(aiResponseText);
     const finalCanvasTurn = canvasTurnForReply as CanvasTurn | null;
     const replyContent = canvas && generationSucceeded && finalCanvasTurn
-      ? attachCanvasTrailers(aiResponseText, { steps: finalCanvasTurn.steps(), question: finalCanvasTurn.question() })
+      ? attachCanvasTrailers(aiResponseText, { steps: finalCanvasTurn.steps(), question: finalCanvasTurn.question(), sources: finalCanvasTurn.sources() })
       : aiResponseText;
     const aiMessage = await prisma.systemMessage.create({
       data: {

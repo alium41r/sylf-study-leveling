@@ -114,4 +114,28 @@ describe("livePlaces", () => {
     expect(livePlaces(saved, "l9", {})).toEqual({});
     expect(livePlaces(saved, "l9", { ...placed, "3:q": {} })).toEqual({ "4:answer": "l9:answer", "4:topics": "l9:topics" });
   });
+
+  it("puts a step's sources on a card to its right (read pages first), and sources for no step on one card after her words", () => {
+    const steps = [{ id: "syllabus", title: "Syllabus", status: "done" as const }, { id: "papers", title: "Past papers", status: "failed" as const, note: "Search took too long" }];
+    const sources = [
+      { step: "syllabus", url: "https://example.org/notes", site: "example.org", title: "Notes" },
+      { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus", read: true as const },
+      { url: "https://loose.example/", site: "loose.example", title: "Loose" },
+      { step: "gone", url: "https://gone.example/", site: "gone.example", title: "Step she never showed" },
+    ];
+    const messages: ThreadMessage[] = [{ id: 1, type: "USER", content: "Help me with M1" }, { id: 2, type: "INFO", content: "Here is the plan.", steps, sources }];
+    const { turns } = buildTurns({ messages, live: null, prefix: "lx", proposal: null });
+    expect(turns[0]!.map((card) => `${card.kind}:${card.key}`)).toEqual(["question:1:q", "step:2:step-syllabus", "source:2:src-syllabus", "step:2:step-papers", "answer:2:answer", "source:2:sources"]);
+    const card = turns[0]![2]!;
+    expect(card).toMatchObject({ title: "cambridgeinternational.org · +1 more", after: "2:step-syllabus" });
+    expect(card.sources!.map((source) => source.title)).toEqual(["9231 syllabus", "Notes"]);
+    expect(turns[0]![1]!.sources).toHaveLength(2);
+    expect(turns[0]![3]).toMatchObject({ below: "2:step-syllabus" });
+    expect(turns[0]![3]!.sources).toBeUndefined();
+    expect(turns[0]![5]).toMatchObject({ title: "loose.example · +1 more" });
+    expect(turns[0]![5]!.after).toBeUndefined();
+    // While she works, the live turn shows them the same way.
+    const live = buildTurns({ messages: [], live: { asked: "Help me with M1", text: "Let me look.", working: true, status: null, steps, sources: sources.slice(0, 2) }, prefix: "l9", proposal: null });
+    expect(live.turns[0]!.map((item) => item.key)).toEqual(["l9:q", "l9:step-syllabus", "l9:src-syllabus", "l9:step-papers", "l9:answer"]);
+  });
 });

@@ -15,8 +15,11 @@ export function researchAvailable(): boolean {
   return Boolean(selectSearchProvider(process.env, { preferDeepSeek: true }));
 }
 
-/** Official and educational hosts first, then documents (syllabus PDFs), then everything else in the provider's order. */
-function score(result: SearchResult): number {
+/**
+ * Official and educational hosts first, then documents (syllabus PDFs), then everything else in the provider's order. Sylvie's web
+ * research on the canvas ranks her search results the same way (`lib/ai/sylvie/canvas-research.ts`).
+ */
+export function scoreSearchResult(result: SearchResult): number {
   let host = "";
   try { host = new URL(result.url).hostname.toLowerCase(); } catch { return -100; }
   let points = -result.rank;
@@ -44,12 +47,12 @@ export async function findSources(query: string | string[], signal?: AbortSignal
   if (!results.length) return [];
   const pages = Math.max(1, Math.min(5, options.pages ?? 3));
   const seen = new Set<string>();
-  const ranked = [...results].sort((a, b) => score(b) - score(a)).filter((r) => {
+  const ranked = [...results].sort((a, b) => scoreSearchResult(b) - scoreSearchResult(a)).filter((r) => {
     let host = "";
     try { host = new URL(r.url).hostname; } catch { return false; }
     if (seen.has(host)) return false;
     seen.add(host);
-    return score(r) > -50;
+    return scoreSearchResult(r) > -50;
   });
   const read = await Promise.all(ranked.slice(0, pages).map(async (r) => {
     try {

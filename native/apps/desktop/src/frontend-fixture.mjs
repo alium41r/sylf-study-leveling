@@ -89,6 +89,32 @@ export const SYLVIE_FIXTURE_QUESTION = { id: "board", text: "Which exam board ar
  * that note's window; a message with pictures says so.
  */
 export const SYLVIE_FIXTURE_NOTE_CARD = "Equidistant points lie on the perpendicular bisector.";
+/**
+ * Stage 5: a canvas message asking her to "research" gets two research steps with `source` events, as the server streams them. The
+ * syllabus step finds three pages and reads one; the past-papers step finds two and fails to read, with a reason. "Retry the step Past
+ * papers" finds and reads them this time. The stored reply carries the `sylf-sources` trailer the server writes, so a reloaded thread
+ * redraws the source cards. The links point at sites the app must never fetch from (it shows initials, not favicons).
+ */
+export const SYLVIE_FIXTURE_RESEARCH = [
+  {
+    id: "syllabus", title: "Syllabus", status: "done",
+    found: [
+      { url: "https://www.cambridgeinternational.org/Images/9231-further-mathematics-syllabus.pdf", site: "cambridgeinternational.org", title: "Cambridge 9231 Further Mathematics syllabus 2026" },
+      { url: "https://www.physicsandmathstutor.com/a-level-maths-papers/m1/", site: "physicsandmathstutor.com", title: "M1 revision by topic" },
+      { url: "https://en.wikipedia.org/wiki/Projectile_motion", site: "en.wikipedia.org", title: "Projectile motion" },
+    ],
+    read: 0,
+  },
+  {
+    id: "papers", title: "Past papers", status: "failed", note: "Couldn't read pastpapers.example: took too long",
+    found: [
+      { url: "https://pastpapers.example/9231/paper-3", site: "pastpapers.example", title: "9231 Paper 3 past papers" },
+      { url: "https://www.cambridgeinternational.org/programmes-and-qualifications/9231/past-papers/", site: "cambridgeinternational.org", title: "9231 past papers" },
+    ],
+    read: null,
+  },
+];
+export const SYLVIE_FIXTURE_RESEARCH_REPLY = ["Here is what I found in the syllabus.", "", ':::card id=topics title="Further mechanics topics"', "- Projectiles", "- Circular motion", "- Momentum and impulse", ":::"].join("\n");
 const trailer = (name, value) => ["```" + name, JSON.stringify(value), "```"].join("\n");
 const QUESTION_TRAILER = /```sylf-question\n([^\n]*)\n```/;
 
@@ -209,9 +235,30 @@ export async function startFrontendFixture() {
       send("session", { sessionId: thread.id });
       const canvas = surface === "canvas";
       const retry = canvas && /^Retry the step /.exec(words) ? SYLVIE_FIXTURE_STEPS.find((step) => words.endsWith(step.title)) : null;
+      const retryResearch = canvas && /^Retry the step /.exec(words) ? SYLVIE_FIXTURE_RESEARCH.find((step) => words.endsWith(step.title)) : null;
       let reply = SYLVIE_FIXTURE_REPLY;
       let stored = reply;
-      if (canvas && (retry || /\bsteps\b/i.test(words))) {
+      if (canvas && (retryResearch || /\bresearch\b/i.test(words))) {
+        // Her research, as the server streams it: steps, then for each step searching, the pages found, reading, a page read or a failure.
+        const steps = retryResearch ? [{ ...retryResearch, status: "done", note: undefined, read: 0 }] : SYLVIE_FIXTURE_RESEARCH;
+        /** @type {any[]} */
+        const kept = [];
+        for (const step of steps) send("step", { id: step.id, title: step.title, status: "pending" });
+        for (const step of steps) {
+          await pause(260);
+          send("status", { label: `Working on ${step.title}` });
+          send("step", { id: step.id, status: "searching" });
+          for (const source of step.found) { const event = { step: step.id, ...source }; kept.push(event); send("source", event); }
+          await pause(260);
+          send("step", { id: step.id, status: "reading" });
+          await pause(260);
+          if (step.read === null) send("step", { id: step.id, status: "failed", note: step.note });
+          else { const read = { step: step.id, ...step.found[step.read], read: true }; kept[kept.findIndex((item) => item.url === read.url && item.step === step.id)] = read; send("source", read); send("step", { id: step.id, status: "done" }); }
+        }
+        send("status", { label: "Thinking" });
+        reply = retryResearch ? `I tried **${retryResearch.title.toLowerCase()}** again and found the papers this time.` : SYLVIE_FIXTURE_RESEARCH_REPLY;
+        stored = [reply, trailer("sylf-trail", { steps: steps.map(({ id, title, status, note }) => ({ id, title, status, ...(note ? { note } : {}) })) }), trailer("sylf-sources", { sources: kept })].join("\n\n");
+      } else if (canvas && (retry || /\bsteps\b/i.test(words))) {
         const steps = retry ? [{ ...retry, status: "done", note: undefined, updates: ["reading", "done"] }] : SYLVIE_FIXTURE_STEPS;
         for (const step of steps) send("step", { id: step.id, title: step.title, status: "pending" });
         for (const step of steps) for (const status of step.updates) {
@@ -311,5 +358,7 @@ export async function startFrontendFixture() {
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Loopback fixture did not bind");
-  return { origin: `http://127.0.0.1:${address.port}`, mediaResponses, sylvieRequests, close: () => { server.close(); server.closeAllConnections(); } };
+  // A check group that needs Sylvie to start with no conversation (as the first group to use her does) clears the earlier groups' ones.
+  const clearSylvie = () => { chats.length = 0; sylvieRequests.length = 0; };
+  return { origin: `http://127.0.0.1:${address.port}`, mediaResponses, sylvieRequests, clearSylvie, close: () => { server.close(); server.closeAllConnections(); } };
 }

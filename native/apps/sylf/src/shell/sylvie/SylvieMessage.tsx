@@ -3,15 +3,17 @@
 // is still writing (`live`), the open card says so and a drawing or quiz still being written waits as a placeholder.
 //
 // A reply she wrote on the canvas can carry the steps she showed and the question she ended on. In a window they read inline: her steps as a
-// short list above her words, and her question after them, with its choices while it can still be answered here.
+// short list above her words, and her question after them, with its choices while it can still be answered here. The pages she found and
+// read on the web (Stage 5) are listed under the step they were for, and pages for no step after her words.
 import { useMemo } from "react";
 import { View } from "react-native";
 import { Button, Icon, Text, useTheme, type IconName } from "@sylf/design-system";
-import type { SylvieQuestion, SylvieStep } from "@sylf/backend";
+import type { SylvieQuestion, SylvieSource, SylvieStep } from "@sylf/backend";
 import { parseInline } from "../rich-text/parse";
 import { RichText } from "../rich-text/RichText";
 import { plainText, Spans } from "../rich-text/Spans";
 import { splitCards, type CardSegment } from "./cards";
+import { SourceList } from "./SourceList";
 
 function CardSection({ card, live }: { card: CardSegment; live: boolean }) {
   const { color, shape, space } = useTheme();
@@ -34,7 +36,7 @@ function CardSection({ card, live }: { card: CardSegment; live: boolean }) {
 const STEP_ICON: Record<SylvieStep["status"], IconName> = { pending: "circle", searching: "search", reading: "paper", thinking: "sylvie", done: "check", failed: "warning" };
 const STEP_WORDS: Record<SylvieStep["status"], string> = { pending: "To do", searching: "Searching", reading: "Reading", thinking: "Thinking", done: "Done", failed: "Didn't work" };
 
-function Steps({ steps, onRetry }: { steps: readonly SylvieStep[]; onRetry?: (step: SylvieStep) => void }) {
+function Steps({ steps, sources = [], onRetry }: { steps: readonly SylvieStep[]; sources?: readonly SylvieSource[]; onRetry?: (step: SylvieStep) => void }) {
   const { color, space } = useTheme();
   return (
     <View role="list" aria-label="Sylvie's steps" style={{ gap: space.xs }}>
@@ -46,6 +48,7 @@ function Steps({ steps, onRetry }: { steps: readonly SylvieStep[]; onRetry?: (st
             <Text variant="caption" tone={step.status === "failed" ? "critical" : "soft"}>{STEP_WORDS[step.status]}</Text>
           </View>
           {step.note ? <Text variant="caption" tone="soft" style={{ marginLeft: 22 }}>{step.note}</Text> : null}
+          {sources.some((source) => source.step === step.id) ? <View style={{ marginLeft: 22, marginTop: 2 }}><SourceList sources={sources.filter((source) => source.step === step.id)} testID={`sylvie-step-pages-${step.id}`} /></View> : null}
           {step.status === "failed" && onRetry ? <View style={{ flexDirection: "row", marginLeft: 14 }}><Button title="Try again" size="small" variant="ghost" icon="reset" accessibilityLabel={`Try the step ${step.title} again`} testID={`sylvie-step-retry-${step.id}`} onPress={() => onRetry(step)} /></View> : null}
         </View>
       ))}
@@ -78,25 +81,30 @@ export interface SylvieMessageProps {
   steps?: readonly SylvieStep[];
   /** The question she ended on, read back with her reply. */
   question?: SylvieQuestion;
+  /** Pages she found and read on the web, read back with her reply. */
+  sources?: readonly SylvieSource[];
   /** Present while her question can be answered here: sends one of its choices as the answer. */
   onAnswer?: (words: string) => void;
   /** Asks her to try a step that did not work again. */
   onRetry?: (step: SylvieStep) => void;
 }
 
-export function SylvieMessage({ text, live = false, testID, steps, question, onAnswer, onRetry }: SylvieMessageProps) {
+export function SylvieMessage({ text, live = false, testID, steps, question, sources, onAnswer, onRetry }: SylvieMessageProps) {
   const { space } = useTheme();
   const split = useMemo(() => splitCards(text, { live }), [text, live]);
   // A reply that is only her question has its words in the question already.
   const words = question && split.answer.trim() === question.text.trim() && !split.cards.length ? null : split;
-  if (!steps?.length && !question && words && !words.cards.length) return <RichText text={words.answer} live={live} testID={testID} />;
+  const stepIds = new Set((steps ?? []).map((step) => step.id));
+  const loose = (sources ?? []).filter((source) => !source.step || !stepIds.has(source.step));
+  if (!steps?.length && !question && !sources?.length && words && !words.cards.length) return <RichText text={words.answer} live={live} testID={testID} />;
   const last = (words?.segments.length ?? 0) - 1;
   return (
     <View style={{ gap: space.md }} testID={testID}>
-      {steps?.length ? <Steps steps={steps} onRetry={onRetry} /> : null}
+      {steps?.length ? <Steps steps={steps} sources={sources} onRetry={onRetry} /> : null}
       {words ? (words.cards.length ? words.segments.map((segment, index) => (segment.kind === "card"
         ? <CardSection key={`card-${segment.id}`} card={segment} live={live} />
         : <RichText key={`text-${index}`} text={segment.body} live={live && index === last} />)) : <RichText text={words.answer} live={live} />) : null}
+      {loose.length ? <View style={{ gap: space.xs }}><Text variant="caption" tone="soft">Pages Sylvie found</Text><SourceList sources={loose} first={3} testID="sylvie-pages" /></View> : null}
       {question ? <Question question={question} onAnswer={onAnswer} /> : null}
     </View>
   );

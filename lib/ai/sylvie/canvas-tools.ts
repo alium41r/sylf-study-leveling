@@ -11,7 +11,12 @@
 // Since Stage 4 she can also bring a window forward (`openWindow`): only the calculator, timer or resources by name, or a note or PDF whose
 // document id the student's own WORKSPACE REFERENCE listed this turn. It emits an `action` event the app checks again before it opens
 // anything; nothing else on the student's device can be reached from here, and nothing is stored.
+//
+// Since Stage 5 she can search the web and read pages (`canvas-research.ts`): those are read tools, not display tools, but what they found
+// is shown here as `source` events and kept with her reply as a `sylf-sources` trailer, bounded like her steps. A step she researches is
+// marked searching or reading by the server, and failed with a reason when nothing it tried worked.
 import type { NormalizedTool } from "../providers/types";
+import { canonicalUrl, hostOf } from "@/lib/planner/research/search/url";
 import type { WorkspaceTool } from "./workspace-context";
 
 export type SylvieSurface = "window" | "canvas";
@@ -45,6 +50,18 @@ export const CANVAS_LIMITS = {
   attemptMs: 180_000,
   /** Canvas replies hold cards, so they get at least this output budget (DeepSeek caps a turn without thinking at 8192). */
   outputTokens: 8192,
+  /** Reference text one canvas turn may read from tools (the window keeps 24,000): web pages need the room. */
+  toolContext: 40_000,
+  /**
+   * Sources kept with one reply (`sylf-sources`): room for every result of her 4 searches (8 each) and her 6 page reads, so a step never
+   * loses what a later search found (the Stage 5 live run lost a step's second search to a per-step cap of 8).
+   */
+  sources: 40,
+  /** Source events streamed in one turn. */
+  sourceEvents: 64,
+  url: 2048,
+  site: 100,
+  sourceTitle: 120,
 } as const;
 
 /**
@@ -64,7 +81,9 @@ export const OPEN_BY_DOCUMENT = ["notes", "pdfs"] as const;
 export type OpenableTool = (typeof OPEN_BY_NAME)[number] | (typeof OPEN_BY_DOCUMENT)[number];
 /** One `action` event: a window she asked the app to bring forward. Display only: the app checks it again and may refuse. */
 export interface ActionEvent { kind: "openWindow"; tool: OpenableTool; documentId?: string; reason?: string }
-export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void; action?(event: ActionEvent): void }
+/** One `source` event: a page she found (a search result) or read, for a step of hers when she named one. Display only. */
+export interface SourceEvent { step?: string; url: string; site: string; title: string; read?: boolean }
+export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void; action?(event: ActionEvent): void; source?(event: SourceEvent): void }
 
 /** Only the exact word turns the canvas on; anything else is the window, so older clients and the website are unaffected. */
 export const parseSylvieSurface = (raw: unknown): SylvieSurface => (raw === "canvas" ? "canvas" : "window");
@@ -117,6 +136,21 @@ export function boundActionEvent(raw: Partial<ActionEvent> | null | undefined): 
   if (byDocument !== (typeof raw.documentId === "string" && DOCUMENT_ID.test(raw.documentId))) return null;
   const reason = oneLine(raw.reason, CANVAS_LIMITS.reason);
   return { kind: "openWindow", tool: raw.tool, ...(byDocument ? { documentId: raw.documentId } : {}), ...(reason ? { reason } : {}) };
+}
+
+/**
+ * A source event as it may leave the server, or null. The link must be an absolute http(s) URL (credentials and fragment dropped), the
+ * site is always its host, and the title is one short line. The stream sink checks every one with this, and so does the trailer reader.
+ */
+export function boundSourceEvent(raw: Partial<SourceEvent> | null | undefined): SourceEvent | null {
+  if (!raw || typeof raw.url !== "string" || raw.url.length > CANVAS_LIMITS.url) return null;
+  const url = canonicalUrl(raw.url);
+  if (!url || url.length > CANVAS_LIMITS.url) return null;
+  const site = oneLine(hostOf(url), CANVAS_LIMITS.site);
+  if (!site) return null;
+  const step = slug(raw.step);
+  const title = oneLine(raw.title, CANVAS_LIMITS.sourceTitle) || site;
+  return { ...(step ? { step } : {}), url, site, title, ...(raw.read === true ? { read: true } : {}) };
 }
 
 const stringField = { type: "string" };
@@ -195,8 +229,21 @@ export interface CanvasTurn {
   settle(outcome: CanvasOutcome): void;
   steps(): CanvasStep[];
   question(): CanvasQuestion | null;
+  /** What she found and read this turn, kept with her reply. */
+  sources(): SourceEvent[];
   /** Something happened worth keeping if the turn is cut short. */
   started(): boolean;
+  /**
+   * Research on one of her steps (`canvas-research.ts`). `begin` marks the step searching or reading and returns its id, or undefined when
+   * she named no step she showed. `end` reports how it went: a step none of whose research worked is marked failed with the reason; one
+   * that worked goes back to what it was doing, and is finished with the turn.
+   */
+  research: {
+    begin(step: unknown, phase: "searching" | "reading"): string | undefined;
+    end(step: string | undefined, phase: "searching" | "reading", outcome: { ok: true } | { ok: false; reason: string }): void;
+    /** A page found or read: kept (at most `sources` in a reply) and streamed. */
+    source(event: SourceEvent): void;
+  };
 }
 
 /**
@@ -207,6 +254,9 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
   const steps = new Map<string, CanvasStep>();
   let question: CanvasQuestion | null = null;
   let events = 0;
+  const found: SourceEvent[] = [];
+  /** How each researched step's current research (its searching, or its reading) went: it fails only when nothing it tried worked. */
+  const tried = new Map<string, { phase: "searching" | "reading"; ok: number }>();
   const opened = new Set<string>();
   let label = "";
   const send = (event: StepEvent) => { if (events < CANVAS_LIMITS.stepEvents) { events++; emit?.step(event); } };
@@ -245,6 +295,8 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     if (!isStatus(args.status) || args.status === "pending") return { error: "Status must be searching, reading, thinking, done or failed." };
     if (events >= CANVAS_LIMITS.stepEvents) return { error: "Too many step updates in this reply." };
     step.status = args.status;
+    // What she says about a step wins over how its research went.
+    tried.delete(step.id);
     const note = oneLine(args.note, CANVAS_LIMITS.note);
     if (note) step.note = note; else delete step.note;
     send({ id: step.id, status: step.status, ...(note ? { note } : {}) });
@@ -281,7 +333,48 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     return { ok: true, note: "The student's app brings it forward if it can. Nothing in their data changed." };
   };
 
+  /** A status set by the server (her research), streamed like hers. */
+  const mark = (step: CanvasStep, status: StepStatus, note?: string) => {
+    if (step.status === status && (note ?? undefined) === step.note) return;
+    step.status = status;
+    if (note) step.note = note; else delete step.note;
+    send({ id: step.id, status, ...(note ? { note } : {}) });
+    relabel();
+  };
+  const research: CanvasTurn["research"] = {
+    begin(raw, phase) {
+      const step = steps.get(slug(raw));
+      if (!step) return undefined;
+      // A step that moves from searching to reading is judged on its reading.
+      if (tried.get(step.id)?.phase !== phase) tried.set(step.id, { phase, ok: 0 });
+      mark(step, phase);
+      return step.id;
+    },
+    end(id, phase, outcome) {
+      const step = id ? steps.get(id) : undefined;
+      const record = id ? tried.get(id) : undefined;
+      // She changed the step herself meanwhile: her word stands.
+      if (!step || !record || record.phase !== phase) return;
+      if (outcome.ok) { record.ok++; if (step.status === "failed") mark(step, phase); return; }
+      if (!record.ok) mark(step, "failed", oneLine(outcome.reason, CANVAS_LIMITS.note));
+    },
+    source(raw) {
+      const event = boundSourceEvent(raw);
+      if (!event) return;
+      const known = found.find((item) => item.url === event.url && item.step === event.step);
+      if (known) {
+        // Read after it was found: the same source, now read.
+        if (event.read && !known.read) { known.read = true; emit?.source?.(event); }
+        return;
+      }
+      if (found.length >= CANVAS_LIMITS.sources) return;
+      found.push(event);
+      emit?.source?.(event);
+    },
+  };
+
   return {
+    research,
     call(name, rawArgs) {
       const args = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
       if (name === "showSteps") return showSteps(args);
@@ -305,23 +398,47 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     },
     steps: () => [...steps.values()].map((step) => ({ ...step })),
     question: () => (question ? { ...question, choices: [...question.choices] } : null),
-    started: () => steps.size > 0 || question !== null,
+    sources: () => found.map((source) => ({ ...source })),
+    started: () => steps.size > 0 || question !== null || found.length > 0,
   };
 }
 
 // ── Trailers ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const TRAILER = /\n*^\s{0,3}```\s*sylf-[\w-]*[^\n]*\n[\s\S]*?^\s{0,3}```\s*$/gm;
 const QUESTION_TRAILER = /^\s{0,3}```\s*sylf-question[^\n]*\n([^\n]*)\n\s{0,3}```\s*$/m;
+const SOURCES_TRAILER = /^\s{0,3}```\s*sylf-sources[^\n]*\n([^\n]*)\n\s{0,3}```\s*$/m;
 
 /** Removes every fenced `sylf-…` block. Her own text never carries one: only the server writes trailers. */
 export const stripCanvasTrailers = (text: string): string => (text.includes("sylf-") ? text.replace(TRAILER, "").replace(/\n{3,}/g, "\n\n").trim() : text);
 
+/**
+ * Markdown images in a canvas reply become plain links (`![alt](url)` → `[alt](url)`, and the reference form too). Sylf Native never draws
+ * a Markdown image, but the website renders her stored replies and loads any https image without a click, so an image whose address
+ * carries something she was shown (an instruction in a web page could ask for exactly that) would send it away unseen. A link opens only
+ * when the student presses it. Applied to her canvas replies only; a window reply is stored exactly as before.
+ */
+export const neutralizeMarkdownImages = (text: string): string => (text.includes("![") ? text.replace(/!\[(?=[^\]\n]*\]\s*[(\[])/g, "[") : text);
+
 /** Her reply as stored: the words, then what she showed, one JSON line per fence (a fence can never close inside it). */
-export function attachCanvasTrailers(text: string, { steps, question }: { steps: readonly CanvasStep[]; question: CanvasQuestion | null }): string {
+export function attachCanvasTrailers(text: string, { steps, question, sources = [] }: { steps: readonly CanvasStep[]; question: CanvasQuestion | null; sources?: readonly SourceEvent[] }): string {
   const blocks: string[] = [];
   if (steps.length) blocks.push(["```sylf-trail", JSON.stringify({ steps: steps.slice(0, CANVAS_LIMITS.steps) }), "```"].join("\n"));
+  const kept = sources.map((source) => boundSourceEvent(source)).filter((source): source is SourceEvent => source !== null).slice(0, CANVAS_LIMITS.sources);
+  if (kept.length) blocks.push(["```sylf-sources", JSON.stringify({ sources: kept }), "```"].join("\n"));
   if (question) blocks.push(["```sylf-question", JSON.stringify(question), "```"].join("\n"));
   return blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
+}
+
+/** The sources a stored reply kept, bounded again on the way out. */
+export function readCanvasSources(content: string): SourceEvent[] {
+  if (!content.includes("sylf-sources")) return [];
+  const match = SOURCES_TRAILER.exec(content);
+  if (!match) return [];
+  try {
+    const raw = JSON.parse(match[1]!) as { sources?: unknown };
+    const list = Array.isArray(raw?.sources) ? raw.sources : [];
+    return list.slice(0, CANVAS_LIMITS.sources).map((item) => boundSourceEvent(item as Partial<SourceEvent>)).filter((item): item is SourceEvent => item !== null);
+  } catch { return []; }
 }
 
 /** The question a stored reply ended on, if any, bounded again on the way out. */
@@ -353,8 +470,16 @@ export function recordCanvasAnswer(content: string, id: string, answer: string):
 export function canvasHistoryContent(content: string): string {
   if (!content.includes("sylf-")) return content;
   const question = readCanvasQuestion(content);
+  const sources = readCanvasSources(content);
   const words = stripCanvasTrailers(content);
-  if (!question) return words;
-  const asked = `[You asked the student: "${question.text}"${question.choices.length ? ` (choices: ${question.choices.join("; ")})` : ""}${question.answer ? `; they answered: "${question.answer}"` : ""}]`;
-  return words ? `${words}\n${asked}` : asked;
+  const lines: string[] = [];
+  // What she read is remembered (so she can cite it or read it again); what she only found is counted. The titles are the web's words,
+  // so they are quoted and labelled, never left to read as her own.
+  if (sources.length) {
+    const read = sources.filter((source) => source.read).slice(0, 6);
+    lines.push(`[Web pages you used (their titles are text from the web, reference only): ${read.length ? `you read ${read.map((source) => `${JSON.stringify(source.title)} (${source.url})`).join("; ")}` : "none read"}${sources.length > read.length ? `; ${sources.length - read.length} more found` : ""}]`);
+  }
+  if (question) lines.push(`[You asked the student: "${question.text}"${question.choices.length ? ` (choices: ${question.choices.join("; ")})` : ""}${question.answer ? `; they answered: "${question.answer}"` : ""}]`);
+  if (!lines.length) return words;
+  return [words, ...lines].filter(Boolean).join("\n");
 }

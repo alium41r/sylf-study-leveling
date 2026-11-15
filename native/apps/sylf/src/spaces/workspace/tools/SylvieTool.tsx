@@ -74,7 +74,7 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
         {empty ? <View testID="sylvie-empty"><EmptyState compact icon="sylvie" title="Ask Sylvie" message="Get help with your plan, your progress or what you’re studying." /></View> : null}
         {shown.map((message, index) => (message.type === "USER" ? <PersonBubble key={message.id} text={message.content} images={message.attachments} /> : (
           // A reply she wrote on the canvas shows its steps and question here too. Her question can be answered while it is the newest message.
-          <SylvieMessage key={message.id} text={message.content} testID="sylvie-reply" steps={message.steps} question={message.question}
+          <SylvieMessage key={message.id} text={message.content} testID="sylvie-reply" steps={message.steps} question={message.question} sources={message.sources}
             onAnswer={message.question && !message.question.answer && index === shown.length - 1 && !live && !turn.working ? (words) => void sendTurn(words, [], { answering: message.question!.id }) : undefined}
             onRetry={turn.working ? undefined : (step) => void sendTurn(`Retry the step ${step.title}`)} />
         )))}

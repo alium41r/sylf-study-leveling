@@ -37,6 +37,12 @@ export function isBlockedAddress(ip: string): boolean {
   // IPv4-mapped IPv6 (`::ffff:127.0.0.1`) must be judged as its IPv4 form, or the
   // obvious bypass works: the same address, spelled differently.
   const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
+  // The same mapping written in hex (`::ffff:7f00:1`) is the same address too.
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+  if (hex) {
+    const [high, low] = [Number.parseInt(hex[1]!, 16), Number.parseInt(hex[2]!, 16)];
+    return isBlockedAddress(`${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`);
+  }
   const v4 = mapped ? mapped[1] : value;
   if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) {
     const [a, b] = v4.split(".").map(Number);
@@ -51,7 +57,12 @@ export function isBlockedAddress(ip: string): boolean {
     return false;
   }
   if (value === "::1" || value === "::") return true;
+  // IPv6 forms that carry an IPv4 address and can be translated back to it: NAT64 (64:ff9b::/96 and the local-use 64:ff9b:1::/48),
+  // 6to4 (2002::/16) and the deprecated IPv4-compatible form (::a.b.c.d). A public site has no reason to resolve to one, so all are refused.
+  if (value.startsWith("64:ff9b:") || value.startsWith("2002:")) return true;
+  if (/^::(\d+\.\d+\.\d+\.\d+|[0-9a-f]{1,4}:[0-9a-f]{1,4})$/.test(value)) return true;
   if (value.startsWith("fc") || value.startsWith("fd")) return true; // unique local
+  if (value.startsWith("fec") || value.startsWith("fed") || value.startsWith("fee") || value.startsWith("fef")) return true; // site-local (deprecated)
   if (value.startsWith("fe8") || value.startsWith("fe9") || value.startsWith("fea") || value.startsWith("feb"))
     return true; // link-local
   if (value.startsWith("ff")) return true; // multicast

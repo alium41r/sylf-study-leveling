@@ -13,15 +13,16 @@ import { parseInline } from "../../../shell/rich-text/parse";
 import { RichText } from "../../../shell/rich-text/RichText";
 import { plainText, Spans } from "../../../shell/rich-text/Spans";
 import { ChatImage } from "../../../shell/sylvie/ChatImage";
+import { SourceList, sourceCount } from "../../../shell/sylvie/SourceList";
 import { useCanvasPinch } from "../WorkspaceCanvas";
 import { useSylvieCanvas, type PlacedCard } from "./SylvieCanvasContext";
 import { canCopy, copyText } from "./copy";
 import { stepWords, type AskState } from "./turns";
-import type { SylvieStep } from "@sylf/backend";
+import type { SylvieSource, SylvieStep } from "@sylf/backend";
 
 /** World points: about 13 points on screen at the overview zoom. */
 const OVERVIEW_TITLE = 44;
-const KIND_ICON: Record<PlacedCard["kind"], IconName> = { question: "pointer", card: "sylvie", answer: "sylvie", status: "sylvie", proposal: "check", step: "circle", ask: "sylvie" };
+const KIND_ICON: Record<PlacedCard["kind"], IconName> = { question: "pointer", card: "sylvie", answer: "sylvie", status: "sylvie", proposal: "check", step: "circle", ask: "sylvie", source: "search" };
 /** A step's icon says how it is going; the words beside it say the same for a screen reader. */
 const STEP_ICON: Record<SylvieStep["status"], IconName> = { pending: "circle", searching: "search", reading: "paper", thinking: "sylvie", done: "check", failed: "warning" };
 const webOnly = (style: object) => Platform.select<ViewStyle>({ web: style as ViewStyle, default: {} });
@@ -92,7 +93,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
     { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${spoken}”: `) },
     // A local copy of her words in the student's own library. Nothing is sent, and her card stays.
     ...((card.kind === "card" || card.kind === "answer") && !card.open && card.body.trim() ? [{ key: "keep", label: "Keep as note", detail: "A new note with this card's words", icon: "notes" as IconName, onSelect: () => void session?.keepAsNote(card) }] : []),
-    ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" || card.kind === "ask" ? card.body : card.kind === "step" ? card.title : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
+    ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: card.kind === "source" ? "Copy links" : "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" || card.kind === "ask" ? card.body : card.kind === "step" ? card.title : card.kind === "source" ? (card.sources ?? []).map((source) => `${source.title}: ${source.url}`).join("\n") : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
     { key: "hide", label: "Remove from the canvas", detail: "It stays in the conversation", icon: "trash", destructive: true, onSelect: () => session?.hide(card.key) },
   ];
   // No box on the board: her words sit straight on the dot grid, as if written there (owner, Stage 2). A change she proposes keeps a
@@ -136,7 +137,9 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
             ) : card.kind === "proposal" ? (
               <ProposalBody summary={card.body} />
             ) : step ? (
-              <StepBody step={step} />
+              <StepBody step={step} sources={card.sources} />
+            ) : card.kind === "source" && card.sources ? (
+              <SourceList sources={card.sources} testID={`sylvie-source-${card.key}`} />
             ) : card.kind === "ask" && card.ask ? (
               <AskBody ask={card.ask} />
             ) : (
@@ -154,15 +157,19 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   );
 });
 
-/** A step's detail, why it did not work, and Try again, which asks her for it again in the same conversation. */
-function StepBody({ step }: { step: SylvieStep }) {
+/**
+ * A step's detail, how many pages she found and read for it (the pages are on the source card beside it), why it did not work, and Try
+ * again, which asks her for it again in the same conversation.
+ */
+function StepBody({ step, sources }: { step: SylvieStep; sources?: readonly SylvieSource[] }) {
   const { space } = useTheme();
   const session = useSylvieCanvas();
   const working = session?.conversation.turn.working ?? false;
-  if (!step.detail && !step.note && step.status !== "failed") return null;
+  if (!step.detail && !step.note && step.status !== "failed" && !sources?.length) return null;
   return (
     <View style={{ gap: space.xs }}>
       {step.detail ? <Text variant="small" tone="soft">{step.detail}</Text> : null}
+      {sources?.length ? <Text variant="caption" tone="soft" testID={`sylvie-step-sources-${step.id}`}>{sourceCount(sources)}</Text> : null}
       {step.note ? <Text variant="caption" tone="soft">{step.note}</Text> : null}
       {step.status === "failed" ? (
         <View style={{ flexDirection: "row" }}>

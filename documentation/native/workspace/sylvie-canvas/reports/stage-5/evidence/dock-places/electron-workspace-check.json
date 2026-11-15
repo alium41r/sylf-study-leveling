@@ -1,0 +1,82 @@
+{
+  "summary": {
+    "passed": true,
+    "total": 16,
+    "failed": []
+  },
+  "checks": {
+    "dockRestsSmall": true,
+    "dockGrowsUnderPointer": true,
+    "dockGrowsFromItsEdge": true,
+    "dockSettlesBack": true,
+    "dockStaysGrownWithItsMenu": true,
+    "dockBottomLeft": true,
+    "dockBottomRight": true,
+    "dockLeftStandsUpright": true,
+    "dockLeftKeepsWindowsClear": true,
+    "dockLeftGrowsFromTheSide": true,
+    "dockRightStandsUpright": true,
+    "dockUprightFitsAShortWindow": true,
+    "dockPlaceSurvivesRestart": true,
+    "dockCompactStaysAtBottom": true,
+    "dockBackToBottomCentre": true,
+    "noConsoleErrors": true
+  },
+  "results": {
+    "dockRest": {
+      "x": 441,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockGrown": {
+      "x": 353,
+      "y": 683,
+      "width": 574,
+      "height": 57
+    },
+    "dockBottomLeft": {
+      "x": 12,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockBottomRight": {
+      "x": 870,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockLeft": {
+      "x": 12,
+      "y": 233,
+      "width": 40,
+      "height": 329
+    },
+    "dockLeftWindow": {
+      "x": 413,
+      "y": 108,
+      "width": 526,
+      "height": 576
+    },
+    "dockRight": {
+      "x": 1228,
+      "y": 233,
+      "width": 40,
+      "height": 329
+    },
+    "dockRightShort": {
+      "x": 1228,
+      "y": 133,
+      "width": 40,
+      "height": 298
+    },
+    "dockCompact": {
+      "x": 15,
+      "y": 680,
+      "width": 391,
+      "height": 60
+    },
+    "consoleErrors": []
+  }
+}

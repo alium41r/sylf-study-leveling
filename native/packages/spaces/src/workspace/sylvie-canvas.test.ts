@@ -170,6 +170,52 @@ describe("layoutThread", () => {
     expect(overlaps(Object.values(rects))).toBe(false);
   });
 
+  it("puts a step's sources to its right, level with it, even under her answer while the turn is live; a card after them reads on at the row's top", () => {
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 72 }, "2:answer": { x: 924, y: 560, width: 420, height: 60 }, "2:step-a": { x: 560, y: 700, width: 308, height: 64 } });
+    const sources = { ...card("2:src-a", CARD_SIZE.source), after: "2:step-a" };
+    const row = [card("1:q", CARD_SIZE.question), { ...card("2:step-a", CARD_SIZE.step), below: "1:q" }, sources, { ...card("2:step-b", CARD_SIZE.step), below: "2:step-a" }, card("2:answer", CARD_SIZE.answer), card("2:topics")];
+    const heights = { "1:q": 72, "2:answer": 60, "2:step-a": 64, "2:src-a": 90, "2:step-b": 40 };
+    // Her answer is open (the turn is live), but she is searching: the sources still sit level with their step, under it.
+    const live = layoutThread({ thread: state.threads["7"]!, turns: [row], heights, obstacles: [], growing: ["2:answer"] });
+    expect(live.added["2:src-a"]).toEqual({ x: 560 + 308 + CARD_GAP, y: 700, width: CARD_SIZE.source.width, height: 90 });
+    // Her next card reads on from her answer, not from the sources.
+    expect(live.rects["2:topics"]).toMatchObject({ x: 924 + 420 + CARD_GAP, y: 560 });
+    expect(overlaps(Object.values(live.rects))).toBe(false);
+    // When her answer grows into them, they move down rather than overlap; nothing else in the column moves.
+    state = placeCards(state, "7", live.added);
+    const grown = layoutThread({ thread: state.threads["7"]!, turns: [row], heights: { ...heights, "2:answer": 400 }, obstacles: [] });
+    expect(grown.shifted["2:src-a"]!.y).toBeGreaterThanOrEqual(560 + 400 + CARD_GAP);
+    expect(grown.rects["2:step-a"]).toMatchObject({ x: 560, y: 700 });
+    expect(overlaps(Object.values(grown.rects))).toBe(false);
+    // Laid out from nothing (a saved reply on a fresh canvas, or sources that came before her words): the sources sit beside their step,
+    // and her answer reads on to their right at the top of the row, so the row reads question, steps and sources, then her words.
+    const fresh = layoutThread({ thread: withThread().threads["7"]!, turns: [row], heights, obstacles: [] });
+    const q = fresh.rects["1:q"]!;
+    expect(fresh.rects["2:src-a"]).toMatchObject({ x: fresh.rects["2:step-a"]!.x + 308 + CARD_GAP, y: fresh.rects["2:step-a"]!.y });
+    expect(fresh.rects["2:answer"]).toMatchObject({ x: fresh.rects["2:src-a"]!.x + CARD_SIZE.source.width + CARD_GAP, y: q.y });
+    expect(overlaps(Object.values(fresh.rects))).toBe(false);
+  });
+
+  it("keeps each step level with its own sources: a source card taller than its step takes the next step and its sources down with it", () => {
+    const thread = withThread().threads["7"]!;
+    const row = [
+      card("1:q", CARD_SIZE.question),
+      { ...card("2:step-a", CARD_SIZE.step), below: "1:q" }, { ...card("2:src-a", CARD_SIZE.source), after: "2:step-a" },
+      { ...card("2:step-b", CARD_SIZE.step), below: "2:step-a" }, { ...card("2:src-b", CARD_SIZE.source), after: "2:step-b" },
+      card("2:answer", CARD_SIZE.answer),
+    ];
+    const heights = { "1:q": 72, "2:step-a": 60, "2:src-a": 200, "2:step-b": 60, "2:src-b": 120, "2:answer": 60 };
+    const { rects } = layoutThread({ thread, turns: [row], heights, obstacles: [] });
+    expect(rects["2:src-a"]!.y).toBe(rects["2:step-a"]!.y);
+    expect(rects["2:step-b"]!.y).toBeGreaterThanOrEqual(rects["2:src-a"]!.y + 200 + CARD_GAP);
+    expect(rects["2:src-b"]!.y).toBe(rects["2:step-b"]!.y);
+    expect(overlaps(Object.values(rects))).toBe(false);
+    // Her "Thinking" card (about to give way to her words) does not push a step's sources off their step.
+    const live = [card("l:q", CARD_SIZE.question), { ...card("l:step-a", CARD_SIZE.step), below: "l:q" }, { ...card("l:status", CARD_SIZE.question), transient: true }, { ...card("l:src-a", CARD_SIZE.source), after: "l:step-a" }];
+    const withStatus = layoutThread({ thread, turns: [live], heights: { "l:q": 72, "l:step-a": 60, "l:status": 100, "l:src-a": 120 }, obstacles: [] });
+    expect(withStatus.rects["l:src-a"]!.y).toBe(withStatus.rects["l:step-a"]!.y);
+  });
+
   it("puts a card she wrote for a window beside that window, level with its top, without moving the rest of her row", () => {
     const thread = withThread({ x: 560, y: 560 }).threads["7"]!;
     const pdf: Rect = { x: 2240, y: 840, width: 588, height: 756 };

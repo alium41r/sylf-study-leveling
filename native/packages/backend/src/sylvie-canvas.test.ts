@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { sylvieQuestionSchema, sylvieStepEventSchema } from "./contracts";
+import { sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema } from "./contracts";
 import type { BackendClient } from "./client";
 import { createReads } from "./reads";
-import { readSylvieTrailers } from "./sylvie-canvas";
+import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
 
 const fence = (name: string, value: unknown) => ["```" + name, typeof value === "string" ? value : JSON.stringify(value), "```"].join("\n");
 
 describe("Sylvie's canvas trailers", () => {
   it("leave a reply without them exactly as it was", () => {
-    for (const content of ["Hello.", "```ts\nconst a = 1;\n```", "", ":::card id=x\nBody\n:::"]) expect(readSylvieTrailers(content)).toEqual({ content, steps: [], question: null });
+    for (const content of ["Hello.", "```ts\nconst a = 1;\n```", "", ":::card id=x\nBody\n:::"]) expect(readSylvieTrailers(content)).toEqual({ content, steps: [], question: null, sources: [] });
   });
 
   it("are taken off her words and read back", () => {
@@ -17,6 +17,7 @@ describe("Sylvie's canvas trailers", () => {
       content: "Here is the plan.",
       steps: [{ id: "topics", title: "Find the topics", status: "done" }, { id: "plan", title: "Make a plan", status: "failed", note: "Not finished" }],
       question: { id: "board", text: "Which exam board?", choices: ["AQA", "OCR"], allowFree: true, answer: "AQA" },
+      sources: [],
     });
   });
 
@@ -26,8 +27,30 @@ describe("Sylvie's canvas trailers", () => {
     expect(read.content).toBe("Words.");
     expect(read.steps.map((step) => step.id)).toEqual(["ok", "s0", "s1", "s2", "s3"]);
     expect(read.question).toBeNull();
-    expect(readSylvieTrailers(["Words.", fence("sylf-trail", "{not json")].join("\n"))).toEqual({ content: "Words.", steps: [], question: null });
+    expect(readSylvieTrailers(["Words.", fence("sylf-trail", "{not json")].join("\n"))).toEqual({ content: "Words.", steps: [], question: null, sources: [] });
     expect(readSylvieTrailers(fence("sylf-question", { id: "q", text: "Which?", choices: Array.from({ length: 6 }, (_, index) => `c${index}`), allowFree: true })).question).toBeNull();
+  });
+
+  it("read the pages she found and read (Stage 5): http(s) links only, read ones marked, every page of a step kept, at most 40 in all", () => {
+    const sources = [
+      { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus", read: true },
+      { step: "syllabus", url: "javascript:alert(1)", site: "x", title: "x" },
+      { step: "syllabus", url: "https://ok.example/a", site: "ok.example", title: "Two\nlines" },
+      { url: "https://loose.example/", site: "loose.example", title: "No step" },
+      { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus again" },
+      ...Array.from({ length: 12 }, (_, index) => ({ step: "papers", url: `https://papers.example/${index}`, site: "papers.example", title: `Paper ${index}` })),
+    ];
+    const read = readSylvieTrailers(["Here is the plan.", fence("sylf-trail", { steps: [{ id: "syllabus", title: "Syllabus", status: "done" }] }), fence("sylf-sources", { sources })].join("\n\n"));
+    expect(read.content).toBe("Here is the plan.");
+    expect(read.sources.slice(0, 2)).toEqual([sources[0], sources[3]]);
+    expect(read.sources.filter((source) => source.step === "papers")).toHaveLength(12);
+    expect(read.sources).toHaveLength(14);
+    const many = Array.from({ length: 45 }, (_, index) => ({ step: "papers", url: `https://papers.example/${index}`, site: "papers.example", title: `Paper ${index}` }));
+    expect(readSylvieTrailers(["Words.", fence("sylf-sources", { sources: many })].join("\n\n")).sources).toHaveLength(40);
+    expect(readSylvieTrailers(["Words.", fence("sylf-sources", { sources: "nope" })].join("\n")).sources).toEqual([]);
+    // Found, then read: one source, marked read.
+    const found = { step: "a", url: "https://x.example/", site: "x.example", title: "X" };
+    expect(mergeSource(mergeSource([], found), { ...found, read: true })).toEqual([{ ...found, read: true }]);
   });
 
   it("check live events the same way", () => {
@@ -46,8 +69,10 @@ describe("a turn sent to Sylvie", () => {
     const steps: unknown[] = [];
     const questions: unknown[] = [];
     const actions: unknown[] = [];
-    const done = await createReads(client).sendToSylvie("Hi", 4, { onDelta: () => undefined, onReset: () => undefined, onSession: () => undefined, onStep: (step) => steps.push(step), onQuestion: (question) => questions.push(question), onAction: (action) => actions.push(action) }, new AbortController().signal, options);
-    return { done, steps, questions, actions, body: JSON.parse(String(sent[0]!.init.body)), timeoutMs: sent[0]!.init.timeoutMs };
+    const sources: unknown[] = [];
+    let lastAll: unknown[] = [];
+    const done = await createReads(client).sendToSylvie("Hi", 4, { onDelta: () => undefined, onReset: () => undefined, onSession: () => undefined, onStep: (step) => steps.push(step), onQuestion: (question) => questions.push(question), onAction: (action) => actions.push(action), onSource: (source, all) => { sources.push(source); lastAll = all; } }, new AbortController().signal, options);
+    return { done, steps, questions, actions, sources, all: lastAll, body: JSON.parse(String(sent[0]!.init.body)), timeoutMs: sent[0]!.init.timeoutMs };
   }
   const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
   const result = frame("result", { reply: "Done.", sessionId: 4 });
@@ -99,5 +124,25 @@ describe("a turn sent to Sylvie", () => {
       result,
     ], { surface: "canvas" });
     expect(actions).toEqual([{ kind: "openWindow", tool: "calculator", reason: "To check the arithmetic" }, { kind: "openWindow", tool: "pdfs", documentId: "doc-pdf" }]);
+  });
+
+  it("passes on checked sources, and drops anything that is not an http(s) link or a short line", async () => {
+    const { sources, all } = await turn([
+      frame("source", { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus" }),
+      frame("source", { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus", read: true }),
+      frame("source", { url: "javascript:alert(document.cookie)", site: "evil", title: "Click" }),
+      frame("source", { url: "data:text/html,<script>1</script>", site: "evil", title: "Click" }),
+      frame("source", { url: "https://ok.example/", site: "ok.example", title: "x".repeat(121) }),
+      frame("source", { url: "https://ok.example/", site: "ok.example", title: "Fine", read: "yes" }),
+      frame("source", "{not json"),
+      result,
+    ], { surface: "canvas" });
+    expect(sources).toEqual([
+      { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus" },
+      { step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus", read: true },
+    ]);
+    // The turn's pages so far: a page found then read is one, marked read.
+    expect(all).toEqual([{ step: "syllabus", url: "https://cambridgeinternational.org/9231.pdf", site: "cambridgeinternational.org", title: "9231 syllabus", read: true }]);
+    expect(sylvieSourceSchema.safeParse({ url: "https://a.example/with space", site: "a", title: "A" }).success).toBe(false);
   });
 });

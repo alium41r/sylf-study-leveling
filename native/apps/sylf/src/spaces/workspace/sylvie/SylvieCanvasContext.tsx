@@ -137,15 +137,15 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const { reset } = turn;
   useEffect(() => { if (!windowId) reset(); }, [windowId, reset]);
 
-  const live = showingLive && turn.asked !== null ? { asked: turn.asked, text: turn.text, working: turn.working, status: turn.status, steps: turn.steps, question: turn.question, answering: turn.answering } : null;
-  const built = useMemo(() => buildTurns({ messages: shown, live, prefix, proposal: turn.proposal }), [shown, live?.asked, live?.text, live?.working, live?.status, live?.steps, live?.question, live?.answering, prefix, turn.proposal]);
+  const live = showingLive && turn.asked !== null ? { asked: turn.asked, text: turn.text, working: turn.working, status: turn.status, steps: turn.steps, question: turn.question, sources: turn.sources, answering: turn.answering } : null;
+  const built = useMemo(() => buildTurns({ messages: shown, live, prefix, proposal: turn.proposal }), [shown, live?.asked, live?.text, live?.working, live?.status, live?.steps, live?.question, live?.sources, live?.answering, prefix, turn.proposal]);
   const thread = canvasState.threads[key];
   const placed = useMemo(() => thread?.cards ?? {}, [thread]);
   const fallback = useMemo(() => livePlaces(built, prefix, placed), [built, prefix, placed]);
   const growing = useMemo(() => built.turns.flat().filter((card) => card.open).map((card) => card.key), [built]);
   // A card she wrote for a window (`near=window:<id>`) is placed beside it, while that window is open on the canvas.
   const besideRects = useMemo(() => Object.fromEntries(workspaceState.windows.filter((item) => !item.minimized && item.id !== windowId).map((item) => [item.id, { x: item.x, y: item.y, width: item.width, height: item.height }])), [workspaceState.windows, windowId]);
-  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}), ...(card.nearWindow && besideRects[card.nearWindow] ? { beside: besideRects[card.nearWindow] } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing, besideRects]);
+  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}), ...(card.after ? { after: card.after } : {}), ...(card.transient ? { transient: true } : {}), ...(card.nearWindow && besideRects[card.nearWindow] ? { beside: besideRects[card.nearWindow] } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing, besideRects]);
 
   // New cards keep their first place; a saved reply takes over its live cards' places. A card pushed down by one above it that grew
   // is pushed again on every layout from the heights of the moment, never saved, so places cannot drift down over many visits.
@@ -180,8 +180,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     const place = placed[card.key] ?? (fallback[card.key] ? placed[fallback[card.key]!] : undefined);
     return [{ ...card, rect, moved: place?.moved ?? false, provisional: !place }];
   })) : []), [layout, built, placed, fallback]);
-  // Branches: across each row from left to right, down her column of steps from the question, and down from the foot of each row's
-  // column (its last step, or its first card) to the next row's first card.
+  // Branches: across each row from left to right, down her column of steps from the question, from each step across to its sources, and
+  // down from the foot of each row's column (its last step, or its first card) to the next row's first card.
   const connections = useMemo(() => {
     const list: Connection[] = [];
     const link = (from: PlacedCard, to: PlacedCard, active: boolean) => list.push({ from: from.rect, to: to.rect, key: `${from.key}>${to.key}`, active });
@@ -190,9 +190,10 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     rows.forEach((row, index) => {
       const active = turn.working && index === rows.length - 1;
       const settled = row.filter((card) => !card.provisional);
-      const flow = settled.filter((card) => card.kind !== "step").sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
+      const flow = settled.filter((card) => card.kind !== "step" && !card.after).sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
       const column = settled.filter((card) => card.kind === "step").sort((a, b) => a.rect.y - b.rect.y);
       for (let at = 1; at < flow.length; at++) link(flow[at - 1]!, flow[at]!, active);
+      for (const card of settled) { const owner = card.after ? settled.find((other) => other.key === card.after) : undefined; if (owner) link(owner, card, active); }
       let foot = flow[0];
       for (const step of column) { if (foot && step.rect.y > foot.rect.y) link(foot, step, active); foot = step; }
       firsts.push(flow[0] ?? column[0]);

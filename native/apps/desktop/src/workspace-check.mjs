@@ -167,6 +167,9 @@ async function runChecks(window, fixture) {
     // A step that cannot find what it needs fails this group's remaining checks, not the whole run, so the record says how far it got.
     try { await sylvieWorkspaceGroup(env); } catch (error) { checks.sylvieWorkspaceRanToTheEnd = false; results.sylvieWorkspaceError = String(error?.stack ?? error).slice(0, 600); }
   }
+  if (runs("sylvie-research")) {
+    try { await sylvieResearchGroup(env); } catch (error) { checks.sylvieResearchRanToTheEnd = false; results.sylvieResearchError = String(error?.stack ?? error).slice(0, 600); }
+  }
   if (GROUPS.includes("visual")) await visualGroup(env);
   else if (GROUPS.includes("visual-scroll")) await visualGroup(env, true);
 
@@ -333,9 +336,14 @@ async function sylvieCanvasGroup(t) {
   // Panned over open canvas, beside her window, and back to where it started, so the measurement moves nothing a later step aims at.
   const panFrames = async () => { await wake(); await js(frames(150)); const mid = { x: 1100, y: 420 }; for (let i = 0; i < 60; i++) await t.wheel(mid, i % 20 < 10 ? 30 : -30, i % 12 < 6 ? 14 : -14); return js("window.__frames"); };
   const ask = async (/** @type {string} */ words) => {
-    await t.clickOn(id("sylvie-ask"));
-    t.contents.insertText(words);
-    await t.sleep(150);
+    // Typed words can be lost to the focus a closing menu hands back, so they are typed again until the field holds them.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await t.sleep(attempt ? 400 : 0);
+      await t.clickOn(id("sylvie-ask"));
+      t.contents.insertText(words);
+      await t.sleep(150);
+      if ((await js(`document.querySelector('[data-testid=sylvie-ask]')?.value ?? ''`)).includes(words)) break;
+    }
     await t.clickOn(id("sylvie-ask-send"));
   };
   const answered = async (/** @type {number} */ count) => until(async () => (await t.count(CARD)) >= count && !(await t.has(id("sylvie-canvas-marker"))) && !(await t.has(id("sylvie-pill-stop"))), 250);
@@ -377,12 +385,17 @@ async function sylvieCanvasGroup(t) {
   checks.sylvieAskDoesNotGrowTools = (await dockGrown()) === "no" && Math.abs((await t.rect(id("sylvie-ask-bar"))).x - askRest.x) <= 1;
   await t.shot("sylvie-canvas-dark-ask-beside");
   // With the tools upright on a side, the ask bar keeps the bottom to itself.
+  // The submenu can fail to open when the tools are still growing under the pointer (the flake earlier reports describe), so the
+  // menu is opened again, a few times, until the place to choose is there.
   const placeDock = async (/** @type {string} */ label) => {
-    await t.clickOn("[data-testid=dock-layout]");
-    await t.sleep(360);
-    await t.clickOn(`[role=menu] [aria-label="Move the toolbar"]`);
-    await t.sleep(360);
-    await t.clickOn(`[role=menu] [aria-label="${label}"]`);
+    const move = `[role=menu] [aria-label="Move the toolbar"]`;
+    const place = `[role=menu] [aria-label="${label}"]`;
+    for (let attempt = 0; attempt < 4 && !(await t.has(place)); attempt++) {
+      if (attempt) { await t.key("Escape"); await t.sleep(400); await t.key("Escape"); await t.sleep(400); }
+      if (!(await t.has(move))) { await t.clickOn("[data-testid=dock-layout]"); await t.sleep(500); }
+      if (await t.has(move)) { await t.clickOn(move); await t.sleep(500); }
+    }
+    await t.clickOn(place);
     await t.sleep(500);
     t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 300 });
     await t.sleep(1100);
@@ -1695,6 +1708,184 @@ async function resetNotesLibrary(t) {
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Previous Notes test page kept the library open.'));
   })`);
+}
+
+/**
+ * Sylvie's web research on the canvas (Stage 5). The fixture streams two research steps for "research" (as the server does: steps, then
+ * searching, the pages found, reading, and a page read or a failure), so this checks: the steps say Searching and Reading while she works;
+ * each step's pages sit on a source card to its right, level with it ("cambridgeinternational.org · +2 more", the page she read first,
+ * marked Read), and the step's chip counts them; nothing on a source card is an image or fetched (initials only), and a title opens its
+ * link only through the app's external path, only when pressed; the step whose page failed says why and offers Try again, which asks her
+ * again in the same conversation; a restart draws every source card again from the stored reply; light and a custom accent; and her
+ * window lists the same pages under their steps. The fixture's replies are text, not a model, and nothing here reaches the web.
+ * @param {any} t
+ */
+async function sylvieResearchGroup(t) {
+  const { checks, results, js } = t;
+  const id = (/** @type {string} */ name) => `[data-testid=${JSON.stringify(name)}]`;
+  const until = async (/** @type {() => Promise<boolean> | boolean} */ test, tries = 100) => { for (let attempt = 0; attempt < tries; attempt++) { if (await test()) return true; await t.sleep(100); } return false; };
+  const wake = async () => {
+    const owner = BrowserWindow.fromWebContents(t.contents);
+    owner?.showInactive();
+    owner?.moveTop();
+    t.contents.sendInputEvent({ type: "mouseMove", x: 4, y: 300 });
+    t.contents.invalidate();
+    await t.sleep(150);
+  };
+  const CARD = '[data-testid^="sylvie-canvas-card-"]';
+  const ending = (/** @type {string} */ suffix) => `${CARD}[data-testid$=${JSON.stringify(suffix)}]`;
+  const cardKey = (/** @type {string} */ suffix) => js(`[...document.querySelectorAll(${JSON.stringify(ending(suffix))})].map((e) => e.dataset.testid.slice(19))`);
+  const textOf = (/** @type {string} */ selector) => js(`document.querySelector(${JSON.stringify(selector)})?.innerText ?? ''`);
+  const cards = () => js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].map((e) => { const r = e.getBoundingClientRect(); return { key: e.dataset.testid.slice(19), x: r.x, y: r.y, width: r.width, height: r.height }; })`);
+  const overlapping = (/** @type {any[]} */ list) => list.some((a, i) => list.some((b, j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1));
+  const working = () => t.has(id("sylvie-pill-stop"));
+  const bringIntoView = async (/** @type {string} */ selector) => {
+    let sign = 1;
+    let farthest = Infinity;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const box = await t.rect(selector);
+      if (!box) return false;
+      const dx = box.x + box.width / 2 - 640;
+      const dy = box.y + Math.min(box.height, 300) / 2 - 360;
+      if (box.x >= 40 && box.x + Math.min(box.width, 420) <= 1240 && box.y >= 90 && box.y + Math.min(box.height, 260) <= 640) return true;
+      const distance = Math.hypot(dx, dy);
+      if (distance > farthest) sign = -sign;
+      farthest = distance;
+      await t.wheel({ x: 640, y: 380 }, sign * Math.max(-240, Math.min(240, dx)), sign * Math.max(-240, Math.min(240, dy)));
+      await t.sleep(220);
+    }
+    return false;
+  };
+  const ask = async (/** @type {string} */ words) => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await t.sleep(attempt ? 400 : 150);
+      await t.clickOn(id("sylvie-ask"));
+      await t.sleep(100);
+      t.contents.insertText(words);
+      await t.sleep(150);
+      if ((await js(`document.querySelector('[data-testid=sylvie-ask]')?.value ?? ''`)).includes(words)) break;
+    }
+    await t.clickOn(id("sylvie-ask-send"));
+  };
+  /** Whether no source card holds an image or a background picture: initials only, nothing fetched. */
+  const noPictures = () => js(`[...document.querySelectorAll('[data-testid^=sylvie-source-]')].every((list) => !list.querySelector('img, image, picture, svg image') && [...list.querySelectorAll('*')].every((e) => !/url\\(/.test(getComputedStyle(e).backgroundImage))) && document.querySelectorAll('[data-testid^=sylvie-source-]').length > 0`);
+  const dark = "theme=signature&mode=dark";
+
+  // Her research is checked on a conversation of its own, on a clear canvas, whichever groups ran before.
+  t.fixture?.clearSylvie?.();
+  await t.resize(1280, 820);
+  await t.fresh(`wsOpen=sylvie&wsZoom=0.8&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-to-canvas")));
+  await t.clickOn(id("sylvie-to-canvas"));
+  await until(() => t.has(id("sylvie-ask")));
+  await ask("Please research my further mechanics exam");
+
+  // While she works: the steps say Searching and Reading, and the pages she found appear beside their step before she is done.
+  const seen = { searching: false, reading: false, sourceWhileWorking: false, pill: /** @type {string | null} */ (null) };
+  for (let attempt = 0; attempt < 160; attempt++) {
+    const words = await js(`[...document.querySelectorAll('[data-testid^=sylvie-step-status-]')].map((e) => e.textContent)`);
+    if (words.includes("Searching")) { seen.searching = true; seen.pill ??= await js(`document.querySelector('[data-testid=sylvie-pill-label]')?.textContent ?? null`); }
+    if (words.includes("Reading")) seen.reading = true;
+    if (!seen.sourceWhileWorking && (await working()) && (await t.count(ending(":src-syllabus")))) {
+      seen.sourceWhileWorking = true;
+      await wake();
+      await t.shot("sylvie-research-dark-working");
+    }
+    if (attempt > 5 && !(await working())) break;
+    await t.sleep(100);
+  }
+  results.sylvieResearchWhileWorking = seen;
+  checks.sylvieResearchStepsSaySearchingThenReading = seen.searching && seen.reading && /Working on/.test(seen.pill ?? "");
+  checks.sylvieResearchSourcesAppearWhileSheWorks = seen.sourceWhileWorking;
+  await until(async () => (await t.count(ending(":src-papers"))) === 1 && !(await working()), 100);
+  await t.sleep(900);
+  await wake();
+
+  const keys = { syllabus: await cardKey(":src-syllabus"), papers: await cardKey(":src-papers") };
+  results.sylvieResearchKeys = keys;
+  checks.sylvieResearchSourcesKeptWithTheReply = /^\d+:src-syllabus$/.test(keys.syllabus[0] ?? "") && /^\d+:src-papers$/.test(keys.papers[0] ?? "");
+  const boxes = {};
+  for (const name of ["syllabus", "papers"]) boxes[name] = { step: await t.rect(ending(`:step-${name}`)), sources: await t.rect(ending(`:src-${name}`)) };
+  results.sylvieResearchBoxes = boxes;
+  checks.sylvieResearchSourceCardsBesideTheirSteps = Object.values(boxes).every((/** @type {any} */ pair) => !!pair.step && !!pair.sources && pair.sources.x >= pair.step.x + pair.step.width && Math.abs(pair.sources.y - pair.step.y) <= 2);
+  const syllabusCard = ending(":src-syllabus");
+  const papersCard = ending(":src-papers");
+  const shown = { syllabus: await textOf(syllabusCard), papers: await textOf(papersCard), syllabusChip: await textOf(id("sylvie-step-sources-syllabus")), papersChip: await textOf(id("sylvie-step-sources-papers")) };
+  results.sylvieResearchText = shown;
+  checks.sylvieResearchSourceCardsSayWhereAndWhatWasRead = shown.syllabus.includes("cambridgeinternational.org · +2 more") && shown.syllabus.includes("Cambridge 9231 Further Mathematics syllabus 2026") && shown.syllabus.includes("cambridgeinternational.org · Read")
+    && shown.papers.includes("pastpapers.example · +1 more") && !shown.papers.includes("· Read");
+  checks.sylvieResearchStepChipsCountPages = shown.syllabusChip === "3 found · 1 read" && shown.papersChip === "2 found";
+  checks.sylvieResearchNoPicturesOnSourceCards = await noPictures();
+  checks.sylvieResearchNothingOverlaps = !overlapping(await cards());
+  checks.sylvieResearchNoTrailerShows = !(await js(`document.body.innerText.includes('sylf-')`));
+  // "Show all": every page the step found, the one she read first.
+  const listId = `sylvie-source-${keys.syllabus[0]}`;
+  await bringIntoView(syllabusCard);
+  await t.clickOn(id(`${listId}-more`));
+  checks.sylvieResearchShowAllListsEveryPage = await until(async () => (await t.count(`[data-testid^=${JSON.stringify(`${listId}-`)}][role=listitem]`)) === 3, 30);
+  await wake();
+  await t.shot("sylvie-research-dark-sources");
+  // A title opens its link only when pressed, through the app's external path: here the page's window.open is caught, so nothing opens.
+  await js(`window.__opened = []; window.__open = window.open; window.open = (...args) => { window.__opened.push(String(args[0])); return null; }; true`);
+  const opensBefore = await js(`window.__opened.length`);
+  await t.clickOn(`${id(`${listId}-0`)} [role=link]`);
+  await t.sleep(300);
+  const opened = await js(`window.__opened`);
+  await js(`window.open = window.__open; true`);
+  results.sylvieResearchOpened = opened;
+  checks.sylvieResearchLinkOpensOnlyWhenPressed = opensBefore === 0 && opened.length === 1 && opened[0] === "https://www.cambridgeinternational.org/Images/9231-further-mathematics-syllabus.pdf";
+
+  // The step whose page did not load says why, and Try again asks her for it again.
+  const failedWords = { status: await textOf(id("sylvie-step-status-papers")), note: await textOf(ending(":step-papers")) };
+  results.sylvieResearchFailed = failedWords;
+  checks.sylvieResearchFailedPageIsAFailedStep = failedWords.status === "Didn't work" && failedWords.note.includes("Couldn't read pastpapers.example: took too long") && (await t.has(id("sylvie-step-retry-papers")));
+  await bringIntoView(id("sylvie-step-retry-papers"));
+  await wake();
+  await t.shot("sylvie-research-dark-failed");
+  await t.clickOn(id("sylvie-step-retry-papers"));
+  checks.sylvieResearchTryAgainAsksAgain = (await until(() => js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].some((e) => e.textContent.includes('Retry the step Past papers'))`), 60))
+    && (await until(async () => !(await working()) && (await js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].some((e) => e.textContent.includes('found the papers this time'))`)), 120));
+  await t.sleep(900);
+  checks.sylvieResearchTryAgainReadsThePage = await until(async () => (await t.count(ending(":src-papers"))) === 2 && (await js(`[...document.querySelectorAll(${JSON.stringify(ending(":src-papers"))})].some((e) => e.innerText.includes('pastpapers.example · Read'))`)), 30);
+  checks.sylvieResearchNothingOverlapsAfterTryAgain = !overlapping(await cards());
+
+  // A restart draws every source card again from the stored replies, beside its step.
+  await t.open(`space=workspace&wsZoom=0.8&${dark}`);
+  await wake();
+  await until(async () => (await t.count(ending(":src-papers"))) === 2, 150);
+  await t.sleep(700);
+  const redrawn = { syllabus: (await cardKey(":src-syllabus")).length, papers: (await cardKey(":src-papers")).length, chips: await js(`[...document.querySelectorAll('[data-testid^=sylvie-step-sources-]')].map((e) => e.textContent)`) };
+  results.sylvieResearchRedrawn = redrawn;
+  const besideAgain = { step: await t.rect(ending(":step-syllabus")), sources: await t.rect(ending(":src-syllabus")) };
+  checks.sylvieResearchRestartRedrawsSources = redrawn.syllabus === 1 && redrawn.papers === 2 && redrawn.chips.includes("3 found · 1 read") && redrawn.chips.includes("2 found · 1 read")
+    && !!besideAgain.step && !!besideAgain.sources && besideAgain.sources.x >= besideAgain.step.x + besideAgain.step.width && Math.abs(besideAgain.sources.y - besideAgain.step.y) <= 2;
+  checks.sylvieResearchNothingOverlapsAfterRestart = !overlapping(await cards());
+  await bringIntoView(syllabusCard);
+  await wake();
+  await t.shot("sylvie-research-dark-after-restart");
+
+  // Light and a custom accent.
+  for (const [name, query] of [["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]) {
+    await t.open(`space=workspace&wsZoom=0.8&${query}`);
+    await wake();
+    await until(async () => (await t.count(ending(":src-syllabus"))) === 1, 150);
+    await t.sleep(500);
+    if (await bringIntoView(syllabusCard)) { await wake(); await t.shot(`sylvie-research-${name}-sources`); }
+    checks[`sylvieResearchSourcesIn_${name}`] = (await t.count(ending(":src-syllabus"))) === 1 && (await noPictures());
+  }
+
+  // Her window lists the same pages under the steps they were for, with no trailer showing.
+  await t.open(`space=workspace&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-to-window")));
+  await t.clickOn(id("sylvie-to-window"));
+  await until(() => t.has(id("sylvie-step-pages-syllabus")), 80);
+  const inline = await js(`({ pages: document.querySelectorAll('[data-testid=sylvie-step-pages-syllabus]').length, papers: document.querySelectorAll('[data-testid=sylvie-step-pages-papers]').length, read: (document.querySelector('[data-testid=sylvie-step-pages-syllabus]')?.innerText ?? '').includes('cambridgeinternational.org · Read'), raw: document.body.innerText.includes('sylf-') })`);
+  results.sylvieResearchWindow = inline;
+  checks.sylvieResearchWindowListsPagesUnderSteps = inline.pages >= 1 && inline.papers >= 2 && inline.read && !inline.raw;
+  await wake();
+  await t.shot("sylvie-research-dark-window");
 }
 
 /**

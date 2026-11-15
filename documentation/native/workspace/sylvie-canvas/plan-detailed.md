@@ -1,6 +1,6 @@
 # Sylvie on the Workspace canvas: detailed implementation plan
 
-**Status:** Approved by the owner (14 November 2026), with the answers in section 12. Stage 1 is built on `native/sylvie-canvas-stage-1` ([report](reports/stage-1/README.md)); Stage 2 on `native/sylvie-canvas-stage-2` ([report](reports/stage-2/README.md)); Stage 3 on `native/sylvie-canvas-stage-3` ([report](reports/stage-3/README.md)); Stage 4 on `native/sylvie-canvas-stage-4` ([report](reports/stage-4/README.md)). Later stages wait for the owner's approval.
+**Status:** Approved by the owner (14 November 2026), with the answers in section 12. Stage 1 is built on `native/sylvie-canvas-stage-1` ([report](reports/stage-1/README.md)); Stage 2 on `native/sylvie-canvas-stage-2` ([report](reports/stage-2/README.md)); Stage 3 on `native/sylvie-canvas-stage-3` ([report](reports/stage-3/README.md)); Stage 4 on `native/sylvie-canvas-stage-4` ([report](reports/stage-4/README.md)); Stage 5 on `native/sylvie-canvas-stage-5` ([report](reports/stage-5/README.md)). Stage 6 waits for the owner's approval; the owner widened it on 15 November 2026 to a full live inspection of Stages 1 to 5 (see the [Stage 6 handoff](../../handoffs/sylvie-canvas-stage-6.md)).
 **Owner-facing summary:** [plan-simple.md](plan-simple.md). Its section 14 lists the owner's questions; the answers are in section 12 below.
 **Branch:** the plan is on `native/sylvie-canvas-plan` (from `main` at 167cba2). Each stage is built on `native/sylvie-canvas-stage-<n>`, branched from the previous stage.
 

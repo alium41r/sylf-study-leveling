@@ -192,6 +192,18 @@ export type SylvieQuestion = z.infer<typeof sylvieQuestionSchema>;
 export const SYLVIE_STEP_LIMIT = 8;
 
 /**
+ * A page she found (a search result) or read on the web, for one of her steps when she named one (Stage 5). It arrives as a `source` event
+ * while she works and in the `sylf-sources` trailer of her stored reply. Model and web output passed through the server, so it is checked
+ * here: an absolute http(s) link only, the site a short line, the title one line. The app never fetches anything from it (no favicon, no
+ * preview): it shows the site's initial, and the link opens only when the student presses it.
+ */
+const webLink = z.string().max(2048).regex(/^https?:\/\/[^\s]+$/i);
+export const sylvieSourceSchema = z.object({ step: canvasId.optional(), url: webLink, site: line(100), title: line(120), read: z.literal(true).optional() });
+export type SylvieSource = z.infer<typeof sylvieSourceSchema>;
+/** Sources the server keeps with one reply: every result of her searches and every page she read. */
+export const SYLVIE_SOURCE_LIMITS = { reply: 40 } as const;
+
+/**
  * What the student's open windows show, sent with a canvas turn only after they agreed to share it (Stage 4). The app builds it from the
  * windows it may share (`sylvie-context.ts`) and keeps it inside the server's bounds; the server checks and bounds it again, and treats it as
  * untrusted reference data. `id` is the window's id on the canvas; `documentId` is the library document a Notes, PDFs or Whiteboard window shows.

@@ -38,12 +38,20 @@ describe("non-routable addresses are blocked", () => {
     "fd12:3456::1",
     "fe80::1",
     "ff02::1",
+    "64:ff9b::7f00:1", // NAT64 to 127.0.0.1
+    "64:ff9b:1::a9fe:a9fe", // local-use NAT64
+    "2002:7f00:1::1", // 6to4 around 127.0.0.1
+    "::127.0.0.1", // IPv4-compatible
+    "::7f00:1",
+    "fec0::1", // site-local
+    "::ffff:7f00:1", // IPv4-mapped loopback, in hex
+    "::ffff:a9fe:a9fe", // the metadata address, mapped in hex
   ];
   it.each(blocked)("blocks %s", (address) => {
     expect(isBlockedAddress(address)).toBe(true);
   });
 
-  const allowed = ["8.8.8.8", "1.1.1.1", "93.184.216.34", "172.32.0.1", "11.0.0.1", "2606:4700::1111"];
+  const allowed = ["8.8.8.8", "1.1.1.1", "93.184.216.34", "172.32.0.1", "11.0.0.1", "2606:4700::1111", "::ffff:808:808"];
   it.each(allowed)("allows the public address %s", (address) => {
     expect(isBlockedAddress(address)).toBe(false);
   });

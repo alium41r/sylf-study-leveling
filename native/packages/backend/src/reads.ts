@@ -17,8 +17,8 @@ import { appendFile, type PickedFile } from "./files";
 export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
 import type { z } from "zod";
-import { readSylvieTrailers } from "./sylvie-canvas";
-import { insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
+import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
+import { insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -34,10 +34,15 @@ export interface SylvieTurn {
   onQuestion?(question: SylvieQuestion): void;
   /** Canvas turns only: a window she asked to bring forward, checked. The caller checks it again against what it shared before it opens anything. */
   onAction?(action: SylvieAction): void;
+  /**
+   * Canvas turns only: a page she found or read on the web, checked, and every page of the turn so far (a page found then read is one,
+   * marked read; bounded as the server bounds them). Shown as a link the student may open; nothing is fetched from it.
+   */
+  onSource?(source: SylvieSource, all: SylvieSource[]): void;
 }
 
 /** A message in a thread. A reply she wrote on the canvas has its steps and question here, not in its words. */
-export type SylvieChatMessage = z.infer<typeof chatMessagesSchema>["messages"][number] & { steps?: SylvieStep[]; question?: SylvieQuestion };
+export type SylvieChatMessage = z.infer<typeof chatMessagesSchema>["messages"][number] & { steps?: SylvieStep[]; question?: SylvieQuestion; sources?: SylvieSource[] };
 
 /** How a turn is sent. Leave it out for an ordinary turn, exactly as before. */
 export interface SylvieSendOptions {
@@ -105,8 +110,8 @@ export function createReads(client: BackendClient) {
       const page = await client.get(`/api/system-messages?sessionId=${chatId}&limit=50`, chatMessagesSchema, { signal });
       return { ...page, messages: page.messages.map((message): SylvieChatMessage => {
         if (message.type === "USER") return message;
-        const { content, steps, question } = readSylvieTrailers(message.content);
-        return content === message.content ? message : { ...message, content, ...(steps.length ? { steps } : {}), ...(question ? { question } : {}) };
+        const { content, steps, question, sources } = readSylvieTrailers(message.content);
+        return content === message.content ? message : { ...message, content, ...(steps.length ? { steps } : {}), ...(question ? { question } : {}), ...(sources.length ? { sources } : {}) };
       }) };
     },
 
@@ -137,6 +142,7 @@ export function createReads(client: BackendClient) {
       let pendingAction: PendingAction | null = null;
       let planRequest: string | null = null;
       let failure: BackendError | null = null;
+      let sources: SylvieSource[] = [];
       const frame = (raw: string) => {
         const lines = raw.split("\n");
         const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
@@ -148,8 +154,9 @@ export function createReads(client: BackendClient) {
         if (event === "step") { const step = sylvieStepEventSchema.safeParse(value); if (step.success) turn.onStep?.(step.data); return; }
         if (event === "question") { const question = sylvieQuestionSchema.safeParse(value); if (question.success) turn.onQuestion?.(question.data); return; }
         if (event === "action") { const action = sylvieActionSchema.safeParse(value); if (action.success) turn.onAction?.(action.data); return; }
+        if (event === "source") { const source = sylvieSourceSchema.safeParse(value); if (source.success) { sources = mergeSource(sources, source.data); turn.onSource?.(source.data, sources); } return; }
         if (event === "delta" && typeof value.text === "string") { text += value.text; turn.onDelta(text); }
-        else if (event === "reset") { text = ""; turn.onReset(); }
+        else if (event === "reset") { text = ""; sources = []; turn.onReset(); }
         else if (event === "session" && typeof value.sessionId === "number") { session = value.sessionId; turn.onSession(value.sessionId); }
         else if (event === "status" && typeof (value.label ?? value.phase ?? value.message) === "string") turn.onStatus?.(String(value.label ?? value.phase ?? value.message));
         else if (event === "result") { if (typeof value.sessionId === "number") session = value.sessionId; reply = typeof value.reply === "string" ? value.reply : text; const pending = pendingActionSchema.safeParse(value.pendingAction); pendingAction = pending.success ? pending.data : null; const handoff = value.plannerHandoff as { request?: unknown } | null | undefined; planRequest = typeof handoff?.request === "string" && handoff.request.trim() ? handoff.request.trim().slice(0, 2000) : null; }

@@ -16,10 +16,14 @@ import { ChatImage } from "../../../shell/sylvie/ChatImage";
 import { useCanvasPinch } from "../WorkspaceCanvas";
 import { useSylvieCanvas, type PlacedCard } from "./SylvieCanvasContext";
 import { canCopy, copyText } from "./copy";
+import { stepWords, type AskState } from "./turns";
+import type { SylvieStep } from "@sylf/backend";
 
 /** World points: about 13 points on screen at the overview zoom. */
 const OVERVIEW_TITLE = 44;
-const KIND_ICON: Record<PlacedCard["kind"], IconName> = { question: "pointer", card: "sylvie", answer: "sylvie", status: "sylvie", proposal: "check" };
+const KIND_ICON: Record<PlacedCard["kind"], IconName> = { question: "pointer", card: "sylvie", answer: "sylvie", status: "sylvie", proposal: "check", step: "circle", ask: "sylvie" };
+/** A step's icon says how it is going; the words beside it say the same for a screen reader. */
+const STEP_ICON: Record<SylvieStep["status"], IconName> = { pending: "circle", searching: "search", reading: "paper", thinking: "sylvie", done: "check", failed: "warning" };
 const webOnly = (style: object) => Platform.select<ViewStyle>({ web: style as ViewStyle, default: {} });
 
 export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { card: PlacedCard; overview: boolean; zoom: SharedValue<number> }) {
@@ -86,7 +90,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
 
   const items: MenuItem[] = [
     { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${spoken}”: `) },
-    ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" ? card.body : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
+    ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" || card.kind === "ask" ? card.body : card.kind === "step" ? card.title : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
     { key: "hide", label: "Remove from the canvas", detail: "It stays in the conversation", icon: "trash", destructive: true, onSelect: () => session?.hide(card.key) },
   ];
   // No box on the board: her words sit straight on the dot grid, as if written there (owner, Stage 2). A change she proposes keeps a
@@ -95,6 +99,9 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   const writing = card.open && card.kind !== "status";
   const titleSpans = useMemo(() => parseInline(card.title), [card.title]);
   const spoken = plainText(titleSpans);
+  const step = card.kind === "step" ? card.step : undefined;
+  const icon = step ? STEP_ICON[step.status] : KIND_ICON[card.kind];
+  const iconColor = card.kind === "question" || step?.status === "pending" ? color.inkFaint : step?.status === "failed" ? color.critical.ink : color.accent.ink;
 
   return (
     <Animated.View testID={`sylvie-canvas-card-${card.key}`} role="group" aria-label={card.kind === "question" ? "Your question" : spoken} onLayout={onLayout}
@@ -106,11 +113,12 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
             style={[{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: space.xs }, webOnly({ cursor: "grab", touchAction: "none" })]}>
             {/* A quiet grip says the words can be picked up and moved, with no box around them. */}
             <Icon name="grip" size={14} color={color.inkFaint} />
-            <Icon name={KIND_ICON[card.kind]} size={14} color={card.kind === "question" ? color.inkFaint : color.accent.ink} />
+            <Icon name={icon} size={14} color={iconColor} />
             {/* Far out, the title is drawn large, like a window's name in the overview, so it can still be read. */}
             {/* Titles are read like her other words, so maths in a title is typeset, not shown as LaTeX. */}
-            <Spans spans={titleSpans} variant={overview ? "heading" : "small"} tone={card.kind === "question" ? "soft" : "ink"} numberOfLines={overview ? 2 : 1} style={[{ flex: 1, marginLeft: 2, fontWeight: card.kind === "question" ? undefined : "700" }, overview ? { fontSize: OVERVIEW_TITLE, lineHeight: OVERVIEW_TITLE * 1.2 } : null]} />
+            <Spans spans={titleSpans} variant={overview ? "heading" : "small"} tone={card.kind === "question" ? "soft" : "ink"} numberOfLines={overview || step ? 2 : 1} style={[{ flex: 1, marginLeft: 2, fontWeight: card.kind === "question" ? undefined : "700" }, overview ? { fontSize: OVERVIEW_TITLE, lineHeight: OVERVIEW_TITLE * 1.2 } : null]} />
             {writing && !overview ? <Text variant="caption" tone="soft">Writing…</Text> : null}
+            {step && !overview ? <Text variant="caption" tone={step.status === "failed" ? "critical" : "soft"} testID={`sylvie-step-status-${step.id}`}>{stepWords(step)}</Text> : null}
             {overview ? null : <View ref={menuAnchor} collapsable={false} style={{ opacity: 0.6 }}><IconButton icon="more" size="small" bare label={`More for ${spoken}`} testID={`sylvie-canvas-menu-${card.key}`} onPress={() => setMenuOpen(true)} /></View>}
           </View>
         </GestureDetector>
@@ -125,6 +133,10 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
               <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>{card.open ? <Activity label={card.body} /> : null}<Text variant="small" tone="soft">{card.body}</Text></View>
             ) : card.kind === "proposal" ? (
               <ProposalBody summary={card.body} />
+            ) : step ? (
+              <StepBody step={step} />
+            ) : card.kind === "ask" && card.ask ? (
+              <AskBody ask={card.ask} />
             ) : (
               <>
                 <RichText text={card.body} live={card.open} />
@@ -138,6 +150,51 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
     </Animated.View>
   );
 });
+
+/** A step's detail, why it did not work, and Try again, which asks her for it again in the same conversation. */
+function StepBody({ step }: { step: SylvieStep }) {
+  const { space } = useTheme();
+  const session = useSylvieCanvas();
+  const working = session?.conversation.turn.working ?? false;
+  if (!step.detail && !step.note && step.status !== "failed") return null;
+  return (
+    <View style={{ gap: space.xs }}>
+      {step.detail ? <Text variant="small" tone="soft">{step.detail}</Text> : null}
+      {step.note ? <Text variant="caption" tone="soft">{step.note}</Text> : null}
+      {step.status === "failed" ? (
+        <View style={{ flexDirection: "row" }}>
+          <Button title="Try again" size="small" variant="ghost" icon="reset" disabled={working} testID={`sylvie-step-retry-${step.id}`} accessibilityLabel={`Try the step ${step.title} again`} onPress={() => void session?.retry(step)} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Her question: the choices to tap, "Or say it in your words", and, once answered, the answer under it. */
+function AskBody({ ask }: { ask: AskState }) {
+  const { space } = useTheme();
+  const session = useSylvieCanvas();
+  const working = session?.conversation.turn.working ?? false;
+  const { question } = ask;
+  const open = ask.answerable && !working;
+  const waiting = session?.answering?.id === question.id;
+  return (
+    <View testID={`sylvie-ask-${question.id}`} style={{ gap: space.sm }}>
+      <Spans spans={parseInline(question.text)} variant="body" />
+      {open && question.choices.length ? (
+        <View role="group" aria-label="Choices" style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }}>
+          {question.choices.map((choice, index) => <Button key={choice} title={choice} size="small" variant="quiet" testID={`sylvie-ask-choice-${index}`} onPress={() => void session?.answer(question, choice)} />)}
+        </View>
+      ) : null}
+      {open && question.allowFree ? (
+        <View style={{ flexDirection: "row" }}>
+          <Button title={waiting ? "Type your answer below" : "Or say it in your words"} size="small" variant="ghost" disabled={waiting} testID="sylvie-ask-own-words" onPress={() => session?.answerInOwnWords(question)} />
+        </View>
+      ) : null}
+      {ask.answer ? <Text variant="small" tone="soft" testID={`sylvie-ask-answer-${question.id}`}>You answered: {ask.answer}</Text> : null}
+    </View>
+  );
+}
 
 /** A change she proposed: applied only when the student presses Apply, exactly as the server signed it. */
 function ProposalBody({ summary }: { summary: string }) {

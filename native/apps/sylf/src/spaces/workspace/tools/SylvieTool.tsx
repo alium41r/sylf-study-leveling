@@ -72,7 +72,12 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
       <ToolPage ref={scroller} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={[column, { flexGrow: 1, justifyContent: empty ? "center" : "flex-start", padding: space.md, gap: space.lg }]}>
         {empty ? <View testID="sylvie-empty"><EmptyState compact icon="sylvie" title="Ask Sylvie" message="Get help with your plan, your progress or what you’re studying." /></View> : null}
-        {shown.map((message) => (message.type === "USER" ? <PersonBubble key={message.id} text={message.content} images={message.attachments} /> : <SylvieMessage key={message.id} text={message.content} testID="sylvie-reply" />))}
+        {shown.map((message, index) => (message.type === "USER" ? <PersonBubble key={message.id} text={message.content} images={message.attachments} /> : (
+          // A reply she wrote on the canvas shows its steps and question here too. Her question can be answered while it is the newest message.
+          <SylvieMessage key={message.id} text={message.content} testID="sylvie-reply" steps={message.steps} question={message.question}
+            onAnswer={message.question && !message.question.answer && index === shown.length - 1 && !live && !turn.working ? (words) => void sendTurn(words, [], { answering: message.question!.id }) : undefined}
+            onRetry={turn.working ? undefined : (step) => void sendTurn(`Retry the step ${step.title}`)} />
+        )))}
         {live && turn.asked !== null ? <PersonBubble text={turn.asked} /> : null}
         {live ? (turn.text ? <SylvieMessage text={turn.text} live={turn.working} testID="sylvie-streaming" /> : <Text variant="small" tone="soft" testID="sylvie-streaming">{turn.status ?? "Thinking"}</Text>) : null}
         {offered ? <View testID="sylvie-proposal" style={{ gap: space.sm, padding: space.md, borderRadius: 12, borderWidth: 1, borderColor: color.line }}><Text variant="small" tone="soft">Sylvie suggests</Text><Text variant="small">{offered.summary}</Text><View style={{ flexDirection: "row", gap: space.sm }}><Button title={turn.confirming ? "Applying" : "Apply"} size="small" variant="emphasis" disabled={turn.confirming} testID="sylvie-confirm" onPress={() => void turn.confirm()} /><Button title="Not now" size="small" disabled={turn.confirming} testID="sylvie-dismiss" onPress={turn.dismiss} /></View></View> : null}

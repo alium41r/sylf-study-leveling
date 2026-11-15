@@ -84,6 +84,8 @@ export interface LLMGenerateOptions {
   onTextDelta?: (text: string) => void;
   /** Opt-in to a provider's documented public reasoning stream; never synthesized. */
   onReasoningDelta?: (text:string)=>void;
+  /** Opt-in (Sylvie's canvas): also stream visible text on turns that offer tools, where the provider supports it. Tool calls stay buffered. */
+  streamTools?: boolean;
   responseFormat?: "json_object" | "text";
   temperature?: number;
   maxTokens?: number;

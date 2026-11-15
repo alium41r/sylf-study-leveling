@@ -497,6 +497,119 @@ async function sylvieCanvasGroup(t) {
   await wake();
   await t.shot("sylvie-canvas-dark-forty");
 
+  // Stage 3: her steps in a column under the question, a step that did not work and Try again, a question answered with a tap and one
+  // answered in the student's own words, and all of it drawn again after a restart. The fixture streams fixed steps and a fixed question.
+  const ending = (/** @type {string} */ suffix) => `${CARD}[data-testid$=${JSON.stringify(suffix)}]`;
+  const cardText = (/** @type {string} */ words) => js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].some((e) => e.textContent.includes(${JSON.stringify(words)}))`);
+  /** Pans until an element is well inside the window, so a click lands on it. */
+  const bringIntoView = async (/** @type {string} */ selector) => {
+    let sign = 1;
+    let last = Infinity;
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const box = await t.rect(selector);
+      if (!box) return false;
+      const dx = box.x + box.width / 2 - 640;
+      const dy = box.y + box.height / 2 - 380;
+      if (box.x >= 40 && box.x + Math.min(box.width, 400) <= 1240 && box.y >= 80 && box.y + Math.min(box.height, 300) <= 660) return true;
+      const distance = Math.hypot(dx, dy);
+      if (distance > last) sign = -sign;
+      last = distance;
+      await t.wheel({ x: 640, y: 380 }, sign * Math.max(-240, Math.min(240, dx)), sign * Math.max(-240, Math.min(240, dy)));
+      await t.sleep(220);
+    }
+    return false;
+  };
+  await t.open(`space=workspace&wsZoom=0.8&${dark}`);
+  await wake();
+  await until(async () => (await t.count(CARD)) >= 7, 150);
+  await ask("Show me your steps for slopes");
+  let sawWorking = false;
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const words = await js(`[...document.querySelectorAll('[data-testid^=sylvie-step-status-]')].map((e) => e.textContent)`);
+    if (!sawWorking && words.some((/** @type {string} */ word) => ["Searching", "Thinking", "Reading"].includes(word))) {
+      sawWorking = true;
+      await wake();
+      await t.shot("sylvie-canvas-dark-steps-working");
+      results.sylvieStepsWhileWorking = { words, pill: await js(`document.querySelector('[data-testid=sylvie-pill-label]')?.textContent ?? null`) };
+    }
+    if (!(await t.has(id("sylvie-pill-stop"))) && attempt > 5) break;
+    await t.sleep(100);
+  }
+  checks.sylvieStepsShowWhileSheWorks = sawWorking && /Working on|Thinking/.test(results.sylvieStepsWhileWorking?.pill ?? "");
+  await until(async () => (await t.count(ending(":step-example"))) === 1 && !(await t.has(id("sylvie-pill-stop"))), 100);
+  await t.sleep(900);
+  await wake();
+  const stepKeys = ["forces", "resolve", "example"];
+  const stepBoxes = await Promise.all(stepKeys.map((name) => t.rect(ending(`:step-${name}`))));
+  const stepKey = await js(`document.querySelector(${JSON.stringify(ending(":step-forces"))})?.dataset.testid.slice(19) ?? null`);
+  const askedBox = stepKey ? await t.rect(`[data-testid="sylvie-canvas-card-${Number(stepKey.split(":")[0]) - 1}:q"]`) : null;
+  results.sylvieSteps = { stepKey, asked: askedBox, steps: stepBoxes };
+  checks.sylvieStepsSavedUnderTheReply = !!stepKey && /^\d+:step-forces$/.test(stepKey);
+  checks.sylvieStepsHangInAColumnUnderTheQuestion = !!askedBox && stepBoxes.every((box) => !!box && Math.abs(box.x - askedBox.x) <= 1)
+    && stepBoxes.every((box, index) => box.y > (index ? stepBoxes[index - 1].y + stepBoxes[index - 1].height : askedBox.y + askedBox.height));
+  const statusWords = await js(`${JSON.stringify(stepKeys)}.map((name) => document.querySelector('[data-testid=sylvie-step-status-' + name + ']')?.textContent ?? null)`);
+  results.sylvieStepWords = statusWords;
+  checks.sylvieStepsSayHowTheyWent = JSON.stringify(statusWords) === JSON.stringify(["Done", "Done", "Didn't work"]) && (await cardText("The example would not load"));
+  checks.sylvieStepBranchesRunDownTheColumn = await js(`[...document.querySelectorAll('[data-testid^=sylvie-branch] svg line')].filter((line) => line.getAttribute('x1') === line.getAttribute('x2')).length >= 3`);
+  const allNow = await cards();
+  checks.sylvieStepsDoNotOverlap = !allNow.some((/** @type {any} */ a, /** @type {number} */ i) => allNow.some((/** @type {any} */ b, /** @type {number} */ j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1));
+  await bringIntoView(id("sylvie-step-retry-example"));
+  await wake();
+  await t.shot("sylvie-canvas-dark-steps");
+  // Try again asks her for that step again, in the same conversation.
+  const cardsBeforeRetry = await t.count(CARD);
+  await t.clickOn(id("sylvie-step-retry-example"));
+  checks.sylvieStepTryAgainAsksAgain = (await until(() => cardText("Retry the step Fetch a worked example"), 60)) && (await until(async () => !(await t.has(id("sylvie-pill-stop"))) && (await cardText("worked this time")), 100));
+  results.sylvieRetryCards = { before: cardsBeforeRetry, after: await t.count(CARD) };
+
+  // A question, answered with a tap: it is sent as her question's answer, and stays under the question.
+  await ask("Ask me which exam board I'm on");
+  checks.sylvieQuestionCardOffersChoices = await until(async () => (await t.has(id("sylvie-ask-board"))) && (await t.has(id("sylvie-ask-choice-0"))) && !(await t.has(id("sylvie-pill-stop"))), 100);
+  checks.sylvieQuestionNotRepeatedAsAnAnswer = !(await js(`[...document.querySelectorAll(${JSON.stringify(CARD)})].some((e) => e.dataset.testid.endsWith(':answer') && e.textContent.includes('Which exam board are you on?'))`));
+  await bringIntoView(id("sylvie-ask-board"));
+  await wake();
+  await t.shot("sylvie-canvas-dark-question");
+  await t.clickOn(id("sylvie-ask-choice-0"));
+  checks.sylvieTappedAnswerStaysUnderTheQuestion = (await until(async () => (await js(`document.querySelector('[data-testid=sylvie-ask-answer-board]')?.textContent ?? ''`)).includes("AQA"), 60)) && !(await t.has(id("sylvie-ask-choice-0")));
+  checks.sylvieTappedAnswerIsSentAsAnAnswer = await until(async () => !(await t.has(id("sylvie-pill-stop"))) && (await cardText("I'll use AQA")), 100);
+  await bringIntoView(id("sylvie-ask-board"));
+  await wake();
+  await t.shot("sylvie-canvas-dark-question-answered");
+
+  // Or in the student's own words, through the ask bar, which says it is taking an answer.
+  await ask("Ask me again please");
+  await until(async () => (await t.has(id("sylvie-ask-own-words"))) && !(await t.has(id("sylvie-pill-stop"))), 100);
+  await bringIntoView(id("sylvie-ask-own-words"));
+  await t.clickOn(id("sylvie-ask-own-words"));
+  await t.sleep(300);
+  const answeringBar = await js(`({ placeholder: document.querySelector('[data-testid=sylvie-ask]')?.getAttribute('placeholder') ?? null, send: document.querySelector('[data-testid=sylvie-ask-send]')?.textContent ?? null, focused: document.activeElement?.getAttribute('data-testid') ?? null })`);
+  results.sylvieAnsweringBar = answeringBar;
+  checks.sylvieOwnWordsArmsTheAskBar = answeringBar.placeholder === "Your answer…" && answeringBar.send === "Answer" && answeringBar.focused === "sylvie-ask";
+  t.contents.insertText("WJEC");
+  await t.sleep(150);
+  await t.clickOn(id("sylvie-ask-send"));
+  checks.sylvieOwnWordsAnswerIsKept = (await until(async () => !(await t.has(id("sylvie-pill-stop"))) && (await cardText("I'll use WJEC")), 100))
+    && (await js(`[...document.querySelectorAll('[data-testid=sylvie-ask-answer-board]')].some((e) => e.textContent.includes('WJEC'))`));
+
+  // A restart reads the thread again: her steps, the failed one, and both answered questions are drawn from the stored reply.
+  await t.open(`space=workspace&wsZoom=0.8&${dark}`);
+  await wake();
+  await until(async () => (await t.count(ending(":step-example"))) >= 1, 150);
+  await t.sleep(600);
+  const redrawn = await js(`({
+    steps: [...document.querySelectorAll('[data-testid^=sylvie-step-status-]')].map((e) => e.dataset.testid.slice(19) + ':' + e.textContent),
+    answers: [...document.querySelectorAll('[data-testid=sylvie-ask-answer-board]')].map((e) => e.textContent),
+    choices: document.querySelectorAll('[data-testid^=sylvie-ask-choice-]').length,
+  })`);
+  results.sylvieRedrawn = redrawn;
+  checks.sylvieRestartRedrawsStepsAndQuestions = ["forces:Done", "resolve:Done", "example:Didn't work"].every((word) => redrawn.steps.includes(word))
+    && redrawn.answers.some((/** @type {string} */ text) => text.includes("AQA")) && redrawn.answers.some((/** @type {string} */ text) => text.includes("WJEC")) && redrawn.choices === 0;
+  const afterRestart = await cards();
+  checks.sylvieStepsAndQuestionsDoNotOverlapAfterRestart = !afterRestart.some((/** @type {any} */ a, /** @type {number} */ i) => afterRestart.some((/** @type {any} */ b, /** @type {number} */ j) => i < j && a.x < b.x + b.width - 1 && a.x + a.width > b.x + 1 && a.y < b.y + b.height - 1 && a.y + a.height > b.y + 1));
+  await bringIntoView(ending(":step-forces"));
+  await wake();
+  await t.shot("sylvie-canvas-dark-steps-after-restart");
+
   // The same canvas in light and in a custom accent.
   for (const [name, query] of [["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]) {
     await t.open(`space=workspace&wsZoom=0.8&${query}`);
@@ -505,6 +618,8 @@ async function sylvieCanvasGroup(t) {
     await t.sleep(400);
     await wake();
     await t.shot(`sylvie-canvas-${name}`);
+    // Her steps in this look too: Done in the accent, Didn't work in the critical colour.
+    if (await bringIntoView(ending(":step-example"))) { await wake(); await t.shot(`sylvie-canvas-${name}-steps`); }
   }
 
   // Back to a window: the window returns, the pill and ask bar go.
@@ -513,6 +628,15 @@ async function sylvieCanvasGroup(t) {
   await until(() => t.has(id("sylvie-to-window")));
   await t.clickOn(id("sylvie-to-window"));
   checks.sylvieCanvasBackToAWindow = (await until(() => t.has(id(`workspace-window-${before.id}`)))) && !(await t.has(id("sylvie-pill"))) && !(await t.has(id("sylvie-ask"))) && (await until(async () => (await sylvieWindow())?.state?.presence === "window", 30));
+  // Her window reads the same thread: steps as a short list and her questions with their answers, inline.
+  await until(() => t.has(id("sylvie-step-example")), 60);
+  const inline = await js(`({ steps: ['forces', 'resolve', 'example'].map((name) => !!document.querySelector('[data-testid=sylvie-step-' + name + ']')), retry: !!document.querySelector('[data-testid=sylvie-step-retry-example]'), questions: document.querySelectorAll('[data-testid=sylvie-question-board]').length, answered: [...document.querySelectorAll('[data-testid=sylvie-question-board]')].map((e) => e.textContent.includes('You answered')), raw: document.body.innerText.includes('sylf-') })`);
+  results.sylvieWindowInline = inline;
+  checks.sylvieWindowShowsStepsAndQuestionsInline = inline.steps.every(Boolean) && inline.retry && inline.questions >= 2 && inline.answered.every(Boolean) && !inline.raw;
+  const inlineStep = await t.rect(id("sylvie-step-example"));
+  if (inlineStep) await js(`document.querySelector('[data-testid=sylvie-step-example]').scrollIntoView({ block: 'center' })`);
+  await t.sleep(300);
+  await t.shot("sylvie-window-dark-steps-inline");
 }
 
 /** @param {any} t */
@@ -773,7 +897,9 @@ async function dockPlacesGroup(t) {
   const LABELS = { bottom: "Bottom, centred", "bottom-left": "Bottom left", "bottom-right": "Bottom right", left: "Left side", right: "Right side" };
   const grown = () => js(`document.querySelector('[data-testid=workspace-dock-frame]')?.dataset.grown ?? null`);
   const away = async () => { t.contents.sendInputEvent({ type: "mouseMove", x: 640, y: 330 }); await t.sleep(1100); };
-  const hover = async () => { const at = await t.center(DOCK); t.contents.sendInputEvent({ type: "mouseMove", x: at.x, y: at.y }); await t.sleep(800); };
+  // macOS throttles a window it thinks is covered, and then the grow animation never runs: raise it first, as the Sylvie groups do.
+  const raise = async () => { const owner = BrowserWindow.fromWebContents(t.contents); owner?.showInactive(); owner?.moveTop(); t.contents.invalidate(); await t.sleep(150); };
+  const hover = async () => { await raise(); const at = await t.center(DOCK); t.contents.sendInputEvent({ type: "mouseMove", x: at.x, y: at.y }); await t.sleep(800); };
   const choose = async (/** @type {keyof typeof LABELS} */ place) => {
     await t.clickOn("[data-testid=dock-layout]");
     await t.sleep(360);

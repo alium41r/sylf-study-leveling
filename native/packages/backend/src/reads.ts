@@ -16,7 +16,9 @@ import { appendFile, type PickedFile } from "./files";
 /** The server's limits (lib/ai/sylvie/image-contract.ts). Saying so before the upload saves a slow request that is certain to fail. */
 export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
-import { insightsSchema, pendingActionSchema, type PendingAction, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
+import type { z } from "zod";
+import { readSylvieTrailers } from "./sylvie-canvas";
+import { insightsSchema, pendingActionSchema, sylvieQuestionSchema, sylvieStepEventSchema, type PendingAction, type SylvieQuestion, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -26,7 +28,25 @@ export interface SylvieTurn {
   onSession(sessionId: number): void;
   /** What the server is doing before words arrive, in its own terms ("searching", "checking your calendar"). Shown as status, never as a typing effect. */
   onStatus?(status: string): void;
+  /** Canvas turns only: a step she showed or updated, checked. A step she shows carries its title; an update only its id and status. */
+  onStep?(step: SylvieStepEvent): void;
+  /** Canvas turns only: the question her turn ended on, checked. Her turn is over when it arrives. */
+  onQuestion?(question: SylvieQuestion): void;
 }
+
+/** A message in a thread. A reply she wrote on the canvas has its steps and question here, not in its words. */
+export type SylvieChatMessage = z.infer<typeof chatMessagesSchema>["messages"][number] & { steps?: SylvieStep[]; question?: SylvieQuestion };
+
+/** How a turn is sent. Leave it out for an ordinary turn, exactly as before. */
+export interface SylvieSendOptions {
+  /** `"canvas"` when she is on the Workspace canvas: she may show steps and ask a question. */
+  surface?: "window" | "canvas";
+  /** The id of her question this message answers. The server checks it against her last reply. */
+  answering?: string | null;
+  images?: PickedFile[];
+}
+/** The server's own deadline is 240 s; a canvas turn may use most of it, so the app waits a little longer than that before giving up. */
+const CANVAS_TURN_TIMEOUT_MS = 245_000;
 
 /** `day` and `endDay` are local to `timezone`, which the server checks. An all-day event has no instants. */
 export interface NewCalendarEvent { id: string; title: string; day: string; endDay: string; startsAt: string | null; endsAt: string | null; timezone: string }
@@ -76,7 +96,15 @@ export function createReads(client: BackendClient) {
     /** Today's unread briefing, if the morning job wrote one. Never required: an empty answer is normal. */
     briefing: (signal: AbortSignal) => client.get("/api/system-messages?type=DAILY_BRIEFING&global=true&limit=1&unreadOnly=true", chatMessagesSchema, { signal }),
     chats: (signal: AbortSignal) => client.get("/api/chats?limit=20", chatsSchema, { signal }),
-    chatMessages: (chatId: number, signal: AbortSignal) => client.get(`/api/system-messages?sessionId=${chatId}&limit=50`, chatMessagesSchema, { signal }),
+    /** A thread's messages. A reply she wrote on the canvas comes back without its trailers, with its steps and question beside it. */
+    chatMessages: async (chatId: number, signal: AbortSignal) => {
+      const page = await client.get(`/api/system-messages?sessionId=${chatId}&limit=50`, chatMessagesSchema, { signal });
+      return { ...page, messages: page.messages.map((message): SylvieChatMessage => {
+        if (message.type === "USER") return message;
+        const { content, steps, question } = readSylvieTrailers(message.content);
+        return content === message.content ? message : { ...message, content, ...(steps.length ? { steps } : {}), ...(question ? { question } : {}) };
+      }) };
+    },
 
     /**
      * Marks a quest done through the server's own rules: a planned quest goes through the versioned protocol, and rewards are the server's.
@@ -97,7 +125,7 @@ export function createReads(client: BackendClient) {
     /** One turn with Sylvie, read as it arrives. Quotas, tools and every model choice stay on the server. Resolves with the full reply. */
     /** What the server accepts with a message, so a screen can say so before anyone picks a file. */
     sylvieImages: { limit: SYLVIE_IMAGE_LIMIT, bytes: SYLVIE_IMAGE_BYTES },
-    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, images: PickedFile[] = []): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
+    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, { surface = "window", answering = null, images = [] }: SylvieSendOptions = {}): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
       let buffer = "";
       let text = "";
       let reply: string | null = null;
@@ -112,6 +140,9 @@ export function createReads(client: BackendClient) {
         if (!event || !data) return;
         let value: { text?: unknown; sessionId?: unknown; reply?: unknown; error?: unknown; message?: unknown; status?: unknown; pendingAction?: unknown; plannerHandoff?: unknown; phase?: unknown; label?: unknown };
         try { value = JSON.parse(data); } catch { return; }
+        // Canvas events are model output: checked, and dropped when they do not fit.
+        if (event === "step") { const step = sylvieStepEventSchema.safeParse(value); if (step.success) turn.onStep?.(step.data); return; }
+        if (event === "question") { const question = sylvieQuestionSchema.safeParse(value); if (question.success) turn.onQuestion?.(question.data); return; }
         if (event === "delta" && typeof value.text === "string") { text += value.text; turn.onDelta(text); }
         else if (event === "reset") { text = ""; turn.onReset(); }
         else if (event === "session" && typeof value.sessionId === "number") { session = value.sessionId; turn.onSession(value.sessionId); }
@@ -122,15 +153,19 @@ export function createReads(client: BackendClient) {
       if (images.length > SYLVIE_IMAGE_LIMIT) throw new BackendError("invalid", `Attach up to ${SYLVIE_IMAGE_LIMIT} images at a time.`);
       if (images.some((image) => image.size !== undefined && image.size > SYLVIE_IMAGE_BYTES)) throw new BackendError("invalid", "Each image must be 5 MB or less.");
       // Images go as multipart, with the field names the web uses. Without them the request is the same JSON as ever, so a text turn never changes.
+      // A canvas turn adds `surface` (and `answering` for an answer); a window turn sends what it always did.
+      const canvas = surface === "canvas";
+      const extra = { ...(canvas ? { surface } : {}), ...(answering ? { answering } : {}) };
       let body: string | FormData;
       if (images.length) {
         const form = new FormData();
         form.set("message", message);
         if (chatId) form.set("sessionId", String(chatId));
+        for (const [name, value] of Object.entries(extra)) form.set(name, value);
         images.forEach((image) => appendFile(form, "images", image));
         body = form;
-      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}) });
-      await client.stream("/api/system-messages/chat", { method: "POST", signal, headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
+      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra });
+      await client.stream("/api/system-messages/chat", { method: "POST", signal, ...(canvas ? { timeoutMs: CANVAS_TURN_TIMEOUT_MS } : {}), headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
         buffer += chunk.replace(/\r\n/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); }
       });

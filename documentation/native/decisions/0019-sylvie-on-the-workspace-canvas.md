@@ -23,3 +23,10 @@ The owner asked for Sylvie to live on the Workspace's dot grid, writing her work
 - Only the most recent six turns go on the canvas (about 42 cards at the most); the window has the whole conversation.
 - Copy is offered only where a clipboard exists (the web build and the desktop app).
 - Measured on the Mac with 42 cards: panning keeps the same frame times as an empty canvas (p95 about 17 ms). The tablet is measured in Stage 6.
+
+## Stage 3 addendum (15 November 2026)
+
+9. **Steps and questions are display, never authority.** On the canvas she may show steps and end a turn on a question through the chat route's opt-in `surface: "canvas"` (`lib/ai/sylvie/canvas-tools.ts`). These tools change nothing and are not mutation tools; every change to data is still a signed proposal. A question ends her turn, as a proposal does, and the student's tap or words are sent as the next message with `answering`.
+10. **What she showed is kept with her words, not in a new column.** The stored reply ends with fenced `sylf-trail` and `sylf-question` JSON trailers, which the backend read takes off her words (`readSylvieTrailers`) and the website hides. A reloaded thread draws the same step and question cards; the answer is kept under its question.
+11. **Steps hang in a column under the question** (`FlowCard.below` in `layoutThread`); the row still reads on from the question to her answer and cards, and her question card ends the row. A step claims its place in the column even when the next turn is already on the canvas: that turn is pushed down rather than jumped over. Branches run down the column and on from its foot to the next turn.
+

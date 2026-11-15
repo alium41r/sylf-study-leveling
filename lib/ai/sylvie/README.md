@@ -1,6 +1,6 @@
 # Sylvie runtime
 
-`persona.md`, `knowledge.md` and `capabilities.md` are runtime instructions, read once per server process by [prompts.ts](../prompts.ts). All chat providers and workloads receive the same components. Restart/redeploy after editing them. Next's route trace explicitly includes the three files; none enters the mobile/client bundle. This README and the full knowledge index are not model context.
+`persona.md`, `knowledge.md` and `capabilities.md` are runtime instructions, read once per server process by [prompts.ts](../prompts.ts). All chat providers and workloads receive the same components. `canvas.md` is added after them only for Sylf Native's canvas surface (`surface: "canvas"`); its display tools, bounds and trailers are in [canvas-tools.ts](canvas-tools.ts). Restart/redeploy after editing them. Next's route trace explicitly includes the four files; none enters the mobile/client bundle. This README and the full knowledge index are not model context.
 
 The chat route assembles a local date, a validated page hint, bounded conversation history and only matching public Archive excerpts. Personal reads use turn-specific tools rather than unconditional profile/progression/goal/memory loading. Retrieved content is delimited reference data. Existing provider routing, entitlements, quota accounting and attachments remain shared owners.
 

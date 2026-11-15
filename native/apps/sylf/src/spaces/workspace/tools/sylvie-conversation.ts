@@ -8,7 +8,7 @@ import { useOptionalResource } from "../../../shell/backend";
 import { toLiveResult } from "../../../shell/live-result";
 import { useSylvieTurn } from "../../../shell/sylvie/useSylvieTurn";
 
-export function useSylvieConversation(backend: Backend | null, window: WorkspaceWindow | null, patch: (state: ToolState) => void) {
+export function useSylvieConversation(backend: Backend | null, window: WorkspaceWindow | null, patch: (state: ToolState) => void, surface: "window" | "canvas" = "window") {
   const open = window !== null;
   const threadsResource = useMemo(() => (backend && open ? backend.resources.resource({ key: "sylvie-threads", tags: ["sylvie"], ttlMs: 60_000, load: (signal) => backend.reads.chats(signal) }) : null), [backend, open]);
   const threadsRead = useOptionalResource(threadsResource);
@@ -22,7 +22,7 @@ export function useSylvieConversation(backend: Backend | null, window: Workspace
   const last = messages[messages.length - 1];
   const persisted = last && last.type !== "USER" && last.pendingAction && threadId !== null ? { chatId: threadId, token: last.pendingAction.token, summary: last.pendingAction.summary } : null;
   const onSession = useCallback((id: number) => patch({ thread: id }), [patch]);
-  const turn = useSylvieTurn(backend, { chatId: threadId, onSession, persisted });
+  const turn = useSylvieTurn(backend, { chatId: threadId, onSession, persisted, surface });
   // How many messages the thread had when the last turn was sent. The live copy of a turn steps aside once the thread's own record of it has loaded.
   const [baseline, setBaseline] = useState<{ thread: number | null; count: number } | null>(null);
   const base = baseline === null ? messages.length : baseline.thread === threadId ? baseline.count : 0;
@@ -31,11 +31,11 @@ export function useSylvieConversation(backend: Backend | null, window: Workspace
   // While the live copy shows, the thread's own copy of the same turn (the server saves the question first, and a new thread loads mid-turn) waits.
   const shown = live ? messages.slice(0, base) : messages;
 
-  /** Sends one message. Resolves true when Sylvie answered; the caller puts the words back when it did not. */
-  const send = useCallback(async (text: string, images: PickedFile[] = []) => {
+  /** Sends one message (an answer to her question when `answering` names it). Resolves true when Sylvie answered; the caller puts the words back when it did not. */
+  const send = useCallback(async (text: string, images: PickedFile[] = [], extra: { answering?: string | null } = {}) => {
     if ((!text.trim() && !images.length) || turn.working) return false;
     setBaseline({ thread: threadId, count: messages.length });
-    return turn.send(text, images);
+    return turn.send(text, images, extra);
   }, [turn, threadId, messages.length]);
   const switchTo = useCallback((thread: number | null) => { turn.reset(); setBaseline(null); patch({ thread }); }, [turn, patch]);
 

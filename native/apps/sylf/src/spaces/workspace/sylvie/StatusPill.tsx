@@ -21,7 +21,9 @@ export function StatusPill({ top }: { top: number }) {
   const session = useSylvieCanvas();
   if (!session) return null;
   const { turn } = session.conversation;
-  const label = turn.working ? (turn.text ? "Writing" : turn.status ?? "Thinking") : turn.failure ? "That didn't work" : "Sylvie";
+  // While one of her steps is under way, the pill says which ("Working on Find the topics"), even after some words have arrived.
+  const onStep = turn.steps.some((step) => step.status === "searching" || step.status === "reading" || step.status === "thinking");
+  const label = turn.working ? (onStep && turn.status ? turn.status : turn.text ? "Writing" : turn.status ?? "Thinking") : turn.failure ? "That didn't work" : "Sylvie";
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top, alignItems: "center" }}>
       <View testID="sylvie-pill" role="toolbar" aria-label="Sylvie on the canvas" style={[surface("float", "full"), { height: PILL_HEIGHT, flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: space.md, paddingRight: space.xs, maxWidth: "92%" }]}>

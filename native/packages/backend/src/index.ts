@@ -7,6 +7,7 @@ export * from "./gateway";
 export * from "./auth-model";
 export * from "./timer-delivery";
 export * from "./contracts";
+export * from "./sylvie-canvas";
 export * from "./compose";
 export * from "./session-bridge";
 export * from "./reads";

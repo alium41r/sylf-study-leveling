@@ -36,6 +36,33 @@ describe("provider text streaming preserves dispatch accounting", () => {
     expect(wire.upsert).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(wire.upsert.mock.calls)).not.toContain("PRIVATE");
   });
+  it("streams DeepSeek text on a turn with tools only when asked (Sylvie's canvas), collecting tool calls and reasoning whole", async () => {
+    const raw = [
+      { model: "deepseek-flash", choices: [{ delta: { reasoning_content: "PRIVATE plan" } }] },
+      { model: "deepseek-flash", choices: [{ delta: { content: "Let me " } }] },
+      { model: "deepseek-flash", choices: [{ delta: { content: "check." } }] },
+      { model: "deepseek-flash", choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", type: "function", function: { name: "showSteps", arguments: '{"steps":' } }] } }] },
+      { model: "deepseek-flash", choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '[{"id":"a","title":"SECRET_ARG"}]}' } }, { index: 1, id: "call_2", function: { name: "getUserStats", arguments: "{}" } }] }, finish_reason: "tool_calls" }], usage: { prompt_tokens: 5, completion_tokens: 9 } },
+    ].map(value => `data: ${JSON.stringify(value)}\n\n`).join("") + "data: [DONE]\n\n";
+    const fetch = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response(raw));
+    vi.stubGlobal("fetch", fetch);
+    const tools = [{ name: "showSteps", description: "Steps", parameters: { type: "object", properties: {} } }];
+    const text: string[] = [];
+    const result = await new DeepSeekAdapter("synthetic").generateResponse(message, "Instructions", tools, { onTextDelta: value => text.push(value), streamTools: true, singleAttempt: true, telemetry: false });
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toMatchObject({ stream: true, tools: [{ type: "function" }] });
+    expect(text).toEqual(["Let me ", "check."]);
+    expect(text.join("")).not.toMatch(/PRIVATE|SECRET_ARG/);
+    expect(result.text).toBe("Let me check.");
+    expect(result.toolCalls).toEqual([{ id: "call_1", name: "showSteps", args: { steps: [{ id: "a", title: "SECRET_ARG" }] } }, { id: "call_2", name: "getUserStats", args: {} }]);
+    expect(result.rawCandidateParts).toEqual([{ text: "PRIVATE plan", type: "reasoning" }]);
+    expect(result.reasoningText).toBeUndefined();
+    // Without the opt-in, a turn with tools is buffered exactly as before.
+    fetch.mockResolvedValueOnce(Response.json({ choices: [{ message: { content: "Buffered" }, finish_reason: "stop" }] }));
+    const buffered = await new DeepSeekAdapter("synthetic").generateResponse(message, "Instructions", tools, { onTextDelta: value => text.push(value), singleAttempt: true, telemetry: false });
+    expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string).stream).toBe(false);
+    expect(buffered.text).toBe("Buffered");
+    expect(text).toEqual(["Let me ", "check."]);
+  });
   it("streams Groq GPT-OSS and reads final x_groq usage", async () => {
     wire.groq.mockResolvedValue(chunks([
       { model: "openai/gpt-oss-120b", choices: [{ delta: { content: "Answer" } }] },

@@ -153,6 +153,37 @@ describe("layoutThread", () => {
     expect(intersects(blocked, wall, CARD_GAP - 1)).toBe(false);
   });
 
+  it("hangs her steps in a column under the question, keeps the row reading on from the question, and starts the next row below the steps", () => {
+    const thread = withThread().threads["7"]!;
+    const row = [card("1:q", CARD_SIZE.question), { ...card("2:step-a", CARD_SIZE.step), below: "1:q" }, { ...card("2:step-b", CARD_SIZE.step), below: "2:step-a" }, card("2:answer", CARD_SIZE.answer), card("2:ask", CARD_SIZE.ask)];
+    const heights = { "1:q": 112, "2:step-a": 64, "2:step-b": 96, "2:answer": 300 };
+    const { rects } = layoutThread({ thread, turns: [row, turn(3)], heights, obstacles: [] });
+    const q = rects["1:q"]!;
+    expect(rects["2:step-a"]).toMatchObject({ x: q.x, y: q.y + 112 + CARD_GAP });
+    expect(rects["2:step-b"]!.x).toBe(q.x);
+    expect(rects["2:step-b"]!.y).toBe(Math.ceil((rects["2:step-a"]!.y + 64 + CARD_GAP) / GRID) * GRID);
+    // The answer sits beside the question, not beside the last step.
+    expect(rects["2:answer"]).toMatchObject({ x: q.x + q.width + CARD_GAP, y: q.y });
+    expect(rects["2:ask"]!.x).toBeGreaterThan(rects["2:answer"]!.x);
+    // The next turn starts below the tallest part of the row: here, the answer.
+    expect(rects["3:q"]!.y).toBeGreaterThanOrEqual(Math.max(rects["2:step-b"]!.y + 96, q.y + 300) + CARD_GAP);
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("puts steps that arrive after the answer under the question too, and pushes the next row down when a step grows", () => {
+    let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "2:answer": { x: 924, y: 560, width: 420, height: 112 }, "3:q": { x: 560, y: 784, width: 308, height: 112 } });
+    const rows = [[card("1:q", CARD_SIZE.question), { ...card("2:step-a", CARD_SIZE.step), below: "1:q" }, card("2:answer", CARD_SIZE.answer)], [card("3:q", CARD_SIZE.question)]];
+    const first = layoutThread({ thread: state.threads["7"]!, turns: rows, heights: { "1:q": 112, "2:answer": 112, "3:q": 112, "2:step-a": 56 }, obstacles: [] });
+    // It claims the place under the question; the row below, already there, is pushed down rather than jumped over.
+    expect(first.added["2:step-a"]).toMatchObject({ x: 560, y: 560 + 112 + CARD_GAP });
+    expect(first.shifted["3:q"]!.y).toBeGreaterThanOrEqual(560 + 112 + CARD_GAP + 56 + CARD_GAP);
+    state = placeCards(state, "7", first.added);
+    // The step grows (a note and Try again): the next row moves down so nothing overlaps.
+    const grown = layoutThread({ thread: state.threads["7"]!, turns: rows, heights: { "1:q": 112, "2:answer": 112, "3:q": 112, "2:step-a": 200 }, obstacles: [] });
+    expect(overlaps(Object.values(grown.rects))).toBe(false);
+    expect(grown.shifted["3:q"]!.y).toBeGreaterThanOrEqual(grown.rects["2:step-a"]!.y + 200 + CARD_GAP);
+  });
+
   it("pushes cards down when a card above them grows, and never moves a card the student moved", () => {
     let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "3:q": { x: 560, y: 784, width: 308, height: 112 }, "5:q": { x: 560, y: 1008, width: 308, height: 112 } });
     state = moveCard(state, "7", "5:q", 560, 1008);

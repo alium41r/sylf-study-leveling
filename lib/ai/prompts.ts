@@ -15,6 +15,14 @@ function sylvieInstructions(): string {
   return instructions;
 }
 
+let canvas: string | undefined;
+
+/** Sylf Native's canvas surface only (`surface: "canvas"`): card layout, steps, questions. Appended after the shared instructions. */
+export function canvasInstructions(): string {
+  if (!canvas) canvas = readFileSync(path.join(process.cwd(), "lib/ai/sylvie", "canvas.md"), "utf8").trim();
+  return canvas;
+}
+
 const ROLE_HINTS: Record<AgentType, string> = {
   general: "Answer the question directly. Use general knowledge for study explanations and ordinary conversation.",
   planner: "Planning belongs to the existing Planner. Help clarify the request; never invent or apply a saved plan. Individual goal/task edits use only the offered tools and require confirmation.",

@@ -60,7 +60,7 @@ const nextConfig: NextConfig = {
   // Disposable browser qualification must not replace a concurrent dev build.
   distDir: process.env.SYLF_TEST_DIST_DIR || ".next",
   outputFileTracingIncludes: {
-    "/api/system-messages/chat": ["./lib/ai/sylvie/{persona,knowledge,capabilities}.md"],
+    "/api/system-messages/chat": ["./lib/ai/sylvie/{persona,knowledge,capabilities,canvas}.md"],
   },
   experimental: {
     // Four images share a 12 MiB application cap, plus multipart framing.

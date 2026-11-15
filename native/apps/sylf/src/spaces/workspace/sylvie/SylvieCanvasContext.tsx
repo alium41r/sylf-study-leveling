@@ -5,6 +5,7 @@
 // shape when she moves between her window and the canvas; with no window on the canvas it holds nothing and runs nothing.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NEW_THREAD, layoutThread, threadKey, type Rect, type WorkspaceWindow } from "@sylf/spaces";
+import type { SylvieQuestion, SylvieStep } from "@sylf/backend";
 import { useLiveBackend } from "../../../shell/backend";
 import { useSylvieCanvasModel, useSylvieCanvasState, useWorkspaceModel } from "../../../shell/context";
 import { useSylvieConversation, type SylvieConversation } from "../tools/sylvie-conversation";
@@ -39,7 +40,17 @@ export interface SylvieCanvasSession {
   hide(key: string): void;
   draft: string;
   setDraft(text: string): void;
+  /** Sends the ask bar's words: an answer to her question while `answering` is set. */
   send(text: string): Promise<boolean>;
+  /** Answers her question with one of its choices (or the student's own words), sent as an answer to it. */
+  answer(question: SylvieQuestion, words: string): Promise<boolean>;
+  /** The question the ask bar is answering, after "Or say it in your words". */
+  answering: SylvieQuestion | null;
+  answerInOwnWords(question: SylvieQuestion | null): void;
+  /** Asks her to try a step that did not work again, in the same conversation. */
+  retry(step: SylvieStep): Promise<boolean>;
+  /** Bumped when the ask bar should take the keyboard. */
+  askFocus: number;
   stop(): void;
   backToWindow(): void;
 }
@@ -55,12 +66,14 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const canvasState = useSylvieCanvasState();
   const windowId = window?.id ?? null;
   const patch = useCallback((state: Parameters<typeof workspace.patchTool>[1]) => { if (windowId) workspace.patchTool(windowId, state); }, [workspace, windowId]);
-  const conversation = useSylvieConversation(backend, window, patch);
+  const conversation = useSylvieConversation(backend, window, patch, "canvas");
   const { turn, shown, live: showingLive } = conversation;
   const key = threadKey(conversation.threadId);
   const [prefix, setPrefix] = useState(() => `l${Date.now().toString(36)}`);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [draft, setDraft] = useState("");
+  const [answering, setAnswering] = useState<SylvieQuestion | null>(null);
+  const [askFocus, setAskFocus] = useState(0);
 
   // Her place on the canvas starts where her window was. While her conversations are still loading there is no conversation to
   // keep places for yet, so nothing is made.
@@ -77,13 +90,13 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const { reset } = turn;
   useEffect(() => { if (!windowId) reset(); }, [windowId, reset]);
 
-  const live = showingLive && turn.asked !== null ? { asked: turn.asked, text: turn.text, working: turn.working, status: turn.status } : null;
-  const built = useMemo(() => buildTurns({ messages: shown, live, prefix, proposal: turn.proposal }), [shown, live?.asked, live?.text, live?.working, live?.status, prefix, turn.proposal]);
+  const live = showingLive && turn.asked !== null ? { asked: turn.asked, text: turn.text, working: turn.working, status: turn.status, steps: turn.steps, question: turn.question, answering: turn.answering } : null;
+  const built = useMemo(() => buildTurns({ messages: shown, live, prefix, proposal: turn.proposal }), [shown, live?.asked, live?.text, live?.working, live?.status, live?.steps, live?.question, live?.answering, prefix, turn.proposal]);
   const thread = canvasState.threads[key];
   const placed = useMemo(() => thread?.cards ?? {}, [thread]);
   const fallback = useMemo(() => livePlaces(built, prefix, placed), [built, prefix, placed]);
   const growing = useMemo(() => built.turns.flat().filter((card) => card.open).map((card) => card.key), [built]);
-  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing]);
+  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing]);
 
   // New cards keep their first place; a saved reply takes over its live cards' places. A card pushed down by one above it that grew
   // is pushed again on every layout from the heights of the moment, never saved, so places cannot drift down over many visits.
@@ -118,16 +131,29 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     const place = placed[card.key] ?? (fallback[card.key] ? placed[fallback[card.key]!] : undefined);
     return [{ ...card, rect, moved: place?.moved ?? false, provisional: !place }];
   })) : []), [layout, built, placed, fallback]);
-  // Branches: across each row from left to right, and down from each row's first card to the next row's.
+  // Branches: across each row from left to right, down her column of steps from the question, and down from the foot of each row's
+  // column (its last step, or its first card) to the next row's first card.
   const connections = useMemo(() => {
     const list: Connection[] = [];
-    const sorted = rows.map((row) => row.filter((card) => !card.provisional).sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y));
-    sorted.forEach((row, index) => {
-      const active = turn.working && index === sorted.length - 1;
-      for (let at = 1; at < row.length; at++) list.push({ from: row[at - 1]!.rect, to: row[at]!.rect, key: `${row[at - 1]!.key}>${row[at]!.key}`, active });
-      // The trunk joins a turn to the one above it in the same column; a turn that starts a new column starts a new branch.
-      const above = sorted[index - 1]?.[0];
-      if (above && row[0] && row[0].rect.y > above.rect.y && Math.abs(row[0].rect.x - above.rect.x) <= TRUNK_REACH) list.push({ from: above.rect, to: row[0].rect, key: `${above.key}>${row[0].key}`, active });
+    const link = (from: PlacedCard, to: PlacedCard, active: boolean) => list.push({ from: from.rect, to: to.rect, key: `${from.key}>${to.key}`, active });
+    const feet: (PlacedCard | undefined)[] = [];
+    const firsts: (PlacedCard | undefined)[] = [];
+    rows.forEach((row, index) => {
+      const active = turn.working && index === rows.length - 1;
+      const settled = row.filter((card) => !card.provisional);
+      const flow = settled.filter((card) => card.kind !== "step").sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
+      const column = settled.filter((card) => card.kind === "step").sort((a, b) => a.rect.y - b.rect.y);
+      for (let at = 1; at < flow.length; at++) link(flow[at - 1]!, flow[at]!, active);
+      let foot = flow[0];
+      for (const step of column) { if (foot && step.rect.y > foot.rect.y) link(foot, step, active); foot = step; }
+      firsts.push(flow[0] ?? column[0]);
+      feet.push(foot);
+    });
+    // The trunk joins a turn to the one above it in the same column; a turn that starts a new column starts a new branch.
+    firsts.forEach((first, index) => {
+      const above = feet[index - 1];
+      const head = firsts[index - 1];
+      if (first && above && head && first.rect.y > above.rect.y && Math.abs(first.rect.x - head.rect.x) <= TRUNK_REACH) link(above, first, turn.working && index === rows.length - 1);
     });
     return list;
   }, [rows, turn.working]);
@@ -176,11 +202,16 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     setHeights((old) => (old[cardKey] === rounded ? old : { ...old, [cardKey]: rounded }));
   }, []);
   const owner = useCallback((cardKey: string) => (placed[cardKey] ? cardKey : fallback[cardKey] ?? cardKey), [placed, fallback]);
-  const send = useCallback(async (text: string) => {
+  const sendTurn = useCallback(async (text: string, answers: SylvieQuestion | null) => {
     setPrefix(`l${Date.now().toString(36)}`);
     canvas.setFollow(true);
-    return conversation.send(text);
+    setAnswering(null);
+    return conversation.send(text, [], { answering: answers?.id ?? null });
   }, [canvas, conversation]);
+  const send = useCallback((text: string) => sendTurn(text, answering), [sendTurn, answering]);
+  const answer = useCallback((question: SylvieQuestion, words: string) => sendTurn(words, question), [sendTurn]);
+  const retry = useCallback((step: SylvieStep) => sendTurn(`Retry the step ${step.title}`, null), [sendTurn]);
+  const answerInOwnWords = useCallback((question: SylvieQuestion | null) => { setAnswering(question); if (question) setAskFocus((count) => count + 1); }, []);
 
   const session = useMemo<SylvieCanvasSession | null>(() => (window ? {
     window, conversation, thread: key, rows, connections, writing, follow,
@@ -188,9 +219,9 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     reportHeight,
     move: (cardKey, x, y) => canvas.move(key, owner(cardKey), x, y),
     hide: (cardKey) => canvas.hide(key, owner(cardKey)),
-    draft, setDraft, send,
+    draft, setDraft, send, answer, answering, answerInOwnWords, retry, askFocus,
     stop: () => turn.stop(),
     backToWindow: () => putSylvieInWindow(workspace, window.id),
-  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, send, turn, workspace]);
+  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, send, answer, answering, answerInOwnWords, retry, askFocus, turn, workspace]);
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }

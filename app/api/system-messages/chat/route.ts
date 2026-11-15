@@ -16,7 +16,8 @@ import { resolveCheapAnswer } from "@/lib/ai/cheap-answers";
 import { logAiUsage } from "@/lib/ai/usage-logger";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
-import { buildSystemInstruction, buildVerbosityDirective } from "@/lib/ai/prompts";
+import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn } from "@/lib/ai/sylvie/canvas-tools";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
@@ -37,6 +38,13 @@ import type { IntentParams } from "@/lib/ai/intents/registry";
 
 
 const MAX_TOOL_ITERATIONS = AI_LIMITS.maxToolIterations;
+
+/** A canvas read that runs past its time is reported to her as a failure, so it can become a failed step. The read itself is not cancelled. */
+const READ_TIMED_OUT = Symbol("read timed out");
+function readWithin<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(READ_TIMED_OUT), ms); })]).finally(() => clearTimeout(timer));
+}
 
 // ── Per-session memory of the last cheap answer, so conversational
 //    follow-ups ("what about yesterday?", "and my xp?") can resolve
@@ -151,6 +159,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     let contextOverride: Record<string, unknown> | null = null;
     let pageInput: unknown;
     let confirmationToken: unknown;
+    // Sylf Native's canvas (opt-in). Without these fields a request is exactly what it always was.
+    let surfaceInput: unknown;
+    let answeringInput: unknown;
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -162,6 +173,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       sessionIdStr = formData.get("sessionId") as string | null;
       modelPreference = (formData.get("modelPreference") as string) || "auto";
       confirmationToken = formData.get("confirmationToken");
+      surfaceInput = formData.get("surface");
+      answeringInput = formData.get("answering");
       const pageStr = formData.get("pageContext");
       if (typeof pageStr === "string" && pageStr.length <= 500) {
         try { pageInput = JSON.parse(pageStr); } catch {}
@@ -182,7 +195,13 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       pageInput = body.pageContext;
       confirmationToken = body.confirmationToken;
       imageReferences = parseImageReferences(body.imageReferences);
+      surfaceInput = body.surface;
+      answeringInput = body.answering;
     }
+    const surface = parseSylvieSurface(surfaceInput);
+    const canvas = surface === "canvas";
+    // The id of the question this message answers. Checked against the conversation below; an answer never takes a shortcut.
+    const answering = parseAnswering(answeringInput);
 
     if (typeof messageText !== "string" || typeof modelPreference !== "string") {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -270,7 +289,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // ── Cheap-Answer Engine: easy low-reasoning questions from every genre
     //    are answered deterministically (math, units, dates, app stats…)
     //    before the LLM — no tokens, no quota, saved to the session. ──
-    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !isSylvieCalendarRequest(messageText, [], page)) {
+    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !isSylvieCalendarRequest(messageText, [], page)) {
       const cheapContext = recallCheapContext(userId, sessionIdStr);
       const cheap = await resolveCheapAnswer(userId, messageText, cheapContext);
       if (cheap) {
@@ -352,14 +371,19 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const normalizedHistory: NormalizedMessage[] = conversationHistory
       .map((m) => ({
         role: m.type === "USER" ? "user" : "assistant",
-        content: stripModelMarkers(m.content) + (m.type !== "USER" ? (() => {
+        // A canvas reply's trailers become one plain line for the model; a reply without them is unchanged.
+        content: (m.type !== "USER" ? canvasHistoryContent(stripModelMarkers(m.content)) : stripModelMarkers(m.content)) + (m.type !== "USER" ? (() => {
           const pending = parseSylvieAction(m.content, userId, sessionId, m.id);
           return pending ? `\n[Earlier proposed change, not executed; use as reference for refinements only]\n${pending.summary}` : "";
         })() : ""),
       }));
 
     // A tiny, stable answer for the explicit short-introduction regression.
-    const introduction = !hasImageInput ? shortSylfIntroduction(messageText) : null;
+    const introduction = !hasImageInput && !answering ? shortSylfIntroduction(messageText) : null;
+    // The question this message answers: only the latest reply's own question, still unanswered, in this conversation.
+    const lastReply = [...conversationHistory].reverse().find((turn) => turn.type !== "USER");
+    const lastQuestion = lastReply && answering ? readCanvasQuestion(lastReply.content) : null;
+    const answered = lastReply && lastQuestion && lastQuestion.id === answering && !lastQuestion.answer ? { messageId: lastReply.id, content: lastReply.content, question: lastQuestion } : null;
     if (introduction) {
       const reply = introduction;
       const userMessage = await prisma.systemMessage.create({ data: { userId, sessionId, content: messageText, type: "USER", read: true } });
@@ -394,6 +418,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // S4: RESERVE the unit atomically BEFORE any LLM call; release on failure.
     // A configured owner account is entitled to unlimited chat: the reservation
     // is bypassed (charged === false) and `unlimited` carries the permission.
+    // One unit for either surface (`SYLVIE_TURN_WEIGHT`): a heavier canvas turn is the owner's open decision, so it is a named hook, not a policy.
+    if (SYLVIE_TURN_WEIGHT[surface] !== 1) throw new RouteError("This kind of turn is not available yet.", 503);
     const quota = await reserveQuota(userId, "chat");
     quotaReserved = quota.charged;
     if (!quota.charged && !quota.unlimited) {
@@ -452,6 +478,11 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         attachmentUrl,
       },
     }).catch(async error => { await removeChatImages(saved).catch(() => {}); throw error; });
+    if (answered) {
+      // The answer is kept under the question, so a canvas that reopens shows what was chosen. Only if the reply is unchanged.
+      const withAnswer = recordCanvasAnswer(answered.content, answered.question.id, messageText);
+      if (withAnswer) await prisma.systemMessage.updateMany({ where: { id: answered.messageId, userId, sessionId: sessionId!, content: answered.content }, data: { content: withAnswer } }).catch(() => undefined);
+    }
 
     // No profile/progression/memory queries by default. Only the local date is shared.
     const timezone = await getUserTimezone(userId);
@@ -463,15 +494,18 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const currentAgent = workloadResult.agent;
     const knowledge = retrieveSylvieKnowledge({ message: messageText, page, recentUserMessages: normalizedHistory.filter((turn) => turn.role === "user").map((turn) => turn.content ?? "") });
     const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge)].filter(Boolean).join("\n\n");
-    const toolsForTurn = selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
+    // The canvas adds its three display tools; they are never mutation tools and never reach the executor.
+    const toolsForTurn = canvas ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page), ...CANVAS_TOOLS] : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
-    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}`;
+    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "");
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
     const currentUserMsg: NormalizedMessage = {
       role: "user",
-      content: messageText || "Please analyze this attachment.",
+      content: answered
+        ? `[The student is answering your question: "${answered.question.text}"]\n${messageText || "(They sent a picture.)"}`
+        : messageText || "Please analyze this attachment.",
       parts: imageParts.length ? imageParts : undefined
     };
     normalizedHistory.push(currentUserMsg);
@@ -489,15 +523,19 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
     // Per-workload generation budget: hard output cap + optional DeepSeek
     // thinking toggle (disabled tiers skip reasoning-token spend).
+    const baseOutputCap = canvas ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
     const genOptions = {
       singleAttempt: true, // The route owns provider fallbacks and the shared deadline.
       maxTokens: /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
-        ? Math.max(workloadResult.route.outputTokenCap, 16384) : workloadResult.route.outputTokenCap,
+        ? Math.max(baseOutputCap, 16384) : baseOutputCap,
       thinking: workloadResult.route.thinking,
     };
 
     const readCache = new Map<string, unknown>();
     let engineAttempt = -1;
+    // The canvas turn of the attempt that ran last: its steps and question are kept with the reply when generation succeeds.
+    let canvasTurnForReply: CanvasTurn | null = null;
+    const clientCancelled = () => !!(stream?.signal.aborted || req.signal?.aborted);
     const executeAgentLoop = async (
       provider: "deepseek" | "gemini" | "groq",
       modelOverride?: string,
@@ -518,7 +556,43 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         usage.cacheHitTokens = (usage.cacheHitTokens || 0) + (u.cacheHitTokens || 0);
       };
 
+      // ── Canvas surface: her words from every round are streamed and kept, she can show steps and ask one question, and a round that
+      //    runs out of time or fails after she started ends the turn with what she finished rather than failing it. ──
+      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label } : null) : null;
+      canvasTurnForReply = canvasTurn;
+      let collected = "";
+      let streamed = "";
+      let roundStreamed = false;
+      const canvasDelta = (text: string) => {
+        if (!text) return;
+        // A new round's words start a new paragraph after the last round's.
+        if (!roundStreamed && streamed.trim() && !streamed.endsWith("\n\n")) {
+          const gap = streamed.endsWith("\n") ? "\n" : "\n\n";
+          stream?.delta(gap);
+          streamed += gap;
+        }
+        roundStreamed = true;
+        streamed += text;
+        stream?.delta(text);
+      };
+      const keepRound = (round: { text?: string }) => {
+        const words = stripCanvasTrailers(round.text ?? "").trim();
+        // An adapter that could not stream this round sends its words now, whole.
+        if (!roundStreamed && words) canvasDelta(words);
+        roundStreamed = false;
+        if (words) collected = collected ? `${collected}\n\n${words}` : words;
+      };
+      const roundOptions = (stage: "first" | "followup") => (canvas ? {
+        telemetryStage: stage === "first" ? "sylvie_canvas" : "sylvie_canvas_followup",
+        onTextDelta: canvasDelta,
+        streamTools: true,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(CANVAS_LIMITS.roundMs)]) : AbortSignal.timeout(CANVAS_LIMITS.roundMs),
+      } : null);
+      const maxIterations = canvas ? CANVAS_LIMITS.iterations : MAX_TOOL_ITERATIONS;
+      const proposalText = "Review the proposed change below. Nothing has been changed yet.";
+
       let iterations = 0;
+      const run = async (): Promise<{ text: string; usage: LLMUsage; truncated?: boolean }> => {
       let toolContextRemaining = 24000;
       const providedReads = new Set<string>();
       const allowedToolNames = new Set(tools.map((tool) => tool.name));
@@ -526,10 +600,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         ...genOptions, retryIndex: engineAttempt, telemetryStage: "sylvie",
         onTextDelta: tools.length === 0 ? stream?.delta : undefined,
         signal,
+        ...roundOptions("first"),
       });
       addUsage(response.usage);
+      if (canvasTurn) keepRound(response);
 
-      while (response.toolCalls && response.toolCalls.length > 0 && iterations < MAX_TOOL_ITERATIONS) {
+      while (response.toolCalls && response.toolCalls.length > 0 && iterations < maxIterations) {
         // A capped tool response may contain only part of the requested actions.
         if (response.finishReason === "MAX_TOKENS") break;
         iterations++;
@@ -549,6 +625,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           let result;
           if (!allowedToolNames.has(tc.name)) {
             result = { error: "This tool is not available for the current request." };
+          } else if (canvasTurn && CANVAS_TOOL_NAMES.has(tc.name)) {
+            // Display only: steps and a question. Never a mutation, never the executor.
+            result = canvasTurn.call(tc.name, tc.args);
           } else if (MUTATION_TOOLS.has(tc.name)) {
             let args = { ...tc.args };
             delete args.confirmationToken; // A model can never authorize its own proposal.
@@ -575,8 +654,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
             else if (toolContextRemaining < 512) result = { contextTruncated: true, error: "Reference context limit reached. Ask for a narrower request." };
             else if (readCache.has(key)) result = boundSylvieToolResult(readCache.get(key), Math.min(8000, toolContextRemaining));
             else {
-              try { result = boundSylvieToolResult(await executeChatTool(tc.name, tc.args, userId), Math.min(8000, toolContextRemaining)); }
-              catch { result = { error: "This information is temporarily unavailable." }; }
+              try { result = boundSylvieToolResult(await (canvas ? readWithin(executeChatTool(tc.name, tc.args, userId), CANVAS_LIMITS.toolMs) : executeChatTool(tc.name, tc.args, userId)), Math.min(8000, toolContextRemaining)); }
+              catch (error) {
+                result = error === READ_TIMED_OUT
+                  ? { error: "This took too long and was stopped. If it was part of a step, mark that step failed and carry on.", timedOut: true }
+                  : { error: "This information is temporarily unavailable." };
+              }
               readCache.set(key, result);
             }
             providedReads.add(key);
@@ -588,18 +671,29 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         runHistory.push(toolResultsMsg);
 
         // A proposal ends this turn. It cannot be self-confirmed by another model call.
-        if (pendingOperations.length > 0) return {
-          text: "Review the proposed change below. Nothing has been changed yet.", usage,
-        };
+        if (pendingOperations.length > 0) {
+          if (!canvasTurn) return { text: proposalText, usage };
+          canvasTurn.settle("proposal");
+          return { text: collected ? `${collected}\n\n${proposalText}` : proposalText, usage };
+        }
+        // A question ends the turn too: her answer is the student's next message. With nothing written, the question is the reply's words.
+        const question = canvasTurn?.question();
+        if (canvasTurn && question) {
+          canvasTurn.settle("question");
+          return { text: collected || question.text, usage };
+        }
 
         response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
           ...genOptions,
           retryIndex: engineAttempt, telemetryStage: "sylvie_tool_followup",
           signal,
+          ...roundOptions("followup"),
         });
         addUsage(response.usage);
+        if (canvasTurn) keepRound(response);
       }
 
+      const capped = iterations >= maxIterations && !!response.toolCalls?.length;
       // Tool-loop exhausted or the model stopped without text (e.g. it kept
       // calling tools until the iteration cap): force ONE final text-only
       // generation with tools disabled so the user always gets a real reply
@@ -610,28 +704,50 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
             runHistory,
             activeSystemInstruction,
             [],
-            { ...genOptions, retryIndex: engineAttempt, telemetryStage: "sylvie_final", signal, onTextDelta: stream?.delta }
+            { ...genOptions, retryIndex: engineAttempt, telemetryStage: canvas ? "sylvie_canvas_followup" : "sylvie_final", signal: canvas ? roundOptions("followup")!.signal : signal, onTextDelta: canvas ? canvasDelta : stream?.delta }
           );
           addUsage(forced.usage);
           response = forced;
+          if (canvasTurn) keepRound(forced);
         } catch {
           console.warn("[AI] operation unavailable");
         }
       }
 
+      const fallbackText = response.finishReason === "MAX_TOKENS"
+        ? "I reached the response limit before finishing this answer."
+        : iterations >= maxIterations
+        ? "Failed to complete task."
+        : iterations > 0
+        ? "I couldn’t finish this request. No changes were applied."
+        : "I couldn't process that request. Could you try again?";
+      if (canvasTurn) {
+        const cut = capped || response.finishReason === "MAX_TOKENS";
+        canvasTurn.settle(cut ? "cut" : "complete");
+        const text = collected || (capped ? "I couldn’t finish this request. No changes were applied." : fallbackText);
+        return { text: capped && collected ? `${text}\n\n_I stopped before finishing every step._` : text, usage, truncated: response.finishReason === "MAX_TOKENS" };
+      }
       return {
-        text:
-          response.text ||
-          (response.finishReason === "MAX_TOKENS"
-            ? "I reached the response limit before finishing this answer."
-            : iterations >= MAX_TOOL_ITERATIONS
-            ? "Failed to complete task."
-            : iterations > 0
-            ? "I couldn’t finish this request. No changes were applied."
-            : "I couldn't process that request. Could you try again?"),
+        text: response.text || fallbackText,
         usage,
         truncated: response.finishReason === "MAX_TOKENS",
       };
+      };
+
+      try {
+        return await run();
+      } catch (error) {
+        // On the canvas, a round that runs out of time or fails once she has started keeps what she finished: her unfinished steps fail,
+        // and the reply says so. Before she started, or when the student cancelled, the route's usual fallbacks and errors apply.
+        if (!canvasTurn || clientCancelled() || !(collected || canvasTurn.started())) throw error;
+        const timedOut = !!signal?.aborted || (error instanceof Error && /abort|timeout/i.test(`${error.name} ${error.message}`))
+          || (error instanceof LLMProviderError && error.originalError instanceof Error && /abort|timeout/i.test(error.originalError.name));
+        canvasTurn.settle("cut");
+        const note = timedOut ? "I ran out of time before finishing every step." : "Something went wrong before I finished every step.";
+        roundStreamed = false;
+        canvasDelta(`_${note}_`);
+        return { text: collected ? `${collected}\n\n_${note}_` : note, usage };
+      }
     };
 
     const primarySpec = workloadResult.route.primary;
@@ -678,7 +794,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       attemptRef.controller = new AbortController();
       // Long reasoning/image solutions need time to use their completion budget.
       // All attempts still share the request deadline; ordinary turns stay bounded.
-      const attemptBudget = genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
+      const attemptBudget = canvas ? CANVAS_LIMITS.attemptMs : genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
       attemptRef.timeout = setTimeout(
         () => attemptRef.controller?.abort(),
         attemptBudget
@@ -803,11 +919,16 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     }
 
     // ── Save AI response to DB ──────────────────────────────
+    // On the canvas, what she showed (steps, the question she ended on) is kept after her words as fenced trailers.
+    const finalCanvasTurn = canvasTurnForReply as CanvasTurn | null;
+    const replyContent = canvas && generationSucceeded && finalCanvasTurn
+      ? attachCanvasTrailers(aiResponseText, { steps: finalCanvasTurn.steps(), question: finalCanvasTurn.question() })
+      : aiResponseText;
     const aiMessage = await prisma.systemMessage.create({
       data: {
         userId,
         sessionId,
-        content: responseTruncated ? markOutputLimit(aiResponseText) : aiResponseText,
+        content: responseTruncated ? markOutputLimit(replyContent) : replyContent,
         type: "INFO",
         read: false,
         modelUsed: actualModelDisplayName,
@@ -828,7 +949,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     }
     const plannerHandoff = calendarPlanning && !pendingAction && generationSucceeded
       ? preparePlannerHandoff({ message: messageText, history: normalizedHistory }) : undefined;
-    if (plannerHandoff) await prisma.systemMessage.update({ where: { id: aiMessage.id }, data: { content: attachPlannerHandoff(aiResponseText, plannerHandoff) } });
+    if (plannerHandoff) await prisma.systemMessage.update({ where: { id: aiMessage.id }, data: { content: attachPlannerHandoff(replyContent, plannerHandoff) } });
 
     // ── S4 reservation lifecycle: reserved BEFORE generation, refunded on
     //    failure/timeout/abort. Successful generations keep the charge. ──

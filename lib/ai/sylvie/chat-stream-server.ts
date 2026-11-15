@@ -1,7 +1,20 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { CANVAS_LIMITS, boundQuestionEvent, boundStepEvent, oneLine, type QuestionEvent, type StepEvent } from "./canvas-tools";
 
-export interface ChatStreamSink { signal: AbortSignal; delta: (text: string) => void; reset: () => void; session: (value: unknown) => void; status: (phase: "uploading" | "thinking") => void }
+export interface ChatStreamSink {
+  signal: AbortSignal;
+  delta: (text: string) => void;
+  reset: () => void;
+  session: (value: unknown) => void;
+  status: (phase: "uploading" | "thinking") => void;
+  /** Canvas surface only: a step she showed or updated. Bounded here again, whatever the caller sent. */
+  step: (event: StepEvent) => void;
+  /** Canvas surface only: the question her turn ended on. */
+  question: (event: QuestionEvent) => void;
+  /** Canvas surface only: what she is working on, in words ("Working on Find the topics"). Sent as a `status` event with a `label`. */
+  label: (text: string) => void;
+}
 
 /** Final result follows persistence AND telemetry settlement. JSON remains the default API contract. */
 export function streamChat(request: NextRequest, run: (sink: ChatStreamSink) => Promise<Response>): Response {
@@ -15,10 +28,33 @@ export function streamChat(request: NextRequest, run: (sink: ChatStreamSink) => 
         if (signal.aborted) return;
         try { controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)); } catch { cancelled.abort(); }
       };
+      // Canvas events are bounded per stream as well as per payload: at most 8 steps and a fixed number of step events, one question.
+      const stepIds = new Set<string>();
+      let stepEvents = 0;
+      let asked = false;
+      const step = (raw: StepEvent) => {
+        const event = boundStepEvent(raw);
+        if (!event || stepEvents >= CANVAS_LIMITS.stepEvents + CANVAS_LIMITS.steps) return;
+        if (!stepIds.has(event.id)) {
+          if (stepIds.size >= CANVAS_LIMITS.steps) return;
+          stepIds.add(event.id);
+        }
+        stepEvents++;
+        emit("step", event);
+      };
+      const question = (raw: QuestionEvent) => {
+        const event = boundQuestionEvent({ id: raw?.id, text: raw?.text, choices: raw?.choices, allowFree: raw?.allowFree });
+        if (!event || asked) return;
+        asked = true;
+        emit("question", event);
+      };
+      const label = (text: string) => { const words = oneLine(text, CANVAS_LIMITS.label); if (words) emit("status", { label: words }); };
+      // A fallback attempt starts the reply again: its steps and question start again too.
+      const reset = () => { stepIds.clear(); stepEvents = 0; asked = false; emit("reset", {}); };
       emit("status", { message: "Thinking" });
       heartbeat = setInterval(() => emit("ping", {}), 15000);
       try {
-        const response = await run({ signal, delta: text => emit("delta", { text }), reset: () => emit("reset", {}), session: value => emit("session", value), status: phase => emit("status", { phase }) });
+        const response = await run({ signal, delta: text => emit("delta", { text }), reset, session: value => emit("session", value), status: phase => emit("status", { phase }), step, question, label });
         const data = await response.json();
         emit(response.ok ? "result" : "error", response.ok ? data : { status: response.status, ...data });
       } catch {

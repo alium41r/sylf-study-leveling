@@ -46,6 +46,55 @@ describe("buildTurns", () => {
   });
 });
 
+describe("steps and questions", () => {
+  const steps = [{ id: "topics", title: "Find the topics", status: "done" as const }, { id: "plan", title: "Make a plan", status: "failed" as const, note: "Not finished" }];
+  const question = { id: "board", text: "Which exam board?", choices: ["AQA", "OCR"], allowFree: true };
+
+  it("hang her steps in a column under the question and end the row on her question", () => {
+    const { turns } = buildTurns({ messages: [{ id: 1, type: "USER", content: "Help" }, { id: 2, type: "INFO", content: "Here is a start.", steps, question }], live: null, prefix: "lx", proposal: null });
+    expect(turns[0]!.map((card) => `${card.kind}:${card.key}:${card.below ?? ""}`)).toEqual(["question:1:q:", "step:2:step-topics:1:q", "step:2:step-plan:2:step-topics", "answer:2:answer:", "ask:2:ask:"]);
+    expect(turns[0]![4]!.ask).toEqual({ question, answerable: true, answer: null });
+  });
+
+  it("leave out an answer card that only repeats her question", () => {
+    const { turns } = buildTurns({ messages: [{ id: 1, type: "USER", content: "Help" }, { id: 2, type: "INFO", content: "Which exam board?", question }], live: null, prefix: "lx", proposal: null });
+    expect(turns[0]!.map((card) => card.kind)).toEqual(["question", "ask"]);
+  });
+
+  it("offer the choices only while nothing has come after the question, and show the answer under it", () => {
+    const answered = buildTurns({ messages: [{ id: 2, type: "INFO", content: "Which exam board?", question: { ...question, answer: "AQA" } }, { id: 3, type: "USER", content: "AQA" }, { id: 4, type: "INFO", content: "Great." }], live: null, prefix: "lx", proposal: null });
+    expect(answered.turns[0]!.find((card) => card.kind === "ask")!.ask).toMatchObject({ answerable: false, answer: "AQA" });
+    const sending = buildTurns({ messages: [{ id: 2, type: "INFO", content: "Which exam board?", question }], live: { asked: "OCR", text: "", working: true, status: null, answering: "board" }, prefix: "l1", proposal: null });
+    expect(sending.turns[0]!.find((card) => card.kind === "ask")!.ask).toMatchObject({ answerable: false, answer: "OCR" });
+  });
+
+  it("show a live turn's steps and question as they arrive, answerable once she has finished", () => {
+    const live = { asked: "Help", text: "", working: true, status: "Working on Find the topics", steps: [{ id: "topics", title: "Find the topics", status: "searching" as const }] };
+    const working = buildTurns({ messages: [], live, prefix: "l1", proposal: null });
+    expect(working.turns[0]!.map((card) => `${card.kind}:${card.key}`)).toEqual(["question:l1:q", "step:l1:step-topics", "status:l1:status"]);
+    const asked = buildTurns({ messages: [], live: { ...live, working: false, text: "Which exam board?", question }, prefix: "l1", proposal: null });
+    expect(asked.turns[0]!.map((card) => `${card.kind}:${card.key}`)).toEqual(["question:l1:q", "step:l1:step-topics", "ask:l1:ask"]);
+    expect(asked.turns[0]![2]!.ask!.answerable).toBe(true);
+  });
+
+  it("are redrawn from a reloaded thread: the stored reply's trailers become the same cards", async () => {
+    const { readSylvieTrailers } = await import("@sylf/backend");
+    const stored = ["Here is a start.", "", "```sylf-trail", JSON.stringify({ steps }), "```", "", "```sylf-question", JSON.stringify({ ...question, answer: "AQA" }), "```"].join("\n");
+    const read = readSylvieTrailers(stored);
+    const reloaded = buildTurns({ messages: [{ id: 1, type: "USER", content: "Help" }, { id: 2, type: "INFO", content: read.content, steps: read.steps, question: read.question ?? undefined }], live: null, prefix: "lx", proposal: null });
+    expect(reloaded.turns[0]!.map((card) => card.key)).toEqual(["1:q", "2:step-topics", "2:step-plan", "2:answer", "2:ask"]);
+    expect(reloaded.turns[0]![2]!.step).toEqual(steps[1]);
+    expect(reloaded.turns[0]![3]!.body).toBe("Here is a start.");
+    expect(reloaded.turns[0]![4]!.ask).toEqual({ question: { ...question, answer: "AQA" }, answerable: false, answer: "AQA" });
+  });
+
+  it("hand the saved reply the places its live steps and question had", () => {
+    const placed = { "l9:q": {}, "l9:step-topics": {}, "l9:ask": {} };
+    const saved = buildTurns({ messages: [{ id: 3, type: "USER", content: "Help" }, { id: 4, type: "INFO", content: "Which exam board?", steps, question }], live: null, prefix: "l9", proposal: null });
+    expect(livePlaces(saved, "l9", placed)).toEqual({ "3:q": "l9:q", "4:step-topics": "l9:step-topics", "4:ask": "l9:ask" });
+  });
+});
+
 describe("livePlaces", () => {
   it("hands a saved reply the places its live cards had, and nothing while the live row still shows", () => {
     const placed = { "l9:q": {}, "l9:topics": {}, "l9:answer": {} };

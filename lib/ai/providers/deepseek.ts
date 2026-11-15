@@ -1,7 +1,7 @@
 import { DEEPSEEK_MODELS } from "../config";
 import { aiSignal, observeAiDispatch } from "../telemetry-runtime";
 import { openAIUsage } from "./usage";
-import { collectHttpTextStream } from "./text-stream";
+import { collectHttpChatStream, collectHttpTextStream } from "./text-stream";
 import {
   LLMAdapter,
   NormalizedMessage,
@@ -16,6 +16,8 @@ export interface DeepSeekAdapterOptions {
   preserveText?: boolean;
   onTextDelta?: (text: string) => void;
   onReasoningDelta?: (text:string)=>void;
+  /** Stream visible text even when tools are offered (Sylvie's canvas). Tool calls and reasoning are still collected whole, never forwarded. */
+  streamTools?: boolean;
   responseFormat?: "json_object" | "text";
   temperature?: number;
   maxTokens?: number;
@@ -215,6 +217,9 @@ export class DeepSeekAdapter implements LLMAdapter {
       messages: deepSeekMessages,
       stream: Boolean(!tools.length&&(options?.onReasoningDelta||options?.onTextDelta&&options.responseFormat!=="json_object")),
     };
+    // Opt-in: a turn with tools streams its visible text too. Nothing else changes for callers that do not ask.
+    const streamWithTools = Boolean(tools.length && options?.streamTools && options.onTextDelta && options.responseFormat !== "json_object");
+    if (streamWithTools) payload.stream = true;
     if (payload.stream) payload.stream_options = { include_usage: true };
 
     if (deepSeekTools && deepSeekTools.length > 0) {
@@ -339,6 +344,7 @@ export class DeepSeekAdapter implements LLMAdapter {
         }
 
         try {
+          if (streamWithTools) return await collectHttpChatStream(response, options!.onTextDelta!, aiSignal(options!.signal), 30_000);
           return reqPayload.stream &&
             (options?.onTextDelta || options?.onReasoningDelta)
             ? await collectHttpTextStream(

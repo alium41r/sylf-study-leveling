@@ -172,6 +172,25 @@ export const chatImageSchema = z.object({ index: z.number().int(), url: z.string
 export type ChatImage = z.infer<typeof chatImageSchema>;
 export const chatMessagesSchema = z.object({ messages: z.array(z.object({ id: z.number().int(), content: z.string(), type: z.string(), pendingAction: pendingActionSchema.optional().catch(undefined), attachments: z.array(chatImageSchema).optional().catch(undefined) }).loose()) });
 
+/**
+ * Sylvie on the canvas (the chat route's `surface: "canvas"`): the steps she shows and the question she can end a turn on. They arrive as
+ * `step` and `question` events while she works, and as `sylf-trail` / `sylf-question` trailers at the end of her stored reply. Both are model
+ * output passed through the server, so each is checked here against the server's own bounds; anything else is dropped, never shown.
+ */
+export const SYLVIE_STEP_STATUSES = ["pending", "searching", "reading", "thinking", "done", "failed"] as const;
+const canvasId = z.string().regex(/^[a-z0-9][\w-]{0,39}$/);
+const line = (max: number) => z.string().min(1).max(max).refine((text) => !/[\n\r]/.test(text));
+/** One `step` event: a step she just showed carries its title; an update carries only its id and status. */
+export const sylvieStepEventSchema = z.object({ id: canvasId, title: line(80).optional(), detail: line(200).optional(), status: z.enum(SYLVIE_STEP_STATUSES), note: line(200).optional() });
+export type SylvieStepEvent = z.infer<typeof sylvieStepEventSchema>;
+export const sylvieStepSchema = sylvieStepEventSchema.extend({ title: line(80) });
+export type SylvieStep = z.infer<typeof sylvieStepSchema>;
+export type SylvieStepStatus = SylvieStep["status"];
+/** The question her turn ended on. `answer` is what the student chose, once they have (stored replies only). */
+export const sylvieQuestionSchema = z.object({ id: canvasId, text: line(300), choices: z.array(line(80)).max(5), allowFree: z.boolean(), answer: line(300).optional() });
+export type SylvieQuestion = z.infer<typeof sylvieQuestionSchema>;
+export const SYLVIE_STEP_LIMIT = 8;
+
 /** GET /api/insights: what Sylvie noticed. Warnings are not included by the server, and there is no dismiss route, so these are read-only. */
 export const insightsSchema = z.array(z.object({ id: z.number().int(), category: z.string(), content: z.string(), createdAt: z.string().optional() }).loose());
 export type Insight = z.infer<typeof insightsSchema>[number];

@@ -69,6 +69,22 @@ export const SYLVIE_FIXTURE_REPLY = [
   "> Keep units in newtons until the last line.",
 ].join("\n");
 
+/**
+ * Sylvie on the canvas in the fixture (`surface: "canvas"`), fixed and free like the reply above. A message asking for her steps gets three
+ * steps streamed as `step` events (one fails), a message asking her to ask gets a `question` event, an answer (`answering`) is kept under the
+ * question as the server keeps it, and "Retry the step …" gets that step again. Anything else on the canvas gets the reply above, as before.
+ * Stored replies carry the same `sylf-trail` / `sylf-question` trailers the server writes, so a reloaded thread redraws them.
+ */
+export const SYLVIE_FIXTURE_STEPS = [
+  { id: "forces", title: "Find the forces", status: "done", updates: ["searching", "done"] },
+  { id: "resolve", title: "Resolve along the slope", status: "done", updates: ["thinking", "done"] },
+  { id: "example", title: "Fetch a worked example", status: "failed", note: "The example would not load", updates: ["reading", "failed"] },
+];
+export const SYLVIE_FIXTURE_STEPS_REPLY = ["I worked through it in steps.", "", ':::card id=summary title="On a slope"', "- Weight down the slope: $mg\\sin\\theta$", "- Reaction: $mg\\cos\\theta$", ":::"].join("\n");
+export const SYLVIE_FIXTURE_QUESTION = { id: "board", text: "Which exam board are you on?", choices: ["AQA", "Edexcel", "OCR"], allowFree: true };
+const trailer = (name, value) => ["```" + name, JSON.stringify(value), "```"].join("\n");
+const QUESTION_TRAILER = /```sylf-question\n([^\n]*)\n```/;
+
 const media = new Map(TRACKS.slice(0, 2).map(({ audioUrl }) => [audioUrl, fileURLToPath(new URL(`../../../../public${audioUrl}`, import.meta.url))]));
 const dayKey = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 const dayAt = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return dayKey(date); };
@@ -150,17 +166,49 @@ export async function startFrontendFixture() {
     const full = user.id === 801;
     // Sylvie: one in-memory thread per person, answered with the fixed reply above, streamed line by line as the real route does.
     if (path === "/api/system-messages/chat" && req.method === "POST") {
-      const { message, sessionId } = await body();
+      const { message, sessionId, surface, answering } = await body();
+      const words = String(message ?? "");
       let thread = chats.find((item) => item.userId === user.id && item.id === sessionId);
-      if (!thread) { thread = { id: 9000 + chats.length + 1, userId: user.id, title: String(message || "Conversation").slice(0, 40), messages: [] }; chats.unshift(thread); }
-      thread.messages.push({ id: nextMessage++, type: "USER", content: String(message ?? "") });
+      if (!thread) { thread = { id: 9000 + chats.length + 1, userId: user.id, title: (words || "Conversation").slice(0, 40), messages: [] }; chats.unshift(thread); }
+      // An answer to her question is kept under it, only when it answers the newest reply's own question, as on the server.
+      const lastReply = thread.messages.findLast((item) => item.type === "INFO");
+      const asked = lastReply && QUESTION_TRAILER.exec(lastReply.content);
+      if (answering && asked) {
+        const question = JSON.parse(asked[1]);
+        if (question.id === answering && !question.answer) lastReply.content = lastReply.content.replace(QUESTION_TRAILER, trailer("sylf-question", { ...question, answer: words }));
+      }
+      thread.messages.push({ id: nextMessage++, type: "USER", content: words });
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
       const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       send("status", { label: "Thinking" });
       send("session", { sessionId: thread.id });
-      for (const line of SYLVIE_FIXTURE_REPLY.split("\n")) { send("delta", { text: `${line}\n` }); await new Promise((resolve) => setTimeout(resolve, 45)); }
-      thread.messages.push({ id: nextMessage++, type: "INFO", content: SYLVIE_FIXTURE_REPLY });
-      send("result", { reply: SYLVIE_FIXTURE_REPLY, sessionId: thread.id });
+      const canvas = surface === "canvas";
+      const retry = canvas && /^Retry the step /.exec(words) ? SYLVIE_FIXTURE_STEPS.find((step) => words.endsWith(step.title)) : null;
+      let reply = SYLVIE_FIXTURE_REPLY;
+      let stored = reply;
+      if (canvas && (retry || /\bsteps\b/i.test(words))) {
+        const steps = retry ? [{ ...retry, status: "done", note: undefined, updates: ["reading", "done"] }] : SYLVIE_FIXTURE_STEPS;
+        for (const step of steps) send("step", { id: step.id, title: step.title, status: "pending" });
+        for (const step of steps) for (const status of step.updates) {
+          await pause(260);
+          send("status", { label: status === "done" || status === "failed" ? "Thinking" : `Working on ${step.title}` });
+          send("step", { id: step.id, status, ...(status === "failed" && step.note ? { note: step.note } : {}) });
+        }
+        reply = retry ? `I tried **${retry.title.toLowerCase()}** again, and it worked this time.` : SYLVIE_FIXTURE_STEPS_REPLY;
+        stored = `${reply}\n\n${trailer("sylf-trail", { steps: steps.map(({ id, title, status, note }) => ({ id, title, status, ...(note ? { note } : {}) })) })}`;
+      } else if (canvas && /\bask me\b/i.test(words)) {
+        await pause(300);
+        send("question", SYLVIE_FIXTURE_QUESTION);
+        reply = SYLVIE_FIXTURE_QUESTION.text;
+        stored = `${reply}\n\n${trailer("sylf-question", SYLVIE_FIXTURE_QUESTION)}`;
+      } else if (canvas && answering) {
+        reply = `Thanks. I'll use **${words}** from now on.`;
+        stored = reply;
+      }
+      if (reply !== SYLVIE_FIXTURE_QUESTION.text) for (const line of reply.split("\n")) { send("delta", { text: `${line}\n` }); await pause(45); }
+      thread.messages.push({ id: nextMessage++, type: "INFO", content: stored });
+      send("result", { reply, sessionId: thread.id });
       return res.end();
     }
     if (path === "/api/system-messages" && url.searchParams.has("sessionId")) {

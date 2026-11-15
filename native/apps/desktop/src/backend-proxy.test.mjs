@@ -137,6 +137,24 @@ describe("what goes out", () => {
     push.close();
     await reader.cancel();
   });
+
+  it("passes Sylvie's canvas fields and events through unchanged (sylvie canvas, Stage 3)", async () => {
+    const events = [
+      'event: step\ndata: {"id":"topics","title":"Find the topics","status":"pending"}\n\n',
+      'event: status\ndata: {"label":"Working on Find the topics"}\n\n',
+      'event: step\ndata: {"id":"topics","status":"failed","note":"Not finished"}\n\n',
+      'event: question\ndata: {"id":"board","text":"Which exam board?","choices":["AQA","OCR"],"allowFree":true}\n\n',
+      'event: result\ndata: {"reply":"Which exam board?"}\n\n',
+    ].join("");
+    const { proxy, calls } = await signedIn({ "/api/system-messages/chat": () => new Response(events, { headers: { "content-type": "text/event-stream" } }) });
+    const sent = { message: "AQA", sessionId: 4, surface: "canvas", answering: "board" };
+    const response = await proxy.handle(post("/api/system-messages/chat", sent, { Accept: "text/event-stream" }));
+    const upstream = calls.at(-1);
+    expect(JSON.parse(new TextDecoder().decode(upstream.body))).toEqual(sent);
+    expect(upstream.headers.get("accept")).toBe("text/event-stream");
+    expect(response.headers.get("content-type")).toBe("text/event-stream");
+    expect(await response.text()).toBe(events);
+  });
 });
 
 describe("session lifecycle", () => {

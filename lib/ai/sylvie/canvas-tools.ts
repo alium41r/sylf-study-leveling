@@ -1,0 +1,296 @@
+// Sylvie on the Workspace canvas (Sylf Native): the opt-in `surface: "canvas"` of the chat route. Everything here is display only. She can
+// show the steps she is taking (`showSteps`, `updateStep`) and ask the student a question with choices (`askStudent`, which ends her turn,
+// like a proposal does). None of these tools reads or changes the student's data, so none is ever in `MUTATION_TOOLS`, none goes through
+// `executeChatTool`, and none needs a confirmation. Every change to data stays a signed proposal the student applies.
+//
+// What she showed is kept with her reply as fenced trailers (`sylf-trail`, `sylf-question`) at the end of the stored message, so a canvas
+// that reopens the conversation can draw her steps and her question again without a migration. The website hides `sylf-…` fences
+// (`canvas-markup.ts`). Everything the model sends is bounded and cleaned here before it is streamed or stored: ids are slugs, text is one
+// short line, at most 8 steps, at most 5 choices.
+import type { NormalizedTool } from "../providers/types";
+
+export type SylvieSurface = "window" | "canvas";
+export const STEP_STATUSES = ["pending", "searching", "reading", "thinking", "done", "failed"] as const;
+export type StepStatus = (typeof STEP_STATUSES)[number];
+const WORKING: ReadonlySet<StepStatus> = new Set(["searching", "reading", "thinking"]);
+
+export const CANVAS_LIMITS = {
+  /** Model rounds in one canvas turn (the window surface keeps `AI_LIMITS.maxToolIterations`). */
+  iterations: 12,
+  steps: 8,
+  /** Step events streamed in one turn, so a model that loops on `updateStep` cannot flood the stream. */
+  stepEvents: 64,
+  id: 40,
+  title: 80,
+  detail: 200,
+  note: 200,
+  question: 300,
+  choice: 80,
+  choices: 5,
+  answer: 300,
+  label: 80,
+  /** One model round on the canvas. A round that runs out turns her unfinished steps into failed ones, not the turn into a failure. */
+  roundMs: 90_000,
+  /** One read tool on the canvas. A read that runs out is reported to her as a failure she can mark on the step. */
+  toolMs: 20_000,
+  /** The whole attempt on the canvas, inside the route's shared 240 s deadline (`SYLVIE_SERVER_TIMEOUT_MS`, route `maxDuration` 300 s). */
+  attemptMs: 180_000,
+  /** Canvas replies hold cards, so they get at least this output budget (DeepSeek caps a turn without thinking at 8192). */
+  outputTokens: 8192,
+} as const;
+
+/**
+ * How many units of the daily Sylvie allowance one turn takes, by surface. Whether a canvas turn should count as heavier is the owner's
+ * open question (plan section 12, Q7): until it is answered both are 1, and the route reserves exactly one unit for either.
+ */
+export const SYLVIE_TURN_WEIGHT: Readonly<Record<SylvieSurface, number>> = { window: 1, canvas: 1 };
+
+export interface CanvasStep { id: string; title: string; detail?: string; status: StepStatus; note?: string }
+export interface CanvasQuestion { id: string; text: string; choices: string[]; allowFree: boolean; answer?: string }
+/** One `step` event: a new step carries its title, an update only its id and status. */
+export interface StepEvent { id: string; title?: string; detail?: string; status: StepStatus; note?: string }
+export interface QuestionEvent { id: string; text: string; choices: string[]; allowFree: boolean }
+export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void }
+
+/** Only the exact word turns the canvas on; anything else is the window, so older clients and the website are unaffected. */
+export const parseSylvieSurface = (raw: unknown): SylvieSurface => (raw === "canvas" ? "canvas" : "window");
+/** The id of the question a message answers, or null. Never trusted beyond being a short slug: the route checks it against the thread. */
+export const parseAnswering = (raw: unknown): string | null => (typeof raw === "string" && /^[a-z0-9][\w-]{0,39}$/i.test(raw) ? raw.toLowerCase() : null);
+
+/** One line of display text: control characters and runs of space become one space, then it is cut to `max` characters. */
+export function oneLine(raw: unknown, max: number): string {
+  if (typeof raw !== "string") return "";
+  const line = raw.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+}
+export function slug(raw: unknown): string {
+  const text = typeof raw === "string" || typeof raw === "number" ? String(raw) : "";
+  return text.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, CANVAS_LIMITS.id);
+}
+const isStatus = (raw: unknown): raw is StepStatus => typeof raw === "string" && (STEP_STATUSES as readonly string[]).includes(raw);
+
+/** A step event as it may leave the server: cleaned and cut, or null when it is not one. The stream sink checks every event with this. */
+export function boundStepEvent(raw: Partial<StepEvent> | null | undefined): StepEvent | null {
+  if (!raw) return null;
+  const id = slug(raw.id);
+  if (!id || !isStatus(raw.status)) return null;
+  const title = oneLine(raw.title, CANVAS_LIMITS.title);
+  const detail = oneLine(raw.detail, CANVAS_LIMITS.detail);
+  const note = oneLine(raw.note, CANVAS_LIMITS.note);
+  return { id, ...(title ? { title } : {}), ...(detail ? { detail } : {}), status: raw.status, ...(note ? { note } : {}) };
+}
+export function boundQuestionEvent(raw: Partial<CanvasQuestion> | null | undefined): QuestionEvent | null {
+  if (!raw) return null;
+  const id = slug(raw.id);
+  const text = oneLine(raw.text, CANVAS_LIMITS.question);
+  if (!id || !text) return null;
+  const choices: string[] = [];
+  for (const choice of Array.isArray(raw.choices) ? raw.choices : []) {
+    const words = oneLine(choice, CANVAS_LIMITS.choice);
+    if (words && !choices.some((other) => other.toLowerCase() === words.toLowerCase())) choices.push(words);
+    if (choices.length === CANVAS_LIMITS.choices) break;
+  }
+  // A question with no choices can only be answered in the student's own words.
+  return { id, text, choices, allowFree: choices.length === 0 || raw.allowFree !== false };
+}
+
+const stringField = { type: "string" };
+export const CANVAS_TOOLS: NormalizedTool[] = [
+  {
+    name: "showSteps",
+    description: "Show the student the steps you will take for a job with several parts, before you start. Display only: it changes nothing. Up to 8 short steps. Calling it again adds steps or renames ones with the same id.",
+    parameters: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "array",
+          description: "The steps, in order.",
+          items: {
+            type: "object",
+            properties: {
+              id: { ...stringField, description: "Short slug, unique in this reply, e.g. topics." },
+              title: { ...stringField, description: "A few plain words, e.g. Find the topics. No LaTeX." },
+              detail: { ...stringField, description: "Optional, one short line." },
+            },
+            required: ["id", "title"],
+          },
+        },
+      },
+      required: ["steps"],
+    },
+  },
+  {
+    name: "updateStep",
+    description: "Say what you are doing on a step you showed, and mark it done or failed when it is. Display only.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { ...stringField, description: "The step's id from showSteps." },
+        status: { type: "string", enum: ["searching", "reading", "thinking", "done", "failed"] },
+        note: { ...stringField, description: "Optional, one short line, e.g. why it failed." },
+      },
+      required: ["id", "status"],
+    },
+  },
+  {
+    name: "askStudent",
+    description: "Ask the student one question you need answered before you can go on, with up to 5 short choices. It ends your reply: write anything else first. Their answer is the next message.",
+    parameters: {
+      type: "object",
+      properties: {
+        id: { ...stringField, description: "Short slug for this question, e.g. board." },
+        question: { ...stringField, description: "The question, one sentence." },
+        choices: { type: "array", items: stringField, description: "Up to 5 short answers to pick from." },
+        allowFree: { type: "boolean", description: "Whether they may answer in their own words as well. Usually true." },
+      },
+      required: ["id", "question"],
+    },
+  },
+];
+export const CANVAS_TOOL_NAMES: ReadonlySet<string> = new Set(CANVAS_TOOLS.map((tool) => tool.name));
+
+export type CanvasOutcome = "complete" | "question" | "proposal" | "cut";
+export interface CanvasTurn {
+  /** Runs one of her canvas tools and returns what the model is told. Never throws. */
+  call(name: string, args: unknown): Record<string, unknown>;
+  /** Settles the steps when the turn ends, streams what changed, and streams the question when the turn ends on one. */
+  settle(outcome: CanvasOutcome): void;
+  steps(): CanvasStep[];
+  question(): CanvasQuestion | null;
+  /** Something happened worth keeping if the turn is cut short. */
+  started(): boolean;
+}
+
+/** One turn's steps and question. `emit` is the stream (null for a JSON request); nothing is emitted for a window turn, which has no turn. */
+export function createCanvasTurn(emit: CanvasEmit | null): CanvasTurn {
+  const steps = new Map<string, CanvasStep>();
+  let question: CanvasQuestion | null = null;
+  let events = 0;
+  let label = "";
+  const send = (event: StepEvent) => { if (events < CANVAS_LIMITS.stepEvents) { events++; emit?.step(event); } };
+  const relabel = () => {
+    const working = [...steps.values()].filter((step) => WORKING.has(step.status)).map((step) => step.title);
+    const next = working.length ? oneLine(`Working on ${working.length > 2 ? `${working.slice(0, 2).join(", ")} and more` : working.join(" and ")}`, CANVAS_LIMITS.label) : steps.size ? "Thinking" : "";
+    if (next && next !== label) { label = next; emit?.label(next); }
+  };
+
+  const showSteps = (args: Record<string, unknown>) => {
+    const list = Array.isArray(args.steps) ? args.steps : [];
+    const shown: string[] = [];
+    let dropped = 0;
+    for (const raw of list) {
+      const item = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+      const id = slug(item.id) || slug(item.title);
+      const title = oneLine(item.title, CANVAS_LIMITS.title);
+      if (!id || !title) { dropped++; continue; }
+      const known = steps.get(id);
+      if (!known && steps.size >= CANVAS_LIMITS.steps) { dropped++; continue; }
+      const detail = oneLine(item.detail, CANVAS_LIMITS.detail);
+      // Kept in a fixed key order (id, title, detail, status, note), which is how it is stored.
+      const step: CanvasStep = { id, title, ...(detail ? { detail } : {}), status: known?.status ?? "pending", ...(known?.note ? { note: known.note } : {}) };
+      steps.set(id, step);
+      send({ id, title, ...(detail ? { detail } : {}), status: step.status, ...(step.note ? { note: step.note } : {}) });
+      shown.push(id);
+    }
+    relabel();
+    if (!shown.length) return { error: "No steps were shown. Give each step an id and a short title." };
+    return { ok: true, steps: shown, ...(dropped ? { note: `Only ${CANVAS_LIMITS.steps} steps with an id and a title can be shown; ${dropped} left out.` } : {}) };
+  };
+
+  const updateStep = (args: Record<string, unknown>) => {
+    const step = steps.get(slug(args.id));
+    if (!step) return { error: "Unknown step. Show it with showSteps first." };
+    if (!isStatus(args.status) || args.status === "pending") return { error: "Status must be searching, reading, thinking, done or failed." };
+    if (events >= CANVAS_LIMITS.stepEvents) return { error: "Too many step updates in this reply." };
+    step.status = args.status;
+    const note = oneLine(args.note, CANVAS_LIMITS.note);
+    if (note) step.note = note; else delete step.note;
+    send({ id: step.id, status: step.status, ...(note ? { note } : {}) });
+    relabel();
+    return { ok: true };
+  };
+
+  const askStudent = (args: Record<string, unknown>) => {
+    if (question) return { error: "You already asked a question in this reply. Wait for the answer." };
+    const bounded = boundQuestionEvent({ id: args.id as string, text: args.question as string, choices: args.choices as string[], allowFree: args.allowFree !== false });
+    if (!bounded) return { error: "Give the question an id and one sentence." };
+    question = bounded;
+    return { ok: true, note: "The student sees your question now. End your reply: their answer comes as the next message." };
+  };
+
+  return {
+    call(name, rawArgs) {
+      const args = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
+      if (name === "showSteps") return showSteps(args);
+      if (name === "updateStep") return updateStep(args);
+      if (name === "askStudent") return askStudent(args);
+      return { error: "This tool is not available for the current request." };
+    },
+    settle(outcome) {
+      // A finished reply finishes the steps she was on; one cut short says they did not finish; one that waits on the student leaves them to do.
+      for (const step of steps.values()) {
+        if (!WORKING.has(step.status)) continue;
+        if (outcome === "complete") step.status = "done";
+        else if (outcome === "cut") { step.status = "failed"; step.note = "Not finished"; }
+        else step.status = "pending";
+        // Settling is always streamed, even past the event cap, so the live card never keeps spinning.
+        emit?.step({ id: step.id, status: step.status, ...(step.note ? { note: step.note } : {}) });
+      }
+      if (outcome !== "question") question = null;
+      else if (question) emit?.question({ id: question.id, text: question.text, choices: question.choices, allowFree: question.allowFree });
+    },
+    steps: () => [...steps.values()].map((step) => ({ ...step })),
+    question: () => (question ? { ...question, choices: [...question.choices] } : null),
+    started: () => steps.size > 0 || question !== null,
+  };
+}
+
+// ── Trailers ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const TRAILER = /\n*^\s{0,3}```\s*sylf-[\w-]*[^\n]*\n[\s\S]*?^\s{0,3}```\s*$/gm;
+const QUESTION_TRAILER = /^\s{0,3}```\s*sylf-question[^\n]*\n([^\n]*)\n\s{0,3}```\s*$/m;
+
+/** Removes every fenced `sylf-…` block. Her own text never carries one: only the server writes trailers. */
+export const stripCanvasTrailers = (text: string): string => (text.includes("sylf-") ? text.replace(TRAILER, "").replace(/\n{3,}/g, "\n\n").trim() : text);
+
+/** Her reply as stored: the words, then what she showed, one JSON line per fence (a fence can never close inside it). */
+export function attachCanvasTrailers(text: string, { steps, question }: { steps: readonly CanvasStep[]; question: CanvasQuestion | null }): string {
+  const blocks: string[] = [];
+  if (steps.length) blocks.push(["```sylf-trail", JSON.stringify({ steps: steps.slice(0, CANVAS_LIMITS.steps) }), "```"].join("\n"));
+  if (question) blocks.push(["```sylf-question", JSON.stringify(question), "```"].join("\n"));
+  return blocks.length ? `${text}\n\n${blocks.join("\n\n")}` : text;
+}
+
+/** The question a stored reply ended on, if any, bounded again on the way out. */
+export function readCanvasQuestion(content: string): CanvasQuestion | null {
+  if (!content.includes("sylf-question")) return null;
+  const match = QUESTION_TRAILER.exec(content);
+  if (!match) return null;
+  try {
+    const raw = JSON.parse(match[1]!) as Partial<CanvasQuestion>;
+    const bounded = boundQuestionEvent(raw);
+    if (!bounded) return null;
+    const answer = oneLine(raw.answer, CANVAS_LIMITS.answer);
+    return { ...bounded, ...(answer ? { answer } : {}) };
+  } catch { return null; }
+}
+
+/** The stored reply with the student's answer kept under its question, so a canvas that reopens shows what they chose. */
+export function recordCanvasAnswer(content: string, id: string, answer: string): string | null {
+  const question = readCanvasQuestion(content);
+  if (!question || question.id !== id || question.answer) return null;
+  const words = oneLine(answer, CANVAS_LIMITS.answer) || "(a picture)";
+  return content.replace(QUESTION_TRAILER, ["```sylf-question", JSON.stringify({ ...question, answer: words }), "```"].join("\n"));
+}
+
+/**
+ * Her earlier reply as the model reads it in the history: trailers become one plain line, so she remembers what she asked without
+ * reading JSON. A reply with no trailer is returned exactly as it was.
+ */
+export function canvasHistoryContent(content: string): string {
+  if (!content.includes("sylf-")) return content;
+  const question = readCanvasQuestion(content);
+  const words = stripCanvasTrailers(content);
+  if (!question) return words;
+  const asked = `[You asked the student: "${question.text}"${question.choices.length ? ` (choices: ${question.choices.join("; ")})` : ""}${question.answer ? `; they answered: "${question.answer}"` : ""}]`;
+  return words ? `${words}\n${asked}` : asked;
+}

@@ -17,6 +17,10 @@ export const CARD_SIZE = {
   question: { width: GRID * 11, height: GRID * 4 },
   card: { width: GRID * 15, height: GRID * 6 },
   answer: { width: GRID * 15, height: GRID * 6 },
+  /** A step she shows: one line, in a column under the question. */
+  step: { width: GRID * 11, height: GRID * 2 },
+  /** A question she asks, with its choices. */
+  ask: { width: GRID * 13, height: GRID * 5 },
   min: GRID * 8,
   max: GRID * 24,
 } as const;
@@ -215,7 +219,8 @@ export function placeCard(start: Point, size: Size, obstacles: readonly Rect[], 
   return best ?? { ...inWorld({ x: snapToGrid(start.x), y: snapToGrid(start.y) }, width), width, height: size.height };
 }
 
-export interface FlowCard { key: string; size: Size }
+/** `below` puts a card in a column under another card of its row (her steps, under the question) rather than along the row. */
+export interface FlowCard { key: string; size: Size; below?: string }
 export interface FlowLayout {
   /** Where each card is, including ones that only now got a place. Hidden cards are left out. */
   rects: Record<string, Rect>;
@@ -258,10 +263,12 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   const asObstacle = (key: string, rect: Rect): Rect => (growingSet.has(key) ? { ...rect, height: rect.height + GROWING_ROOM } : rect);
   // Every card that already has a place is an obstacle for new ones, wherever it is in the conversation.
   const taken: Rect[] = [];
-  for (const row of turns) for (const card of row) {
+  /** The row of each place in `taken`, so a step can claim its column ahead of later rows (which are then pushed down). */
+  const takenRow: number[] = [];
+  turns.forEach((row, index) => { for (const card of row) {
     const place = known(card.key);
-    if (place && !place.hidden) taken.push(asObstacle(card.key, { x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }));
-  }
+    if (place && !place.hidden) { taken.push(asObstacle(card.key, { x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) })); takenRow.push(index); }
+  } });
   let rowTop = thread.anchor.y;
   let rowLeft = thread.anchor.x;
   const rightmost = () => Math.max(thread.anchor.x, ...taken.map((rect) => rect.x + rect.width), ...Object.values(rects).map((rect) => rect.x + rect.width));
@@ -272,15 +279,16 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
     // The new column needs room for the question and a card beside it, or the reply would have to run back to its left.
     return { x: x + CARD_SIZE.question.width + CARD_GAP + CARD_SIZE.card.width <= WORLD.width - GRID ? x : GRID * 2, y: GRID * 4 };
   };
-  for (const row of turns) {
+  for (const [rowIndex, row] of turns.entries()) {
     // The row reads on from its rightmost card the student left in place; a card they moved away is not followed.
     const row_: { last: Rect | null; first: Rect | null; bottom: number } = { last: null, first: null, bottom: rowTop };
-    const follow = (rect: Rect) => {
+    // A card in a column (`below`) adds to the row's height but never leads it: the row reads on from its other cards.
+    const follow = (rect: Rect, column = false) => {
       if (!row_.first) row_.first = rect;
-      if (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width) row_.last = rect;
+      if (!column && (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width)) row_.last = rect;
       row_.bottom = Math.max(row_.bottom, rect.y + rect.height);
     };
-    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }); }
+    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, !!card.below); }
     for (const card of row) {
       const place = known(card.key);
       const height = heightOf(card.key, card.size);
@@ -290,7 +298,11 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       }
       let start: Point;
       const from = row_.last;
-      if (!from) {
+      const over = card.below ? rects[card.below] : undefined;
+      if (over) {
+        // In the column: straight under the card it hangs from.
+        start = { x: over.x, y: below(over.y + over.height + CARD_GAP) };
+      } else if (!from) {
         const room = roomFor(rowTop);
         rowLeft = room.x;
         start = room;
@@ -303,11 +315,15 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
         // right rather than jumping to wherever there is room.
         start = { x: from.x + from.width + CARD_GAP, y: from.y };
       }
-      const rect = placeCard(start, { width: card.size.width, height }, [...obstacles, ...taken], CARD_GAP);
+      // A step keeps its place in the column even when a later row is already there: that row is pushed down below, rather than the
+      // step jumping past it.
+      const blocking = over ? taken.filter((_, index) => takenRow[index]! <= rowIndex) : taken;
+      const rect = placeCard(start, { width: card.size.width, height }, [...obstacles, ...blocking], CARD_GAP);
       added[card.key] = rect;
       rects[card.key] = rect;
       taken.push(asObstacle(card.key, rect));
-      follow(rect);
+      takenRow.push(rowIndex);
+      follow(rect, !!over);
     }
     rowLeft = row_.first?.x ?? rowLeft;
     rowTop = below(row_.bottom + CARD_GAP);

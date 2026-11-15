@@ -1,0 +1,596 @@
+{
+  "summary": {
+    "passed": true,
+    "total": 59,
+    "failed": []
+  },
+  "checks": {
+    "dockRestsSmall": true,
+    "dockGrowsUnderPointer": true,
+    "dockGrowsFromItsEdge": true,
+    "dockSettlesBack": true,
+    "dockStaysGrownWithItsMenu": true,
+    "dockBottomLeft": true,
+    "dockBottomRight": true,
+    "dockLeftStandsUpright": true,
+    "dockLeftKeepsWindowsClear": true,
+    "dockLeftGrowsFromTheSide": true,
+    "dockRightStandsUpright": true,
+    "dockUprightFitsAShortWindow": true,
+    "dockPlaceSurvivesRestart": true,
+    "dockCompactStaysAtBottom": true,
+    "dockBackToBottomCentre": true,
+    "sylvieCanvasOpensAsAWindow": true,
+    "sylvieCanvasToggleShowsPillAndAskBar": true,
+    "sylvieCanvasAskBesideTools": true,
+    "sylvieAskKeepsToolsSteady": true,
+    "sylvieAskDoesNotGrowTools": true,
+    "sylvieAskKeepsBottomWithToolsOnSide": true,
+    "sylvieCanvasMarkerWhileWriting": true,
+    "sylvieCanvasAnswersAsCards": true,
+    "sylvieCanvasPlacesKeptUnderSavedKeys": true,
+    "sylvieCanvasCardsDoNotOverlap": true,
+    "sylvieCanvasConnectors": true,
+    "sylvieCanvasBranchesSlideWhileWriting": true,
+    "sylvieCanvasBranchesStillWhenDone": true,
+    "sylvieCanvasFollowShowsNewestCard": true,
+    "sylvieCanvasBlocksDrawOnCards": true,
+    "sylvieCanvasDragMovesAndKeepsACard": true,
+    "sylvieCanvasPanStopsFollow": true,
+    "sylvieCanvasFollowTurnsBackOn": true,
+    "sylvieCanvasRestartRestores": true,
+    "sylvieCanvasOtherLayoutsShowTheWindow": true,
+    "sylvieCanvasCanvasLayoutPutsHerBack": true,
+    "sylvieCanvasOverviewShowsTitlesOnly": true,
+    "sylvieCanvasFortyCards": true,
+    "sylvieCanvasFortyCardsDoNotOverlap": true,
+    "sylvieCanvasBranchesAreStraight": true,
+    "sylvieCanvasFortyCardsPanHolds60": true,
+    "sylvieStepsShowWhileSheWorks": true,
+    "sylvieStepsSavedUnderTheReply": true,
+    "sylvieStepsHangInAColumnUnderTheQuestion": true,
+    "sylvieStepsSayHowTheyWent": true,
+    "sylvieStepBranchesRunDownTheColumn": true,
+    "sylvieStepsDoNotOverlap": true,
+    "sylvieStepTryAgainAsksAgain": true,
+    "sylvieQuestionCardOffersChoices": true,
+    "sylvieQuestionNotRepeatedAsAnAnswer": true,
+    "sylvieTappedAnswerStaysUnderTheQuestion": true,
+    "sylvieTappedAnswerIsSentAsAnAnswer": true,
+    "sylvieOwnWordsArmsTheAskBar": true,
+    "sylvieOwnWordsAnswerIsKept": true,
+    "sylvieRestartRedrawsStepsAndQuestions": true,
+    "sylvieStepsAndQuestionsDoNotOverlapAfterRestart": true,
+    "sylvieCanvasBackToAWindow": true,
+    "sylvieWindowShowsStepsAndQuestionsInline": true,
+    "noConsoleErrors": true
+  },
+  "results": {
+    "dockRest": {
+      "x": 441,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockGrown": {
+      "x": 339,
+      "y": 680,
+      "width": 602,
+      "height": 60
+    },
+    "dockBottomLeft": {
+      "x": 12,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockBottomRight": {
+      "x": 870,
+      "y": 700,
+      "width": 398,
+      "height": 40
+    },
+    "dockLeft": {
+      "x": 12,
+      "y": 233,
+      "width": 40,
+      "height": 329
+    },
+    "dockLeftWindow": {
+      "x": 413,
+      "y": 108,
+      "width": 526,
+      "height": 576
+    },
+    "dockRight": {
+      "x": 1228,
+      "y": 233,
+      "width": 40,
+      "height": 329
+    },
+    "dockRightShort": {
+      "x": 1228,
+      "y": 133,
+      "width": 40,
+      "height": 298
+    },
+    "dockCompact": {
+      "x": 15,
+      "y": 680,
+      "width": 391,
+      "height": 60
+    },
+    "sylvieCanvasBaselinePan": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 17.6,
+      "max": 17.7
+    },
+    "sylvieAskBeside": {
+      "ask": {
+        "x": 622.90625,
+        "y": 704,
+        "width": 440,
+        "height": 36
+      },
+      "tools": {
+        "x": 217.1774139404297,
+        "y": 700.3984375,
+        "width": 397.64483642578125,
+        "height": 39.5999755859375
+      }
+    },
+    "sylvieCanvasBranchesSlid": true,
+    "sylvieCanvasFirstCards": [
+      {
+        "key": "1:q",
+        "x": -467.59716796875,
+        "y": 100,
+        "width": 308,
+        "height": 44
+      },
+      {
+        "key": "2:answer",
+        "x": -103.59716796875,
+        "y": 100,
+        "width": 420,
+        "height": 312.8203125
+      },
+      {
+        "key": "2:diagram",
+        "x": 372.40283203125,
+        "y": 100,
+        "width": 420,
+        "height": 302
+      },
+      {
+        "key": "2:practice",
+        "x": 848.40283203125,
+        "y": 100,
+        "width": 420,
+        "height": 306
+      },
+      {
+        "key": "2:facts",
+        "x": -103.59716796875,
+        "y": 492,
+        "width": 420,
+        "height": 210
+      },
+      {
+        "key": "2:quiz",
+        "x": -103.59716796875,
+        "y": 772,
+        "width": 420,
+        "height": 336
+      },
+      {
+        "key": "2:today",
+        "x": -103.59716796875,
+        "y": 1164,
+        "width": 420,
+        "height": 112
+      }
+    ],
+    "sylvieCanvasStoredKeys": [
+      "1:q",
+      "2:answer",
+      "2:diagram",
+      "2:practice",
+      "2:facts",
+      "2:quiz",
+      "2:today"
+    ],
+    "sylvieCanvasDragged": {
+      "x": 3304,
+      "y": 1624,
+      "width": 420,
+      "moved": true,
+      "hidden": false
+    },
+    "sylvieCanvasLayoutBackDiff": [],
+    "sylvieCanvasCardCount": 42,
+    "sylvieCanvasFullPan": {
+      "frames": 145,
+      "p50": 16.7,
+      "p95": 16.8,
+      "max": 17.7
+    },
+    "sylvieCanvasOverlaps": [],
+    "sylvieCanvasPlacesAtForty": {
+      "1:q": {
+        "x": 2604,
+        "y": 1512,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "2:answer": {
+        "x": 2968,
+        "y": 1512,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:diagram": {
+        "x": 3304,
+        "y": 1624,
+        "width": 420,
+        "moved": true,
+        "hidden": false
+      },
+      "2:practice": {
+        "x": 3920,
+        "y": 1512,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:facts": {
+        "x": 2968,
+        "y": 1876,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:quiz": {
+        "x": 2968,
+        "y": 2156,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "2:today": {
+        "x": 2968,
+        "y": 2548,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "3:q": {
+        "x": 2604,
+        "y": 2716,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "4:answer": {
+        "x": 2968,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:diagram": {
+        "x": 3444,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:practice": {
+        "x": 3920,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:facts": {
+        "x": 4396,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:quiz": {
+        "x": 4872,
+        "y": 3220,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "4:today": {
+        "x": 5096,
+        "y": 3080,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "5:q": {
+        "x": 56,
+        "y": 112,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "6:answer": {
+        "x": 420,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:diagram": {
+        "x": 896,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:practice": {
+        "x": 1372,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:facts": {
+        "x": 1848,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:quiz": {
+        "x": 2324,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "6:today": {
+        "x": 2800,
+        "y": 112,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "7:q": {
+        "x": 56,
+        "y": 224,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "8:answer": {
+        "x": 420,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:diagram": {
+        "x": 896,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:practice": {
+        "x": 1372,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:facts": {
+        "x": 1848,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:quiz": {
+        "x": 2324,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "8:today": {
+        "x": 2800,
+        "y": 504,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "9:q": {
+        "x": 56,
+        "y": 336,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "10:answer": {
+        "x": 420,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:diagram": {
+        "x": 896,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:practice": {
+        "x": 1372,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:facts": {
+        "x": 1848,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:quiz": {
+        "x": 2324,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "10:today": {
+        "x": 2800,
+        "y": 896,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "11:q": {
+        "x": 56,
+        "y": 448,
+        "width": 308,
+        "moved": false,
+        "hidden": false
+      },
+      "12:answer": {
+        "x": 420,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:diagram": {
+        "x": 896,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:practice": {
+        "x": 1372,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:facts": {
+        "x": 1848,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:quiz": {
+        "x": 2324,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      },
+      "12:today": {
+        "x": 2800,
+        "y": 1288,
+        "width": 420,
+        "moved": false,
+        "hidden": false
+      }
+    },
+    "sylvieStepsWhileWorking": {
+      "words": [
+        "Searching",
+        "To do",
+        "To do"
+      ],
+      "pill": "Thinking"
+    },
+    "sylvieSteps": {
+      "stepKey": "14:step-forces",
+      "asked": {
+        "x": -279.20001220703125,
+        "y": -362.4000244140625,
+        "width": 246.4000244140625,
+        "height": 35.20001220703125
+      },
+      "steps": [
+        {
+          "x": -279.20001220703125,
+          "y": -272.79998779296875,
+          "width": 246.4000244140625,
+          "height": 35.199951171875
+        },
+        {
+          "x": -279.20001220703125,
+          "y": -183.20001220703125,
+          "width": 246.4000244140625,
+          "height": 35.20001220703125
+        },
+        {
+          "x": -279.20001220703125,
+          "y": -93.60003662109375,
+          "width": 246.4000244140625,
+          "height": 75.20001220703125
+        }
+      ]
+    },
+    "sylvieStepWords": [
+      "Done",
+      "Done",
+      "Didn't work"
+    ],
+    "sylvieRetryCards": {
+      "before": 41,
+      "after": 37
+    },
+    "sylvieAnsweringBar": {
+      "placeholder": "Your answer…",
+      "send": "Answer",
+      "focused": "sylvie-ask"
+    },
+    "sylvieRedrawn": {
+      "steps": [
+        "forces:Done",
+        "resolve:Done",
+        "example:Didn't work",
+        "example:Done"
+      ],
+      "answers": [
+        "You answered: AQA",
+        "You answered: WJEC"
+      ],
+      "choices": 0
+    },
+    "sylvieWindowInline": {
+      "steps": [
+        true,
+        true,
+        true
+      ],
+      "retry": true,
+      "questions": 2,
+      "answered": [
+        true,
+        true
+      ],
+      "raw": false
+    },
+    "consoleErrors": []
+  }
+}

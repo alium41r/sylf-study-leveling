@@ -5,8 +5,11 @@
 // The conversation is the hook's own (quick-ask), or the caller's when it passes `chatId` (a Workspace window keeps its thread in its tool state): the hook
 // then reports a new conversation through `onSession` and never holds a second copy of the id. `persisted` is a proposal read back from the thread's last
 // message, so one made before the window reopened can still be applied or set aside.
+//
+// On the canvas (`surface: "canvas"`) she can also show the steps she is taking and end a turn on a question. `steps` and `question` are the
+// live turn's, as the server streams them; a reply read back from the thread carries its own (`readSylvieTrailers`).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Backend, PickedFile } from "@sylf/backend";
+import type { Backend, PickedFile, SylvieQuestion, SylvieStep, SylvieStepEvent } from "@sylf/backend";
 import { describeFailureText } from "../account/failure";
 
 export interface Proposal { chatId: number; token: string; summary: string }
@@ -17,9 +20,22 @@ export interface SylvieTurnOptions {
   onSession?: (chatId: number) => void;
   /** A proposal read back from the conversation, offered when the turn itself made none. */
   persisted?: Proposal | null;
+  /** Where she is drawn: the canvas lets her show steps and ask a question. A window turn is sent exactly as before. */
+  surface?: "window" | "canvas";
 }
 
-export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onSession, persisted = null }: SylvieTurnOptions = {}) {
+/** The server allows 8 steps a turn; so does the screen. */
+const STEP_LIMIT = 8;
+/** A step she showed or updated, merged into the turn's list: a new step needs its title, an update keeps the rest of what was shown. */
+export function mergeStep(steps: readonly SylvieStep[], event: SylvieStepEvent): SylvieStep[] {
+  const at = steps.findIndex((step) => step.id === event.id);
+  if (at === -1) return event.title && steps.length < STEP_LIMIT ? [...steps, { ...event, title: event.title }] : [...steps];
+  const known = steps[at]!;
+  const next: SylvieStep = { id: known.id, title: event.title ?? known.title, ...(event.detail ?? known.detail ? { detail: event.detail ?? known.detail } : {}), status: event.status, ...(event.note ? { note: event.note } : {}) };
+  return steps.map((step, index) => (index === at ? next : step));
+}
+
+export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onSession, persisted = null, surface = "window" }: SylvieTurnOptions = {}) {
   const [asked, setAsked] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -29,6 +45,10 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [planRequest, setPlanRequest] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [steps, setSteps] = useState<SylvieStep[]>([]);
+  const [question, setQuestion] = useState<SylvieQuestion | null>(null);
+  /** The question this turn answers, while it is being sent. */
+  const [answering, setAnswering] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const flight = useRef<AbortController | null>(null);
@@ -42,16 +62,26 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     else setOwnChatId(id);
   }, [owned, controlled]);
 
-  /** Sends one message, with up to the server's limit of images. Resolves true when Sylvie answered, false when nothing was sent, it failed or was stopped. */
-  const send = useCallback(async (message: string, images: PickedFile[] = []) => {
+  /**
+   * Sends one message, with up to the server's limit of images. `answering` is the id of her question it answers. Resolves true when Sylvie
+   * answered, false when nothing was sent, it failed or was stopped.
+   */
+  const send = useCallback(async (message: string, images: PickedFile[] = [], { answering: answers = null }: { answering?: string | null } = {}) => {
     const text = message.trim();
     if (!backend || working || (!text && !images.length)) return false;
     const controller = new AbortController();
     flight.current = controller;
-    setAsked(text); setReply(""); setAnswer(null); setStatus(null); setFailure(null); setProposal(null); setPlanRequest(null); setWorking(true);
+    setAsked(text); setReply(""); setAnswer(null); setStatus(null); setFailure(null); setProposal(null); setPlanRequest(null); setSteps([]); setQuestion(null); setAnswering(answers); setWorking(true);
     let ok = false;
     try {
-      const done = await backend.reads.sendToSylvie(text, chatId, { onDelta: setReply, onReset: () => setReply(""), onSession: setChatId, onStatus: setStatus }, controller.signal, images);
+      const turn = {
+        onDelta: setReply, onSession: setChatId, onStatus: setStatus,
+        // A fallback attempt starts her reply again, and with it her steps and question.
+        onReset: () => { setReply(""); setSteps([]); setQuestion(null); },
+        onStep: (event: SylvieStepEvent) => setSteps((old) => mergeStep(old, event)),
+        onQuestion: setQuestion,
+      };
+      const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images });
       setChatId(done.chatId); setAnswer(done.reply);
       if (done.pendingAction && done.chatId !== null) setProposal({ chatId: done.chatId, token: done.pendingAction.token, summary: done.pendingAction.summary });
       setPlanRequest(done.planRequest);
@@ -62,7 +92,7 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     }
     if (flight.current === controller) { flight.current = null; setWorking(false); setStatus(null); }
     return ok;
-  }, [backend, chatId, setChatId, working]);
+  }, [backend, chatId, setChatId, working, surface]);
 
   const found = proposal ?? persisted;
   const offered = found && found.token !== dismissed ? found : null;
@@ -87,9 +117,9 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     setWorking(false); setStatus(null);
   }, []);
   /** Stops a turn in flight and forgets its words. */
-  const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setWorking(false); }, []);
+  const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setSteps([]); setQuestion(null); setAnswering(null); setWorking(false); }, []);
   /** Continue an earlier conversation (or start a fresh one with null). The words of the last turn are cleared, and the thread's own history is read by the caller. */
   const adopt = useCallback((id: number | null) => { reset(); if (!owned) setOwnChatId(id); }, [owned, reset]);
   const dismiss = useCallback(() => { if (offered) setDismissed(offered.token); setProposal(null); }, [offered]);
-  return { asked, text: working ? reply : answer ?? reply, status, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset, stop };
+  return { asked, text: working ? reply : answer ?? reply, status, steps, question, answering, proposal: offered, planRequest, failure, working, confirming, chatId, send, confirm, adopt, dismiss, reset, stop };
 }

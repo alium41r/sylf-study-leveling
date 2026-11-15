@@ -219,8 +219,11 @@ export function placeCard(start: Point, size: Size, obstacles: readonly Rect[], 
   return best ?? { ...inWorld({ x: snapToGrid(start.x), y: snapToGrid(start.y) }, width), width, height: size.height };
 }
 
-/** `below` puts a card in a column under another card of its row (her steps, under the question) rather than along the row. */
-export interface FlowCard { key: string; size: Size; below?: string }
+/**
+ * `below` puts a card in a column under another card of its row (her steps, under the question) rather than along the row. `beside` puts it
+ * next to a window on the canvas (her `near=window:<id>`, Stage 4): to its right, or to its left at the world's edge. Neither leads its row.
+ */
+export interface FlowCard { key: string; size: Size; below?: string; beside?: Rect }
 export interface FlowLayout {
   /** Where each card is, including ones that only now got a place. Hidden cards are left out. */
   rects: Record<string, Rect>;
@@ -288,7 +291,8 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       if (!column && (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width)) row_.last = rect;
       row_.bottom = Math.max(row_.bottom, rect.y + rect.height);
     };
-    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, !!card.below); }
+    // A card beside a window is wherever that window is: it never sets where its row reads on, or how tall the row is.
+    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved && !card.beside) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, !!card.below); }
     for (const card of row) {
       const place = known(card.key);
       const height = heightOf(card.key, card.size);
@@ -299,6 +303,23 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       let start: Point;
       const from = row_.last;
       const over = card.below ? rects[card.below] : undefined;
+      if (card.beside) {
+        // Beside the window, level with its top: to its right, or to its left when something already stands there (or the world ends
+        // first). Only when neither side is free at that height does it go lower, from the right.
+        const right = card.beside.x + card.beside.width + CARD_GAP;
+        const width = cardWidth(card.size.width);
+        // The left place is rounded down to the grid, so snapping never pulls the card back into the window.
+        const left = Math.floor((card.beside.x - CARD_GAP - width) / GRID) * GRID;
+        const blocking = [...obstacles, ...taken];
+        const level = (x: number) => { const rect = placeCard({ x, y: card.beside!.y }, { width: card.size.width, height }, blocking, CARD_GAP); return rect.x === snapToGrid(x) && rect.y === snapToGrid(card.beside!.y) ? rect : null; };
+        start = { x: right + width <= WORLD.width ? right : Math.max(0, left), y: card.beside.y };
+        const rect = (right + width <= WORLD.width ? level(right) : null) ?? (left >= 0 ? level(left) : null) ?? placeCard(start, { width: card.size.width, height }, blocking, CARD_GAP);
+        added[card.key] = rect;
+        rects[card.key] = rect;
+        taken.push(asObstacle(card.key, rect));
+        takenRow.push(rowIndex);
+        continue;
+      }
       if (over) {
         // In the column: straight under the card it hangs from.
         start = { x: over.x, y: below(over.y + over.height + CARD_GAP) };

@@ -95,6 +95,15 @@ describe("steps and questions", () => {
   });
 });
 
+describe("cards for a window", () => {
+  it("remember the window she wrote them for, and only a window", () => {
+    const content = [':::card id=q3 title="Question 3" near=window:w2', "Resolve along the slope.", ":::", ':::card id=other title="Other" near=card:q3', "x", ":::"].join("\n");
+    const { turns } = buildTurns({ messages: [{ id: 1, type: "USER", content: "What is question 3?" }, { id: 2, type: "INFO", content }], live: null, prefix: "l1", proposal: null });
+    const cards = turns[0]!.filter((card) => card.kind === "card");
+    expect(cards.map((card) => card.nearWindow)).toEqual(["w2", undefined]);
+  });
+});
+
 describe("livePlaces", () => {
   it("hands a saved reply the places its live cards had, and nothing while the live row still shows", () => {
     const placed = { "l9:q": {}, "l9:topics": {}, "l9:answer": {} };

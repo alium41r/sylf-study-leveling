@@ -7,7 +7,12 @@
 // that reopens the conversation can draw her steps and her question again without a migration. The website hides `sylf-…` fences
 // (`canvas-markup.ts`). Everything the model sends is bounded and cleaned here before it is streamed or stored: ids are slugs, text is one
 // short line, at most 8 steps, at most 5 choices.
+//
+// Since Stage 4 she can also bring a window forward (`openWindow`): only the calculator, timer or resources by name, or a note or PDF whose
+// document id the student's own WORKSPACE REFERENCE listed this turn. It emits an `action` event the app checks again before it opens
+// anything; nothing else on the student's device can be reached from here, and nothing is stored.
 import type { NormalizedTool } from "../providers/types";
+import type { WorkspaceTool } from "./workspace-context";
 
 export type SylvieSurface = "window" | "canvas";
 export const STEP_STATUSES = ["pending", "searching", "reading", "thinking", "done", "failed"] as const;
@@ -29,6 +34,9 @@ export const CANVAS_LIMITS = {
   choices: 5,
   answer: 300,
   label: 80,
+  /** Windows she may bring forward in one turn. */
+  actions: 3,
+  reason: 120,
   /** One model round on the canvas. A round that runs out turns her unfinished steps into failed ones, not the turn into a failure. */
   roundMs: 90_000,
   /** One read tool on the canvas. A read that runs out is reported to her as a failure she can mark on the step. */
@@ -50,7 +58,13 @@ export interface CanvasQuestion { id: string; text: string; choices: string[]; a
 /** One `step` event: a new step carries its title, an update only its id and status. */
 export interface StepEvent { id: string; title?: string; detail?: string; status: StepStatus; note?: string }
 export interface QuestionEvent { id: string; text: string; choices: string[]; allowFree: boolean }
-export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void }
+/** Tools she may open by name; a note or a PDF only by a document id from this turn's WORKSPACE REFERENCE. */
+export const OPEN_BY_NAME = ["calculator", "timer", "resources"] as const;
+export const OPEN_BY_DOCUMENT = ["notes", "pdfs"] as const;
+export type OpenableTool = (typeof OPEN_BY_NAME)[number] | (typeof OPEN_BY_DOCUMENT)[number];
+/** One `action` event: a window she asked the app to bring forward. Display only: the app checks it again and may refuse. */
+export interface ActionEvent { kind: "openWindow"; tool: OpenableTool; documentId?: string; reason?: string }
+export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void; action?(event: ActionEvent): void }
 
 /** Only the exact word turns the canvas on; anything else is the window, so older clients and the website are unaffected. */
 export const parseSylvieSurface = (raw: unknown): SylvieSurface => (raw === "canvas" ? "canvas" : "window");
@@ -92,6 +106,17 @@ export function boundQuestionEvent(raw: Partial<CanvasQuestion> | null | undefin
   }
   // A question with no choices can only be answered in the student's own words.
   return { id, text, choices, allowFree: choices.length === 0 || raw.allowFree !== false };
+}
+
+const DOCUMENT_ID = /^[A-Za-z0-9][\w-]{0,63}$/;
+const isOpenable = (raw: unknown): raw is OpenableTool => typeof raw === "string" && ([...OPEN_BY_NAME, ...OPEN_BY_DOCUMENT] as readonly string[]).includes(raw);
+/** An action event as it may leave the server, or null. The stream sink checks every one with this. */
+export function boundActionEvent(raw: Partial<ActionEvent> | null | undefined): ActionEvent | null {
+  if (!raw || raw.kind !== "openWindow" || !isOpenable(raw.tool)) return null;
+  const byDocument = (OPEN_BY_DOCUMENT as readonly string[]).includes(raw.tool);
+  if (byDocument !== (typeof raw.documentId === "string" && DOCUMENT_ID.test(raw.documentId))) return null;
+  const reason = oneLine(raw.reason, CANVAS_LIMITS.reason);
+  return { kind: "openWindow", tool: raw.tool, ...(byDocument ? { documentId: raw.documentId } : {}), ...(reason ? { reason } : {}) };
 }
 
 const stringField = { type: "string" };
@@ -146,6 +171,19 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
       required: ["id", "question"],
     },
   },
+  {
+    name: "openWindow",
+    description: "Bring a window forward on the student's Workspace when it helps them follow your answer: the calculator, the timer or their resources by name, or a note or PDF from the WORKSPACE REFERENCE by its documentId. Display only: it changes nothing and reads nothing. At most 3 a reply.",
+    parameters: {
+      type: "object",
+      properties: {
+        tool: { type: "string", enum: ["calculator", "timer", "resources", "notes", "pdfs"] },
+        documentId: { ...stringField, description: "For notes or pdfs only: a documentId listed in the WORKSPACE REFERENCE." },
+        reason: { ...stringField, description: "A few plain words the student sees, e.g. To check the arithmetic." },
+      },
+      required: ["tool", "reason"],
+    },
+  },
 ];
 export const CANVAS_TOOL_NAMES: ReadonlySet<string> = new Set(CANVAS_TOOLS.map((tool) => tool.name));
 
@@ -161,11 +199,15 @@ export interface CanvasTurn {
   started(): boolean;
 }
 
-/** One turn's steps and question. `emit` is the stream (null for a JSON request); nothing is emitted for a window turn, which has no turn. */
-export function createCanvasTurn(emit: CanvasEmit | null): CanvasTurn {
+/**
+ * One turn's steps and question. `emit` is the stream (null for a JSON request); nothing is emitted for a window turn, which has no turn.
+ * `documents` are the documents this turn's WORKSPACE REFERENCE listed, the only ones `openWindow` may name.
+ */
+export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map() }: { documents?: ReadonlyMap<string, WorkspaceTool> } = {}): CanvasTurn {
   const steps = new Map<string, CanvasStep>();
   let question: CanvasQuestion | null = null;
   let events = 0;
+  const opened = new Set<string>();
   let label = "";
   const send = (event: StepEvent) => { if (events < CANVAS_LIMITS.stepEvents) { events++; emit?.step(event); } };
   const relabel = () => {
@@ -218,12 +260,34 @@ export function createCanvasTurn(emit: CanvasEmit | null): CanvasTurn {
     return { ok: true, note: "The student sees your question now. End your reply: their answer comes as the next message." };
   };
 
+  const openWindow = (args: Record<string, unknown>) => {
+    if (!isOpenable(args.tool)) return { error: "Only the calculator, timer, resources, or a note or PDF from the WORKSPACE REFERENCE can be opened." };
+    let tool: OpenableTool = args.tool;
+    let documentId: string | undefined;
+    if ((OPEN_BY_DOCUMENT as readonly string[]).includes(tool)) {
+      const shown = typeof args.documentId === "string" ? documents.get(args.documentId) : undefined;
+      // Only a document the student's own reference listed this turn, and never a whiteboard: its window is opened by the student.
+      if (!shown || (shown !== "notes" && shown !== "pdfs")) return { error: "That document is not one of the student's open notes or PDFs. Use a documentId from the WORKSPACE REFERENCE." };
+      documentId = args.documentId as string;
+      tool = shown;
+    }
+    const key = `${tool}:${documentId ?? ""}`;
+    if (opened.has(key)) return { ok: true, note: "Already brought forward in this reply." };
+    if (opened.size >= CANVAS_LIMITS.actions) return { error: `At most ${CANVAS_LIMITS.actions} windows can be brought forward in one reply.` };
+    const event = boundActionEvent({ kind: "openWindow", tool, documentId, reason: args.reason as string });
+    if (!event) return { error: "That window cannot be opened." };
+    opened.add(key);
+    emit?.action?.(event);
+    return { ok: true, note: "The student's app brings it forward if it can. Nothing in their data changed." };
+  };
+
   return {
     call(name, rawArgs) {
       const args = rawArgs && typeof rawArgs === "object" && !Array.isArray(rawArgs) ? rawArgs as Record<string, unknown> : {};
       if (name === "showSteps") return showSteps(args);
       if (name === "updateStep") return updateStep(args);
       if (name === "askStudent") return askStudent(args);
+      if (name === "openWindow") return openWindow(args);
       return { error: "This tool is not available for the current request." };
     },
     settle(outcome) {

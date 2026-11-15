@@ -32,3 +32,6 @@ export async function ensurePdf(hash: string, load: () => Promise<Uint8Array | n
 export async function renderPdfThumbnail(hash: string, load: () => Promise<Uint8Array | null>, index: number, pixels: number): Promise<string> {
   return (await ensurePdf(hash, load)).render(hash, index, pixels);
 }
+
+/** Android's PdfRenderer draws pages but has no text layer, so Sylvie gets a page's number, and a picture when the student shows her. */
+export const pdfPageText: ((hash: string, load: () => Promise<Uint8Array | null>, index: number) => Promise<string | null>) | null = null;

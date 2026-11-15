@@ -155,6 +155,19 @@ describe("what goes out", () => {
     expect(response.headers.get("content-type")).toBe("text/event-stream");
     expect(await response.text()).toBe(events);
   });
+
+  it("passes the shared workspace and her window actions through unchanged (sylvie canvas, Stage 4)", async () => {
+    const events = [
+      'event: action\ndata: {"kind":"openWindow","tool":"calculator","reason":"To check the arithmetic"}\n\n',
+      'event: delta\ndata: {"text":":::card id=q1 title=\\"Question 1\\" near=window:w3\\n- x\\n:::"}\n\n',
+      'event: result\ndata: {"reply":"ok"}\n\n',
+    ].join("");
+    const { proxy, calls } = await signedIn({ "/api/system-messages/chat": () => new Response(events, { headers: { "content-type": "text/event-stream" } }) });
+    const sent = { message: "What is question 1?", sessionId: 4, surface: "canvas", workspace: { focused: "w3", windows: [{ id: "w3", tool: "pdfs", title: "Paper 1", page: 1, documentId: "doc-1", excerpt: "Question 1. The complex number z…" }] } };
+    const response = await proxy.handle(post("/api/system-messages/chat", sent, { Accept: "text/event-stream" }));
+    expect(JSON.parse(new TextDecoder().decode(calls.at(-1).body))).toEqual(sent);
+    expect(await response.text()).toBe(events);
+  });
 });
 
 describe("session lifecycle", () => {

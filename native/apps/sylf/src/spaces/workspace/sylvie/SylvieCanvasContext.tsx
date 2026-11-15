@@ -4,13 +4,20 @@
 // had, and moves the camera after the card she is writing while Follow is on. It is always mounted, so Workspace's tree never changes
 // shape when she moves between her window and the canvas; with no window on the canvas it holds nothing and runs nothing.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { NEW_THREAD, layoutThread, threadKey, type Rect, type WorkspaceWindow } from "@sylf/spaces";
-import type { SylvieQuestion, SylvieStep } from "@sylf/backend";
+import { useNotice } from "@sylf/design-system";
+import { GRID, NEW_THREAD, TOOLS, layoutThread, threadKey, type Rect, type WorkspaceWindow } from "@sylf/spaces";
+import type { PickedFile, SylvieAction, SylvieQuestion, SylvieStep } from "@sylf/backend";
 import { useLiveBackend } from "../../../shell/backend";
-import { useSylvieCanvasModel, useSylvieCanvasState, useWorkspaceModel } from "../../../shell/context";
+import { useSylvieCanvasModel, useSylvieCanvasState, useWorkspaceModel, useWorkspaceState } from "../../../shell/context";
+import { useNotesLibrary } from "../../../shell/notes/library";
+import { alreadyInNote, cardToNoteBlocks } from "../../../shell/sylvie/note-blocks";
+import { noteInbox } from "../notes/note-inbox";
+import { openDocumentWindow } from "../notes/open-window";
+import { sharedDocuments } from "../sylvie-context";
 import { useSylvieConversation, type SylvieConversation } from "../tools/sylvie-conversation";
 import { putSylvieInWindow } from "./presence";
 import { buildTurns, livePlaces, type CanvasCard } from "./turns";
+import { useWorkspaceShare, type WorkspaceShare } from "./workspace-share";
 
 const FOLLOW_EVERY_MS = 320;
 /** How far apart two turns' first cards may be and still be one column, joined by a trunk. */
@@ -24,6 +31,12 @@ export interface PlacedCard extends CanvasCard {
   provisional: boolean;
 }
 export interface Connection { from: Rect; to: Rect; key: string; /** She is writing in this row: its dots slide. */ active: boolean }
+/** A picture the student chose to show her ("Show Sylvie"), sent with their next message. */
+export interface Attachment { key: string; label: string; file: PickedFile }
+/** A card she wrote beside an open note: the note it can be added to, and whether the student added it or said not now. */
+export interface NoteOffer { windowId: string; documentId: string; title: string; state: "offered" | "added" | "declined" }
+/** The server's image limit (`SYLVIE_IMAGE_LIMIT`). */
+const ATTACH_LIMIT = 4;
 
 export interface SylvieCanvasSession {
   window: WorkspaceWindow;
@@ -53,6 +66,18 @@ export interface SylvieCanvasSession {
   askFocus: number;
   stop(): void;
   backToWindow(): void;
+  /** What she can see: consent, the windows and who is hidden ("Sylvie can see" strip). */
+  share: WorkspaceShare;
+  attachments: Attachment[];
+  /** "Show Sylvie": a picture of a window's page, sent with the next message. */
+  show(window: WorkspaceWindow): Promise<void>;
+  unattach(key: string): void;
+  /** "Keep as note": a new typed note with the card's words, opened beside it. Local: nothing is sent. */
+  keepAsNote(card: CanvasCard & { rect: Rect }): Promise<void>;
+  /** A card she wrote beside an open note can be added to it, only when the student presses Apply. */
+  noteOffer(card: CanvasCard): NoteOffer | null;
+  addToNote(card: CanvasCard): void;
+  declineNote(card: CanvasCard): void;
 }
 
 const Context = createContext<SylvieCanvasSession | null>(null);
@@ -62,11 +87,31 @@ export const useSylvieCanvas = () => useContext(Context);
 export function SylvieCanvasProvider({ window, obstacles, children }: { window: WorkspaceWindow | null; obstacles: readonly Rect[]; children: ReactNode }) {
   const backend = useLiveBackend();
   const workspace = useWorkspaceModel();
+  const workspaceState = useWorkspaceState();
   const canvas = useSylvieCanvasModel();
   const canvasState = useSylvieCanvasState();
+  const library = useNotesLibrary();
+  const notice = useNotice();
   const windowId = window?.id ?? null;
+  const share = useWorkspaceShare(windowId);
   const patch = useCallback((state: Parameters<typeof workspace.patchTool>[1]) => { if (windowId) workspace.patchTool(windowId, state); }, [workspace, windowId]);
-  const conversation = useSylvieConversation(backend, window, patch, "canvas");
+  // The documents the turn in flight shared: the only ones her `openWindow` may bring forward.
+  const sharedNow = useRef<ReadonlySet<string>>(new Set());
+  /** Her `openWindow`, checked again here: an allowlisted tool by name, or a note or PDF this turn shared. It only brings a window forward. */
+  const onAction = useCallback((action: SylvieAction) => {
+    let label: string = TOOLS[action.tool].label;
+    if (action.tool === "notes" || action.tool === "pdfs") {
+      const entry = sharedNow.current.has(action.documentId) ? library.getSnapshot().entries.find((item) => item.id === action.documentId && !item.trashed) : undefined;
+      if (!entry || !openDocumentWindow(workspace, entry, null)) return;
+      label = entry.title;
+    } else {
+      const existing = workspace.state().windows.find((item) => item.tool === action.tool);
+      if (existing) { if (existing.minimized) workspace.restore(existing.id); workspace.focus(existing.id); workspace.reveal(existing.id); }
+      else if (!workspace.open(action.tool)) { notice("Sylvie wanted to open a window, but the Workspace is full."); return; }
+    }
+    notice(`Sylvie opened ${label}${action.reason ? `: ${action.reason}` : ""}`);
+  }, [library, workspace, notice]);
+  const conversation = useSylvieConversation(backend, window, patch, "canvas", onAction);
   const { turn, shown, live: showingLive } = conversation;
   const key = threadKey(conversation.threadId);
   const [prefix, setPrefix] = useState(() => `l${Date.now().toString(36)}`);
@@ -74,6 +119,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const [draft, setDraft] = useState("");
   const [answering, setAnswering] = useState<SylvieQuestion | null>(null);
   const [askFocus, setAskFocus] = useState(0);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [offers, setOffers] = useState<Record<string, "added" | "declined">>({});
 
   // Her place on the canvas starts where her window was. While her conversations are still loading there is no conversation to
   // keep places for yet, so nothing is made.
@@ -96,7 +143,9 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const placed = useMemo(() => thread?.cards ?? {}, [thread]);
   const fallback = useMemo(() => livePlaces(built, prefix, placed), [built, prefix, placed]);
   const growing = useMemo(() => built.turns.flat().filter((card) => card.open).map((card) => card.key), [built]);
-  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing]);
+  // A card she wrote for a window (`near=window:<id>`) is placed beside it, while that window is open on the canvas.
+  const besideRects = useMemo(() => Object.fromEntries(workspaceState.windows.filter((item) => !item.minimized && item.id !== windowId).map((item) => [item.id, { x: item.x, y: item.y, width: item.width, height: item.height }])), [workspaceState.windows, windowId]);
+  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}), ...(card.nearWindow && besideRects[card.nearWindow] ? { beside: besideRects[card.nearWindow] } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing, besideRects]);
 
   // New cards keep their first place; a saved reply takes over its live cards' places. A card pushed down by one above it that grew
   // is pushed again on every layout from the heights of the moment, never saved, so places cannot drift down over many visits.
@@ -202,16 +251,75 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     setHeights((old) => (old[cardKey] === rounded ? old : { ...old, [cardKey]: rounded }));
   }, []);
   const owner = useCallback((cardKey: string) => (placed[cardKey] ? cardKey : fallback[cardKey] ?? cardKey), [placed, fallback]);
+  // Reading the windows can take a moment (a PDF page's words), so a second tap meanwhile is not a second message.
+  const sending = useRef(false);
   const sendTurn = useCallback(async (text: string, answers: SylvieQuestion | null) => {
+    if (conversation.turn.working || sending.current) return false;
+    sending.current = true;
+    // What her open windows show is read now, at the moment of sending, and only with the student's consent. If it cannot be read,
+    // the message goes without it: nothing about the windows is ever guessed.
+    let workspaceNow: Awaited<ReturnType<typeof share.collect>> = null;
+    try { workspaceNow = await share.collect(); } catch { workspaceNow = null; } finally { sending.current = false; }
+    sharedNow.current = sharedDocuments(workspaceNow);
+    const taken = attachments;
     setPrefix(`l${Date.now().toString(36)}`);
     canvas.setFollow(true);
     setAnswering(null);
-    return conversation.send(text, [], { answering: answers?.id ?? null });
-  }, [canvas, conversation]);
+    setAttachments([]);
+    const ok = await conversation.send(text, taken.map((item) => item.file), { answering: answers?.id ?? null, workspace: workspaceNow });
+    // A picture that did not reach her waits for the next try.
+    if (!ok && taken.length) setAttachments((now) => (now.length ? now : taken));
+    return ok;
+  }, [canvas, conversation, share, attachments]);
   const send = useCallback((text: string) => sendTurn(text, answering), [sendTurn, answering]);
   const answer = useCallback((question: SylvieQuestion, words: string) => sendTurn(words, question), [sendTurn]);
   const retry = useCallback((step: SylvieStep) => sendTurn(`Retry the step ${step.title}`, null), [sendTurn]);
   const answerInOwnWords = useCallback((question: SylvieQuestion | null) => { setAnswering(question); if (question) setAskFocus((count) => count + 1); }, []);
+
+  const show = useCallback(async (target: WorkspaceWindow) => {
+    if (attachments.length >= ATTACH_LIMIT) { notice(`Sylvie can be shown up to ${ATTACH_LIMIT} pictures at a time.`); return; }
+    try {
+      const made = await share.picture(target);
+      if (!made) { notice("That page can't be shown to Sylvie here."); return; }
+      setAttachments((now) => (now.length >= ATTACH_LIMIT || now.some((item) => item.label === made.label) ? now : [...now, { key: `${target.id}:${Date.now().toString(36)}`, label: made.label, file: made.file }]));
+      setAskFocus((count) => count + 1);
+    } catch { notice("That page couldn't be made into a picture."); }
+  }, [attachments.length, share, notice]);
+  const unattach = useCallback((key: string) => setAttachments((now) => now.filter((item) => item.key !== key)), []);
+
+  const keepAsNote = useCallback(async (card: CanvasCard & { rect: Rect }) => {
+    try {
+      const title = card.kind === "card" && card.title ? card.title : undefined;
+      const id = await library.create({ kind: "note", ...(title ? { title } : {}), starter: cardToNoteBlocks(card.body, title) });
+      // Opened beside the card, typing, so the note's editor writes her words into it straight away.
+      const opened = workspace.open("notes", { document: id, ...(title ? { title } : {}), mode: "type" });
+      if (opened) { workspace.move(opened, card.rect.x + card.rect.width + GRID * 2, card.rect.y); workspace.reveal(opened); }
+      notice(opened ? "Kept as a note" : "Kept as a note in your library. The Workspace is full.");
+    } catch (error) { notice(error instanceof Error ? error.message : "That card couldn't be kept as a note."); }
+  }, [library, workspace, notice]);
+
+  const noteOffer = useCallback((card: CanvasCard): NoteOffer | null => {
+    if (!card.nearWindow || card.open || (card.kind !== "card" && card.kind !== "answer")) return null;
+    const target = workspaceState.windows.find((item) => item.id === card.nearWindow);
+    const documentId = target && target.tool === "notes" && typeof target.state.document === "string" ? target.state.document : null;
+    const entry = documentId ? library.getSnapshot().entries.find((item) => item.id === documentId && !item.trashed) : undefined;
+    if (!target || !entry || (entry.kind !== "note" && entry.kind !== "handwriting")) return null;
+    // A card added before a restart is not offered again: the note already holds its words.
+    return { windowId: target.id, documentId: entry.id, title: entry.title, state: offers[card.key] ?? (alreadyInNote(card.body, entry.text) ? "added" : "offered") };
+  }, [workspaceState.windows, library, offers]);
+  /** The student pressed Apply: the note's own editor adds the card at its end. Nothing was written before this. */
+  const addToNote = useCallback((card: CanvasCard) => {
+    const offer = noteOffer(card);
+    if (!offer || offer.state !== "offered") return;
+    noteInbox.put(offer.documentId, cardToNoteBlocks(card.body, card.kind === "card" ? card.title : null));
+    const target = workspace.state().windows.find((item) => item.id === offer.windowId);
+    if (target?.minimized) workspace.restore(offer.windowId);
+    workspace.focus(offer.windowId);
+    workspace.reveal(offer.windowId);
+    setOffers((now) => ({ ...now, [card.key]: "added" }));
+    notice(`Added to ${offer.title}`);
+  }, [noteOffer, workspace, notice]);
+  const declineNote = useCallback((card: CanvasCard) => setOffers((now) => ({ ...now, [card.key]: "declined" })), []);
 
   const session = useMemo<SylvieCanvasSession | null>(() => (window ? {
     window, conversation, thread: key, rows, connections, writing, follow,
@@ -222,6 +330,7 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     draft, setDraft, send, answer, answering, answerInOwnWords, retry, askFocus,
     stop: () => turn.stop(),
     backToWindow: () => putSylvieInWindow(workspace, window.id),
-  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, send, answer, answering, answerInOwnWords, retry, askFocus, turn, workspace]);
+    share, attachments, show, unattach, keepAsNote, noteOffer, addToNote, declineNote,
+  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, send, answer, answering, answerInOwnWords, retry, askFocus, turn, workspace, share, attachments, show, unattach, keepAsNote, noteOffer, addToNote, declineNote]);
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }

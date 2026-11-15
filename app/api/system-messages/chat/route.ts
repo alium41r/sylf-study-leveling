@@ -17,6 +17,7 @@ import { logAiUsage } from "@/lib/ai/usage-logger";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
+import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
 import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn } from "@/lib/ai/sylvie/canvas-tools";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
@@ -162,6 +163,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // Sylf Native's canvas (opt-in). Without these fields a request is exactly what it always was.
     let surfaceInput: unknown;
     let answeringInput: unknown;
+    let workspaceInput: unknown;
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -175,6 +177,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       confirmationToken = formData.get("confirmationToken");
       surfaceInput = formData.get("surface");
       answeringInput = formData.get("answering");
+      workspaceInput = formData.get("workspace");
       const pageStr = formData.get("pageContext");
       if (typeof pageStr === "string" && pageStr.length <= 500) {
         try { pageInput = JSON.parse(pageStr); } catch {}
@@ -197,11 +200,15 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       imageReferences = parseImageReferences(body.imageReferences);
       surfaceInput = body.surface;
       answeringInput = body.answering;
+      workspaceInput = body.workspace;
     }
     const surface = parseSylvieSurface(surfaceInput);
     const canvas = surface === "canvas";
     // The id of the question this message answers. Checked against the conversation below; an answer never takes a shortcut.
     const answering = parseAnswering(answeringInput);
+    // What the student's open windows show, sent only with their consent (its presence is the consent), on the canvas only. Checked and
+    // bounded; it goes into this turn's prompt as untrusted reference data and is never stored. A window turn ignores the field.
+    const workspace = canvas ? parseSylvieWorkspace(workspaceInput) : null;
 
     if (typeof messageText !== "string" || typeof modelPreference !== "string") {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -289,7 +296,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // ── Cheap-Answer Engine: easy low-reasoning questions from every genre
     //    are answered deterministically (math, units, dates, app stats…)
     //    before the LLM — no tokens, no quota, saved to the session. ──
-    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !isSylvieCalendarRequest(messageText, [], page)) {
+    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !workspace && !isSylvieCalendarRequest(messageText, [], page)) {
       const cheapContext = recallCheapContext(userId, sessionIdStr);
       const cheap = await resolveCheapAnswer(userId, messageText, cheapContext);
       if (cheap) {
@@ -493,8 +500,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     });
     const currentAgent = workloadResult.agent;
     const knowledge = retrieveSylvieKnowledge({ message: messageText, page, recentUserMessages: normalizedHistory.filter((turn) => turn.role === "user").map((turn) => turn.content ?? "") });
-    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge)].filter(Boolean).join("\n\n");
-    // The canvas adds its three display tools; they are never mutation tools and never reach the executor.
+    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge), formatSylvieWorkspace(workspace)].filter(Boolean).join("\n\n");
+    // The canvas adds its display tools (steps, a question, bringing a window forward); they are never mutation tools and never reach the executor.
     const toolsForTurn = canvas ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page), ...CANVAS_TOOLS] : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
     const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "");
@@ -558,7 +565,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
       // ── Canvas surface: her words from every round are streamed and kept, she can show steps and ask one question, and a round that
       //    runs out of time or fails after she started ends the turn with what she finished rather than failing it. ──
-      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label } : null) : null;
+      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label, action: stream.action } : null, { documents: workspaceDocuments(workspace) }) : null;
       canvasTurnForReply = canvasTurn;
       let collected = "";
       let streamed = "";

@@ -170,6 +170,38 @@ describe("layoutThread", () => {
     expect(overlaps(Object.values(rects))).toBe(false);
   });
 
+  it("puts a card she wrote for a window beside that window, level with its top, without moving the rest of her row", () => {
+    const thread = withThread({ x: 560, y: 560 }).threads["7"]!;
+    const pdf: Rect = { x: 2240, y: 840, width: 588, height: 756 };
+    const plain = layoutThread({ thread, turns: [[card("1:q", CARD_SIZE.question), card("2:answer", CARD_SIZE.answer), card("2:more")], turn(3)], heights: {}, obstacles: [pdf] });
+    const row = [card("1:q", CARD_SIZE.question), card("2:answer", CARD_SIZE.answer), { ...card("2:q3"), beside: pdf }, card("2:more")];
+    const { rects, added } = layoutThread({ thread, turns: [row, turn(3)], heights: { "2:q3": 300 }, obstacles: [pdf] });
+    expect(added["2:q3"]).toMatchObject({ x: pdf.x + pdf.width + CARD_GAP, y: pdf.y });
+    expect(intersects(rects["2:q3"]!, pdf)).toBe(false);
+    // The row reads on from her answer as if the window card were not there, and the next row starts where it did.
+    expect(rects["2:more"]).toEqual(plain.rects["2:more"]);
+    expect(rects["3:q"]).toEqual(plain.rects["3:q"]);
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("puts a card for a window on its left, level with it, when another window stands on its right", () => {
+    const thread = withThread({ x: 560, y: 560 }).threads["7"]!;
+    const pdf: Rect = { x: 2156, y: 1512, width: 588, height: 756 };
+    const calculator: Rect = { x: 3052, y: 1512, width: 336, height: 532 };
+    const { rects } = layoutThread({ thread, turns: [[card("1:q", CARD_SIZE.question), { ...card("2:q1"), beside: pdf }]], heights: {}, obstacles: [pdf, calculator] });
+    expect(rects["2:q1"]!.y).toBe(pdf.y);
+    expect(rects["2:q1"]!.x + rects["2:q1"]!.width).toBeLessThanOrEqual(pdf.x);
+    expect(intersects(rects["2:q1"]!, calculator)).toBe(false);
+  });
+
+  it("puts a card for a window at the world's right edge on the window's left", () => {
+    const thread = withThread({ x: 560, y: 560 }).threads["7"]!;
+    const edge: Rect = { x: WORLD.width - 600, y: 1120, width: 588, height: 600 };
+    const { rects } = layoutThread({ thread, turns: [[card("1:q", CARD_SIZE.question), { ...card("2:near"), beside: edge }]], heights: {}, obstacles: [edge] });
+    expect(rects["2:near"]!.x + rects["2:near"]!.width).toBeLessThanOrEqual(edge.x);
+    expect(rects["2:near"]!.y).toBe(edge.y);
+  });
+
   it("puts steps that arrive after the answer under the question too, and pushes the next row down when a step grows", () => {
     let state = placeCards(withThread(), "7", { "1:q": { x: 560, y: 560, width: 308, height: 112 }, "2:answer": { x: 924, y: 560, width: 420, height: 112 }, "3:q": { x: 560, y: 784, width: 308, height: 112 } });
     const rows = [[card("1:q", CARD_SIZE.question), { ...card("2:step-a", CARD_SIZE.step), below: "1:q" }, card("2:answer", CARD_SIZE.answer)], [card("3:q", CARD_SIZE.question)]];

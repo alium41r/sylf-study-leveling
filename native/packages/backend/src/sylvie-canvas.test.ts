@@ -45,8 +45,9 @@ describe("a turn sent to Sylvie", () => {
     const client = { stream: async (_path: string, init: RequestInit & { timeoutMs?: number }, onChunk: (text: string) => void) => { sent.push({ init }); for (const frame of frames) onChunk(frame); } } as unknown as BackendClient;
     const steps: unknown[] = [];
     const questions: unknown[] = [];
-    const done = await createReads(client).sendToSylvie("Hi", 4, { onDelta: () => undefined, onReset: () => undefined, onSession: () => undefined, onStep: (step) => steps.push(step), onQuestion: (question) => questions.push(question) }, new AbortController().signal, options);
-    return { done, steps, questions, body: JSON.parse(String(sent[0]!.init.body)), timeoutMs: sent[0]!.init.timeoutMs };
+    const actions: unknown[] = [];
+    const done = await createReads(client).sendToSylvie("Hi", 4, { onDelta: () => undefined, onReset: () => undefined, onSession: () => undefined, onStep: (step) => steps.push(step), onQuestion: (question) => questions.push(question), onAction: (action) => actions.push(action) }, new AbortController().signal, options);
+    return { done, steps, questions, actions, body: JSON.parse(String(sent[0]!.init.body)), timeoutMs: sent[0]!.init.timeoutMs };
   }
   const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
   const result = frame("result", { reply: "Done.", sessionId: 4 });
@@ -77,5 +78,26 @@ describe("a turn sent to Sylvie", () => {
     expect(steps).toEqual([{ id: "topics", title: "Find the topics", status: "pending" }, { id: "topics", status: "searching" }]);
     expect(questions).toEqual([{ id: "board", text: "Which board?", choices: ["AQA"], allowFree: true }]);
     expect(done.reply).toBe("Done.");
+  });
+
+  const workspace = { focused: "w2", windows: [{ id: "w2", tool: "pdfs" as const, title: "Paper 1", excerpt: "3 (a) A particle…", page: 4, documentId: "doc-pdf" }] };
+  it("sends the student's windows only on a canvas turn, and only when there are some", async () => {
+    expect((await turn([result], { workspace })).body).toEqual({ message: "Hi", sessionId: 4 });
+    expect((await turn([result], { surface: "canvas", workspace: { focused: null, windows: [] } })).body).toEqual({ message: "Hi", sessionId: 4, surface: "canvas" });
+    expect((await turn([result], { surface: "canvas", workspace })).body).toEqual({ message: "Hi", sessionId: 4, surface: "canvas", workspace });
+  });
+
+  it("passes on a checked window to bring forward, and drops anything else", async () => {
+    const { actions } = await turn([
+      frame("action", { kind: "openWindow", tool: "calculator", reason: "To check the arithmetic" }),
+      frame("action", { kind: "openWindow", tool: "pdfs", documentId: "doc-pdf" }),
+      frame("action", { kind: "openWindow", tool: "pdfs" }),
+      frame("action", { kind: "openWindow", tool: "calculator", documentId: "doc-pdf" }),
+      frame("action", { kind: "openWindow", tool: "sylvie" }),
+      frame("action", { kind: "deleteNote", tool: "notes", documentId: "doc-pdf" }),
+      frame("action", { kind: "openWindow", tool: "notes", documentId: "../../etc" }),
+      result,
+    ], { surface: "canvas" });
+    expect(actions).toEqual([{ kind: "openWindow", tool: "calculator", reason: "To check the arithmetic" }, { kind: "openWindow", tool: "pdfs", documentId: "doc-pdf" }]);
   });
 });

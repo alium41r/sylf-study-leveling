@@ -1,0 +1,265 @@
+npm notice run verify
+npm notice run npm run typecheck && npm run lint && npm run test && npm run check:boundaries && npm run check:single-copy && npm run build:web
+npm notice run typecheck
+npm notice run tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit
+npm notice run lint
+npm notice run eslint .
+npm notice run test
+npm notice run vitest run
+
+ RUN  v4.1.12 native
+
+(node:48482) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48485) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48481) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48486) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48484) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48480) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48487) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48492) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48495) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48499) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48500) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48504) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48511) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48510) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48532) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48545) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  66 passed (66)
+      Tests  780 passed | 1 skipped (781)
+   Start at  08:14:21
+   Duration  4.06s (transform 3.30s, setup 0ms, import 7.53s, tests 6.04s, environment 7ms)
+
+npm notice run check:boundaries
+npm notice run node tooling/checks/check-boundaries.mjs
+{
+  "allowListModules": 33,
+  "closureFiles": 49,
+  "bareDependencies": [
+    "perfect-freehand",
+    "yjs",
+    "zod"
+  ],
+  "nativeSourceFiles": 503,
+  "violations": []
+}
+npm notice run check:single-copy
+npm notice run node tooling/checks/check-single-copy.mjs
+{
+  "copies": {
+    "react": {
+      "runtime": [
+        "node_modules/react"
+      ],
+      "toolingOnly": []
+    },
+    "react-dom": {
+      "runtime": [
+        "node_modules/react-dom"
+      ],
+      "toolingOnly": []
+    },
+    "react-native": {
+      "runtime": [
+        "node_modules/react-native"
+      ],
+      "toolingOnly": []
+    },
+    "yjs": {
+      "runtime": [
+        "node_modules/yjs"
+      ],
+      "toolingOnly": []
+    },
+    "zod": {
+      "runtime": [
+        "node_modules/zod"
+      ],
+      "toolingOnly": [
+        "node_modules/@expo/cli/node_modules/zod"
+      ]
+    },
+    "expo": {
+      "runtime": [
+        "node_modules/expo"
+      ],
+      "toolingOnly": []
+    },
+    "expo-modules-core": {
+      "runtime": [
+        "node_modules/expo-modules-core"
+      ],
+      "toolingOnly": []
+    },
+    "react-native-reanimated": {
+      "runtime": [
+        "node_modules/react-native-reanimated"
+      ],
+      "toolingOnly": []
+    },
+    "react-native-worklets": {
+      "runtime": [
+        "node_modules/react-native-worklets"
+      ],
+      "toolingOnly": []
+    },
+    "react-native-gesture-handler": {
+      "runtime": [
+        "node_modules/react-native-gesture-handler"
+      ],
+      "toolingOnly": []
+    },
+    "react-native-svg": {
+      "runtime": [
+        "node_modules/react-native-svg"
+      ],
+      "toolingOnly": []
+    },
+    "react-native-safe-area-context": {
+      "runtime": [
+        "node_modules/react-native-safe-area-context"
+      ],
+      "toolingOnly": []
+    }
+  },
+  "failures": []
+}
+npm notice run build:web
+npm notice run npm --workspace @sylf/app run build:web
+npm notice run @sylf/app@0.1.0 build:web
+npm notice run node ../../tooling/build/pdf-assets.mjs && EXPO_PUBLIC_SYLF_DEV_TOOLS=1 expo export --platform web --output-dir dist --clear
+Expo Autolinking module resolution enabled
+Starting Metro Bundler
+
+warning: Bundler cache is empty, rebuilding (this may take a minute)
+Web Bundled 18669ms apps/sylf/index.ts (1640 modules)
+
+› Assets (61):
+../../packages/design-system/assets/fonts/AlegreyaSans-Medium.616f53fdd19a95517555abdf2d5d6d94.ttf (247KB)
+../../packages/design-system/assets/fonts/AlegreyaSans-Regular.be771a748a908866b8ed7849f169269a.ttf (246KB)
+../../packages/design-system/assets/fonts/Cinzel-Regular.1751891facafee36e80586cfed227fc1.ttf (77KB)
+../../packages/design-system/assets/fonts/Cinzel-SemiBold.3b46e60e610c5f493298d3815ad999d4.ttf (77KB)
+../../packages/design-system/assets/fonts/Fraunces-Regular.d484e2f727663ddd31e7fcebc7cc25ea.ttf (72KB)
+../../packages/design-system/assets/fonts/Fraunces-SemiBold.e995588822b0867215ce518a9a79175b.ttf (73KB)
+../../packages/design-system/assets/fonts/IBMPlexMono-Light.7848b2fce519a9a8c3ac44b47d3db2d4.ttf (133KB)
+../../packages/design-system/assets/fonts/IBMPlexMono-Regular.b112f77f65b1766764ee122703ebdcd0.ttf (134KB)
+../../packages/design-system/assets/fonts/IBMPlexSans-Regular.f7c4c8c20e7d7fc722d9b99ff968f80c.ttf (218KB)
+../../packages/design-system/assets/fonts/IBMPlexSans-SemiBold.fe6e832454c49a59775ee4efb3867543.ttf (218KB)
+../../packages/design-system/assets/fonts/InstrumentSans-Medium.e0b177a490e51f6ceac9eedac735288c.ttf (68KB)
+../../packages/design-system/assets/fonts/InstrumentSans-Regular.2b81d5b6a0ff6239ab299c80e4fcceb7.ttf (68KB)
+../../packages/design-system/assets/fonts/InstrumentSans-SemiBold.b0c4d14368e931d548bddc090025985c.ttf (68KB)
+../../packages/design-system/assets/fonts/Jersey10-Regular.6f7ad3b500e63bf31a8fc20646ab4504.ttf (77KB)
+../../packages/design-system/assets/fonts/Literata-Italic.4127f1733b346ebd6a2a65057a6af81f.ttf (248KB)
+../../packages/design-system/assets/fonts/Literata-Regular.618ebf4b50ba721ead138e34816bd690.ttf (255KB)
+../../packages/design-system/assets/fonts/Literata-SemiBold.490cd29aa2be5944e8183b9332094ec4.ttf (256KB)
+../../packages/design-system/assets/fonts/Newsreader-Italic.f7b81d92eb42d85de96b6dc1c72d2c36.ttf (127KB)
+../../packages/design-system/assets/fonts/Newsreader-Regular.b1d919187d5645f84124ef065868ba9e.ttf (116KB)
+../../packages/design-system/assets/fonts/Nunito-Bold.c133c0b8cd169e7798d0cd239477cf32.ttf (132KB)
+../../packages/design-system/assets/fonts/Nunito-Regular.f04f0e9ff969fd52a75deade3a9761cd.ttf (132KB)
+../../packages/design-system/assets/fonts/Nunito-SemiBold.b1364260246b29fd9393a1a071f3af61.ttf (132KB)
+../../packages/design-system/assets/fonts/PixelifySans-Regular.b7abe24a80a8ac7e30d0e142874665d2.ttf (51KB)
+../../packages/design-system/assets/fonts/PixelifySans-SemiBold.6e74a2fe7817c3f65fb928d846a09a66.ttf (51KB)
+../../packages/design-system/assets/fonts/SpaceGrotesk-Medium.518133df6fcaf4237f97187e2ea1019e.ttf (87KB)
+../../packages/design-system/assets/fonts/SpaceGrotesk-Regular.778bb9a271006ab9d103287699611325.ttf (87KB)
+../../packages/design-system/assets/fonts/SpaceGrotesk-SemiBold.b7bae4f584fc5d817de4178708946eb0.ttf (87KB)
+../../packages/design-system/assets/fonts/SplineSansMono-Light.c7d434c036283099ee2ec126281d6658.ttf (50KB)
+../../packages/design-system/assets/fonts/SplineSansMono-Medium.0e39b509efcced9716a4cc2287848d1f.ttf (50KB)
+../../packages/design-system/assets/fonts/SplineSansMono-Regular.92882fa930dd99a20fdf21d03c350f6a.ttf (50KB)
+src/spaces/world/art/cloud-a-dawn.762546be6cddd6959762d649c4f949fc.png (29KB)
+src/spaces/world/art/cloud-a-day.5681dc86bcd07b37f27d0d1620287eea.png (23KB)
+src/spaces/world/art/cloud-a-dusk.2621b1719263672e987ed98481ab02c8.png (34KB)
+src/spaces/world/art/cloud-a-mist.da469c65d8b19bd072a680d8f1fb2b7e.png (31KB)
+src/spaces/world/art/cloud-a-night.96ee5a48fb298d46967d84a3bf950025.png (34KB)
+src/spaces/world/art/cloud-a-sunset.1aab3fe3f5e6b1bbbe29c461762bf1f9.png (40KB)
+src/spaces/world/art/cloud-b-dawn.a4d2b8a090285b06b7c3e260bbbf47af.png (15KB)
+src/spaces/world/art/cloud-b-day.d5a1e02a1de820b8549b93f8b970744d.png (12KB)
+src/spaces/world/art/cloud-b-dusk.d9fa25f3f1f52561f0c7db2aebcbe5a3.png (16KB)
+src/spaces/world/art/cloud-b-mist.2ae65ddd0bd789f5250430792ec79a05.png (15KB)
+src/spaces/world/art/cloud-b-night.2b88e85e00b8bec570f4bb81ba3bfd5c.png (16KB)
+src/spaces/world/art/cloud-b-sunset.ec141255db76166a2001cd7cc807e852.png (19KB)
+src/spaces/world/art/gate-dawn.f6508b4818313184406ce322149c395a.png (350KB)
+src/spaces/world/art/gate-day.40b268e9a7c3ff053ee1026eab154367.png (347KB)
+src/spaces/world/art/gate-dusk.dc0b843e4058c45e271587d438ac3c36.png (312KB)
+src/spaces/world/art/gate-mist.72e61d7bb00b88472c99e334bb2dab43.png (360KB)
+src/spaces/world/art/gate-night.383d44d64c1206666cab55abf34c7ede.png (265KB)
+src/spaces/world/art/gate-sunset.e2835c123b4c11d67d90bbd31915ee72.png (345KB)
+src/spaces/world/art/glow.8fadff5eee9d93552ad5e819b6231ee7.png (9.1KB)
+src/spaces/world/art/sea-dawn.de7d4c0e151b251bd83d9f2b7e2fe855.png (159KB)
+src/spaces/world/art/sea-day.ab32124c7fe9e6df3d1e871c88338e9a.png (102KB)
+src/spaces/world/art/sea-dusk.c5a4edebf85b23c67f89d24f78cc6492.png (203KB)
+src/spaces/world/art/sea-mist.646145892b7f55a984090d1fde7cc0bc.png (164KB)
+src/spaces/world/art/sea-night.c8c21dc3f24fcdd944b9940b7a1b2512.png (190KB)
+src/spaces/world/art/sea-sunset.f59af7ff1f702ad82f2e74c128136a91.png (235KB)
+src/spaces/world/art/sky-dawn.c2d3a431487b3c19eb9810a63b3d02b5.png (32KB)
+src/spaces/world/art/sky-day.f32ad5703c8baa1a6a6fa14554aaf9c7.png (29KB)
+src/spaces/world/art/sky-dusk.7092d44a73f8ad402099791bd0c29d7e.png (34KB)
+src/spaces/world/art/sky-mist.08ff140f68a7b933db2204964e1c2279.png (30KB)
+src/spaces/world/art/sky-night.2c084710383e507d310601b673f8b2b0.png (30KB)
+src/spaces/world/art/sky-sunset.0b3a0b409f897015320484e12657e6bd.png (34KB)
+
+› web bundles (42):
+_expo/static/css/style-54bc7eda51e10d08bd2c014c9c615835.css (29KB)
+_expo/static/js/web/__common-4fae28c761c5014b6368c628fc452c3d.js (1.5MB)
+_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js (3.8KB)
+_expo/static/js/web/AccountGate-646482a50e44f92b1dcf3137eaa8e1b8.js (38KB)
+_expo/static/js/web/AccountPage-14525667dfd2e17034f7e171bc1c39db.js (34KB)
+_expo/static/js/web/AudioTool-665944e1b216efd8d0ef088370d606d1.js (256B)
+_expo/static/js/web/CalculatorTool-1ac731f672bf3d1b0404c07fc1c88eba.js (4KB)
+_expo/static/js/web/CalendarView-e081786a6a06202292de51251058aae8.js (21KB)
+_expo/static/js/web/catalogs-da95647a66a5135a072e786df3dcda8e.js (32KB)
+_expo/static/js/web/CodexView-8ea9e2accbcd45ef6038f618ad035739.js (3.2KB)
+_expo/static/js/web/CommandPalette-dde104892ffc64dcc62657917ba00774.js (11KB)
+_expo/static/js/web/DashboardWindow-d9112b49453c8ae71f9a10ad29565aea.js (4.8KB)
+_expo/static/js/web/FocusEnvironment-3583834920e41201a18dc4b0218105c7.js (12KB)
+_expo/static/js/web/HomeSpace-b21617e5e84e032861404dab7d2c7171.js (92KB)
+_expo/static/js/web/HonoursView-662c677c3cb041d34bb3a5d752cf0976.js (3.6KB)
+_expo/static/js/web/index-1f2be50dfe0f2aed8859f3bc90c48125.js (186KB)
+_expo/static/js/web/index-7260533a965b168d3fcf5202644b3a62.js (2.8MB)
+_expo/static/js/web/index-fe9fbe8b678bf3a1b0de46b665800ba5.js (68KB)
+_expo/static/js/web/katex-b18311dd8d74b84f766000fdc7932eb0.js (271KB)
+_expo/static/js/web/module-7ab9e6bee73b7f73ce511456b4a3358d.js (79KB)
+_expo/static/js/web/native-2b768721ca5e520163f59a0244556d8b.js (451KB)
+_expo/static/js/web/NotesTool-594ca19efae2fbf387196d9b615f41c3.js (347B)
+_expo/static/js/web/OverviewView-19835b566640f4897e7dcd7e9b458363.js (4.5KB)
+_expo/static/js/web/pdf-4d196e56e5c31a59a2eec83248fa7cd2.js (551KB)
+_expo/static/js/web/PdfsTool-a6ffa937a03227149262dc7a0a9d9b48.js (325B)
+_expo/static/js/web/PlansView-84dfaaa42f4e66c5251587214192a5c0.js (18KB)
+_expo/static/js/web/preview-fefe54c9b7b9fa89c66ba378107da718.js (1KB)
+_expo/static/js/web/PreviewSurface-54a24d981421099fc894fd5de114a12e.js (1.1KB)
+_expo/static/js/web/QuestsView-24b9f31708185f77f335ab41782038e6.js (10KB)
+_expo/static/js/web/R15Probe-1fb01c6848f1d213f6482ff43a18a190.js (1.8KB)
+_expo/static/js/web/ResourcesTool-6442b51ec4e4da98a26f9550e76de749.js (4.8KB)
+_expo/static/js/web/RichTextEditor-7c643a39880af62d05556d9f9090f637.js (2.4KB)
+_expo/static/js/web/Showcase-24cfa1285330bd46a7a4539505b2987a.js (36KB)
+_expo/static/js/web/SkillsView-f74fa2e8c45dcd53e22c5bde86320490.js (3.9KB)
+_expo/static/js/web/StandingView-fea18038f54df3f6cde8854f3e49819a.js (2.8KB)
+_expo/static/js/web/StatsView-c88ef635183168f91c4d32de85fc5b75.js (4.2KB)
+_expo/static/js/web/StudioView-58568b053c6ecf4b89b3082112b70114.js (106KB)
+_expo/static/js/web/SylvieTool-a6c537ec2bb1c80b17ad2e894df9f521.js (6.1KB)
+_expo/static/js/web/TimerTool-91e3704f4f00236c0f87e6d7f26199f8.js (1.6KB)
+_expo/static/js/web/WhiteboardTool-858713ecf958dade3227e501f4c7e35b.js (329B)
+_expo/static/js/web/WorkspaceSpace-fd608a0baf63493dbaa6e0e74946118e.js (128KB)
+_expo/static/js/web/WorldSpace-8badd669260b7f3d0a4f4907db84e754.js (30KB)
+
+› Files (2):
+index.html (1.6KB)
+metadata.json (49B)
+
+Exported: dist

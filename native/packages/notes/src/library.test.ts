@@ -1,3 +1,4 @@
+import { starterOf } from "./documents";
 import * as Y from "yjs";
 import { describe, expect, it } from "vitest";
 import { notesContracts } from "@sylf/shared";
@@ -243,6 +244,20 @@ describe("Notes library", () => {
     expect(handle.descriptor().title).toBe("Paper 1 revision");
     await handle.flush();
     expect(library.getSnapshot().entries[0].text).toContain("Something else");
+  });
+
+  it("starts a note made from something else with its blocks, bounded, and forgets them once the note has text", async () => {
+    const library = make();
+    const starter = [{ type: "heading", props: { level: 2 }, content: [{ type: "text", text: "On a slope", styles: {} }] }];
+    const handle = await library.open(await library.create({ kind: "note", title: "On a slope", starter }));
+    expect(starterOf(handle.descriptor())).toEqual(starter);
+    handle.setText("");
+    expect(starterOf(handle.descriptor())).toEqual(starter);
+    handle.setText("On a slope");
+    expect(starterOf(handle.descriptor())).toBeNull();
+    expect(handle.descriptor().extensions.sylfNative).toMatchObject({ surface: "note", template: "blank" });
+    const huge = await library.open(await library.create({ kind: "note", starter: [{ type: "paragraph", content: "x".repeat(50_000) }] }));
+    expect(starterOf(huge.descriptor())).toBeNull();
   });
 
   it("makes one note kind: pages with a text layer and an ink layer, valid for the web reader", async () => {

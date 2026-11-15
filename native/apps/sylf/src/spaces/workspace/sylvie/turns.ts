@@ -33,6 +33,8 @@ export interface CanvasCard {
   ask?: AskState;
   /** The card this one hangs under, in a column (steps). */
   below?: string;
+  /** The window she wrote it for (`near=window:<id>`): placed beside it while it is open. */
+  nearWindow?: string;
 }
 export interface ThreadMessage { id: number; type: string; content: string; attachments?: ChatImage[]; steps?: SylvieStep[]; question?: SylvieQuestion }
 export interface LiveTurn { asked: string; text: string; working: boolean; status: string | null; steps?: readonly SylvieStep[]; question?: SylvieQuestion | null; /** The id of her question this turn answers. */ answering?: string | null }
@@ -47,7 +49,7 @@ const shorten = (text: string) => { const line = text.replace(/\s+/g, " ").trim(
 function replyCards(id: string, content: string, live: boolean, question?: SylvieQuestion | null): CanvasCard[] {
   const split = splitCards(content, { live });
   const writingCard = live && split.cards.some((card) => card.open);
-  const cards: CanvasCard[] = split.cards.map((card) => ({ key: `${id}:${card.id}`, kind: "card", title: card.title || "Card", body: card.body, open: live && card.open, truncated: card.truncated, size: CARD_SIZE.card }));
+  const cards: CanvasCard[] = split.cards.map((card) => ({ key: `${id}:${card.id}`, kind: "card", title: card.title || "Card", body: card.body, open: live && card.open, truncated: card.truncated, size: CARD_SIZE.card, ...(card.near?.kind === "window" ? { nearWindow: card.near.id } : {}) }));
   // A reply that is only her question (the server keeps the question as its words, so the website has something to show) needs no answer card.
   const repeatsQuestion = !!question && split.answer.trim() === question.text.trim();
   if (split.answer.trim() && !repeatsQuestion) cards.unshift({ key: `${id}:answer`, kind: "answer", title: "Answer", body: split.answer, open: live && !writingCard, truncated: false, size: CARD_SIZE.answer });

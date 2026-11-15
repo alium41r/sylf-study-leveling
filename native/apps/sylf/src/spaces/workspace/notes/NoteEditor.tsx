@@ -6,7 +6,8 @@ import { FlatList, Image, Platform, ScrollView, View, type LayoutChangeEvent, ty
 import * as Y from "yjs";
 import { DOCUMENT_DEFAULTS, Icon, IconButton, ListRow, Menu, Popover, Press, Text, Tooltip, useControlHeight, useInputFormat, useNotice, useTheme, type MenuItem, type ViewHandle } from "@sylf/design-system";
 import { inkOutline, type DocumentDescriptor, type InkPaper } from "@sylf/shared";
-import { InkScene, flowOf, typedTemplate, templateOf, unionOf, type NotesLibrary, type OpenDocument } from "@sylf/notes";
+import { InkScene, flowOf, starterOf, typedTemplate, templateOf, unionOf, type NotesLibrary, type OpenDocument } from "@sylf/notes";
+import { noteInbox, useNoteInbox } from "./note-inbox";
 import DocumentActions, { type DocumentActionsProps } from "./DocumentActions";
 import FormatBar, { NO_FORMAT, ToolbarRow, type Format } from "./FormatBar";
 import InkToolbar from "./InkToolbar";
@@ -82,6 +83,9 @@ export default function NoteEditor({ library, document, editable, initialPage, o
   const [pageTarget, setPageTarget] = useState<string | null>(() => pages[Math.max(0, Math.min(initialPage, pages.length - 1))]?.pageId ?? null);
   const [heldPage, setHeldPage] = useState<{ id: string; y: number } | null>(null);
   const [pendingImage, setPendingImage] = useState<{ url: string; name: string; width: number } | null>(null);
+  // Blocks Sylvie's card asked to add ("Add to my note", applied by the student): typed at the end of the last page with a text layer.
+  const [pendingBlocks, setPendingBlocks] = useState<readonly unknown[] | null>(null);
+  const inboxWaiting = useNoteInbox(document.id);
   const insertAnchor = useRef<ViewHandle>(null);
   const zoomAnchor = useRef<ViewHandle>(null);
   const [zooming, setZooming] = useState(false);
@@ -99,6 +103,17 @@ export default function NoteEditor({ library, document, editable, initialPage, o
   };
   useEffect(() => () => { for (const s of scenes.current.values()) s.close(); scenes.current.clear(); }, []);
   const textDoc = (page: Page) => (typeof page.extensions.textStreamId === "string" ? document.stream(page.extensions.textStreamId) : null);
+  useEffect(() => {
+    if (!inboxWaiting || !editable) return;
+    const target = [...pages].reverse().find((page) => textDoc(page));
+    const blocks = target ? noteInbox.take(document.id) : null;
+    if (!target || !blocks) return;
+    if (mode !== "type") onMode("type");
+    setFormat(NO_FORMAT);
+    setTyping(target.pageId);
+    setPageTarget(target.pageId);
+    setPendingBlocks(blocks);
+  }, [inboxWaiting, editable]);
 
   const widest = Math.max(1, ...pages.map((p) => p.width));
   const fit = size.width ? Math.max(1, Math.min(size.width - gap * 2, MAX_FIT_WIDTH)) / widest : 0.5;
@@ -434,8 +449,8 @@ export default function NoteEditor({ library, document, editable, initialPage, o
                     {text ? (
                       typingHere ? (
                         <View style={{ position: "absolute", left: box.left * scale, top: box.top * scale, width: box.width * scale, height: (row.page.height - box.top - 24) * scale }}>
-                          <PageTextEditor key={row.page.pageId} handle={editor} doc={text} document={document} page={row.page} paper={paper} scale={scale} line={box.line} area={{ width: box.width, height: row.page.height - box.top - 24 }} template={row === layout[0] ? JSON.stringify(typedTemplate(templateOf(descriptor)).blocks) : "[]"}
-                            onFormat={setFormat} pendingImage={pendingImage} onImageDone={() => setPendingImage(null)} onHeight={(h) => document.growPage(row.page.pageId, box.top + h + (endless ? ENDLESS_ROOM : 80))} />
+                          <PageTextEditor key={row.page.pageId} handle={editor} doc={text} document={document} page={row.page} paper={paper} scale={scale} line={box.line} area={{ width: box.width, height: row.page.height - box.top - 24 }} template={row === layout[0] ? JSON.stringify(starterOf(descriptor) ?? typedTemplate(templateOf(descriptor)).blocks) : "[]"}
+                            onFormat={setFormat} pendingImage={pendingImage} onImageDone={() => setPendingImage(null)} pendingBlocks={pendingBlocks} onBlocksDone={() => setPendingBlocks(null)} onHeight={(h) => document.growPage(row.page.pageId, box.top + h + (endless ? ENDLESS_ROOM : 80))} />
                         </View>
                       ) : (
                         <Press label="Type on this page" feedback="none" onPress={() => { if (mode === "type" && editable) { setHeldPage({ id: row.page.pageId, y: offsetRef.current.y }); setTyping(row.page.pageId); setFormat(NO_FORMAT); } }}
@@ -508,9 +523,9 @@ function PictureBackground({ library, hash, width, height }: { library: NotesLib
 }
 
 /** The editor for the page being typed on: BlockNote over the paper, at the page's zoom, on its rule. */
-function PageTextEditor({ handle, doc, document, page, paper, scale, line, area, template, onFormat, pendingImage, onImageDone, onHeight }: {
+function PageTextEditor({ handle, doc, document, page, paper, scale, line, area, template, onFormat, pendingImage, onImageDone, pendingBlocks, onBlocksDone, onHeight }: {
   handle: React.RefObject<RichTextHandle | null>; doc: Y.Doc; document: OpenDocument; page: Page; paper: InkPaper | null; scale: number; line: number; area: { width: number; height: number }; template: string;
-  onFormat(format: Format): void; pendingImage: { url: string; name: string; width: number } | null; onImageDone(): void; onHeight(height: number): void;
+  onFormat(format: Format): void; pendingImage: { url: string; name: string; width: number } | null; onImageDone(): void; pendingBlocks: readonly unknown[] | null; onBlocksDone(): void; onHeight(height: number): void;
 }) {
   const theme = useTheme();
   const origin = useMemo(() => ({}), []);
@@ -533,6 +548,11 @@ function PageTextEditor({ handle, doc, document, page, paper, scale, line, area,
     const timer = setTimeout(() => { handle.current?.command(JSON.stringify({ type: "image", url: pendingImage.url, name: pendingImage.name, width: pendingImage.width })); onImageDone(); }, 260);
     return () => clearTimeout(timer);
   }, [pendingImage]);
+  useEffect(() => {
+    if (!pendingBlocks) return;
+    const timer = setTimeout(() => { handle.current?.command(JSON.stringify({ type: "append", blocks: pendingBlocks })); onBlocksDone(); }, 260);
+    return () => clearTimeout(timer);
+  }, [pendingBlocks]);
   return (
     <RichTextDom ref={handle} initial={initial} template={template} look={look} editable page={{ zoom: scale, lineHeight: line, focus: true, width: area.width, height: area.height }}
       onUpdate={async (update) => { Y.applyUpdate(doc, fromBase64(update), origin); }}

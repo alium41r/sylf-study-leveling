@@ -76,3 +76,30 @@ export async function renderPdfThumbnail(hash: string, load: () => Promise<Uint8
     return canvas.toDataURL("image/jpeg", 0.82);
   } finally { source.release(); }
 }
+
+/**
+ * The words on one page, in reading order, for Sylvie when the student shares the window (Stage 4). pdf.js's text layer, with a space between
+ * runs and a line break where pdf.js ends a line. Null when the page has none (a scan) or does not exist.
+ */
+export async function pdfPageText(hash: string, load: () => Promise<Uint8Array | null>, index: number): Promise<string | null> {
+  let entry = pool.get(hash);
+  if (!entry) {
+    entry = { refs: 0, doc: load().then((bytes) => { if (!bytes) throw new Error("The original PDF is missing."); return open(bytes); }) };
+    pool.set(hash, entry);
+  }
+  entry.refs += 1;
+  const held = entry;
+  try {
+    const { doc } = await held.doc;
+    if (index < 0 || index >= doc.numPages) return null;
+    const page = await doc.getPage(index + 1);
+    try {
+      const content = await page.getTextContent();
+      const text = content.items.map((item) => ("str" in item ? `${item.str}${item.hasEOL ? "\n" : " "}` : "")).join("").replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").trim();
+      return text || null;
+    } finally { page.cleanup(); }
+  } finally {
+    held.refs -= 1;
+    if (held.refs <= 0) { pool.delete(hash); void held.doc.then((d) => d.close(), () => undefined); }
+  }
+}

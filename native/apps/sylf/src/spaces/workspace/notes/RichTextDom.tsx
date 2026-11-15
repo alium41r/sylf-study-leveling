@@ -184,7 +184,9 @@ type Command =
   | { type: "highlight"; color: string | null }
   | { type: "block"; block: "paragraph" | "heading" | "bulletListItem" | "numberedListItem" | "checkListItem" | "quote" | "codeBlock"; level?: number }
   | { type: "undo" } | { type: "redo" } | { type: "indent" } | { type: "outdent" } | { type: "focus" } | { type: "insert"; text: string }
-  | { type: "image"; url: string; name: string; width: number };
+  | { type: "image"; url: string; name: string; width: number }
+  /** Blocks added at the end of the note ("Add to my note"): an empty last line is filled rather than left above them. */
+  | { type: "append"; blocks: unknown[] };
 
 function run(editor: Editor, command: Command) {
   switch (command.type) {
@@ -207,6 +209,16 @@ function run(editor: Editor, command: Command) {
     case "outdent": if (editor.canUnnestBlock()) editor.unnestBlock(); break;
     case "insert": editor.insertInlineContent(command.text); break;
     case "focus": break;
+    case "append": {
+      if (!Array.isArray(command.blocks) || !command.blocks.length) break;
+      const last = editor.document[editor.document.length - 1];
+      const blank = last && last.type === "paragraph" && Array.isArray(last.content) && last.content.length === 0;
+      if (!last) break;
+      if (blank) editor.replaceBlocks([last], command.blocks as never);
+      else editor.insertBlocks(command.blocks as never, last, "after");
+      try { editor.setTextCursorPosition(editor.document[editor.document.length - 1], "end"); } catch { /* Nowhere to put it. */ }
+      break;
+    }
     case "image": {
       const at = editor.getTextCursorPosition().block;
       editor.insertBlocks([{ type: "image", props: { url: command.url, name: command.name, previewWidth: command.width } } as never], at, "after");

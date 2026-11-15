@@ -111,6 +111,8 @@ function createBackend(origin, vault = createSessionVault(safeStorage, path.join
   });
 }
 
+/** The loopback fixture, when a check runs on it: the workspace check reads what Sylvie's requests carried. */
+let fixtureHandle = null;
 app.whenReady().then(async () => {
   // No web permission (camera, microphone, notifications, geolocation…) is granted until a phase needs it.
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -125,6 +127,7 @@ app.whenReady().then(async () => {
     const stub = !FIXTURE_CHECK && (BACKEND_CHECK || JOURNEY_CHECK) ? await startBackendStub() : null;
     const fixtureModule = FIXTURE_CHECK ? await import("./frontend-fixture.mjs") : null;
     const fixture = fixtureModule ? await fixtureModule.startFrontendFixture() : null;
+    fixtureHandle = fixture;
     let testSession = null;
     const vault = fixture ? {
       durable: async () => false,
@@ -158,7 +161,7 @@ app.whenReady().then(async () => {
   if (DESIGN_CHECK) void runDesignCheck(window);
   if (SPACES_CHECK) void runSpacesCheck(window);
   if (HOME_CHECK) void runHomeCheck(window);
-  if (WORKSPACE_CHECK) void runWorkspaceCheck(window);
+  if (WORKSPACE_CHECK) void runWorkspaceCheck(window, fixtureHandle);
   if (WORLD_CHECK) void runWorldCheck(window);
   if (SESSION_CHECK) void runSessionCheck(window);
   if (REVIEW_CAPTURE) void runReviewCapture(window);

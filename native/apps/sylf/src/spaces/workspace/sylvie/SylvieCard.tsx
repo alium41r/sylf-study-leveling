@@ -90,6 +90,8 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
 
   const items: MenuItem[] = [
     { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${spoken}”: `) },
+    // A local copy of her words in the student's own library. Nothing is sent, and her card stays.
+    ...((card.kind === "card" || card.kind === "answer") && !card.open && card.body.trim() ? [{ key: "keep", label: "Keep as note", detail: "A new note with this card's words", icon: "notes" as IconName, onSelect: () => void session?.keepAsNote(card) }] : []),
     ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" || card.kind === "ask" ? card.body : card.kind === "step" ? card.title : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),
     { key: "hide", label: "Remove from the canvas", detail: "It stays in the conversation", icon: "trash", destructive: true, onSelect: () => session?.hide(card.key) },
   ];
@@ -141,6 +143,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
               <>
                 <RichText text={card.body} live={card.open} />
                 {card.truncated ? <Text variant="caption" tone="soft">This card was too long to show in full.</Text> : null}
+                <NoteOfferRow card={card} />
               </>
             )}
           </View>
@@ -192,6 +195,27 @@ function AskBody({ ask }: { ask: AskState }) {
         </View>
       ) : null}
       {ask.answer ? <Text variant="small" tone="soft" testID={`sylvie-ask-answer-${question.id}`}>You answered: {ask.answer}</Text> : null}
+    </View>
+  );
+}
+
+/**
+ * "Add to my note": a card she wrote beside an open note can be added to the end of it. It is a local proposal: nothing is written until the
+ * student presses Apply, and then only by the note's own editor. Not now sets it aside on this card.
+ */
+function NoteOfferRow({ card }: { card: PlacedCard }) {
+  const { space } = useTheme();
+  const session = useSylvieCanvas();
+  const offer = session?.noteOffer(card) ?? null;
+  if (!session || !offer || offer.state === "declined") return null;
+  if (offer.state === "added") return <Text variant="caption" tone="soft" testID={`sylvie-note-added-${card.key}`}>Added to {offer.title}</Text>;
+  return (
+    <View testID={`sylvie-note-offer-${card.key}`} role="group" aria-label={`Add this to ${offer.title}?`} style={{ gap: space.xs }}>
+      <Text variant="small" tone="soft">Add this to “{offer.title}”?</Text>
+      <View style={{ flexDirection: "row", gap: space.sm }}>
+        <Button title="Apply" size="small" variant="emphasis" testID="sylvie-note-apply" onPress={() => session.addToNote(card)} />
+        <Button title="Not now" size="small" testID="sylvie-note-decline" onPress={() => session.declineNote(card)} />
+      </View>
     </View>
   );
 }

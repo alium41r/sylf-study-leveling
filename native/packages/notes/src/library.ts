@@ -21,7 +21,11 @@ const LOADED = Symbol("loaded");
 
 export type SaveState = "saved" | "saving" | "failed";
 /** `linkedTo` ties a note to the document it is about, so each can open the other beside it. */
-export interface CreateOptions { kind: Exclude<NoteKind, "pdf">; title?: string; notebookId?: string | null; template?: string; paper?: PaperTemplate; paperSpec?: InkPaper; linkedTo?: string; subjectId?: string | null; flow?: PageFlow }
+/**
+ * `starter`: BlockNote blocks (JSON) the first page starts with instead of a typed template, for a note made from something else (Sylvie's
+ * "Keep as note"). The editor inserts them itself when the note first opens, and the note forgets them once it has text. Bounded.
+ */
+export interface CreateOptions { kind: Exclude<NoteKind, "pdf">; title?: string; notebookId?: string | null; template?: string; paper?: PaperTemplate; paperSpec?: InkPaper; linkedTo?: string; subjectId?: string | null; flow?: PageFlow; starter?: readonly unknown[] }
 export interface StoredAssetRef { hash: string; size: number; name: string; mediaType: string }
 export interface PdfImport { bytes: Uint8Array; name: string; pages: PdfSourcePage[]; geometry: "pdfjs" | "native"; notebookId?: string | null; subjectId?: string | null }
 
@@ -392,9 +396,11 @@ export function createNotesLibrary(storage: NotesStorage, owner: string, options
       setText(text) {
         const stored = need(id);
         const preview = plain(text, 140), body = plain(text, 4000);
-        const native = stored.descriptor.extensions.sylfNative as { autoTitle?: boolean } | undefined;
+        const native = stored.descriptor.extensions.sylfNative as { autoTitle?: boolean; starter?: unknown } | undefined;
         const first = plain(text.split("\n").find((line) => line.trim()) ?? "", 80);
         if (native?.autoTitle && first && first !== stored.descriptor.title) mutate((d) => { d.title = first; });
+        // The editor has written the starting blocks: the note keeps its own text now, and clearing it later never brings them back.
+        if (native?.starter !== undefined && text.trim()) mutate((d) => { const { starter: _written, ...rest } = d.extensions.sylfNative as Record<string, DocumentDescriptor["extensions"][string]>; void _written; d.extensions.sylfNative = rest; });
         if (preview === stored.meta.preview && body === stored.meta.text) return;
         const current = need(id);
         documents.set(id, { ...current, meta: { ...current.meta, preview, text: body } });
@@ -466,7 +472,7 @@ export function createNotesLibrary(storage: NotesStorage, owner: string, options
       const folder = input.notebookId ?? null;
       // Typed and handwritten notes are one kind now: pages with a text layer and an ink layer. "handwriting" only picks the paper.
       const created = input.kind === "board" ? board(record.libraryId, input.title ?? "Whiteboard", folder, boardPaper(input.paper ?? "dotted"))
-        : note(record.libraryId, input.title ?? null, folder, input.paperSpec ?? paperFor(input.paper ?? "ruled"), input.template ?? "blank", input.flow);
+        : note(record.libraryId, input.title ?? null, folder, input.paperSpec ?? paperFor(input.paper ?? "ruled"), input.template ?? "blank", input.flow, input.starter);
       if (input.subjectId) created.descriptor.subjectId = input.subjectId.slice(0, 128);
       if (input.linkedTo && documents.has(input.linkedTo)) created.descriptor.extensions.sylfNative = { ...(created.descriptor.extensions.sylfNative as object), linkedTo: input.linkedTo };
       return write(() => save(created));

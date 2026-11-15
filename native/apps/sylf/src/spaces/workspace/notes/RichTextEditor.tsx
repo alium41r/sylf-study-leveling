@@ -7,6 +7,7 @@ import { DOCUMENT_DEFAULTS, useTheme } from "@sylf/design-system";
 import { RICH_TEXT_ADAPTER, typedTemplate, templateOf, type OpenDocument } from "@sylf/notes";
 import RichTextDom, { type RichTextHandle, type RichTextLook } from "./RichTextDom";
 import FormatBar, { NO_FORMAT, type Format } from "./FormatBar";
+import { noteInbox, useNoteInbox } from "./note-inbox";
 import { fromBase64, toBase64 } from "./base64";
 
 const DOCUMENT_FONT = '"Instrument Sans", -apple-system, "Segoe UI", Roboto, system-ui, sans-serif';
@@ -35,6 +36,13 @@ export default function RichTextEditor({ document, editable, compact, leading, e
   }, [doc, origin]);
 
   const send = (command: object) => editor.current?.command(JSON.stringify(command));
+  // Blocks from Sylvie's card that the student applied ("Add to my note"): added at the end, once the editor is up.
+  const inboxWaiting = useNoteInbox(document.id);
+  useEffect(() => {
+    if (!inboxWaiting || !editable) return;
+    const timer = setTimeout(() => { const blocks = noteInbox.take(document.id); if (blocks) send({ type: "append", blocks }); }, 400);
+    return () => clearTimeout(timer);
+  }, [inboxWaiting, editable]);
 
   return (
     <View style={{ flex: 1 }}>

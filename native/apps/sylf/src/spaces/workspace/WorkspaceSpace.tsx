@@ -9,6 +9,7 @@ import { Icon, Plane, Stack, Text, useNotice, useNoticeClearance, useTheme, useW
 import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, canvasSylvieWindow, isUprightDock, type DockPlace, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
 import { useShellMetrics, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
 import { AskBar, ASK_BAR_HEIGHT, ASK_BESIDE_MIN_WIDTH } from "./sylvie/AskBar";
+import { STRIP_HEIGHT } from "./sylvie/SeeStrip";
 import { SylvieCanvasProvider } from "./sylvie/SylvieCanvasContext";
 import { SylvieLayer } from "./sylvie/SylvieLayer";
 import { PILL_HEIGHT, StatusPill } from "./sylvie/StatusPill";
@@ -70,9 +71,10 @@ export default function WorkspaceSpace() {
   const areaLeft = insets.left + (place === "left" ? edge + dockSpan : 0);
   const areaRight = insets.right + (place === "right" ? edge + dockSpan : 0);
   const askBeside = !!canvasId && !upright && !!viewport && viewport.width - frameLeft - frameRight >= ASK_BESIDE_FROM;
+  // Her ask bar carries the "Sylvie can see" line above it, which the canvas also keeps clear.
   const clearBottom = upright
-    ? insets.bottom + edge + (canvasId ? ASK_BAR_HEIGHT + edge : 0)
-    : dockHeight + edge * 2 + insets.bottom + (canvasId && !askBeside ? ASK_BAR_HEIGHT + space.xs : 0);
+    ? insets.bottom + edge + (canvasId ? ASK_BAR_HEIGHT + STRIP_HEIGHT + edge : 0)
+    : dockHeight + edge * 2 + insets.bottom + (canvasId ? (askBeside ? STRIP_HEIGHT : ASK_BAR_HEIGHT + STRIP_HEIGHT + space.xs) : 0);
   const dockTop = barTop + space.xs;
   const dockRoom = !viewport ? undefined : upright ? viewport.height - dockTop - insets.bottom - edge : viewport.width - frameLeft - frameRight - (askBeside ? ASK_BESIDE_MIN_WIDTH + space.sm : 0);
   useNoticeClearance(clearBottom);

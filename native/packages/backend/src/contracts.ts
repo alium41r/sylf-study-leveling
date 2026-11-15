@@ -191,6 +191,28 @@ export const sylvieQuestionSchema = z.object({ id: canvasId, text: line(300), ch
 export type SylvieQuestion = z.infer<typeof sylvieQuestionSchema>;
 export const SYLVIE_STEP_LIMIT = 8;
 
+/**
+ * What the student's open windows show, sent with a canvas turn only after they agreed to share it (Stage 4). The app builds it from the
+ * windows it may share (`sylvie-context.ts`) and keeps it inside the server's bounds; the server checks and bounds it again, and treats it as
+ * untrusted reference data. `id` is the window's id on the canvas; `documentId` is the library document a Notes, PDFs or Whiteboard window shows.
+ */
+export const SYLVIE_WORKSPACE_TOOLS = ["notes", "pdfs", "whiteboard", "calculator", "timer", "resources"] as const;
+export type SylvieWorkspaceTool = (typeof SYLVIE_WORKSPACE_TOOLS)[number];
+export const SYLVIE_WORKSPACE_LIMITS = { windows: 12, title: 120, excerpt: 3_000, total: 16_000 } as const;
+export interface SylvieWorkspaceWindow { id: string; tool: SylvieWorkspaceTool; title: string; excerpt?: string; page?: number; documentId?: string }
+export interface SylvieWorkspace { focused: string | null; windows: SylvieWorkspaceWindow[] }
+
+/**
+ * A window she asked the app to bring forward (`openWindow`): the calculator, timer or resources by name, or a note or PDF by a document the
+ * workspace listed. Model output passed through the server, so it is checked here and again where it is acted on; anything else is dropped.
+ */
+const documentId = z.string().regex(/^[A-Za-z0-9][\w-]{0,63}$/);
+export const sylvieActionSchema = z.union([
+  z.object({ kind: z.literal("openWindow"), tool: z.enum(["calculator", "timer", "resources"]), reason: line(120).optional() }).strict(),
+  z.object({ kind: z.literal("openWindow"), tool: z.enum(["notes", "pdfs"]), documentId, reason: line(120).optional() }).strict(),
+]);
+export type SylvieAction = z.infer<typeof sylvieActionSchema>;
+
 /** GET /api/insights: what Sylvie noticed. Warnings are not included by the server, and there is no dismiss route, so these are read-only. */
 export const insightsSchema = z.array(z.object({ id: z.number().int(), category: z.string(), content: z.string(), createdAt: z.string().optional() }).loose());
 export type Insight = z.infer<typeof insightsSchema>[number];

@@ -17,16 +17,16 @@ const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(
 const GROUPS = (process.env.SYLF_WORKSPACE_CHECK_ONLY ?? "").split(",").filter(Boolean);
 const runs = (/** @type {string} */ group) => !GROUPS.length || GROUPS.includes(group);
 
-/** @param {Electron.BrowserWindow} window */
-export async function runWorkspaceCheck(window) {
-  try { await runChecks(window); } catch (error) {
+/** @param {Electron.BrowserWindow} window @param {any} [fixture] The loopback fixture, for what Sylvie's requests carried. */
+export async function runWorkspaceCheck(window, fixture = null) {
+  try { await runChecks(window, fixture); } catch (error) {
     console.log("SYLF_WORKSPACE_CHECK " + JSON.stringify({ passed: false, error: String(error?.stack ?? error).slice(0, 800) }));
     app.exit(1);
   }
 }
 
-/** @param {Electron.BrowserWindow} window */
-async function runChecks(window) {
+/** @param {Electron.BrowserWindow} window @param {any} fixture */
+async function runChecks(window, fixture) {
   const contents = window.webContents;
   const out = process.env.SYLF_WORKSPACE_CHECK_OUT ?? path.join(app.getPath("temp"), "sylf-workspace-check");
   fs.mkdirSync(out, { recursive: true });
@@ -135,7 +135,7 @@ async function runChecks(window) {
   const results = {};
   /** @type {Record<string, boolean>} */
   const checks = {};
-  const env = { contents, js, shot, capture, key, open, click, center, rect, clickOn, drag, wheel, stored, workspace, settled, has, count, overflow, plant, fresh, resize, dock, windowSel, openIds, results, checks, sleep, out, consoleErrors };
+  const env = { contents, js, shot, capture, key, open, click, center, rect, clickOn, drag, wheel, stored, workspace, settled, has, count, overflow, plant, fresh, resize, dock, windowSel, openIds, results, checks, sleep, out, consoleErrors, fixture };
 
   await resize(1280, 820);
   if (runs("canvas")) await canvasGroup(env);
@@ -163,6 +163,10 @@ async function runChecks(window) {
   // Last: it leaves a Sylvie conversation in the fixture, which earlier groups expect to be empty.
   if (runs("sylvie-blocks")) await sylvieBlocksGroup(env);
   if (runs("sylvie-canvas")) await sylvieCanvasGroup(env);
+  if (runs("sylvie-workspace")) {
+    // A step that cannot find what it needs fails this group's remaining checks, not the whole run, so the record says how far it got.
+    try { await sylvieWorkspaceGroup(env); } catch (error) { checks.sylvieWorkspaceRanToTheEnd = false; results.sylvieWorkspaceError = String(error?.stack ?? error).slice(0, 600); }
+  }
   if (GROUPS.includes("visual")) await visualGroup(env);
   else if (GROUPS.includes("visual-scroll")) await visualGroup(env, true);
 
@@ -1691,6 +1695,205 @@ async function resetNotesLibrary(t) {
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error('Previous Notes test page kept the library open.'));
   })`);
+}
+
+/**
+ * Sylvie sees the workspace (Stage 4): with Sylvie on the canvas and a PDF and a calculator open, the strip asks once whether she may see
+ * the windows; nothing about them is sent before the student answers; after Yes the strip lists them, a window hidden from her is left out
+ * of what is sent, and the PDF's page goes with its words (pdf.js); asking about "question 1" puts her card beside the PDF; her
+ * `openWindow` brings the calculator forward and ignores documents that were never shared; "Show Sylvie this page" sends a picture;
+ * "Keep as note" makes a note with the card's words; a card for an open note is added to it only on Apply; the answer is remembered after
+ * a restart; and No stops anything being sent. The fixture records what each request carried; its replies are text, not a model.
+ * @param {any} t
+ */
+async function sylvieWorkspaceGroup(t) {
+  const { checks, results, js, fixture } = t;
+  const id = (/** @type {string} */ name) => `[data-testid=${JSON.stringify(name)}]`;
+  const until = async (/** @type {() => Promise<boolean> | boolean} */ test, tries = 100) => { for (let attempt = 0; attempt < tries; attempt++) { if (await test()) return true; await t.sleep(100); } return false; };
+  const wake = async () => {
+    const owner = BrowserWindow.fromWebContents(t.contents);
+    owner?.showInactive();
+    owner?.moveTop();
+    t.contents.sendInputEvent({ type: "mouseMove", x: 4, y: 300 });
+    t.contents.invalidate();
+    await t.sleep(150);
+  };
+  const CARD = '[data-testid^="sylvie-canvas-card-"]';
+  /** @returns {any[]} */
+  const requests = () => fixture?.sylvieRequests ?? [];
+  const last = () => requests()[requests().length - 1] ?? null;
+  const menuItem = (/** @type {string} */ label) => t.clickOn(`[role^=menuitem][aria-label^=${JSON.stringify(label)}]`);
+  const ask = async (/** @type {string} */ words) => {
+    const count = requests().length;
+    // A menu that just closed hands focus back to what opened it, so the words are typed again until the field has them.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await t.sleep(attempt ? 400 : 150);
+      await t.clickOn(id("sylvie-ask"));
+      await t.sleep(100);
+      t.contents.insertText(words);
+      await t.sleep(150);
+      if ((await js(`document.querySelector('[data-testid=sylvie-ask]')?.value ?? ''`)).includes(words)) break;
+    }
+    await t.clickOn(id("sylvie-ask-send"));
+    await until(() => requests().length > count, 100);
+    await until(async () => !(await t.has(id("sylvie-pill-stop"))), 150);
+    await t.sleep(500);
+    return last();
+  };
+  const windowOf = async (/** @type {string} */ tool) => (await t.workspace())?.windows?.filter((/** @type {any} */ w) => w.tool === tool).at(-1) ?? null;
+  const bringIntoView = async (/** @type {string} */ selector) => {
+    let sign = 1;
+    let farthest = Infinity;
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const box = await t.rect(selector);
+      if (!box) return false;
+      const dx = box.x + box.width / 2 - 640;
+      const dy = box.y + Math.min(box.height, 300) / 2 - 360;
+      if (box.x >= 40 && box.x + Math.min(box.width, 420) <= 1240 && box.y >= 90 && box.y + Math.min(box.height, 260) <= 640) return true;
+      const distance = Math.hypot(dx, dy);
+      if (distance > farthest) sign = -sign;
+      farthest = distance;
+      await t.wheel({ x: 640, y: 380 }, sign * Math.max(-240, Math.min(240, dx)), sign * Math.max(-240, Math.min(240, dy)));
+      await t.sleep(220);
+    }
+    return false;
+  };
+  const windowText = (/** @type {string} */ windowId) => js(`document.querySelector('[data-testid=workspace-window-${windowId}]')?.innerText ?? ''`);
+  const dark = "theme=signature&mode=dark";
+  if (!fixture) { checks.sylvieWorkspaceFixture = false; return; }
+
+  await t.resize(1280, 820);
+  await t.fresh(`wsOpen=sylvie,calculator&wsZoom=0.6&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-to-canvas")));
+  await t.clickOn(id("sylvie-to-canvas"));
+  await until(() => t.has(id("sylvie-ask")));
+  await dropStudyPdf(js);
+  await until(() => t.has("[data-testid=ink-page]"), 100);
+  await t.sleep(900);
+  const pdf = await windowOf("pdfs");
+  const calc = await windowOf("calculator");
+  results.sylvieWorkspaceWindows = { pdf: pdf?.id ?? null, calculator: calc?.id ?? null };
+  // Asked once, the first time there is something she could see.
+  checks.sylvieWorkspaceAsksBeforeSharing = !!pdf && !!calc && (await until(() => t.has(id("sylvie-consent")), 50));
+  await wake();
+  await t.shot("sylvie-workspace-dark-consent");
+
+  // Before an answer, nothing about the windows goes with a message.
+  const unanswered = await ask("What is this page about?");
+  checks.sylvieWorkspaceNothingSentBeforeConsent = unanswered?.surface === "canvas" && unanswered.workspace === null;
+
+  // Yes: the strip lists what she can see now.
+  await t.clickOn(id("sylvie-consent-yes"));
+  checks.sylvieWorkspaceStripListsWindows = (await until(async () => (await t.has(id(`sylvie-sees-${pdf.id}`))) && (await t.has(id(`sylvie-sees-${calc.id}`))), 30)) && !(await t.has(id("sylvie-consent")));
+  results.sylvieWorkspaceStrip = await js(`document.querySelector('[data-testid=sylvie-see-strip]')?.innerText ?? null`);
+  await wake();
+  await t.shot("sylvie-workspace-dark-strip");
+
+  // The calculator is hidden from her: it is left out of what is sent, and the PDF goes with its page's words.
+  await t.clickOn(id(`sylvie-sees-${calc.id}`));
+  await t.sleep(300);
+  await menuItem("Hide from Sylvie");
+  checks.sylvieWorkspaceHideRemovesFromStrip = await until(async () => !(await t.has(id(`sylvie-sees-${calc.id}`))) && (await t.has(id(`sylvie-sees-${pdf.id}`))), 30);
+  const cardsBefore = await t.count(CARD);
+  const shared = await ask("What does question 1 on this page ask?");
+  results.sylvieWorkspaceSent = shared?.workspace ?? null;
+  const pdfSent = shared?.workspace?.windows?.find((/** @type {any} */ w) => w.id === pdf.id);
+  checks.sylvieWorkspaceSendsThePdfPage = !!pdfSent && pdfSent.tool === "pdfs" && pdfSent.page === 1 && /complex number z/i.test(pdfSent.excerpt ?? "") && typeof pdfSent.documentId === "string";
+  checks.sylvieWorkspaceHiddenWindowNotSent = !!shared?.workspace && !shared.workspace.windows.some((/** @type {any} */ w) => w.id === calc.id || w.tool === "calculator") && !shared.workspace.windows.some((/** @type {any} */ w) => w.tool === "sylvie");
+  checks.sylvieWorkspaceStaysBounded = !!shared?.workspace && JSON.stringify(shared.workspace).length <= 16_000 && shared.workspace.windows.every((/** @type {any} */ w) => (w.excerpt ?? "").length <= 3_000);
+
+  // Her card about question 1 sits beside the PDF, level with its top, clear of it.
+  await until(async () => (await t.count(CARD)) > cardsBefore && (await t.has('[data-testid$=":q1"]')), 60);
+  await t.sleep(900);
+  const near = await js(`(() => { const c = document.querySelector('[data-testid^="sylvie-canvas-card-"][data-testid$=":q1"]'); const w = document.querySelector('[data-testid=workspace-window-${pdf.id}]'); if (!c || !w) return null; const a = c.getBoundingClientRect(), b = w.getBoundingClientRect(); return { card: { x: a.x, y: a.y, width: a.width, height: a.height }, window: { x: b.x, y: b.y, width: b.width, height: b.height } }; })()`);
+  results.sylvieWorkspaceBeside = near;
+  // Right beside it (on its right, or on its left when the calculator stands on its right), level with its top.
+  const rightGap = near ? near.card.x - (near.window.x + near.window.width) : -1;
+  const leftGap = near ? near.window.x - (near.card.x + near.card.width) : -1;
+  checks.sylvieWorkspaceCardBesideThePdf = !!near && ((rightGap >= -1 && rightGap <= 120) || (leftGap >= -1 && leftGap <= 120)) && Math.abs(near.card.y - near.window.y) <= 4;
+  { const record = (await t.stored())?.snapshots?.sylvieCanvas; const threads = Object.values(record?.threads ?? {}); const thread = /** @type {any} */ (threads.sort((/** @type {any} */ x, /** @type {any} */ y) => y.used - x.used)[0]); results.sylvieWorkspacePlaces = { anchor: thread?.anchor ?? null, cards: thread?.cards ?? null, windows: ((await t.workspace())?.windows ?? []).map((/** @type {any} */ w) => ({ id: w.id, tool: w.tool, x: w.x, y: w.y, width: w.width, height: w.height, minimized: w.minimized })) }; }
+  await bringIntoView('[data-testid^="sylvie-canvas-card-"][data-testid$=":q1"]');
+  await wake();
+  await t.shot("sylvie-workspace-dark-card-beside-pdf");
+
+  // openWindow: the calculator comes forward; the documents that were never shared do not open.
+  const beforeOpen = await t.workspace();
+  const windowsBefore = beforeOpen?.windows?.length ?? 0;
+  await ask("Please open the calculator");
+  const after = await t.workspace();
+  results.sylvieWorkspaceOpened = { focusedBefore: beforeOpen?.focused ?? null, focused: after?.focused ?? null, windows: after?.windows?.length ?? 0 };
+  checks.sylvieWorkspaceOpensAnAllowedWindow = beforeOpen?.focused !== calc.id && after?.focused === calc.id;
+  checks.sylvieWorkspaceIgnoresUnsharedDocuments = (after?.windows?.length ?? 0) === windowsBefore;
+
+  // Show Sylvie this page: a picture goes with the next message.
+  await t.clickOn(id(`sylvie-sees-${pdf.id}`));
+  await t.sleep(300);
+  await menuItem("Show Sylvie this page");
+  checks.sylvieWorkspaceShowSylvieAttachesThePage = await until(() => t.has(id("sylvie-attachment")), 60);
+  await wake();
+  await t.shot("sylvie-workspace-dark-picture");
+  const picture = await ask("Here is the page");
+  results.sylvieWorkspacePicture = picture?.images ?? null;
+  checks.sylvieWorkspacePictureIsSent = picture?.images?.length === 1 && /^image\//.test(picture.images[0].type) && picture.images[0].size > 1000 && !(await t.has(id("sylvie-attachment")));
+
+  // Keep as note: her card about question 1 becomes a typed note, opened beside the card, with its words in it.
+  const notesBefore = ((await t.workspace())?.windows ?? []).filter((/** @type {any} */ w) => w.tool === "notes").length;
+  await bringIntoView('[data-testid^="sylvie-canvas-card-"][data-testid$=":q1"]');
+  await t.clickOn('[data-testid^="sylvie-canvas-menu-"][data-testid$=":q1"]');
+  await t.sleep(300);
+  await menuItem("Keep as note");
+  await until(async () => ((await t.workspace())?.windows ?? []).filter((/** @type {any} */ w) => w.tool === "notes").length > notesBefore, 60);
+  const kept = await windowOf("notes");
+  checks.sylvieWorkspaceKeepAsNoteMakesANote = !!kept && typeof kept.state?.document === "string" && (await until(async () => /perpendicular bisector/i.test(await windowText(kept.id)), 100));
+  await wake();
+  await t.shot("sylvie-workspace-dark-kept-note");
+
+  // A card for that open note: added to it only when the student presses Apply.
+  const forNote = await ask("Add the key idea to my note");
+  checks.sylvieWorkspaceSharesTheNote = !!forNote?.workspace?.windows?.some((/** @type {any} */ w) => w.id === kept.id && w.tool === "notes");
+  const offered = await until(() => t.has(id("sylvie-note-apply")), 60);
+  await bringIntoView(id("sylvie-note-apply"));
+  const beforeApply = await windowText(kept.id);
+  checks.sylvieWorkspaceNoteOfferWritesNothingYet = offered && !beforeApply.includes("Equidistant points");
+  await wake();
+  await t.shot("sylvie-workspace-dark-note-offer");
+  await t.clickOn(id("sylvie-note-apply"));
+  checks.sylvieWorkspaceApplyAddsToTheNote = await until(async () => (await windowText(kept.id)).includes("Equidistant points"), 100);
+  checks.sylvieWorkspaceApplyIsDone = await until(async () => !(await t.has(id("sylvie-note-apply"))), 30);
+  await wake();
+  await t.shot("sylvie-workspace-dark-note-added");
+
+  // The answer is the device's: after a restart the strip lists what she can see, and the calculator is still hidden.
+  await t.open(`space=workspace&wsZoom=0.6&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-ask")), 60);
+  checks.sylvieWorkspaceConsentRemembered = (await until(() => t.has(id("sylvie-sees")), 60)) && !(await t.has(id("sylvie-consent"))) && !(await t.has(id(`sylvie-sees-${calc.id}`)));
+  // The card added to the note is not offered again: the note already holds its words.
+  checks.sylvieWorkspaceAddedStaysAddedAfterRestart = (await until(async () => (await js(`[...document.querySelectorAll('[data-testid^=sylvie-note-added-]')].length`)) > 0, 60)) && !(await t.has(id("sylvie-note-apply")));
+
+  // The same strip in light and in a custom accent.
+  for (const [name, query] of [["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]) {
+    await t.open(`space=workspace&wsZoom=0.6&${query}`);
+    await wake();
+    await until(() => t.has(id("sylvie-sees")), 60);
+    await t.sleep(500);
+    await wake();
+    await t.shot(`sylvie-workspace-${name}-strip`);
+  }
+
+  // No: nothing is sent at all.
+  await t.open(`space=workspace&wsZoom=0.6&${dark}`);
+  await wake();
+  await until(() => t.has(id("sylvie-sees-change")), 60);
+  await t.clickOn(id("sylvie-sees-change"));
+  await t.sleep(300);
+  await menuItem("Stop letting Sylvie see windows");
+  checks.sylvieWorkspaceNoSaysSo = await until(() => t.has(id("sylvie-sees-none")), 30);
+  const refused = await ask("What is on my screen now?");
+  checks.sylvieWorkspaceNothingSentAfterNo = refused?.surface === "canvas" && refused.workspace === null;
+  await wake();
+  await t.shot("sylvie-workspace-dark-no");
 }
 
 /** @param {(code: string) => Promise<any>} js */

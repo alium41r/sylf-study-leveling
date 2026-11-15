@@ -82,6 +82,13 @@ export const SYLVIE_FIXTURE_STEPS = [
 ];
 export const SYLVIE_FIXTURE_STEPS_REPLY = ["I worked through it in steps.", "", ':::card id=summary title="On a slope"', "- Weight down the slope: $mg\\sin\\theta$", "- Reaction: $mg\\cos\\theta$", ":::"].join("\n");
 export const SYLVIE_FIXTURE_QUESTION = { id: "board", text: "Which exam board are you on?", choices: ["AQA", "Edexcel", "OCR"], allowFree: true };
+/**
+ * Stage 4: what each canvas request carried is recorded (`sylvieRequests`), so a check can prove that nothing about the windows is sent without
+ * consent or for a hidden window. With a PDF shared, "question N" gets a card written for that PDF's window; "open the calculator" gets an
+ * `action` for it and two for documents that were never shared (which the app must ignore); "… to my note" with a note shared gets a card for
+ * that note's window; a message with pictures says so.
+ */
+export const SYLVIE_FIXTURE_NOTE_CARD = "Equidistant points lie on the perpendicular bisector.";
 const trailer = (name, value) => ["```" + name, JSON.stringify(value), "```"].join("\n");
 const QUESTION_TRAILER = /```sylf-question\n([^\n]*)\n```/;
 
@@ -113,6 +120,8 @@ export async function startFrontendFixture() {
   const goals = [{ id: 5, title: "Mechanics exam", status: "ACTIVE", targetDate: dayAt(20), quests: [{ id: 30, status: "COMPLETED" }, { id: 31, status: "PENDING" }, { id: 32, status: "PENDING" }] }];
   const mediaResponses = [];
   const chats = [];
+  /** @type {{ message: string, surface: unknown, workspace: any, images: { type: string, size: number }[], answering: unknown }[]} */
+  const sylvieRequests = [];
   let nextMessage = 1;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -166,8 +175,23 @@ export async function startFrontendFixture() {
     const full = user.id === 801;
     // Sylvie: one in-memory thread per person, answered with the fixed reply above, streamed line by line as the real route does.
     if (path === "/api/system-messages/chat" && req.method === "POST") {
-      const { message, sessionId, surface, answering } = await body();
+      // A message with pictures arrives as multipart, as the real route takes it.
+      const multipart = String(req.headers["content-type"] ?? "").includes("multipart/form-data");
+      let fields = /** @type {any} */ ({});
+      /** @type {{ type: string, size: number }[]} */
+      const images = [];
+      if (multipart) {
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const form = await new Response(Buffer.concat(chunks), { headers: { "content-type": String(req.headers["content-type"]) } }).formData();
+        for (const [name, value] of form.entries()) {
+          if (name === "images" && typeof value !== "string") images.push({ type: value.type, size: value.size });
+          else if (typeof value === "string") fields[name] = name === "sessionId" ? Number(value) : name === "workspace" ? JSON.parse(value) : value;
+        }
+      } else fields = await body();
+      const { message, sessionId, surface, answering, workspace } = fields;
       const words = String(message ?? "");
+      sylvieRequests.push({ message: words, surface, workspace: workspace ?? null, images, answering });
       let thread = chats.find((item) => item.userId === user.id && item.id === sessionId);
       if (!thread) { thread = { id: 9000 + chats.length + 1, userId: user.id, title: (words || "Conversation").slice(0, 40), messages: [] }; chats.unshift(thread); }
       // An answer to her question is kept under it, only when it answers the newest reply's own question, as on the server.
@@ -204,6 +228,23 @@ export async function startFrontendFixture() {
         stored = `${reply}\n\n${trailer("sylf-question", SYLVIE_FIXTURE_QUESTION)}`;
       } else if (canvas && answering) {
         reply = `Thanks. I'll use **${words}** from now on.`;
+        stored = reply;
+      } else if (canvas && images.length) {
+        reply = `Thanks, I can see ${images.length === 1 ? "the page" : `${images.length} pictures`}.`;
+        stored = reply;
+      } else if (canvas && /\bopen the calculator\b/i.test(words)) {
+        send("action", { kind: "openWindow", tool: "calculator", reason: "To check the arithmetic" });
+        send("action", { kind: "openWindow", tool: "notes", documentId: "never-shared" });
+        send("action", { kind: "openWindow", tool: "pdfs", documentId: "also-never-shared" });
+        reply = "I brought your calculator forward.";
+        stored = reply;
+      } else if (canvas && /\bquestion \d\b/i.test(words) && workspace?.windows?.some((/** @type {any} */ w) => w.tool === "pdfs")) {
+        const pdf = workspace.windows.find((/** @type {any} */ w) => w.tool === "pdfs");
+        reply = ["It asks you to sketch where $z$ can be.", "", `:::card id=q1 title="Question 1" near=window:${pdf.id}`, "- Points the same distance from $2i$ and $-4$", "- A straight line: the perpendicular bisector", ":::"].join("\n");
+        stored = reply;
+      } else if (canvas && /\bto my note\b/i.test(words) && workspace?.windows?.some((/** @type {any} */ w) => w.tool === "notes" && w.documentId)) {
+        const note = workspace.windows.find((/** @type {any} */ w) => w.tool === "notes" && w.documentId);
+        reply = ["Here is a line for your note.", "", `:::card id=fornote title="For your note" near=window:${note.id}`, SYLVIE_FIXTURE_NOTE_CARD, ":::"].join("\n");
         stored = reply;
       }
       if (reply !== SYLVIE_FIXTURE_QUESTION.text) for (const line of reply.split("\n")) { send("delta", { text: `${line}\n` }); await pause(45); }
@@ -270,5 +311,5 @@ export async function startFrontendFixture() {
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Loopback fixture did not bind");
-  return { origin: `http://127.0.0.1:${address.port}`, mediaResponses, close: () => { server.close(); server.closeAllConnections(); } };
+  return { origin: `http://127.0.0.1:${address.port}`, mediaResponses, sylvieRequests, close: () => { server.close(); server.closeAllConnections(); } };
 }

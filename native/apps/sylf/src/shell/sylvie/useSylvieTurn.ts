@@ -9,7 +9,7 @@
 // On the canvas (`surface: "canvas"`) she can also show the steps she is taking and end a turn on a question. `steps` and `question` are the
 // live turn's, as the server streams them; a reply read back from the thread carries its own (`readSylvieTrailers`).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Backend, PickedFile, SylvieQuestion, SylvieStep, SylvieStepEvent } from "@sylf/backend";
+import type { Backend, PickedFile, SylvieAction, SylvieQuestion, SylvieStep, SylvieStepEvent, SylvieWorkspace } from "@sylf/backend";
 import { describeFailureText } from "../account/failure";
 
 export interface Proposal { chatId: number; token: string; summary: string }
@@ -22,6 +22,8 @@ export interface SylvieTurnOptions {
   persisted?: Proposal | null;
   /** Where she is drawn: the canvas lets her show steps and ask a question. A window turn is sent exactly as before. */
   surface?: "window" | "canvas";
+  /** Canvas turns only: a window she asked to bring forward. The caller checks it against what it shared before opening anything. */
+  onAction?: (action: SylvieAction) => void;
 }
 
 /** The server allows 8 steps a turn; so does the screen. */
@@ -35,7 +37,7 @@ export function mergeStep(steps: readonly SylvieStep[], event: SylvieStepEvent):
   return steps.map((step, index) => (index === at ? next : step));
 }
 
-export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onSession, persisted = null, surface = "window" }: SylvieTurnOptions = {}) {
+export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onSession, persisted = null, surface = "window", onAction }: SylvieTurnOptions = {}) {
   const [asked, setAsked] = useState<string | null>(null);
   const [reply, setReply] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -57,16 +59,19 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
   const chatId = owned ? controlled : ownChatId;
   const session = useRef(onSession);
   session.current = onSession;
+  const actions = useRef(onAction);
+  actions.current = onAction;
   const setChatId = useCallback((id: number | null) => {
     if (owned) { if (id !== null && id !== controlled) session.current?.(id); }
     else setOwnChatId(id);
   }, [owned, controlled]);
 
   /**
-   * Sends one message, with up to the server's limit of images. `answering` is the id of her question it answers. Resolves true when Sylvie
-   * answered, false when nothing was sent, it failed or was stopped.
+   * Sends one message, with up to the server's limit of images. `answering` is the id of her question it answers; `workspace` is what the
+   * student's open windows show, on the canvas and only with their consent. Resolves true when Sylvie answered, false when nothing was sent,
+   * it failed or was stopped.
    */
-  const send = useCallback(async (message: string, images: PickedFile[] = [], { answering: answers = null }: { answering?: string | null } = {}) => {
+  const send = useCallback(async (message: string, images: PickedFile[] = [], { answering: answers = null, workspace = null }: { answering?: string | null; workspace?: SylvieWorkspace | null } = {}) => {
     const text = message.trim();
     if (!backend || working || (!text && !images.length)) return false;
     const controller = new AbortController();
@@ -80,8 +85,9 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
         onReset: () => { setReply(""); setSteps([]); setQuestion(null); },
         onStep: (event: SylvieStepEvent) => setSteps((old) => mergeStep(old, event)),
         onQuestion: setQuestion,
+        onAction: (action: SylvieAction) => { if (flight.current === controller) actions.current?.(action); },
       };
-      const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images });
+      const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images, ...(surface === "canvas" && workspace ? { workspace } : {}) });
       setChatId(done.chatId); setAnswer(done.reply);
       if (done.pendingAction && done.chatId !== null) setProposal({ chatId: done.chatId, token: done.pendingAction.token, summary: done.pendingAction.summary });
       setPlanRequest(done.planRequest);

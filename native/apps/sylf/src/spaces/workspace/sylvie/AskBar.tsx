@@ -5,6 +5,7 @@ import { Platform, View } from "react-native";
 import { Button, IconButton, Text, TextField, useTheme } from "@sylf/design-system";
 import { holdDock, releaseDock } from "../dock-hover";
 import { useSylvieCanvas } from "./SylvieCanvasContext";
+import { SeeStrip } from "./SeeStrip";
 
 export const ASK_BAR_HEIGHT = 52;
 /** The narrowest the ask bar gets beside the Command Center. */
@@ -22,7 +23,7 @@ export function AskBar({ beside = false }: { beside?: boolean }) {
   const answering = session.answering;
   const submit = async () => {
     const asked = session.draft.trim();
-    if (!asked || turn.working) return;
+    if ((!asked && !session.attachments.length) || turn.working) return;
     session.setDraft("");
     if (!(await session.send(asked))) session.setDraft(asked);
   };
@@ -31,11 +32,12 @@ export function AskBar({ beside = false }: { beside?: boolean }) {
     <View testID="sylvie-ask-bar" {...(beside && Platform.OS === "web" ? { onMouseEnter: holdDock, onMouseLeave: releaseDock } as object : {})}
       style={beside ? { width: 440, flexShrink: 1, minWidth: ASK_BESIDE_MIN_WIDTH, maxWidth: 520, gap: 2 } : { width: "100%", maxWidth: 560, gap: 2 }}>
       {turn.failure ? <Text variant="caption" tone="critical" testID="sylvie-ask-failure" align="center">{turn.failure}</Text> : null}
+      <SeeStrip />
       <TextField ref={field} label={answering ? "Your answer to Sylvie" : "Ask Sylvie"} hideLabel placeholder={answering ? "Your answer…" : "Ask Sylvie or add to this…"} value={session.draft} onChangeText={session.setDraft} testID="sylvie-ask" returnKeyType="send" editable={!turn.working} onSubmitEditing={() => void submit()}
         trailing={<View style={{ flexDirection: "row", alignItems: "center", paddingRight: space.xs }}>
           {/* While answering her question, the words go to her as the answer; the cross makes them an ordinary message again. */}
           {answering ? <IconButton icon="close" size="small" bare label="Not an answer" testID="sylvie-ask-answering-cancel" onPress={() => session.answerInOwnWords(null)} /> : null}
-          <Button title={answering ? "Answer" : "Send"} size="small" variant="ghost" disabled={!session.draft.trim() || turn.working} testID="sylvie-ask-send" onPress={() => void submit()} />
+          <Button title={answering ? "Answer" : "Send"} size="small" variant="ghost" disabled={(!session.draft.trim() && !session.attachments.length) || turn.working} testID="sylvie-ask-send" onPress={() => void submit()} />
         </View>} />
     </View>
   );

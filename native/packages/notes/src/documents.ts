@@ -61,13 +61,18 @@ export type PageFlow = "pages" | "endless";
 /** Pages, or one endless page that grows as it is written on. Kept in the Native extension: the web reads an endless note as one tall page. */
 export const flowOf = (descriptor: DocumentDescriptor): PageFlow => ((descriptor.extensions.sylfNative as { flow?: string } | undefined)?.flow === "endless" ? "endless" : "pages");
 
-export function note(libraryId: string, title: string | null, folderId: string | null, paper: InkPaper, template: string, flow: PageFlow = "pages"): Created {
+/** The most a note's starting blocks may take in its record. Larger ones are not kept. */
+export const STARTER_BYTES = 40_000;
+
+export function note(libraryId: string, title: string | null, folderId: string | null, paper: InkPaper, template: string, flow: PageFlow = "pages", starter?: readonly unknown[]): Created {
   const d = base(libraryId, title ?? "Untitled note", "notebook", folderId), first = layeredPage(paper);
   d.streams.push(...first.streams);
   d.pages.push(first.page);
   d.requiredFeatures = [...LAYER_FEATURES];
   d.extensions.noteStyle = { ...noteStyle.DEFAULT_NOTE_STYLE, paper };
-  d.extensions.sylfNative = { surface: "note", template, autoTitle: title === null, ...(flow === "endless" ? { flow } : {}) };
+  // Plain JSON only: what the record keeps is exactly what was given, as JSON reads it back.
+  const kept = starter?.length && JSON.stringify(starter).length <= STARTER_BYTES ? JSON.parse(JSON.stringify(starter)) as DocumentDescriptor["extensions"][string][] : null;
+  d.extensions.sylfNative = { surface: "note", template, autoTitle: title === null, ...(flow === "endless" ? { flow } : {}), ...(kept ? { starter: kept } : {}) };
   return { descriptor: d, updates: first.updates };
 }
 
@@ -120,6 +125,11 @@ export function kindOf(descriptor: DocumentDescriptor): NoteKind {
 }
 
 export const templateOf = (descriptor: DocumentDescriptor) => (descriptor.extensions.sylfNative as { template?: string } | undefined)?.template ?? null;
+/** The blocks a note made from something else starts with, until it has text of its own (`CreateOptions.starter`). */
+export const starterOf = (descriptor: DocumentDescriptor): unknown[] | null => {
+  const starter = (descriptor.extensions.sylfNative as { starter?: unknown } | undefined)?.starter;
+  return Array.isArray(starter) && starter.length ? starter : null;
+};
 
 /** Whether this document uses per-page text and ink layers (the one note), rather than a single typed flow. */
 export const isLayeredNote = (descriptor: DocumentDescriptor) => descriptor.kind === "notebook" && (descriptor.extensions.sylfNative as { surface?: string } | undefined)?.surface !== "board";

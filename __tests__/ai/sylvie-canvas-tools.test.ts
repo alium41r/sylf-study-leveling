@@ -14,8 +14,8 @@ function recorder() {
 }
 
 describe("Sylvie's canvas tools", () => {
-  it("are display tools only: never mutation tools, and only these three", () => {
-    expect([...CANVAS_TOOL_NAMES].sort()).toEqual(["askStudent", "showSteps", "updateStep"]);
+  it("are display tools only: never mutation tools, and only these four", () => {
+    expect([...CANVAS_TOOL_NAMES].sort()).toEqual(["askStudent", "openWindow", "showSteps", "updateStep"]);
     for (const name of CANVAS_TOOL_NAMES) expect(MUTATION_TOOLS.has(name)).toBe(false);
     expect(CANVAS_TOOLS.every((tool) => tool.parameters?.type === "object")).toBe(true);
   });

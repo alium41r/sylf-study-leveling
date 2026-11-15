@@ -15,7 +15,7 @@ export function AskBar({ beside = false }: { beside?: boolean }) {
   const { space } = useTheme();
   const session = useSylvieCanvas();
   const field = useRef<ComponentRef<typeof TextField>>(null);
-  // "Or say it in your words" on her question hands the keyboard to this bar.
+  // "Or say it in your words" on her question, and "Ask about this" on a card, hand the keyboard to this bar.
   const focus = session?.askFocus ?? 0;
   useEffect(() => { if (focus) field.current?.focus(); }, [focus]);
   if (!session) return null;

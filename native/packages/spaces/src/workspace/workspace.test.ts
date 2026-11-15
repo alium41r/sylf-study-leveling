@@ -398,6 +398,22 @@ describe("layouts", () => {
     for (const window of openWindows(state)) expect(contains(area, window)).toBe(true);
     expect(fitWorkspace(INITIAL_WORKSPACE, frame).zoom).toBeLessThan(0.3);
   });
+
+  it("fits Sylvie's cards with the windows when she is on the canvas, and not her window, which is not drawn then", () => {
+    // Stage 6 live run: with her on the canvas, Fit framed her unseen window and left her reply out of view.
+    let state = opened(INITIAL_WORKSPACE, "sylvie", "pdfs");
+    const [sylvie, pdf] = state.windows;
+    state = moveWindow(state, sylvie.id, 400, 400);
+    state = moveWindow(state, pdf.id, 2800, 1600);
+    const cards = [{ x: 3600, y: 1568, width: 420, height: 300 }, { x: 4100, y: 2400, width: 420, height: 500 }];
+    const area = clearWorld(fitWorkspace(state, frame, { rects: cards, instead: sylvie.id }), frame);
+    for (const card of cards) expect(contains(area, card)).toBe(true);
+    expect(contains(area, openWindows(state).find((window) => window.id === pdf.id)!)).toBe(true);
+    // Her window is far to the left and is not part of what is fitted: the view is tighter than one that includes it.
+    expect(fitWorkspace(state, frame, { rects: cards, instead: sylvie.id }).zoom).toBeGreaterThan(fitWorkspace(state, frame, { rects: cards }).zoom);
+    // With no cards the windows are fitted as before.
+    expect(fitWorkspace(state, frame, null)).toEqual(fitWorkspace(state, frame));
+  });
 });
 
 describe("lifecycle", () => {

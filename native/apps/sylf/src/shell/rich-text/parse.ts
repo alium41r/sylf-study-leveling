@@ -33,12 +33,25 @@ export interface RichTextOptions {
 
 export const safeHref = (href: string) => (/^https?:\/\/[^\s]+$/i.test(href.trim()) ? href.trim() : null);
 
+// A web address written out bare (`https://…`, or in angle brackets) is a link too: she often writes one that way, and it was drawn as plain
+// words that could not be pressed (Stage 5 and Stage 6 live runs). The sentence's own punctuation after it is not part of the address.
+/** A bare address as written in a sentence, without the full stop, comma or closing bracket that follows it. */
+function bareAddress(token: string): string {
+  let url = token.startsWith("<") ? token.slice(1, -1) : token;
+  for (;;) {
+    const end = url.at(-1) ?? "";
+    const unpaired = (open: string, close: string) => end === close && url.split(close).length > url.split(open).length;
+    if (/[.,;:!?*_~'"]/.test(end) || unpaired("(", ")") || unpaired("[", "]") || unpaired("{", "}")) url = url.slice(0, -1);
+    else return url;
+  }
+}
+
 // Inline maths is `$…$` (Pandoc's rule: no space just inside either dollar, and no digit right after the closing one, so "$5 and $10" stays money),
 // `\\(…\\)` or `$$…$$` written inside a line. `\\$` is a literal dollar.
-const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))/g;
+const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>"'`]+)/g;
 /** Bold or italic text keeps the maths, code and links inside it: `**Check at $x=0$.**` is bold words around a formula. */
 function styled(kind: "bold" | "italic", inner: string): Span[] {
-  if (!/[$`\\[]/.test(inner)) return [{ kind, text: inner }];
+  if (!/[$`\\[]|https?:\/\//.test(inner)) return [{ kind, text: inner }];
   return parseInline(inner).map((span) => (span.kind === "text" ? { kind, text: span.text } : span));
 }
 
@@ -57,7 +70,15 @@ export function parseInline(source: string): Span[] {
     else if (match[5]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });
     else if (match[6]) spans.push({ kind: "math", text: token.slice(2, -2).trim() });
     else if (match[7]) spans.push({ kind: "math", text: token.slice(1, -1) });
-    else {
+    else if (match[9]) {
+      const url = bareAddress(token);
+      const href = safeHref(url);
+      if (!href) { text(token); last = at + token.length; continue; }
+      spans.push({ kind: "link", text: url, href });
+      // What followed the address in the sentence (a full stop, a closing bracket) is read on as words.
+      last = token.startsWith("<") ? at + token.length : at + url.length;
+      continue;
+    } else {
       const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token);
       const href = link ? safeHref(link[2]!) : null;
       if (href && link) spans.push({ kind: "link", text: link[1]!, href });

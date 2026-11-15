@@ -62,6 +62,25 @@ export interface NewCalendarEvent { id: string; title: string; day: string; endD
 
 const dayAfter = (day: string) => { const next = new Date(`${day}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); return next.toISOString().slice(0, 10); };
 
+const SYLVIE_UNAVAILABLE = "Sylvie could not answer just now. Try again shortly.";
+/**
+ * What a refused turn says to the student. The server names some refusals by a code in `error` with the sentence beside it in `message`:
+ * the code was shown as it stood ("DAILY_QUOTA_EXHAUSTED", found in the Stage 6 live run). The day's allowance is said from the reset time
+ * the server sends, in the student's own time: it is counted by their local day, though the server's sentence says "midnight UTC".
+ */
+export function refusalWords(value: { error?: unknown; message?: unknown; used?: unknown; limit?: unknown; resetsAt?: unknown }): string | null {
+  const code = typeof value.error === "string" && /^[A-Z][A-Z0-9_]+$/.test(value.error) ? value.error : null;
+  if (code === "DAILY_QUOTA_EXHAUSTED") {
+    const count = typeof value.limit === "number" && value.limit > 0 ? ` (${value.limit} a day)` : "";
+    const reset = typeof value.resetsAt === "string" ? new Date(value.resetsAt) : null;
+    const known = reset && !Number.isNaN(reset.getTime());
+    const when = !known ? " More tomorrow." : reset.getHours() === 0 && reset.getMinutes() === 0 ? " More after midnight." : ` More at ${reset.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`;
+    return `You've used today's messages to Sylvie${count}.${when}`;
+  }
+  if (typeof value.error === "string" && !code) return value.error;
+  return typeof value.message === "string" && value.message.trim() ? value.message : null;
+}
+
 export function createReads(client: BackendClient) {
   return {
     plan: createPlanReads(client),
@@ -148,7 +167,7 @@ export function createReads(client: BackendClient) {
         const event = lines.find((line) => line.startsWith("event:"))?.slice(6).trim();
         const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
         if (!event || !data) return;
-        let value: { text?: unknown; sessionId?: unknown; reply?: unknown; error?: unknown; message?: unknown; status?: unknown; pendingAction?: unknown; plannerHandoff?: unknown; phase?: unknown; label?: unknown };
+        let value: { text?: unknown; sessionId?: unknown; reply?: unknown; error?: unknown; message?: unknown; status?: unknown; pendingAction?: unknown; plannerHandoff?: unknown; phase?: unknown; label?: unknown; used?: unknown; limit?: unknown; resetsAt?: unknown };
         try { value = JSON.parse(data); } catch { return; }
         // Canvas events are model output: checked, and dropped when they do not fit.
         if (event === "step") { const step = sylvieStepEventSchema.safeParse(value); if (step.success) turn.onStep?.(step.data); return; }
@@ -160,7 +179,7 @@ export function createReads(client: BackendClient) {
         else if (event === "session" && typeof value.sessionId === "number") { session = value.sessionId; turn.onSession(value.sessionId); }
         else if (event === "status" && typeof (value.label ?? value.phase ?? value.message) === "string") turn.onStatus?.(String(value.label ?? value.phase ?? value.message));
         else if (event === "result") { if (typeof value.sessionId === "number") session = value.sessionId; reply = typeof value.reply === "string" ? value.reply : text; const pending = pendingActionSchema.safeParse(value.pendingAction); pendingAction = pending.success ? pending.data : null; const handoff = value.plannerHandoff as { request?: unknown } | null | undefined; planRequest = typeof handoff?.request === "string" && handoff.request.trim() ? handoff.request.trim().slice(0, 2000) : null; }
-        else if (event === "error") failure = new BackendError(value.status === 429 ? "rate-limited" : "server", typeof value.error === "string" && Number(value.status) < 500 ? value.error : "Sylvie could not answer just now. Try again shortly.");
+        else if (event === "error") failure = new BackendError(value.status === 429 ? "rate-limited" : "server", Number(value.status) < 500 ? refusalWords(value) ?? SYLVIE_UNAVAILABLE : SYLVIE_UNAVAILABLE);
       };
       if (images.length > SYLVIE_IMAGE_LIMIT) throw new BackendError("invalid", `Attach up to ${SYLVIE_IMAGE_LIMIT} images at a time.`);
       if (images.some((image) => image.size !== undefined && image.size > SYLVIE_IMAGE_BYTES)) throw new BackendError("invalid", "Each image must be 5 MB or less.");

@@ -144,9 +144,29 @@ function searchFailure(error: unknown): { reason: string; timedOut: boolean } {
  * provider returned for a specification page) or nothing at all. Such a page is named by its own first heading once read, or by its site.
  */
 export function usableTitle(raw: unknown): string {
-  const title = oneLine(raw, CANVAS_LIMITS.sourceTitle);
-  return !title || /^[|\-\s]/.test(title) || (title.match(/\|/g)?.length ?? 0) >= 2 ? "" : title;
+  const whole = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  // A row of a table: it starts with a bar, or one of its cells is empty or only a number ("6 | 6.1 | Hypothesis test…"). A title whose
+  // parts are words ("Further Mechanics | Mathematics 9231 | Educate A Change", which the Stage 6 live run lost to this rule) is a title.
+  const cells = whole.split("|").map((cell) => cell.trim());
+  if (!whole || /^[|\-\s]/.test(whole) || (cells.length >= 3 && cells.some((cell) => !cell || /^[\d.]+$/.test(cell)))) return "";
+  // A search provider often adds the start of the page to its title: the site's "Skip to content" link, its "Opens in a new window" labels,
+  // or the page's heading again ("Past Papers [PDFs] - Past Papers…"), as the Stage 6 live run showed. A title is read part by part, and
+  // a part that is page furniture, or says again what an earlier part said, is left out. Nothing is known about any one site.
+  const pieces = whole.split(/(\s+[-–—|·•]\s+)/);
+  const plainOf = (words: string) => words.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const kept: { words: string; joiner: string }[] = [];
+  let dropped = false;
+  for (let index = 0; index < pieces.length; index += 2) {
+    const words = pieces[index]!.replace(/(?:…|\.{3})$/, "").trim();
+    const plain = plainOf(words);
+    if (!plain || PAGE_FURNITURE.test(plain) || kept.some((part) => plainOf(part.words).startsWith(plain))) { dropped = true; continue; }
+    kept.push({ words, joiner: pieces[index - 1] ?? "" });
+  }
+  // A title with nothing to leave out is kept exactly as it was written.
+  return oneLine(dropped ? kept.map((part, index) => (index ? part.joiner : "") + part.words).join("") : whole, CANVAS_LIMITS.sourceTitle);
 }
+/** Words a page's chrome says, never its title: skip links, new-window labels, menus, sign-in and cookie notices, loading and error text. */
+const PAGE_FURNITURE = /^(?:skip to (?:main )?content|skip navigation|(?:opens?|opening) (?:in|an?) .*|.*\bopens (?:in a new|an external)\b.*|menu|home|search|log ?in|sign ?in|sign ?up|register|cookies?(?: .*)?|accept (?:all )?cookies|loading|please wait|just a moment|untitled|access denied|page not found|404(?: .*)?|javascript (?:is )?(?:required|disabled).*|enable javascript.*)$/;
 /** The first heading of a page's text (`htmlToText` writes HTML headings as `#` lines), as a title. */
 const firstHeading = (text: string) => usableTitle(/^#{1,3}\s+(.{4,160})$/m.exec(text.slice(0, 4_000))?.[1]?.replace(/[#*_`]/g, "") ?? "");
 

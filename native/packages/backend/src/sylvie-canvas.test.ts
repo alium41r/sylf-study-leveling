@@ -1,7 +1,8 @@
+import { BackendError } from "./errors";
 import { describe, expect, it } from "vitest";
 import { sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema } from "./contracts";
 import type { BackendClient } from "./client";
-import { createReads } from "./reads";
+import { createReads, refusalWords } from "./reads";
 import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
 
 const fence = (name: string, value: unknown) => ["```" + name, typeof value === "string" ? value : JSON.stringify(value), "```"].join("\n");
@@ -76,6 +77,25 @@ describe("a turn sent to Sylvie", () => {
   }
   const frame = (event: string, data: unknown) => `event: ${event}\ndata: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
   const result = frame("result", { reply: "Done.", sessionId: 4 });
+
+  it("says a refusal in words, never by its code, and the day's allowance in the student's own time", async () => {
+    // Stage 6 live run: the ask bar showed "DAILY_QUOTA_EXHAUSTED".
+    // The reset the server sends is the student's own midnight, as an instant: said as "after midnight", or as a time when it is not midnight here.
+    const midnight = new Date(2026, 10, 16, 0, 0, 0);
+    const refused = await turn([frame("error", { status: 429, error: "DAILY_QUOTA_EXHAUSTED", limit: 10, used: 10, message: "Daily AI limit reached (10/10 prompts). Resets at midnight UTC.", resetsAt: midnight.toISOString() })]).catch((error: unknown) => error as BackendError);
+    expect(refused).toBeInstanceOf(BackendError);
+    expect((refused as BackendError).kind).toBe("rate-limited");
+    expect((refused as BackendError).message).toBe("You've used today's messages to Sylvie (10 a day). More after midnight.");
+    expect(refusalWords({ error: "DAILY_QUOTA_EXHAUSTED", limit: 10, resetsAt: new Date(2026, 10, 16, 5, 30, 0).toISOString() })).toMatch(/^You've used today's messages to Sylvie \(10 a day\)\. More at 0?5[:.]30/);
+    expect((refused as BackendError).message).not.toMatch(/DAILY_QUOTA|UTC/);
+    expect(refusalWords({ error: "DAILY_QUOTA_EXHAUSTED" })).toBe("You've used today's messages to Sylvie. More tomorrow.");
+    // Another code falls back to the server's sentence; a sentence in `error` is used as it is; a 5xx never shows server text.
+    expect(refusalWords({ error: "SOME_OTHER_CODE", message: "That file is too large." })).toBe("That file is too large.");
+    expect(refusalWords({ error: "SOME_OTHER_CODE" })).toBeNull();
+    expect(refusalWords({ error: "Attach up to 4 images at a time." })).toBe("Attach up to 4 images at a time.");
+    const broken = await turn([frame("error", { status: 503, error: "upstream exploded: stack trace" })]).catch((error: unknown) => error as BackendError);
+    expect((broken as BackendError).message).toBe("Sylvie could not answer just now. Try again shortly.");
+  });
 
   it("sends what it always did for an ordinary turn", async () => {
     const { body, timeoutMs } = await turn([result]);

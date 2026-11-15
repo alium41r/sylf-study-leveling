@@ -15,7 +15,8 @@ const SHOWN = 3;
 function Chip({ label, onPress, testID, icon, hint }: { label: string; onPress: () => void; testID: string; icon: IconName; hint: string }) {
   const { color, shape, space } = useTheme();
   return (
-    <Press testID={testID} label={hint} role="button" onPress={onPress} minHit={32} radius={shape.radius.full} style={{ flexShrink: 1, minWidth: 0 }}
+    // A long name gives way before a short one: with three windows shared, "Calculator" was cut to "C…" beside two long titles (Stage 6).
+    <Press testID={testID} label={hint} role="button" onPress={onPress} minHit={32} radius={shape.radius.full} style={{ flexShrink: Math.max(1, label.length), minWidth: 64 }}
       bodyStyle={{ height: 24, maxWidth: 200, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space.sm, backgroundColor: color.selected }}>
       <Icon name={icon} size={12} color={color.inkFaint} />
       <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>{label}</Text>

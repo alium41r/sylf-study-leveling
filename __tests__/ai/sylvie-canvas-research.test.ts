@@ -90,9 +90,27 @@ describe("Sylvie's research tools", () => {
 
   it("name a page by its site, or by its own first heading once read, when the provider's title is a table fragment (as in the live run)", async () => {
     expect(usableTitle("| 6 | 6.1 | Hypothesis test and confidence interval for the variance of a Normal distribution")).toBe("");
-    expect(usableTitle("A | B | C")).toBe("");
+    expect(usableTitle("6 | 6.1 | Hypothesis test and confidence interval")).toBe("");
+    expect(usableTitle("Topic || Marks")).toBe("");
+    // Words between bars are a title's parts, not a table row (Stage 6 live run).
+    expect(usableTitle("Further Mechanics · Page 1 · Applied Mathematics Questions | Mathematics 9231 | Educate A Change")).toBe("Further Mechanics · Page 1 · Applied Mathematics Questions | Mathematics 9231 | Educate A Change");
     expect(usableTitle("Edexcel Further Maths | Save My Exams")).toBe("Edexcel Further Maths | Save My Exams");
     expect(usableTitle("  ")).toBe("");
+    // Stage 6 live run: the provider added page furniture and the page's own heading to its titles.
+    expect(usableTitle("Cambridge International AS and A Level Further Mathematics 3: Further Mechanics - Skip to content")).toBe("Cambridge International AS and A Level Further Mathematics 3: Further Mechanics");
+    expect(usableTitle("FurtherMechanics - Opens in a new window Opens an external website Opens an external website in a new window")).toBe("FurtherMechanics");
+    expect(usableTitle("Edexcel (Pearson) A Level Further Maths Past Papers [PDFs & Mark Schemes] - Edexcel A Level Further Maths Past Papers")).toBe("Edexcel (Pearson) A Level Further Maths Past Papers [PDFs & Mark Schemes] - Edexcel A Level Further Maths Past Papers");
+    expect(usableTitle("Cambridge (CIE) A Level Further Maths Paper 3 Past Papers [PDFs & Mark Schemes] - Cambridge (CIE) A Level Further Maths…")).toBe("Cambridge (CIE) A Level Further Maths Paper 3 Past Papers [PDFs & Mark Schemes]");
+    expect(usableTitle("Momentum & Impulse | Edexcel A Level Further Maths: Further Mechanics 1 Exam Questions & Answers 2017 [PDF] - Momentum…")).toBe("Momentum & Impulse | Edexcel A Level Further Maths: Further Mechanics 1 Exam Questions & Answers 2017 [PDF]");
+    expect(usableTitle("Skip to main content - Menu - Log in")).toBe("");
+    expect(usableTitle("Just a moment...")).toBe("");
+    // A real title with a dash, a year range or the word "home" inside it is kept whole.
+    expect(usableTitle("Edexcel IAL Maths Past Papers & Mark Schemes (2019–2025)")).toBe("Edexcel IAL Maths Past Papers & Mark Schemes (2019–2025)");
+    expect(usableTitle("Home learning - Past papers")).toBe("Home learning - Past papers");
+    expect(usableTitle("Search and rescue - A history")).toBe("Search and rescue - A history");
+    // A site's name that begins with the page's subject is not a repeat of it.
+    expect(usableTitle("Maths - Maths Genie")).toBe("Maths - Maths Genie");
+    expect(usableTitle("x".repeat(400)).length).toBeLessThanOrEqual(120);
     fetchSpy.mockResolvedValueOnce(new Response("<html><body><h1>A Level Further Mathematics: Further Mechanics 1</h1><p>Momentum and impulse, work energy and power, elastic strings and springs, elastic collisions.</p></body></html>", { status: 200, headers: { "content-type": "text/html" } }));
     const { turn, research, sources } = setup([result("https://college.example/further-maths", "| 6 | 6.1 | Hypothesis test and confidence interval", 1), result("https://other.example/x", "", 2)]);
     turn.call("showSteps", { steps: [{ id: "syllabus", title: "Syllabus" }] });
@@ -232,6 +250,32 @@ describe("Sylvie's research tools", () => {
       expect(turn.steps()[0]!.status).toBe("done");
       finish = {};
     }
+  });
+
+  it("tell her the facts when she closes a step she searched for without trying a page, so she cannot say a page failed", async () => {
+    // Stage 6 live run: she searched, read nothing for the step, marked it failed with "Couldn't open an official syllabus page" and told
+    // the student the same. Nothing had been tried.
+    const { turn, research } = setup([result("https://good.example/p", "Good", 1)]);
+    turn.call("showSteps", { steps: [{ id: "spec", title: "Find the syllabus" }, { id: "papers", title: "Past papers" }, { id: "sum", title: "Summarise" }] });
+    await research.call("searchWeb", { query: "further mechanics syllabus", step: "spec" });
+    // Marking it reading herself is not a read.
+    expect(turn.call("updateStep", { id: "spec", status: "reading" })).toEqual({ ok: true });
+    const closed = turn.call("updateStep", { id: "spec", status: "failed", note: "Couldn't open an official page" });
+    expect(closed.ok).toBe(true);
+    expect(String(closed.facts)).toMatch(/searched once and did not try to read any page/);
+    expect(String(closed.facts)).toMatch(/own knowledge/);
+    expect(String(turn.call("updateStep", { id: "spec", status: "done" }).facts)).toMatch(/did not try to read any page/);
+    // A step whose page she did read, one whose page she tried and could not read, and one with no research get no such line.
+    await research.call("searchWeb", { query: "m1 past papers", step: "papers" });
+    await research.call("readWebPage", { url: "https://good.example/p", step: "papers" });
+    expect(turn.call("updateStep", { id: "papers", status: "done" })).toEqual({ ok: true });
+    expect(turn.call("updateStep", { id: "sum", status: "done" })).toEqual({ ok: true });
+    const failing = setup([result("https://bad.example/p", "Bad", 1)]);
+    fetchSpy.mockRejectedValue(new TypeError("network"));
+    failing.turn.call("showSteps", { steps: [{ id: "spec", title: "Find the syllabus" }] });
+    await failing.research.call("searchWeb", { query: "further mechanics syllabus", step: "spec" });
+    await failing.research.call("readWebPage", { url: "https://bad.example/p", step: "spec" });
+    expect(failing.turn.call("updateStep", { id: "spec", status: "failed", note: "Couldn't open the page" })).toEqual({ ok: true });
   });
 
   it("leave a step she marked herself to her", async () => {

@@ -273,17 +273,36 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   const takenRow: number[] = [];
   /** The same places at their real size, without the room a growing card keeps below it (see `after`). */
   const takenNow: Rect[] = [];
-  const take = (key: string, rect: Rect, row: number, transient = false) => { taken.push(asObstacle(key, rect)); takenRow.push(row); takenNow.push(transient ? { ...rect, width: 0, height: 0 } : rect); };
+  /** The card each place in `taken` belongs to. */
+  const takenKey: string[] = [];
+  const take = (key: string, rect: Rect, row: number, transient = false) => { taken.push(asObstacle(key, rect)); takenRow.push(row); takenKey.push(key); takenNow.push(transient ? { ...rect, width: 0, height: 0 } : rect); };
   turns.forEach((row, index) => { for (const card of row) {
     const place = known(card.key);
     if (place && !place.hidden) take(card.key, { x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, index, card.transient);
   } });
-  /** Each step's sources, and the step under that step: a source card taller than its step takes the next step (and its sources) down with it. */
-  const sideBySide: { side: string; next: string }[] = [];
-  for (const row of turns) for (const card of row) {
-    if (!card.after) continue;
-    const next = row.find((other) => other.below === card.after);
-    if (next) sideBySide.push({ side: card.key, next: next.key });
+  /**
+   * Her steps hang in a column in the order she listed them, and each step's sources sit beside it. `previous` is the step above a step, `side`
+   * its sources. The column is settled from these on every layout (below), because her sources arrive in any order: she runs searches side
+   * by side, and a later step's pages often come back first (found by the Stage 6 live run, where a step's sources stood two steps lower and
+   * the steps changed places).
+   */
+  const column: { step: string; previous?: string; side?: string }[] = [];
+  /** For a step's sources: the steps under that step and their sources. They give way to it (they are pushed down) rather than stand in its way. */
+  const lowerInColumn = new Map<string, Set<string>>();
+  for (const row of turns) {
+    const hung = new Set(row.filter((card) => card.below).map((card) => card.key));
+    const sideOf = (step: string) => row.find((other) => other.after === step)?.key;
+    for (const card of row) {
+      if (card.below) column.push({ step: card.key, ...(hung.has(card.below) ? { previous: card.below } : {}), ...(sideOf(card.key) ? { side: sideOf(card.key)! } : {}) });
+      if (!card.after) continue;
+      const lower = new Set<string>();
+      for (let next = row.find((other) => other.below === card.after); next && !lower.has(next.key); next = row.find((other) => other.below === next!.key)) {
+        lower.add(next.key);
+        const side = sideOf(next.key);
+        if (side) lower.add(side);
+      }
+      lowerInColumn.set(card.key, lower);
+    }
   }
   let rowTop = thread.anchor.y;
   let rowLeft = thread.anchor.x;
@@ -357,7 +376,9 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       // A step (and its sources) keeps its place even when a later row is already there: that row is pushed down below, rather than the
       // step jumping past it. A step's sources sit level with it even under her answer while the turn is live: her answer is open
       // then, but she is searching, not writing, and if it does grow it pushes them down like any card below it.
-      const blocking = by ? takenNow.filter((_, index) => takenRow[index]! <= rowIndex) : over ? taken.filter((_, index) => takenRow[index]! <= rowIndex) : taken;
+      // The steps under its step, and their sources, never stand in a step's sources' way: they move down for it (the column is settled below).
+      const lower = lowerInColumn.get(card.key);
+      const blocking = by ? takenNow.filter((_, index) => takenRow[index]! <= rowIndex && !lower?.has(takenKey[index]!)) : over ? taken.filter((_, index) => takenRow[index]! <= rowIndex) : taken;
       const rect = placeCard(start, { width: card.size.width, height }, [...obstacles, ...blocking], CARD_GAP);
       added[card.key] = rect;
       rects[card.key] = rect;
@@ -373,8 +394,9 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   // Her "Thinking" card gives way to her words: it pushes nothing, and nothing is placed around it.
   const transient = new Set(turns.flat().filter((card) => card.transient).map((card) => card.key));
   const keys = Object.keys(rects).filter((key) => !transient.has(key));
-  const push = (key: string, under: Rect, above: Rect) => {
-    let moved: Rect = { ...under, y: below(above.y + above.height + CARD_GAP) };
+  /** Moves a card down to `y` (never up). */
+  const lower = (key: string, under: Rect, y: number) => {
+    let moved: Rect = { ...under, y };
     // Pushed past the bottom of the world, it goes to the nearest free place instead.
     if (moved.y + under.height > WORLD.height) moved = { ...placeCard(under, under, [...obstacles, ...Object.entries(rects).filter(([other]) => other !== key).map(([, rect]) => rect)], CARD_GAP), height: under.height };
     if (moved.x === under.x && moved.y === under.y) return false;
@@ -382,6 +404,14 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
     if (added[key]) added[key] = moved; else shifted[key] = moved;
     return true;
   };
+  const push = (key: string, under: Rect, above: Rect) => lower(key, under, below(above.y + above.height + CARD_GAP));
+  // A step's sources belong beside it: sources kept lower than their step (they were placed when something stood in the way, or by the
+  // layout before Stage 6) start again level with it. Whatever is in the way now pushes them down below, and their step comes with them.
+  for (const { step, side } of column) {
+    if (!side || !rects[side] || !rects[step] || fixed(side) || fixed(step) || rects[side]!.y <= rects[step]!.y) continue;
+    rects[side] = { ...rects[side]!, y: rects[step]!.y };
+    if (added[side]) added[side] = rects[side]!; else shifted[side] = rects[side]!;
+  }
   for (let pass = 0; pass < 32; pass++) {
     let changed = false;
     keys.sort((a, b) => rects[a]!.y - rects[b]!.y || rects[a]!.x - rects[b]!.x);
@@ -396,12 +426,21 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
         else if (!fixed(top)) changed = push(top, above, under) || changed;
       }
     }
-    // A step's sources keep the next step below them, so each step stays level with its own sources.
-    for (const { side, next } of sideBySide) {
-      const above = rects[side];
-      const under = rects[next];
-      if (!above || !under || fixed(next) || under.y >= above.y + above.height + CARD_GAP) continue;
-      changed = push(next, under, above) || changed;
+    // Her steps' column. Cards only ever move down here, so it settles.
+    for (const { step, previous, side } of column) {
+      if (!rects[step]) continue;
+      // In her order: a step stays under the step before it, and under that step's sources when they are the taller of the two. Sources the
+      // student moved away are no longer beside their step, and hold nothing down.
+      const before = previous ? column.find((other) => other.step === previous)?.side : undefined;
+      for (const key of [previous, before && !fixed(before) ? before : undefined]) {
+        const above = key ? rects[key] : undefined;
+        if (above && !fixed(step) && rects[step]!.y < above.y + above.height + CARD_GAP) changed = push(step, rects[step]!, above) || changed;
+      }
+      // Level with its own sources: whichever of the two is lower, the other comes down to it.
+      if (!side || !rects[side] || fixed(side) || fixed(step)) continue;
+      const level = Math.max(rects[step]!.y, rects[side]!.y);
+      if (rects[step]!.y < level) changed = lower(step, rects[step]!, level) || changed;
+      if (rects[side]!.y < level) changed = lower(side, rects[side]!, level) || changed;
     }
     if (!changed) break;
   }

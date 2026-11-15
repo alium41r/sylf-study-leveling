@@ -344,6 +344,7 @@ describe("Sylvie's canvas surface, seeing the workspace (Stage 4)", () => {
     mocks.generate.mockClear();
     await events(await POST(streamed("What is question 3 asking?", { surface: "canvas" })));
     expect(firstPrompt()).not.toContain("WORKSPACE REFERENCE (the windows");
+    expect((mocks.generate.mock.calls[0]?.[0] as { content?: string }[]).at(-1)!.content).toBe("What is question 3 asking?");
     expect(firstPrompt()).not.toContain("Mechanics notes");
   });
 
@@ -357,6 +358,16 @@ describe("Sylvie's canvas surface, seeing the workspace (Stage 4)", () => {
     expect(prompt).toContain("A particle of mass 2 kg");
     expect(prompt.indexOf("WORKSPACE REFERENCE (the windows")).toBeLessThan(prompt.indexOf("CANVAS."));
     expect(advertisedNames()).toContain("openWindow");
+    // Her copy of the message says the windows came with it (Stage 6 live run: she denied seeing a page that was in the reference,
+    // because she had said so a message earlier). Only a count: none of the windows' own words.
+    const history = mocks.generate.mock.calls[0]?.[0] as { role: string; content?: string }[];
+    const asked = history.at(-1)!.content!;
+    expect(asked).toContain("the student shares 2 open windows with you");
+    expect(asked).toContain("whatever was said earlier");
+    expect(asked.endsWith("What is question 3 on this page asking?")).toBe(true);
+    expect(asked).not.toContain("Mechanics notes");
+    expect(asked).not.toContain("A particle of mass");
+    expect(mocks.messages.find((message) => message.type === "USER" && String(message.content).includes("question 3 on this page"))!.content).toBe("What is question 3 on this page asking?");
     // The turn's own record keeps only the student's words and her reply: nothing from their windows.
     const stored = mocks.messages.map((message) => message.content).join("\n");
     expect(stored).not.toContain("A particle of mass 2 kg");

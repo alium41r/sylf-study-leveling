@@ -65,10 +65,11 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
   return (
     <View style={{ flex: 1 }}>
       <View style={[column, { paddingHorizontal: space.md, paddingTop: space.sm, flexDirection: "row", gap: space.sm, alignItems: "center", justifyContent: "flex-end" }]}>
-        {list.length > 1 ? <><View style={{ flex: 1, minWidth: 0 }}><Select label="Conversation" hideLabel value={String(threadId)} options={list.map((item) => ({ value: String(item.id), label: item.title }))} onChange={(value) => switchTo(Number(value))} /></View><Button title="New" size="small" variant="ghost" onPress={() => switchTo(null)} /></> : null}
+        {/* "New" is offered from the first conversation on: with only one, there was no way to start a second from her window. */}
+        {list.length ? <><View style={{ flex: 1, minWidth: 0 }}><Select label="Conversation" hideLabel value={String(threadId)} options={list.map((item) => ({ value: String(item.id), label: item.title }))} onChange={(value) => switchTo(Number(value))} /></View><Button title="New" size="small" variant="ghost" onPress={() => switchTo(null)} /></> : null}
         {canvasAllowed ? <IconButton icon="grid" size="small" bare label="Put Sylvie on the canvas" testID="sylvie-to-canvas" disabled={turn.working} onPress={() => putSylvieOnCanvas(model, window.id)} /> : null}
       </View>
-      {onCanvas && !canvasAllowed ? <View style={[column, { paddingHorizontal: space.md }]}><Text variant="caption" tone="soft" testID="sylvie-canvas-later">Sylvie goes back on the canvas when you return to the Canvas layout.</Text></View> : null}
+      {onCanvas && !canvasAllowed ? <View style={[column, { paddingHorizontal: space.md }]}><Text variant="caption" tone="soft" testID="sylvie-canvas-later">{workspace.layout === "free" ? "Sylvie goes back on the canvas when the window is wider." : "Sylvie goes back on the canvas when you return to the Canvas layout."}</Text></View> : null}
       <ToolPage ref={scroller} onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={[column, { flexGrow: 1, justifyContent: empty ? "center" : "flex-start", padding: space.md, gap: space.lg }]}>
         {empty ? <View testID="sylvie-empty"><EmptyState compact icon="sylvie" title="Ask Sylvie" message="Get help with your plan, your progress or what you’re studying." /></View> : null}

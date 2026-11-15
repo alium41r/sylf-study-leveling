@@ -48,6 +48,28 @@ describe("checklists and callouts", () => {
       { kind: "paragraph", spans: [{ kind: "text", text: "after" }] },
     ]);
   });
+  it("reads a web address written out bare as a link, without the sentence's punctuation after it", () => {
+    // Stage 5 and 6 live runs: "question paper + mark scheme per session: https://mathsaurus.com/edexcel-a-level-further-maths-past-papers"
+    expect(parseInline("per session: https://mathsaurus.com/edexcel-a-level-further-maths-past-papers")).toEqual([
+      { kind: "text", text: "per session: " },
+      { kind: "link", text: "https://mathsaurus.com/edexcel-a-level-further-maths-past-papers", href: "https://mathsaurus.com/edexcel-a-level-further-maths-past-papers" },
+    ]);
+    expect(parseInline("See https://example.com/a. Then (https://example.com/b), or <https://example.com/c>!")).toEqual([
+      { kind: "text", text: "See " }, { kind: "link", text: "https://example.com/a", href: "https://example.com/a" },
+      { kind: "text", text: ". Then (" }, { kind: "link", text: "https://example.com/b", href: "https://example.com/b" },
+      { kind: "text", text: "), or " }, { kind: "link", text: "https://example.com/c", href: "https://example.com/c" }, { kind: "text", text: "!" },
+    ]);
+    // Brackets that belong to the address stay in it; a query string and a fragment too.
+    expect(parseInline("https://en.wikipedia.org/wiki/Moment_(physics)")).toEqual([{ kind: "link", text: "https://en.wikipedia.org/wiki/Moment_(physics)", href: "https://en.wikipedia.org/wiki/Moment_(physics)" }]);
+    expect(parseInline("https://example.com/p?year=2024&paper=3#q1,")[0]).toEqual({ kind: "link", text: "https://example.com/p?year=2024&paper=3#q1", href: "https://example.com/p?year=2024&paper=3#q1" });
+    // Inside bold it is still a link; a Markdown link, code and anything that is not http(s) are read as before.
+    expect(parseInline("**Papers: https://example.com/x**")).toEqual([{ kind: "bold", text: "Papers: " }, { kind: "link", text: "https://example.com/x", href: "https://example.com/x" }]);
+    expect(parseInline("[site](https://example.com/a)")).toEqual([{ kind: "link", text: "site", href: "https://example.com/a" }]);
+    expect(parseInline("`https://example.com/a`")).toEqual([{ kind: "code", text: "https://example.com/a" }]);
+    expect(parseInline("javascript:alert(1) and ftp://example.com and www.example.com").some((span) => span.kind === "link")).toBe(false);
+    expect(parseInline("https://")).toEqual([{ kind: "text", text: "https://" }]);
+  });
+
   it("keeps a plain list plain, including a link that starts with a bracket", () => {
     expect(parseRichText("- a\n- [x](https://example.com)")[0]).toMatchObject({ kind: "list" });
   });

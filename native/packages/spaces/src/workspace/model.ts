@@ -34,6 +34,8 @@ export interface WorkspaceModel {
   /** The camera came to rest here. */
   commitCamera(camera: Camera): void;
   fit(): void;
+  /** What stands on the canvas besides windows (Sylvie's cards), and the window they stand in for, so Fit shows them. Null when there is nothing. */
+  setCanvasContent(content: { rects: readonly Rect[]; instead?: string | null } | null): void;
   resetView(): void;
   zoomBy(factor: number): void;
   zoomTo(zoom: number): void;
@@ -60,6 +62,8 @@ export function createWorkspaceModel(store: Pick<SpacesStore, "getSnapshot" | "s
   let raw = store.getSnapshot().state.snapshots.workspace;
   let current = parseWorkspaceState(raw);
   let frame = CLOSED_FRAME;
+  /** Never kept: it is what the screen is drawing now. */
+  let canvasContent: { rects: readonly Rect[]; instead?: string | null } | null = null;
   let attached = false;
   let summoned: ToolId | null = null;
   const listeners = new Set<() => void>();
@@ -145,7 +149,8 @@ export function createWorkspaceModel(store: Pick<SpacesStore, "getSnapshot" | "s
     setLayout: (layout) => write(applyLayout(current, layout, frame)),
     setDock: (place) => write(setDockPlace(current, place)),
     commitCamera: pointCamera,
-    fit: () => pointCamera(fitWorkspace(current, frame)),
+    fit: () => pointCamera(fitWorkspace(current, frame, canvasContent)),
+    setCanvasContent(content) { canvasContent = content; },
     resetView: () => pointCamera(clampCamera(HOME_CAMERA, frame.viewport)),
     zoomBy(factor) { pointCamera(zoomAt(current.camera, current.camera.zoom * factor, { x: frame.viewport.width / 2, y: frame.viewport.height / 2 }, frame.viewport)); },
     zoomTo(zoom) { pointCamera(zoomAt(current.camera, zoom, { x: frame.viewport.width / 2, y: frame.viewport.height / 2 }, frame.viewport)); },

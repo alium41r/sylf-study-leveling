@@ -112,14 +112,20 @@ export function boundStepEvent(raw: Partial<StepEvent> | null | undefined): Step
   const note = oneLine(raw.note, CANVAS_LIMITS.note);
   return { id, ...(title ? { title } : {}), ...(detail ? { detail } : {}), status: raw.status, ...(note ? { note } : {}) };
 }
+/** A choice that only says the student will answer in their own words: "Other", "Something else", "None of these", "I'll type it". */
+const OWN_WORDS_CHOICE = /^(?:other|others|something else|none of (?:these|them|the above)|not listed|not here)\s*(?:$|[-–—:;,.(])|^(?:an)?other (?:one|option|board|level|subject|exam|answer)\s*$|\b(?:i(?:['’]ll| will)|let me) (?:type|write|say|tell|explain)\b|\b(?:type|write) (?:it|my own|your own)\b|\bown words\b/i;
 export function boundQuestionEvent(raw: Partial<CanvasQuestion> | null | undefined): QuestionEvent | null {
   if (!raw) return null;
   const id = slug(raw.id);
   const text = oneLine(raw.text, CANVAS_LIMITS.question);
   if (!id || !text) return null;
   const choices: string[] = [];
+  const free = raw.allowFree !== false;
   for (const choice of Array.isArray(raw.choices) ? raw.choices : []) {
     const words = oneLine(choice, CANVAS_LIMITS.choice);
+    // "Other — I'll type it" is not an answer: tapped, those words would be sent as the student's answer (Stage 6 live run). The app
+    // always offers "Or say it in your words" when free answers are allowed, so such a choice is left out.
+    if (free && OWN_WORDS_CHOICE.test(words)) continue;
     if (words && !choices.some((other) => other.toLowerCase() === words.toLowerCase())) choices.push(words);
     if (choices.length === CANVAS_LIMITS.choices) break;
   }
@@ -257,6 +263,9 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
   const found: SourceEvent[] = [];
   /** How each researched step's current research (its searching, or its reading) went: it fails only when nothing it tried worked. */
   const tried = new Map<string, { phase: "searching" | "reading"; ok: number }>();
+  /** What her research on each step came to, whatever she says about the step: searches run, pages she tried to read, pages read. */
+  const work = new Map<string, { searches: number; reads: number; read: number }>();
+  const workOn = (id: string) => { let record = work.get(id); if (!record) { record = { searches: 0, reads: 0, read: 0 }; work.set(id, record); } return record; };
   const opened = new Set<string>();
   let label = "";
   const send = (event: StepEvent) => { if (events < CANVAS_LIMITS.stepEvents) { events++; emit?.step(event); } };
@@ -301,6 +310,12 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     if (note) step.note = note; else delete step.note;
     send({ id: step.id, status: step.status, ...(note ? { note } : {}) });
     relabel();
+    // She is closing a step she searched for without trying to read a page. In the Stage 6 live run she then told the student a page
+    // "couldn't be opened", which never happened. The facts go back with the result, so her words about the step can be true.
+    const done = work.get(step.id);
+    if ((step.status === "done" || step.status === "failed") && done && done.searches > 0 && done.reads === 0) {
+      return { ok: true, facts: `For this step you searched ${done.searches === 1 ? "once" : `${done.searches} times`} and did not try to read any page. Do not tell the student a page couldn't be opened, read or found: nothing was tried. Either read a result now with readWebPage and this step's id, or say plainly that this part comes from the search results' titles and snippets and your own knowledge.` };
+    }
     return { ok: true };
   };
 
@@ -347,12 +362,14 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
       if (!step) return undefined;
       // A step that moves from searching to reading is judged on its reading.
       if (tried.get(step.id)?.phase !== phase) tried.set(step.id, { phase, ok: 0 });
+      if (phase === "searching") workOn(step.id).searches++; else workOn(step.id).reads++;
       mark(step, phase);
       return step.id;
     },
     end(id, phase, outcome) {
       const step = id ? steps.get(id) : undefined;
       const record = id ? tried.get(id) : undefined;
+      if (id && outcome.ok && phase === "reading") workOn(id).read++;
       // She changed the step herself meanwhile: her word stands.
       if (!step || !record || record.phase !== phase) return;
       if (outcome.ok) { record.ok++; if (step.status === "failed") mark(step, phase); return; }

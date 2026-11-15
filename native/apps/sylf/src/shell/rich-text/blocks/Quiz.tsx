@@ -6,6 +6,7 @@ import { Button, Icon, Press, Text, useTheme } from "@sylf/design-system";
 import type { QuizQuestion } from "../payloads";
 import { parseInline } from "../parse";
 import { plainText, Spans } from "../Spans";
+import { quizScore } from "./quiz-score";
 
 const LETTERS = "ABCDEF";
 
@@ -62,7 +63,7 @@ export function Quiz({ questions }: { questions: QuizQuestion[] }) {
       {questions.map((item, index) => <Question key={index} item={item} number={index + 1} picked={picks[index]} onPick={(choice) => setPicks((old) => (old[index] !== undefined ? old : { ...old, [index]: choice }))} />)}
       {touched ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          {choosing.length ? <Text variant="caption" tone="soft" style={{ flex: 1 }} testID="sylvie-quiz-score">{right} of {marked.length} right{marked.length < choosing.length ? ` so far (${choosing.length} to answer)` : ""}</Text> : <View style={{ flex: 1 }} />}
+          {choosing.length ? <Text variant="caption" tone="soft" style={{ flex: 1 }} testID="sylvie-quiz-score">{quizScore(right, marked.length, choosing.length)}</Text> : <View style={{ flex: 1 }} />}
           <Button title="Try again" size="small" variant="ghost" icon="reset" testID="sylvie-quiz-reset" onPress={() => setPicks({})} />
         </View>
       ) : null}

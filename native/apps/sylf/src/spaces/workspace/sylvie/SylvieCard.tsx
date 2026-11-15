@@ -90,7 +90,7 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   const onLayout = (event: LayoutChangeEvent) => { if (!overview) session?.reportHeight(card.key, event.nativeEvent.layout.height); };
 
   const items: MenuItem[] = [
-    { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.setDraft(`About “${spoken}”: `) },
+    { key: "ask", label: "Ask about this", icon: "sylvie", onSelect: () => session?.askAbout(spoken) },
     // A local copy of her words in the student's own library. Nothing is sent, and her card stays.
     ...((card.kind === "card" || card.kind === "answer") && !card.open && card.body.trim() ? [{ key: "keep", label: "Keep as note", detail: "A new note with this card's words", icon: "notes" as IconName, onSelect: () => void session?.keepAsNote(card) }] : []),
     ...(canCopy && card.kind !== "status" ? [{ key: "copy", label: card.kind === "source" ? "Copy links" : "Copy", icon: "copy" as IconName, onSelect: () => { void copyText(card.kind === "question" || card.kind === "ask" ? card.body : card.kind === "step" ? card.title : card.kind === "source" ? (card.sources ?? []).map((source) => `${source.title}: ${source.url}`).join("\n") : card.title && card.kind === "card" ? `## ${card.title}\n\n${card.body}` : card.body).then((done) => notice(done ? "Copied" : "Couldn't copy that")); } }] : []),

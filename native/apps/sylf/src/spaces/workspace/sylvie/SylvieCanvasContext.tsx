@@ -53,6 +53,8 @@ export interface SylvieCanvasSession {
   hide(key: string): void;
   draft: string;
   setDraft(text: string): void;
+  /** "Ask about this" on a card: starts the ask bar's words with the card's name and gives it the keyboard. */
+  askAbout(title: string): void;
   /** Sends the ask bar's words: an answer to her question while `answering` is set. */
   send(text: string): Promise<boolean>;
   /** Answers her question with one of its choices (or the student's own words), sent as an answer to it. */
@@ -180,6 +182,11 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     const place = placed[card.key] ?? (fallback[card.key] ? placed[fallback[card.key]!] : undefined);
     return [{ ...card, rect, moved: place?.moved ?? false, provisional: !place }];
   })) : []), [layout, built, placed, fallback]);
+  // Fit shows her cards too, and leaves out her window, which is not drawn while she is on the canvas.
+  useEffect(() => {
+    workspace.setCanvasContent(windowId ? { rects: rows.flat().filter((card) => !card.provisional).map((card) => card.rect), instead: windowId } : null);
+    return () => workspace.setCanvasContent(null);
+  }, [workspace, windowId, rows]);
   // Branches: across each row from left to right, down her column of steps from the question, from each step across to its sources, and
   // down from the foot of each row's column (its last step, or its first card) to the next row's first card.
   const connections = useMemo(() => {
@@ -276,6 +283,9 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const answer = useCallback((question: SylvieQuestion, words: string) => sendTurn(words, question), [sendTurn]);
   const retry = useCallback((step: SylvieStep) => sendTurn(`Retry the step ${step.title}`, null), [sendTurn]);
   const answerInOwnWords = useCallback((question: SylvieQuestion | null) => { setAnswering(question); if (question) setAskFocus((count) => count + 1); }, []);
+  // The card's menu hands the keyboard back to its own button as it closes, so the ask bar takes it a moment later: before Stage 6 the
+  // words were put in the bar but the student had to click into it to go on typing.
+  const askAbout = useCallback((title: string) => { setDraft(`About “${title}”: `); setTimeout(() => setAskFocus((count) => count + 1), 80); }, []);
 
   const show = useCallback(async (target: WorkspaceWindow) => {
     if (attachments.length >= ATTACH_LIMIT) { notice(`Sylvie can be shown up to ${ATTACH_LIMIT} pictures at a time.`); return; }
@@ -328,10 +338,10 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     reportHeight,
     move: (cardKey, x, y) => canvas.move(key, owner(cardKey), x, y),
     hide: (cardKey) => canvas.hide(key, owner(cardKey)),
-    draft, setDraft, send, answer, answering, answerInOwnWords, retry, askFocus,
+    draft, setDraft, askAbout, send, answer, answering, answerInOwnWords, retry, askFocus,
     stop: () => turn.stop(),
     backToWindow: () => putSylvieInWindow(workspace, window.id),
     share, attachments, show, unattach, keepAsNote, noteOffer, addToNote, declineNote,
-  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, send, answer, answering, answerInOwnWords, retry, askFocus, turn, workspace, share, attachments, show, unattach, keepAsNote, noteOffer, addToNote, declineNote]);
+  } : null), [window, conversation, key, rows, connections, writing, follow, canvas, reportHeight, owner, draft, askAbout, send, answer, answering, answerInOwnWords, retry, askFocus, turn, workspace, share, attachments, show, unattach, keepAsNote, noteOffer, addToNote, declineNote]);
   return <Context.Provider value={session}>{children}</Context.Provider>;
 }

@@ -517,11 +517,18 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
+    // The model's copy of the student's message says when their windows came with it. What she can see changes from one message to the
+    // next (they agree to share, hide a window, open another), and in the Stage 6 live run she said she had no page while that page was
+    // in this turn's reference, because she had said so one message earlier. Only a count goes here: the windows' own words stay in
+    // the labelled reference block, and the stored message is the student's words alone.
+    const sharing = workspace
+      ? `[With this message the student shares ${workspace.windows.length === 1 ? "one open window" : `${workspace.windows.length} open windows`} with you. They are in the WORKSPACE REFERENCE in your instructions, which is what you can see now, whatever was said earlier in this conversation.]\n`
+      : "";
     const currentUserMsg: NormalizedMessage = {
       role: "user",
-      content: answered
+      content: sharing + (answered
         ? `[The student is answering your question: "${answered.question.text}"]\n${messageText || "(They sent a picture.)"}`
-        : messageText || "Please analyze this attachment.",
+        : messageText || "Please analyze this attachment."),
       parts: imageParts.length ? imageParts : undefined
     };
     normalizedHistory.push(currentUserMsg);

@@ -447,8 +447,13 @@ function arrangePreset(state: WorkspaceState, layout: "focus" | "split" | "assis
 }
 
 
-export function fitWorkspace(state: WorkspaceState, frame: Frame): Camera {
-  const bounds = boundsOf(openWindows(state));
+/**
+ * The camera that shows everything on the canvas. `canvas` is what stands on the canvas besides windows (Sylvie's cards), and the window
+ * that is not drawn while it does (her own, which steps aside for them): before Stage 6, Fit framed that unseen window and left her cards
+ * out of view.
+ */
+export function fitWorkspace(state: WorkspaceState, frame: Frame, canvas: { rects: readonly Rect[]; instead?: string | null } | null = null): Camera {
+  const bounds = boundsOf([...openWindows(state).filter((window) => window.id !== canvas?.instead), ...(canvas?.rects ?? [])]);
   return bounds ? frameRect(bounds, frame, GRID * 2, 1) : frameRect({ x: 0, y: 0, width: WORLD.width, height: WORLD.height }, frame, GRID, 1);
 }
 

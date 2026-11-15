@@ -14,6 +14,17 @@ function recorder() {
 }
 
 describe("Sylvie's canvas tools", () => {
+
+  it("leaves out a choice that only says the student will answer in their own words, when they can anyway", () => {
+    // Stage 6 live run: her fifth choice was "Other — I'll type it"; tapped, those words would have been sent as the answer.
+    const asked = boundQuestionEvent({ id: "board", text: "Which exam board are you on?", choices: ["Edexcel IAL (WME01)", "AQA A-level Further Maths", "CIE (9231)", "Other — I'll type it", "Something else", "None of these", "I'll tell you", "Other"], allowFree: true })!;
+    expect(asked.choices).toEqual(["Edexcel IAL (WME01)", "AQA A-level Further Maths", "CIE (9231)"]);
+    expect(asked.allowFree).toBe(true);
+    // A real answer that starts with the word stays, and so does "Not sure".
+    expect(boundQuestionEvent({ id: "s", text: "Which science?", choices: ["Other sciences", "Not sure", "Otherwise physics"], allowFree: true })!.choices).toEqual(["Other sciences", "Not sure", "Otherwise physics"]);
+    // When only the choices may be picked, "Other" is all the student has, so it stays.
+    expect(boundQuestionEvent({ id: "s", text: "Which?", choices: ["A", "Other"], allowFree: false })!.choices).toEqual(["A", "Other"]);
+  });
   it("are display tools only: never mutation tools, and only these four", () => {
     expect([...CANVAS_TOOL_NAMES].sort()).toEqual(["askStudent", "openWindow", "showSteps", "updateStep"]);
     for (const name of CANVAS_TOOL_NAMES) expect(MUTATION_TOOLS.has(name)).toBe(false);

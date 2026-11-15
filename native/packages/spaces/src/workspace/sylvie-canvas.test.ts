@@ -181,11 +181,12 @@ describe("layoutThread", () => {
     // Her next card reads on from her answer, not from the sources.
     expect(live.rects["2:topics"]).toMatchObject({ x: 924 + 420 + CARD_GAP, y: 560 });
     expect(overlaps(Object.values(live.rects))).toBe(false);
-    // When her answer grows into them, they move down rather than overlap; nothing else in the column moves.
+    // When her answer grows into them, they move down rather than overlap, and their step comes down with them, so the two stay level.
     state = placeCards(state, "7", live.added);
     const grown = layoutThread({ thread: state.threads["7"]!, turns: [row], heights: { ...heights, "2:answer": 400 }, obstacles: [] });
     expect(grown.shifted["2:src-a"]!.y).toBeGreaterThanOrEqual(560 + 400 + CARD_GAP);
-    expect(grown.rects["2:step-a"]).toMatchObject({ x: 560, y: 700 });
+    expect(grown.rects["2:step-a"]).toMatchObject({ x: 560, y: grown.rects["2:src-a"]!.y });
+    expect(grown.rects["2:step-b"]!.y).toBeGreaterThanOrEqual(grown.rects["2:step-a"]!.y + 64 + CARD_GAP);
     expect(overlaps(Object.values(grown.rects))).toBe(false);
     // Laid out from nothing (a saved reply on a fresh canvas, or sources that came before her words): the sources sit beside their step,
     // and her answer reads on to their right at the top of the row, so the row reads question, steps and sources, then her words.
@@ -214,6 +215,62 @@ describe("layoutThread", () => {
     const live = [card("l:q", CARD_SIZE.question), { ...card("l:step-a", CARD_SIZE.step), below: "l:q" }, { ...card("l:status", CARD_SIZE.question), transient: true }, { ...card("l:src-a", CARD_SIZE.source), after: "l:step-a" }];
     const withStatus = layoutThread({ thread, turns: [live], heights: { "l:q": 72, "l:step-a": 60, "l:status": 100, "l:src-a": 120 }, obstacles: [] });
     expect(withStatus.rects["l:src-a"]!.y).toBe(withStatus.rects["l:step-a"]!.y);
+  });
+
+  it("keeps her steps in her order with each one's sources beside it, whichever step's sources arrive first", () => {
+    // The Stage 6 live run: she ran two searches at once and the second step's pages came back first. The first step's sources were then
+    // placed two steps lower, the second step was pushed under them, and the third step ended above the second.
+    let state = placeCards(withThread({ x: 2688, y: 1568 }), "7", {
+      "1:q": { x: 2688, y: 1568, width: 308, height: 112 }, "2:answer": { x: 3052, y: 1568, width: 420, height: 106 },
+      "2:step-spec": { x: 2688, y: 1736, width: 308, height: 84 }, "2:step-papers": { x: 2688, y: 1876, width: 308, height: 84 }, "2:step-summary": { x: 2688, y: 2016, width: 308, height: 44 },
+    });
+    const spec = { ...card("2:step-spec", CARD_SIZE.step), below: "1:q" };
+    const papers = { ...card("2:step-papers", CARD_SIZE.step), below: "2:step-spec" };
+    const summary = { ...card("2:step-summary", CARD_SIZE.step), below: "2:step-papers" };
+    const specPages = { ...card("2:src-spec", CARD_SIZE.source), after: "2:step-spec" };
+    const papersPages = { ...card("2:src-papers", CARD_SIZE.source), after: "2:step-papers" };
+    const heights: Record<string, number> = { "1:q": 112, "2:answer": 106, "2:step-spec": 84, "2:step-papers": 84, "2:step-summary": 44, "2:src-spec": 112, "2:src-papers": 130 };
+    const settled = (rects: Record<string, Rect>) => {
+      expect(rects["2:src-spec"]?.y ?? rects["2:step-spec"]!.y).toBe(rects["2:step-spec"]!.y);
+      expect(rects["2:src-papers"]!.y).toBe(rects["2:step-papers"]!.y);
+      expect(rects["2:step-papers"]!.y).toBeGreaterThanOrEqual(rects["2:step-spec"]!.y + rects["2:step-spec"]!.height + CARD_GAP);
+      expect(rects["2:step-summary"]!.y).toBeGreaterThanOrEqual(rects["2:step-papers"]!.y + rects["2:step-papers"]!.height + CARD_GAP);
+      expect(rects["2:step-summary"]!.y).toBeGreaterThanOrEqual(rects["2:src-papers"]!.y + rects["2:src-papers"]!.height + CARD_GAP);
+      expect(overlaps(Object.values(rects))).toBe(false);
+    };
+    // The second step's pages first: beside it.
+    const first = layoutThread({ thread: state.threads["7"]!, turns: [[card("1:q", CARD_SIZE.question), spec, papers, papersPages, summary, card("2:answer", CARD_SIZE.answer)]], heights, obstacles: [], growing: ["2:answer"] });
+    expect(first.added["2:src-papers"]).toMatchObject({ x: 3052, y: 1876 });
+    settled(first.rects);
+    state = placeCards(state, "7", first.added);
+    // Then the first step's: beside the first step, with the second step and its pages moved down for them, and the steps still in order.
+    const row = [card("1:q", CARD_SIZE.question), spec, specPages, papers, papersPages, summary, card("2:answer", CARD_SIZE.answer)];
+    const second = layoutThread({ thread: state.threads["7"]!, turns: [row], heights, obstacles: [], growing: ["2:answer"] });
+    expect(second.added["2:src-spec"]).toMatchObject({ x: 3052, y: 1736 });
+    settled(second.rects);
+    state = placeCards(state, "7", second.added);
+    // The first step did not work, so it grows (its reason and Try again): everything under it moves down together.
+    const failed = layoutThread({ thread: state.threads["7"]!, turns: [row], heights: { ...heights, "2:step-spec": 164 }, obstacles: [] });
+    settled(failed.rects);
+    expect(failed.rects["2:step-papers"]!.y).toBeGreaterThanOrEqual(1736 + 164 + CARD_GAP);
+    // Places kept by the layout before this fix (the first step's sources two steps down): the sources go back beside their step.
+    const legacy = placeCards(withThread({ x: 2688, y: 1568 }), "7", {
+      "1:q": { x: 2688, y: 1568, width: 308, height: 112 }, "2:answer": { x: 3052, y: 1568, width: 420, height: 106 },
+      "2:step-spec": { x: 2688, y: 1736, width: 308, height: 84 }, "2:step-papers": { x: 2688, y: 1876, width: 308, height: 84 }, "2:step-summary": { x: 2688, y: 2016, width: 308, height: 44 },
+      "2:src-papers": { x: 3052, y: 1876, width: 364, height: 130 }, "2:src-spec": { x: 3052, y: 2072, width: 364, height: 112 },
+    });
+    expect(legacy.threads["7"]!.cards["2:src-spec"]!.y).toBe(2072);
+    const healed = layoutThread({ thread: legacy.threads["7"]!, turns: [row], heights, obstacles: [] });
+    expect(healed.rects["2:step-spec"]!.y).toBe(1736);
+    expect(healed.rects["2:src-spec"]!.y).toBe(1736);
+    settled(healed.rects);
+    // Sources the student dragged away stay where they put them, and no longer hold their step or the next one down.
+    const moved = moveCard(state, "7", "2:src-spec", 4200, 2800);
+    const free = layoutThread({ thread: moved.threads["7"]!, turns: [row], heights, obstacles: [] });
+    expect(free.rects["2:src-spec"]).toMatchObject({ x: 4200, y: 2800 });
+    expect(free.rects["2:step-spec"]!.y).toBe(1736);
+    expect(free.rects["2:step-papers"]!.y).toBe(1876);
+    expect(free.rects["2:src-papers"]!.y).toBe(1876);
   });
 
   it("puts a card she wrote for a window beside that window, level with its top, without moving the rest of her row", () => {

@@ -30,6 +30,12 @@ export interface SylvieTurnOptions {
 /** The server allows 8 steps a turn; so does the screen. */
 const STEP_LIMIT = 8;
 /** A step she showed or updated, merged into the turn's list: a new step needs its title, an update keeps the rest of what was shown. */
+/**
+ * Whether a stopped turn leaves anything on screen. One stopped before she showed anything (no words, steps, pages or question) is gone: the
+ * student's words go back into the ask bar to send again. Before Stage 6 it stayed, with her "Thinking" card, for good (Stage 6 live run).
+ */
+export const keepsAfterStop = (shown: { reply: string; steps: number; sources: number; question: boolean }) => !!shown.reply.trim() || shown.steps > 0 || shown.sources > 0 || shown.question;
+
 export function mergeStep(steps: readonly SylvieStep[], event: SylvieStepEvent): SylvieStep[] {
   const at = steps.findIndex((step) => step.id === event.id);
   if (at === -1) return event.title && steps.length < STEP_LIMIT ? [...steps, { ...event, title: event.title }] : [...steps];
@@ -54,6 +60,8 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
   /** The question this turn answers, while it is being sent. */
   const [answering, setAnswering] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  /** What the turn in flight has shown so far, read when it is stopped. */
+  const shown = useRef({ reply: "", steps: 0, sources: 0, question: false });
   const [confirming, setConfirming] = useState(false);
   const flight = useRef<AbortController | null>(null);
   useEffect(() => () => flight.current?.abort(), []);
@@ -79,16 +87,17 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     const controller = new AbortController();
     flight.current = controller;
     setAsked(text); setReply(""); setAnswer(null); setStatus(null); setFailure(null); setProposal(null); setPlanRequest(null); setSteps([]); setQuestion(null); setSources([]); setAnswering(answers); setWorking(true);
+    shown.current = { reply: "", steps: 0, sources: 0, question: false };
     let ok = false;
     try {
       const turn = {
-        onDelta: setReply, onSession: setChatId, onStatus: setStatus,
+        onDelta: (words: string) => { shown.current.reply = words; setReply(words); }, onSession: setChatId, onStatus: setStatus,
         // A fallback attempt starts her reply again, and with it her steps, sources and question.
-        onReset: () => { setReply(""); setSteps([]); setQuestion(null); setSources([]); },
-        onStep: (event: SylvieStepEvent) => setSteps((old) => mergeStep(old, event)),
+        onReset: () => { shown.current = { reply: "", steps: 0, sources: 0, question: false }; setReply(""); setSteps([]); setQuestion(null); setSources([]); },
+        onStep: (event: SylvieStepEvent) => { shown.current.steps++; setSteps((old) => mergeStep(old, event)); },
         // The stream reader keeps the turn's pages, merged and bounded as the server keeps them.
-        onSource: (_source: SylvieSource, all: SylvieSource[]) => setSources(all),
-        onQuestion: setQuestion,
+        onSource: (_source: SylvieSource, all: SylvieSource[]) => { shown.current.sources = all.length; setSources(all); },
+        onQuestion: (asking: SylvieQuestion) => { shown.current.question = true; setQuestion(asking); },
         onAction: (action: SylvieAction) => { if (flight.current === controller) actions.current?.(action); },
       };
       const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images, ...(surface === "canvas" && workspace ? { workspace } : {}) });
@@ -125,6 +134,7 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
     flight.current = null;
     controller.abort();
     setWorking(false); setStatus(null);
+    if (!keepsAfterStop(shown.current)) setAsked(null);
   }, []);
   /** Stops a turn in flight and forgets its words. */
   const reset = useCallback(() => { flight.current?.abort(); flight.current = null; setAsked(null); setReply(""); setAnswer(null); setProposal(null); setPlanRequest(null); setFailure(null); setStatus(null); setSteps([]); setQuestion(null); setSources([]); setAnswering(null); setWorking(false); }, []);

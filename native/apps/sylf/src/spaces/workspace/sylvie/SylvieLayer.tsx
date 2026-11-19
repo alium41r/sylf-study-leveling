@@ -28,7 +28,7 @@ export function SylvieLayer({ overview, zoom }: { overview: boolean; zoom: Share
   if (!session) return null;
   return (
     <View testID="sylvie-canvas" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      {session.connections.map((line) => <Connector key={line.key} from={line.from} to={line.to} active={line.active} />)}
+      {session.connections.map((line) => <Connector key={line.key} from={line.from} to={line.to} active={line.active} seed={line.key} weight={line.weight} />)}
       {session.rows.flat().map((card) => <SylvieCard key={card.key} card={card} overview={overview} zoom={zoom} />)}
       {session.writing ? <Marker card={session.writing} /> : null}
     </View>

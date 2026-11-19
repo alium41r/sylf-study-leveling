@@ -143,7 +143,9 @@ export function createBackendProxy({ origin, fetch, vault, clientName, openExter
     const path = `${url.pathname}${url.search}`;
     const body = hasBody(request) ? await request.arrayBuffer() : undefined;
     try {
-      const upstream = await /** @type {NonNullable<typeof authorized>} */ (authorized)(path, { method: request.method, headers: forwardHeaders(request), ...(body ? { body } : {}) });
+      // The renderer's cancel goes on to the server: a Stop on Sylvie's canvas ends her turn there too, rather than after she has written
+      // several seconds more (found by the Stage 6 live run). A request that was already cancelled is not sent.
+      const upstream = await /** @type {NonNullable<typeof authorized>} */ (authorized)(path, { method: request.method, headers: forwardHeaders(request), signal: request.signal, ...(body ? { body } : {}) });
       if (url.pathname === "/api/auth/logout-all" && upstream.ok) await tokens?.end();
       return relay(upstream);
     } catch {

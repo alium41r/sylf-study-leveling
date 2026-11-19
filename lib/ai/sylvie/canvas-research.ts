@@ -162,13 +162,27 @@ export function usableTitle(raw: unknown): string {
     if (!plain || PAGE_FURNITURE.test(plain) || kept.some((part) => plainOf(part.words).startsWith(plain))) { dropped = true; continue; }
     kept.push({ words, joiner: pieces[index - 1] ?? "" });
   }
-  // A title with nothing to leave out is kept exactly as it was written.
-  return oneLine(dropped ? kept.map((part, index) => (index ? part.joiner : "") + part.words).join("") : whole, CANVAS_LIMITS.sourceTitle);
+  // A title with nothing to leave out is kept exactly as it was written. One that is only a scrap of an address or a file ("www", "index",
+  // "pdf": the Stage 6 live run showed a page titled "www") says nothing about the page.
+  const title = oneLine(dropped ? kept.map((part, index) => (index ? part.joiner : "") + part.words).join("") : whole, CANVAS_LIMITS.sourceTitle);
+  return (title.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 2 || /^(?:www|https?|index|home|default|untitled|document|file|pdf|download)(?:\.\w{2,4})?$/i.test(title) ? "" : title;
 }
 /** Words a page's chrome says, never its title: skip links, new-window labels, menus, sign-in and cookie notices, loading and error text. */
 const PAGE_FURNITURE = /^(?:skip to (?:main )?content|skip navigation|(?:opens?|opening) (?:in|an?) .*|.*\bopens (?:in a new|an external)\b.*|menu|home|search|log ?in|sign ?in|sign ?up|register|cookies?(?: .*)?|accept (?:all )?cookies|loading|please wait|just a moment|untitled|access denied|page not found|404(?: .*)?|javascript (?:is )?(?:required|disabled).*|enable javascript.*)$/;
 /** The first heading of a page's text (`htmlToText` writes HTML headings as `#` lines), as a title. */
 const firstHeading = (text: string) => usableTitle(/^#{1,3}\s+(.{4,160})$/m.exec(text.slice(0, 4_000))?.[1]?.replace(/[#*_`]/g, "") ?? "");
+
+/**
+ * A site's "not found" page, which many sites serve with success rather than an error: the address it ended on says so (`/404.html`,
+ * `/not-found`, `/error`), or a short page opens by saying so. A long page that only mentions a 404 is a page.
+ */
+export function notFoundPage(finalUrl: string, text: string): boolean {
+  let path = "";
+  try { path = new URL(finalUrl).pathname.toLowerCase(); } catch { /* not a URL */ }
+  if (/(?:^|\/)(?:404|410|not[-_]?found|page[-_]?not[-_]?found|error[-_]?404|404[-_]?error)(?:\.[a-z]+)?\/?$/.test(path)) return true;
+  const start = text.slice(0, 600).replace(/\s+/g, " ");
+  return text.length < 4_000 && /^\W*404\b|\b(?:error|page) 404\b|\b404 ?[-–—:|]? ?(?:error|not found|page)\b|\b(?:page (?:was )?not found|page (?:cannot|can['’]t|could not|couldn['’]t) be found|(?:can['’]t|cannot|couldn['’]t) (?:seem to )?find (?:the|this|that) page|page (?:you(?:['’]re| are) looking for|you requested) (?:does not|doesn['’]t|no longer) exists?)/i.test(start);
+}
 
 /** Page text for her: whitespace tidied, control characters gone, at most `pageChars`, in pieces. */
 function pieces(text: string): { text: string[]; partial: boolean } {
@@ -273,6 +287,12 @@ export function createCanvasResearch(turn: CanvasTurn, { known = [], budget, dep
     read.add(url);
     try {
       const page = await within(pageMs, signal, (bounded) => fetchPage(url, { signal: bounded, extractText: true }));
+      // A site's "not found" page is not the page she asked for, though it loads (in the Stage 6 live run Pearson redirected a PDF to its
+      // 404 page, and she was given that as the page's text and shown it as read).
+      if (notFoundPage(page.finalUrl, page.text)) {
+        turn.research.end(step, "reading", { ok: false, reason: `Couldn't read ${site}: page not found` });
+        return { error: "That page no longer exists: the site showed its \"page not found\" page instead. Try another result, or carry on without it. Never guess what it says." };
+      }
       const body = pieces(page.text);
       const title = readable.get(url) || firstHeading(page.text) || site;
       if (body.text.join("").replace(/\s+/g, "").length < 40) {

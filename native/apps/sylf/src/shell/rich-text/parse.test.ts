@@ -48,6 +48,25 @@ describe("checklists and callouts", () => {
       { kind: "paragraph", spans: [{ kind: "text", text: "after" }] },
     ]);
   });
+  it("reads _underscores_ as italic, but never an underscore inside a word or a formula", () => {
+    // Stage 6 live run: her note "_Stopped before I finished._" was drawn with its underscores.
+    expect(parseInline("_Stopped before I finished._")).toEqual([{ kind: "italic", text: "Stopped before I finished." }]);
+    expect(parseInline("I _did_ read it.")).toEqual([{ kind: "text", text: "I " }, { kind: "italic", text: "did" }, { kind: "text", text: " read it." }]);
+    expect(parseInline("snake_case and my_file_name stay")).toEqual([{ kind: "text", text: "snake_case and my_file_name stay" }]);
+    expect(parseInline("$x_1 + x_2$ and _ alone _")).toEqual([{ kind: "math", text: "x_1 + x_2" }, { kind: "text", text: " and _ alone _" }]);
+    expect(parseInline("`a_b_c`")).toEqual([{ kind: "code", text: "a_b_c" }]);
+    expect(parseInline("*star* still works")).toEqual([{ kind: "italic", text: "star" }, { kind: "text", text: " still works" }]);
+  });
+
+  it("leaves out a paragraph that is only escape characters a model wrote for line breaks", () => {
+    // Stage 6 live run: a stored reply began "\\n\\n" (a backslash and an n, twice) before her words.
+    expect(parseRichText("\\n\\n\n\nThe paper is out of 40 marks.")).toEqual([{ kind: "paragraph", spans: [{ kind: "text", text: "The paper is out of 40 marks." }] }]);
+    expect(parseRichText("\\n")).toEqual([]);
+    // Words that contain the characters stay as written, and so does a code block.
+    expect(parseRichText("Use \\n for a new line.")).toEqual([{ kind: "paragraph", spans: [{ kind: "text", text: "Use \\n for a new line." }] }]);
+    expect(parseRichText("```py\nprint('\\n')\n```")[0]).toMatchObject({ kind: "code" });
+  });
+
   it("reads a web address written out bare as a link, without the sentence's punctuation after it", () => {
     // Stage 5 and 6 live runs: "question paper + mark scheme per session: https://mathsaurus.com/edexcel-a-level-further-maths-past-papers"
     expect(parseInline("per session: https://mathsaurus.com/edexcel-a-level-further-maths-past-papers")).toEqual([

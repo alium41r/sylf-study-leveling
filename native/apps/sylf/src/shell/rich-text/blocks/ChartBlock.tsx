@@ -6,12 +6,10 @@ import { View } from "react-native";
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import { Text, useTheme } from "@sylf/design-system";
 import type { ChartPayload } from "../payloads";
-import { chartScale, formatValue } from "./chart-scale";
+import { axisLabels, chartScale, formatValue } from "./chart-scale";
 
 const HEIGHT = 200;
 const PAD = { top: 10, right: 8, bottom: 26, left: 44 };
-
-const short = (label: string, max: number) => (label.length > max ? `${label.slice(0, Math.max(1, max - 1))}…` : label);
 
 export function ChartBlock({ chart }: { chart: ChartPayload }) {
   const { color, space, shape, type } = useTheme();
@@ -24,6 +22,8 @@ export function ChartBlock({ chart }: { chart: ChartPayload }) {
   const band = plot.width / chart.labels.length;
   const x = (index: number) => PAD.left + band * (index + 0.5);
   const every = Math.max(1, Math.ceil((chart.labels.length * 44) / plot.width));
+  // About 7 points a character at this size: a label that would not fit is replaced by its number, with a key under the chart.
+  const { axis, key } = axisLabels(chart.labels, Math.max(3, Math.floor((band * every) / 7)));
   const ticks: number[] = [];
   for (let value = low; value <= high + step / 2; value += step) ticks.push(+value.toFixed(10));
   const barWidth = Math.max(2, Math.min(28, (band * 0.72) / chart.series.length));
@@ -40,7 +40,7 @@ export function ChartBlock({ chart }: { chart: ChartPayload }) {
               <Line key={`g${tick}`} x1={PAD.left} x2={PAD.left + plot.width} y1={y(tick)} y2={y(tick)} stroke={tick === 0 ? color.lineStrong : color.line} strokeWidth={1} />
             ))}
             {ticks.map((tick) => <SvgText key={`t${tick}`} x={PAD.left - 6} y={y(tick) + 4} textAnchor="end" {...text}>{formatValue(tick)}</SvgText>)}
-            {chart.labels.map((label, index) => (index % every === 0 ? <SvgText key={`l${index}`} x={x(index)} y={HEIGHT - 8} textAnchor="middle" {...text}>{short(label, Math.max(3, Math.floor((band * every) / 7)))}</SvgText> : null))}
+            {chart.labels.map((_label, index) => (index % every === 0 ? <SvgText key={`l${index}`} x={x(index)} y={HEIGHT - 8} textAnchor="middle" {...text}>{axis[index]}</SvgText> : null))}
             {chart.type === "bar"
               ? chart.series.map((series, seriesIndex) => series.values.map((value, index) => {
                 const left = x(index) - (barWidth * chart.series.length) / 2 + barWidth * seriesIndex;
@@ -54,6 +54,16 @@ export function ChartBlock({ chart }: { chart: ChartPayload }) {
           </Svg>
         ) : null}
       </View>
+      {key ? (
+        <View testID="sylvie-chart-key" style={{ gap: 2 }}>
+          {key.map((label, index) => (
+            <View key={index} style={{ flexDirection: "row", gap: space.sm }}>
+              <Text variant="caption" tone="soft" style={{ minWidth: 16, textAlign: "right" }}>{index + 1}</Text>
+              <Text variant="caption" style={{ flex: 1 }}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {chart.series.length > 1 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
           {chart.series.map((series, index) => (

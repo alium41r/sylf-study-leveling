@@ -16,6 +16,7 @@ import { openDocumentWindow } from "../notes/open-window";
 import { sharedDocuments } from "../sylvie-context";
 import { useSylvieConversation, type SylvieConversation } from "../tools/sylvie-conversation";
 import { putSylvieInWindow } from "./presence";
+import { treeBranches, type Branch } from "./connectors";
 import { buildTurns, livePlaces, type CanvasCard } from "./turns";
 import { useWorkspaceShare, type WorkspaceShare } from "./workspace-share";
 
@@ -30,7 +31,8 @@ export interface PlacedCard extends CanvasCard {
   /** Not given its place yet: it is laid out out of sight until every card it depends on has been measured. */
   provisional: boolean;
 }
-export interface Connection { from: Rect; to: Rect; key: string; /** She is writing in this row: its dots slide. */ active: boolean }
+/** A branch between two cards. `active` while she is writing in its row: its dots slide. */
+export type Connection = Branch;
 /** A picture the student chose to show her ("Show Sylvie"), sent with their next message. */
 export interface Attachment { key: string; label: string; file: PickedFile }
 /** A card she wrote beside an open note: the note it can be added to, and whether the student added it or said not now. */
@@ -189,31 +191,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   }, [workspace, windowId, rows]);
   // Branches: across each row from left to right, down her column of steps from the question, from each step across to its sources, and
   // down from the foot of each row's column (its last step, or its first card) to the next row's first card.
-  const connections = useMemo(() => {
-    const list: Connection[] = [];
-    const link = (from: PlacedCard, to: PlacedCard, active: boolean) => list.push({ from: from.rect, to: to.rect, key: `${from.key}>${to.key}`, active });
-    const feet: (PlacedCard | undefined)[] = [];
-    const firsts: (PlacedCard | undefined)[] = [];
-    rows.forEach((row, index) => {
-      const active = turn.working && index === rows.length - 1;
-      const settled = row.filter((card) => !card.provisional);
-      const flow = settled.filter((card) => card.kind !== "step" && !card.after).sort((a, b) => a.rect.x - b.rect.x || a.rect.y - b.rect.y);
-      const column = settled.filter((card) => card.kind === "step").sort((a, b) => a.rect.y - b.rect.y);
-      for (let at = 1; at < flow.length; at++) link(flow[at - 1]!, flow[at]!, active);
-      for (const card of settled) { const owner = card.after ? settled.find((other) => other.key === card.after) : undefined; if (owner) link(owner, card, active); }
-      let foot = flow[0];
-      for (const step of column) { if (foot && step.rect.y > foot.rect.y) link(foot, step, active); foot = step; }
-      firsts.push(flow[0] ?? column[0]);
-      feet.push(foot);
-    });
-    // The trunk joins a turn to the one above it in the same column; a turn that starts a new column starts a new branch.
-    firsts.forEach((first, index) => {
-      const above = feet[index - 1];
-      const head = firsts[index - 1];
-      if (first && above && head && first.rect.y > above.rect.y && Math.abs(first.rect.x - head.rect.x) <= TRUNK_REACH) link(above, first, turn.working && index === rows.length - 1);
-    });
-    return list;
-  }, [rows, turn.working]);
+  // Branches: a tree per turn, and a trunk from turn to turn (`treeBranches`).
+  const connections = useMemo(() => treeBranches(rows, turn.working, TRUNK_REACH), [rows, turn.working]);
   const writing = useMemo(() => {
     if (!turn.working) return null;
     const row = rows[rows.length - 1] ?? [];

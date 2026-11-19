@@ -15,7 +15,7 @@ function server(routes = {}) {
   const calls = [];
   const fetch = vi.fn(async (url, init = {}) => {
     const headers = new Headers(init.headers);
-    calls.push({ url, method: init.method ?? "GET", headers, credentials: init.credentials, body: init.body, cache: init.cache, redirect: init.redirect });
+    calls.push({ url, method: init.method ?? "GET", headers, credentials: init.credentials, body: init.body, cache: init.cache, redirect: init.redirect, signal: init.signal });
     const route = routes[new URL(url).pathname];
     return route ? route({ url, init, headers, calls }) : new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
   });
@@ -136,6 +136,17 @@ describe("what goes out", () => {
     expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
     push.close();
     await reader.cancel();
+  });
+
+  it("passes the renderer's cancel on to the server, so a Stop ends Sylvie's turn there too (Stage 6)", async () => {
+    const { proxy, calls } = await signedIn({ "/api/system-messages/chat": () => new Response(new ReadableStream(), { headers: { "content-type": "text/event-stream" } }) });
+    const stop = new AbortController();
+    await proxy.handle(app("/api/system-messages/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: stop.signal }));
+    const upstream = calls.at(-1);
+    expect(upstream.signal).toBeInstanceOf(AbortSignal);
+    expect(upstream.signal.aborted).toBe(false);
+    stop.abort();
+    expect(upstream.signal.aborted).toBe(true);
   });
 
   it("passes Sylvie's canvas fields and events through unchanged (sylvie canvas, Stage 3)", async () => {

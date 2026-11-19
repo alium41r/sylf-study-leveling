@@ -9,7 +9,7 @@ import type { SearchProvider, SearchResult } from "@/lib/planner/research/search
 import { SearchProviderError } from "@/lib/planner/research/search/provider-runtime";
 import { MUTATION_TOOLS } from "@/lib/ai/sylvie/action-server";
 import { CANVAS_TOOL_NAMES, attachCanvasTrailers, boundSourceEvent, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, readCanvasSources, stripCanvasTrailers, type SourceEvent, type StepEvent } from "@/lib/ai/sylvie/canvas-tools";
-import { RESEARCH_LIMITS, RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, scrubQuery, usableTitle, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
+import { RESEARCH_LIMITS, RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, scrubQuery, usableTitle, type ResearchBudget, notFoundPage } from "@/lib/ai/sylvie/canvas-research";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
 import { streamChat } from "@/lib/ai/sylvie/chat-stream-server";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
@@ -111,6 +111,10 @@ describe("Sylvie's research tools", () => {
     // A site's name that begins with the page's subject is not a repeat of it.
     expect(usableTitle("Maths - Maths Genie")).toBe("Maths - Maths Genie");
     expect(usableTitle("x".repeat(400)).length).toBeLessThanOrEqual(120);
+    // A scrap of an address or a file is not a title (Stage 6 live run: "www").
+    for (const scrap of ["www", "WWW", "index.html", "Download", "pdf", "--", "7"]) expect(usableTitle(scrap), scrap).toBe("");
+    expect(usableTitle("M1")).toBe("M1");
+    expect(usableTitle("M1 notes")).toBe("M1 notes");
     fetchSpy.mockResolvedValueOnce(new Response("<html><body><h1>A Level Further Mathematics: Further Mechanics 1</h1><p>Momentum and impulse, work energy and power, elastic strings and springs, elastic collisions.</p></body></html>", { status: 200, headers: { "content-type": "text/html" } }));
     const { turn, research, sources } = setup([result("https://college.example/further-maths", "| 6 | 6.1 | Hypothesis test and confidence interval", 1), result("https://other.example/x", "", 2)]);
     turn.call("showSteps", { steps: [{ id: "syllabus", title: "Syllabus" }] });
@@ -276,6 +280,26 @@ describe("Sylvie's research tools", () => {
     await failing.research.call("searchWeb", { query: "further mechanics syllabus", step: "spec" });
     await failing.research.call("readWebPage", { url: "https://bad.example/p", step: "spec" });
     expect(failing.turn.call("updateStep", { id: "spec", status: "failed", note: "Couldn't open the page" })).toEqual({ ok: true });
+  });
+
+  it("treat a site's \"not found\" page as a page that could not be read, not as the page she asked for", async () => {
+    // Stage 6 live run: Pearson redirected a PDF to its 404 page, served with success; she was given it as page text and it showed as read.
+    const { turn, research, sources } = setup([result("https://board.example/spec.pdf", "Specification", 1)]);
+    turn.call("showSteps", { steps: [{ id: "spec", title: "Read the specification" }] });
+    await research.call("searchWeb", { query: "further mechanics specification", step: "spec" });
+    fetchSpy.mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://board.example/en/campaigns/404.html" } }))
+      .mockResolvedValueOnce(page("Page not found | Board qualifications. Sorry, we can't seem to find the page you are looking for. Here are some useful links."));
+    const read = await research.call("readWebPage", { url: "https://board.example/spec.pdf", step: "spec" });
+    expect(read).toEqual({ error: expect.stringContaining("page not found") });
+    expect(turn.steps()[0]).toMatchObject({ status: "failed", note: "Couldn't read board.example: page not found" });
+    expect(sources.some((source) => source.read)).toBe(false);
+    // By its address, or by a short page that opens by saying so; a long page that only mentions a 404 is a page.
+    expect(notFoundPage("https://site.example/not-found", "Anything")).toBe(true);
+    expect(notFoundPage("https://site.example/errors/404/", "Anything")).toBe(true);
+    expect(notFoundPage("https://site.example/a", "404 - The page you requested does not exist.")).toBe(true);
+    expect(notFoundPage("https://site.example/maths/404-error-codes", "Error codes explained.")).toBe(false);
+    expect(notFoundPage("https://site.example/a", "Further Mechanics 1. " + "Momentum and impulse. ".repeat(300) + "Page not found")).toBe(false);
+    expect(notFoundPage("https://site.example/papers", "Past papers: question 404 is about circular motion. Show all.")).toBe(false);
   });
 
   it("leave a step she marked herself to her", async () => {

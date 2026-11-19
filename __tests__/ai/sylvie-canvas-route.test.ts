@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/system-messages/chat/route";
-import { attachCanvasTrailers } from "@/lib/ai/sylvie/canvas-tools";
+import { attachCanvasTrailers, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
 import type { LLMResponse, NormalizedMessage, NormalizedTool } from "@/lib/ai/providers/types";
 
@@ -276,6 +276,33 @@ describe("Sylvie's canvas surface", () => {
     expect(lastReply().content).toContain('{"id":"b","title":"Second","status":"failed","note":"Not finished"}');
     expect(mocks.release).not.toHaveBeenCalled();
     expect(mocks.usage).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps what she had written when the student presses Stop, closed and marked, and her unfinished steps fail", async () => {
+    // Stage 6 live run: a Stop mid-answer stored "The request was cancelled." and her words were lost when the conversation reloaded.
+    const student = new AbortController();
+    mocks.generate.mockImplementationOnce(async (_history: unknown, _system: unknown, _tools: unknown, opts: { onTextDelta?: (text: string) => void }) => {
+      opts.onTextDelta?.("Projectiles move under gravity alone.\n\n:::card id=basics title=\"The model\"\nTake $g = 9.8$ and no air resistance");
+      student.abort();
+      throw Object.assign(new Error("The operation was aborted"), { name: "AbortError" });
+    });
+    const req = new NextRequest("http://localhost:3000/api/system-messages/chat", {
+      method: "POST", signal: student.signal,
+      headers: { "content-type": "application/json", accept: "text/event-stream" },
+      body: JSON.stringify({ message: "Write me a long guide to projectiles", sessionId: 100, modelPreference: "deepseek", surface: "canvas" }),
+    });
+    await events(await POST(req)).catch(() => []);
+    await vi.waitFor(() => expect(lastReply().content).toContain("Stopped before I finished"));
+    const kept = lastReply().content;
+    expect(kept).toMatch(/^Projectiles move under gravity alone\.\n\n:::card id=basics title="The model"\nTake \$g = 9\.8\$ and no air resistance\n:::\n\n_Stopped before I finished\._/);
+    expect(kept).not.toContain("The request was cancelled.");
+    // A card whose heading was cut before any of it was written is left out (Stage 6 live run: a card titled "\"Launch,").
+    expect(stoppedReply("Six cards.\n\n:::card id=a title=\"A\"\nWords.\n:::\n\n:::card id=launch title=\"Launch,")).toBe("Six cards.\n\n:::card id=a title=\"A\"\nWords.\n:::\n\n_Stopped before I finished._");
+    // Stopped before she wrote anything: as before.
+    expect(stoppedReply("")).toBe("");
+    expect(stoppedReply("  \\n ")).toBe("");
+    // An open code block is closed too, so the drawing she was writing shows as code, not as a fence that never ends.
+    expect(stoppedReply(":::card id=d title=\"Drawing\"\n```svg\n<svg viewBox=\"0 0 10 10\">")).toBe(":::card id=d title=\"Drawing\"\n```svg\n<svg viewBox=\"0 0 10 10\">\n```\n:::\n\n_Stopped before I finished._");
   });
 
   it("fails as before when nothing had started", async () => {

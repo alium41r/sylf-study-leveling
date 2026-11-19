@@ -36,7 +36,9 @@ export interface SplitCards {
 const OPEN = /^\s{0,3}:::\s*card\b(.*)$/i;
 const CLOSE = /^\s{0,3}:::\s*$/;
 const FENCE = /^\s{0,3}```/;
-const ATTRIBUTE = /([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/g;
+// A quoted value with no closing quote runs to the end of the line (a directive cut short: `title="Launch, peak and landing`), rather than
+// stopping at its first space and showing `"Launch,` as the title (Stage 6 live run).
+const ATTRIBUTE = /([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|["']([^"']*)$|(\S+))/g;
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, CARD_LIMITS.id);
 
 function readNear(value: string | undefined): CardNear | null {
@@ -48,7 +50,7 @@ function readNear(value: string | undefined): CardNear | null {
 
 function readDirective(rest: string): { id: string; title: string; near: CardNear | null } {
   const attrs: Record<string, string> = {};
-  for (const match of rest.matchAll(ATTRIBUTE)) { const name = match[1]!.toLowerCase(); if (!(name in attrs)) attrs[name] = (match[2] ?? match[3] ?? match[4] ?? "").trim(); }
+  for (const match of rest.matchAll(ATTRIBUTE)) { const name = match[1]!.toLowerCase(); if (!(name in attrs)) attrs[name] = (match[2] ?? match[3] ?? match[4] ?? match[5] ?? "").trim(); }
   const title = (attrs.title ?? "").replace(/\s+/g, " ").trim();
   return { id: slug(attrs.id ?? ""), title: title.length > CARD_LIMITS.title ? `${title.slice(0, CARD_LIMITS.title - 1).trimEnd()}…` : title, near: readNear(attrs.near) };
 }
@@ -65,12 +67,14 @@ const trimBlank = (lines: string[]) => {
 };
 
 /**
- * Splits a reply into answer text and cards. `live` means the reply is still arriving: an unfinished last line that could be the start of a
- * directive is held back until it is complete.
+ * Splits a reply into answer text and cards. `live` means the reply is still arriving: an unfinished last line that is, or could become, a
+ * card's first line is held back until it is complete.
  */
 export function splitCards(source: string, { live = false }: { live?: boolean } = {}): SplitCards {
   const lines = (typeof source === "string" ? source : "").replace(/\r\n/g, "\n").split("\n");
-  if (live && lines.length && partialDirective(lines[lines.length - 1]!)) lines.pop();
+  // A card's first line is held back until it is finished too: a card read from `:::card id=q1 n` had its place given before `near=window:…`
+  // arrived, and kept it, so a card she wrote for a PDF stood in her row instead of beside the PDF (Stage 6 live run).
+  if (live && lines.length && (partialDirective(lines[lines.length - 1]!) || OPEN.test(lines[lines.length - 1]!))) lines.pop();
   const segments: Segment[] = [];
   const cards: CardSegment[] = [];
   const used = new Set<string>();

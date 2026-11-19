@@ -1,40 +1,41 @@
-// The line at the top of the canvas while Sylvie is there: what she is doing in a few words, and three quiet word buttons (Stop while
-// she works, Follow, and Window to put her back in her window), all on one centred line. It sits below the shell's top bar, and the
-// canvas keeps cards clear of it (its height is in the frame's insets).
+// Sylvie's controls while she is on the canvas: two small icon buttons at the top right, under the shell's own icons there (Follow, which
+// keeps the camera on her, and back to her window). While she works, her status words and Stop sit beside them, on the same side. It
+// used to be a centred line of words ("Sylvie · Follow · Window"); the owner asked for it out of the middle (Stage 6). The canvas keeps
+// cards clear of the band it sits in (its height is in the frame's insets).
 import { View } from "react-native";
-import { Marker, Press, Text, useTheme } from "@sylf/design-system";
+import { IconButton, Marker, Text, Tooltip, useTheme, type IconName } from "@sylf/design-system";
 import { useSylvieCanvas } from "./SylvieCanvasContext";
 
 export const PILL_HEIGHT = 40;
 
-function Action({ label, hint, onPress, testID, on }: { label: string; hint: string; onPress: () => void; testID: string; on?: boolean }) {
-  const { shape, space } = useTheme();
+function Control({ icon, label, onPress, testID, on }: { icon: IconName; label: string; onPress: () => void; testID: string; on?: boolean }) {
   return (
-    <Press testID={testID} label={hint} role="button" onPress={onPress} minHit={36} radius={shape.radius.full} bodyStyle={{ height: 28, paddingHorizontal: space.sm, alignItems: "center", justifyContent: "center" }}>
-      <Text variant="caption" tone={on ? "accent" : "soft"}>{label}</Text>
-    </Press>
+    <Tooltip text={label} side="bottom">
+      {(tooltip) => <IconButton {...tooltip} icon={icon} size="small" bare active={on} label={label} testID={testID} onPress={onPress} style={{ alignSelf: "center" }} />}
+    </Tooltip>
   );
 }
 
-export function StatusPill({ top }: { top: number }) {
-  const { color, space, surface } = useTheme();
+export function StatusPill({ top, right }: { top: number; right: number }) {
+  const { space, surface } = useTheme();
   const session = useSylvieCanvas();
   if (!session) return null;
   const { turn } = session.conversation;
-  // While one of her steps is under way, the pill says which ("Working on Find the topics"), even after some words have arrived.
+  // While one of her steps is under way, the words say which ("Working on Find the topics"), even after some words have arrived.
   const onStep = turn.steps.some((step) => step.status === "searching" || step.status === "reading" || step.status === "thinking");
-  const label = turn.working ? (onStep && turn.status ? turn.status : turn.text ? "Writing" : turn.status ?? "Thinking") : turn.failure ? "That didn't work" : "Sylvie";
+  const label = onStep && turn.status ? turn.status : turn.text ? "Writing" : turn.status ?? "Thinking";
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top, alignItems: "center" }}>
-      <View testID="sylvie-pill" role="toolbar" aria-label="Sylvie on the canvas" style={[surface("float", "full"), { height: PILL_HEIGHT, flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: space.md, paddingRight: space.xs, maxWidth: "92%" }]}>
-        <View aria-hidden style={{ width: 14, height: 14, alignItems: "center", justifyContent: "center", marginRight: space.xs }}>
-          {turn.working ? <Marker breathing /> : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color.accent.mote }} />}
-        </View>
-        <Text variant="small" numberOfLines={1} testID="sylvie-pill-label" aria-live="polite" style={{ flexShrink: 1, marginRight: space.sm }}>{label}</Text>
-        <View aria-hidden style={{ width: 1, height: 16, backgroundColor: color.line, marginHorizontal: 2 }} />
-        {turn.working ? <Action label="Stop" hint="Stop Sylvie" testID="sylvie-pill-stop" onPress={session.stop} /> : null}
-        <Action label={session.follow ? "Following" : "Follow"} hint={session.follow ? "Stop following Sylvie" : "Follow Sylvie"} testID="sylvie-follow" on={session.follow} onPress={() => session.setFollow(!session.follow)} />
-        <Action label="Window" hint="Back to a window" testID="sylvie-to-window" onPress={session.backToWindow} />
+    <View pointerEvents="box-none" style={{ position: "absolute", right, top, left: 0, alignItems: "flex-end" }}>
+      <View testID="sylvie-pill" role="toolbar" aria-label="Sylvie on the canvas" style={[surface("float", "full"), { height: PILL_HEIGHT, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: space.xs, maxWidth: "60%" }]}>
+        {turn.working ? (
+          <>
+            <View aria-hidden style={{ width: 14, height: 14, alignItems: "center", justifyContent: "center", marginLeft: space.sm }}><Marker breathing /></View>
+            <Text variant="small" numberOfLines={1} testID="sylvie-pill-label" aria-live="polite" style={{ flexShrink: 1, marginHorizontal: space.xs }}>{label}</Text>
+            <Control icon="stop" label="Stop Sylvie" testID="sylvie-pill-stop" onPress={session.stop} />
+          </>
+        ) : null}
+        <Control icon="follow" label={session.follow ? "Stop following Sylvie" : "Follow Sylvie"} testID="sylvie-follow" on={session.follow} onPress={() => session.setFollow(!session.follow)} />
+        <Control icon="float" label="Back to a window" testID="sylvie-to-window" onPress={session.backToWindow} />
       </View>
     </View>
   );

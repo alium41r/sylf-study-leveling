@@ -216,7 +216,7 @@ export default function WorkspaceSpace() {
                 </Stack>
               </View>
             ) : null}
-            {canvasId ? <StatusPill top={barTop + space.xs} /> : null}
+            {canvasId ? <StatusPill top={barTop + space.xs} right={frameRight} /> : null}
             {fillArea ? <FillSeams area={fillArea} state={state} model={model} /> : null}
             {drop ? <DropPreview rect={drop.preview} /> : null}
             {placing ? (

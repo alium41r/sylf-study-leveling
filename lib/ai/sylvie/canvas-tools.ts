@@ -420,6 +420,38 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
   };
 }
 
+/**
+ * A round's words as they are kept. A model sometimes writes the two characters of an escape ("\\n") instead of a line break, at the start
+ * or end of a round that is mostly tool calls: the Stage 6 live run stored a reply that opened with a literal "\\n\\n". Those are taken off
+ * the ends of a round's words; anything inside them (a code block that prints "\\n") is left as it is.
+ */
+export function roundWords(text: string): string {
+  return text.replace(/^(?:\s|\\[nrt])+/, "").replace(/(?:\s|\\[nrt])+$/, "");
+}
+
+/**
+ * What she had written when the student pressed Stop, as it is kept: her words, with a card or a code block she was still writing closed
+ * (so a reloaded reply never shows "Writing…" for good) and one line saying she was stopped. Before Stage 6 the server kept only "The
+ * request was cancelled.", and her words were lost the next time the conversation loaded (Stage 6 live run).
+ */
+export function stoppedReply(written: string): string {
+  let text = roundWords(stripCanvasTrailers(written));
+  // A card whose heading line was cut before any of it was written is left out: its title would be a broken scrap ("\"Launch,").
+  text = roundWords(text.replace(/(?:^|\n)\s*:::\s*card\b[^\n]*$/i, ""));
+  if (!text) return "";
+  let fence = false;
+  let card = false;
+  for (const line of text.split("\n")) {
+    if (/^\s{0,3}(?:```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (fence) continue;
+    if (/^\s*:::\s*card\b/i.test(line)) card = true;
+    else if (/^\s*:::\s*$/.test(line)) card = false;
+  }
+  if (fence) text += "\n```";
+  if (card) text += "\n:::";
+  return `${text}\n\n_Stopped before I finished._`;
+}
+
 // ── Trailers ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const TRAILER = /\n*^\s{0,3}```\s*sylf-[\w-]*[^\n]*\n[\s\S]*?^\s{0,3}```\s*$/gm;
 const QUESTION_TRAILER = /^\s{0,3}```\s*sylf-question[^\n]*\n([^\n]*)\n\s{0,3}```\s*$/m;

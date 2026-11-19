@@ -18,7 +18,7 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
@@ -589,6 +589,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       let roundStreamed = false;
       const canvasDelta = (text: string) => {
         if (!text) return;
+        // The characters of an escape ("\\n\\n") at the start of a round are not her words (see `roundWords`).
+        if (!roundStreamed) { text = text.replace(/^(?:\s|\\[nrt])+/, ""); if (!text) return; }
         // A new round's words start a new paragraph after the last round's.
         if (!roundStreamed && streamed.trim() && !streamed.endsWith("\n\n")) {
           const gap = streamed.endsWith("\n") ? "\n" : "\n\n";
@@ -600,7 +602,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         stream?.delta(text);
       };
       const keepRound = (round: { text?: string }) => {
-        const words = stripCanvasTrailers(round.text ?? "").trim();
+        const words = roundWords(stripCanvasTrailers(round.text ?? ""));
         // An adapter that could not stream this round sends its words now, whole.
         if (!roundStreamed && words) canvasDelta(words);
         roundStreamed = false;
@@ -778,7 +780,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         return await run();
       } catch (error) {
         // On the canvas, a round that runs out of time or fails once she has started keeps what she finished: her unfinished steps fail,
-        // and the reply says so. Before she started, or when the student cancelled, the route's usual fallbacks and errors apply.
+        // and the reply says so. Before she started, the route's usual fallbacks and errors apply.
+        // When the student pressed Stop, what she had written is kept, as it is on their screen, with her unfinished steps failed.
+        if (canvasTurn && clientCancelled() && stoppedReply(streamed)) {
+          canvasTurn.settle("cut");
+          return { text: stoppedReply(streamed), usage };
+        }
         if (!canvasTurn || clientCancelled() || !(collected || canvasTurn.started())) throw error;
         const timedOut = !!signal?.aborted || (error instanceof Error && /abort|timeout/i.test(`${error.name} ${error.message}`))
           || (error instanceof LLMProviderError && error.originalError instanceof Error && /abort|timeout/i.test(error.originalError.name));

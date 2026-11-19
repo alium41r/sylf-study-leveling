@@ -48,8 +48,10 @@ function bareAddress(token: string): string {
 
 // Inline maths is `$…$` (Pandoc's rule: no space just inside either dollar, and no digit right after the closing one, so "$5 and $10" stays money),
 // `\\(…\\)` or `$$…$$` written inside a line. `\\$` is a literal dollar.
-const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*)|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>"'`]+)/g;
-/** Bold or italic text keeps the maths, code and links inside it: `**Check at $x=0$.**` is bold words around a formula. */
+const INLINE = /(\\\$)|(\*\*[^*\n]+\*\*)|(\*[^*\n]+\*|(?<![\p{L}\p{N}_\\])_(?=\S)[^_\n]*?[^\s_\\]_(?![\p{L}\p{N}_]))|(`[^`\n]+`)|(\$\$[^$\n]+?\$\$)|(\\\([^\n]+?\\\))|(\$(?=[^\s$])[^$\n]*?[^\s$\\]\$(?!\d)|\$[^\s$\\]\$(?!\d))|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s<>]+>|https?:\/\/[^\s<>"'`]+)/gu;
+/** Bold or italic text keeps the maths, code and links inside them: `**Check at $x=0$.**` is bold words around a formula. Italic is `*words*`
+ * or `_words_` (her notes are written that way: "_Stopped before I finished._" showed its underscores before Stage 6); an underscore inside a
+ * word (`snake_case`, `x_1`) is never italic. */
 function styled(kind: "bold" | "italic", inner: string): Span[] {
   if (!/[$`\\[]|https?:\/\//.test(inner)) return [{ kind, text: inner }];
   return parseInline(inner).map((span) => (span.kind === "text" ? { kind, text: span.text } : span));
@@ -134,7 +136,9 @@ export function parseRichText(source: string, options: RichTextOptions = {}, dep
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const blocks: Block[] = [];
   let paragraph: string[] = [];
-  const flush = () => { if (paragraph.length) { blocks.push({ kind: "paragraph", spans: parseInline(paragraph.join(" ")) }); paragraph = []; } };
+  // A paragraph that is only the characters of escapes ("\\n\\n", which a model sometimes writes for a line break) is not words, and is
+  // left out (Stage 6 live run: a reply stored before the server trimmed them opened with it).
+  const flush = () => { if (paragraph.length) { const words = paragraph.join(" "); if (!/^(?:\s|\\[nrt])*$/.test(words)) blocks.push({ kind: "paragraph", spans: parseInline(words) }); paragraph = []; } };
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
     const fence = /^```(\w*)\s*$/.exec(line);

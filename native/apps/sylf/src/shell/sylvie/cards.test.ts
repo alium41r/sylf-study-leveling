@@ -67,4 +67,19 @@ describe("splitCards", () => {
     splitCards(text, { live: true });
     expect(performance.now() - started).toBeLessThan(100);
   });
+  it("reads a title whose closing quote was cut off as the rest of its line", () => {
+    // Stage 6 live run: a reply stopped mid-directive showed a card titled "\"Launch,".
+    const [card] = splitCards(':::card id=launch title="Launch, peak and landing conditions\nWords.\n:::').cards;
+    expect(card).toMatchObject({ id: "launch", title: "Launch, peak and landing conditions" });
+    expect(splitCards(':::card id=a title="Two words" near=answer\nx\n:::').cards[0]).toMatchObject({ title: "Two words", near: { kind: "answer" } });
+  });
+  it("holds a card back while its first line is still arriving, so its place is chosen knowing which window it is for", () => {
+    const full = 'Question 1 asks about a block.\n\n:::card id=q1 near=window:w29 title="Question 1 summary"\n**Setup:** block.';
+    const start = full.indexOf(":::card");
+    const end = full.indexOf("\n", start);
+    for (let cut = start; cut < end; cut++) expect(splitCards(full.slice(0, cut), { live: true }).cards, full.slice(start, cut)).toEqual([]);
+    expect(splitCards(full.slice(0, end + 1), { live: true }).cards[0]).toMatchObject({ id: "q1", near: { kind: "window", id: "w29" }, title: "Question 1 summary", open: true });
+    // A finished reply reads its last line as it stands.
+    expect(splitCards(':::card id=z near=answer', {}).cards[0]).toMatchObject({ id: "z" });
+  });
 });

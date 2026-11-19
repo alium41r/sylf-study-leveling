@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { MUTATION_TOOLS } from "@/lib/ai/sylvie/action-server";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit, roundWords } from "@/lib/ai/sylvie/canvas-tools";
 import { streamChat } from "@/lib/ai/sylvie/chat-stream-server";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
@@ -15,6 +15,14 @@ function recorder() {
 
 describe("Sylvie's canvas tools", () => {
 
+
+  it("takes the characters of escapes a model wrote for line breaks off the ends of a round's words", () => {
+    // Stage 6 live run: a reply was stored opening with a literal backslash-n, twice.
+    expect(roundWords("\\n\\n\n\nThe paper is out of 40 marks.\\n")).toBe("The paper is out of 40 marks.");
+    expect(roundWords("  \\n \\t ")).toBe("");
+    expect(roundWords("Use \\n for a new line.")).toBe("Use \\n for a new line.");
+    expect(roundWords("```py\nprint('\\n')\n```")).toBe("```py\nprint('\\n')\n```");
+  });
   it("leaves out a choice that only says the student will answer in their own words, when they can anyway", () => {
     // Stage 6 live run: her fifth choice was "Other — I'll type it"; tapped, those words would have been sent as the answer.
     const asked = boundQuestionEvent({ id: "board", text: "Which exam board are you on?", choices: ["Edexcel IAL (WME01)", "AQA A-level Further Maths", "CIE (9231)", "Other — I'll type it", "Something else", "None of these", "I'll tell you", "Other"], allowFree: true })!;

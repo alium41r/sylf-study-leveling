@@ -5,7 +5,7 @@ import { memo, useEffect, useState } from "react";
 import { View } from "react-native";
 import { modes } from "@sylf/shared";
 import { Button, Chip, Dialog, Progress, Select, Text, useNotice, useTheme, type TextVariant } from "@sylf/design-system";
-import { MAX_CREDITED_FOCUS_SECONDS, SESSION_LENGTHS, formatSessionClock, sessionLengthLabel, speakSessionClock, type SessionLength, type SessionReadout, type SessionStatus } from "@sylf/spaces";
+import { MAX_CREDITED_FOCUS_SECONDS, SESSION_LENGTHS, formatSessionClock, sessionLengthLabel, speakSessionClock, type EndedSession, type SessionLength, type SessionReadout, type SessionStatus } from "@sylf/spaces";
 import { useAuth, useSessionSync } from "../backend";
 import { useSessionReadout, useSessionState, useStudySession } from "../context";
 import { takeParty } from "../party/studyWith";
@@ -89,7 +89,23 @@ export function SessionSubject() {
  * Start, pause, resume and end. `testID` names the surface, so each surface's buttons can be told apart. Ending a session that is still
  * going asks first, because it cannot be undone. A countdown that has finished has nothing left to lose, so it does not.
  */
-export function SessionActions({ surface, title, subject, onEnded, compact = false }: { surface: string; title?: string; subject?: string | null; onEnded?: () => void; compact?: boolean }) {
+export function SessionActions({
+  surface,
+  title,
+  subject,
+  onEnded,
+  compact = false,
+  beginTitle,
+  beginVariant = "emphasis",
+}: {
+  surface: string;
+  title?: string;
+  subject?: string | null;
+  onEnded?: (ended: EndedSession) => void;
+  compact?: boolean;
+  beginTitle?: string;
+  beginVariant?: "emphasis" | "quiet" | "ghost";
+}) {
   const { space } = useTheme();
   const session = useStudySession();
   const notice = useNotice();
@@ -106,16 +122,18 @@ export function SessionActions({ surface, title, subject, onEnded, compact = fal
     if (!ended) return;
     const time = speakSessionClock(ended.focusSeconds);
     notice(!ended.focusSeconds ? "Session ended." : !recorded ? `Session ended. ${time} kept on this device.` : offline ? `Session ended. ${time} kept here, and saved when Sylf is back.` : `Session ended. Saving ${time} to your study record.`);
-    onEnded?.();
+    onEnded?.(ended);
   };
   const askToEnd = () => setAsking(speakSessionClock(session.readout().focusSeconds));
   // Free Flow and Flowtime have no schedule, so a break is the person's to ask for, and its length follows how long they have focused.
-  const canBreak = status === "running" && Boolean(active?.phase) && modes.takesBreaksOnDemand(active!.phase!.mode) && active!.snapshot.phase === "focus";
+  const canBreak = status === "running" && Boolean(active?.phase) && active!.phase!.mode !== "custom" && modes.takesBreaksOnDemand(active!.phase!.mode) && active!.snapshot.phase === "focus";
+  const onBreak = Boolean(active?.phase && !["focus", "done"].includes(active.snapshot.phase));
   const row = { flexDirection: compact ? "column" : "row", gap: space.sm, alignSelf: "stretch" } as const;
   const wide = compact ? { alignSelf: "stretch" as const } : { flex: 1 };
   return (
     <>
-      {status === "idle" ? <Button title={compact ? "Begin" : "Begin session"} variant="emphasis" icon="play" fill testID={`${surface}-begin`} onPress={() => session.start({ title, subject, ...takeParty() })} /> : null}
+      {status === "idle" ? <Button title={beginTitle ?? (compact ? "Begin" : "Begin session")} variant={beginVariant} icon="play" fill testID={`${surface}-begin`} onPress={() => session.start({ title, subject, ...takeParty() })} /> : null}
+      {onBreak ? <Button title="End break" variant="ghost" icon="play" fill testID={`${surface}-end-break`} onPress={() => session.endBreak()} /> : null}
       {canBreak ? <Button title="Take a break" variant="ghost" icon="pause" fill testID={`${surface}-break`} onPress={() => session.takeBreak()} /> : null}
       {status === "running" ? <View style={row}><Button title="Pause" icon="pause" testID={`${surface}-pause`} style={wide} onPress={() => session.pause()} /><Button title="End" variant="ghost" icon="stop" testID={`${surface}-end`} style={wide} onPress={askToEnd} /></View> : null}
       {status === "paused" ? <View style={row}><Button title="Resume" variant="emphasis" icon="play" testID={`${surface}-resume`} style={wide} onPress={() => session.resume()} /><Button title="End" variant="ghost" icon="stop" testID={`${surface}-end`} style={wide} onPress={askToEnd} /></View> : null}

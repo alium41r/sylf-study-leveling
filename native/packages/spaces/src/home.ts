@@ -6,7 +6,7 @@ import type { SpacesStore } from "./store";
 export const HOME_DESTINATIONS = ["today", "plan", "focus", "circle", "progress"] as const;
 export type HomeDestination = (typeof HOME_DESTINATIONS)[number];
 
-export const HOME_LABELS: Record<HomeDestination, string> = { today: "Today", plan: "Plan", focus: "Focus", circle: "Circle", progress: "Progress" };
+export const HOME_LABELS: Record<HomeDestination, string> = { today: "Today", plan: "Plan", focus: "Timer", circle: "Circle", progress: "Progress" };
 
 /** The views inside a destination. They are one control on the page, not a second rail. A destination not listed here has one view. */
 export const HOME_VIEWS = {

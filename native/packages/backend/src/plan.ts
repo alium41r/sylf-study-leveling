@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { BackendClient } from "./client";
 import { createPlannerReads } from "./planner";
 import { createStudioReads } from "./studio";
-import { calendarEventSchema, calendarRangeSchema, questPageSchema } from "./contracts";
+import { calendarEventSchema, calendarRangeSchema, questPageSchema, questSchema } from "./contracts";
 
 const dayQuestSchema = z.object({ id: z.number().int(), title: z.string(), status: z.string(), difficulty: z.string().optional(), requiredMinutes: z.number().nullable().optional(), plannedMinutes: z.number().nullable().optional(), plannerOwned: z.boolean().optional(), goal: z.object({ id: z.number().int(), title: z.string() }).nullable().optional() }).loose();
 const monthDaySchema = z.object({ date: z.string(), isRestDay: z.boolean(), dailyGoalMinutes: z.number(), totalMinutes: z.number(), questsCount: z.number(), questsCompleted: z.number(), quests: z.array(dayQuestSchema) }).loose();
@@ -58,6 +58,7 @@ export function createPlanReads(client: BackendClient) {
     deleteEvent: (id: string, revision: number) => client.send("DELETE", "/api/calendar/personal", { body: { kind: "event", id, revision } }),
 
     questPage: (cursor: number | null, signal: AbortSignal) => client.get(`/api/quests?all=true&limit=100${cursor ? `&cursor=${cursor}` : ""}`, questPageSchema, { signal }),
+    quest: (id: number, signal: AbortSignal) => client.get(`/api/quests/${id}`, questSchema, { signal }),
     createQuest: (draft: QuestDraft) => client.send("POST", "/api/quests", { body: draft }),
     updateQuest: (id: number, change: QuestChange) => client.send("PATCH", `/api/quests/${id}`, { body: change }),
     deleteQuest: (id: number) => client.send("DELETE", `/api/quests/${id}`),

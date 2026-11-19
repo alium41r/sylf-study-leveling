@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { DIFFICULTY_CONFIG, calculateQuestRewards } from "@/lib/difficulty-engine";
@@ -41,6 +42,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         id: parseInt(id),
         userId: session.userId,
       },
+      include: { subject: { select: { id: true, name: true } }, goal: { select: { id: true, title: true } }, subjectNode: { select: { title: true } } },
     });
 
     if (!quest) {
@@ -160,7 +162,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const dataToUpdate: any = {};
+    const dataToUpdate: Prisma.QuestUncheckedUpdateInput = {};
     if (title !== undefined) dataToUpdate.title = title;
     if (description !== undefined) dataToUpdate.description = description;
     if (requiredMinutes !== undefined) { dataToUpdate.requiredMinutes = requiredMinutes; dataToUpdate.targetMinutes = requiredMinutes; }
@@ -207,7 +209,9 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         // The RPC already set the quest FAILED and applied the HP penalty
         // atomically. Persist any OTHER field edits without clobbering the
         // FAILED status.
-        const { status: _s, completedAt: _c, ...restData } = dataToUpdate;
+        const restData = { ...dataToUpdate };
+        delete restData.status;
+        delete restData.completedAt;
         const updatedQuest = await tx.quest.update({
           where: { id: parseInt(id) },
           data: restData,

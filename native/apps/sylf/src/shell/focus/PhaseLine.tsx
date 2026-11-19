@@ -1,28 +1,47 @@
-// A session's rhythm as one line: focus blocks and breaks in proportion, with the Marker at this moment. Before a session it previews a mode's
-// pattern. During one it shows where the person is. Plain views, so it costs nothing to draw and never animates on its own.
-import { memo } from "react";
-import { View } from "react-native";
-import { Marker, useTheme } from "@sylf/design-system";
-import type { modes as Modes } from "@sylf/shared";
+import { modes } from "@sylf/shared";
+import { Row, Text } from "@sylf/design-system";
+import { useSessionState } from "../context";
+import { formatMinutes } from "../../spaces/home/format";
 
-export interface PhaseSegment { phase: string; seconds: number | null }
+/** Shows the currently configured rhythm name and active phase/block summary without driving a separate clock. */
+export function PhaseLine({ light = false }: { light?: boolean }) {
+  const { active, length, mode = "countdown", customIntervals } = useSessionState();
+  const activeMode = active?.phase?.mode ?? mode;
 
-export const PhaseLine = memo(function PhaseLine({ pattern, at, fraction, height = 6, label }: { pattern: PhaseSegment[]; at?: number; fraction?: number | null; height?: number; label: string }) {
-  const { color, marker } = useTheme();
-  const total = pattern.reduce((sum, segment) => sum + (segment.seconds ?? 0), 0) || 1;
+  let headline = "Countdown";
+  let detail: string | null = null;
+
+  if (activeMode === "countdown") {
+    const activeLen = active ? active.length : length;
+    headline = activeLen === null ? "Stopwatch" : "Countdown";
+    detail = activeLen === null ? "No fixed end" : formatMinutes(activeLen);
+  } else if (activeMode === "custom") {
+    headline = "Custom rhythm";
+    if (active?.phase) {
+      detail = `${active.phase.label} · Block ${active.phase.round}/${active.phase.rounds}`;
+    } else if (customIntervals) {
+      detail = `${customIntervals.focusMinutes}m / ${customIntervals.shortBreakMinutes}m`;
+    }
+  } else {
+    const def = modes.studyMode(activeMode);
+    headline = def.name;
+    if (active?.phase) {
+      detail = `${active.phase.label} · Block ${active.phase.round}/${active.phase.rounds}`;
+    }
+  }
+
+  const lightStyle = light ? { color: "rgba(255, 255, 255, 0.82)" } : undefined;
+
   return (
-    <View accessible aria-label={label} style={{ flexDirection: "row", alignItems: "center", gap: 3, height: Math.max(height, 14) }}>
-      {pattern.map((segment, index) => {
-        const breaking = segment.phase !== "focus";
-        const grow = segment.seconds === null ? total : segment.seconds;
-        return (
-          <View key={index} style={{ flexGrow: grow, flexBasis: 0, height: breaking ? height / 2 : height, borderRadius: Math.min(marker.radius, height / 2), backgroundColor: index === at ? color.accent.ink : breaking ? color.lineStrong : color.inkFaint, opacity: at !== undefined && index < at ? 0.45 : 1 }}>
-            {index === at && fraction !== undefined && fraction !== null ? <View style={{ position: "absolute", left: `${Math.round(fraction * 100)}%`, top: -4 }}><Marker scale={0.8} /></View> : null}
-          </View>
-        );
-      })}
-    </View>
+    <Row gap="xs" align="center" justify="center">
+      <Text variant="caption" tone="soft" style={lightStyle}>
+        {headline}
+      </Text>
+      {detail ? (
+        <Text variant="caption" tone="soft" style={lightStyle}>
+          · {detail}
+        </Text>
+      ) : null}
+    </Row>
   );
-});
-
-export type ModeId = Modes.StudyModeId;
+}

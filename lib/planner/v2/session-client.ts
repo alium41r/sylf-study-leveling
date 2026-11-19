@@ -23,6 +23,7 @@ export function reconcileSessionSnapshot(snapshot: TimerSnapshot, execution: Ses
 /** Shared web/mobile transport. Epoch accounting and timer leadership stay in their existing owners. */
 export class SessionProtocolV2 {
   private execution: SessionExecutionV2 | null = null;
+  private lastSettlement: Record<string, unknown> | null = null;
   private pending: Transition | null = null;
   private queue: Promise<void> = Promise.resolve();
   private readonly request: typeof fetch;
@@ -37,6 +38,7 @@ export class SessionProtocolV2 {
   }
   // A fresh copy. Parsing makes one on every runtime: Hermes has no structuredClone.
   accepted(): SessionExecutionV2 | null { return this.execution ? StudySessionExecutionV2Schema.parse(this.execution) : null; }
+  settlement(): Record<string, unknown> | null { return this.lastSettlement; }
   private key(sessionId: number) { return this.storageKey ?? `sylf_session_transition_v2_${sessionId}`; }
   private remember(transition: Transition | null, sessionId: number): void {
     try { if (transition) this.storage?.setItem(this.key(sessionId), JSON.stringify(transition)); else this.storage?.removeItem(this.key(sessionId)); } catch { /* Server receipts remain authoritative when storage is unavailable. */ }
@@ -86,8 +88,10 @@ export class SessionProtocolV2 {
       }
       throw new Error(message);
     }
+    this.lastSettlement = null;
     const accepted = StudySessionExecutionV2Schema.parse(data.execution);
     if (accepted.sessionId !== transition.sessionId) throw new Error("Invalid accepted timer state.");
+    this.lastSettlement = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
     const newer = this.execution?.sessionId === accepted.sessionId && this.execution.executionVersion > accepted.executionVersion;
     this.pending = null; this.remember(null, transition.sessionId);
     // Receipt replay is historical evidence. Another device may already have

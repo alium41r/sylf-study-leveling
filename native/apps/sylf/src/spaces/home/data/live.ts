@@ -45,6 +45,13 @@ export function mapToday(events: CalendarEvent[], quests: Quest[], schedule: Stu
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+export function mapTodaySessionCount(page: RecentSessions, now: Date): number {
+  const day = localDay(now);
+  return page.sessions.filter(
+    (session) => session.durationSeconds >= 1 && localDay(new Date(session.startedAt)) === day
+  ).length;
+}
+
 export function mapRecent(page: RecentSessions, now: Date): RecentSession[] {
   const today = localDay(now);
   const yesterday = localDay(addDays(now, -1));
@@ -53,7 +60,13 @@ export function mapRecent(page: RecentSessions, now: Date): RecentSession[] {
     const when = new Date(session.startedAt);
     const key = localDay(when);
     const day = key === today ? "Today" : key === yesterday ? "Yesterday" : when.toLocaleDateString([], { day: "numeric", month: "short" });
-    return { id: String(session.id), title: session.questTitle ?? session.subjectName ?? "Study session", detail: [session.questTitle ? session.subjectName : null, `${day}, ${clock(when.getTime())}`].filter(Boolean).join(". "), minutes: Math.max(1, Math.round(session.durationSeconds / 60)) };
+    return {
+      id: String(session.id),
+      title: session.questTitle ?? session.subjectName ?? "Study session",
+      detail: [session.questTitle ? session.subjectName : null, `${day}, ${clock(when.getTime())}`].filter(Boolean).join(". "),
+      minutes: Math.max(1, Math.round(session.durationSeconds / 60)),
+      seconds: session.durationSeconds,
+    };
   });
 }
 
@@ -129,7 +142,11 @@ export function liveHomeViews(backend: Backend) {
     },
     focus: {
       key: "home-focus", tags: ["sessions"], ttlMs: 60_000,
-      async load(signal) { return { recent: mapRecent(await reads.recentSessions(20, signal), new Date()) }; },
+      async load(signal) {
+        const page = await reads.recentSessions(20, signal);
+        const now = new Date();
+        return { recent: mapRecent(page, now), todayCount: mapTodaySessionCount(page, now) };
+      },
     },
     circle: {
       key: "home-circle", tags: ["circle"], ttlMs: 30_000,

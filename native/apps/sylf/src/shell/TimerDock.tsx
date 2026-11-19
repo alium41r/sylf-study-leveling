@@ -8,8 +8,9 @@ import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View, t
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { modes } from "@sylf/shared";
 import { Button, Corners, Divider, Icon, IconButton, Marker, Press, Segmented, Text, Tooltip, fade, move, useDismiss, useFocusTrap, useTheme, type ViewHandle } from "@sylf/design-system";
-import { formatSessionClock, sessionLengthLabel, type SessionStatus, type ToolId } from "@sylf/spaces";
+import { formatSessionClock, sessionCustomIntervals, sessionLengthLabel, type SessionStatus, type ToolId } from "@sylf/spaces";
 import { useDockMetrics, useHomeNavigation, useSessionReadout, useSessionState, useSpacesStore, useStudySession, useWorkspaceModel } from "./context";
 import { SESSION_STATUS_LABELS, SessionActions, SessionClock, SessionLengths, SessionNote, SessionProgress, SessionSubject, speakReadout } from "./session/SessionParts";
 import { EnterFocusButton } from "./focus/enter";
@@ -59,15 +60,21 @@ function DockPanel({ open, onClose, onGo }: { open: boolean; onClose: () => void
   const home = useHomeNavigation();
   const store = useSpacesStore();
   const workspace = useWorkspaceModel();
-  const { active, length, plan } = useSessionState();
+  const state = useSessionState();
+  const { active, length, plan, mode = "countdown" } = state;
   const status = session.status();
   const focus = () => onGo(() => { home.select("focus"); store.select("home"); });
   const tool = (id: ToolId) => () => onGo(() => { workspace.summon(id); store.select("workspace"); });
+  const idleShape = mode === "countdown"
+    ? sessionLengthLabel(length)
+    : mode === "custom"
+    ? `Custom ${sessionCustomIntervals(state).focusMinutes}m`
+    : modes.studyMode(mode).name;
   return (
     <View style={{ padding: space.lg, paddingTop: space.sm, gap: space.md }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.md }}>
         <Text variant="subheading" numberOfLines={1} style={{ flex: 1 }}>{active?.title ?? plan?.title ?? plan?.subject ?? "Next session"}</Text>
-        <Text variant="caption" tone="soft" numberOfLines={1}>{status === "idle" ? sessionLengthLabel(length) : SESSION_STATUS_LABELS[status]}</Text>
+        <Text variant="caption" tone="soft" numberOfLines={1}>{status === "idle" ? idleShape : SESSION_STATUS_LABELS[status]}</Text>
       </View>
       <SessionClock variant="readoutXL" live={open} testID="dock-panel-clock" />
       {status === "idle" ? <SessionLengths /> : <SessionProgress live={open} />}

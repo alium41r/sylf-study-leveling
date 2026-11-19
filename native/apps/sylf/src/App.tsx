@@ -8,12 +8,14 @@ import { AppearanceProvider, NoticeHost, OverlayHost, createAppearanceStore, use
 import { createAdapters, detectCapabilities, windowSizeClass } from "@sylf/platform";
 import { runParitySuite } from "@sylf/shared/parity";
 import { availableSpaces, createHomeNavigation, createSpacesStore, createStudySessionModel, createWorkspaceModel, createWorldController } from "@sylf/spaces";
-import { HomeNavigationProvider, SpacesProvider, StudySessionProvider, WorkspaceModelProvider, WorldControllerProvider } from "./shell/context";
+import { AdaptersProvider, HomeNavigationProvider, SpacesProvider, StudySessionProvider, WorkspaceModelProvider, WorldControllerProvider } from "./shell/context";
 import { connectBackend, currentBackend, noteForeground, prepareBackend, useBackend, useBackendPhase } from "./shell/backend";
 import { DEV_TOOLS, closeShowcase, openProbe, openShowcase, setWorldHostScenario, useDevSurface, worldHostScenario } from "./shell/dev-surface";
 import { parseAppLink } from "./shell/links";
 import { enableWebDebugging } from "@sylf/native-platform";
 import { onForegroundChange } from "./shell/focus/alerts";
+import { FocusQuietProvider } from "./shell/focus/distraction/FocusQuietContext";
+import { focusPreferencesStore } from "./shell/focus/preferences";
 import { AccountAccessStatus } from "./shell/account/AccountAccessStatus";
 import { flushNotes } from "./shell/notes/library";
 
@@ -24,6 +26,7 @@ const R15Probe = lazy(() => import("./r15/R15Probe"));
 const startedAt = Date.now();
 const adapters = createAdapters();
 prepareBackend(detectCapabilities());
+focusPreferencesStore.attachStorage(adapters.preferences);
 // Created outside React: it must survive OS-driven root remounts, and the first frame needs the saved theme.
 const appearanceStore = createAppearanceStore(adapters.preferences);
 const spacesStore = createSpacesStore(adapters.preferences, detectCapabilities().formFactor);
@@ -150,21 +153,25 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <AppearanceProvider store={appearanceStore} inputFormat={inputFormat}>
-          <NoticeHost>
-            <OverlayHost>
-              <SpacesProvider value={spacesStore}>
-                <HomeNavigationProvider value={homeNavigation}>
-                  <WorkspaceModelProvider value={workspaceModel}>
-                    <WorldControllerProvider value={worldController}>
-                      <StudySessionProvider value={studySession}>
-                        <Root />
-                      </StudySessionProvider>
-                    </WorldControllerProvider>
-                  </WorkspaceModelProvider>
-                </HomeNavigationProvider>
-              </SpacesProvider>
-            </OverlayHost>
-          </NoticeHost>
+          <AdaptersProvider value={adapters}>
+            <FocusQuietProvider>
+              <NoticeHost>
+                <OverlayHost>
+                  <SpacesProvider value={spacesStore}>
+                    <HomeNavigationProvider value={homeNavigation}>
+                      <WorkspaceModelProvider value={workspaceModel}>
+                        <WorldControllerProvider value={worldController}>
+                          <StudySessionProvider value={studySession}>
+                            <Root />
+                          </StudySessionProvider>
+                        </WorldControllerProvider>
+                      </WorkspaceModelProvider>
+                    </HomeNavigationProvider>
+                  </SpacesProvider>
+                </OverlayHost>
+              </NoticeHost>
+            </FocusQuietProvider>
+          </AdaptersProvider>
         </AppearanceProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

@@ -2,7 +2,7 @@ import type { PlayerFactory } from "./engine";
 
 export const createPlayer: PlayerFactory = async (url, report) => {
   const audio = await import("expo-audio");
-  await audio.setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "doNotMix" });
+  await audio.setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: "mixWithOthers" });
   const player = audio.createAudioPlayer({ uri: url });
   player.loop = true;
   const updates = player.addListener("playbackStatusUpdate", (status) => {

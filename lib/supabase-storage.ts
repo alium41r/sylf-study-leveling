@@ -8,8 +8,60 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { SignJWT } from "jose";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 export const FOCUS_BACKGROUNDS_BUCKET = "focus-backgrounds";
+
+function isLoopbackDatabaseUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
+function usesLocalDevStorage(): boolean {
+  if (cachedClient) return false;
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL) return false;
+  return process.env.NODE_ENV !== "production" || isLoopbackDatabaseUrl(process.env.DATABASE_URL);
+}
+
+function localStorageRoot(): string {
+  return path.resolve(process.cwd(), ".local-storage");
+}
+
+function normalizeScopedObjectPath(
+  bucket: string,
+  storagePath: string,
+  requiredPrefix?: string
+): string | null {
+  let cleanPath = storagePath.replace(/^\/+/, "");
+  if (cleanPath.startsWith(`${bucket}/`)) {
+    cleanPath = cleanPath.substring(`${bucket}/`.length);
+  }
+  if (!cleanPath || cleanPath.includes("..") || cleanPath.includes("\\") || cleanPath.includes("\0")) {
+    return null;
+  }
+  if (requiredPrefix && !cleanPath.startsWith(requiredPrefix)) {
+    return null;
+  }
+  return cleanPath;
+}
+
+function resolveSafeLocalFile(bucket: string, cleanPath: string): string {
+  if (!cleanPath || cleanPath.includes("..") || cleanPath.includes("\\") || cleanPath.includes("\0")) {
+    throw new Error("Invalid storage path");
+  }
+  const root = path.resolve(localStorageRoot(), bucket);
+  const target = path.resolve(root, cleanPath);
+  if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
+    throw new Error("Invalid storage path");
+  }
+  return target;
+}
 
 const MIME_EXTENSION: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -21,8 +73,8 @@ const MIME_EXTENSION: Record<string, string> = {
 let cachedClient: SupabaseClient | null = null;
 
 /** For unit testing: inject a mock client or reset to null */
-export function setStorageClientForTesting(client: any | null) {
-  cachedClient = client;
+export function setStorageClientForTesting(client: { storage: unknown } | SupabaseClient | null) {
+  cachedClient = client as SupabaseClient | null;
 }
 
 /**
@@ -142,9 +194,9 @@ export async function deleteBackgroundFile(
       return { ok: false, error: error.message };
     }
     return { ok: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[supabase-storage] Delete error:", err);
-    return { ok: false, error: err?.message || String(err) };
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -196,7 +248,6 @@ export async function uploadUserBackgroundFile(
     throw new Error("Invalid userId for user background upload");
   }
 
-  const client = await getStorageClient();
   const ext = MIME_EXTENSION[mimeType] ?? "jpg";
   const randomSuffix = crypto.randomBytes(8).toString("hex");
   const filename = `usr_${Date.now()}_${randomSuffix}.${ext}`;
@@ -204,6 +255,14 @@ export async function uploadUserBackgroundFile(
   // Enforce server-constructed path: <userId>/<safe-filename>
   const storagePath = `${userId}/${filename}`;
 
+  if (usesLocalDevStorage()) {
+    const file = resolveSafeLocalFile(USER_FOCUS_BACKGROUNDS_BUCKET, storagePath);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, buffer);
+    return { storagePath };
+  }
+
+  const client = await getStorageClient();
   const { error } = await client.storage
     .from(USER_FOCUS_BACKGROUNDS_BUCKET)
     .upload(storagePath, buffer, {
@@ -231,18 +290,17 @@ export async function getUserBackgroundSignedUrl(
   expiresInSeconds: number = 3600
 ): Promise<{ signedUrl: string | null; error?: string }> {
   try {
-    let cleanPath = storagePath.replace(/^\/+/, "");
-    if (cleanPath.startsWith(`${USER_FOCUS_BACKGROUNDS_BUCKET}/`)) {
-      cleanPath = cleanPath.substring(`${USER_FOCUS_BACKGROUNDS_BUCKET}/`.length);
-    }
-
-    // Path prefix validation: must belong to the requested user
     const expectedPrefix = `${userId}/`;
-    if (!cleanPath.startsWith(expectedPrefix)) {
+    const cleanPath = normalizeScopedObjectPath(USER_FOCUS_BACKGROUNDS_BUCKET, storagePath, expectedPrefix);
+    if (!cleanPath) {
       console.error(
-        `[supabase-storage] Security: Path traversal or cross-user access rejected. Expected prefix '${expectedPrefix}', got '${cleanPath}'`
+        `[supabase-storage] Security: Path traversal or cross-user access rejected for user '${userId}'`
       );
       return { signedUrl: null, error: "Access denied: invalid storage path ownership" };
+    }
+
+    if (usesLocalDevStorage()) {
+      return { signedUrl: null };
     }
 
     const client = await getStorageClient();
@@ -256,9 +314,9 @@ export async function getUserBackgroundSignedUrl(
     }
 
     return { signedUrl: data.signedUrl };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[supabase-storage] Signed URL error:", err);
-    return { signedUrl: null, error: err?.message || String(err) };
+    return { signedUrl: null, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -271,18 +329,23 @@ export async function deleteUserBackgroundFile(
   storagePath: string
 ): Promise<{ ok: boolean; error?: string }> {
   try {
-    let cleanPath = storagePath.replace(/^\/+/, "");
-    if (cleanPath.startsWith(`${USER_FOCUS_BACKGROUNDS_BUCKET}/`)) {
-      cleanPath = cleanPath.substring(`${USER_FOCUS_BACKGROUNDS_BUCKET}/`.length);
-    }
-
-    // Defense in depth: verify user directory prefix
     const expectedPrefix = `${userId}/`;
-    if (!cleanPath.startsWith(expectedPrefix)) {
+    const cleanPath = normalizeScopedObjectPath(USER_FOCUS_BACKGROUNDS_BUCKET, storagePath, expectedPrefix);
+    if (!cleanPath) {
       console.error(
-        `[supabase-storage] Security: Cross-user delete rejected. Expected '${expectedPrefix}', got '${cleanPath}'`
+        `[supabase-storage] Security: Cross-user or invalid delete rejected for user '${userId}'`
       );
       return { ok: false, error: "Access denied: invalid storage path ownership" };
+    }
+
+    if (usesLocalDevStorage()) {
+      const userRoot = resolveSafeLocalFile(USER_FOCUS_BACKGROUNDS_BUCKET, String(userId));
+      const file = resolveSafeLocalFile(USER_FOCUS_BACKGROUNDS_BUCKET, cleanPath);
+      if (!file.startsWith(`${userRoot}${path.sep}`)) {
+        return { ok: false, error: "Access denied: invalid storage path ownership" };
+      }
+      if (fs.existsSync(file) && fs.statSync(file).isFile()) fs.unlinkSync(file);
+      return { ok: true };
     }
 
     const client = await getStorageClient();
@@ -296,9 +359,64 @@ export async function deleteUserBackgroundFile(
     }
 
     return { ok: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[supabase-storage] User file delete error:", err);
-    return { ok: false, error: err?.message || String(err) };
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/**
+ * Reads an authenticated user's personal focus background bytes for CSP-safe same-origin proxying.
+ * Enforces strict `<userId>/` ownership prefix and path traversal defense.
+ */
+export async function readUserBackgroundFile(
+  userId: number,
+  storagePath: string
+): Promise<Buffer | null> {
+  const expectedPrefix = `${userId}/`;
+  const cleanPath = normalizeScopedObjectPath(USER_FOCUS_BACKGROUNDS_BUCKET, storagePath, expectedPrefix);
+  if (!cleanPath) {
+    return null;
+  }
+
+  if (usesLocalDevStorage()) {
+    const userRoot = resolveSafeLocalFile(USER_FOCUS_BACKGROUNDS_BUCKET, String(userId));
+    const file = resolveSafeLocalFile(USER_FOCUS_BACKGROUNDS_BUCKET, cleanPath);
+    if (!file.startsWith(`${userRoot}${path.sep}`)) return null;
+    return fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file) : null;
+  }
+
+  const client = await getStorageClient();
+  const { data, error } = await client.storage.from(USER_FOCUS_BACKGROUNDS_BUCKET).download(cleanPath);
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
+}
+
+/**
+ * Reads an official focus background bytes for CSP-safe same-origin proxying.
+ */
+export async function readOfficialBackgroundFile(storagePath: string): Promise<Buffer | null> {
+  const cleanPath = normalizeScopedObjectPath(FOCUS_BACKGROUNDS_BUCKET, storagePath);
+  if (!cleanPath) return null;
+
+  const publicRoot = path.resolve(process.cwd(), "public", "focus-backgrounds");
+  const publicCandidate = path.resolve(publicRoot, cleanPath);
+  if (
+    publicCandidate.startsWith(`${publicRoot}${path.sep}`) &&
+    fs.existsSync(publicCandidate) &&
+    fs.statSync(publicCandidate).isFile()
+  ) {
+    return fs.readFileSync(publicCandidate);
+  }
+
+  if (usesLocalDevStorage()) {
+    const localCandidate = resolveSafeLocalFile(FOCUS_BACKGROUNDS_BUCKET, cleanPath);
+    return fs.existsSync(localCandidate) && fs.statSync(localCandidate).isFile() ? fs.readFileSync(localCandidate) : null;
+  }
+
+  const client = await getStorageClient();
+  const { data, error } = await client.storage.from(FOCUS_BACKGROUNDS_BUCKET).download(cleanPath);
+  if (error || !data) return null;
+  return Buffer.from(await data.arrayBuffer());
 }
 

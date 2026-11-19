@@ -6,7 +6,7 @@
 // stay off the journal. Everything it writes is replayable: `journaled` says what has been handed over, a crash between the two writes hands
 // one operation over again, and SessionProtocolV2 absorbs it. Sign-out loses nothing: undelivered work waits for its owner.
 import { reconcileSessionSnapshot, type TimerSync, type TimerSyncAccepted } from "@sylf/shared/backend";
-import type { ActiveSession, EndedSession, StudySessionModel } from "@sylf/spaces";
+import type { ActiveSession, EndedSession, SessionSettlementSummary, StudySessionModel } from "@sylf/spaces";
 import type { AuthModel } from "./auth-model";
 import type { Connectivity } from "./connectivity";
 import type { ResourceStore } from "./resources";
@@ -37,7 +37,7 @@ export interface SessionBridge {
   dispose(): void;
 }
 
-const INVALIDATED_BY_A_SESSION = ["sessions", "progress", "today", "traveller"] as const;
+const INVALIDATED_BY_A_SESSION = ["sessions", "subjects", "progress", "today", "traveller"] as const;
 /** Time the server can legitimately be ahead of this device before its total is worth adopting. */
 const FOCUS_TOLERANCE_SECONDS = 5;
 
@@ -71,7 +71,7 @@ export function createSessionBridge({ session, delivery, auth, resources, connec
       }
       const waiting = record.operations.filter((operation) => operation.sequence > record.journaled);
       for (const operation of waiting) {
-        if (operation.action === "END") sync.finish(record.clientKey, operation.focus, operation.breaks, false, operation.at);
+        if (operation.action === "END") sync.finish(record.clientKey, operation.focus, operation.breaks, Boolean("completeQuest" in record && record.completeQuest && record.questId), operation.at);
         else sync.enqueue(record.clientKey, operation.action, operation.focus, operation.breaks, operation.at);
         wrote = true;
       }
@@ -102,10 +102,37 @@ export function createSessionBridge({ session, delivery, auth, resources, connec
     const isActive = active?.clientKey === value.clientKey;
     const closed = value.execution?.state === "ENDED" || Boolean(value.endedAt);
     if (closed) {
-      if (!isActive && !ended.some((item) => item.clientKey === value.clientKey && !item.saved)) return;
-      if (!session.settleAccepted(value.clientKey, { serverId: value.sessionId, focusSeconds: value.focus, breakSeconds: value.breaks, endedAt: value.endedAt ?? value.execution?.endedAt })) return;
-      publish({ savedCount: snapshot.savedCount + 1, lastSaved: session.state().ended.find((item) => item.clientKey === value.clientKey) ?? null });
+      const awaitingFollowUp =
+        !isActive &&
+        Boolean(value.settlement?.questCompleted) &&
+        ended.some((item) => item.clientKey === value.clientKey && item.saved && !item.settlement?.questCompleted);
+      if (!isActive && !awaitingFollowUp && !ended.some((item) => item.clientKey === value.clientKey && !item.saved)) return;
+      const settlement: SessionSettlementSummary | undefined = value.settlement
+        ? {
+            durationSeconds: value.settlement.durationSeconds,
+            breakSeconds: value.settlement.breakSeconds,
+            xpGained: value.settlement.xpGained,
+            sylphGained: value.settlement.sylphGained,
+            totalSylphEarned: value.settlement.totalSylphEarned,
+            questCompleted: value.settlement.questCompleted,
+            questXp: value.settlement.questXp,
+            questSylph: value.settlement.questSylph,
+            hpHealed: value.settlement.hpHealed,
+            level: value.settlement.level,
+            currentXP: value.settlement.currentXP,
+            xpToNextLevel: value.settlement.xpToNextLevel,
+            hunterRank: value.settlement.hunterRank,
+            levelsGained: value.settlement.levelsGained,
+            didRankUp: value.settlement.didRankUp,
+            masteryGranted: value.settlement.masteryGranted,
+            nodeProgress: value.settlement.nodeProgress,
+            alreadyClaimed: value.settlement.alreadyClaimed,
+          }
+        : undefined;
+      if (!session.settleAccepted(value.clientKey, { serverId: value.sessionId, focusSeconds: value.focus, breakSeconds: value.breaks, endedAt: value.endedAt ?? value.execution?.endedAt, ...(settlement ? { settlement } : {}) })) return;
+      publish({ savedCount: awaitingFollowUp ? snapshot.savedCount : snapshot.savedCount + 1, lastSaved: session.state().ended.find((item) => item.clientKey === value.clientKey) ?? null });
       INVALIDATED_BY_A_SESSION.forEach((tag) => resources.invalidate(tag));
+      if (settlement?.questCompleted) resources.invalidate("plan");
       return;
     }
     // Accepted state wins, but only once nothing from this device is on its way, and only when the two really disagree.

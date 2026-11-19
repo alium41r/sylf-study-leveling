@@ -371,9 +371,11 @@ async function runStage(window, { stub }, stage, out) {
     // 3. Start studying from Home.
     const questId = quest.json?.id;
     await clickOn(tid(`today-study-quest-${questId}`));
-    check("choosing a quest fills in Focus", await until(tid("focus-clock")) && await says("Optics past paper"));
+    check("choosing a quest prepares Timer", await until(tid("focus-enter")) && await says("Optics past paper"));
     await shot("07-focus-ready");
-    await clickOn(`${tid("focus-begin")}`);
+    await clickOn(tid("focus-enter"));
+    check("beginning from Timer opens Focus Space", await until(tid("environment-clock")));
+    await clickOn(tid("environment-leave"));
     await sleep(700);
     const started = await record();
     check("one session, stamped with its owner and its subject", started.active?.ownerId > 0 && started.active?.subjectId === subject.id && started.active?.questId === questId);
@@ -522,7 +524,9 @@ async function runStage(window, { stub }, stage, out) {
 
   // 8. World respects the active session, and shows who is there.
   await rail("focus");
-  await clickOn(tid("focus-begin"));
+  await clickOn(tid("focus-enter"));
+  await until(tid("environment-clock"));
+  await clickOn(tid("environment-leave"));
   await sleep(1500);
   await toSpace("World");
   await until(tid("world-lobby"));

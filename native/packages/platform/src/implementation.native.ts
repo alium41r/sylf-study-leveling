@@ -17,6 +17,7 @@ export function detectCapabilities(): PlatformCapabilities {
     formFactor: formFactorFromScreen(Math.min(screen.width, screen.height)),
     input: { stylus: device?.stylus ?? "unknown", hover: device?.hover ?? "unknown", finePointer: false },
     display: { refreshRates: device?.refreshRates ?? [], scale: PixelRatio.get() },
+    supportsFullscreen: false,
     model: device?.model ?? "unknown",
   };
 }
@@ -45,5 +46,12 @@ export function createAdapters(): PlatformAdapters {
     audio: { backgroundPlayback: false },
     session: { backgroundSession: "unavailable" },
     files: { picker: false },
+    fullscreen: {
+      supported: false,
+      isFullscreen: () => false,
+      enter: async () => false,
+      exit: async () => undefined,
+      subscribe: () => () => undefined,
+    },
   };
 }

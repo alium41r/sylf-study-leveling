@@ -16,7 +16,7 @@ import { appendFile, type PickedFile } from "./files";
 /** The server's limits (lib/ai/sylvie/image-contract.ts). Saying so before the upload saves a slow request that is certain to fail. */
 export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
-import { insightsSchema, pendingActionSchema, type PendingAction, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
+import { insightsSchema, pendingActionSchema, type PendingAction, type SylvieFocus, type SylvieFocusContext, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -26,6 +26,14 @@ export interface SylvieTurn {
   onSession(sessionId: number): void;
   /** What the server is doing before words arrive, in its own terms ("searching", "checking your calendar"). Shown as status, never as a typing effect. */
   onStatus?(status: string): void;
+}
+
+export interface SylvieSendOptions {
+  images?: PickedFile[];
+  /** Focus Space opt-in context, validated and sanitized again by the server before prompt assembly. */
+  focusContext?: SylvieFocusContext | null;
+  /** Per-turn owned reference IDs when sending lightweight focus references. */
+  focus?: SylvieFocus | null;
 }
 
 /** `day` and `endDay` are local to `timezone`, which the server checks. An all-day event has no instants. */
@@ -55,7 +63,7 @@ export function createReads(client: BackendClient) {
     completeOnboarding: (answers: { subjects: { name: string; examBoard?: string; level?: string }[]; timezone?: string }) => client.send("POST", "/api/user/onboarding", { body: { ...answers, classId: "class_scholar" } }),
     saveAccount: (change: { name?: string; username?: string; email?: string; timezone?: string; currentPassword?: string; code?: string }) => client.send("PATCH", "/api/user/account", { body: change }),
     heartbeat: () => client.send("POST", "/api/user/heartbeat"),
-    subjects: (signal: AbortSignal) => client.get("/api/subjects", subjectsSchema, { signal }),
+    subjects: (signal: AbortSignal, totals = false) => client.get(totals ? "/api/subjects?totals=1" : "/api/subjects", subjectsSchema, { signal }),
     recentSessions: (limit: number, signal: AbortSignal) => client.get(`/api/sessions?limit=${limit}`, recentSessionsSchema, { signal }),
     studySummary: (signal: AbortSignal) => client.get("/api/user/detailed-stats?summary=true", studySummarySchema, { signal }),
     achievements: (signal: AbortSignal) => client.get("/api/achievements", achievementsSchema, { signal }),
@@ -97,7 +105,10 @@ export function createReads(client: BackendClient) {
     /** One turn with Sylvie, read as it arrives. Quotas, tools and every model choice stay on the server. Resolves with the full reply. */
     /** What the server accepts with a message, so a screen can say so before anyone picks a file. */
     sylvieImages: { limit: SYLVIE_IMAGE_LIMIT, bytes: SYLVIE_IMAGE_BYTES },
-    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, images: PickedFile[] = []): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
+    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, imagesOrOptions: PickedFile[] | SylvieSendOptions = []): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
+      const { images = [], focusContext = null, focus = null } = Array.isArray(imagesOrOptions)
+        ? { images: imagesOrOptions }
+        : imagesOrOptions;
       let buffer = "";
       let text = "";
       let reply: string | null = null;
@@ -127,9 +138,11 @@ export function createReads(client: BackendClient) {
         const form = new FormData();
         form.set("message", message);
         if (chatId) form.set("sessionId", String(chatId));
+        if (focusContext) form.set("focusContext", JSON.stringify(focusContext));
+        if (focus) form.set("focus", JSON.stringify(focus));
         images.forEach((image) => appendFile(form, "images", image));
         body = form;
-      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}) });
+      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...(focusContext ? { focusContext } : {}), ...(focus ? { focus } : {}) });
       await client.stream("/api/system-messages/chat", { method: "POST", signal, headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
         buffer += chunk.replace(/\r\n/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); }

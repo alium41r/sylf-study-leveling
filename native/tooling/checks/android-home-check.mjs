@@ -12,7 +12,7 @@ const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.spli
 const out = path.resolve(arg("out") ?? "android-home-check");
 const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
 const DESTINATIONS = ["today", "plan", "focus", "circle", "progress"];
-const LABELS = { today: "Today", plan: "Plan", focus: "Focus", circle: "Circle", progress: "Progress" };
+const LABELS = { today: "Today", plan: "Plan", focus: "Timer", circle: "Circle", progress: "Progress" };
 // A heading found on one destination only, so seeing it proves which page is in the accessibility tree.
 const MARKS = { today: "Quests", plan: "Quests and goals", focus: "Recent sessions", circle: "People", progress: "Thirty days" };
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });

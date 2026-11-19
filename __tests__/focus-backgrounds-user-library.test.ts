@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { GET as getBackgrounds, POST as uploadBackground } from "@/app/api/user/focus-backgrounds/route";
+import { POST as uploadBackground } from "@/app/api/user/focus-backgrounds/route";
 import { PATCH as updateBackground, DELETE as deleteBackground } from "@/app/api/user/focus-backgrounds/[id]/route";
 import { prisma } from "@/lib/prisma";
 import * as authServer from "@/lib/auth-server";
@@ -8,10 +8,11 @@ import * as supabaseStorage from "@/lib/supabase-storage";
 import {
   extractImageDimensions,
   validateCustomBackgroundDimensions,
-  MAX_BACKGROUND_WIDTH,
-  MAX_BACKGROUND_HEIGHT,
-  MAX_BACKGROUND_PIXELS,
 } from "@/lib/image-dimensions";
+
+type MockSession = Awaited<ReturnType<typeof authServer.getSession>>;
+type MockBgRecord = NonNullable<Awaited<ReturnType<typeof prisma.userFocusBackground.findFirst>>>;
+type MockFormData = Awaited<ReturnType<NextRequest["formData"]>>;
 
 // Helper to construct a PNG buffer with arbitrary dimensions
 function createPngBuffer(width: number, height: number): Buffer {
@@ -156,7 +157,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
   // ────────────────────────────────────────────────────────────────────────────
   describe("Strict Route ID Parsing & Anti-Enumeration", () => {
     it("rejects non-numeric and malformed route IDs with 400 Bad Request", async () => {
-      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as unknown as MockSession);
 
       const malformedIds = ["1abc", "1.5", "-4", "0", "NaN", "foo"];
       for (const id of malformedIds) {
@@ -179,7 +180,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
 
     it("returns uniform 404 for nonexistent IDs or IDs owned by another user (anti-IDOR)", async () => {
       const userA = 10;
-      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: userA } as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: userA } as unknown as MockSession);
 
       // Prisma finds nothing for userA when querying id 99 (belongs to User B)
       vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue(null);
@@ -209,7 +210,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
   describe("Concurrency-Safe Quota Enforcement", () => {
     it("rejects upload with 409 Conflict if locked recount reaches or exceeds 10", async () => {
       const user = { userId: 42 };
-      vi.spyOn(authServer, "getSession").mockResolvedValue(user as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue(user as unknown as MockSession);
 
       // Create a valid 1080p PNG buffer
       const pngBuffer = createPngBuffer(1920, 1080);
@@ -221,7 +222,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
           pngBuffer.buffer.slice(pngBuffer.byteOffset, pngBuffer.byteOffset + pngBuffer.byteLength),
       };
 
-      const mockFormData = new Map<string, any>([
+      const mockFormData = new Map<string, unknown>([
         ["file", mockFile],
         ["name", "Test Sanctuary"],
       ]);
@@ -231,7 +232,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
       });
       vi.spyOn(req, "formData").mockResolvedValue({
         get: (key: string) => mockFormData.get(key) ?? null,
-      } as any);
+      } as unknown as MockFormData);
 
       // Mock storage upload success
       vi.spyOn(supabaseStorage, "uploadUserBackgroundFile").mockResolvedValue({
@@ -243,7 +244,9 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
       });
 
       // Mock transaction with locked recount returning 10 existing rows
-      vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (callback: any) => {
+      vi.spyOn(prisma, "$transaction").mockImplementationOnce((async (
+        callback: (tx: unknown) => Promise<unknown>
+      ) => {
         const tx = {
           $queryRaw: vi.fn().mockResolvedValue([{ id: 42 }]),
           userFocusBackground: {
@@ -251,7 +254,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
           },
         };
         return callback(tx);
-      });
+      }) as unknown as typeof prisma.$transaction);
 
       const res = await uploadBackground(req);
       expect(res.status).toBe(409);
@@ -264,7 +267,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
 
     it("cleans up uploaded storage file if database insertion fails during transaction", async () => {
       const user = { userId: 77 };
-      vi.spyOn(authServer, "getSession").mockResolvedValue(user as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue(user as unknown as MockSession);
 
       const pngBuffer = createPngBuffer(1920, 1080);
       const mockFile = {
@@ -275,7 +278,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
           pngBuffer.buffer.slice(pngBuffer.byteOffset, pngBuffer.byteOffset + pngBuffer.byteLength),
       };
 
-      const mockFormData = new Map<string, any>([
+      const mockFormData = new Map<string, unknown>([
         ["file", mockFile],
         ["name", "Valid Landscape"],
       ]);
@@ -285,7 +288,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
       });
       vi.spyOn(req, "formData").mockResolvedValue({
         get: (key: string) => mockFormData.get(key) ?? null,
-      } as any);
+      } as unknown as MockFormData);
 
       vi.spyOn(supabaseStorage, "uploadUserBackgroundFile").mockResolvedValue({
         storagePath: "77/orphan-candidate.png",
@@ -312,7 +315,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
   describe("Delete Order & Consistency Strategy", () => {
     it("deletes DB record first, then deletes Storage object", async () => {
       const user = { userId: 88 };
-      vi.spyOn(authServer, "getSession").mockResolvedValue(user as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue(user as unknown as MockSession);
 
       const existingRecord = {
         id: 5,
@@ -320,8 +323,8 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
         storagePath: "88/sunset.jpg",
       };
 
-      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue(existingRecord as any);
-      const deleteDbSpy = vi.spyOn(prisma.userFocusBackground, "delete").mockResolvedValue({} as any);
+      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue(existingRecord as unknown as MockBgRecord);
+      const deleteDbSpy = vi.spyOn(prisma.userFocusBackground, "delete").mockResolvedValue({} as unknown as MockBgRecord);
       const deleteStorageSpy = vi.spyOn(supabaseStorage, "deleteUserBackgroundFile").mockResolvedValue({
         ok: true,
       });
@@ -343,7 +346,7 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
 
     it("logs orphan and returns graceful response if storage cleanup encounters partial failure", async () => {
       const user = { userId: 88 };
-      vi.spyOn(authServer, "getSession").mockResolvedValue(user as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue(user as unknown as MockSession);
 
       const existingRecord = {
         id: 6,
@@ -351,8 +354,8 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
         storagePath: "88/mountain.jpg",
       };
 
-      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue(existingRecord as any);
-      vi.spyOn(prisma.userFocusBackground, "delete").mockResolvedValue({} as any);
+      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue(existingRecord as unknown as MockBgRecord);
+      vi.spyOn(prisma.userFocusBackground, "delete").mockResolvedValue({} as unknown as MockBgRecord);
       vi.spyOn(supabaseStorage, "deleteUserBackgroundFile").mockResolvedValue({
         ok: false,
         error: "Supabase storage gateway timeout",
@@ -384,8 +387,8 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
   // ────────────────────────────────────────────────────────────────────────────
   describe("Metadata Validation Alignment", () => {
     it("validates timerPosition against allowed registry in PATCH", async () => {
-      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as any);
-      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as unknown as MockSession);
+      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as unknown as MockBgRecord);
 
       const req = new NextRequest("http://localhost/api/user/focus-backgrounds/1", {
         method: "PATCH",
@@ -399,8 +402,8 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
     });
 
     it("rejects out-of-bounds focalX and focalY", async () => {
-      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as any);
-      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as unknown as MockSession);
+      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as unknown as MockBgRecord);
 
       const reqNegative = new NextRequest("http://localhost/api/user/focus-backgrounds/1", {
         method: "PATCH",
@@ -418,8 +421,8 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
     });
 
     it("rejects names shorter than 2 or longer than 60 characters", async () => {
-      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as any);
-      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as any);
+      vi.spyOn(authServer, "getSession").mockResolvedValue({ userId: 1 } as unknown as MockSession);
+      vi.spyOn(prisma.userFocusBackground, "findFirst").mockResolvedValue({ id: 1, userId: 1 } as unknown as MockBgRecord);
 
       const reqShort = new NextRequest("http://localhost/api/user/focus-backgrounds/1", {
         method: "PATCH",
@@ -434,6 +437,22 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
       });
       const resLong = await updateBackground(reqLong, { params: Promise.resolve({ id: "1" }) });
       expect(resLong.status).toBe(400);
+    });
+  });
+
+  describe("Storage Path Traversal Hardening", () => {
+    it("rejects dotdot, backslash, null-byte, and cross-user paths in read/delete/signed-url helpers", async () => {
+      await expect(supabaseStorage.readUserBackgroundFile(42, "42/../../etc/passwd")).resolves.toBeNull();
+      await expect(supabaseStorage.readUserBackgroundFile(42, "42/..\\secret.png")).resolves.toBeNull();
+      await expect(supabaseStorage.readUserBackgroundFile(42, "42/bg\0.png")).resolves.toBeNull();
+      await expect(supabaseStorage.readUserBackgroundFile(42, "99/bg.png")).resolves.toBeNull();
+
+      await expect(supabaseStorage.deleteUserBackgroundFile(42, "42/../../other.png")).resolves.toMatchObject({ ok: false });
+      await expect(supabaseStorage.getUserBackgroundSignedUrl(42, "42/..\\other.png")).resolves.toMatchObject({ signedUrl: null });
+
+      await expect(supabaseStorage.readOfficialBackgroundFile("../../etc/passwd")).resolves.toBeNull();
+      await expect(supabaseStorage.readOfficialBackgroundFile("nature\\..\\secret.png")).resolves.toBeNull();
+      await expect(supabaseStorage.readOfficialBackgroundFile("nature/test\0.png")).resolves.toBeNull();
     });
   });
 });

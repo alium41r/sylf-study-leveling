@@ -1,135 +1,553 @@
-// The Focus environment: the session, and nothing else. It sits above the Spaces, so leaving it returns exactly where the person was, and the dock
-// and the Spaces icon step aside while it is open. Controls show on a touch or a pointer move and fade after a few seconds. Leaving is not ending.
-// The screen stays awake only while this is open, and the background is decoded on the way in and released on the way out.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
-import { Image } from "expo-image";
-import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { IconButton, Text, fade, useDismiss, useTheme } from "@sylf/design-system";
+import { Platform, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { modes } from "@sylf/shared";
-import { formatSessionClock, sessionModeSettings } from "@sylf/spaces";
-import { useSessionReadout, useSessionState, useStudySession } from "../context";
-import { QuickAsk } from "../../spaces/home/destinations/QuickAsk";
-import { useLiveBackend } from "../backend";
-import { RoomStrip } from "../party/RoomStrip";
-import { SessionActions, SessionNote } from "../session/SessionParts";
-import { useAudio } from "../audio/engine";
-import { TimerDock } from "../TimerDock";
+import {
+  Button,
+  Dialog,
+  Icon,
+  IconButton,
+  Plane,
+  Press,
+  Row,
+  Stack,
+  Text,
+  ThemeScope,
+  Tooltip,
+  resolveAxes,
+  useAppearance,
+  useNotice,
+  useTheme,
+} from "@sylf/design-system";
+import { MAX_CREDITED_FOCUS_SECONDS, speakSessionClock, type EndedSession } from "@sylf/spaces";
+import { useAuth, useSessionSync } from "../backend";
+import { usePlatformAdapters, useSessionReadout, useSessionState, useStudySession } from "../context";
+import { useStats } from "../live";
+import { computeTodayTotal } from "../../spaces/home/focus/focusData";
+import { BackdropCanvas } from "./BackdropCanvas";
+import { playPhaseChime, primePhaseChime } from "./chimes";
+import { Completion } from "./Completion";
 import { focusEnvironment } from "./environment";
-import { PhaseLine } from "./PhaseLine";
+import { FocusClock } from "./FocusClock";
+import { LabeledToggle } from "./LabeledToggle";
+import { focusPreferencesStore, useFocusPreferences, type FocusToolId } from "./preferences";
+import { BUILTIN_SCENE_MAP } from "./scenes/catalog";
+import { AppearanceStudio } from "./studio/AppearanceStudio";
+import { FocusToolsDock } from "./tools/FocusToolsDock";
 import { useFocusBackground } from "./useFocusBackground";
+import { FocusAlertsBanner } from "./distraction/FocusAlertsBanner";
+import { useFocusQuiet } from "./distraction/FocusQuietContext";
+import { useDistractionTracker } from "./distraction/useDistractionTracker";
 
-const IDLE_MS = 4_000;
-const PHASE_WORDS: Record<string, string> = { focus: "Focus", "short-break": "Break", "long-break": "Long break", rest: "Rest", done: "Done" };
+function useFullscreenController() {
+  const adapters = usePlatformAdapters();
+  const fsAdapter = adapters?.fullscreen;
+  const [isFullscreen, setIsFullscreen] = useState(() => fsAdapter?.isFullscreen() ?? false);
 
-function useControlsShown() {
-  const [shown, setShown] = useState(true);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wake = useCallback(() => {
-    setShown(true);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setShown(false), IDLE_MS);
-  }, []);
-  useEffect(() => { wake(); return () => { if (timer.current) clearTimeout(timer.current); }; }, [wake]);
-  return { shown, wake };
-}
-
-function Clock() {
-  const readout = useSessionReadout(true);
-  const quiet = readout.status !== "running";
-  return <Text variant="readoutXL" tone={quiet ? "soft" : "ink"} align="center" numberOfLines={1} testID="environment-clock" style={{ fontVariant: ["tabular-nums"] }}>{formatSessionClock(readout.clock)}</Text>;
-}
-
-function Rhythm() {
-  const state = useSessionState();
-  const readout = useSessionReadout(true);
-  const active = state.active;
-  const pattern = useMemo(() => {
-    if (!active?.phase) return [{ phase: "focus", seconds: active?.length ? active.length * 60 : null }];
-    return modes.modePattern(active.phase.mode, sessionModeSettings(state, active.phase.mode));
-  }, [active?.phase?.mode, active?.length, state]);
-  if (!active) return null;
-  // Where we are in the pattern: the nth focus block, or the break after it.
-  const round = active.phase?.round ?? 1;
-  const focusIndices = pattern.map((segment, index) => (segment.phase === "focus" ? index : -1)).filter((index) => index >= 0);
-  const base = focusIndices[Math.min(round, focusIndices.length) - 1] ?? 0;
-  const at = readout.phase === "focus" ? base : Math.min(pattern.length - 1, base + 1);
-  return <View style={{ width: "100%", maxWidth: 560 }}><PhaseLine pattern={pattern} at={at} fraction={readout.fraction} label={`${PHASE_WORDS[readout.phase] ?? "Focus"}, round ${round}`} /></View>;
-}
-
-export function FocusEnvironment() {
-  // Awake only while this is open. Leaving before the lock was granted is normal (a quick Escape), and the library rejects that on the web, so both ends are
-  // caught: the screen simply was not kept awake for that moment.
   useEffect(() => {
-    void activateKeepAwakeAsync("sylf-focus").catch(() => undefined);
-    return () => { void Promise.resolve().then(() => deactivateKeepAwake("sylf-focus")).catch(() => undefined); };
-  }, []);
-  const { color, space, motion } = useTheme();
+    if (!fsAdapter) return;
+    setIsFullscreen(fsAdapter.isFullscreen());
+    return fsAdapter.subscribe(() => setIsFullscreen(fsAdapter.isFullscreen()));
+  }, [fsAdapter]);
+
+  const toggle = useCallback(() => {
+    if (!fsAdapter?.supported) return;
+    if (fsAdapter.isFullscreen()) void fsAdapter.exit();
+    else void fsAdapter.enter();
+  }, [fsAdapter]);
+
+  return { supported: Boolean(fsAdapter?.supported), isFullscreen, toggle, exit: () => fsAdapter?.exit() };
+}
+
+function FocusTransportPill({
+  onRequestEnd,
+  onReveal,
+  controlsHidden,
+}: {
+  onRequestEnd: () => void;
+  onReveal: () => void;
+  controlsHidden: boolean;
+}) {
+  const { color, space } = useTheme();
   const session = useStudySession();
   const state = useSessionState();
-  const readout = useSessionReadout(false);
-  const audio = useAudio();
-  const { chosen } = useFocusBackground();
-  const { shown, wake } = useControlsShown();
-  const [dim, setDim] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [sounds, setSounds] = useState(false);
-  const signedIn = useLiveBackend() !== null;
-  const opacity = useSharedValue(1);
-  useEffect(() => { opacity.value = fade(shown ? 1 : 0, motion); }, [shown, motion, opacity]);
-  const controls = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  const leave = () => focusEnvironment.close();
-  useDismiss(true, leave);
+  const status = session.status();
+  const active = state.active;
+  const canBreak =
+    status === "running" &&
+    Boolean(active?.phase) &&
+    active!.phase!.mode !== "custom" &&
+    modes.takesBreaksOnDemand(active!.phase!.mode) &&
+    active!.snapshot.phase === "focus";
+  const onBreak = Boolean(active?.phase && !["focus", "done"].includes(active.snapshot.phase));
+
+  if (controlsHidden) {
+    return (
+      <Plane
+        level="float"
+        radius="xl"
+        style={{
+          borderRadius: 999,
+          borderWidth: 1,
+          borderColor: color.lineStrong,
+          paddingHorizontal: space.md,
+          paddingVertical: space.xs,
+        }}
+      >
+        <Press label="Show controls" testID="environment-show-controls" radius={999} onPress={onReveal} bodyStyle={{ flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: space.xs, height: 30 }}>
+          <Icon name="chevronUp" size={14} color={color.inkSoft} />
+          <Text variant="caption" tone="ink">Show controls</Text>
+        </Press>
+      </Plane>
+    );
+  }
+
+  return (
+    <Plane
+      level="float"
+      radius="xl"
+      style={{
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: color.lineStrong,
+        paddingHorizontal: space.sm,
+        paddingVertical: space.xs + 2,
+      }}
+      testID="environment-transport"
+    >
+      <Row gap="xs" align="center" wrap>
+        {status === "idle" ? (
+          <Button
+            title="Start focus"
+            size="small"
+            variant="emphasis"
+            icon="play"
+            testID="environment-start"
+            onPress={() => {
+              primePhaseChime();
+              session.start();
+            }}
+          />
+        ) : null}
+
+        {status === "running" ? (
+          <Button title="Pause" size="small" variant="ghost" icon="pause" testID="environment-pause" onPress={() => session.pause()} />
+        ) : null}
+
+        {status === "paused" ? (
+          <Button title="Resume" size="small" variant="emphasis" icon="play" testID="environment-resume" onPress={() => session.resume()} />
+        ) : null}
+
+        {canBreak ? (
+          <Button title="Break" size="small" variant="ghost" icon="pause" testID="environment-break" onPress={() => session.takeBreak()} />
+        ) : null}
+
+        {onBreak ? (
+          <Button title="End break" size="small" variant="ghost" icon="play" testID="environment-end-break" onPress={() => session.endBreak()} />
+        ) : null}
+
+        {status === "running" || status === "paused" ? (
+          <Button title="End" size="small" variant="ghost" icon="stop" testID="environment-end" onPress={onRequestEnd} />
+        ) : null}
+
+        {status === "finished" ? (
+          <>
+            <Button title="Finish" size="small" variant="emphasis" icon="check" testID="environment-finish" onPress={onRequestEnd} />
+            <Button title="Keep going" size="small" variant="ghost" icon="play" testID="environment-keep-going" onPress={() => session.keepGoing()} />
+          </>
+        ) : null}
+      </Row>
+    </Plane>
+  );
+}
+
+function FocusEnvironmentInner() {
+  const { color, space } = useTheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const session = useStudySession();
+  const state = useSessionState();
+  const readout = useSessionReadout();
+  const { userId } = useAuth();
+  const stats = useStats();
+  const sync = useSessionSync();
+  const notice = useNotice();
+  const prefs = useFocusPreferences();
+  const { media } = useFocusBackground();
+  const fullscreen = useFullscreenController();
+  const { quietMode, setQuietMode } = useFocusQuiet();
+
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [activeTool, setActiveTool] = useState<FocusToolId | null>(null);
+  const [manualHide, setManualHide] = useState(false);
+  const [zenIdleHidden, setZenIdleHidden] = useState(false);
+  const [askingEnd, setAskingEnd] = useState(false);
+  const [completeQuestOnEnd, setCompleteQuestOnEnd] = useState(false);
+  const [completed, setCompleted] = useState<EndedSession | null>(null);
+
+  const zenTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastPhaseRef = useRef<string | null>(state.active?.snapshot.phase ?? null);
+
+  // Sync quiet mode default when entering Focus Space.
+  useEffect(() => {
+    setQuietMode(prefs.distraction.quietModeDefault);
+    return () => setQuietMode(false);
+  }, [prefs.distraction.quietModeDefault, setQuietMode]);
+
+  // Keep screen awake on web/native if enabled.
+  useEffect(() => {
+    if (!prefs.distraction.keepAwake || Platform.OS === "web") return;
+    let active = true;
+    void import("expo-keep-awake")
+      .then((mod) => {
+        if (active) return mod.activateKeepAwakeAsync?.("focus-space");
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+      void import("expo-keep-awake")
+        .then((mod) => mod.deactivateKeepAwake?.("focus-space"))
+        .catch(() => undefined);
+    };
+  }, [prefs.distraction.keepAwake]);
+
+  // Chime gently when active timer phase transitions.
+  useEffect(() => {
+    const nextPhase = state.active?.snapshot.phase ?? null;
+    const prevPhase = lastPhaseRef.current;
+    lastPhaseRef.current = nextPhase;
+    if (!prevPhase || !nextPhase || prevPhase === nextPhase) return;
+    if (!prefs.distraction.breakChime) return;
+    if (nextPhase === "done") playPhaseChime("done");
+    else if (nextPhase === "focus") playPhaseChime("focus");
+    else playPhaseChime("break");
+  }, [prefs.distraction.breakChime, state.active?.snapshot.phase]);
+
+  const { welcomeBackCount, dismissWelcomeBack } = useDistractionTracker(session, {
+    enabled: state.active !== null && completed === null,
+    thresholdSec: prefs.distraction.awayThresholdSec,
+  });
+
+  const modalBusy = studioOpen || activeTool !== null || askingEnd || completed !== null;
+
+  const pokeZen = useCallback(() => {
+    setZenIdleHidden(false);
+    if (zenTimerRef.current !== undefined) {
+      clearTimeout(zenTimerRef.current);
+      zenTimerRef.current = undefined;
+    }
+    if (!prefs.timer.zenAutoHide || modalBusy || state.active?.snapshot.isPaused) return;
+    zenTimerRef.current = setTimeout(() => {
+      setZenIdleHidden(true);
+    }, prefs.timer.zenDelaySec * 1000);
+  }, [modalBusy, prefs.timer.zenAutoHide, prefs.timer.zenDelaySec, state.active?.snapshot.isPaused]);
 
   useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const onKey = (event: KeyboardEvent) => {
-      if (sounds || event.defaultPrevented || event.code !== "Space" || (event.target as HTMLElement)?.closest("input,textarea,[contenteditable],button,[role=button],[role=slider]")) return;
-      event.preventDefault();
-      const status = session.status();
-      if (status === "running") session.pause(); else if (status === "paused") session.resume();
-      wake();
+    pokeZen();
+    return () => {
+      if (zenTimerRef.current !== undefined) clearTimeout(zenTimerRef.current);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [session, sounds, wake]);
+  }, [pokeZen]);
 
-  const active = state.active;
-  const breaking = readout.phase !== "focus" && readout.phase !== "done";
-  const ground = breaking ? color.selected : color.ground;
+  // Keyboard shortcuts on web: Space toggles pause/resume when no input is focused; Escape closes active overlays.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      pokeZen();
+      const target = event.target as HTMLElement | null;
+      const inInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (event.key === "Escape") {
+        if (askingEnd) { setAskingEnd(false); return; }
+        if (activeTool) { setActiveTool(null); return; }
+        if (studioOpen) { setStudioOpen(false); return; }
+        if (manualHide || zenIdleHidden) { setManualHide(false); setZenIdleHidden(false); return; }
+        if (fullscreen.isFullscreen) { void fullscreen.exit(); return; }
+      }
+      if (!inInput && event.code === "Space" && !completed && !askingEnd) {
+        event.preventDefault();
+        if (!session.pause()) session.resume();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeTool, askingEnd, completed, fullscreen, manualHide, pokeZen, session, studioOpen, zenIdleHidden]);
+
+  const controlsHidden = (manualHide || zenIdleHidden) && !modalBusy;
+  const chromeVisible = !controlsHidden;
+
+  const isScenic = media.kind !== "classic";
+  const studiedTodaySeconds = computeTodayTotal(stats, readout, state.active?.questId);
+
+  const performEnd = () => {
+    const active = state.active;
+    const ended = session.end({ completeQuest: Boolean(active?.questId && completeQuestOnEnd) });
+    setAskingEnd(false);
+    setCompleteQuestOnEnd(false);
+    if (!ended) return;
+    setCompleted(ended);
+    const recorded = active?.ownerId != null && active.ownerId === userId;
+    const time = speakSessionClock(ended.focusSeconds);
+    if (ended.focusSeconds >= MAX_CREDITED_FOCUS_SECONDS) {
+      notice(`Session ended (${time}). Capped at the maximum 12h session credit.`);
+    } else if (!recorded && ended.focusSeconds > 0) {
+      notice(`Session ended. ${time} kept on this device.`);
+    }
+  };
+
+  const handleEndPress = () => {
+    if (session.status() === "finished") {
+      setCompleteQuestOnEnd(Boolean(state.active?.questId));
+      performEnd();
+    } else {
+      setCompleteQuestOnEnd(Boolean(state.active?.questId));
+      setAskingEnd(true);
+    }
+  };
+
+  const topRightOffset = insets.right + space.lg + (studioOpen && width >= 900 ? 404 : 0);
+
   return (
-    <View testID="focus-environment" style={[StyleSheet.absoluteFill, { backgroundColor: ground, zIndex: 50 }]}>
-      {chosen ? <Image source={{ uri: chosen.publicUrl }} contentFit="cover" contentPosition={{ left: `${Math.round((chosen.focalX ?? 0.5) * 100)}%`, top: `${Math.round((chosen.focalY ?? 0.5) * 100)}%` }} style={StyleSheet.absoluteFill} recyclingKey={String(chosen.id)} cachePolicy="memory" accessible={false} /> : null}
-      {/* A solved scrim, so the clock meets contrast on any image in any theme. Breaks lift it a little. */}
-      {chosen ? <View style={[StyleSheet.absoluteFill, { backgroundColor: color.ground, opacity: breaking ? 0.45 : 0.62 }]} /> : null}
-      {dim ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000", opacity: 0.45 }]} /> : null}
-      <Pressable accessible={false} onPress={wake} {...(Platform.OS === "web" ? { onHoverIn: wake } : {})} style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: space.xl, gap: space.xl }}>
-        <Text variant="caption" tone="soft" align="center" testID="environment-phase">{breaking ? "Break" : active?.phase?.label ? PHASE_WORDS[readout.phase] ?? "Focus" : active ? "Focus" : "Ready"}</Text>
-        <Text variant="title" align="center" numberOfLines={2}>{active?.title ?? "Nothing running"}</Text>
-        <Clock />
-        <Rhythm />
-        <RoomStrip watching />
-      </Pressable>
-      <Animated.View pointerEvents={shown ? "box-none" : "none"} style={[StyleSheet.absoluteFill, controls]}>
-        <View style={{ position: "absolute", top: space.xl, left: space.xl, right: space.xl, flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <IconButton icon="chevronLeft" label="Leave. The session keeps going" testID="environment-leave" onPress={leave} />
-          <View style={{ flex: 1 }} />
-          {signedIn ? <IconButton icon="sylvie" label="Ask Sylvie" testID="environment-ask" onPress={() => { setAsking(true); wake(); }} /> : null}
-          <IconButton icon={dim ? "sun" : "moon"} label={dim ? "Brighter" : "Dimmer"} testID="environment-dim" onPress={() => { setDim(!dim); wake(); }} />
-          <IconButton icon="audio" label="Sounds" testID="environment-sound" active={audio.status === "playing"} onPress={() => { setSounds(true); wake(); }} />
+    <View
+      testID="focus-environment"
+      onPointerMove={Platform.OS === "web" ? pokeZen : undefined}
+      onTouchStart={pokeZen}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}
+    >
+      <BackdropCanvas media={media} />
+
+      {chromeVisible && !completed ? (
+        <View
+          style={{
+            position: "absolute",
+            top: insets.top + space.lg,
+            left: insets.left + space.lg,
+            zIndex: 26,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.xs,
+          }}
+        >
+          <Plane level="float" radius="xl" style={{ borderRadius: 999, borderWidth: 1, borderColor: color.lineStrong }}>
+            <Press
+              label="Leave Focus Space"
+              testID="environment-leave"
+              radius={999}
+              onPress={() => {
+                if (fullscreen.isFullscreen) void fullscreen.exit();
+                focusEnvironment.close();
+              }}
+              bodyStyle={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: space.xs,
+                paddingHorizontal: space.md,
+                height: 36,
+              }}
+            >
+              <Icon name="chevronLeft" size={16} color={color.ink} />
+              <Text variant="label">Focus Space</Text>
+            </Press>
+          </Plane>
+
+          {quietMode ? (
+            <Plane level="float" radius="xl" style={{ borderRadius: 999, borderWidth: 1, borderColor: color.lineStrong }}>
+              <Press
+                label="Quiet mode active, press to allow notices"
+                radius={999}
+                onPress={() => {
+                  setQuietMode(false);
+                  focusPreferencesStore.setDistraction({ quietModeDefault: false });
+                }}
+                bodyStyle={{ paddingHorizontal: space.sm, height: 30, justifyContent: "center" }}
+              >
+                <Text variant="caption" tone="accent">Quiet</Text>
+              </Press>
+            </Plane>
+          ) : null}
         </View>
-        <View style={{ position: "absolute", bottom: space.xl, left: space.xl, right: space.xl, alignItems: "center", gap: space.sm }}>
-          <View style={{ width: "100%", maxWidth: 420, gap: space.sm }}>
-            <SessionActions surface="environment" onEnded={leave} />
-            <SessionNote />
+      ) : null}
+
+      {chromeVisible && !completed ? (
+        <View
+          style={{
+            position: "absolute",
+            top: insets.top + space.lg,
+            right: topRightOffset,
+            zIndex: 31,
+          }}
+        >
+          <Plane level="float" radius="xl" style={{ borderRadius: 999, borderWidth: 1, borderColor: color.lineStrong, paddingHorizontal: space.xs, paddingVertical: 2 }}>
+            <Row gap="hair" align="center">
+              <Tooltip text="Appearance Studio">
+                {(tip) => (
+                  <IconButton
+                    icon="palette"
+                    size="small"
+                    bare
+                    active={studioOpen}
+                    label="Appearance Studio"
+                    testID="environment-studio"
+                    onHover={tip.onHover}
+                    onFocusChange={tip.onFocusChange}
+                    onLongPress={tip.onLongPress}
+                    onPress={() => {
+                      setStudioOpen((v) => !v);
+                      setActiveTool(null);
+                    }}
+                  />
+                )}
+              </Tooltip>
+              <Tooltip text="Hide controls">
+                {(tip) => (
+                  <IconButton
+                    icon="eye"
+                    size="small"
+                    bare
+                    label="Hide controls"
+                    testID="environment-hide-chrome"
+                    onHover={tip.onHover}
+                    onFocusChange={tip.onFocusChange}
+                    onLongPress={tip.onLongPress}
+                    onPress={() => {
+                      setStudioOpen(false);
+                      setActiveTool(null);
+                      setManualHide(true);
+                    }}
+                  />
+                )}
+              </Tooltip>
+              {fullscreen.supported ? (
+                <Tooltip text={fullscreen.isFullscreen ? "Exit fullscreen" : "Fullscreen"}>
+                  {(tip) => (
+                    <IconButton
+                      icon={fullscreen.isFullscreen ? "collapse" : "expand"}
+                      size="small"
+                      bare
+                      active={fullscreen.isFullscreen}
+                      label={fullscreen.isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+                      testID="environment-fullscreen"
+                      onHover={tip.onHover}
+                      onFocusChange={tip.onFocusChange}
+                      onLongPress={tip.onLongPress}
+                      onPress={fullscreen.toggle}
+                    />
+                  )}
+                </Tooltip>
+              ) : null}
+            </Row>
+          </Plane>
+        </View>
+      ) : null}
+
+      <FocusAlertsBanner
+        offline={sync.offline}
+        syncError={sync.error}
+        welcomeBackCount={welcomeBackCount}
+        onDismissWelcomeBack={dismissWelcomeBack}
+      />
+
+      {completed ? (
+        <Completion
+          initial={completed}
+          onAnother={() => {
+            setCompleted(null);
+            session.start();
+          }}
+          onDone={() => {
+            setCompleted(null);
+            if (fullscreen.isFullscreen) void fullscreen.exit();
+            focusEnvironment.close();
+          }}
+        />
+      ) : (
+        <>
+          <FocusClock live studiedTodaySeconds={studiedTodaySeconds} onScenicBackdrop={isScenic} />
+
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: studioOpen && width >= 900 ? 404 : 0,
+              bottom: insets.bottom + space.lg,
+              alignItems: "center",
+              zIndex: 24,
+            }}
+          >
+            <FocusTransportPill
+              onRequestEnd={handleEndPress}
+              onReveal={() => {
+                setManualHide(false);
+                pokeZen();
+              }}
+              controlsHidden={controlsHidden}
+            />
           </View>
-        </View>
-      </Animated.View>
-      {sounds ? <TimerDock barReach={null} audioOnly onCloseAudio={() => { setSounds(false); wake(); }} /> : null}
-      {signedIn ? <QuickAsk open={asking} onClose={() => setAsking(false)} onLeave={leave} /> : null}
+
+          <FocusToolsDock
+            activeTool={activeTool}
+            onSelectTool={(tool) => {
+              setActiveTool(tool);
+              if (tool) setStudioOpen(false);
+            }}
+            visible={chromeVisible && prefs.timer.showToolRail}
+            studioOpen={studioOpen}
+          />
+        </>
+      )}
+
+      <AppearanceStudio open={studioOpen} onClose={() => setStudioOpen(false)} />
+
+      <Dialog
+        open={askingEnd}
+        onClose={() => setAskingEnd(false)}
+        title="End this session?"
+        message={
+          state.active?.ownerId != null && state.active.ownerId === userId
+            ? `${speakSessionClock(session.readout().focusSeconds)} so far. It goes on your study record when you end it.`
+            : `${speakSessionClock(session.readout().focusSeconds)} tracked on this device. It is not saved to your study record yet.`
+        }
+        actions={[
+          { label: "Keep studying", onPress: () => setAskingEnd(false) },
+          { label: "End session", variant: "critical", onPress: performEnd },
+        ]}
+      >
+        {state.active?.questId ? (
+          <Stack style={{ marginTop: space.sm }}>
+            <LabeledToggle
+              label="Mark quest completed"
+              hint="Awards quest XP & Sylph when the session settles"
+              value={completeQuestOnEnd}
+              onChange={setCompleteQuestOnEnd}
+            />
+          </Stack>
+        ) : null}
+      </Dialog>
     </View>
   );
 }
 
-export default FocusEnvironment;
+export default function FocusEnvironment() {
+  const { mode: appMode } = useTheme();
+  const { preference } = useAppearance();
+  const prefs = useFocusPreferences();
+  const axes = useMemo(() => resolveAxes(preference), [preference]);
+
+  const isScenicDark = useMemo(() => {
+    if (prefs.backdrop.source === "classic") return false;
+    if (prefs.backdrop.source === "scene" && typeof prefs.backdrop.id === "string") {
+      return BUILTIN_SCENE_MAP.get(prefs.backdrop.id as never)?.polarity === "dark";
+    }
+    return true;
+  }, [prefs.backdrop.id, prefs.backdrop.source]);
+
+  const effectiveMode =
+    prefs.vibe.themeOverride !== "app" ? prefs.vibe.themeOverride : isScenicDark ? "dark" : undefined;
+
+  // Always keep a single ThemeScope wrapper so switching between scenic and classic never remounts FocusEnvironmentInner.
+  return (
+    <ThemeScope axes={axes} mode={effectiveMode ?? appMode}>
+      <FocusEnvironmentInner />
+    </ThemeScope>
+  );
+}

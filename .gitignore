@@ -91,6 +91,9 @@ android/captures/
 # Reproducible pinned PDF.js worker, codecs, fonts and their resource licenses.
 /public/notes-pdf/
 
+# Local dev storage for Focus backgrounds.
+/.local-storage/
+
 # Sanitized database-migration audit command evidence.
 !documentation/infrastructure/reports/2026-10-22-database-migrations/evidence/*.log
 

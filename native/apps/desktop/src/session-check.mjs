@@ -142,7 +142,13 @@ async function runChecks(window) {
     results.clientKey = clientKey.slice(0, 8);
     checks.begins = !!started.active && started.active.snapshot.v === 2 && started.active.length === 50;
     await shot("panel-running");
-    await clickOn(tid("dock-outside"));
+    await until(tid("dock-outside"));
+    const outsidePoint = await js(`(() => { const p = { x: 24, y: 200 }; const out = document.querySelector('[data-testid=dock-outside]'); return out && out.contains(document.elementFromPoint(p.x, p.y)) ? p : null; })()`);
+    if (outsidePoint) await click(outsidePoint);
+    else {
+      const outside = await rectOf(tid("dock-outside"));
+      await click({ x: Math.round(outside.x + 20), y: Math.round(outside.y + outside.height / 2) });
+    }
     await sleep(350);
     checks.outsideCloses = !(await panelOpen());
     await sleep(1200);
@@ -220,7 +226,9 @@ async function runChecks(window) {
     await sleep(300);
     await shot("end-dialog");
     checks.endAsks = (await js("document.body.innerText")).includes("End this session?") && !!(await record()).active;
-    checks.endSaysLocal = (await js("document.querySelector('[role=alertdialog]').innerText")).includes("not saved to your study record");
+    const owned = (await record()).active.ownerId != null;
+    const words = await js("document.querySelector('[role=alertdialog]').innerText");
+    checks.endSaysLocal = owned ? words.includes("on your study record") : words.includes("not saved to your study record");
     await key("Escape");
     // A tap during the dialog's exit lands on its scrim, as it should, so the next press waits until the dialog has gone.
     const gone = Date.now() + 4000;
@@ -240,10 +248,11 @@ async function runChecks(window) {
     checks.localListShown = (await js("document.querySelector('[data-testid=home-focus]').innerText")).includes("On this device") && (await js("document.querySelector('[data-testid=home-focus]').innerText")).includes("Not saved yet");
     await shot("focus-local-record");
     // A second start from Focus, then a start from elsewhere is refused by having no control for it.
-    await clickOn(tid("focus-begin"));
-    await sleep(200);
+    await clickOn(tid("focus-enter"));
+    checks.dashboardStartOpensFocus = await until(tid("environment-clock"));
     const again = (await record()).active.clientKey;
     checks.newSessionNewKey = again !== clientKey;
+    await clickOn(tid("environment-leave"));
     await openPanel();
     checks.noSecondBegin = !(await has(tid("dock-begin")));
     await closePanel();
@@ -253,10 +262,12 @@ async function runChecks(window) {
   // 2. A restart in the middle of a session.
   if (runs("restart")) {
     await open("space=home&home=focus&session=running&sessionLength=open&theme=signature&mode=dark");
+    await until(tid("dock-clock"));
     const first = await record();
     await sleep(2300);
     const was = seconds(await textOf("dock-clock"));
     await open("space=workspace&wsClear=1");
+    await until(tid("dock-clock"));
     await sleep(1200);
     const next = await record();
     const now = seconds(await textOf("dock-clock"));
@@ -264,9 +275,11 @@ async function runChecks(window) {
     checks.restartKeepsCounting = now >= was + 1;
     checks.restartDidNotRewrite = next.active.startedAt === first.active.startedAt;
     await open("space=home&home=today&session=paused&sessionLength=25");
+    await until(tid("dock-clock"));
     await sleep(1100);
     const held = await textOf("dock-clock");
     await open("space=home&home=today");
+    await until(tid("dock-clock"));
     await sleep(1100);
     checks.pausedStaysPausedAfterRestart = (await textOf("dock-clock")) === held && (await record()).active.snapshot.isPaused === true;
     results.restart = { was, now, held };
@@ -403,7 +416,7 @@ async function runChecks(window) {
     await sleep(400);
     // A Workspace with its own keys: Alt + a digit is still a tool, and Alt + T does not reach one.
     await open("space=workspace&wsClear=1&session=clear");
-    await key("7", ["alt"]);
+    await key("5", ["alt"]);
     await sleep(500);
     checks.altDigitStillOpensTool = await js(`JSON.parse(localStorage.getItem('sylf.native.spaces.v1')).snapshots.workspace.windows.some((w) => w.tool === 'timer')`);
     await open("space=home&home=today");

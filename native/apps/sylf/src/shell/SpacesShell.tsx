@@ -1,8 +1,8 @@
 // The application shell. Each Space owns everything inside it; the shell adds the switcher and the timer dock, and both sit above the
 // Spaces, so neither moves when a Space changes. Both step aside for the game, whose own flow holds the screen.
-import { Suspense, lazy, useState } from "react";
-import { View } from "react-native";
-import { IconButton, Tooltip, useTheme } from "@sylf/design-system";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Platform, View } from "react-native";
+import { IconButton, Tooltip, useTheme, type ViewHandle } from "@sylf/design-system";
 import { worldHoldsNavigation } from "@sylf/spaces";
 import { useHomeNavigation, useShellMetrics, useSpaces, useWorkspaceState } from "./context";
 import { useChromeRevealed } from "../spaces/workspace/chrome-reveal";
@@ -12,7 +12,7 @@ import { DEV_TOOLS, openShowcase } from "./dev-surface";
 import { SpaceStage } from "./SpaceStage";
 import { SpacesSwitcher } from "./SpacesSwitcher";
 import { TimerDock } from "./TimerDock";
-import { useFocusEnvironmentOpen } from "./focus/environment";
+import { focusEnvironment, useFocusEnvironmentOpen } from "./focus/environment";
 import { LevelNotice } from "./LevelNotice";
 import { AppearanceSeed } from "./AppearanceSeed";
 import { commandPalette, useCommandPaletteOpen } from "./palette/palette";
@@ -44,6 +44,18 @@ export function SpacesShell() {
   const { world, state } = useSpaces();
   const workspace = useWorkspaceState();
   const focusing = useFocusEnvironmentOpen();
+  const stage = useRef<ViewHandle>(null);
+  useLayoutEffect(() => {
+    if (Platform.OS !== "web" || !stage.current) return;
+    const element = stage.current as unknown as HTMLElement;
+    const before = focusing ? document.activeElement as HTMLElement | null : null;
+    element.inert = focusing;
+    return () => {
+      element.inert = false;
+      if (before && element.contains(before)) requestAnimationFrame(() => before.focus({ preventScroll: true }));
+    };
+  }, [focusing]);
+  useEffect(() => () => focusEnvironment.close(), []);
   // Workspace in full screen keeps the whole screen for its tools: no Spaces icon, no timer, no development entry.
   const chrome = useChromeRevealed();
   const filling = state.activeSpace === "workspace" && workspace.layout === "fill" && workspace.windows.some((w) => !w.minimized) && !chrome;
@@ -62,7 +74,15 @@ export function SpacesShell() {
       {/* Reading order is tab order: the Spaces icon, then the timer, then the Space. */}
       {free ? <SpacesSwitcher onReach={setBarReach} /> : null}
       {free ? <TimerDock barReach={barReach} /> : null}
-      <SpaceStage />
+      <View
+        ref={stage}
+        style={{ flex: 1 }}
+        aria-hidden={focusing || undefined}
+        pointerEvents={focusing ? "none" : "auto"}
+        importantForAccessibility={focusing ? "no-hide-descendants" : "auto"}
+      >
+        <SpaceStage />
+      </View>
       <ProfileSheet onMessage={openMessages} />
       <LevelNotice />
       <AppearanceSeed />

@@ -9,7 +9,7 @@ import { APP_ORIGIN } from "./security.mjs";
 
 const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
 const DESTINATIONS = ["today", "plan", "focus", "circle", "progress"];
-const LABELS = { today: "Today", plan: "Plan", focus: "Focus", circle: "Circle", progress: "Progress" };
+const LABELS = { today: "Today", plan: "Plan", focus: "Timer", circle: "Circle", progress: "Progress" };
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -210,7 +210,7 @@ async function runChecks(window) {
   checks.railIsThirdStop = (await focused()) === "Today";
   await shot("keyboard-rail");
   await key("Down");
-  checks.arrowMovesDown = (await focused()) === "Focus";
+  checks.arrowMovesDown = (await focused()) === "Timer";
   await key("Up");
   await key("Up");
   checks.arrowWrapsUp = (await focused()) === "Progress";
@@ -224,7 +224,7 @@ async function runChecks(window) {
   checks.focusStaysOnRail = (await focused()) === "Circle";
   await key("Tab");
   results.afterRail = await focused();
-  checks.tabLeavesRailForPage = !["Today", "Plan", "Focus", "Circle", "Progress"].includes(results.afterRail);
+  checks.tabLeavesRailForPage = !Object.values(LABELS).includes(results.afterRail);
   const hiddenFocus = await js(`(async () => { const hits = []; for (let i = 0; i < 40; i++) { const e = document.activeElement; if (e?.closest?.('[aria-hidden=true]')) hits.push(e.getAttribute('aria-label')); await new Promise((r) => setTimeout(r, 0)); } return hits.length; })()`);
   for (let i = 0; i < 24; i++) await key("Tab");
   checks.tabNeverEntersHiddenDestination = hiddenFocus === 0 && !(await js(`!!document.activeElement?.closest?.('[aria-hidden=true]')`));
@@ -293,7 +293,7 @@ async function runChecks(window) {
   await open("space=home&home=today");
   await clickOn("[data-testid=today-begin]");
   await sleep(500);
-  checks.prepareGoesToFocus = (await selected()) === "Focus";
+  checks.prepareGoesToFocus = (await selected()) === "Timer";
   await clickOn(rail("today"));
   await sleep(500);
   await clickOn("[data-testid=today-plan]");
@@ -349,7 +349,7 @@ async function runChecks(window) {
   const lastItem = await center(rail("focus"));
   contents.sendInputEvent({ type: "mouseMove", x: lastItem.x, y: lastItem.y });
   await sleep(700);
-  checks.hoverNamesIconWhenLabelsAreGone = await js(`document.querySelector('[role=tooltip]')?.innerText === 'Focus'`);
+  checks.hoverNamesIconWhenLabelsAreGone = await js(`document.querySelector('[role=tooltip]')?.innerText === 'Timer'`);
   contents.sendInputEvent({ type: "mouseMove", x: 500, y: 200 });
   await sleep(200);
   window.setMinimumSize(320, 400);

@@ -17,6 +17,7 @@ import { logAiUsage } from "@/lib/ai/usage-logger";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective } from "@/lib/ai/prompts";
+import { focusRecap, formatSylvieFocusContext, resolveFocusContext } from "@/lib/ai/sylvie/focus-context";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
@@ -151,6 +152,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     let contextOverride: Record<string, unknown> | null = null;
     let pageInput: unknown;
     let confirmationToken: unknown;
+    let focusContextInput: unknown;
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -162,6 +164,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       sessionIdStr = formData.get("sessionId") as string | null;
       modelPreference = (formData.get("modelPreference") as string) || "auto";
       confirmationToken = formData.get("confirmationToken");
+      focusContextInput = formData.get("focusContext") ?? formData.get("focus");
       const pageStr = formData.get("pageContext");
       if (typeof pageStr === "string" && pageStr.length <= 500) {
         try { pageInput = JSON.parse(pageStr); } catch {}
@@ -182,7 +185,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       pageInput = body.pageContext;
       confirmationToken = body.confirmationToken;
       imageReferences = parseImageReferences(body.imageReferences);
+      focusContextInput = body.focusContext ?? body.focus;
     }
+    const hasFocusContext = focusContextInput !== undefined && focusContextInput !== null && focusContextInput !== "";
 
     if (typeof messageText !== "string" || typeof modelPreference !== "string") {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -267,12 +272,15 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       return NextResponse.json({ error: "Empty message" }, { status: 400 });
     }
 
+    const resolvedFocusContext = hasFocusContext ? await resolveFocusContext(userId, focusContextInput) : null;
+
     // ── Cheap-Answer Engine: easy low-reasoning questions from every genre
     //    are answered deterministically (math, units, dates, app stats…)
     //    before the LLM — no tokens, no quota, saved to the session. ──
     if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !isSylvieCalendarRequest(messageText, [], page)) {
       const cheapContext = recallCheapContext(userId, sessionIdStr);
-      const cheap = await resolveCheapAnswer(userId, messageText, cheapContext);
+      const recap = focusRecap(messageText, resolvedFocusContext);
+      const cheap = recap ? { content: recap } : await resolveCheapAnswer(userId, messageText, cheapContext);
       if (cheap) {
         try {
           const fallbackTitle =
@@ -302,7 +310,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           });
 
 
-          rememberCheapContext(userId, String(detSessionId), cheap.intentId, cheap.params);
+          if ("intentId" in cheap) rememberCheapContext(userId, String(detSessionId), cheap.intentId, cheap.params);
           return NextResponse.json(
             {
               userMessage: detUserMessage,
@@ -458,20 +466,23 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const localDate = TimezoneService.getUserLocalDate(timezone);
     const { classifyWorkload } = await import("@/lib/ai/agent-router");
     const workloadResult = classifyWorkload(messageText || "", undefined, {
-      hasMedia: imageParts.length > 0, isFocusMode: page?.path === "/focus",
+      hasMedia: imageParts.length > 0, isFocusMode: page?.path === "/focus" || Boolean(resolvedFocusContext),
     });
     const currentAgent = workloadResult.agent;
     const knowledge = retrieveSylvieKnowledge({ message: messageText, page, recentUserMessages: normalizedHistory.filter((turn) => turn.role === "user").map((turn) => turn.content ?? "") });
-    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge)].filter(Boolean).join("\n\n");
+    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge), formatSylvieFocusContext(resolvedFocusContext)].filter(Boolean).join("\n\n");
     const toolsForTurn = selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
     const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}`;
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
+    const focusSharingNotice = resolvedFocusContext
+      ? "[The student shared their current study context in the FOCUS SESSION REFERENCE for this turn.]\n"
+      : "";
     const currentUserMsg: NormalizedMessage = {
       role: "user",
-      content: messageText || "Please analyze this attachment.",
+      content: focusSharingNotice + (messageText || "Please analyze this attachment."),
       parts: imageParts.length ? imageParts : undefined
     };
     normalizedHistory.push(currentUserMsg);

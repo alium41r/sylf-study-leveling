@@ -2,7 +2,7 @@
 // levels, ranks and rewards pass through untouched.
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent, Friend, Quest, UserStats, StudySummary } from "@sylf/backend";
-import { localDay, mapCircle, mapProgress, mapRecent, mapToday } from "./live";
+import { localDay, mapCircle, mapProgress, mapRecent, mapToday, mapTodaySessionCount } from "./live";
 
 const at = (hour: number, minute = 0) => new Date(2026, 10, 2, hour, minute);
 const event = (id: string, start: Date, end: Date, overrides: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, title: id, allDay: false, startDate: localDay(start), endDate: localDay(end), startsAt: start.toISOString(), endsAt: end.toISOString(), ...overrides });
@@ -48,8 +48,50 @@ describe("Focus history", () => {
   it("names a session after its quest, then its subject, and hides a tap that lasted nothing", () => {
     const row = { startedAt: at(9).toISOString(), endedAt: at(10).toISOString(), breakSeconds: 0, focusRate: null, subjectColor: null };
     const recent = mapRecent({ nextCursor: null, sessions: [{ ...row, id: 1, durationSeconds: 1500, subjectName: "Physics", questTitle: "Past paper" }, { ...row, id: 2, durationSeconds: 600, subjectName: "Physics", questTitle: null }, { ...row, id: 3, durationSeconds: 90, subjectName: null, questTitle: null }, { ...row, id: 4, durationSeconds: 0, subjectName: null, questTitle: null }] }, at(11));
-    expect(recent.map((session) => [session.title, session.minutes])).toEqual([["Past paper", 25], ["Physics", 10], ["Study session", 2]]);
+    expect(recent.map((session) => [session.title, session.minutes, session.seconds])).toEqual([["Past paper", 25, 1500], ["Physics", 10, 600], ["Study session", 2, 90]]);
     expect(recent[0].detail).toContain("Physics. Today");
+  });
+
+  it("counts all non-empty sessions from today beyond mapRecent's 8-row preview cap", () => {
+    const now = at(18);
+    const yesterday = new Date(2026, 10, 1, 16, 0);
+    const sessions = [
+      ...Array.from({ length: 10 }, (_, idx) => ({
+        id: idx + 1,
+        durationSeconds: 300,
+        breakSeconds: 0,
+        focusRate: null,
+        startedAt: at(8 + idx).toISOString(),
+        endedAt: at(8 + idx, 5).toISOString(),
+        subjectName: null,
+        subjectColor: null,
+        questTitle: null,
+      })),
+      {
+        id: 11,
+        durationSeconds: 0,
+        breakSeconds: 0,
+        focusRate: null,
+        startedAt: at(7).toISOString(),
+        endedAt: at(7).toISOString(),
+        subjectName: null,
+        subjectColor: null,
+        questTitle: null,
+      },
+      {
+        id: 12,
+        durationSeconds: 1200,
+        breakSeconds: 0,
+        focusRate: null,
+        startedAt: yesterday.toISOString(),
+        endedAt: yesterday.toISOString(),
+        subjectName: null,
+        subjectColor: null,
+        questTitle: null,
+      },
+    ];
+    expect(mapRecent({ sessions, nextCursor: null }, now)).toHaveLength(8);
+    expect(mapTodaySessionCount({ sessions, nextCursor: null }, now)).toBe(10);
   });
 });
 

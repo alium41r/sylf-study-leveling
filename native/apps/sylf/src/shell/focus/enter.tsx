@@ -5,14 +5,33 @@ import { Button } from "@sylf/design-system";
 import { useSessionState, useStudySession } from "../context";
 import { takeParty } from "../party/studyWith";
 import { askOnce } from "./alerts";
+import { primePhaseChime } from "./chimes";
 import { focusEnvironment } from "./environment";
+import { focusPreferencesStore } from "./preferences";
 
-type Context = { title?: string; subject?: string | null; subjectId?: number | null; questId?: number | null };
+type Context = {
+  title?: string;
+  subject?: string | null;
+  subjectId?: number | null;
+  questId?: number | null;
+  goalId?: number | null;
+  goalTitle?: string | null;
+  subjectColor?: string | null;
+  isStandaloneQuest?: boolean;
+};
 
 export function useEnterFocus() {
   const session = useStudySession();
   return useCallback((context?: Context) => {
-    if (session.status() === "idle" && session.start({ ...context, ...takeParty() }) && session.readout().fraction !== null) void askOnce();
+    primePhaseChime();
+    if (
+      session.status() === "idle" &&
+      session.start({ ...context, ...takeParty() }) &&
+      session.readout().fraction !== null &&
+      focusPreferencesStore.remindersFor(session.state().active?.ownerId ?? null)
+    ) {
+      void askOnce();
+    }
     focusEnvironment.open();
   }, [session]);
 }

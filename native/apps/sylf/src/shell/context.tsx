@@ -3,8 +3,13 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useControlHeight, useTheme } from "@sylf/design-system";
+import type { PlatformAdapters } from "@sylf/platform";
 import { placeDock, type HomeNavigation, type SessionReadout, type SpacesSnapshot, type SpacesStore, type StudySessionModel, type StudySessionState, type WorkspaceModel, type WorkspaceState, type WorldController, type WorldRuntime } from "@sylf/spaces";
 import { DEV_TOOLS } from "./dev-surface";
+
+const AdaptersContext = createContext<PlatformAdapters | null>(null);
+export const AdaptersProvider = AdaptersContext.Provider;
+export const usePlatformAdapters = () => useContext(AdaptersContext);
 
 const StoreContext = createContext<SpacesStore | null>(null);
 export const SpacesProvider = StoreContext.Provider;

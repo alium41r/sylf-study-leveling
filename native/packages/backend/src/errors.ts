@@ -40,6 +40,8 @@ const SAY: Record<BackendErrorKind, string> = {
 /** What a person should read. Server text appears only for refusals the server wrote for people, never for a 5xx. */
 export const describeFailure = (error: BackendError) => (["invalid", "conflict", "rate-limited", "forbidden"].includes(error.kind) && error.message ? error.message : SAY[error.kind]);
 
+/** The kind of a refusal with this HTTP status: a 4xx the server wrote for a person, or "server". */
+export const kindForStatus = (status: number): BackendErrorKind => KIND_BY_STATUS[status] ?? "server";
 const KIND_BY_STATUS: Record<number, BackendErrorKind> = { 400: "invalid", 401: "signed-out", 403: "forbidden", 404: "not-found", 409: "conflict", 410: "not-found", 413: "invalid", 422: "invalid", 429: "rate-limited" };
 
 /** Turns a refused response into an error. `body` is whatever JSON came back, if any. */

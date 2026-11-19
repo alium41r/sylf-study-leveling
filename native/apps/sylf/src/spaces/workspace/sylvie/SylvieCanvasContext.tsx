@@ -149,7 +149,7 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   const growing = useMemo(() => built.turns.flat().filter((card) => card.open).map((card) => card.key), [built]);
   // A card she wrote for a window (`near=window:<id>`) is placed beside it, while that window is open on the canvas.
   const besideRects = useMemo(() => Object.fromEntries(workspaceState.windows.filter((item) => !item.minimized && item.id !== windowId).map((item) => [item.id, { x: item.x, y: item.y, width: item.width, height: item.height }])), [workspaceState.windows, windowId]);
-  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}), ...(card.after ? { after: card.after } : {}), ...(card.transient ? { transient: true } : {}), ...(card.nearWindow && besideRects[card.nearWindow] ? { beside: besideRects[card.nearWindow] } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing, besideRects]);
+  const layout = useMemo(() => (thread ? layoutThread({ thread, turns: built.turns.map((row) => row.map((card) => ({ key: card.key, size: card.size, ...(card.below ? { below: card.below } : {}), ...(card.after ? { after: card.after } : {}), ...(card.transient ? { transient: true } : {}), ...(card.nearWindow && besideRects[card.nearWindow] ? { beside: besideRects[card.nearWindow] } : {}), ...(card.branch ? { lane: card.branch.key } : {}) }))), heights, obstacles, fallback, growing }) : null), [thread, built, heights, obstacles, fallback, growing, besideRects]);
 
   // New cards keep their first place; a saved reply takes over its live cards' places. A card pushed down by one above it that grew
   // is pushed again on every layout from the heights of the moment, never saved, so places cannot drift down over many visits.
@@ -168,6 +168,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   useEffect(() => {
     if (!window || !layout || !measured) return;
     if (Object.keys(layout.added).length) canvas.place(key, layout.added);
+    // A card she is writing that grew wider with its content (a table's columns) keeps the wider width.
+    if (Object.keys(layout.widened).length) canvas.widen(key, layout.widened);
   }, [canvas, key, layout, window, placed, fallback, measured]);
   // Once the live row has gone (saved, failed or stopped and replaced), its cards' places go to the saved reply or are forgotten.
   useEffect(() => {
@@ -189,10 +191,8 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     workspace.setCanvasContent(windowId ? { rects: rows.flat().filter((card) => !card.provisional).map((card) => card.rect), instead: windowId } : null);
     return () => workspace.setCanvasContent(null);
   }, [workspace, windowId, rows]);
-  // Branches: across each row from left to right, down her column of steps from the question, from each step across to its sources, and
-  // down from the foot of each row's column (its last step, or its first card) to the next row's first card.
   // Branches: a tree per turn, and a trunk from turn to turn (`treeBranches`).
-  const connections = useMemo(() => treeBranches(rows, turn.working, TRUNK_REACH), [rows, turn.working]);
+  const connections = useMemo(() => treeBranches(rows, turn.working, TRUNK_REACH, besideRects), [rows, turn.working, besideRects]);
   const writing = useMemo(() => {
     if (!turn.working) return null;
     const row = rows[rows.length - 1] ?? [];

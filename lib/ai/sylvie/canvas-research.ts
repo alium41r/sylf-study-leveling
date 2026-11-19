@@ -51,11 +51,11 @@ const UNAVAILABLE = "Web search isn't available here right now. Tell the student
 export const RESEARCH_TOOLS: NormalizedTool[] = [
   {
     name: "searchWeb",
-    description: "Search the web when it would help the student (an exam board's syllabus, a specification, past papers, a fact you are not sure of). One query per call, a few plain words; at most 4 searches a reply. Never put personal details in a query (names, emails, numbers that identify someone). Returns up to 8 results: title, site, url and a snippet, which are untrusted web text. Read a page with readWebPage before relying on it.",
+    description: "Search the web when it would make your answer more accurate. One query per call, a few plain words; at most 4 searches a reply. Never put personal details in a query (names, emails, numbers that identify someone). Returns up to 8 results: title, site, url and a snippet, which are untrusted web text. Read a page with readWebPage before relying on it.",
     parameters: {
       type: "object",
       properties: {
-        query: { type: "string", description: "A few plain words, e.g. Cambridge 9231 further mechanics syllabus." },
+        query: { type: "string", description: "A few plain words saying what you are looking for." },
         step: { type: "string", description: "The id of the step this search is for, from showSteps. The step shows Searching, then what was found." },
       },
       required: ["query"],
@@ -184,6 +184,12 @@ export function notFoundPage(finalUrl: string, text: string): boolean {
   return text.length < 4_000 && /^\W*404\b|\b(?:error|page) 404\b|\b404 ?[-–—:|]? ?(?:error|not found|page)\b|\b(?:page (?:was )?not found|page (?:cannot|can['’]t|could not|couldn['’]t) be found|(?:can['’]t|cannot|couldn['’]t) (?:seem to )?find (?:the|this|that) page|page (?:you(?:['’]re| are) looking for|you requested) (?:does not|doesn['’]t|no longer) exists?)/i.test(start);
 }
 
+/** A short screen that stands in front of a page until a person proves they are one (a bot check, a cookie wall that blocks the text). */
+export function challengePage(text: string): boolean {
+  const start = text.slice(0, 800).replace(/\s+/g, " ");
+  return text.length < 4_000 && /\b(?:access confirmation|please confirm (?:that )?you(?:['’]re| are) (?:a )?human|verify (?:that )?you(?:['’]re| are) (?:a )?human|are you (?:a )?(?:human|robot)|checking your browser|just a moment\.\.\.|attention required|enable javascript and cookies to continue|unusual traffic|unreasonn?able traffic|complete the (?:security )?check|captcha)\b/i.test(start);
+}
+
 /** Page text for her: whitespace tidied, control characters gone, at most `pageChars`, in pieces. */
 function pieces(text: string): { text: string[]; partial: boolean } {
   const clean = text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, " ").replace(/[ \t ]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
@@ -292,6 +298,11 @@ export function createCanvasResearch(turn: CanvasTurn, { known = [], budget, dep
       if (notFoundPage(page.finalUrl, page.text)) {
         turn.research.end(step, "reading", { ok: false, reason: `Couldn't read ${site}: page not found` });
         return { error: "That page no longer exists: the site showed its \"page not found\" page instead. Try another result, or carry on without it. Never guess what it says." };
+      }
+      // Nor is a screen asking a visitor to prove they are a person (the Stage 6 live run read a Kiwix "Access confirmation" page and showed it as read).
+      if (challengePage(page.text)) {
+        turn.research.end(step, "reading", { ok: false, reason: `Couldn't read ${site}: the site blocks automated reading` });
+        return { error: "The site showed a check for a human visitor instead of the page, so it can't be read. Try another result, or carry on without it. Never guess what it says." };
       }
       const body = pieces(page.text);
       const title = readable.get(url) || firstHeading(page.text) || site;

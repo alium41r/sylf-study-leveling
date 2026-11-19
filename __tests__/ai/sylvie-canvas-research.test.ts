@@ -8,8 +8,8 @@ import { NextRequest } from "next/server";
 import type { SearchProvider, SearchResult } from "@/lib/planner/research/search/contracts";
 import { SearchProviderError } from "@/lib/planner/research/search/provider-runtime";
 import { MUTATION_TOOLS } from "@/lib/ai/sylvie/action-server";
-import { CANVAS_TOOL_NAMES, attachCanvasTrailers, boundSourceEvent, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, readCanvasSources, stripCanvasTrailers, type SourceEvent, type StepEvent } from "@/lib/ai/sylvie/canvas-tools";
-import { RESEARCH_LIMITS, RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, scrubQuery, usableTitle, type ResearchBudget, notFoundPage } from "@/lib/ai/sylvie/canvas-research";
+import { CANVAS_TOOL_NAMES, attachCanvasTrailers, boundSourceEvent, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, readCanvasSources, stripCanvasTrailers, type SourceEvent, type StepEvent, ALREADY_WRITTEN } from "@/lib/ai/sylvie/canvas-tools";
+import { RESEARCH_LIMITS, RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, scrubQuery, usableTitle, type ResearchBudget, notFoundPage, challengePage } from "@/lib/ai/sylvie/canvas-research";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
 import { streamChat } from "@/lib/ai/sylvie/chat-stream-server";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
@@ -272,14 +272,14 @@ describe("Sylvie's research tools", () => {
     // A step whose page she did read, one whose page she tried and could not read, and one with no research get no such line.
     await research.call("searchWeb", { query: "m1 past papers", step: "papers" });
     await research.call("readWebPage", { url: "https://good.example/p", step: "papers" });
-    expect(turn.call("updateStep", { id: "papers", status: "done" })).toEqual({ ok: true });
-    expect(turn.call("updateStep", { id: "sum", status: "done" })).toEqual({ ok: true });
+    expect(turn.call("updateStep", { id: "papers", status: "done" })).toEqual({ ok: true, note: ALREADY_WRITTEN });
+    expect(turn.call("updateStep", { id: "sum", status: "done" })).toEqual({ ok: true, note: ALREADY_WRITTEN });
     const failing = setup([result("https://bad.example/p", "Bad", 1)]);
     fetchSpy.mockRejectedValue(new TypeError("network"));
     failing.turn.call("showSteps", { steps: [{ id: "spec", title: "Find the syllabus" }] });
     await failing.research.call("searchWeb", { query: "further mechanics syllabus", step: "spec" });
     await failing.research.call("readWebPage", { url: "https://bad.example/p", step: "spec" });
-    expect(failing.turn.call("updateStep", { id: "spec", status: "failed", note: "Couldn't open the page" })).toEqual({ ok: true });
+    expect(failing.turn.call("updateStep", { id: "spec", status: "failed", note: "Couldn't open the page" })).toEqual({ ok: true, note: ALREADY_WRITTEN });
   });
 
   it("treat a site's \"not found\" page as a page that could not be read, not as the page she asked for", async () => {
@@ -300,6 +300,21 @@ describe("Sylvie's research tools", () => {
     expect(notFoundPage("https://site.example/maths/404-error-codes", "Error codes explained.")).toBe(false);
     expect(notFoundPage("https://site.example/a", "Further Mechanics 1. " + "Momentum and impulse. ".repeat(300) + "Page not found")).toBe(false);
     expect(notFoundPage("https://site.example/papers", "Past papers: question 404 is about circular motion. Show all.")).toBe(false);
+  });
+
+  it("treat a check for a human visitor as a page that could not be read", async () => {
+    // Stage 6 live run: a Kiwix copy of Wikipedia answered with "Access confirmation … unreasonable traffic", which showed as read.
+    const { turn, research, sources } = setup([result("https://mirror.example/Elastic_collision", "Elastic collision", 1)]);
+    turn.call("showSteps", { steps: [{ id: "read", title: "Read the page" }] });
+    await research.call("searchWeb", { query: "elastic collision", step: "read" });
+    fetchSpy.mockResolvedValueOnce(page("Access confirmation. Please confirm… Due to unreasonnable traffic, we ask you to confirm you are a human."));
+    expect(await research.call("readWebPage", { url: "https://mirror.example/Elastic_collision", step: "read" })).toEqual({ error: expect.stringContaining("check for a human visitor") });
+    expect(turn.steps()[0]).toMatchObject({ status: "failed", note: "Couldn't read mirror.example: the site blocks automated reading" });
+    expect(sources.some((source) => source.read)).toBe(false);
+    for (const screen of ["Just a moment... Checking your browser before accessing", "Attention Required! | Cloudflare. Please complete the security check", "We've detected unusual traffic from your network."]) expect(challengePage(screen), screen).toBe(true);
+    // A real page that mentions a captcha or traffic is a page.
+    expect(challengePage("Momentum and impulse. " + "Notes on collisions. ".repeat(300) + "captcha")).toBe(false);
+    expect(challengePage("Traffic flow models in mechanics use conservation laws.")).toBe(false);
   });
 
   it("leave a step she marked herself to her", async () => {

@@ -2,8 +2,14 @@
 // a screen. Functions marked as worklets also run on the UI thread, because the camera follows a finger there. A camera is saved
 // as the world point at the middle of the viewport, so it still means the same place after a resize or a rotation.
 export const GRID = 28;
-/** 200 × 130 cells. Large enough to spread out in, and small enough to come back from. */
-export const WORLD = { width: 5600, height: 3640 } as const;
+/**
+ * 800 × 520 cells. Until Stage 6 the world was the first 200 × 130 of them (`HOME_AREA`), and Sylvie's cards filled it quickly (owner, 19
+ * November 2026). A bigger world costs nothing to draw: the dot grid is one view the size of the screen whatever the world's size, and the
+ * world layer itself paints nothing. It grows to the right and down only, so every place kept before stays where it was.
+ */
+export const WORLD = { width: 22_400, height: 14_560 } as const;
+/** Where a new Workspace starts and Reset view returns to: the world as it was before Stage 6, so "home" is where it always was. */
+export const HOME_AREA = { x: 0, y: 0, width: 5600, height: 3640 } as const;
 export const ZOOM = { min: 0.2, max: 2, step: 1.25 } as const;
 /** Below this zoom a window shows its name, not its content: nobody reads a tool at this size. */
 export const OVERVIEW_ZOOM = 0.45;
@@ -19,7 +25,7 @@ export interface Camera extends Point { zoom: number }
 /** The part of the screen the canvas has, and how much of it is covered by chrome. */
 export interface Frame { viewport: Size; insets: Insets }
 
-export const HOME_CAMERA: Camera = { x: WORLD.width / 2, y: WORLD.height / 2, zoom: 1 };
+export const HOME_CAMERA: Camera = { x: HOME_AREA.x + HOME_AREA.width / 2, y: HOME_AREA.y + HOME_AREA.height / 2, zoom: 1 };
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export function clamp(value: number, low: number, high: number) {

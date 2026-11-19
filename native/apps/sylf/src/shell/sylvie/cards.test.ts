@@ -20,14 +20,14 @@ describe("splitCards", () => {
       "Good luck!",
     ].join("\n"));
     expect(split.segments.map((segment) => segment.kind === "card" ? `card:${segment.id}` : `text:${segment.body}`)).toEqual(["text:Here is a plan.", "card:topics", "text:Between the cards.", "card:diagram", "text:Good luck!"]);
-    expect(split.cards[0]).toEqual({ kind: "card", id: "topics", title: "Mechanics topics", near: { kind: "answer" }, body: "| Topic | Paper |\n| --- | --- |\n| Projectiles | 4 |", open: false, truncated: false });
+    expect(split.cards[0]).toEqual({ kind: "card", id: "topics", title: "Mechanics topics", near: { kind: "answer" }, branch: null, body: "| Topic | Paper |\n| --- | --- |\n| Projectiles | 4 |", open: false, truncated: false });
     expect(split.cards[1]).toMatchObject({ id: "diagram", title: "Forces", near: { kind: "card", id: "topics" }, body: "```svg\n<svg/>\n```" });
     expect(split.answer).toBe("Here is a plan.\n\nBetween the cards.\n\nGood luck!");
   });
 
   it("returns a card still being written as open, and holds back a half-written directive while live", () => {
     const partial = 'Intro\n:::card id=a title="Checklist"\n- [ ] one\n- [ ] tw';
-    expect(splitCards(partial, { live: true }).cards).toEqual([{ kind: "card", id: "a", title: "Checklist", near: null, body: "- [ ] one\n- [ ] tw", open: true, truncated: false }]);
+    expect(splitCards(partial, { live: true }).cards).toEqual([{ kind: "card", id: "a", title: "Checklist", near: null, branch: null, body: "- [ ] one\n- [ ] tw", open: true, truncated: false }]);
     expect(splitCards("Intro\n:::ca", { live: true })).toMatchObject({ answer: "Intro", cards: [] });
     expect(splitCards('Intro\n:::card id=a\nbody\n::', { live: true }).cards[0]).toMatchObject({ body: "body", open: true });
     expect(splitCards("Intro\n:::ca").answer).toBe("Intro\n:::ca");
@@ -81,5 +81,18 @@ describe("splitCards", () => {
     expect(splitCards(full.slice(0, end + 1), { live: true }).cards[0]).toMatchObject({ id: "q1", near: { kind: "window", id: "w29" }, title: "Question 1 summary", open: true });
     // A finished reply reads its last line as it stands.
     expect(splitCards(':::card id=z near=answer', {}).cards[0]).toMatchObject({ id: "z" });
+  });
+  it("reads the branch she put a card in as plain words", () => {
+    const read = (attributes: string) => splitCards(`:::card id=a ${attributes}\nx\n:::`).cards[0]!.branch;
+    expect(read('branch=Practice')).toBe("Practice");
+    expect(read('branch="Test yourself" title="Quiz"')).toBe("Test yourself");
+    expect(read("branch=worked_examples")).toBe("worked examples");
+    // Unquoted words run to the next attribute or the end of the line (Stage 6 live run: "Dots and angles" read as "Dots").
+    expect(read("branch=Dots and angles")).toBe("Dots and angles");
+    expect(splitCards(":::card id=dot branch=Dots and angles near=answer title=Scalar product\nx\n:::").cards[0]).toMatchObject({ id: "dot", branch: "Dots and angles", near: { kind: "answer" }, title: "Scalar product" });
+    expect(read('branch="**$x^2$** <b>"')).toBe("x2 b");
+    expect(read('branch="---"')).toBeNull();
+    expect(read('title="No branch"')).toBeNull();
+    expect(read(`branch="${"long ".repeat(20)}"`)!.length).toBeLessThanOrEqual(CARD_LIMITS.branch);
   });
 });

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { MUTATION_TOOLS } from "@/lib/ai/sylvie/action-server";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit, roundWords } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit, roundWords, repeatsEarlier, REPEAT_PREFIX, ALREADY_WRITTEN } from "@/lib/ai/sylvie/canvas-tools";
 import { streamChat } from "@/lib/ai/sylvie/chat-stream-server";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
@@ -56,8 +56,8 @@ describe("Sylvie's canvas tools", () => {
     const turn = createCanvasTurn(emit);
     expect(turn.call("showSteps", { steps: [{ id: "Topics", title: "Find the topics" }, { id: "plan", title: "Make a checklist", detail: "One line" }] })).toMatchObject({ ok: true, steps: ["topics", "plan"] });
     expect(turn.call("updateStep", { id: "topics", status: "searching" })).toEqual({ ok: true });
-    expect(turn.call("updateStep", { id: "topics", status: "done" })).toEqual({ ok: true });
-    expect(turn.call("updateStep", { id: "plan", status: "failed", note: "No syllabus" })).toEqual({ ok: true });
+    expect(turn.call("updateStep", { id: "topics", status: "done" })).toEqual({ ok: true, note: ALREADY_WRITTEN });
+    expect(turn.call("updateStep", { id: "plan", status: "failed", note: "No syllabus" })).toEqual({ ok: true, note: ALREADY_WRITTEN });
     expect(events).toEqual([
       { kind: "step", data: { id: "topics", title: "Find the topics", status: "pending" } },
       { kind: "step", data: { id: "plan", title: "Make a checklist", detail: "One line", status: "pending" } },
@@ -200,3 +200,23 @@ describe("canvas events on the stream", () => {
     expect(boundQuestionEvent({ id: "q", text: "", choices: [] })).toBeNull();
   });
 });
+
+describe("a round that repeats her reply (Stage 6 live run)", () => {
+  const written = "For Pearson Edexcel A-level Mathematics (9MA0), June 2024, the total is out of 300 and A* starts at 251.\n\n:::card id=boundaries title=\"June 2024\"\n| Grade | Mark |\n:::";
+  it("is a repeat when it opens with words already in her reply, however they are punctuated", () => {
+    expect(repeatsEarlier(written, "For Pearson Edexcel A level Mathematics 9MA0, June 2024 — the total is out of 300: A* 251.")).toBe(true);
+    expect(repeatsEarlier(written, ":::card id=boundaries title=\"Boundaries again\"\n| Grade |")).toBe(true);
+    expect(repeatsEarlier(written, ":::card id=Boundaries\n")).toBe(true);
+  });
+  it("is not a repeat when it says something new, and waits until it can tell", () => {
+    expect(repeatsEarlier(written, "For Pea")).toBeNull();
+    expect(repeatsEarlier(written, ":::card id=bound")).toBeNull();
+    expect(repeatsEarlier(written, "I also found the 2023 boundaries, which were a little lower across every grade.")).toBe(false);
+    expect(repeatsEarlier(written, ":::card id=compare title=\"Compared\"\nThe 2023 series was lower across every grade, by about ten marks.")).toBe(false);
+    expect(repeatsEarlier(written, "Done.", true)).toBe(false);
+    expect(repeatsEarlier("", "For Pearson Edexcel A-level Mathematics (9MA0), June 2024", false)).toBeNull();
+    expect(repeatsEarlier("", "Anything", true)).toBe(false);
+    expect("x".repeat(REPEAT_PREFIX).length).toBe(REPEAT_PREFIX);
+  });
+});
+

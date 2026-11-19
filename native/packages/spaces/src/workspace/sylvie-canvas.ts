@@ -6,6 +6,10 @@
 // Placement is pure and testable. Cards flow to the right in rows, one row per question and answer, the next row below the last;
 // every new card is snapped to the grid, kept in the world, and moved clear of windows and other cards. A card the student moved
 // keeps its place, and a card already placed is never recomputed, so cards never jump as other cards grow.
+//
+// Since Stage 6 the cards she groups into a branch (`lane`) read as a line of their own under the turn, branches one under another in the
+// order she started them, each line in the order she wrote it and kept level and in order as its cards grow. A card still being written may
+// grow wider as its content arrives (a table's columns): it is `widened`, and the new width is kept like a place.
 import { GRID, WORLD, clamp, intersects, snapToGrid, type Point, type Rect, type Size } from "./canvas";
 import type { SpacesStore } from "../store";
 import type { WorkspaceState, WorkspaceWindow } from "./windows";
@@ -114,6 +118,17 @@ export function placeCards(state: SylvieCanvasState, key: string, places: Record
   return { ...state, threads: { ...state.threads, [key]: { ...thread, cards: capCards(cards) } } };
 }
 
+/** Cards still being written that grew wider with their content keep the wider width. Only ever wider, and never a card the student moved. */
+export function widenCards(state: SylvieCanvasState, key: string, widths: Record<string, number>): SylvieCanvasState {
+  const thread = state.threads[key];
+  if (!thread) return state;
+  const changes = Object.entries(widths).filter(([cardKey, width]) => { const card = thread.cards[cardKey]; return card && !card.moved && cardWidth(width) > card.width; });
+  if (!changes.length) return state;
+  const cards = { ...thread.cards };
+  for (const [cardKey, width] of changes) { const card = cards[cardKey]!; const next = cardWidth(width); cards[cardKey] = { ...card, ...inWorld(card, next), width: next }; }
+  return { ...state, threads: { ...state.threads, [key]: { ...thread, cards } } };
+}
+
 /** Cards pushed down by a card above that grew: their places change, and they stay the canvas's own (not moved by the student). */
 export function shiftCards(state: SylvieCanvasState, key: string, places: Record<string, Point>): SylvieCanvasState {
   const thread = state.threads[key];
@@ -209,14 +224,20 @@ export function placeCard(start: Point, size: Size, obstacles: readonly Rect[], 
       if (fits(rect)) return rect;
     }
   }
+  // The free place nearest the start: first within a few screens of it, then anywhere, so a large world costs no more to search.
   let best: Rect | null = null;
-  let distance = Infinity;
-  for (let y = GRID * 2; y + height <= WORLD.height; y += GRID * 4) {
-    for (let x = GRID * 2; x + width <= WORLD.width; x += GRID * 4) {
-      const rect = at(x, y);
-      const away = Math.hypot(x - start.x, y - start.y);
-      if (away < distance && fits(rect)) { best = rect; distance = away; }
+  /** The search's places are every fourth cell from two cells in: the first of them at or after `from`. */
+  const first = (from: number) => GRID * 2 + Math.max(0, Math.ceil((from - GRID * 2) / (GRID * 4))) * GRID * 4;
+  for (const reach of [GRID * 120, Infinity]) {
+    let distance = Infinity;
+    for (let y = first(start.y - reach); y + height <= Math.min(WORLD.height, start.y + reach + height); y += GRID * 4) {
+      for (let x = first(start.x - reach); x + width <= Math.min(WORLD.width, start.x + reach + width); x += GRID * 4) {
+        const rect = at(x, y);
+        const away = Math.hypot(x - start.x, y - start.y);
+        if (away < distance && fits(rect)) { best = rect; distance = away; }
+      }
     }
+    if (best) break;
   }
   return best ?? { ...inWorld({ x: snapToGrid(start.x), y: snapToGrid(start.y) }, width), width, height: size.height };
 }
@@ -226,7 +247,13 @@ export function placeCard(start: Point, size: Size, obstacles: readonly Rect[], 
  * to the right of another card of its row, level with it (a step's sources, Stage 5). `beside` puts it next to a window on the canvas (her
  * `near=window:<id>`, Stage 4): to its right, or to its left at the world's edge. None of them leads its row.
  */
-export interface FlowCard { key: string; size: Size; below?: string; after?: string; beside?: Rect; /** About to give way to another card (her "Thinking" card): a step's sources may sit close to it. */ transient?: boolean }
+export interface FlowCard {
+  key: string; size: Size; below?: string; after?: string; beside?: Rect;
+  /** About to give way to another card (her "Thinking" card): a step's sources may sit close to it. */
+  transient?: boolean;
+  /** The branch she put it in: cards of one branch share a line of their own under the turn, in her order. */
+  lane?: string;
+}
 export interface FlowLayout {
   /** Where each card is, including ones that only now got a place. Hidden cards are left out. */
   rects: Record<string, Rect>;
@@ -234,6 +261,8 @@ export interface FlowLayout {
   added: Record<string, Rect>;
   /** Cards already placed that a growing card above pushed down, with where they show now. Worked out on every layout, not kept. */
   shifted: Record<string, Rect>;
+  /** Cards still being written that their content made wider than their kept width: the width to keep. */
+  widened: Record<string, number>;
 }
 
 /** How far below a card still being written nothing new is placed, because it is about to grow into that space. */
@@ -263,9 +292,12 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   const rects: Record<string, Rect> = {};
   const added: Record<string, Rect> = {};
   const shifted: Record<string, Rect> = {};
+  const widened: Record<string, number> = {};
   const growingSet = new Set(growing);
   const known = (key: string) => thread.cards[key] ?? (fallback[key] ? thread.cards[fallback[key]!] : undefined);
   const heightOf = (key: string, size: Size) => heights[key] ?? size.height;
+  /** A card still being written grows wider when what it holds needs more room; one the student moved keeps its width. */
+  const widthOf = (card: FlowCard, place: CardPlace) => (growingSet.has(card.key) && !place.moved ? Math.max(place.width, cardWidth(card.size.width)) : place.width);
   const asObstacle = (key: string, rect: Rect): Rect => (growingSet.has(key) ? { ...rect, height: rect.height + GROWING_ROOM } : rect);
   // Every card that already has a place is an obstacle for new ones, wherever it is in the conversation.
   const taken: Rect[] = [];
@@ -278,7 +310,7 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
   const take = (key: string, rect: Rect, row: number, transient = false) => { taken.push(asObstacle(key, rect)); takenRow.push(row); takenKey.push(key); takenNow.push(transient ? { ...rect, width: 0, height: 0 } : rect); };
   turns.forEach((row, index) => { for (const card of row) {
     const place = known(card.key);
-    if (place && !place.hidden) take(card.key, { x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, index, card.transient);
+    if (place && !place.hidden) take(card.key, { x: place.x, y: place.y, width: widthOf(card, place), height: heightOf(card.key, card.size) }, index, card.transient);
   } });
   /**
    * Her steps hang in a column in the order she listed them, and each step's sources sit beside it. `previous` is the step above a step, `side`
@@ -314,24 +346,116 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
     // The new column needs room for the question and a card beside it, or the reply would have to run back to its left.
     return { x: x + CARD_SIZE.question.width + CARD_GAP + CARD_SIZE.card.width <= WORLD.width - GRID ? x : GRID * 2, y: GRID * 4 };
   };
+  // A card that grew pushes the cards under it down, so nothing overlaps. A card the student moved never moves: a card of hers
+  // that it sits on goes below it instead.
+  const fixed = (key: string) => !!known(key)?.moved;
+  // Her "Thinking" card gives way to her words: it pushes nothing, and nothing is placed around it.
+  const transient = new Set(turns.flat().filter((card) => card.transient).map((card) => card.key));
+  /** Moves a card down to `y` (never up). */
+  const lower = (key: string, under: Rect, y: number) => {
+    let moved: Rect = { ...under, y };
+    // Pushed past the bottom of the world, it goes to the nearest free place instead.
+    if (moved.y + under.height > WORLD.height) moved = { ...placeCard(under, under, [...obstacles, ...Object.entries(rects).filter(([other]) => other !== key).map(([, rect]) => rect)], CARD_GAP), height: under.height };
+    if (moved.x === under.x && moved.y === under.y) return false;
+    rects[key] = moved;
+    if (added[key]) added[key] = moved; else shifted[key] = moved;
+    return true;
+  };
+  const push = (key: string, under: Rect, above: Rect) => lower(key, under, below(above.y + above.height + CARD_GAP));
+  /** Moves a card right to `x` (never left), within the world. */
+  const across = (key: string, rect: Rect, x: number) => {
+    const next = Math.min(snapToGrid(x), WORLD.width - rect.width);
+    if (next <= rect.x) return false;
+    rects[key] = { ...rect, x: next };
+    if (added[key]) added[key] = rects[key]!; else shifted[key] = rects[key]!;
+    return true;
+  };
+  /** Settles every card placed so far: cards only move down (and a branch's cards right), so it always ends. */
+  const settle = () => {
+    const keys = Object.keys(rects).filter((key) => !transient.has(key));
+    // A step's sources belong beside it: sources kept lower than their step (they were placed when something stood in the way, or by the
+    // layout before Stage 6) start again level with it. Whatever is in the way now pushes them down below, and their step comes with them.
+    for (const { step, side } of column) {
+      if (!side || !rects[side] || !rects[step] || fixed(side) || fixed(step) || rects[side]!.y <= rects[step]!.y) continue;
+      rects[side] = { ...rects[side]!, y: rects[step]!.y };
+      if (added[side]) added[side] = rects[side]!; else shifted[side] = rects[side]!;
+    }
+    for (let pass = 0; pass < 32; pass++) {
+      let changed = false;
+      keys.sort((a, b) => rects[a]!.y - rects[b]!.y || rects[a]!.x - rects[b]!.x);
+      for (let upper = 0; upper < keys.length; upper++) {
+        for (let lower = upper + 1; lower < keys.length; lower++) {
+          const top = keys[upper]!;
+          const bottom = keys[lower]!;
+          const above = rects[top]!;
+          const under = rects[bottom]!;
+          if (!sharesColumn(above, under) || under.y >= above.y + above.height + CARD_GAP) continue;
+          if (!fixed(bottom)) changed = push(bottom, under, above) || changed;
+          else if (!fixed(top)) changed = push(top, above, under) || changed;
+        }
+      }
+      // Her steps' column. Cards only ever move down here, so it settles.
+      for (const { step, previous, side } of column) {
+        if (!rects[step]) continue;
+        // In her order: a step stays under the step before it, and under that step's sources when they are the taller of the two. Sources the
+        // student moved away are no longer beside their step, and hold nothing down.
+        const before = previous ? column.find((other) => other.step === previous)?.side : undefined;
+        for (const key of [previous, before && !fixed(before) ? before : undefined]) {
+          const above = key ? rects[key] : undefined;
+          if (above && !fixed(step) && rects[step]!.y < above.y + above.height + CARD_GAP) changed = push(step, rects[step]!, above) || changed;
+        }
+        // Level with its own sources: whichever of the two is lower, the other comes down to it.
+        if (!side || !rects[side] || fixed(side) || fixed(step)) continue;
+        const level = Math.max(rects[step]!.y, rects[side]!.y);
+        if (rects[step]!.y < level) changed = lower(step, rects[step]!, level) || changed;
+        if (rects[side]!.y < level) changed = lower(side, rects[side]!, level) || changed;
+      }
+      // Each branch stays one level line, in her order: a card pushed down takes the rest of its branch with it, and a card that grew wider
+      // moves the ones after it to the right. Cards only move down and right here, so it settles.
+      for (const lane of lanes) {
+        const free = lane.filter((key) => rects[key] && !fixed(key) && !transient.has(key));
+        if (free.length < 2) continue;
+        const level = Math.max(...free.map((key) => rects[key]!.y));
+        for (const key of free) if (rects[key]!.y < level) changed = lower(key, rects[key]!, level) || changed;
+        for (let index = 1; index < free.length; index++) {
+          const before = rects[free[index - 1]!]!;
+          const rect = rects[free[index]!]!;
+          if (rect.x < before.x + before.width + CARD_GAP) changed = across(free[index]!, rect, before.x + before.width + CARD_GAP) || changed;
+        }
+      }
+      if (!changed) break;
+    }
+  };
+  /** Each turn's branches: the cards of one branch, in her order. Kept level and in order after placing (below). */
+  const lanes: string[][] = [];
   for (const [rowIndex, row] of turns.entries()) {
     // The row reads on from its rightmost card the student left in place; a card they moved away is not followed.
     const row_: { last: Rect | null; first: Rect | null; bottom: number } = { last: null, first: null, bottom: rowTop };
+    /** The last card placed in each of this turn's branches, which the branch's next card follows. */
+    const laneLast = new Map<string, Rect>();
+    const laneCards = new Map<string, string[]>();
+    for (const card of row) if (card.lane && !card.beside) laneCards.set(card.lane, [...(laneCards.get(card.lane) ?? []), card.key]);
+    lanes.push(...laneCards.values());
     // A card in a column (`below`) adds to the row's height but never leads it: the row reads on from its other cards. A step's sources
     // (`after`) sit lower, beside their step: a card placed after them reads on to their right, but at the top of the row.
-    const follow = (rect: Rect, how: "row" | "column" | "side" = "row") => {
+    // A branch's card adds to the turn's height but never sets where the turn's own line reads on.
+    const follow = (rect: Rect, how: "row" | "column" | "side" | "lane" = "row") => {
       if (!row_.first) row_.first = rect;
-      if (how !== "column" && (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width)) row_.last = how === "side" ? { ...rect, y: row_.first.y } : rect;
+      if (how !== "column" && how !== "lane" && (!row_.last || rect.x + rect.width > row_.last.x + row_.last.width)) row_.last = how === "side" ? { ...rect, y: row_.first.y } : rect;
       row_.bottom = Math.max(row_.bottom, rect.y + rect.height);
     };
-    const how = (card: FlowCard) => (card.below ? "column" : card.after ? "side" : "row");
+    const how = (card: FlowCard) => (card.below ? "column" : card.after ? "side" : card.lane ? "lane" : "row");
     // A card beside a window is wherever that window is: it never sets where its row reads on, or how tall the row is.
-    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved && !card.beside) follow({ x: place.x, y: place.y, width: place.width, height: heightOf(card.key, card.size) }, how(card)); }
+    for (const card of row) { const place = known(card.key); if (place && !place.hidden && !place.moved && !card.beside) follow({ x: place.x, y: place.y, width: widthOf(card, place), height: heightOf(card.key, card.size) }, how(card)); }
     for (const card of row) {
       const place = known(card.key);
       const height = heightOf(card.key, card.size);
       if (place) {
-        if (!place.hidden) rects[card.key] = { x: place.x, y: place.y, width: place.width, height };
+        const width = widthOf(card, place);
+        if (width > place.width) widened[card.key] = width;
+        if (!place.hidden) rects[card.key] = { x: place.x, y: place.y, width, height };
+        // A branch reads on from its last card the student left in place.
+        if (card.lane && !card.beside && !place.hidden && !place.moved) laneLast.set(card.lane, rects[card.key]!);
         continue;
       }
       let start: Point;
@@ -360,6 +484,12 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       } else if (over) {
         // In the column: straight under the card it hangs from.
         start = { x: over.x, y: below(over.y + over.height + CARD_GAP) };
+      } else if (card.lane) {
+        // A branch: its first card starts a line under everything the turn has so far, lined up with the card after the question; each
+        // next card of the branch goes to the right of the one before it.
+        const previous = laneLast.get(card.lane);
+        const first = row_.first;
+        start = previous ? { x: previous.x + previous.width + CARD_GAP, y: previous.y } : { x: first ? first.x + first.width + CARD_GAP : rowLeft, y: below(row_.bottom + CARD_GAP) };
       } else if (!from) {
         const room = roomFor(rowTop);
         rowLeft = room.x;
@@ -384,67 +514,17 @@ export function layoutThread({ thread, turns, heights, obstacles, fallback = {},
       rects[card.key] = rect;
       take(card.key, rect, rowIndex, card.transient);
       follow(rect, over ? "column" : by ? "side" : how(card));
+      if (card.lane) laneLast.set(card.lane, rect);
     }
     rowLeft = row_.first?.x ?? rowLeft;
-    rowTop = below(row_.bottom + CARD_GAP);
+    // The turn settles before the next one starts, so the next starts below where this one's cards end up (a branch pushed down by a
+    // card above it that grew), not beside them.
+    settle();
+    const settledBottom = Math.max(row_.bottom, ...row.filter((card) => !card.beside && !known(card.key)?.moved && !transient.has(card.key) && rects[card.key]).map((card) => rects[card.key]!.y + rects[card.key]!.height));
+    rowTop = below(settledBottom + CARD_GAP);
   }
-  // A card that grew pushes the cards under it down, so nothing overlaps. A card the student moved never moves: a card of hers
-  // that it sits on goes below it instead.
-  const fixed = (key: string) => !!known(key)?.moved;
-  // Her "Thinking" card gives way to her words: it pushes nothing, and nothing is placed around it.
-  const transient = new Set(turns.flat().filter((card) => card.transient).map((card) => card.key));
-  const keys = Object.keys(rects).filter((key) => !transient.has(key));
-  /** Moves a card down to `y` (never up). */
-  const lower = (key: string, under: Rect, y: number) => {
-    let moved: Rect = { ...under, y };
-    // Pushed past the bottom of the world, it goes to the nearest free place instead.
-    if (moved.y + under.height > WORLD.height) moved = { ...placeCard(under, under, [...obstacles, ...Object.entries(rects).filter(([other]) => other !== key).map(([, rect]) => rect)], CARD_GAP), height: under.height };
-    if (moved.x === under.x && moved.y === under.y) return false;
-    rects[key] = moved;
-    if (added[key]) added[key] = moved; else shifted[key] = moved;
-    return true;
-  };
-  const push = (key: string, under: Rect, above: Rect) => lower(key, under, below(above.y + above.height + CARD_GAP));
-  // A step's sources belong beside it: sources kept lower than their step (they were placed when something stood in the way, or by the
-  // layout before Stage 6) start again level with it. Whatever is in the way now pushes them down below, and their step comes with them.
-  for (const { step, side } of column) {
-    if (!side || !rects[side] || !rects[step] || fixed(side) || fixed(step) || rects[side]!.y <= rects[step]!.y) continue;
-    rects[side] = { ...rects[side]!, y: rects[step]!.y };
-    if (added[side]) added[side] = rects[side]!; else shifted[side] = rects[side]!;
-  }
-  for (let pass = 0; pass < 32; pass++) {
-    let changed = false;
-    keys.sort((a, b) => rects[a]!.y - rects[b]!.y || rects[a]!.x - rects[b]!.x);
-    for (let upper = 0; upper < keys.length; upper++) {
-      for (let lower = upper + 1; lower < keys.length; lower++) {
-        const top = keys[upper]!;
-        const bottom = keys[lower]!;
-        const above = rects[top]!;
-        const under = rects[bottom]!;
-        if (!sharesColumn(above, under) || under.y >= above.y + above.height + CARD_GAP) continue;
-        if (!fixed(bottom)) changed = push(bottom, under, above) || changed;
-        else if (!fixed(top)) changed = push(top, above, under) || changed;
-      }
-    }
-    // Her steps' column. Cards only ever move down here, so it settles.
-    for (const { step, previous, side } of column) {
-      if (!rects[step]) continue;
-      // In her order: a step stays under the step before it, and under that step's sources when they are the taller of the two. Sources the
-      // student moved away are no longer beside their step, and hold nothing down.
-      const before = previous ? column.find((other) => other.step === previous)?.side : undefined;
-      for (const key of [previous, before && !fixed(before) ? before : undefined]) {
-        const above = key ? rects[key] : undefined;
-        if (above && !fixed(step) && rects[step]!.y < above.y + above.height + CARD_GAP) changed = push(step, rects[step]!, above) || changed;
-      }
-      // Level with its own sources: whichever of the two is lower, the other comes down to it.
-      if (!side || !rects[side] || fixed(side) || fixed(step)) continue;
-      const level = Math.max(rects[step]!.y, rects[side]!.y);
-      if (rects[step]!.y < level) changed = lower(step, rects[step]!, level) || changed;
-      if (rects[side]!.y < level) changed = lower(side, rects[side]!, level) || changed;
-    }
-    if (!changed) break;
-  }
-  return { rects, added, shifted };
+  settle();
+  return { rects, added, shifted, widened };
 }
 
 export interface SylvieCanvasModel {
@@ -452,6 +532,7 @@ export interface SylvieCanvasModel {
   subscribe(listener: () => void): () => void;
   ensureThread(key: string, anchor: Point): void;
   place(key: string, places: Record<string, Rect>): void;
+  widen(key: string, widths: Record<string, number>): void;
   move(key: string, cardKey: string, x: number, y: number): void;
   hide(key: string, cardKey: string): void;
   renameCards(key: string, names: Record<string, string | null>): void;
@@ -484,6 +565,7 @@ export function createSylvieCanvasModel(store: Pick<SpacesStore, "getSnapshot" |
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     ensureThread: (key, anchor) => { if (!current.threads[key] || current.threads[key]!.used !== current.sequence) write(ensureThread(current, key, anchor)); },
     place: (key, places) => write(placeCards(current, key, places)),
+    widen: (key, widths) => write(widenCards(current, key, widths)),
     move: (key, cardKey, x, y) => write(moveCard(current, key, cardKey, x, y)),
     hide: (key, cardKey) => write(hideCard(current, key, cardKey)),
     renameCards: (key, names) => write(renameCards(current, key, names)),

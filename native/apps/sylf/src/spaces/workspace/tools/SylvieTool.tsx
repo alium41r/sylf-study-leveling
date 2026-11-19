@@ -11,6 +11,7 @@ import { useLiveBackend } from "../../../shell/backend";
 import { useWorkspaceModel, useWorkspaceState } from "../../../shell/context";
 import type { Backend, ChatImage as ChatImageRecord, PickedFile } from "@sylf/backend";
 import { ChatImage } from "../../../shell/sylvie/ChatImage";
+import { SylvieChoicesButton, SylvieChosen } from "../../../shell/sylvie/SylvieChoices";
 import { SylvieMessage } from "../../../shell/sylvie/SylvieMessage";
 import { putSylvieOnCanvas } from "../sylvie/presence";
 import { useSylvieConversation } from "./sylvie-conversation";
@@ -93,7 +94,9 @@ function LiveSylvie({ backend, window, patch }: ToolProps & { backend: Backend }
             <Text variant="caption" tone="soft">Sylvie sends attached images to an AI model to read them. Up to {limits.limit}, {Math.round(limits.bytes / 1024 / 1024)} MB each.</Text>
           </View>
         ) : null}
-        <TextField label="Ask Sylvie" hideLabel placeholder="Ask Sylvie" value={text} onChangeText={setText} testID="sylvie-input" returnKeyType="send" editable={!turn.working} onSubmitEditing={() => void send()} trailing={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}><IconButton icon="plus" label="Attach an image" bare disabled={turn.working || attached.length >= limits.limit} testID="sylvie-attach" onPress={() => void attach()} /><Button title="Send" size="small" variant="ghost" disabled={(!text.trim() && !attached.length) || turn.working} testID="sylvie-send" onPress={() => void send()} /></View>} />
+        {/* How hard she thinks and what she includes: chosen with the button in the input row, shown here as chips that can be removed. */}
+        <SylvieChosen windowId={window.id} />
+        <TextField label="Ask Sylvie" hideLabel placeholder="Ask Sylvie" value={text} onChangeText={setText} testID="sylvie-input" returnKeyType="send" editable={!turn.working} onSubmitEditing={() => void send()} trailing={<View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}><SylvieChoicesButton windowId={window.id} /><IconButton icon="plus" label="Attach an image" bare disabled={turn.working || attached.length >= limits.limit} testID="sylvie-attach" onPress={() => void attach()} /><Button title="Send" size="small" variant="ghost" disabled={(!text.trim() && !attached.length) || turn.working} testID="sylvie-send" onPress={() => void send()} /></View>} />
       </View>
     </View>
   );

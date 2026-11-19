@@ -232,6 +232,24 @@ describe("Sylvie's canvas surface", () => {
     expect(lastReply().content).toBe(`${text}\n\n\`\`\`sylf-trail\n${JSON.stringify({ steps: [{ id: "stats", title: "Read your stats", status: "done" }, { id: "sum", title: "Sum it up", status: "pending" }] })}\n\`\`\``);
   });
 
+  it("never shows or keeps a round that writes her answer again after she closed her steps", async () => {
+    const answer = "For Pearson Edexcel A-level Mathematics (9MA0), June 2024, the total is out of 300 and A* starts at 251.\n\n:::card id=boundaries title=\"June 2024\"\n| Grade | Mark |\n| --- | --- |\n| A* | 251 |\n:::";
+    const again = "For Pearson Edexcel A-level Mathematics (9MA0), June 2024, the total is out of 300: A* 251, A 205.\n\n:::card id=boundaries title=\"Again\"\nSame table.\n:::";
+    mocks.generate
+      .mockImplementationOnce(async () => calls(["showSteps", { steps: [{ id: "find", title: "Find the boundaries" }] }]))
+      .mockImplementationOnce(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => { opts.onTextDelta?.(answer); return { text: answer, ...calls(["updateStep", { id: "find", status: "done" }]) }; })
+      .mockImplementationOnce(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => { for (const part of again.match(/[\s\S]{1,9}/g)!) opts.onTextDelta?.(part); return { text: again }; });
+    const list = await events(await POST(streamed("Find the grade boundaries for Edexcel A-level maths, June 2024.", { surface: "canvas" })));
+    const text = named(list, "delta").map((item) => item.text).join("");
+    expect(text).toBe(answer);
+    expect(named(list, "result")[0]!.reply).toBe(answer);
+    expect(lastReply().content.startsWith(answer)).toBe(true);
+    expect(lastReply().content).not.toContain("Again");
+    // Closing the step told her everything she wrote is already shown.
+    const results = (mocks.generate.mock.calls[2]![0] as NormalizedMessage[]).at(-1)!.toolResults!;
+    expect(results[0]!.result).toMatchObject({ ok: true, note: expect.stringContaining("already shown") });
+  });
+
   it("ends the turn on askStudent, streams the question once, and keeps it with the reply", async () => {
     mocks.generate.mockResolvedValueOnce(calls(["askStudent", { id: "board", question: "Which exam board?", choices: ["AQA", "Edexcel", "OCR"], allowFree: true }], ["showSteps", { steps: [{ id: "plan", title: "Plan" }] }]));
     const list = await events(await POST(streamed("Explain moments to me", { surface: "canvas" })));
@@ -503,6 +521,22 @@ describe("Sylvie's canvas surface, web research (Stage 5)", () => {
     expect(toolResults(1)[0]!.result).toHaveProperty("text");
   });
 
+  it("lets her read again a link the student gave in an earlier message of the conversation (Try again on a step that read it)", async () => {
+    // Stage 6 live run: "Retry the step Read the ScienceDirect page" could not reach the link given one message earlier.
+    mocks.messages.push(
+      { id: 1, userId: 7, sessionId: 100, type: "USER", content: "Read this page: https://notes.example.com/m1", read: true, createdAt: new Date() },
+      { id: 2, userId: 7, sessionId: 100, type: "INFO", content: "That page didn't load.", read: false, createdAt: new Date() },
+    );
+    mocks.generate.mockReset().mockResolvedValueOnce(calls(["readWebPage", { url: "https://notes.example.com/m1" }])).mockResolvedValueOnce({ text: "Read it." });
+    await events(await POST(streamed("Retry the step Read the page", { surface: "canvas" })));
+    expect(fetched()).toContain("https://notes.example.com/m1");
+    expect(toolResults(1)[0]!.result).toHaveProperty("text");
+    // A link she only met in a page, never given by the student or found by her, is still refused.
+    mocks.generate.mockReset().mockResolvedValueOnce(calls(["readWebPage", { url: "https://elsewhere.example/secret" }])).mockResolvedValueOnce({ text: "No." });
+    await events(await POST(streamed("Retry the step Read the page", { surface: "canvas" })));
+    expect(fetched()).not.toContain("https://elsewhere.example/secret");
+  });
+
   it("scrubs personal details from her queries before they reach the search provider", async () => {
     mocks.generate.mockResolvedValueOnce(calls(["searchWeb", { query: "ali.khan@school.edu M1 tutor +44 7700 900123 candidate 12345678 9231" }])).mockResolvedValueOnce({ text: "Done." });
     await events(await POST(streamed("Find me M1 help", { surface: "canvas" })));
@@ -598,5 +632,94 @@ describe("Sylvie's canvas surface, web research (Stage 5)", () => {
       expect(JSON.stringify(item.result).length).toBeLessThanOrEqual(8000);
       expect((item.result as { text: string[] }).text.join("").length).toBeLessThanOrEqual(5000);
     }
+  });
+});
+
+// Stage 6 (owner, 19 November 2026): Sylf Native can choose how hard she thinks (`thinking`) and what she makes in the reply (`skills`).
+// Both are opt-in fields; without them, or with anything not allowlisted, a request is exactly what it was.
+describe("the student's choices for a turn", () => {
+  const settings = (callIndex: number) => { const { thinking, maxTokens, reasoningEffort, singleAttempt, telemetryStage, streamTools, onReasoningDelta } = options(callIndex) as Record<string, unknown>; return { thinking, maxTokens, reasoningEffort, singleAttempt, telemetryStage, streamTools, onReasoningDelta, keys: Object.keys(options(callIndex)).sort() }; };
+  const run = async (extra: Record<string, unknown>, surface: Record<string, unknown> = {}) => {
+    mocks.messages.length = 0;
+    mocks.generate.mockClear();
+    mocks.generate.mockImplementation(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => { opts.onTextDelta?.("Here is the answer."); return { text: "Here is the answer.", usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } }; });
+    const list = await events(await POST(streamed("Explain why the sky is blue", { ...surface, ...extra })));
+    return { events: list.map((item) => (item.event === "result" ? { event: "result", reply: item.data.reply } : item)), history: mocks.generate.mock.calls[0]![0], prompt: firstPrompt(), tools: advertisedNames(), settings: settings(0), stored: lastReply().content };
+  };
+
+  it("leaves a turn exactly as it was without them, or with anything not allowlisted, on both surfaces", async () => {
+    for (const surface of [{}, { surface: "canvas" }]) {
+      const plain = await run({}, surface);
+      // Off the canvas, Auto is the route's own choice; on it, a teaching turn thinks a little (`canvasAutoThinking`, below).
+      if (surface.surface) expect(plain.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "low" });
+      else { expect(plain.settings.reasoningEffort).toBeUndefined(); expect(plain.settings.keys).not.toContain("reasoningEffort"); }
+      expect(plain.prompt).not.toContain("THE STUDENT'S CHOICE");
+      for (const extra of [{ thinking: "max" }, { thinking: "High" }, { thinking: 3 }, { thinking: null }, { skills: [] }, { skills: ["essay"] }, { skills: "diagram;table" }, { skills: ["diagram", 1] }, { skills: Array.from({ length: 7 }, () => "quiz") }]) {
+        expect(await run(extra, surface)).toEqual(plain);
+      }
+    }
+  });
+
+  it("maps a chosen level to the provider's thinking options, on the canvas and in a window", async () => {
+    const plain = await run({});
+    const low = await run({ thinking: "low" });
+    expect(low.settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined, maxTokens: plain.settings.maxTokens });
+    const medium = await run({ thinking: "medium" }, { surface: "canvas" });
+    expect(medium.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "low", maxTokens: 16_384 });
+    const high = await run({ thinking: "high" });
+    expect(high.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "high", maxTokens: 32_768 });
+    // Only the options change: her instructions, tools and words are the same.
+    for (const chosen of [low, high]) expect({ ...chosen, settings: null }).toEqual({ ...plain, settings: null });
+  });
+
+  it("on the canvas, Auto thinks a little before a teaching answer, and the student's Low still turns thinking off", async () => {
+    const window = await run({});
+    expect(window.settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined });
+    const canvas = await run({}, { surface: "canvas" });
+    expect(canvas.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "low", maxTokens: 16_384 });
+    const low = await run({ thinking: "low" }, { surface: "canvas" });
+    expect(low.settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined });
+  });
+
+  it("never streams or stores her reasoning, and asks the provider for none", async () => {
+    mocks.generate.mockImplementation(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void; onReasoningDelta?: (t: string) => void }) => {
+      opts.onReasoningDelta?.("PRIVATE-REASONING");
+      opts.onTextDelta?.("Light scatters.");
+      return { text: "Light scatters.", reasoningText: "PRIVATE-REASONING", rawCandidateParts: [{ type: "reasoning", text: "PRIVATE-REASONING" }], usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } };
+    });
+    for (const surface of [{}, { surface: "canvas" }]) {
+      const list = await events(await POST(streamed("Why is the sky blue?", { thinking: "high", ...surface })));
+      expect(options(mocks.generate.mock.calls.length - 1).onReasoningDelta).toBeUndefined();
+      expect(JSON.stringify(list)).not.toContain("PRIVATE-REASONING");
+      expect(lastReply().content).not.toContain("PRIVATE-REASONING");
+      expect(named(list, "result")[0]!.reply).toBe("Light scatters.");
+    }
+  });
+
+  it("adds one line naming the skills asked for, with their formats on a window turn, and skips the deterministic answers", async () => {
+    const canvas = await run({ skills: ["diagram", "flashcards"] }, { surface: "canvas" });
+    expect(canvas.prompt.endsWith("\n\nTHE STUDENT'S CHOICE FOR THIS REPLY: they asked for a diagram and flashcards about what they asked. Include each of them, made well, each valid as shown in the fence list.")).toBe(true);
+    const plainCanvas = await run({}, { surface: "canvas" });
+    expect(canvas.prompt.slice(0, plainCanvas.prompt.length)).toBe(plainCanvas.prompt);
+    const window = await run({ skills: ["quiz"] });
+    expect(window.prompt).toContain("THE STUDENT'S CHOICE FOR THIS REPLY: they asked for a quiz");
+    expect(window.prompt).toContain("```quiz holding");
+    expect(window.prompt).not.toContain("CANVAS.");
+    // A form (a turn with a picture) carries them as one field.
+    mocks.cheap.mockClear();
+    mocks.generate.mockClear();
+    const form = new FormData();
+    form.set("message", "What is 2 + 2?");
+    form.set("sessionId", "100");
+    form.set("skills", "chart,table");
+    form.set("thinking", "medium");
+    await POST(new NextRequest("http://localhost:3000/api/system-messages/chat", { method: "POST", body: form }));
+    expect(mocks.cheap).not.toHaveBeenCalled();
+    expect(firstPrompt()).toContain("they asked for a chart and a table");
+    expect(options(0)).toMatchObject({ thinking: "enabled", reasoningEffort: "low" });
+    // The same question without skills may still be answered deterministically, as before.
+    form.delete("skills");
+    await POST(new NextRequest("http://localhost:3000/api/system-messages/chat", { method: "POST", body: form }));
+    expect(mocks.cheap).toHaveBeenCalledTimes(1);
   });
 });

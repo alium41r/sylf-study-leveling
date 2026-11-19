@@ -3,7 +3,7 @@
 // through here: it goes through the journal.
 import { COSMETICS_CATALOG, getClassInfo } from "@sylf/shared/backend";
 import type { BackendClient } from "./client";
-import { BackendError } from "./errors";
+import { BackendError, kindForStatus } from "./errors";
 import { createPlanReads } from "./plan";
 import { createFocusReads } from "./focus";
 import { createProgressReads } from "./progress";
@@ -18,7 +18,7 @@ export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
 import type { z } from "zod";
 import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
-import { insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
+import { SYLVIE_SKILLS, SYLVIE_SKILL_LIMIT, SYLVIE_THINKING_LEVELS, type SylvieSkill, type SylvieThinking, insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -53,6 +53,19 @@ export interface SylvieSendOptions {
   images?: PickedFile[];
   /** Canvas turns only, and only with the student's consent: what their open windows show. Never sent on a window turn. */
   workspace?: SylvieWorkspace | null;
+  /** How hard she thinks, chosen by the student (Stage 6). Left out (or null) for the server's own choice, exactly as before. */
+  thinking?: SylvieThinking | null;
+  /** What the student asked her to make in this reply (Stage 6), on either surface. Left out when none is chosen. */
+  skills?: readonly SylvieSkill[] | null;
+}
+/**
+ * The choices a turn sends, kept to the allowlists: a level only when one is chosen, and skills only when there are some, without repeats
+ * and at most `SYLVIE_SKILL_LIMIT`. With neither, nothing is added and the request is what it always was.
+ */
+export function sylvieChoices(thinking: unknown, skills: readonly unknown[] | null | undefined): { thinking?: SylvieThinking; skills?: SylvieSkill[] } {
+  const level = (SYLVIE_THINKING_LEVELS as readonly unknown[]).includes(thinking) ? thinking as SylvieThinking : null;
+  const chosen = [...new Set((skills ?? []).filter((skill): skill is SylvieSkill => (SYLVIE_SKILLS as readonly unknown[]).includes(skill)))].slice(0, SYLVIE_SKILL_LIMIT);
+  return { ...(level ? { thinking: level } : {}), ...(chosen.length ? { skills: chosen } : {}) };
 }
 /** The server's own deadline is 240 s; a canvas turn may use most of it, so the app waits a little longer than that before giving up. */
 const CANVAS_TURN_TIMEOUT_MS = 245_000;
@@ -153,7 +166,7 @@ export function createReads(client: BackendClient) {
     /** One turn with Sylvie, read as it arrives. Quotas, tools and every model choice stay on the server. Resolves with the full reply. */
     /** What the server accepts with a message, so a screen can say so before anyone picks a file. */
     sylvieImages: { limit: SYLVIE_IMAGE_LIMIT, bytes: SYLVIE_IMAGE_BYTES },
-    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, { surface = "window", answering = null, images = [], workspace = null }: SylvieSendOptions = {}): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
+    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, { surface = "window", answering = null, images = [], workspace = null, thinking = null, skills = null }: SylvieSendOptions = {}): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
       let buffer = "";
       let text = "";
       let reply: string | null = null;
@@ -179,7 +192,9 @@ export function createReads(client: BackendClient) {
         else if (event === "session" && typeof value.sessionId === "number") { session = value.sessionId; turn.onSession(value.sessionId); }
         else if (event === "status" && typeof (value.label ?? value.phase ?? value.message) === "string") turn.onStatus?.(String(value.label ?? value.phase ?? value.message));
         else if (event === "result") { if (typeof value.sessionId === "number") session = value.sessionId; reply = typeof value.reply === "string" ? value.reply : text; const pending = pendingActionSchema.safeParse(value.pendingAction); pendingAction = pending.success ? pending.data : null; const handoff = value.plannerHandoff as { request?: unknown } | null | undefined; planRequest = typeof handoff?.request === "string" && handoff.request.trim() ? handoff.request.trim().slice(0, 2000) : null; }
-        else if (event === "error") failure = new BackendError(value.status === 429 ? "rate-limited" : "server", Number(value.status) < 500 ? refusalWords(value) ?? SYLVIE_UNAVAILABLE : SYLVIE_UNAVAILABLE);
+        // A refusal the server wrote for the student (a 4xx) keeps its kind, so its words are shown: before Stage 6 every one but the daily
+        // limit read "Sylf had a problem", even "Attach the image you want to discuss".
+        else if (event === "error") { const status = Number(value.status); failure = new BackendError(status < 500 ? kindForStatus(status) : "server", status < 500 ? refusalWords(value) ?? SYLVIE_UNAVAILABLE : SYLVIE_UNAVAILABLE); }
       };
       if (images.length > SYLVIE_IMAGE_LIMIT) throw new BackendError("invalid", `Attach up to ${SYLVIE_IMAGE_LIMIT} images at a time.`);
       if (images.some((image) => image.size !== undefined && image.size > SYLVIE_IMAGE_BYTES)) throw new BackendError("invalid", "Each image must be 5 MB or less.");
@@ -189,6 +204,8 @@ export function createReads(client: BackendClient) {
       const canvas = surface === "canvas";
       const shared = canvas && workspace && workspace.windows.length ? workspace : null;
       const extra = { ...(canvas ? { surface } : {}), ...(answering ? { answering } : {}) };
+      // The student's choices (Stage 6): a level and a list in JSON; in a form, the list is one comma-separated field.
+      const choices = sylvieChoices(thinking, skills);
       let body: string | FormData;
       if (images.length) {
         const form = new FormData();
@@ -196,9 +213,11 @@ export function createReads(client: BackendClient) {
         if (chatId) form.set("sessionId", String(chatId));
         for (const [name, value] of Object.entries(extra)) form.set(name, value);
         if (shared) form.set("workspace", JSON.stringify(shared));
+        if (choices.thinking) form.set("thinking", choices.thinking);
+        if (choices.skills) form.set("skills", choices.skills.join(","));
         images.forEach((image) => appendFile(form, "images", image));
         body = form;
-      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra, ...(shared ? { workspace: shared } : {}) });
+      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra, ...(shared ? { workspace: shared } : {}), ...choices });
       await client.stream("/api/system-messages/chat", { method: "POST", signal, ...(canvas ? { timeoutMs: CANVAS_TURN_TIMEOUT_MS } : {}), headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
         buffer += chunk.replace(/\r\n/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); }

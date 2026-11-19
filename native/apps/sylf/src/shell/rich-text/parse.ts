@@ -23,6 +23,8 @@ export type Block =
   | { kind: "checklist"; items: { checked: boolean; spans: Span[] }[] }
   | { kind: "callout"; tone: CalloutTone; title: Span[]; blocks: Block[] }
   | { kind: "payload"; payload: Payload }
+  /** A divider (`---` on a line of its own), which she writes between items. */
+  | { kind: "rule" }
   /** A payload fence still being written. Shown as a quiet placeholder rather than half a drawing or half the JSON. */
   | { kind: "pending"; payload: PayloadKind };
 export type CalloutTone = "tip" | "warning" | "note";
@@ -174,6 +176,8 @@ export function parseRichText(source: string, options: RichTextOptions = {}, dep
       blocks.push({ kind: "table", header, rows });
       continue;
     }
+    // A divider: three or more dashes, stars or underscores alone on a line. Before Stage 6 it showed as "---" (live run).
+    if (/^\s{0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$/.test(line)) { flush(); blocks.push({ kind: "rule" }); continue; }
     const bullet = /^\s*(?:[-*•])\s+(.+)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.+)$/.exec(line);
     if (bullet && CHECKBOX.test(bullet[1]!.trim())) {

@@ -1,7 +1,7 @@
 // The Workspace's state and every change to it, as pure functions over one small serializable value. Window positions and sizes
 // are world coordinates, so moving the camera never touches them. A function returns the same object when nothing changed,
 // so a no-op writes nothing and renders nothing.
-import { GRID, HOME_CAMERA, WORLD, boundsOf, clamp, clampCamera, clampZoom, clearWorld, contains, frameRect, intersects, revealRect, snapToGrid, type Camera, type Frame, type Point, type Rect, type Size } from "./canvas";
+import { GRID, HOME_AREA, HOME_CAMERA, WORLD, boundsOf, clamp, clampCamera, clampZoom, clearWorld, contains, frameRect, intersects, revealRect, snapToGrid, type Camera, type Frame, type Point, type Rect, type Size } from "./canvas";
 import { TOOLS, isToolId, type ToolId } from "./tools";
 
 export const WORKSPACE_LAYOUTS = ["free", "focus", "split", "assistant", "fill"] as const;
@@ -454,7 +454,8 @@ function arrangePreset(state: WorkspaceState, layout: "focus" | "split" | "assis
  */
 export function fitWorkspace(state: WorkspaceState, frame: Frame, canvas: { rects: readonly Rect[]; instead?: string | null } | null = null): Camera {
   const bounds = boundsOf([...openWindows(state).filter((window) => window.id !== canvas?.instead), ...(canvas?.rects ?? [])]);
-  return bounds ? frameRect(bounds, frame, GRID * 2, 1) : frameRect({ x: 0, y: 0, width: WORLD.width, height: WORLD.height }, frame, GRID, 1);
+  // With nothing open, Fit shows home: the whole world is too big to show, and nothing is out there.
+  return bounds ? frameRect(bounds, frame, GRID * 2, 1) : frameRect(HOME_AREA, frame, GRID, 1);
 }
 
 export function setCamera(state: WorkspaceState, camera: Camera, viewport: Size): WorkspaceState {

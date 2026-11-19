@@ -8,11 +8,17 @@ import { useSylvieCanvas } from "./SylvieCanvasContext";
 
 export const PILL_HEIGHT = 40;
 
+/**
+ * One icon in the bar, centred in it. The tooltip's own wrapper sits at the top of whatever holds it, so each control is held by a view that
+ * is centred itself: before, the icons sat a few points high in the bar (owner, Stage 6).
+ */
 function Control({ icon, label, onPress, testID, on }: { icon: IconName; label: string; onPress: () => void; testID: string; on?: boolean }) {
   return (
-    <Tooltip text={label} side="bottom">
-      {(tooltip) => <IconButton {...tooltip} icon={icon} size="small" bare active={on} label={label} testID={testID} onPress={onPress} style={{ alignSelf: "center" }} />}
-    </Tooltip>
+    <View testID={`${testID}-slot`} style={{ alignSelf: "center", justifyContent: "center" }}>
+      <Tooltip text={label} side="bottom">
+        {(tooltip) => <IconButton {...tooltip} icon={icon} size="small" bare active={on} label={label} testID={testID} onPress={onPress} />}
+      </Tooltip>
+    </View>
   );
 }
 

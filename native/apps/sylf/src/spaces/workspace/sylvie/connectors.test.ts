@@ -78,6 +78,17 @@ describe("treeBranches", () => {
     expect(pairs([row]).some((pair) => pair.startsWith("topics>papers"))).toBe(false);
   });
 
+  it("grows a card she wrote for an open window from that window", () => {
+    // Stage 6 live run: her "Part (a) method" card beside the PDF was joined from her answer, under the PDF window.
+    const pdf = { x: 800, y: 0, width: 588, height: 532 };
+    const row = [at("q", "question", 0, 0), at("a", "answer", 360, 600), at("method", "card", 1444, 0, { nearWindow: "w29" })];
+    const branches = treeBranches([row], false, 224, { w29: pdf });
+    expect(branches.map((branch) => `${branch.key}:${branch.weight}`)).toEqual(["q>a:trunk", "window:w29>method:twig"]);
+    expect(branches[1]!.from).toEqual(pdf);
+    // Its window closed: it joins her reply as any card does.
+    expect(treeBranches([row], false, 224, {}).map((branch) => branch.key)).toEqual(["q>a", "a>method"]);
+  });
+
   it("joins turns down the trunk from the foot of the turn above, and starts a new tree in a new column", () => {
     const first = [at("q1", "question", 0, 0), at("s1", "step", 0, 160), at("a1", "answer", 360, 0)];
     const second = [at("q2", "question", 0, 400), at("a2", "answer", 360, 400)];
@@ -91,3 +102,28 @@ describe("treeBranches", () => {
     expect(live[0]!.active).toBe(true);
   });
 });
+
+describe("her branches grow from the question (Stage 6)", () => {
+  it("joins each branch's first card to the question down one shared line, and each next card to the one before it in its branch", () => {
+    const row: BranchCard[] = [
+      { key: "1:q", kind: "question", rect: card(0, 0, 308, 112) },
+      { key: "2:answer", kind: "answer", rect: card(364, 0) },
+      { key: "2:a1", kind: "card", rect: card(364, 400), branch: { key: "learn" } },
+      { key: "2:b1", kind: "card", rect: card(364, 800), branch: { key: "practise" } },
+      { key: "2:a2", kind: "card", rect: card(840, 400), branch: { key: "learn" } },
+      { key: "2:loose", kind: "card", rect: card(840, 0) },
+    ];
+    const lines = treeBranches([row], false);
+    const by = Object.fromEntries(lines.map((line) => [line.key, line]));
+    expect(Object.keys(by).sort()).toEqual(["1:q>2:a1", "1:q>2:answer", "1:q>2:b1", "2:a1>2:a2", "2:answer>2:loose"].sort());
+    expect(by["1:q>2:a1"]).toMatchObject({ weight: "branch", seed: "1:q>branches" });
+    expect(by["1:q>2:b1"]!.seed).toBe(by["1:q>2:a1"]!.seed);
+    expect(by["2:a1>2:a2"]!.weight).toBe("twig");
+    // One shared line: both branches turn down at the same place beside the question.
+    const down = (key: string) => routeConnector(by[key]!.from, by[key]!.to, by[key]!.seed).find((run) => run.vertical)!.x;
+    expect(down("1:q>2:a1")).toBe(down("1:q>2:b1"));
+    expect(down("1:q>2:a1")).toBeGreaterThan(308);
+    expect(down("1:q>2:a1")).toBeLessThan(364);
+  });
+});
+

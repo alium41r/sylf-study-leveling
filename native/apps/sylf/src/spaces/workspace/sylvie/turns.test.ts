@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CANVAS_TURNS, buildTurns, livePlaces, type ThreadMessage } from "./turns";
+import { CARD_SIZE, GRID } from "@sylf/spaces";
+import { CANVAS_TURNS, branchLabel, buildTurns, contentWidth, livePlaces, type ThreadMessage } from "./turns";
 
 const reply = ':::card id=topics title="Topics"\n- a\n:::\nAnd that is the answer.';
 const thread = (turns: number): ThreadMessage[] => Array.from({ length: turns }, (_, index) => [
@@ -139,3 +140,38 @@ describe("livePlaces", () => {
     expect(live.turns[0]!.map((item) => item.key)).toEqual(["l9:q", "l9:step-syllabus", "l9:src-syllabus", "l9:step-papers", "l9:answer"]);
   });
 });
+
+describe("her branches and card widths (Stage 6)", () => {
+  it("numbers each card within its branch, whatever case she wrote the name in", () => {
+    const content = [
+      "Here is a plan.",
+      ':::card id=idea title="The idea" branch=Understand', "a", ":::",
+      ':::card id=deck title="Deck one" branch=Practise', "b", ":::",
+      ':::card id=more title="More" branch=understand', "c", ":::",
+      ':::card id=free title="Loose"', "d", ":::",
+    ].join("\n");
+    const { turns } = buildTurns({ messages: [{ id: 1, type: "USER", content: "Teach me" }, { id: 2, type: "INFO", content }], live: null, prefix: "lx", proposal: null });
+    const branches = Object.fromEntries(turns[0]!.map((card) => [card.key, card.branch ?? null]));
+    expect(branches["2:idea"]).toEqual({ name: "Understand", key: "understand", at: 1, of: 2, branches: 2 });
+    expect(branches["2:more"]).toEqual({ name: "understand", key: "understand", at: 2, of: 2, branches: 2 });
+    expect(branches["2:deck"]).toEqual({ name: "Practise", key: "practise", at: 1, of: 1, branches: 2 });
+    expect(branchLabel(branches["2:more"]!)).toBe("understand · 2 of 2");
+    expect(branchLabel(branches["2:deck"]!)).toBe("Practise");
+    expect(branchLabel({ name: "Drawing", key: "drawing", at: 1, of: 1, branches: 1 })).toBeNull();
+    expect(branchLabel(undefined)).toBeNull();
+    expect(branches["2:free"]).toBeNull();
+    expect(branches["2:answer"]).toBeNull();
+  });
+
+  it("makes a card wide enough for a table of many columns, a wide drawing or a graph, and no wider than the canvas allows", () => {
+    expect(contentWidth("Just words.")).toBe(CARD_SIZE.card.width);
+    expect(contentWidth("| a | b |\n| - | - |\n| 1 | 2 |")).toBe(CARD_SIZE.card.width);
+    expect(contentWidth("| Term | Meaning | Example | Where it is used |\n| - | - | - | - |")).toBeGreaterThan(CARD_SIZE.card.width);
+    expect(contentWidth(`| ${Array.from({ length: 9 }, (_, index) => `Column ${index}`).join(" | ")} |`)).toBe(CARD_SIZE.max);
+    expect(contentWidth('```svg\n<svg viewBox="0 0 600 300"><rect/></svg>\n```')).toBe(GRID * 21);
+    expect(contentWidth('```svg\n<svg viewBox="0 0 300 300"><rect/></svg>\n```')).toBe(CARD_SIZE.card.width);
+    expect(contentWidth('```plot\n{}\n```')).toBe(GRID * 19);
+    expect(contentWidth("x") % GRID).toBe(0);
+  });
+});
+

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAYLOAD_LIMITS, parseChart, parseFlashcards, parsePayload, parseQuiz } from "./payloads";
+import { PAYLOAD_LIMITS, latexSafeJson, parseChart, parseFlashcards, parsePayload, parsePlot, parseQuiz, parseSteps, sliderStep } from "./payloads";
 import { chartScale, formatValue } from "./blocks/chart-scale";
 
 describe("parseChart", () => {
@@ -85,3 +85,37 @@ describe("chart arithmetic", () => {
     expect([formatValue(2), formatValue(2.5), formatValue(0.125), formatValue(150), formatValue(12_500), formatValue(3_400_000), formatValue(-2_000_000_000)]).toEqual(["2", "2.5", "0.13", "150", "12.5k", "3.4M", "-2B"]);
   });
 });
+
+describe("LaTeX in her JSON (Stage 6 live run)", () => {
+  it("keeps a single backslash before a LaTeX command as a backslash, so a deck with formulas still flips", () => {
+    const written = String.raw`[{"front":"Unit vector of $\mathbf{a}$?","back":"$\hat{\mathbf{a}} = \frac{\mathbf{a}}{|\mathbf{a}|}$, angle $\theta$, $\nabla$, $\beta$, $\rho$"}]`;
+    expect(parseFlashcards(written)).toEqual([{ front: String.raw`Unit vector of $\mathbf{a}$?`, back: String.raw`$\hat{\mathbf{a}} = \frac{\mathbf{a}}{|\mathbf{a}|}$, angle $\theta$, $\nabla$, $\beta$, $\rho$` }]);
+  });
+  it("leaves real JSON escapes and double backslashes as JSON reads them", () => {
+    expect(JSON.parse(latexSafeJson(String.raw`["a\nB", "tab\t1", "q\"", "\\frac", "é", "a\/b"]`))).toEqual(["a\nB", "tab\t1", 'q"', "\\frac", "é", "a/b"]);
+    expect(latexSafeJson(String.raw`{"x": 1} \frac`)).toBe(String.raw`{"x": 1} \frac`);
+  });
+});
+
+describe("worked steps and graphs (Stage 6)", () => {
+  it("reads a worked example, with or without step titles, and its answer", () => {
+    expect(parseSteps('{"title":"Find k","steps":[{"title":"Set up","body":"a·b = 0"},"Solve: 2 − 4k = 0"],"answer":"k = 0.5"}')).toEqual({
+      title: "Find k", steps: [{ title: "Set up", body: "a·b = 0" }, { title: null, body: "Solve: 2 − 4k = 0" }], answer: "k = 0.5",
+    });
+    expect(parseSteps('[{"body":"one"}]')).toEqual({ title: null, steps: [{ title: null, body: "one" }], answer: null });
+    expect(parseSteps("[]")).toBeNull();
+    expect(parseSteps(JSON.stringify({ steps: Array.from({ length: PAYLOAD_LIMITS.steps.steps + 1 }, () => "x") }))).toBeNull();
+    expect(parseSteps('{"steps":[{"title":5}]}')).not.toBeNull();
+    expect(parseSteps('{"steps":[{}]}')).toBeNull();
+  });
+  it("reads graphs with sliders and points, and refuses anything it cannot work out safely", () => {
+    const plot = parsePlot('{"title":"Parabola","x":[-5,5],"functions":[{"expr":"a*x^2-2","label":"y"}],"params":[{"name":"a","min":-3,"max":3,"value":1}],"points":[{"x":1,"y":-1,"label":"A"}]}')!;
+    expect(plot).toMatchObject({ title: "Parabola", x: [-5, 5], y: null, params: [{ name: "a", min: -3, max: 3, value: 1, step: sliderStep(6) }], points: [{ x: 1, y: -1, label: "A" }] });
+    expect(plot.functions[0]!.formula).toBeTruthy();
+    expect(parsePlot('{"functions":["sin(x)"]}')!.x).toEqual([-10, 10]);
+    for (const bad of ['{"functions":["alert(1)"]}', '{"functions":["x"],"params":[{"name":"x","min":0,"max":1}]}', '{"functions":["x"],"x":[5,1]}', '{"functions":[]}', '{"functions":["b*x"]}', "nonsense"]) expect(parsePlot(bad), bad).toBeNull();
+    expect(parsePayload("plot", '{"functions":["x^2"]}')?.kind).toBe("plot");
+    expect(parsePayload("steps", '["one"]')?.kind).toBe("steps");
+  });
+});
+

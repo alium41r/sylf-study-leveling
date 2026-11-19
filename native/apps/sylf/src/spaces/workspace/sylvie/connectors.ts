@@ -80,8 +80,15 @@ export function routeConnector(from: Rect, to: Rect, seed = ""): Run[] {
 
 /** How much a branch carries: the trunk (from turn to turn, and from a question to her answer), a branch, or a twig (to a step's pages). */
 export type BranchWeight = "trunk" | "branch" | "twig";
-export interface BranchCard { key: string; kind: string; after?: string; rect: Rect; provisional?: boolean }
-export interface Branch { from: Rect; to: Rect; key: string; active: boolean; weight: BranchWeight }
+export interface BranchCard {
+  key: string; kind: string; after?: string; rect: Rect; provisional?: boolean;
+  /** The window she wrote it for. */
+  nearWindow?: string;
+  /** The branch she put it in (its key). */
+  branch?: { key: string };
+}
+/** `seed` shapes the line's bends (`routeConnector`); lines that share one run together, as a turn's branches do from its question. */
+export interface Branch { from: Rect; to: Rect; key: string; seed: string; active: boolean; weight: BranchWeight }
 
 const GRID = 28;
 const sharesColumn = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width;
@@ -92,14 +99,14 @@ const gap = (a: Rect, b: Rect) => Math.hypot(Math.max(0, a.x - (b.x + b.width), 
  * How a conversation's cards are joined, as a tree. Each turn grows from its question: her steps hang from it one under another, each
  * step's pages branch off that step, and her reply grows from it across: her answer from the question, and each card she wrote from the
  * card it follows on from on the canvas (the one before it on its line, the one above it when it wrapped to a new line, or else the
- * earlier card nearest to it). Her question
+ * earlier card nearest to it); a card she wrote for an open window grows from that window. Her question
  * and a change she proposes are cards of her reply. Turns join down the trunk, from the foot of one turn's column to the next question,
  * while they share a column. Before Stage 6 her cards were joined in order of their left edges, so one that wrapped under her steps was
  * joined straight from the student's question, across the canvas (owner: "all coming out of the original prompt").
  */
-export function treeBranches(rows: readonly (readonly BranchCard[])[], working: boolean, reach = GRID * 8): Branch[] {
+export function treeBranches(rows: readonly (readonly BranchCard[])[], working: boolean, reach = GRID * 8, windows: Readonly<Record<string, Rect>> = {}): Branch[] {
   const list: Branch[] = [];
-  const link = (from: BranchCard, to: BranchCard, active: boolean, weight: BranchWeight) => list.push({ from: from.rect, to: to.rect, key: `${from.key}>${to.key}`, active, weight });
+  const link = (from: BranchCard, to: BranchCard, active: boolean, weight: BranchWeight, seed?: string) => list.push({ from: from.rect, to: to.rect, key: `${from.key}>${to.key}`, seed: seed ?? `${from.key}>${to.key}`, active, weight });
   const roots: (BranchCard | undefined)[] = [];
   const feet: (BranchCard | undefined)[] = [];
   rows.forEach((row, index) => {
@@ -113,8 +120,23 @@ export function treeBranches(rows: readonly (readonly BranchCard[])[], working: 
     // Each step's pages, from their step.
     for (const card of settled) { const owner = card.after ? settled.find((other) => other.key === card.after) : undefined; if (owner) link(owner, card, active, "twig"); }
     // Her reply, in the order she wrote it, each card from the card it follows on from.
-    const reply = settled.filter((card) => card !== root && card.kind !== "step" && !card.after);
+    const all = settled.filter((card) => card !== root && card.kind !== "step" && !card.after);
+    // A card she wrote for an open window, placed beside it, grows from that window rather than across the canvas from her answer.
+    const besideWindow = (card: BranchCard) => (card.nearWindow ? windows[card.nearWindow] : undefined);
+    // Her branches (Stage 6): each grows from the question, all of them down one shared line beside it, and each card of a branch from the
+    // card before it in that branch, so the branches read as limbs of one tree in her order.
+    const lastInBranch = new Map<string, BranchCard>();
+    for (const card of all) {
+      if (!card.branch || besideWindow(card)) continue;
+      const previous = lastInBranch.get(card.branch.key);
+      if (previous) link(previous, card, active, "twig");
+      else if (root) link(root, card, active, "branch", `${root.key}>branches`);
+      lastInBranch.set(card.branch.key, card);
+    }
+    const reply = all.filter((card) => !card.branch || besideWindow(card));
     reply.forEach((card, at) => {
+      const window = besideWindow(card);
+      if (window && at > 0) { list.push({ from: window, to: card.rect, key: `window:${card.nearWindow}>${card.key}`, seed: `window:${card.nearWindow}>${card.key}`, active, weight: "twig" }); return; }
       const earlier = reply.slice(0, at);
       const sameLine = earlier.filter((other) => Math.abs(other.rect.y - card.rect.y) < GRID && other.rect.x + other.rect.width <= card.rect.x).sort((a, b) => b.rect.x - a.rect.x)[0];
       const above = earlier.filter((other) => sharesColumn(other.rect, card.rect) && other.rect.y + other.rect.height <= card.rect.y).sort((a, b) => b.rect.y - a.rect.y)[0];

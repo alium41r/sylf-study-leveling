@@ -24,7 +24,8 @@ describe("camera", () => {
 
   it("holds zoom inside its limits and centers a world smaller than the view", () => {
     expect(clampCamera({ ...HOME_CAMERA, zoom: 99 }, viewport).zoom).toBe(ZOOM.max);
-    const wide = { width: 4000, height: 3000 };
+    // A view wider than the whole world at the smallest zoom (since Stage 6 the world is 22,400 points wide).
+    const wide = { width: WORLD.width, height: WORLD.height };
     const small = clampCamera({ x: 10, y: 10, zoom: 0.001 }, wide);
     expect(small).toEqual({ x: WORLD.width / 2, y: WORLD.height / 2, zoom: ZOOM.min });
   });

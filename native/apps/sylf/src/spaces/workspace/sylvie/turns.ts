@@ -9,8 +9,12 @@
 //
 // Since Stage 5 a step she researched has a source card to its right (`after`): the pages she found and read for it, the ones she read
 // first. Sources she found for no step share one source card along the row, after her cards.
+//
+// Since Stage 6 she can group her cards into branches (`branch=` on a card): each branch is a line of its own under the turn, its cards in the
+// order she wrote them, and each card knows its place in its branch ("2 of 4"; `branchLabel` says what its card shows). A card is as wide as what it holds needs (`contentWidth`): a
+// table with many columns, a wide drawing or a graph gets a wider card, within the canvas's limits, so nothing has to scroll sideways.
 import type { ChatImage, SylvieQuestion, SylvieSource, SylvieStep } from "@sylf/backend";
-import { CARD_SIZE, type Size } from "@sylf/spaces";
+import { CARD_SIZE, GRID, type Size } from "@sylf/spaces";
 import { splitCards } from "../../../shell/sylvie/cards";
 
 export const CANVAS_TURNS = 6;
@@ -42,6 +46,8 @@ export interface CanvasCard {
   after?: string;
   /** The window she wrote it for (`near=window:<id>`): placed beside it while it is open. */
   nearWindow?: string;
+  /** The branch she put it in: its name, a key for the layout (the same for any spelling of the name), its place in the branch, and how many branches the reply has. */
+  branch?: { name: string; key: string; at: number; of: number; branches: number };
   /** Gives way to her words when they arrive (her "Thinking" card). */
   transient?: boolean;
 }
@@ -55,13 +61,55 @@ export interface CanvasTurns {
 
 const shorten = (text: string) => { const line = text.replace(/\s+/g, " ").trim(); return line.length > QUESTION_TITLE ? `${line.slice(0, QUESTION_TITLE - 1).trimEnd()}…` : line; };
 
+/**
+ * What a card says about its branch: "Practice · 2 of 3" in a branch of several cards, the name alone when the reply has several branches,
+ * and nothing for a lone card in a lone branch, where "1 of 1" says nothing (Stage 6 live run: "Drawing · 1 of 1" on a single drawing).
+ */
+export function branchLabel(branch: CanvasCard["branch"]): string | null {
+  if (!branch) return null;
+  if (branch.of > 1) return `${branch.name} · ${branch.at} of ${branch.of}`;
+  return branch.branches > 1 ? branch.name : null;
+}
+
+/** How wide a card's content wants it, in world points, from its Markdown: wider for a table of many columns, a wide drawing, a chart or a graph. */
+export function contentWidth(body: string, base: number = CARD_SIZE.card.width): number {
+  let width = base;
+  // A table: each column as wide as its longest cell needs, from 14 to 26 characters at about 7 points each (a longer cell wraps), with its
+  // padding, from the rows of its tables (a separator row, | --- |, has no words).
+  const rows = body.split("\n").filter((line) => /^\s*\|.*\|\s*$/.test(line) && !/^\s*\|[\s:|-]+\|\s*$/.test(line)).slice(0, 40);
+  if (rows.length) {
+    const longest: number[] = [];
+    for (const line of rows) line.trim().slice(1, -1).split("|").forEach((cell, index) => { longest[index] = Math.max(longest[index] ?? 0, cell.trim().length); });
+    width = Math.max(width, 24 + longest.reduce((sum, length) => sum + Math.min(26, Math.max(14, length)) * 7 + 20, 0));
+  }
+  const viewBox = /<svg\b[^>]*\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(body);
+  if (viewBox && Number(viewBox[1]) / Math.max(1, Number(viewBox[2])) >= 1.35) width = Math.max(width, GRID * 21);
+  if (/^\s{0,3}```(?:plot|chart)\s*$/m.test(body)) width = Math.max(width, GRID * 19);
+  return Math.min(CARD_SIZE.max, Math.ceil(width / GRID) * GRID);
+}
+
 function replyCards(id: string, content: string, live: boolean, question?: SylvieQuestion | null): CanvasCard[] {
   const split = splitCards(content, { live });
   const writingCard = live && split.cards.some((card) => card.open);
-  const cards: CanvasCard[] = split.cards.map((card) => ({ key: `${id}:${card.id}`, kind: "card", title: card.title || "Card", body: card.body, open: live && card.open, truncated: card.truncated, size: CARD_SIZE.card, ...(card.near?.kind === "window" ? { nearWindow: card.near.id } : {}) }));
+  // Her branches, by name whatever the case or spacing, each card numbered within its own.
+  const branchKey = (name: string) => name.toLowerCase();
+  const counts = new Map<string, number>();
+  for (const card of split.cards) if (card.branch) counts.set(branchKey(card.branch), (counts.get(branchKey(card.branch)) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  const cards: CanvasCard[] = split.cards.map((card) => {
+    const key = card.branch ? branchKey(card.branch) : null;
+    const at = key ? (seen.get(key) ?? 0) + 1 : 0;
+    if (key) seen.set(key, at);
+    return {
+      key: `${id}:${card.id}`, kind: "card", title: card.title || "Card", body: card.body, open: live && card.open, truncated: card.truncated,
+      size: { width: contentWidth(card.body), height: CARD_SIZE.card.height },
+      ...(card.near?.kind === "window" ? { nearWindow: card.near.id } : {}),
+      ...(card.branch && key ? { branch: { name: card.branch, key, at, of: counts.get(key)!, branches: counts.size } } : {}),
+    };
+  });
   // A reply that is only her question (the server keeps the question as its words, so the website has something to show) needs no answer card.
   const repeatsQuestion = !!question && split.answer.trim() === question.text.trim();
-  if (split.answer.trim() && !repeatsQuestion) cards.unshift({ key: `${id}:answer`, kind: "answer", title: "Answer", body: split.answer, open: live && !writingCard, truncated: false, size: CARD_SIZE.answer });
+  if (split.answer.trim() && !repeatsQuestion) cards.unshift({ key: `${id}:answer`, kind: "answer", title: "Answer", body: split.answer, open: live && !writingCard, truncated: false, size: { width: contentWidth(split.answer, CARD_SIZE.answer.width), height: CARD_SIZE.answer.height } });
   return cards;
 }
 

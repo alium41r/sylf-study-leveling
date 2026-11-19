@@ -215,6 +215,16 @@ export interface SylvieWorkspaceWindow { id: string; tool: SylvieWorkspaceTool; 
 export interface SylvieWorkspace { focused: string | null; windows: SylvieWorkspaceWindow[] }
 
 /**
+ * The student's choices for a turn (Stage 6): how hard she thinks, and what she should make in the reply. The same allowlists as the server's
+ * (`lib/ai/sylvie/turn-options.ts`), which checks them again; a choice it does not know is ignored there as if it were absent.
+ */
+export const SYLVIE_THINKING_LEVELS = ["low", "medium", "high"] as const;
+export type SylvieThinking = (typeof SYLVIE_THINKING_LEVELS)[number];
+export const SYLVIE_SKILLS = ["flashcards", "quiz", "diagram", "table", "chart", "checklist", "steps", "plot"] as const;
+export type SylvieSkill = (typeof SYLVIE_SKILLS)[number];
+export const SYLVIE_SKILL_LIMIT = 6;
+
+/**
  * A window she asked the app to bring forward (`openWindow`): the calculator, timer or resources by name, or a note or PDF by a document the
  * workspace listed. Model output passed through the server, so it is checked here and again where it is acted on; anything else is dropped.
  */

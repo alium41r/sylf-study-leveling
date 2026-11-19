@@ -18,7 +18,8 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
+import { canvasAutoThinking, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
@@ -165,6 +166,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     let surfaceInput: unknown;
     let answeringInput: unknown;
     let workspaceInput: unknown;
+    // Sylf Native's choices for a turn (opt-in, Stage 6): how hard she thinks, and what to make in this reply. Absent, nothing changes.
+    let thinkingInput: unknown;
+    let skillsInput: unknown;
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -179,6 +183,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       surfaceInput = formData.get("surface");
       answeringInput = formData.get("answering");
       workspaceInput = formData.get("workspace");
+      thinkingInput = formData.get("thinking");
+      skillsInput = formData.get("skills");
       const pageStr = formData.get("pageContext");
       if (typeof pageStr === "string" && pageStr.length <= 500) {
         try { pageInput = JSON.parse(pageStr); } catch {}
@@ -202,6 +208,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       surfaceInput = body.surface;
       answeringInput = body.answering;
       workspaceInput = body.workspace;
+      thinkingInput = body.thinking;
+      skillsInput = body.skills;
     }
     const surface = parseSylvieSurface(surfaceInput);
     const canvas = surface === "canvas";
@@ -210,6 +218,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // What the student's open windows show, sent only with their consent (its presence is the consent), on the canvas only. Checked and
     // bounded; it goes into this turn's prompt as untrusted reference data and is never stored. A window turn ignores the field.
     const workspace = canvas ? parseSylvieWorkspace(workspaceInput) : null;
+    // Checked against strict allowlists (`turn-options.ts`); anything else is ignored as if it were absent.
+    const thinkingChoice = parseSylvieThinking(thinkingInput);
+    const skills = parseSylvieSkills(skillsInput);
 
     if (typeof messageText !== "string" || typeof modelPreference !== "string") {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -297,7 +308,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // ── Cheap-Answer Engine: easy low-reasoning questions from every genre
     //    are answered deterministically (math, units, dates, app stats…)
     //    before the LLM — no tokens, no quota, saved to the session. ──
-    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !workspace && !isSylvieCalendarRequest(messageText, [], page)) {
+    if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !workspace && !skills && !isSylvieCalendarRequest(messageText, [], page)) {
       const cheapContext = recallCheapContext(userId, sessionIdStr);
       const cheap = await resolveCheapAnswer(userId, messageText, cheapContext);
       if (cheap) {
@@ -510,10 +521,14 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
     // The pages she may read before she searches: links in the student's message and the sources of her earlier replies here. Any other
     // address (one a page or a note suggests) is refused. Searches and pages are counted across fallback attempts.
-    const knownPages = canvas ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
+    // The student's own links count from their earlier messages in this conversation too, so "Try again" on a step that read one can read it
+    // again (Stage 6 live run: the retry could not reach the link the student had given one message earlier).
+    const knownPages = canvas ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type === "USER").slice(-12).flatMap((turn) => linksIn(turn.content ?? "")), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
     const researchBudget: ResearchBudget = { searches: 0, pages: 0 };
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
-    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "");
+    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "")
+      // What the student asked her to make in this reply: one fixed line, built only from allowlisted names.
+      + (skills ? `\n\n${skillsInstruction(skills, surface)}` : "");
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
@@ -547,11 +562,16 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // Per-workload generation budget: hard output cap + optional DeepSeek
     // thinking toggle (disabled tiers skip reasoning-token spend).
     const baseOutputCap = canvas ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
+    const baseMaxTokens = /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
+      ? Math.max(baseOutputCap, 16384) : baseOutputCap;
+    // The student's choice, or on the canvas what Auto means there (`canvasAutoThinking`); elsewhere Auto is the route's own, as before.
+    const thinkingLevel = thinkingChoice ?? (canvas ? canvasAutoThinking(workloadResult.workload, workloadResult.route.thinking) : null);
     const genOptions = {
       singleAttempt: true, // The route owns provider fallbacks and the shared deadline.
-      maxTokens: /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
-        ? Math.max(baseOutputCap, 16384) : baseOutputCap,
+      maxTokens: baseMaxTokens,
       thinking: workloadResult.route.thinking,
+      // How hard she thinks, when the student chose (Sylf Native, opt-in). Without a choice these three are exactly the route's own.
+      ...(thinkingLevel ? thinkingOptions(thinkingLevel, baseMaxTokens) : {}),
     };
 
     const readCache = new Map<string, unknown>();
@@ -587,8 +607,19 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       let collected = "";
       let streamed = "";
       let roundStreamed = false;
+      // A round after she has written something starts "deciding": its first words wait (a sentence's start) until `repeatsEarlier` can say
+      // whether it restates what is already on the canvas (Stage 6 live run: her whole answer twice). A repeat is neither shown nor kept.
+      let roundState: "deciding" | "new" | "repeat" = "new";
+      let held = "";
       const canvasDelta = (text: string) => {
-        if (!text) return;
+        if (!text || roundState === "repeat") return;
+        if (roundState === "deciding") {
+          held += text;
+          const verdict = repeatsEarlier(streamed, held);
+          if (verdict === null) return;
+          if (verdict) { roundState = "repeat"; held = ""; return; }
+          roundState = "new"; text = held; held = "";
+        }
         // The characters of an escape ("\\n\\n") at the start of a round are not her words (see `roundWords`).
         if (!roundStreamed) { text = text.replace(/^(?:\s|\\[nrt])+/, ""); if (!text) return; }
         // A new round's words start a new paragraph after the last round's.
@@ -603,16 +634,22 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       };
       const keepRound = (round: { text?: string }) => {
         const words = roundWords(stripCanvasTrailers(round.text ?? ""));
+        // A round too short to tell before it ended is judged on all its words. A repeat is dropped; anything else is shown now.
+        const repeat = roundState === "repeat" || (roundState === "deciding" && !!words && repeatsEarlier(streamed, words, true) === true);
+        if (roundState === "deciding" && !repeat) { roundState = "new"; held = ""; }
         // An adapter that could not stream this round sends its words now, whole.
-        if (!roundStreamed && words) canvasDelta(words);
+        if (!repeat && !roundStreamed && words) canvasDelta(words);
         roundStreamed = false;
-        if (words) collected = collected ? `${collected}\n\n${words}` : words;
+        if (words && !repeat) collected = collected ? `${collected}\n\n${words}` : words;
+        held = "";
+        roundState = streamed.trim() ? "deciding" : "new";
       };
       const roundOptions = (stage: "first" | "followup") => (canvas ? {
         telemetryStage: stage === "first" ? "sylvie_canvas" : "sylvie_canvas_followup",
         onTextDelta: canvasDelta,
         streamTools: true,
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(CANVAS_LIMITS.roundMs)]) : AbortSignal.timeout(CANVAS_LIMITS.roundMs),
+        // A round with thinking on gets a little longer (`canvasRoundMs`); without the student's choice it is `CANVAS_LIMITS.roundMs`, as before.
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(canvasRoundMs(thinkingLevel))]) : AbortSignal.timeout(canvasRoundMs(thinkingLevel)),
       } : null);
       const maxIterations = canvas ? CANVAS_LIMITS.iterations : MAX_TOOL_ITERATIONS;
       const proposalText = "Review the proposed change below. Nothing has been changed yet.";
@@ -792,6 +829,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         canvasTurn.settle("cut");
         const note = timedOut ? "I ran out of time before finishing every step." : "Something went wrong before I finished every step.";
         roundStreamed = false;
+        // Her note is always shown, never held back as the start of a round.
+        roundState = "new"; held = "";
         canvasDelta(`_${note}_`);
         return { text: collected ? `${collected}\n\n_${note}_` : note, usage };
       }

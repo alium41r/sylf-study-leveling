@@ -6,6 +6,7 @@ import type { Backend, PickedFile, SylvieAction, SylvieWorkspace } from "@sylf/b
 import type { ToolState, WorkspaceWindow } from "@sylf/spaces";
 import { useOptionalResource } from "../../../shell/backend";
 import { toLiveResult } from "../../../shell/live-result";
+import { sylvieSkills, sylvieThinking } from "../../../shell/sylvie/choices";
 import { useSylvieTurn } from "../../../shell/sylvie/useSylvieTurn";
 
 export function useSylvieConversation(backend: Backend | null, window: WorkspaceWindow | null, patch: (state: ToolState) => void, surface: "window" | "canvas" = "window", onAction?: (action: SylvieAction) => void) {
@@ -31,13 +32,18 @@ export function useSylvieConversation(backend: Backend | null, window: Workspace
   // While the live copy shows, the thread's own copy of the same turn (the server saves the question first, and a new thread loads mid-turn) waits.
   const shown = live ? messages.slice(0, base) : messages;
 
-  /** Sends one message (an answer to her question when `answering` names it). Resolves true when Sylvie answered; the caller puts the words back when it did not. */
+  /**
+   * Sends one message (an answer to her question when `answering` names it). Resolves true when Sylvie answered; the caller puts the words back
+   * when it did not. The student's choices go with it: how hard she thinks (this device's preference) and what to make (this window's).
+   */
+  const windowId = window?.id ?? null;
   const send = useCallback(async (text: string, images: PickedFile[] = [], extra: { answering?: string | null; workspace?: SylvieWorkspace | null } = {}) => {
     if ((!text.trim() && !images.length) || turn.working) return false;
     setBaseline({ thread: threadId, count: messages.length });
-    return turn.send(text, images, extra);
-  }, [turn, threadId, messages.length]);
-  const switchTo = useCallback((thread: number | null) => { turn.reset(); setBaseline(null); patch({ thread }); }, [turn, patch]);
+    return turn.send(text, images, { ...extra, thinking: sylvieThinking.level(), skills: sylvieSkills.get(windowId) });
+  }, [turn, threadId, messages.length, windowId]);
+  // What to make belongs to the conversation: another conversation starts with nothing chosen.
+  const switchTo = useCallback((thread: number | null) => { turn.reset(); setBaseline(null); if (windowId) sylvieSkills.clear(windowId); patch({ thread }); }, [turn, patch, windowId]);
 
   return { loading: !!window && !threads, threads: threads?.data?.sessions ?? [], threadId, messages, shown, live, turn, send, switchTo };
 }

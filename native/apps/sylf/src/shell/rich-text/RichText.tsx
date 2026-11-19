@@ -1,5 +1,5 @@
 // Draws Sylvie's replies. Everything is drawn as Text or as react-native-svg built from a checked tree: nothing the model wrote is run, and a link opens
-// only when it is http(s) and the person taps it. Drawings, charts, flashcards and quizzes are drawn only after `parsePayload` accepted them; anything it
+// only when it is http(s) and the person taps it. Drawings, charts, graphs, worked steps, flashcards and quizzes are drawn only after `parsePayload` accepted them; anything it
 // refused arrives here as a code block and is shown as written.
 // Maths is typeset by KaTeX in the web build and the desktop app (`MathText.web.tsx`), and read into plain Unicode by `readMath` on the phone and tablet
 // (`MathText.tsx`), so a formula is legible everywhere. A typesetter on the tablet is planned with the canvas polish. Unknown LaTeX shows as written.
@@ -14,11 +14,13 @@ import { Callout } from "./blocks/Callout";
 import { ChartBlock } from "./blocks/ChartBlock";
 import { Checklist } from "./blocks/Checklist";
 import { Flashcards } from "./blocks/Flashcards";
+import { PlotBlock } from "./blocks/PlotBlock";
 import { Quiz } from "./blocks/Quiz";
+import { StepsBlock } from "./blocks/StepsBlock";
 import { SvgBlock } from "./blocks/SvgBlock";
 import { tableShares, tableWidth } from "./blocks/table-layout";
 
-const PENDING: Record<PayloadKind, string> = { svg: "Drawing…", chart: "Making a chart…", flashcards: "Making flashcards…", quiz: "Writing a quiz…" };
+const PENDING: Record<PayloadKind, string> = { svg: "Drawing…", chart: "Making a chart…", flashcards: "Making flashcards…", quiz: "Writing a quiz…", steps: "Working it out…", plot: "Drawing a graph…" };
 
 function PayloadView({ payload }: { payload: Payload }) {
   switch (payload.kind) {
@@ -26,6 +28,8 @@ function PayloadView({ payload }: { payload: Payload }) {
     case "chart": return <ChartBlock chart={payload.chart} />;
     case "flashcards": return <Flashcards cards={payload.cards} />;
     case "quiz": return <Quiz questions={payload.questions} />;
+    case "steps": return <StepsBlock steps={payload.steps} />;
+    case "plot": return <PlotBlock plot={payload.plot} />;
     default: return null;
   }
 }
@@ -72,6 +76,7 @@ function BlockView({ block }: { block: Block }) {
     case "callout": return <Callout tone={block.tone} title={block.title}>{block.blocks.map((inner, index) => <BlockView key={index} block={inner} />)}</Callout>;
     case "table": return <TableBlock header={block.header} rows={block.rows} />;
     case "payload": return <PayloadView payload={block.payload} />;
+    case "rule": return <View role="separator" style={{ height: 1, backgroundColor: color.line, marginVertical: space.xs }} />;
     case "pending": return <View testID="sylvie-pending-block" style={{ padding: space.md, borderRadius: shape.radius.sm, borderWidth: 1, borderStyle: "dashed", borderColor: color.line }}><Text variant="caption" tone="soft">{PENDING[block.payload]}</Text></View>;
     default: return <Spans spans={block.spans} />;
   }

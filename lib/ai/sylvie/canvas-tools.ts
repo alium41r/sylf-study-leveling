@@ -173,8 +173,8 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
           items: {
             type: "object",
             properties: {
-              id: { ...stringField, description: "Short slug, unique in this reply, e.g. topics." },
-              title: { ...stringField, description: "A few plain words, e.g. Find the topics. No LaTeX." },
+              id: { ...stringField, description: "Short slug, unique in this reply." },
+              title: { ...stringField, description: "A few plain words. No LaTeX." },
               detail: { ...stringField, description: "Optional, one short line." },
             },
             required: ["id", "title"],
@@ -192,7 +192,7 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
       properties: {
         id: { ...stringField, description: "The step's id from showSteps." },
         status: { type: "string", enum: ["searching", "reading", "thinking", "done", "failed"] },
-        note: { ...stringField, description: "Optional, one short line, e.g. why it failed." },
+        note: { ...stringField, description: "Optional, one short line, such as why it failed." },
       },
       required: ["id", "status"],
     },
@@ -203,7 +203,7 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
     parameters: {
       type: "object",
       properties: {
-        id: { ...stringField, description: "Short slug for this question, e.g. board." },
+        id: { ...stringField, description: "Short slug for this question." },
         question: { ...stringField, description: "The question, one sentence." },
         choices: { type: "array", items: stringField, description: "Up to 5 short answers to pick from." },
         allowFree: { type: "boolean", description: "Whether they may answer in their own words as well. Usually true." },
@@ -219,7 +219,7 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
       properties: {
         tool: { type: "string", enum: ["calculator", "timer", "resources", "notes", "pdfs"] },
         documentId: { ...stringField, description: "For notes or pdfs only: a documentId listed in the WORKSPACE REFERENCE." },
-        reason: { ...stringField, description: "A few plain words the student sees, e.g. To check the arithmetic." },
+        reason: { ...stringField, description: "A few plain words the student sees." },
       },
       required: ["tool", "reason"],
     },
@@ -316,6 +316,8 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     if ((step.status === "done" || step.status === "failed") && done && done.searches > 0 && done.reads === 0) {
       return { ok: true, facts: `For this step you searched ${done.searches === 1 ? "once" : `${done.searches} times`} and did not try to read any page. Do not tell the student a page couldn't be opened, read or found: nothing was tried. Either read a result now with readWebPage and this step's id, or say plainly that this part comes from the search results' titles and snippets and your own knowledge.` };
     }
+    // Closing her last step after writing her answer, she wrote the whole answer again (Stage 6 live run). The result says what to do next.
+    if (step.status === "done" || step.status === "failed") return { ok: true, note: ALREADY_WRITTEN };
     return { ok: true };
   };
 
@@ -418,6 +420,33 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     sources: () => found.map((source) => ({ ...source })),
     started: () => steps.size > 0 || question !== null || found.length > 0,
   };
+}
+
+/** What a closed step's result tells her: everything she wrote is already on the canvas. */
+export const ALREADY_WRITTEN = "Everything you have written is already shown. Write only what is still missing; if your answer is complete, end your reply now.";
+
+/** Lowercase letters and digits only, single-spaced: two wordings of one sentence compare equal however they were punctuated or marked up. */
+const plainWords = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+/** How much of a round's opening is compared with what she wrote before: about a sentence's start. */
+export const REPEAT_PREFIX = 48;
+/**
+ * Whether a round that is starting repeats what she already wrote in this reply (Stage 6 live run: after closing her last step she wrote the
+ * whole answer again, its cards included). It does when it reopens a card whose id she already used, or when its first words (about a
+ * sentence's start) are already in her reply. `start` is the round's words so far; null means not enough of them yet, unless `ended` (the
+ * round wrote no more). A round that starts with something new is never held back after that.
+ */
+export function repeatsEarlier(written: string, start: string, ended = false): boolean | null {
+  const opening = start.replace(/^(?:\s|\\[nrt])+/, "");
+  if (!written.trim() || !opening) return ended ? false : null;
+  const card = /^\s{0,3}:::\s*card\b([^\n]*)\n/i.exec(opening);
+  if (card) {
+    const id = /\bid\s*=\s*["']?([\w-]+)/i.exec(card[1] ?? "")?.[1]?.toLowerCase();
+    if (id && new RegExp(`^\\s{0,3}:::\\s*card\\b[^\\n]*\\bid\\s*=\\s*["']?${id}(?![\\w-])`, "im").test(written)) return true;
+  } else if (/^\s{0,3}:::/.test(opening) && !opening.includes("\n") && !ended) return null;
+  const words = plainWords(card ? opening.slice(card[0].length) : opening);
+  if (words.length < REPEAT_PREFIX && !ended) return null;
+  const head = words.slice(0, REPEAT_PREFIX);
+  return head.length >= 24 && plainWords(written).includes(head);
 }
 
 /**

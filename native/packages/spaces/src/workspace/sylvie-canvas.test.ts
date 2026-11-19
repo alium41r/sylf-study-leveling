@@ -5,7 +5,7 @@ import { createWorkspaceModel } from "./model";
 import { INITIAL_WORKSPACE, applyLayout, minimizeWindow, openWindow, setToolState } from "./windows";
 import {
   CARD_GAP, CARD_SIZE, GROWING_ROOM, ROW_WIDTH, INITIAL_SYLVIE_CANVAS, canvasSylvieWindow, presencePatches, shiftCards, NEW_THREAD, SYLVIE_CANVAS_LIMITS, createSylvieCanvasModel, ensureThread, hideCard, layoutThread, moveCard,
-  parseSylvieCanvas, placeCard, placeCards, renameCards, renameThread, setFollow, threadKey, type FlowCard, type SylvieCanvasState,
+  parseSylvieCanvas, placeCard, placeCards, renameCards, renameThread, setFollow, threadKey, widenCards, type FlowCard, type SylvieCanvasState,
 } from "./sylvie-canvas";
 
 const memory = () => { const values = new Map<string, string>(); return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value), values }; };
@@ -462,3 +462,65 @@ describe("Sylvie's presence", () => {
     expect(presencePatches(state, first!.id, "window")).toEqual([{ id: first!.id, presence: "window" }]);
   });
 });
+
+describe("her branches (Stage 6)", () => {
+  const lane = (key: string, name: string, size: { width: number; height: number } = CARD_SIZE.card): FlowCard => ({ key, size, lane: name });
+  const row = () => [card("1:q", CARD_SIZE.question), card("2:answer", CARD_SIZE.answer), lane("2:a1", "learn"), lane("2:b1", "practise"), lane("2:a2", "learn"), lane("2:b2", "practise"), lane("2:c1", "check")];
+
+  it("puts each branch on a line of its own under the turn, in the order she started them, lined up with her answer", () => {
+    const { rects } = layoutThread({ thread: withThread().threads["7"]!, turns: [row()], heights: {}, obstacles: [] });
+    const answer = rects["2:answer"]!;
+    for (const key of ["2:a1", "2:b1", "2:c1"]) expect(rects[key]!.x).toBe(answer.x);
+    expect(rects["2:a1"]!.y).toBeGreaterThanOrEqual(answer.y + answer.height + CARD_GAP);
+    expect(rects["2:b1"]!.y).toBeGreaterThanOrEqual(rects["2:a1"]!.y + rects["2:a1"]!.height + CARD_GAP);
+    expect(rects["2:c1"]!.y).toBeGreaterThanOrEqual(rects["2:b1"]!.y + rects["2:b1"]!.height + CARD_GAP);
+    // Each next card of a branch reads on to the right of the one before it, level with it, whatever she wrote in between.
+    expect(rects["2:a2"]).toMatchObject({ x: rects["2:a1"]!.x + rects["2:a1"]!.width + CARD_GAP, y: rects["2:a1"]!.y });
+    expect(rects["2:b2"]).toMatchObject({ x: rects["2:b1"]!.x + rects["2:b1"]!.width + CARD_GAP, y: rects["2:b1"]!.y });
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("keeps a branch one level line when a card above it grows, and puts the next turn below every branch", () => {
+    const first = layoutThread({ thread: withThread().threads["7"]!, turns: [row()], heights: {}, obstacles: [] });
+    const thread = placeCards(withThread(), "7", first.added).threads["7"]!;
+    const { rects } = layoutThread({ thread, turns: [row(), turn(3)], heights: { "2:a1": 700 }, obstacles: [] });
+    expect(rects["2:b1"]!.y).toBeGreaterThanOrEqual(rects["2:a1"]!.y + 700 + CARD_GAP);
+    expect(rects["2:b2"]!.y).toBe(rects["2:b1"]!.y);
+    expect(rects["3:q"]!.y).toBeGreaterThanOrEqual(rects["2:c1"]!.y + rects["2:c1"]!.height + CARD_GAP);
+    expect(overlaps(Object.values(rects))).toBe(false);
+  });
+
+  it("widens a card she is still writing when its content needs it, moving the rest of its branch to the right", () => {
+    const first = layoutThread({ thread: withThread().threads["7"]!, turns: [row()], heights: {}, obstacles: [] });
+    const state = placeCards(withThread(), "7", first.added);
+    const wide = row().map((item) => (item.key === "2:a1" ? { ...item, size: { width: GRID * 24, height: CARD_SIZE.card.height } } : item));
+    const grown = layoutThread({ thread: state.threads["7"]!, turns: [wide], heights: {}, obstacles: [], growing: ["2:a1"] });
+    expect(grown.widened).toEqual({ "2:a1": GRID * 24 });
+    expect(grown.rects["2:a2"]!.x).toBeGreaterThanOrEqual(grown.rects["2:a1"]!.x + GRID * 24 + CARD_GAP);
+    expect(overlaps(Object.values(grown.rects))).toBe(false);
+    // Kept once, only ever wider, and never for a card the student moved.
+    const kept = widenCards(state, "7", grown.widened);
+    expect(kept.threads["7"]!.cards["2:a1"]!.width).toBe(GRID * 24);
+    expect(widenCards(kept, "7", grown.widened)).toBe(kept);
+    expect(widenCards(kept, "7", { "2:a1": GRID * 10 })).toBe(kept);
+    const moved = moveCard(state, "7", "2:b1", 2000, 2000);
+    expect(widenCards(moved, "7", { "2:b1": GRID * 24 })).toBe(moved);
+    // A finished card is not widened again by the layout.
+    expect(layoutThread({ thread: state.threads["7"]!, turns: [wide], heights: {}, obstacles: [] }).widened).toEqual({});
+  });
+
+  it("finds a free place quickly in the large world", () => {
+    const crowd: Rect[] = Array.from({ length: 60 }, (_, index) => ({ x: 560 + (index % 10) * 476, y: 560 + Math.floor(index / 10) * 336, width: 420, height: 300 }));
+    const started = performance.now();
+    const rect = placeCard({ x: 560, y: 560 }, CARD_SIZE.card, crowd, CARD_GAP);
+    expect(performance.now() - started).toBeLessThan(50);
+    expect(crowd.some((other) => intersects(rect, other))).toBe(false);
+    // With no room nearby, the search ranges over the whole world and still ends quickly.
+    const wall: Rect[] = [{ x: 0, y: 0, width: GRID * 200, height: GRID * 200 }];
+    const later = performance.now();
+    const far = placeCard({ x: 560, y: 560 }, CARD_SIZE.card, wall, CARD_GAP);
+    expect(performance.now() - later).toBeLessThan(80);
+    expect(intersects(far, wall[0]!)).toBe(false);
+  });
+});
+

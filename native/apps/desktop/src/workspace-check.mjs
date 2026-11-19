@@ -288,7 +288,10 @@ async function sylvieBlocksGroup(t) {
   await t.clickOn(reply("sylvie-quiz-choice-1-0"));
   await t.clickOn(reply("sylvie-quiz-show-2"));
   await t.sleep(150);
-  checks.sylvieBlocksQuizMarksAndReveals = (await says("Not quite. The answer is B.")) && (await says("Friction")) && (await js(`document.querySelector(${JSON.stringify(reply("sylvie-quiz-score"))})?.textContent ?? ""`)) === "0 of 1 right";
+  // Since Stage 6 the choices are shown shuffled (`choiceOrder`), so the right answer's letter is read from where it stands.
+  const rightLetter = await js(`(() => { const right = [...document.querySelectorAll('[data-testid^="sylvie-quiz-choice-1-"]')].find((e) => (e.getAttribute("aria-label") ?? "").endsWith(", right answer")); return (right?.getAttribute("aria-label") ?? "").slice(0, 1); })()`);
+  results.sylvieBlocksQuizRightLetter = rightLetter;
+  checks.sylvieBlocksQuizMarksAndReveals = !!rightLetter && (await says(`Not quite. The answer is ${rightLetter}.`)) && (await says("Friction")) && (await js(`document.querySelector(${JSON.stringify(reply("sylvie-quiz-score"))})?.textContent ?? ""`)) === "0 of 1 right";
   await t.shot("sylvie-blocks-custom-quiz-answered");
   await reveal(reply("sylvie-card-today"));
   await t.sleep(200);

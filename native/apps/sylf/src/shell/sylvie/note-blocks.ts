@@ -5,7 +5,8 @@
 //
 // What a note has no block for is kept as words: maths read into plain text the way the tablet reads it (`readMath`: 2i, θ; what it
 // cannot read stays as written), a callout as a quote that starts with its kind, a
-// chart as a table of its numbers, flashcards and a quiz as lists, and a drawing as a line naming it with any labels it had. The result is
+// chart as a table of its numbers, flashcards, a quiz and worked steps as lists, a graph as its formulas, and a drawing as a line naming it
+// with any labels it had. The result is
 // bounded, so a long card cannot make an oversized note record.
 import { readMath } from "../rich-text/math";
 import { parseInline, parseRichText, type Block, type Span } from "../rich-text/parse";
@@ -58,6 +59,21 @@ function payloadBlocks(payload: Payload): NoteBlock[] {
       const choices = question.choices ? ` (${question.choices.join("; ")})` : "";
       return { type: "numberedListItem", content: [...words(question.question), text(choices), text(` Answer: ${answer}`, { italic: true }), ...(question.explain ? [text(` ${question.explain}`)] : [])] };
     });
+  }
+  if (payload.kind === "steps") {
+    const { steps } = payload;
+    return [
+      ...(steps.title ? [paragraph([text(steps.title, { bold: true })])] : []),
+      ...steps.steps.map((step): NoteBlock => ({ type: "numberedListItem", content: [...(step.title ? [text(`${step.title}: `, { bold: true })] : []), ...words(step.body)] })),
+      ...(steps.answer ? [paragraph([text("Answer: ", { bold: true }), ...words(steps.answer)])] : []),
+    ];
+  }
+  if (payload.kind === "plot") {
+    // A graph is not copied either: its formulas and points are, as words.
+    const { plot } = payload;
+    const graphs = plot.functions.map((graph) => `${graph.label ? `${graph.label}: ` : ""}y = ${graph.expr}`);
+    const points = plot.points.map((point) => `${point.label ? `${point.label} ` : ""}(${point.x}, ${point.y})`);
+    return [paragraph([text(plot.title ?? "Graph from Sylvie", { italic: true }), text(`: ${[...graphs, ...points].join("; ")}`)])];
   }
   // A drawing is not copied into the note: its labels are, so the note still says what it showed.
   const labels = svgWords(payload.svg.children);

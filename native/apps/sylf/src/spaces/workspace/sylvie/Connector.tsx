@@ -1,6 +1,7 @@
-// A dotted branch from one card to the next: only across and down (`routeConnector`). Each straight run is a thin strip of its own,
+// A dashed branch from one card to the next: only across and down (`routeConnector`). Long dashes with short gaps, so a branch reads as a
+// line over the dot grid rather than more dots (owner, Stage 6). Each straight run is a thin strip of its own,
 // never one SVG across the world (a full-window SVG rasterizes to about 50 MB on Android: DotGrid, Phase 5). While Sylvie is working on
-// a row, its dots slide along the branch towards the card she is writing, moved by a transform on the UI thread; with reduced motion
+// a row, its dashes slide along the branch towards the card she is writing, moved by a transform on the UI thread; with reduced motion
 // they stand still.
 import { memo, useEffect } from "react";
 import { View } from "react-native";
@@ -10,8 +11,10 @@ import { useTheme } from "@sylf/design-system";
 import type { Rect } from "@sylf/spaces";
 import { routeConnector, type BranchWeight, type Run } from "./connectors";
 
-/** One dot and the gap after it. The strip slides by exactly this much, so the loop is seamless. */
-const PERIOD = 9;
+/** One dash and the gap after it. The strip slides by exactly this much, so the loop is seamless. */
+const PERIOD = 11;
+/** The gap a reader sees between dashes, whatever the line's weight (a round cap adds half the width at each end of a dash). */
+const GAP = 3.5;
 const THICK = 4;
 const SLIDE_MS = 560;
 
@@ -36,7 +39,7 @@ const RunStrip = memo(function RunStrip({ run, active, weight }: { run: Run; act
     <View pointerEvents="none" testID={active ? "sylvie-branch-active" : "sylvie-branch"} style={{ position: "absolute", left: vertical ? run.x - THICK / 2 : run.x, top: vertical ? run.y : run.y - THICK / 2, width: vertical ? THICK : run.length, height: vertical ? run.length : THICK, overflow: "hidden" }}>
       <Animated.View style={[{ position: "absolute", left: vertical ? 0 : -PERIOD, top: vertical ? -PERIOD : 0, width: vertical ? THICK : length, height: vertical ? length : THICK }, slide]}>
         <Svg width={vertical ? THICK : length} height={vertical ? length : THICK}>
-          <Line x1={vertical ? THICK / 2 : 0} y1={vertical ? 0 : THICK / 2} x2={vertical ? THICK / 2 : length} y2={vertical ? length : THICK / 2} stroke={stroke} strokeOpacity={STROKE[weight].opacity} strokeWidth={STROKE[weight].width} strokeDasharray={`0.5 ${PERIOD - 0.5}`} strokeLinecap="round" />
+          <Line x1={vertical ? THICK / 2 : 0} y1={vertical ? 0 : THICK / 2} x2={vertical ? THICK / 2 : length} y2={vertical ? length : THICK / 2} stroke={stroke} strokeOpacity={STROKE[weight].opacity} strokeWidth={STROKE[weight].width} strokeDasharray={`${PERIOD - GAP - STROKE[weight].width} ${GAP + STROKE[weight].width}`} strokeLinecap="round" />
         </Svg>
       </Animated.View>
     </View>

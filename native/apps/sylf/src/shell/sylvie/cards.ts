@@ -1,15 +1,17 @@
 // Sylvie's cards, read out of her reply. She writes ordinary Markdown, and wraps a piece of work she means to stand on its own in a card directive:
 //
-//   :::card id=topics title="Mechanics topics" near=answer
+//   :::card id=<slug> title="<a few words>" branch=<name> near=answer
 //   ...Markdown...
 //   :::
 //
 // The reader is tolerant and safe to run on every streamed delta: it never throws, a card that has not closed yet is returned `open` (still being
 // written), a directive inside a code fence is code, and text outside every card is the answer. Ids are made unique, titles and bodies are bounded, and
 // past `CARD_LIMITS.cards` a card's content is kept as answer text rather than lost. The model never says where a card goes on screen: `near` is only a
-// hint, and the client decides. This is the whole of the format, so a reply written for the canvas reads the same in a window.
+// hint, and the client decides. `branch` (Stage 6) names the group a card belongs to, chosen by her: the canvas gives each group its own line, in
+// the order she wrote it. It is a label and nothing else, bounded and stripped of markup. This is the whole of the format, so a reply written for
+// the canvas reads the same in a window.
 
-export const CARD_LIMITS = { cards: 20, title: 80, id: 40, body: 12_000 } as const;
+export const CARD_LIMITS = { cards: 20, title: 80, id: 40, body: 12_000, branch: 32 } as const;
 
 export type CardNear = { kind: "answer" } | { kind: "card"; id: string } | { kind: "step"; id: string } | { kind: "window"; id: string };
 export interface CardSegment {
@@ -17,6 +19,8 @@ export interface CardSegment {
   id: string;
   title: string;
   near: CardNear | null;
+  /** The group she put it in (`branch=`), as words, or null. */
+  branch: string | null;
   body: string;
   /** Still being written: the closing `:::` has not arrived. */
   open: boolean;
@@ -38,7 +42,8 @@ const CLOSE = /^\s{0,3}:::\s*$/;
 const FENCE = /^\s{0,3}```/;
 // A quoted value with no closing quote runs to the end of the line (a directive cut short: `title="Launch, peak and landing`), rather than
 // stopping at its first space and showing `"Launch,` as the title (Stage 6 live run).
-const ATTRIBUTE = /([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|["']([^"']*)$|(\S+))/g;
+// An unquoted value runs to the next attribute or the end of the line, so `branch=Dots and angles` is three words, not "Dots" (Stage 6 live run).
+const ATTRIBUTE = /([A-Za-z][\w-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|["']([^"']*)$|([^\s"'](?:[^"']*?[^\s"'])??)(?=\s+[A-Za-z][\w-]*\s*=|\s*$))/g;
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, CARD_LIMITS.id);
 
 function readNear(value: string | undefined): CardNear | null {
@@ -48,11 +53,18 @@ function readNear(value: string | undefined): CardNear | null {
   return match ? { kind: match[1] as "card" | "step" | "window", id: match[2]! } : null;
 }
 
-function readDirective(rest: string): { id: string; title: string; near: CardNear | null } {
+/** A branch's name as plain words: markup and maths signs dropped, hyphens and underscores read as spaces, bounded. */
+function readBranch(value: string | undefined): string | null {
+  const words = (value ?? "").replace(/[*`$\\#<>[\]{}|~^]/g, "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!words || !/[\p{L}\p{N}]/u.test(words)) return null;
+  return words.length > CARD_LIMITS.branch ? words.slice(0, CARD_LIMITS.branch).trimEnd() : words;
+}
+
+function readDirective(rest: string): { id: string; title: string; near: CardNear | null; branch: string | null } {
   const attrs: Record<string, string> = {};
   for (const match of rest.matchAll(ATTRIBUTE)) { const name = match[1]!.toLowerCase(); if (!(name in attrs)) attrs[name] = (match[2] ?? match[3] ?? match[4] ?? match[5] ?? "").trim(); }
   const title = (attrs.title ?? "").replace(/\s+/g, " ").trim();
-  return { id: slug(attrs.id ?? ""), title: title.length > CARD_LIMITS.title ? `${title.slice(0, CARD_LIMITS.title - 1).trimEnd()}…` : title, near: readNear(attrs.near) };
+  return { id: slug(attrs.id ?? ""), title: title.length > CARD_LIMITS.title ? `${title.slice(0, CARD_LIMITS.title - 1).trimEnd()}…` : title, near: readNear(attrs.near), branch: readBranch(attrs.branch) };
 }
 
 /** True when a last, unfinished line could still become a directive (`:`, `::`, `:::car`…), so a live reply doesn't flash it as text. */
@@ -79,7 +91,7 @@ export function splitCards(source: string, { live = false }: { live?: boolean } 
   const cards: CardSegment[] = [];
   const used = new Set<string>();
   let text: string[] = [];
-  let card: { id: string; title: string; near: CardNear | null; lines: string[]; overflow: boolean } | null = null;
+  let card: { id: string; title: string; near: CardNear | null; branch: string | null; lines: string[]; overflow: boolean } | null = null;
   let fenced = false;
 
   const flushText = () => { const body = trimBlank(text); if (body) segments.push({ kind: "text", body }); text = []; };
@@ -94,7 +106,7 @@ export function splitCards(source: string, { live = false }: { live?: boolean } 
     }
     const truncated = body.length > CARD_LIMITS.body;
     if (truncated) body = body.slice(0, CARD_LIMITS.body);
-    const segment: CardSegment = { kind: "card", id: card.id, title: card.title, near: card.near, body, open, truncated };
+    const segment: CardSegment = { kind: "card", id: card.id, title: card.title, near: card.near, branch: card.branch, body, open, truncated };
     segments.push(segment);
     cards.push(segment);
     card = null;

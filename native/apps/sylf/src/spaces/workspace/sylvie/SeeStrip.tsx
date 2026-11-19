@@ -25,7 +25,7 @@ function Chip({ label, onPress, testID, icon, hint }: { label: string; onPress: 
 }
 
 export function SeeStrip() {
-  const { space, surface } = useTheme();
+  const { shape, space, surface } = useTheme();
   const session = useSylvieCanvas();
   const anchor = useRef<ViewHandle>(null);
   const [menu, setMenu] = useState<string | null>(null);
@@ -39,6 +39,9 @@ export function SeeStrip() {
     items = share.consent === "yes"
       ? [
         ...share.items.map((item) => ({ key: item.window.id, label: item.label, selected: item.shared, detail: item.shared ? "Sylvie can see this" : "Hidden from Sylvie", onSelect: () => share.setShared(item.window.id, !item.shared) })),
+        // Every page that can be shown as a picture is offered here too: a window past the first few chips has no chip of its own to
+        // press, so before Stage 6 its page could not be shown to her at all.
+        ...shown.filter((item) => item.picture).map((item) => ({ key: `show-${item.window.id}`, label: `Show Sylvie: ${item.label}`, detail: "A picture, sent with your next message", icon: "image" as IconName, onSelect: () => void session.show(item.window) })),
         { key: "stop", label: "Stop letting Sylvie see windows", icon: "close" as IconName, destructive: true, onSelect: () => share.answer("no") },
       ]
       : [{ key: "allow", label: "Let Sylvie see your open windows", icon: "check" as IconName, onSelect: () => share.answer("yes") }];
@@ -80,7 +83,7 @@ export function SeeStrip() {
         <Text variant="caption" tone="soft" numberOfLines={1} style={{ flexShrink: 0 }}>Sylvie can see:</Text>
         {shown.length ? shown.slice(0, SHOWN).map((item) => <Chip key={item.window.id} label={item.label} icon="eye" hint={`${item.label}. Sylvie can see this window.`} testID={`sylvie-sees-${item.window.id}`} onPress={() => setMenu(item.window.id)} />)
           : <Text variant="caption" numberOfLines={1} testID="sylvie-sees-nothing">nothing</Text>}
-        {shown.length > SHOWN ? <Text variant="caption" tone="soft">+{shown.length - SHOWN}</Text> : null}
+        {shown.length > SHOWN ? <Press testID="sylvie-sees-more" label={`${shown.length - SHOWN} more windows Sylvie can see`} role="button" onPress={() => setMenu("change")} minHit={32} radius={shape.radius.full} bodyStyle={{ height: 24, paddingHorizontal: space.xs, justifyContent: "center" }}><Text variant="caption" tone="soft">+{shown.length - SHOWN}</Text></Press> : null}
       </View>
     );
   }

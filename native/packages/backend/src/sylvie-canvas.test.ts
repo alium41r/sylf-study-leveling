@@ -1,4 +1,4 @@
-import { BackendError } from "./errors";
+import { BackendError, describeFailure } from "./errors";
 import { describe, expect, it } from "vitest";
 import { sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema } from "./contracts";
 import type { BackendClient } from "./client";
@@ -93,6 +93,10 @@ describe("a turn sent to Sylvie", () => {
     expect(refusalWords({ error: "SOME_OTHER_CODE", message: "That file is too large." })).toBe("That file is too large.");
     expect(refusalWords({ error: "SOME_OTHER_CODE" })).toBeNull();
     expect(refusalWords({ error: "Attach up to 4 images at a time." })).toBe("Attach up to 4 images at a time.");
+    // A refusal written for the student keeps its words and its kind (Stage 6 live run: "Sylf had a problem" for a missing picture).
+    const picture = await turn([frame("error", { status: 400, error: "Attach the image you want to discuss. Older uploads can be attached again." })]).catch((error: unknown) => error as BackendError);
+    expect((picture as BackendError).kind).toBe("invalid");
+    expect(describeFailure(picture as BackendError)).toBe("Attach the image you want to discuss. Older uploads can be attached again.");
     const broken = await turn([frame("error", { status: 503, error: "upstream exploded: stack trace" })]).catch((error: unknown) => error as BackendError);
     expect((broken as BackendError).message).toBe("Sylvie could not answer just now. Try again shortly.");
   });

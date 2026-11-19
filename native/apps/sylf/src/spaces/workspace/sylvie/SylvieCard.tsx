@@ -17,7 +17,7 @@ import { SourceList, sourceCount } from "../../../shell/sylvie/SourceList";
 import { useCanvasPinch } from "../WorkspaceCanvas";
 import { useSylvieCanvas, type PlacedCard } from "./SylvieCanvasContext";
 import { canCopy, copyText } from "./copy";
-import { stepWords, type AskState } from "./turns";
+import { branchLabel, stepWords, type AskState } from "./turns";
 import type { SylvieSource, SylvieStep } from "@sylf/backend";
 
 /** World points: about 13 points on screen at the overview zoom. */
@@ -101,13 +101,14 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
   const decision = card.kind === "proposal" ? { borderLeftWidth: 2, borderLeftColor: color.accent.line, paddingLeft: space.sm } : null;
   const writing = card.open && card.kind !== "status";
   const titleSpans = useMemo(() => parseInline(card.title), [card.title]);
+  const branch = branchLabel(card.branch);
   const spoken = plainText(titleSpans);
   const step = card.kind === "step" ? card.step : undefined;
   const icon = step ? STEP_ICON[step.status] : KIND_ICON[card.kind];
   const iconColor = card.kind === "question" || step?.status === "pending" ? color.inkFaint : step?.status === "failed" ? color.critical.ink : color.accent.ink;
 
   return (
-    <Animated.View testID={`sylvie-canvas-card-${card.key}`} role="group" aria-label={card.kind === "question" ? "Your question" : spoken} onLayout={onLayout}
+    <Animated.View testID={`sylvie-canvas-card-${card.key}`} role="group" aria-label={card.kind === "question" ? "Your question" : branch ? `${spoken}, ${branch.replace(" · ", ", ")}` : spoken} onLayout={onLayout}
       aria-hidden={card.provisional || undefined} pointerEvents={card.provisional ? "none" : "auto"}
       style={[{ position: "absolute", left: 0, top: 0, width: card.rect.width, zIndex: 0, opacity: card.provisional ? 0 : 1 }, placedStyle]}>
       <View style={decision}>
@@ -120,6 +121,8 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, zoom }: { c
             {/* Far out, the title is drawn large, like a window's name in the overview, so it can still be read. */}
             {/* Titles are read like her other words, so maths in a title is typeset, not shown as LaTeX. */}
             <Spans spans={titleSpans} variant={overview ? "heading" : "small"} tone={card.kind === "question" ? "soft" : "ink"} numberOfLines={overview || step ? 2 : 1} style={[{ flex: 1, marginLeft: 2, fontWeight: card.kind === "question" ? undefined : "700" }, overview ? { fontSize: OVERVIEW_TITLE, lineHeight: OVERVIEW_TITLE * 1.2 } : null]} />
+            {/* Her branch and the card's place in it, so the order to work through them shows wherever the cards are. */}
+            {branch && !overview ? <Text variant="caption" tone="accent" numberOfLines={1} testID={`sylvie-card-branch-${card.key}`} style={{ flexShrink: 1, maxWidth: "45%" }}>{branch}</Text> : null}
             {writing && !overview ? <Text variant="caption" tone="soft">Writing…</Text> : null}
             {step && !overview ? <Text variant="caption" tone={step.status === "failed" ? "critical" : "soft"} testID={`sylvie-step-status-${step.id}`}>{stepWords(step)}</Text> : null}
             {overview ? null : <View ref={menuAnchor} collapsable={false} style={{ opacity: 0.6 }}><IconButton icon="more" size="small" bare label={`More for ${spoken}`} testID={`sylvie-canvas-menu-${card.key}`} onPress={() => setMenuOpen(true)} /></View>}

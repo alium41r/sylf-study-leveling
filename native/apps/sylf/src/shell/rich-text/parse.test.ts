@@ -171,3 +171,12 @@ describe("maths inside bold and italic", () => {
     expect(parseInline("**plain**")).toEqual([{ kind: "bold", text: "plain" }]);
   });
 });
+
+describe("dividers (Stage 6 live run)", () => {
+  it("reads three or more dashes, stars or underscores alone on a line as a divider, not words", () => {
+    expect(parseRichText("Front: one\n\n---\n\nFront: two\n***\n_ _ _").map((block) => block.kind)).toEqual(["paragraph", "rule", "paragraph", "rule", "rule"]);
+    expect(parseRichText("a -- b\n\n--").map((block) => block.kind)).toEqual(["paragraph", "paragraph"]);
+    expect(parseRichText("| a | b |\n| --- | --- |\n| 1 | 2 |")[0]!.kind).toBe("table");
+  });
+});
+

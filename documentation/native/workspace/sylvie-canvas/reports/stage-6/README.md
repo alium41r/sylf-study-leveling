@@ -9,14 +9,16 @@
 
 ## In plain words
 
-I used the real app on the Mac, your account and the real model, and read every reply by hand. Of the 70 features from Stages 1 to 5, **60 now work** (21 of them only after a fix) and **10 are not yet shown to work**, each with its reason. I found and fixed **51 errors**, front end and back end, and made **7 changes you asked for** on the way. You asked for more while I worked, and all of it is built and tested live: the Follow and Window icons on the side, branches that grow from your question like a tree, dashes instead of dots, a much bigger canvas, cards as wide as what they hold, a picker for how hard Sylvie thinks and what she includes, step-by-step worked examples and graphs you can explore, and instructions that no longer lean towards maths.
+I used the real app on the Mac, your account and the real model, and read every reply by hand. Of the 70 features from Stages 1 to 5, **61 now work** (22 of them only after a fix) and **9 are not yet shown to work**, each with its reason. I found and fixed **52 errors**, front end and back end, and made **7 changes you asked for** on the way. You asked for more while I worked, and all of it is built and tested live: the Follow and Window icons on the side, branches that grow from your question like a tree, dashes instead of dots, a much bigger canvas, cards as wide as what they hold, a picker for how hard Sylvie thinks and what she includes, step-by-step worked examples and graphs you can explore, and instructions that no longer lean towards maths.
 
-The biggest finding is about quality, not code: with thinking off, Sylvie's study material had real mistakes (a quiz answer key that contradicted its own working, her corrections written into flashcards, a wrong worked example). With a little thinking, the same request came back right. On the canvas, **Auto now thinks a little before a teaching answer**. It is slower (86 s instead of 24 s for a big deck) and uses about four times the output tokens. You can pick Low to turn it off. Please tell me if you want a different default.
+The biggest finding is about quality, not code: with thinking off, Sylvie's study material had real mistakes (a quiz answer key that contradicted its own working, her corrections written into flashcards, a wrong worked example). With a little thinking (Medium), the same request came back right, but slower (86 s instead of 24 s for a big deck) and with about four times the output tokens. **At your choice there is no Auto: Low (no thinking) is the default**, and Medium and High are there to pick. Later, with the Pro plans, Medium and High are meant for Pro users; there is no lock on them yet.
+
+After your go-ahead I also fixed the proposals in her window (1.11): she now proposes a change with the tool, so the student gets Apply and Not now.
 
 ## How the inspection was done
 
 - **The real thing.** The desktop app (Electron) on this branch, the local server on port 3000 with a logging hook that recorded every model request and every page read, your account (exempt from the daily limit on this server only, at your choice), and DeepSeek. A small driver in `scratch/stage-6-live/driver/` (not committed) typed, clicked, dragged and read the screen through the app's debugging port, and saved what each turn sent, streamed and stored.
-- **Real prompts.** The 25 prompts you approved, re-runs after fixes, and the tests your later requests needed (your vectors flashcards prompt three times, a graph and worked example once). About 48 turns in all, three over the 45 I estimated; the last ones checked features you asked for during the stage.
+- **Real prompts.** The 25 prompts you approved, re-runs after fixes, and the tests your later requests needed (your vectors flashcards prompt three times, a graph and worked example once). About 50 turns in all, five over the 45 I estimated; the last ones checked features and fixes you asked for during the stage.
 - **By hand.** I read each reply against the page she read or my own working (every quiz answer, the grade boundaries, the vectors deck). Automatic checks on the fixture count as support, never as proof.
 
 ## What you asked for during the stage
@@ -29,13 +31,13 @@ The biggest finding is about quality, not code: with thinking off, Sylvie's stud
 | A bigger canvas, if it costs nothing | It costs nothing to draw: the dot grid is one view the size of the screen whatever the world's size, and the world layer paints nothing. The world is now 22,400 × 14,560 points (16 times the area). It grows right and down only, so every saved place stays where it was, and Home and Fit with nothing open still show the old area. The free-place search looks near first, so a crowded or huge world stays fast (under 80 ms in the worst case tested). |
 | Cards sized to what they hold | A card is as wide as its content needs (`contentWidth`): wider for a table of four or more columns, a wide drawing, a chart or a graph, within the canvas's 672-point limit. A card still being written grows wider as its table arrives, and the width is kept. |
 | Better visuals, and visual answers where they help | Two new blocks: a **worked example** shown one step at a time (Next step, Show all, the answer last), and a **graph to explore** (`y = f(x)` with up to three sliders; formulas are read into a tree and worked out by the app, never run). Her instructions say to lead with a picture, graph, table or something to try where it makes the idea clearer, and to write prose where the answer is an argument or a story, deciding from the question and never from the subject's name. [worked-steps.png](evidence/worked-steps.png), [graph-slider.png](evidence/graph-slider.png) |
-| A thinking picker and a "what to include" picker beside Send | One button beside Send opens both: **How hard Sylvie thinks** (Auto, Low, Medium, High, kept on this device) and **Include in her replies** (Diagram, Graph, Table, Chart, Steps, Flashcards, Quiz, Checklist; up to six, kept for the conversation). The button shows the choice ("Graph +1", "Medium"). The server checks both against allowlists. [choices-panel.png](evidence/choices-panel.png) |
+| A thinking picker and a "what to include" picker beside Send | One button beside Send opens both: **How hard Sylvie thinks** (Low, Medium, High; Low by default and sent with every message; kept on this device) and **Include in her replies** (Diagram, Graph, Table, Chart, Steps, Flashcards, Quiz, Checklist; up to six, kept for the conversation). The button shows the choice ("Graph +1", "Medium"). The server checks both against allowlists. [choices-panel.png](evidence/choices-panel.png) |
 | No hardcoded maths; architecture only | Her canvas instructions were rewritten: 7,174 characters (from 10,653), no subject, exam board or worked example anywhere, and her tool descriptions lost their examples too. A test fails if a subject word or an "e.g." comes back. The rules that protect you (untrusted pages, proposals, personal details) are unchanged. |
 | Order the vectors decks so you can start learning | Your prompt was run three times. With thinking, she made five branches (Foundations, Angles, Lines, Planes, Practice), each in study order, with real flip cards and a quiz, and every fact I checked was right. |
 
 ## Errors found and fixed
 
-The 58 rows are the 51 errors and your 7 requests (31, 32, 44, 45, 53, 56, 57). Each has a test unless it is wording in her instructions; "live" means re-checked in the app after the fix.
+The 59 rows are the 52 errors and your 7 requests (31, 32, 44, 45, 53, 56, 57). Each has a test unless it is wording in her instructions; "live" means re-checked in the app after the fix.
 
 | # | What was wrong | Fix | Live |
 | --- | --- | --- | --- |
@@ -90,19 +92,19 @@ The 58 rows are the 51 errors and your 7 requests (31, 32, 44, 45, 53, 56, 57). 
 | 49 | `branch=Dots and angles` read as "Dots" | An unquoted value runs to the next attribute | Tests |
 | 50 | Every right answer was choice A | Choices shown shuffled, the same way every time | Fixture |
 | 51 | After closing her last step she wrote the whole answer again, cards and all | The server holds a later round's first words until it can tell, and drops a round that restates her reply; closing a step tells her everything is shown | Yes |
-| 52 | Without thinking: a quiz key contradicting its own working, "Recheck:" written into the quiz, a malformed question, 15 cards | Auto thinks a little (Medium) on the canvas for a teaching turn | Yes |
+| 52 | Without thinking: a quiz key contradicting its own working, "Recheck:" written into the quiz, a malformed question, 15 cards | Medium and High in the picker (right throughout on Medium); Low stays the default, at your choice | Yes |
 | 53 | Her instructions leaned towards maths (your car drawing came with radii) | Rewritten without subjects or examples | Yes: "draw me a car" gave a clean drawing and one line on what makes it read as a car ([car-drawing.png](evidence/car-drawing.png)) |
 | 54 | "Medium" cut to "Mediu…" in the picker | A wider panel | Yes |
 | 55 | Worked steps and graphs were parsed but never drawn | Both drawn, and kept as words in a note | Yes |
 | 56 | Tables needed sideways scrolling (your request) | Cards sized to content | Yes |
 | 57 | The canvas filled up quickly (your request) | A world 16 times larger | Yes |
 | 58 | A lone card said "Drawing · 1 of 1" | "n of m" only in a branch of several cards; the name alone only when there are several branches | Yes |
+| 59 | In her window she wrote a proposal in words ("Proposed change (not yet applied): **Add task** — …"), so there was no Apply (1.11). Her history showed earlier proposals as words alone, and she copied them | Her history now says an earlier proposal came from a tool call that the app showed with Apply and Not now; her shared instructions say a change is proposed only by calling its tool. This also reaches the website, with your go-ahead | Yes: two task requests in a row in her window, each a proposal card, Not now pressed ([window-proposal-after-fix.png](evidence/window-proposal-after-fix.png)) |
 
 ## Not fixed, or not yet shown to work
 
 | # | What | Why |
 | --- | --- | --- |
-| 1.11 | In her **window**, she wrote a proposal as words instead of calling the tool, so there was no Apply | Her window shares the website's instructions, and changing those changes the website, which you said stays as it is. **For you to decide** below. |
 | 5.10 | She said four sites listed the same boundaries after reading only one | Her instructions already forbid it; this is the model. |
 | 5.14 | An exam fact from memory (a paper's length), labelled but wrong | Fix 23 not re-run live. |
 | 5.15 | A bare address as a link | No live reply has had one outside code. |
@@ -116,19 +118,19 @@ The 58 rows are the 51 errors and your 7 requests (31, 32, 44, 45, 53, 56, 57). 
 
 ## For you to decide
 
-1. **Auto on the canvas.** It now thinks a little before a teaching answer (general chat, focus, coach and analyst workloads; quick facts, the planner and the calendar keep the router's choice). Keep it, make it Low, or make it High?
-2. **A canvas turn's weight (plan Q7).** Still 1 unit of the daily allowance. A thinking turn used about 16,000 output tokens against 4,000 without.
-3. **Proposals in her window (1.11).** Fixing it means changing instructions the website shares. May I, or should her window get its own copy?
-4. **The tablet (X.5).** May I run the tablet checks?
+Decided on 19 November: no Auto, Low by default (Medium and High for Pro users later, no lock yet); the window's proposals fixed; the tablet checks later. Still open:
+
+1. **A canvas turn's weight (plan Q7).** Still 1 unit of the daily allowance. A Medium turn used about 16,000 output tokens against 4,000 on Low.
+2. **The tablet (X.5),** when you want it run.
 
 ## Costs seen
 
 | Turn | Rounds | Searches / pages | Tokens in (cached) / out | Time |
 | --- | --- | --- | --- | --- |
-| Vectors deck, Auto before the change | 1 | 0 / 0 | 4,735 (4,480) / 4,275 | 24 s |
+| Vectors deck, Low (no thinking) | 1 | 0 / 0 | 4,735 (4,480) / 4,275 | 24 s |
 | Vectors deck, Medium | 1 | 0 / 0 | 4,760 (0) / 16,375 | 86 s |
 | Grade boundaries (E20) | 5 | 1 / 2 | 33,879 (29,696) / 1,252 | 21 s |
-| Pulley with a picture from the web (E21, Auto thinking) | 8 | 2 / 2 | 63,793 (60,032) / 6,082 | 63 s |
+| Pulley with a picture from the web (E21, thinking on) | 8 | 2 / 2 | 63,793 (60,032) / 6,082 | 63 s |
 | A page summary (E19) | 2 | 0 / 2 | 10,882 (9,216) / 242 | 8 s |
 
 Her canvas instructions now cost about 1,800 tokens a turn instead of about 2,700, and they are cached after the first round.
@@ -137,8 +139,8 @@ Her canvas instructions now cost about 1,800 tokens a turn instead of about 2,70
 
 | Check | Result |
 | --- | --- |
-| Native tests (`vitest run`) | 851 passed, 1 skipped |
-| Server tests (`__tests__/ai/sylvie`, `__tests__/planner/source-fetch-security`) | 299 passed |
+| Native tests (`vitest run`) | 852 passed, 1 skipped |
+| Server tests (`__tests__/ai`, `__tests__/planner/source-fetch-security`) | 723 passed, 3 skipped |
 | Native typecheck, root typecheck alone | Pass |
 | ESLint on every changed file | Clean |
 | Desktop check: dock places, Sylvie blocks, canvas, workspace and research (fixture) | 121 of 121 |
@@ -147,6 +149,6 @@ Her canvas instructions now cost about 1,800 tokens a turn instead of about 2,70
 
 ## What it leaves behind
 
-- **Your Sylvie history:** the test conversations 204 to 233 (30), mostly titled by the prompts above ("Read this page and…", "My name is Sam Carter…": made-up details). Nothing else in your account changed: every proposal was answered **Not now**, and no quest was made.
-- **Cleaned up:** my throwaway notes and test PDF, the local server's daily-limit exemption for your account, the temporary server entry in `.claude/launch.json`, and the app's local record, restored exactly to how you left it on 19 November before my runs that day (your "Sylvie can see" answer stays as you had it; the thinking choice my tests set is gone, so it is Auto).
+- **Your Sylvie history:** the test conversations 204 to 234 (31), mostly titled by the prompts above ("Read this page and…", "My name is Sam Carter…": made-up details). Nothing else in your account changed: every proposal was answered **Not now**, and no quest was made.
+- **Cleaned up:** my throwaway notes and test PDF, the local server's daily-limit exemption for your account, the temporary server entry in `.claude/launch.json`, and the app's local record, restored exactly to how you left it on 19 November before my runs that day (your "Sylvie can see" answer stays as you had it; the thinking choice my tests set is gone, so it is Low).
 - **Not committed:** the driver and its run records in `scratch/stage-6-live/` (git-ignored).

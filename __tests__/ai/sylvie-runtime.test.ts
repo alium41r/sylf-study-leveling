@@ -411,6 +411,10 @@ describe("Sylvie calendar HTTP integration", () => {
     await POST(request("Make it 7 PM", { pageContext }));
     const lastCall = mocks.generate.mock.calls.at(-1)!;
     expect(JSON.stringify(lastCall[0])).toContain("Earlier proposed change, not executed");
+    // Her history says the proposal came from a tool, so she proposes the next change the same way (Stage 6: she wrote one in words).
+    expect(JSON.stringify(lastCall[0])).toContain("you proposed it by calling a tool");
+    expect(JSON.stringify(lastCall[0])).toContain("Words never propose a change: to propose one, call its tool.");
+    expect(lastCall[1]).toContain("Propose a change only by calling its tool");
     expect((lastCall[2] as NormalizedTool[]).map(t => t.name)).toContain("updateCalendarEvent");
     expect((await POST(request("Confirm change", { confirmationToken: first.pendingAction.token }))).status).toBe(409);
     expect(mocks.execute).not.toHaveBeenCalled();

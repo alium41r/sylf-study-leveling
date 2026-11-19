@@ -18,14 +18,15 @@ Read first: the Stage 6 report (its "Not fixed" and "For you to decide" sections
 - **Branches she chooses.** `branch=<words>` on a `:::card` (`native/apps/sylf/src/shell/sylvie/cards.ts`, unquoted multi-word values run to the next attribute). `turns.ts` numbers each card in its branch (`CanvasCard.branch`) and sizes cards by content (`contentWidth`). `layoutThread` (`native/packages/spaces/src/workspace/sylvie-canvas.ts`) lays each branch out as a line (`FlowCard.lane`), keeps it level and in order, widens a card still being written (`widened`, kept by `widenCards`), and settles each turn before placing the next. `treeBranches` (`apps/sylf/src/spaces/workspace/sylvie/connectors.ts`) joins a branch's head to the question with a shared seed (one shared line) and each next card to the one before it; `Connector.tsx` draws dashes.
 - **The world.** `WORLD` 22,400 × 14,560; `HOME_AREA` the old 5,600 × 3,640 (home camera, empty Fit). `placeCard` searches near the start first.
 - **Side icons.** `StatusPill.tsx`: Follow and back-to-a-window at the top right, each in a centred view (the design system's `Tooltip` wrapper is `alignSelf: flex-start`).
-- **The pickers.** `shell/sylvie/choices.ts` and `SylvieChoices.tsx` (thinking kept on the device under `sylf.sylvie.thinking.v1`; skills per window, in memory). Sent by `useSylvieConversation` → `useSylvieTurn` → `reads.sendToSylvie` (`sylvieChoices`). Server: `lib/ai/sylvie/turn-options.ts` (allowlists, `thinkingOptions`, `canvasRoundMs`, `skillsInstruction`, `canvasAutoThinking`).
+- **The pickers.** `shell/sylvie/choices.ts` and `SylvieChoices.tsx` (thinking Low, Medium or High, Low by default and sent with every message, kept on the device under `sylf.sylvie.thinking.v1`; skills per window, in memory). Sent by `useSylvieConversation` → `useSylvieTurn` → `reads.sendToSylvie` (`sylvieChoices`). Server: `lib/ai/sylvie/turn-options.ts` (allowlists, `thinkingOptions`, `canvasRoundMs`, `skillsInstruction`). Owner, 19 November 2026: no Auto; Medium and High will be for Pro users once the Pro plans and user hierarchy exist. Do not lock them before the owner asks.
 - **New blocks.** ```` ```steps ```` (`blocks/StepsBlock.tsx`) and ```` ```plot ```` (`blocks/PlotBlock.tsx`, `blocks/plot-scale.ts`, `formula.ts`); both also become words in a note (`note-blocks.ts`). Dividers (`---`) are a `rule` block. `latexSafeJson` keeps LaTeX backslashes in payload JSON. Quiz choices are shuffled by `choiceOrder`.
-- **Server, canvas only.** `canvas.md` rewritten subject-neutral (guarded by `__tests__/ai/sylvie-canvas-instructions.test.ts`); `repeatsEarlier` and the route's `roundState` drop a round that restates her reply; closing a step returns `ALREADY_WRITTEN`; Auto thinks a little on teaching workloads.
+- **Server, canvas only.** `canvas.md` rewritten subject-neutral (guarded by `__tests__/ai/sylvie-canvas-instructions.test.ts`); `repeatsEarlier` and the route's `roundState` drop a round that restates her reply; closing a step returns `ALREADY_WRITTEN`.
+- **Proposals, every surface.** `earlierProposalNote` (`lib/ai/sylvie/action-server.ts`) tells her an earlier proposal came from a tool call; `capabilities.md` says words are never a proposal. Fixed her window writing proposals as words (1.11), verified live.
 
 ## 3. What is left
 
-1. **The owner's four decisions** (report, "For you to decide"): Auto thinking on the canvas; the canvas turn's weight (Q7); proposals written as words in her window (1.11: her window shares the website's instructions); the tablet run.
-2. **The tablet (X.5)**, only with the owner's go-ahead: follow the [tablet checklist](tablet-checklist.md). Never dismiss Avast One or Google Play Protect dialogs, never type the owner's password, never change device settings.
+1. **Decided on 19 November:** no Auto, Low by default; proposals in her window fixed; the tablet later. **Still open:** the canvas turn's weight (Q7).
+2. **The tablet (X.5)**, not now (owner, 19 November 2026); only when the owner asks: follow the [tablet checklist](tablet-checklist.md). Never dismiss Avast One or Google Play Protect dialogs, never type the owner's password, never change device settings.
 3. **Not yet shown live:** 2.13 pan pacing with many cards, 2.15 the website showing a canvas conversation (needs the owner signed in on the website), 3.7 a turn running out of time, 5.14 and 5.15, X.3 a screen-reader walk, X.4 reduced motion, 6.12 a shuffled quiz on a live reply.
 4. **Model quality** that code cannot fix: claims from snippets she did not read (5.10), occasional content slips even with thinking (report, "Not fixed").
 
@@ -42,8 +43,8 @@ Read first: the Stage 6 report (its "Not fixed" and "For you to decide" sections
 
 | Command | Result |
 | --- | --- |
-| `cd native && npx vitest run` | 851 passed, 1 skipped |
-| `npm run test -- --run __tests__/ai/sylvie __tests__/planner/source-fetch-security` | 299 passed |
+| `cd native && npx vitest run` | 852 passed, 1 skipped |
+| `npm run test -- --run __tests__/ai __tests__/planner/source-fetch-security` | 723 passed, 3 skipped |
 | `cd native && npx tsc -p tsconfig.json --noEmit` | Clean |
 | `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit` (root, alone) | Clean |
 | ESLint on every changed file | Clean |

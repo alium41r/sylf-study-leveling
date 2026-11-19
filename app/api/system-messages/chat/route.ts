@@ -18,7 +18,7 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
-import { canvasAutoThinking, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
+import { canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
 import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
@@ -26,7 +26,7 @@ import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
 import { retrieveSylvieKnowledge, formatSylvieKnowledge } from "@/lib/ai/sylvie/knowledge";
 import { isPlanningRequest, preparePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
-import { MUTATION_TOOLS, stageSylvieAction, readSylvieAction, attachSylvieAction, parseSylvieAction, type SylvieOperation } from "@/lib/ai/sylvie/action-server";
+import { MUTATION_TOOLS, stageSylvieAction, readSylvieAction, attachSylvieAction, parseSylvieAction, type SylvieOperation, earlierProposalNote } from "@/lib/ai/sylvie/action-server";
 import { stripSylvieAction } from "@/lib/ai/sylvie/action";
 import { shortSylfIntroduction } from "@/lib/ai/sylvie/quick-replies";
 import { attachPlannerHandoff } from "@/lib/ai/sylvie/planner-message";
@@ -393,7 +393,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         // A canvas reply's trailers become one plain line for the model; a reply without them is unchanged.
         content: (m.type !== "USER" ? canvasHistoryContent(stripModelMarkers(m.content)) : stripModelMarkers(m.content)) + (m.type !== "USER" ? (() => {
           const pending = parseSylvieAction(m.content, userId, sessionId, m.id);
-          return pending ? `\n[Earlier proposed change, not executed; use as reference for refinements only]\n${pending.summary}` : "";
+          return pending ? earlierProposalNote(pending.summary) : "";
         })() : ""),
       }));
 
@@ -564,8 +564,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const baseOutputCap = canvas ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
     const baseMaxTokens = /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
       ? Math.max(baseOutputCap, 16384) : baseOutputCap;
-    // The student's choice, or on the canvas what Auto means there (`canvasAutoThinking`); elsewhere Auto is the route's own, as before.
-    const thinkingLevel = thinkingChoice ?? (canvas ? canvasAutoThinking(workloadResult.workload, workloadResult.route.thinking) : null);
+    // The student's choice (Sylf Native sends one with every message, Low unless they pick more); without one, the route's own, as before.
+    const thinkingLevel = thinkingChoice;
     const genOptions = {
       singleAttempt: true, // The route owns provider fallbacks and the shared deadline.
       maxTokens: baseMaxTokens,

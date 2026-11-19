@@ -20,7 +20,7 @@
 | 1.8 | Maths (KaTeX on desktop; the text fallback on Android) | Works after a fix | Fix 1: the maths font and the MathML polish. [before](evidence/maths-before-fix.png), [after](evidence/maths-after-fix.png). |
 | 1.9 | A malformed payload shown as code | Works | C3: a chart with broken JSON shown as code. |
 | 1.10 | Streaming in the window | Works | F24: Thinking, then her words growing, then saved. |
-| 1.11 | A proposal in the window with Apply and Not now | Not yet shown to work | E17: in her window she wrote "Proposed change (not yet applied)" as words and never called the tool, so there was no Apply. Her window shares the website's instructions; needs your decision (report, "For you to decide"). |
+| 1.11 | A proposal in the window with Apply and Not now | Works after a fix | Fix 59: E17 had her write the proposal in words; after the fix, two task requests in a row each gave a proposal card, and Not now changed nothing. [window-proposal-after-fix.png](evidence/window-proposal-after-fix.png) |
 | 1.12 | Attaching a picture | Works | F25: a picture attached in her window; she described it correctly. |
 
 ## Stage 2: the canvas
@@ -114,13 +114,13 @@
 | 6.2 | She groups cards into branches she chooses; each branch is a line of its own in her order, labelled "Name · 2 of 4" when that says something | Works | Vectors (three runs), pulley, graph runs. [branch-lines.png](evidence/branch-lines.png) |
 | 6.3 | Branch lines as long dashes | Works | Same runs. |
 | 6.4 | A world four times wider and taller, home where it was | Works | All 121 Sylvie and dock checks, and the full desktop check (see the report). |
-| 6.5 | How hard she thinks (Auto, Low, Medium, High), kept on the device | Works | The request carried `thinking: medium`; the button said Medium. [choices-panel.png](evidence/choices-panel.png) |
+| 6.5 | How hard she thinks (Low, Medium, High), Low by default, kept on the device | Works | Requests carried `thinking: low` by default and `thinking: medium` when picked. [choices-low-default.png](evidence/choices-low-default.png), [choices-panel.png](evidence/choices-panel.png) (before Auto was removed) |
 | 6.6 | What she includes (Diagram, Graph, Table, Chart, Steps, Flashcards, Quiz, Checklist) | Works | Graph and Steps chosen: the request carried them and she made both. |
 | 6.7 | A worked example shown one step at a time | Works | Next step, Show all, the answer. [worked-steps.png](evidence/worked-steps.png) |
 | 6.8 | A graph to explore, with sliders | Works | Moving the slider redrew the curve. [graph-slider.png](evidence/graph-slider.png) |
 | 6.9 | Cards as wide as their content needs | Works | A wide drawing's card was 588 points wide; tables of four or more columns get wider cards. |
 | 6.10 | Her canvas instructions name no subject | Works | A test fails if a subject, board or example comes back; 7,174 characters (was 10,653). "Draw me a car": no radii or coordinates. [car-drawing.png](evidence/car-drawing.png) |
-| 6.11 | Auto thinks a little on the canvas before a teaching answer | Works | E21's request: thinking on, low effort. |
+| 6.11 | Medium thinks before answering, and its study material is right | Works | The vectors deck on Medium: every quiz answer and flashcard checked by hand was right. |
 | 6.12 | Quiz choices shuffled the same way every time | Works after a fix | Fixture check and tests; not yet seen on a live quiz. |
 | 6.13 | Dividers, LaTeX in flashcards, and multi-word branch names read correctly | Works after a fix | Fixes 47, 48, 49: tests; the live deck after fix 48 used fences. |
 
@@ -130,5 +130,5 @@
 | --- | --- |
 | In the inventory | 83 (70 from Stages 1 to 5, 13 built in Stage 6) |
 | Works | 49 |
-| Works after a fix | 24 |
-| Not yet shown to work | 10 |
+| Works after a fix | 25 |
+| Not yet shown to work | 9 |

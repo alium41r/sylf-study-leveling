@@ -1,8 +1,9 @@
 // The student's choices for their messages to Sylvie (owner, 19 November 2026): how hard she thinks, and what she should make in her reply.
 //
 // How hard she thinks is a device preference, kept like the workspace consent (`spaces/workspace/sylvie/consent.ts`: SharedPreferences on
-// Android, localStorage on desktop). "Auto", the default, is never sent, so the server chooses exactly as it did before; a store that cannot
-// be read means Auto. What to make belongs to one Sylvie window's conversation (the same in her window and on the canvas): it stays on for
+// Android, localStorage on desktop). It is Low unless the student picks more (owner, 19 November 2026: "remove auto, the default should be
+// low"), and it is sent with every message; a store that cannot be read, or an old "auto", means Low. Medium and High are meant for the Pro
+// plans later (owner, same day); there is no lock on them yet. What to make belongs to one Sylvie window's conversation (the same in her window and on the canvas): it stays on for
 // every message until the student clears it or switches conversation, and is kept only while the app runs. Both are sent through
 // `useSylvieConversation`; the backend package and the server check them again against the same allowlists.
 import { useSyncExternalStore } from "react";
@@ -10,9 +11,10 @@ import { nativePreferences } from "@sylf/native-platform";
 import type { SylvieSkill, SylvieThinking } from "@sylf/backend";
 import type { IconName } from "@sylf/design-system";
 
-export type ThinkingChoice = "auto" | SylvieThinking;
+export type ThinkingChoice = SylvieThinking;
+/** What a device starts on, and what anything unreadable means. */
+export const DEFAULT_THINKING: ThinkingChoice = "low";
 export const THINKING_CHOICES: readonly { value: ThinkingChoice; label: string; detail: string }[] = [
-  { value: "auto", label: "Auto", detail: "Sylvie decides how much to think for each question." },
   { value: "low", label: "Low", detail: "Quick answers, without thinking first." },
   { value: "medium", label: "Medium", detail: "Thinks a little before answering. A bit slower." },
   { value: "high", label: "High", detail: "Thinks hard before answering. Slowest, best for tricky problems." },
@@ -35,15 +37,15 @@ const THINKING_KEY = "sylf.sylvie.thinking.v1";
 interface Preferences { getItem(key: string): string | null; setItem(key: string, value: string): void }
 const isThinking = (value: unknown): value is ThinkingChoice => THINKING_CHOICES.some((choice) => choice.value === value);
 
-/** The thinking preference over a store. Anything unreadable is Auto. */
+/** The thinking preference over a store. Anything unreadable is Low. */
 export function createThinkingPreference(storage: Preferences | null) {
-  let current: ThinkingChoice = "auto";
-  try { const raw = storage?.getItem(THINKING_KEY); if (isThinking(raw)) current = raw; } catch { /* Auto. */ }
+  let current: ThinkingChoice = DEFAULT_THINKING;
+  try { const raw = storage?.getItem(THINKING_KEY); if (isThinking(raw)) current = raw; } catch { /* Low. */ }
   const listeners = new Set<() => void>();
   return {
     get: (): ThinkingChoice => current,
-    /** The level to send, or null for Auto (nothing is sent). */
-    level: (): SylvieThinking | null => (current === "auto" ? null : current),
+    /** The level sent with every message. */
+    level: (): SylvieThinking => current,
     set(next: ThinkingChoice) {
       if (!isThinking(next) || next === current) return;
       current = next;
@@ -82,7 +84,7 @@ const deviceStorage = (): Preferences | null => {
     const native = nativePreferences();
     if (native) return native;
     if (typeof localStorage !== "undefined") return { getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) };
-  } catch { /* No storage: Auto, kept for this run. */ }
+  } catch { /* No storage: Low, kept for this run. */ }
   return null;
 };
 
@@ -93,10 +95,10 @@ export function useSylvieSkills(windowId: string | null | undefined) {
   const read = () => sylvieSkills.get(windowId);
   return useSyncExternalStore(sylvieSkills.subscribe, read, read);
 }
-/** A short summary of the choices for a button: "Diagram +1 · High", or null when nothing is chosen. */
+/** A short summary of the choices for a button: "Diagram +1 · High", or null when nothing is chosen beyond the default. */
 export function choicesSummary(thinking: ThinkingChoice, skills: readonly SylvieSkill[]): string | null {
   const first = SKILL_CHOICES.find((choice) => choice.value === skills[0])?.label;
   const made = first ? `${first}${skills.length > 1 ? ` +${skills.length - 1}` : ""}` : null;
-  const level = thinking === "auto" ? null : THINKING_CHOICES.find((choice) => choice.value === thinking)!.label;
+  const level = thinking === DEFAULT_THINKING ? null : THINKING_CHOICES.find((choice) => choice.value === thinking)!.label;
   return [made, level].filter(Boolean).join(" · ") || null;
 }

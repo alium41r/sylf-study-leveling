@@ -60,6 +60,16 @@ export function parseSylvieAction(content: string, userId: number, sessionId: nu
   } catch { return undefined; }
 }
 
+/**
+ * How an earlier proposal reads in her history. Before Stage 6 it read only "[Earlier proposed change, not executed…]" and the summary, so
+ * her history held proposals as words alone, and in Sylf Native's window she answered the next request by writing one ("Proposed change (not
+ * yet applied): **Add task** — …") without calling the tool, which gave the student nothing to apply (Stage 6 live run, thread 217). The note
+ * now says what happened: she called a tool, and the app showed it as a proposal.
+ */
+export function earlierProposalNote(summary: string): string {
+  return `\n[Earlier proposed change, not executed: you proposed it by calling a tool, and the app showed it to the student with Apply and Not now. Use it only as a reference for refinements. Words never propose a change: to propose one, call its tool.]\n${summary}`;
+}
+
 function summarizeOperation({ name, args }: SylvieOperation): string {
   if (CALENDAR_MUTATION_TOOLS.has(name) && typeof args.summary === "string") return args.summary;
   const labels: Record<string, string> = {

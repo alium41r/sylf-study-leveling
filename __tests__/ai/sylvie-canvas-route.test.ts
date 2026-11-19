@@ -650,9 +650,9 @@ describe("the student's choices for a turn", () => {
   it("leaves a turn exactly as it was without them, or with anything not allowlisted, on both surfaces", async () => {
     for (const surface of [{}, { surface: "canvas" }]) {
       const plain = await run({}, surface);
-      // Off the canvas, Auto is the route's own choice; on it, a teaching turn thinks a little (`canvasAutoThinking`, below).
-      if (surface.surface) expect(plain.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "low" });
-      else { expect(plain.settings.reasoningEffort).toBeUndefined(); expect(plain.settings.keys).not.toContain("reasoningEffort"); }
+      // Without a choice the route chooses, on either surface, as before Stage 6.
+      expect(plain.settings.reasoningEffort).toBeUndefined();
+      expect(plain.settings.keys).not.toContain("reasoningEffort");
       expect(plain.prompt).not.toContain("THE STUDENT'S CHOICE");
       for (const extra of [{ thinking: "max" }, { thinking: "High" }, { thinking: 3 }, { thinking: null }, { skills: [] }, { skills: ["essay"] }, { skills: "diagram;table" }, { skills: ["diagram", 1] }, { skills: Array.from({ length: 7 }, () => "quiz") }]) {
         expect(await run(extra, surface)).toEqual(plain);
@@ -672,13 +672,8 @@ describe("the student's choices for a turn", () => {
     for (const chosen of [low, high]) expect({ ...chosen, settings: null }).toEqual({ ...plain, settings: null });
   });
 
-  it("on the canvas, Auto thinks a little before a teaching answer, and the student's Low still turns thinking off", async () => {
-    const window = await run({});
-    expect(window.settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined });
-    const canvas = await run({}, { surface: "canvas" });
-    expect(canvas.settings).toMatchObject({ thinking: "enabled", reasoningEffort: "low", maxTokens: 16_384 });
-    const low = await run({ thinking: "low" }, { surface: "canvas" });
-    expect(low.settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined });
+  it("turns thinking off on Low, the app's default, on both surfaces", async () => {
+    for (const surface of [{}, { surface: "canvas" }]) expect((await run({ thinking: "low" }, surface)).settings).toMatchObject({ thinking: "disabled", reasoningEffort: undefined });
   });
 
   it("never streams or stores her reasoning, and asks the provider for none", async () => {

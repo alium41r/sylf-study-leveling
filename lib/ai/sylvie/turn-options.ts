@@ -1,6 +1,7 @@
 // Two choices the student can make in Sylf Native for a turn with Sylvie (owner, 19 November 2026): how hard she thinks (`thinking`) and what
 // she should make in this reply (`skills`: flashcards, a quiz, a diagram and so on). Both are opt-in request fields that only Sylf Native
-// sends. Without them a request is exactly what it always was, on every surface and on the website.
+// sends. Without them a request is exactly what it always was, on every surface and on the website. Native sends `thinking` with every
+// message, Low unless the student picks more; Medium and High are meant for the Pro plans later, with no lock yet (owner, same day).
 //
 // Both are untrusted. They are read here against strict allowlists, and anything else (an unknown level, an unknown skill, too many, the
 // wrong type) is ignored as if the field were absent: never an error, never partly used. Nothing a request says reaches her instructions:
@@ -44,19 +45,6 @@ export function thinkingOptions(level: SylvieThinking, maxTokens: number): { max
   if (level === "low") return { maxTokens, thinking: "disabled" };
   if (level === "medium") return { maxTokens: Math.max(maxTokens, 16_384), thinking: "enabled", reasoningEffort: "low" };
   return { maxTokens: Math.max(maxTokens, 32_768), thinking: "enabled", reasoningEffort: "high" };
-}
-
-/**
- * What Auto means on the canvas (Stage 6): a turn the router would answer without thinking, on a workload where she teaches (general or focus
- * chat, coaching, analysis), thinks a little first, as Medium. Found by the live inspection: without thinking, a deck of flashcards and a quiz
- * came back with an answer key that contradicted its own working and with her corrections written into the cards; with Medium the same
- * request was right throughout (86 s instead of 24 s, about 16k output tokens instead of 4k). Quick facts and actions (`simple`, the planner,
- * the calendar) keep the router's choice, and so does every workload that already thinks. Never used off the canvas, and never over the
- * student's own choice.
- */
-const CANVAS_TEACHING = new Set(["general_chat", "focus_chat", "coach", "analyst"]);
-export function canvasAutoThinking(workload: string, routeThinking: "enabled" | "disabled" | undefined): SylvieThinking | null {
-  return routeThinking === "disabled" && CANVAS_TEACHING.has(workload) ? "medium" : null;
 }
 
 /**

@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { View } from "react-native";
 import { Button, Chip, IconButton, Popover, Segmented, Text, useTheme, type ViewHandle } from "@sylf/design-system";
-import { SKILL_CHOICES, SKILL_LIMIT, THINKING_CHOICES, choicesSummary, sylvieSkills, sylvieThinking, useSylvieSkills, useSylvieThinking, type ThinkingChoice } from "./choices";
+import { DEFAULT_THINKING, SKILL_CHOICES, SKILL_LIMIT, THINKING_CHOICES, choicesSummary, sylvieSkills, sylvieThinking, useSylvieSkills, useSylvieThinking, type ThinkingChoice } from "./choices";
 
 function ChoicesPanel({ windowId }: { windowId: string }) {
   const { space } = useTheme();
@@ -68,11 +68,11 @@ export function SylvieChosen({ windowId }: { windowId: string }) {
   const { space } = useTheme();
   const thinking = useSylvieThinking();
   const skills = useSylvieSkills(windowId);
-  if (!skills.length && thinking === "auto") return null;
+  if (!skills.length && thinking === DEFAULT_THINKING) return null;
   const level = THINKING_CHOICES.find((choice) => choice.value === thinking)!;
   return (
     <View testID="sylvie-chosen" role="group" aria-label="Your choices for Sylvie" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs }}>
-      {thinking !== "auto" ? <Chip label={`Thinking: ${level.label}`} icon="sylvie" selected onRemove={() => sylvieThinking.set("auto")} /> : null}
+      {thinking !== DEFAULT_THINKING ? <Chip label={`Thinking: ${level.label}`} icon="sylvie" selected onRemove={() => sylvieThinking.set(DEFAULT_THINKING)} /> : null}
       {skills.map((skill) => {
         const choice = SKILL_CHOICES.find((item) => item.value === skill)!;
         return <Chip key={skill} label={choice.label} icon={choice.icon} selected onRemove={() => sylvieSkills.toggle(windowId, skill)} />;

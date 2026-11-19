@@ -3,7 +3,7 @@
 // anything else ignored as if absent.
 import { describe, expect, it } from "vitest";
 import { CANVAS_LIMITS } from "@/lib/ai/sylvie/canvas-tools";
-import { canvasAutoThinking, SKILL_LIMIT, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
+import { SKILL_LIMIT, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
 
 describe("how hard Sylvie thinks", () => {
   it("accepts only low, medium and high", () => {
@@ -49,13 +49,3 @@ describe("what to make in this reply", () => {
     expect(window.split("\n")).toHaveLength(1);
   });
 });
-
-describe("what Auto means on the canvas", () => {
-  it("thinks a little on a teaching workload the router would answer without thinking, and leaves everything else to the router", () => {
-    for (const workload of ["general_chat", "focus_chat", "coach", "analyst"]) expect(canvasAutoThinking(workload, "disabled"), workload).toBe("medium");
-    for (const workload of ["simple", "planner", "calendar", "syllabus"]) expect(canvasAutoThinking(workload, "disabled"), workload).toBeNull();
-    expect(canvasAutoThinking("complex_stem", undefined)).toBeNull();
-    expect(canvasAutoThinking("coach", undefined)).toBeNull();
-  });
-});
-

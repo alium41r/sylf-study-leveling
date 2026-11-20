@@ -36,6 +36,8 @@ export interface CalculatorPadProps {
   history: string[];
   onChange: (patch: { expression?: string; angle?: AngleMode; ans?: number; history?: string[] }) => void;
   testIDPrefix?: string;
+  /** The readout's test ids, when a caller keeps its own names (Workspace's calculator keeps `calculator-expression-<window>`, which its checks use). */
+  readoutTestIDs?: { expression: string; result: string };
   compact?: boolean;
 }
 
@@ -46,6 +48,7 @@ export function CalculatorPad({
   history,
   onChange,
   testIDPrefix = "calc",
+  readoutTestIDs,
   compact = false,
 }: CalculatorPadProps) {
   const { color, shape, space } = useTheme();
@@ -137,10 +140,10 @@ export function CalculatorPad({
           aria-label={`Expression ${expression || "empty"}. Result ${preview?.result ?? "none"}`}
           style={{ minHeight: space.xxl, justifyContent: "flex-end", alignItems: "flex-end", gap: space.hair }}
         >
-          <Text variant="readout" numberOfLines={1} ellipsizeMode="head" testID={`${testIDPrefix}-expression`}>
+          <Text variant="readout" numberOfLines={1} ellipsizeMode="head" testID={readoutTestIDs?.expression ?? `${testIDPrefix}-expression`}>
             {expression || "0"}
           </Text>
-          <Text variant="small" tone={preview && !preview.success ? "critical" : "soft"} numberOfLines={1} testID={`${testIDPrefix}-result`}>
+          <Text variant="small" tone={preview && !preview.success ? "critical" : "soft"} numberOfLines={1} testID={readoutTestIDs?.result ?? `${testIDPrefix}-result`}>
             {preview ? preview.result : " "}
           </Text>
         </View>

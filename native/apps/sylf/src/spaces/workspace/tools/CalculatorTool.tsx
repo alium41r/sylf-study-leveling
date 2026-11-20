@@ -16,6 +16,7 @@ export default function CalculatorTool({ window, patch }: ToolProps) {
       ans={ans}
       history={history}
       testIDPrefix={`calculator-${window.id}`}
+      readoutTestIDs={{ expression: `calculator-expression-${window.id}`, result: `calculator-result-${window.id}` }}
       onChange={(next) => patch(next)}
     />
   );

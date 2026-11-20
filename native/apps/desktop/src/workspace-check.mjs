@@ -1486,6 +1486,8 @@ async function keysGroup(t) {
   await t.shot("keys-command-palette");
   for (const letter of ["t", "i", "m"]) await t.key(letter);
   await t.sleep(160);
+  // Since the Timer and Focus Space merge, Home's Focus page is also called Timer, so "tim" matches it first: step to the Workspace tool.
+  for (let step = 0; step < 6 && !(await t.js(`document.querySelector('[data-testid="palette-tool:timer"]')?.getAttribute('aria-selected') === 'true' || !!document.querySelector('[data-testid="palette-tool:timer"][aria-checked="true"]') || !!document.querySelector('[data-testid="palette-tool:timer"]')?.matches('[aria-current="true"]')`)); step++) await t.key("Down");
   await t.key("Return");
   await t.sleep(600);
   state = await t.workspace();

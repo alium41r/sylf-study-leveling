@@ -2,7 +2,7 @@
 
 **Written:** 19 November 2026, at the end of Stage 6.
 **For:** the agent that continues this feature in a new session. You have no chat history; everything is here or linked.
-**State:** Stage 6 is done on the Mac and committed on `native/sylvie-canvas-stage-6` (from `native/sylvie-canvas-stage-5`). Nothing is pushed or merged. The owner has not yet approved Stage 6. **Start nothing until they have, and ask before merging into `main`.**
+**State:** Stage 6 is done on the Mac. On 20 November 2026, at the owner's request, Stages 1 to 6 were merged into local `main` together with the unified Timer and Focus Space (`merge_focus_timer_versions`) and the Settings redesign (`redesign_sylf_settings_page`); `main` before the merges is kept as `backup/main-before-merge-2026-11-20`. Not pushed. Work from `main`.
 
 ## 1. Where things stand
 

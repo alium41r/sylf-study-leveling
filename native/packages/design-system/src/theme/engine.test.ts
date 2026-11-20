@@ -58,7 +58,7 @@ describe("palette contrast guarantees", () => {
     const r = seeded(7);
     const presences = ["quiet", "balanced", "vivid"] as const;
     for (let i = 0; i < 4000; i++) assertSafe(randomHex(r), randomHex(r), presences[i % 3], i % 2 === 0);
-  });
+  }, 30_000); // Thorough by design: 4000 palettes take about 6 s when the whole suite runs at once.
   it("keeps the user's exact accent as the fill when it is visible", () => {
     const p = resolvePalette({ groundHex: "#100e17", accentHex: "#ec4899" });
     expect(p.color.accent.fill).toBe("#ec4899");

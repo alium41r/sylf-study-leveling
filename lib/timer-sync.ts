@@ -26,7 +26,61 @@ export type JournalStorage = Pick<Storage, "length" | "key" | "getItem" | "setIt
 class TimerSyncError extends Error {}
 export const TIMER_SYNC_EVENT = "sylf:timer-sync";
 export interface TimerSyncStatus { pending: number; error: string | null }
-export interface TimerSyncAccepted { clientKey: string; sessionId: number; focus: number; breaks: number; execution?: SessionExecutionV2; authoritative?: boolean; endedAt?: string | null }
+export interface TimerSyncSettlement {
+  sessionId: number;
+  isFinal: boolean;
+  alreadyClaimed: boolean;
+  durationSeconds: number;
+  breakSeconds: number;
+  awarded: boolean;
+  xpGained: number;
+  sylphGained: number;
+  totalSylphEarned: number;
+  questCompleted: boolean;
+  questXp: number;
+  questSylph: number;
+  hpHealed: number;
+  level: number;
+  currentXP: number;
+  xpToNextLevel: number;
+  hunterRank: string;
+  levelsGained: number;
+  didRankUp: boolean;
+  nodeProgress: number | null;
+  masteryGranted: boolean;
+}
+export interface TimerSyncAccepted { clientKey: string; sessionId: number; focus: number; breaks: number; execution?: SessionExecutionV2; authoritative?: boolean; endedAt?: string | null; settlement?: TimerSyncSettlement }
+
+function toSettlement(raw: Record<string, unknown> | null | undefined, sessionId: number): TimerSyncSettlement | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const num = (key: string, fallback = 0) => (typeof raw[key] === "number" && Number.isFinite(raw[key] as number) ? (raw[key] as number) : fallback);
+  const bool = (key: string, fallback = false) => (typeof raw[key] === "boolean" ? (raw[key] as boolean) : fallback);
+  const hasSettlement = ["xpGained", "sylphGained", "questCompleted", "awarded", "level", "isFinal"].some((k) => k in raw);
+  if (!hasSettlement) return undefined;
+  return {
+    sessionId: num("sessionId", sessionId),
+    isFinal: bool("isFinal", true),
+    alreadyClaimed: bool("alreadyClaimed", false),
+    durationSeconds: num("durationSeconds", 0),
+    breakSeconds: num("breakSeconds", 0),
+    awarded: bool("awarded", false),
+    xpGained: num("xpGained", 0),
+    sylphGained: num("sylphGained", 0),
+    totalSylphEarned: num("totalSylphEarned", num("sylphGained", 0) + num("questSylph", 0)),
+    questCompleted: bool("questCompleted", false),
+    questXp: num("questXp", 0),
+    questSylph: num("questSylph", 0),
+    hpHealed: num("hpHealed", 0),
+    level: num("level", 1),
+    currentXP: num("currentXP", 0),
+    xpToNextLevel: num("xpToNextLevel", 100),
+    hunterRank: typeof raw.hunterRank === "string" ? raw.hunterRank : "E",
+    levelsGained: num("levelsGained", 0),
+    didRankUp: bool("didRankUp", false),
+    nodeProgress: typeof raw.nodeProgress === "number" && Number.isFinite(raw.nodeProgress) ? raw.nodeProgress : null,
+    masteryGranted: bool("masteryGranted", false),
+  };
+}
 
 export class TimerSync {
   private active = false;
@@ -231,12 +285,41 @@ export class TimerSync {
       if (!this.active) return;
       if (op.action === "COMPLETE") {
         if (!this.journal(meta.clientKey)?.endedAt) continue;
+        let questSettlement: TimerSyncSettlement | undefined;
         if (meta.questId) {
           const quest = await this.json(`/api/quests/${meta.questId}`);
-          if (quest.status !== "COMPLETED") await this.json(`/api/quests/${meta.questId}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ status: "COMPLETED", ...(execution ? { executionProtocol: 2, expectedExecutionVersion: quest.executionVersion } : {}) }) });
+          if (quest.status !== "COMPLETED") {
+            const patched = await this.json(`/api/quests/${meta.questId}`, { method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ status: "COMPLETED", ...(execution ? { executionProtocol: 2, expectedExecutionVersion: quest.executionVersion } : {}) }) });
+            const rewards = patched?.rewards as Record<string, unknown> | undefined;
+            if (rewards && typeof rewards === "object") {
+              questSettlement = {
+                sessionId: sid,
+                isFinal: true,
+                alreadyClaimed: false,
+                durationSeconds: execution?.acceptedFocusSeconds ?? op.focus,
+                breakSeconds: execution?.acceptedBreakSeconds ?? op.breaks,
+                awarded: true,
+                xpGained: 0,
+                sylphGained: 0,
+                totalSylphEarned: typeof rewards.sylphGained === "number" ? rewards.sylphGained : 0,
+                questCompleted: true,
+                questXp: typeof rewards.xpGained === "number" ? rewards.xpGained : 0,
+                questSylph: typeof rewards.sylphGained === "number" ? rewards.sylphGained : 0,
+                hpHealed: typeof rewards.hpHealed === "number" ? rewards.hpHealed : 0,
+                level: typeof (rewards.newLevel ?? rewards.level) === "number" ? Number(rewards.newLevel ?? rewards.level) : 1,
+                currentXP: typeof (rewards.newCurrentXP ?? rewards.currentXP) === "number" ? Number(rewards.newCurrentXP ?? rewards.currentXP) : 0,
+                xpToNextLevel: typeof (rewards.newXPToNextLevel ?? rewards.xpToNextLevel) === "number" ? Number(rewards.newXPToNextLevel ?? rewards.xpToNextLevel) : 100,
+                hunterRank: typeof (rewards.newRank ?? rewards.hunterRank) === "string" ? String(rewards.newRank ?? rewards.hunterRank) : "E",
+                levelsGained: typeof rewards.levelsGained === "number" ? rewards.levelsGained : 0,
+                didRankUp: typeof rewards.didRankUp === "boolean" ? rewards.didRankUp : false,
+                nodeProgress: null,
+                masteryGranted: false,
+              };
+            }
+          }
         }
-        this.emit(meta, execution?.acceptedFocusSeconds ?? op.focus, execution?.acceptedBreakSeconds ?? op.breaks, execution);
+        this.emit(meta, execution?.acceptedFocusSeconds ?? op.focus, execution?.acceptedBreakSeconds ?? op.breaks, execution, true, execution?.endedAt ?? meta.endedAt, questSettlement);
       } else if (execution) {
         try { execution = await protocol.transition(sid, op.action as SessionActionV2, op.focus, op.breaks, op.at); }
         catch (error) {
@@ -246,13 +329,15 @@ export class TimerSync {
           execution = await protocol.transition(sid, op.action as SessionActionV2, op.focus, op.breaks, op.at);
         }
         const laterBoundary = this.operations(meta.clientKey).some(later => later.id !== op.id && later.sequence > op.sequence && ["PAUSE", "RESUME", "END"].includes(later.action));
-        this.emit(meta, execution.acceptedFocusSeconds, execution.acceptedBreakSeconds, execution, !laterBoundary);
+        const settlement = op.action === "END" ? toSettlement(protocol.settlement(), sid) : undefined;
+        this.emit(meta, execution.acceptedFocusSeconds, execution.acceptedBreakSeconds, execution, !laterBoundary, op.action === "END" ? execution.endedAt : undefined, settlement);
       } else {
         const result = await this.json("/api/sessions", { method: "PATCH", headers: { "Content-Type": "application/json" }, keepalive: true,
           body: JSON.stringify({ id: sid, durationMinutes: Math.floor(op.focus / 60), durationSeconds: op.focus, breakSeconds: op.breaks,
             questId: meta.questId, final: op.action === "END", endedAt: op.action === "END" ? op.at : undefined, expectedOwnerId: this.ownerId,
             completeQuest: op.action === "END" && operations.some(operation => operation.action === "COMPLETE") }) });
-        this.emit(meta, result.durationSeconds ?? op.focus, result.breakSeconds ?? op.breaks);
+        const settlement = op.action === "END" ? toSettlement(result as Record<string, unknown>, sid) : undefined;
+        this.emit(meta, result.durationSeconds ?? op.focus, result.breakSeconds ?? op.breaks, undefined, true, op.action === "END" ? op.at : undefined, settlement);
       }
       if (op.action === "END") this.save({ ...this.journal(meta.clientKey)!, endedAt: op.at });
       const key = `${this.base(meta.clientKey)}op:${op.id}`;
@@ -263,9 +348,9 @@ export class TimerSync {
     const latest = this.journal(meta.clientKey)!;
     if (latest.endedAt && this.operations(meta.clientKey).length === 0) this.save({ ...latest, settled: true, confirmedAt: new Date().toISOString() });
   }
-  private emit(meta: TimerJournal, focus: number, breaks: number, execution?: SessionExecutionV2, authoritative = false, endedAt?: string | null) {
+  private emit(meta: TimerJournal, focus: number, breaks: number, execution?: SessionExecutionV2, authoritative = false, endedAt?: string | null, settlement?: TimerSyncSettlement) {
     if (!this.active) return;
-    this.acceptedListeners.forEach(fn => { try { fn({ clientKey: meta.clientKey, sessionId: meta.sessionId!, focus, breaks, execution, authoritative, endedAt }); } catch { /* Stats refresh is independent of settlement. */ } });
+    this.acceptedListeners.forEach(fn => { try { fn({ clientKey: meta.clientKey, sessionId: meta.sessionId!, focus, breaks, execution, authoritative, endedAt, ...(settlement ? { settlement } : {}) }); } catch { /* Stats refresh is independent of settlement. */ } });
     // React Native defines `window` with no dispatchEvent, and this runs after the server accepted, so it must not throw there.
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") window.dispatchEvent(new CustomEvent(TIMER_SYNC_EVENT, { detail: { ownerId: this.ownerId } }));
   }

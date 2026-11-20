@@ -19,8 +19,9 @@ const until = async (done: () => boolean) => { for (let wait = 0; wait < 300 && 
 interface Row { id: number; ownerId: number; key: string; state: "RUNNING" | "PAUSED" | "ENDED"; version: number; focus: number; breaks: number; startedAt: string; endedAt: string | null; subjectId: number | null }
 
 /** The parts of /api/sessions a journal touches. `cap` stands for the 12-hour clamp and everything else that can credit less than a claim. */
-function fakeServer({ cap = Number.MAX_SAFE_INTEGER } = {}) {
+function fakeServer({ cap = Number.MAX_SAFE_INTEGER, includeSettlement = false } = {}) {
   const rows: Row[] = [];
+  const quests = new Map<number, { id: number; status: string; executionVersion: number }>([[42, { id: 42, status: "PENDING", executionVersion: 1 }]]);
   const seen: { method: string; path: string; ownerId: number; body?: unknown }[] = [];
   let down = false;
   const execution = (row: Row) => ({ schemaVersion: 2, sessionId: row.id, ownerId: row.ownerId, questId: null, state: row.state, executionVersion: row.version, acceptedFocusSeconds: row.focus, acceptedBreakSeconds: row.breaks, startedAt: row.startedAt, endedAt: row.endedAt, actualCivilDate: "2026-11-01", timezone: "UTC" });
@@ -30,6 +31,20 @@ function fakeServer({ cap = Number.MAX_SAFE_INTEGER } = {}) {
     const method = init.method ?? "GET";
     const body = init.body ? JSON.parse(init.body as string) : undefined;
     seen.push({ method, path, ownerId: who(), body });
+    const questMatch = /^\/api\/quests\/(\d+)$/.exec(path);
+    if (questMatch) {
+      const quest = quests.get(Number(questMatch[1]));
+      if (!quest) return json({ error: "Not found" }, 404);
+      if (method === "GET") return json(quest);
+      if (method === "PATCH") {
+        quest.status = body.status ?? "COMPLETED";
+        quest.executionVersion++;
+        return json({
+          quest,
+          rewards: { xpGained: 75, sylphGained: 20, hpHealed: 10, newLevel: 3, newCurrentXP: 40, newXPToNextLevel: 160, newRank: "D", levelsGained: 0, didRankUp: false },
+        });
+      }
+    }
     if (path.startsWith("/api/sessions?id=")) {
       const row = rows.find((item) => item.id === Number(/id=(\d+)/.exec(path)?.[1]) && item.ownerId === who());
       return row ? json({ id: row.id, durationSeconds: row.focus, breakSeconds: row.breaks, endedAt: row.endedAt, execution: execution(row) }) : json({ error: "REFERENCE_NOT_OWNED" }, 404);
@@ -51,11 +66,37 @@ function fakeServer({ cap = Number.MAX_SAFE_INTEGER } = {}) {
       row.state = transition.action === "END" ? "ENDED" : transition.action === "PAUSE" ? "PAUSED" : "RUNNING";
       if (row.state === "ENDED") row.endedAt = transition.occurredAt ?? new Date().toISOString();
       row.version++;
-      return json({ execution: execution(row) });
+      return json({
+        execution: execution(row),
+        ...(includeSettlement && row.state === "ENDED"
+          ? {
+              isFinal: true,
+              alreadyClaimed: false,
+              durationSeconds: row.focus,
+              breakSeconds: row.breaks,
+              awarded: true,
+              xpGained: 120,
+              sylphGained: 30,
+              totalSylphEarned: 30,
+              questCompleted: false,
+              questXp: 0,
+              questSylph: 0,
+              hpHealed: 0,
+              level: 3,
+              currentXP: 120,
+              xpToNextLevel: 200,
+              hunterRank: "D",
+              levelsGained: 0,
+              didRankUp: false,
+              nodeProgress: null,
+              masteryGranted: false,
+            }
+          : {}),
+      });
     }
     return json({ error: "Not found" }, 404);
   };
-  return { rows, seen, transport, setDown(value: boolean) { down = value; }, isDown: () => down, posts: () => seen.filter((entry) => entry.method === "POST" && entry.path.startsWith("/api/sessions")).length };
+  return { rows, quests, seen, transport, setDown(value: boolean) { down = value; }, isDown: () => down, posts: () => seen.filter((entry) => entry.method === "POST" && entry.path.startsWith("/api/sessions")).length };
 }
 
 type Server = ReturnType<typeof fakeServer>;
@@ -377,5 +418,55 @@ describe("when the account changes", () => {
     phone.session.start();
     await until(() => server.rows.length === 2);
     expect(server.rows.map((row) => row.ownerId)).toEqual([ALICE, BOB]);
+  });
+
+  it("forwards end settlement rewards and follow-up completeQuest rewards to EndedSession", async () => {
+    const server = fakeServer({ includeSettlement: true });
+    const phone = device(server);
+    await signIn(phone, ALICE);
+    let planReads = 0;
+    const planRes = phone.backend.resources.resource({ key: "plan-probe", tags: ["plan"], load: async () => ++planReads });
+    const stop = planRes.subscribe(() => undefined);
+    await nap();
+
+    phone.session.start({ title: "Quest 42", questId: 42 });
+    await until(() => server.rows.length === 1);
+    studied(180);
+    phone.session.end({ completeQuest: true });
+    await until(() => Boolean(phone.session.state().ended[0]?.settlement?.questCompleted));
+    await nap();
+
+    expect(phone.session.state().ended[0].settlement).toMatchObject({
+      xpGained: 195,
+      sylphGained: 50,
+      questCompleted: true,
+      questXp: 75,
+      questSylph: 20,
+      hunterRank: "D",
+    });
+    expect(server.quests.get(42)?.status).toBe("COMPLETED");
+    expect(planReads).toBeGreaterThan(1);
+    stop();
+  });
+
+  it("invalidates subjects resources when a study session settles", async () => {
+    const server = fakeServer({ includeSettlement: true });
+    const phone = device(server);
+    await signIn(phone, ALICE);
+    let subjectReads = 0;
+    const subjectsRes = phone.backend.resources.resource({ key: "subjects-probe", tags: ["subjects"], load: async () => ++subjectReads });
+    const stop = subjectsRes.subscribe(() => undefined);
+    await nap();
+    expect(subjectReads).toBe(1);
+
+    phone.session.start({ title: "Physics block", subjectId: 1 });
+    await until(() => server.rows.length === 1);
+    studied(90);
+    phone.session.end();
+    await until(() => saved(phone).length === 1);
+    await nap();
+
+    expect(subjectReads).toBeGreaterThan(1);
+    stop();
   });
 });

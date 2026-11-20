@@ -75,7 +75,15 @@ export async function GET(req: NextRequest) {
   if (!req.nextUrl.searchParams.has("id")) return listRecentSessions(req, session.userId);
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: "Invalid session" }, { status: 400 });
-  try { return NextResponse.json(await durablePlanner().sessions.restore(session.userId, id)); }
+  try {
+    const record = await durablePlanner().sessions.restore(session.userId, id);
+    if (!req.nextUrl.searchParams.has("receipt")) return NextResponse.json(record);
+    const xp = record.endedAt ? await prisma.xpLedger.aggregate({
+      where: { userId: session.userId, reason: "FOCUS_SESSION", metadata: { path: ["sessionId"], equals: id } },
+      _sum: { amount: true },
+    }) : null;
+    return NextResponse.json({ ...record, xp: xp?._sum.amount ?? 0 });
+  }
   catch (error) {
     if (error instanceof DurablePlannerError) return NextResponse.json({ error: error.detail.code, detail: error.detail }, { status: 404 });
     return NextResponse.json({ error: "SAVE_FAILED" }, { status: 503 });

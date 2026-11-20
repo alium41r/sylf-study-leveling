@@ -306,11 +306,19 @@ export async function startFrontendFixture() {
     if (path === "/api/chats") return json({ sessions: chats.filter((item) => item.userId === user.id).map(({ id, title }) => ({ id, title })), nextCursor: null });
     const schedule = { dailyGoalMinutes: full ? 90 : 0, restDays: [] };
     if (path === "/api/quests") return json(url.searchParams.has("all") ? { quests: full ? quests : [], nextCursor: null } : full ? quests.filter((quest) => quest.scheduledFor === today) : []);
+    if (full && path.startsWith("/api/quests/") && req.method === "GET") {
+      const quest = quests.find((item) => item.id === Number(path.split("/").at(-1)));
+      if (!quest) return json({ error: "Quest not found" }, 404);
+      return json({ ...quest, goalId: 5, goal: goals[0], subjectNode: null });
+    }
     if (full && path.startsWith("/api/quests/") && req.method === "PATCH") {
       const quest = quests.find((item) => item.id === Number(path.split("/").at(-1)));
       if (!quest) return json({ error: "Quest not found" }, 404);
       quest.status = (await body()).status;
       return json(quest);
+    }
+    if (path === "/api/sessions" && url.searchParams.get("receipt") === "1") {
+      return json({ id: Number(url.searchParams.get("id") ?? 0), durationSeconds: 0, breakSeconds: 0, endedAt: null, xp: 0 });
     }
     if (full && req.method === "PATCH" && path.startsWith("/api/friends/requests/")) {
       const index = friendRequests.findIndex((item) => item.id === Number(path.split("/").at(-1)));
@@ -342,6 +350,8 @@ export async function startFrontendFixture() {
       "/api/user/heartbeat": {},
       "/api/focus-backgrounds": { categories: [] },
       "/api/focus-backgrounds/preference": { selection: { source: "classic" } },
+      "/api/user/focus-backgrounds": { backgrounds: [], quota: { used: 0, max: 10 } },
+      "/api/system-messages/chat/focus": { reference: {} },
       "/api/system-messages": { messages: [] },
       "/api/insights": [],
       "/api/cosmetics": { cosmetics: [], active: { activeTitle: null, activeAvatar: null, activeFrame: null, activeNameColor: null } },

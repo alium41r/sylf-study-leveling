@@ -22,9 +22,12 @@ export const userStatsSchema = z.object({
   activeAvatar: z.string().nullable().optional(),
   createdAt: instant.optional(),
   todayStudySeconds: z.number().optional(),
+  completedTodaySeconds: z.number().optional(),
   totalStudySeconds: z.number().optional(),
   activeSessionId: z.number().int().nullable().optional(),
   activeSessionSubjectId: z.number().int().nullable().optional(),
+  activeSessionQuestId: z.number().int().nullable().optional(),
+  activeSessionStudySeconds: z.number().optional(),
   /** Whether a password can sign in on this account. OAuth accounts have none. */
   hasPassword: z.boolean().optional(),
   /** False until the first-run questions are answered or skipped, on any client. */
@@ -72,18 +75,25 @@ export type StudySummary = z.infer<typeof studySummarySchema>;
 export const questSchema = z.object({
   id: z.number().int(),
   title: z.string(),
+  description: z.string().nullable().optional(),
+  difficulty: z.string().nullable().transform((val) => val ?? undefined).optional(),
   status: z.string(),
   scheduledFor: z.string().nullable(),
   subjectId: z.number().int().nullable(),
+  goalId: z.number().int().nullable().optional(),
   targetMinutes: z.number().nullable().optional(),
   requiredMinutes: z.number().nullable().optional(),
   plannedMinutes: z.number().nullable().optional(),
+  todaySeconds: z.number().optional(),
+  elapsedSeconds: z.number().optional(),
+  remainingMinutesEstimate: z.number().nullable().optional(),
   executionVersion: z.number().int().optional(),
   xpReward: z.number().optional(),
   sylphReward: z.number().optional(),
-  subject: z.object({ id: z.number().int(), name: z.string() }).nullable().optional(),
-  goal: z.object({ id: z.number().int(), title: z.string() }).nullable().optional(),
-});
+  subject: z.object({ id: z.number().int(), name: z.string(), code: z.string().nullable().optional(), color: z.string().nullable().optional() }).loose().nullable().optional(),
+  goal: z.object({ id: z.number().int(), title: z.string(), color: z.string().nullable().optional(), targetDate: z.string().nullable().optional(), status: z.string().optional() }).loose().nullable().optional(),
+  subjectNode: z.object({ id: z.number().int().optional(), title: z.string(), progressSeconds: z.number().optional(), requiredSeconds: z.number().optional(), isUnlocked: z.boolean().optional() }).loose().nullable().optional(),
+}).loose();
 export type Quest = z.infer<typeof questSchema>;
 export const questPageSchema = z.object({ quests: z.array(questSchema), nextCursor: z.number().int().nullable() });
 export type QuestPage = z.infer<typeof questPageSchema>;
@@ -91,11 +101,11 @@ export type QuestPage = z.infer<typeof questPageSchema>;
 export const questDaySchema = z.array(questSchema);
 
 /** GET /api/subjects. Active subjects only: `lib/subject-service` owns what active means. */
-export const subjectsSchema = z.array(z.object({ id: z.number().int(), name: z.string(), code: z.string().nullable().optional(), color: z.string().nullable().optional(), todaySeconds: z.number().optional() }));
+export const subjectsSchema = z.array(z.object({ id: z.number().int(), name: z.string(), code: z.string().nullable().optional(), color: z.string().nullable().optional(), todaySeconds: z.number().optional(), totalSeconds: z.number().optional() }).loose());
 export type Subject = z.infer<typeof subjectsSchema>[number];
 
 /** GET /api/goals. */
-export const goalsSchema = z.array(z.object({ id: z.number().int(), title: z.string(), status: z.string().optional(), quests: z.array(z.object({ id: z.number().int(), status: z.string() })).optional() }));
+export const goalsSchema = z.array(z.object({ id: z.number().int(), title: z.string(), description: z.string().nullable().optional(), color: z.string().nullable().optional(), targetDate: z.string().nullable().optional(), subjectId: z.number().int().nullable().optional(), status: z.string().optional(), quests: z.array(z.object({ id: z.number().int(), status: z.string() })).optional() }).loose());
 export type Goal = z.infer<typeof goalsSchema>[number];
 
 /** GET /api/calendar/personal?start&end. `end` is exclusive. All-day events have no instant. */
@@ -241,3 +251,77 @@ export type Insight = z.infer<typeof insightsSchema>[number];
 
 /** GET /api/user/earned-this-week. What the ledgers credited since the student's own Monday. */
 export const earnedThisWeekSchema = z.object({ xp: z.number(), sylph: z.number() });
+
+/** GET /api/user/focus-backgrounds item and POST/PATCH response item. */
+export const userFocusBackgroundSchema = z.object({
+  id: z.number().int(),
+  userId: z.number().int().optional(),
+  name: z.string(),
+  storagePath: z.string().optional(),
+  signedUrl: z.string().nullable().optional(),
+  mimeType: z.string().optional(),
+  fileSize: z.number().optional(),
+  width: z.number().nullable().optional(),
+  height: z.number().nullable().optional(),
+  aspectRatio: z.number().nullable().optional(),
+  focalX: z.number(),
+  focalY: z.number(),
+  timerPosition: z.string(),
+  layoutKey: z.string().optional(),
+  createdAt: instant.optional(),
+  updatedAt: instant.optional(),
+}).loose();
+export type UserFocusBackground = z.infer<typeof userFocusBackgroundSchema>;
+
+/** Authoritative reward & progression settlement returned by PATCH /api/sessions. */
+export const settlementSummarySchema = z.object({
+  durationSeconds: z.number().optional(),
+  breakSeconds: z.number().optional(),
+  deltaSeconds: z.number().optional(),
+  xpGained: z.number(),
+  sylphGained: z.number(),
+  totalSylphEarned: z.number(),
+  questCompleted: z.boolean(),
+  questXp: z.number(),
+  questSylph: z.number(),
+  hpHealed: z.number(),
+  level: z.number(),
+  currentXP: z.number().optional(),
+  xpToNextLevel: z.number().optional(),
+  hunterRank: z.string(),
+  levelsGained: z.number(),
+  didRankUp: z.boolean(),
+  masteryGranted: z.union([z.number(), z.boolean()]),
+  nodeProgress: z.union([
+    z.number(),
+    z.object({
+      nodeId: z.number().int(),
+      completedSeconds: z.number().optional(),
+      requiredSeconds: z.number().optional(),
+      unlocked: z.boolean().optional(),
+    }),
+  ]).nullable().optional(),
+  alreadyClaimed: z.boolean().optional(),
+}).loose();
+export type SettlementSummary = z.infer<typeof settlementSummarySchema>;
+
+/** Per-turn consent IDs resolved safely on the server. */
+export interface SylvieFocus { questId?: number; subjectId?: number; goalId?: number }
+
+/** Focus context payload accepted by POST /api/system-messages/chat and sanitized on the server. */
+export interface SylvieFocusContext {
+  questId?: number | null;
+  subjectId?: number | null;
+  goalId?: number | null;
+  sessionMode?: string;
+  phase?: string;
+  elapsedSeconds?: number;
+  targetSeconds?: number | null;
+  includeQuest?: boolean;
+  includeGoal?: boolean;
+  includeTimer?: boolean;
+  includeObjectives?: boolean;
+  includeScratchpad?: boolean;
+  objectives?: { title: string; completed: boolean }[];
+  scratchpadExcerpt?: string;
+}

@@ -503,10 +503,12 @@ export async function runFrontendCheck(window, fixture) {
     await click(id("dock-enter-focus"));
     await until(id("focus-environment"));
     await click(id("environment-sound"));
-    await status("Playing");
-    assert.equal(await text(id("dock-audio-clock")), paused);
+    await waitFor(async () => (await text(id("focus-audio-mixer") + " " + id("audio-status"))) === "Playing", "Playing in Focus audio mixer");
+    assert.equal(await text(id("focus-audio-mixer") + " " + id("audio-track-title")), "rain.wav");
+    assert.equal(await text(id("environment-clock")), paused);
     assert(await js("window.__qaMedia.at(-1).src.startsWith('blob:')"));
-    await click(id("dock-panel-header") + " " + byLabel("Close dock"));
+    await key("Escape");
+    await waitFor(async () => !await has(id("focus-audio-mixer")), "Focus audio mixer to close");
     await click(id("environment-leave"));
     await until(id("home-account"));
     report.steps.push("The paused timer holds its value in Sounds and Focus plays the same local file");

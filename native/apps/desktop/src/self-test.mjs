@@ -43,6 +43,14 @@ export function runSelfTest(window, options) {
       const stats = await fetch("/api/user/stats");
       return { session, status: stats.status, body: await stats.json() };
     })()`);
+    const fullscreen = await contents.executeJavaScript(`(async () => {
+      try {
+        await document.documentElement.requestFullscreen();
+        const entered = document.fullscreenElement === document.documentElement;
+        await document.exitFullscreen();
+        return entered;
+      } catch { return false; }
+    })()`, true);
     // Attempt an external navigation; the will-navigate guard must keep the app on its origin.
     await contents.executeJavaScript(`location.href = "https://example.com"; true`).catch(() => true);
     await new Promise((resolve) => setTimeout(resolve, 800));
@@ -64,6 +72,7 @@ export function runSelfTest(window, options) {
       bridgeMinimalAndFrozen: JSON.stringify(renderer.bridgeKeys) === JSON.stringify(["platform", "versions"]) && renderer.bridgeFrozen === true,
       windowOpenBlocked: renderer.windowOpenBlocked === true,
       cspBlocksEval: renderer.evalBlockedByCsp === true,
+      fullscreenWithUserGesture: fullscreen === true,
       externalNavigationBlocked: urlAfterNavigation.startsWith(APP_ORIGIN),
       backendHostHonestWhenUnconfigured: backend.session.configured === false && backend.session.signedIn === false && backend.status === 503 && backend.body.code === "not_configured",
       foundationStarted: foundation !== null,

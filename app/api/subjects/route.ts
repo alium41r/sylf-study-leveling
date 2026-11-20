@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
     });
     const timezone = user?.timezone || "UTC";
     const todayStart = TimezoneService.getStartOfDayUTC(timezone);
+    const today = TimezoneService.getUserLocalDate(timezone);
+    const includeTotals = req.nextUrl.searchParams.get("totals") === "1";
 
     // Fetch active subjects with strict projections and today's session duration
     const subjects = await prisma.subject.findMany({
@@ -47,8 +49,9 @@ export async function GET(req: NextRequest) {
         },
         sessions: {
           where: {
+            userId,
             OR: [{ executionState: null, startedAt: { gte: todayStart } },
-              { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: TimezoneService.getUserLocalDate(timezone) } }],
+              { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: today } }],
           },
           select: {
             durationMinutes: true,
@@ -59,6 +62,17 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { createdAt: "asc" },
     });
+
+    const totals = new Map<number | null, number>();
+    if (includeTotals && subjects.length) {
+      const where = { userId, subjectId: { in: subjects.map(({ id }) => id) } };
+      const [current, legacy] = await Promise.all([
+        prisma.studySession.groupBy({ by: ["subjectId"], where, _sum: { durationSeconds: true } }),
+        prisma.studySession.groupBy({ by: ["subjectId"], where: { ...where, durationSeconds: 0 }, _sum: { durationMinutes: true } }),
+      ]);
+      for (const row of current) totals.set(row.subjectId, row._sum.durationSeconds ?? 0);
+      for (const row of legacy) totals.set(row.subjectId, (totals.get(row.subjectId) ?? 0) + (row._sum.durationMinutes ?? 0) * 60);
+    }
 
     const enriched = subjects.map((sub) => {
       const todaySeconds = sub.sessions.reduce((acc: number, session) => {
@@ -80,6 +94,7 @@ export async function GET(req: NextRequest) {
         lastCompiledAt: sub.lastCompiledAt,
         nodesCount: sub._count?.nodes || 0,
         todaySeconds,
+        ...(includeTotals ? { totalSeconds: totals.get(sub.id) ?? 0 } : {}),
       };
     });
 

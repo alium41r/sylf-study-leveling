@@ -18,7 +18,7 @@ export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
 import type { z } from "zod";
 import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
-import { SYLVIE_SKILLS, SYLVIE_SKILL_LIMIT, SYLVIE_THINKING_LEVELS, type SylvieSkill, type SylvieThinking, insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest } from "./contracts";
+import { SYLVIE_SKILLS, SYLVIE_SKILL_LIMIT, SYLVIE_THINKING_LEVELS, type SylvieSkill, type SylvieThinking, insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest, type SylvieFocus, type SylvieFocusContext } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -57,6 +57,10 @@ export interface SylvieSendOptions {
   thinking?: SylvieThinking | null;
   /** What the student asked her to make in this reply (Stage 6), on either surface. Left out when none is chosen. */
   skills?: readonly SylvieSkill[] | null;
+  /** Focus Space opt-in context, validated and sanitized again by the server before prompt assembly. */
+  focusContext?: SylvieFocusContext | null;
+  /** Per-turn owned reference IDs when sending lightweight focus references. */
+  focus?: SylvieFocus | null;
 }
 /**
  * The choices a turn sends, kept to the allowlists: a level only when one is chosen, and skills only when there are some, without repeats
@@ -116,7 +120,7 @@ export function createReads(client: BackendClient) {
     completeOnboarding: (answers: { subjects: { name: string; examBoard?: string; level?: string }[]; timezone?: string }) => client.send("POST", "/api/user/onboarding", { body: { ...answers, classId: "class_scholar" } }),
     saveAccount: (change: { name?: string; username?: string; email?: string; timezone?: string; currentPassword?: string; code?: string }) => client.send("PATCH", "/api/user/account", { body: change }),
     heartbeat: () => client.send("POST", "/api/user/heartbeat"),
-    subjects: (signal: AbortSignal) => client.get("/api/subjects", subjectsSchema, { signal }),
+    subjects: (signal: AbortSignal, totals = false) => client.get(totals ? "/api/subjects?totals=1" : "/api/subjects", subjectsSchema, { signal }),
     recentSessions: (limit: number, signal: AbortSignal) => client.get(`/api/sessions?limit=${limit}`, recentSessionsSchema, { signal }),
     studySummary: (signal: AbortSignal) => client.get("/api/user/detailed-stats?summary=true", studySummarySchema, { signal }),
     achievements: (signal: AbortSignal) => client.get("/api/achievements", achievementsSchema, { signal }),
@@ -166,7 +170,7 @@ export function createReads(client: BackendClient) {
     /** One turn with Sylvie, read as it arrives. Quotas, tools and every model choice stay on the server. Resolves with the full reply. */
     /** What the server accepts with a message, so a screen can say so before anyone picks a file. */
     sylvieImages: { limit: SYLVIE_IMAGE_LIMIT, bytes: SYLVIE_IMAGE_BYTES },
-    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, { surface = "window", answering = null, images = [], workspace = null, thinking = null, skills = null }: SylvieSendOptions = {}): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
+    async sendToSylvie(message: string, chatId: number | null, turn: SylvieTurn, signal: AbortSignal, { surface = "window", answering = null, images = [], workspace = null, thinking = null, skills = null, focusContext = null, focus = null }: SylvieSendOptions = {}): Promise<{ reply: string; chatId: number | null; pendingAction: PendingAction | null; planRequest: string | null }> {
       let buffer = "";
       let text = "";
       let reply: string | null = null;
@@ -215,9 +219,11 @@ export function createReads(client: BackendClient) {
         if (shared) form.set("workspace", JSON.stringify(shared));
         if (choices.thinking) form.set("thinking", choices.thinking);
         if (choices.skills) form.set("skills", choices.skills.join(","));
+        if (focusContext) form.set("focusContext", JSON.stringify(focusContext));
+        if (focus) form.set("focus", JSON.stringify(focus));
         images.forEach((image) => appendFile(form, "images", image));
         body = form;
-      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra, ...(shared ? { workspace: shared } : {}), ...choices });
+      } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra, ...(shared ? { workspace: shared } : {}), ...choices, ...(focusContext ? { focusContext } : {}), ...(focus ? { focus } : {}) });
       await client.stream("/api/system-messages/chat", { method: "POST", signal, ...(canvas ? { timeoutMs: CANVAS_TURN_TIMEOUT_MS } : {}), headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
         buffer += chunk.replace(/\r\n/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); }

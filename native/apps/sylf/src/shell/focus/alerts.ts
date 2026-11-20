@@ -3,6 +3,7 @@
 // own alarm. Asking for permission happens once, when a timed session first begins, and a refusal changes nothing else.
 import { Platform } from "react-native";
 import type { StudySessionModel } from "@sylf/spaces";
+import { focusPreferencesStore } from "./preferences";
 
 type Notifications = typeof import("expo-notifications");
 let module: Notifications | null = null;
@@ -49,7 +50,15 @@ export async function onForegroundChange(active: boolean, session: StudySessionM
   if (active) { await cancel(); return; }
   const readout = session.readout();
   const current = session.state().active;
-  if (readout.status !== "running" || !current || readout.fraction === null || current.snapshot.remainingMs === null) return;
+  if (
+    readout.status !== "running" ||
+    !current ||
+    !focusPreferencesStore.remindersFor(current.ownerId) ||
+    readout.fraction === null ||
+    current.snapshot.remainingMs === null
+  ) {
+    return;
+  }
   const notifications = await load().catch(() => null);
   if (!notifications) return;
   await cancel();

@@ -4,7 +4,7 @@ import { app, BrowserWindow, nativeTheme, net, protocol, safeStorage, session, s
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { APP_ORIGIN, CONTENT_SECURITY_POLICY, SCHEME, SECURE_WEB_PREFERENCES, isAppUrl, parseDevUrl, resolveInside } from "./security.mjs";
+import { APP_ORIGIN, CONTENT_SECURITY_POLICY, SCHEME, SECURE_WEB_PREFERENCES, isAppPermission, isAppUrl, parseDevUrl, resolveInside } from "./security.mjs";
 import { createBackendProxy, parseBackendOrigin } from "./backend-proxy.mjs";
 import { createSessionVault } from "./session-vault.mjs";
 import { runBackendCheck, startBackendStub } from "./backend-check.mjs";
@@ -36,6 +36,8 @@ const BACKEND_CHECK = process.argv.includes("--sylf-backend-check");
 const JOURNEY_CHECK = process.argv.includes("--sylf-journey-check");
 const STUDIO_CHECK = process.argv.includes("--sylf-studio-check");
 
+// Isolated Electron profile path for verification/review sessions before requesting the single-instance lock.
+if (process.env.SYLF_DESKTOP_USER_DATA) app.setPath("userData", process.env.SYLF_DESKTOP_USER_DATA);
 // Verification runs use a throwaway profile so they neither read nor overwrite the user's preferences.
 if (DESIGN_CHECK || FIXTURE_CHECK || REVIEW_CAPTURE || BACKEND_CHECK || STUDIO_CHECK) app.setPath("userData", fs.mkdtempSync(path.join(app.getPath("temp"), "sylf-design-check-")));
 // The journey's two runs share one throwaway profile, because a real restart keeps what is on disk.
@@ -114,9 +116,11 @@ function createBackend(origin, vault = createSessionVault(safeStorage, path.join
 /** The loopback fixture, when a check runs on it: the workspace check reads what Sylvie's requests carried. */
 let fixtureHandle = null;
 app.whenReady().then(async () => {
-  // No web permission (camera, microphone, notifications, geolocation…) is granted until a phase needs it.
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-  session.defaultSession.setPermissionCheckHandler(() => false);
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(isAppPermission(permission, details.isMainFrame, details.requestingUrl, contents.getURL(), DEV_URL));
+  });
+  session.defaultSession.setPermissionCheckHandler((contents, permission, requestingOrigin, details) =>
+    Boolean(contents && isAppPermission(permission, details.isMainFrame, details.requestingUrl ?? requestingOrigin, contents.getURL(), DEV_URL)));
   if (!DEV_URL) {
     if (!fs.existsSync(path.join(WEB_ROOT, "index.html"))) {
       console.error(`Missing web build at ${WEB_ROOT}. Run "npm run build:web" in native/ first.`);

@@ -13,6 +13,7 @@ export interface PlatformCapabilities {
   formFactor: FormFactor;
   input: { stylus: Tristate; hover: Tristate; finePointer: Tristate };
   display: { refreshRates: number[]; scale: number };
+  supportsFullscreen?: boolean;
   /** Device-reported model or user agent summary, for diagnostics only. */
   model: string;
 }

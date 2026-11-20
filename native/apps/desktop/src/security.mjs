@@ -55,6 +55,11 @@ export function isAppUrl(target, devUrl) {
   }
 }
 
+/** Allow interactive fullscreen from the app's main frame only. Chromium still requires a user gesture. */
+export function isAppPermission(permission, isMainFrame, requestingUrl, pageUrl, devUrl) {
+  return permission === "fullscreen" && isMainFrame && isAppUrl(requestingUrl, devUrl) && isAppUrl(pageUrl, devUrl);
+}
+
 /** Resolves a request path inside the web root; returns undefined for traversal attempts. */
 export function resolveInside(root, requestPath, pathModule) {
   const relative = decodeURIComponent(requestPath).replace(/^\/+/, "");

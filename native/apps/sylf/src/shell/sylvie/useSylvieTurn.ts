@@ -10,7 +10,7 @@
 // live turn's, as the server streams them; a reply read back from the thread carries its own (`readSylvieTrailers`). So are `sources`, the pages
 // she found and read on the web for her steps (Stage 5).
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Backend, PickedFile, SylvieAction, SylvieQuestion, SylvieSkill, SylvieSource, SylvieStep, SylvieStepEvent, SylvieThinking, SylvieWorkspace } from "@sylf/backend";
+import type { Backend, PickedFile, SylvieAction, SylvieQuestion, SylvieSkill, SylvieSource, SylvieStep, SylvieStepEvent, SylvieThinking, SylvieWorkspace, SylvieSendOptions } from "@sylf/backend";
 import { describeFailureText } from "../account/failure";
 
 export interface Proposal { chatId: number; token: string; summary: string }
@@ -78,10 +78,10 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
 
   /**
    * Sends one message, with up to the server's limit of images. `answering` is the id of her question it answers; `workspace` is what the
-   * student's open windows show, on the canvas and only with their consent. `thinking` and `skills` are the student's choices (Stage 6), sent
-   * only when chosen. Resolves true when Sylvie answered, false when nothing was sent, it failed or was stopped.
+   * student's open windows show, on the canvas and only with their consent. `thinking` and `skills` are the student's choices (Stage 6); `focusContext` and `focus` are what
+   * the Focus Space shares. Resolves true when Sylvie answered, false when nothing was sent, it failed or was stopped.
    */
-  const send = useCallback(async (message: string, images: PickedFile[] = [], { answering: answers = null, workspace = null, thinking = null, skills = null }: { answering?: string | null; workspace?: SylvieWorkspace | null; thinking?: SylvieThinking | null; skills?: readonly SylvieSkill[] | null } = {}) => {
+  const send = useCallback(async (message: string, images: PickedFile[] = [], { answering: answers = null, workspace = null, thinking = null, skills = null, focusContext = null, focus = null }: { answering?: string | null; workspace?: SylvieWorkspace | null; thinking?: SylvieThinking | null; skills?: readonly SylvieSkill[] | null; focusContext?: SylvieSendOptions["focusContext"]; focus?: SylvieSendOptions["focus"] } = {}) => {
     const text = message.trim();
     if (!backend || working || (!text && !images.length)) return false;
     const controller = new AbortController();
@@ -100,7 +100,7 @@ export function useSylvieTurn(backend: Backend | null, { chatId: controlled, onS
         onQuestion: (asking: SylvieQuestion) => { shown.current.question = true; setQuestion(asking); },
         onAction: (action: SylvieAction) => { if (flight.current === controller) actions.current?.(action); },
       };
-      const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images, ...(surface === "canvas" && workspace ? { workspace } : {}), ...(thinking ? { thinking } : {}), ...(skills?.length ? { skills } : {}) });
+      const done = await backend.reads.sendToSylvie(text, chatId, turn, controller.signal, { surface, answering: answers, images, ...(surface === "canvas" && workspace ? { workspace } : {}), ...(thinking ? { thinking } : {}), ...(skills?.length ? { skills } : {}), ...(focusContext ? { focusContext } : {}), ...(focus ? { focus } : {}) });
       setChatId(done.chatId); setAnswer(done.reply);
       if (done.pendingAction && done.chatId !== null) setProposal({ chatId: done.chatId, token: done.pendingAction.token, summary: done.pendingAction.summary });
       setPlanRequest(done.planRequest);

@@ -22,9 +22,9 @@ export interface TodayView {
 }
 
 /** A finished StudySession, named after its quest or subject. */
-export interface RecentSession { id: string; title: string; detail: string; minutes: number }
+export interface RecentSession { id: string; title: string; detail: string; minutes: number; seconds: number }
 /** Session lengths are not here: they belong to the one study session, in @sylf/spaces. */
-export interface FocusView { recent: RecentSession[] }
+export interface FocusView { recent: RecentSession[]; todayCount?: number }
 
 /** /api/friends: online, studying, and when the session began. It does not say what a friend is studying, so neither does Home. */
 export interface CirclePerson { id: string; username: string; name: string; status: string; detail?: string; presence?: "online" | "focusing" }

@@ -48,6 +48,15 @@ export interface FileAdapter {
   readonly picker: boolean;
 }
 
+/** Fullscreen surface management for Focus Space when supported by the host runtime. */
+export interface FullscreenAdapter {
+  readonly supported: boolean;
+  isFullscreen(): boolean;
+  enter(): Promise<boolean>;
+  exit(): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}
+
 /**
  * Phase 12, ADR 0009: where a device keeps its session. Screens and the typed client never see what is inside. `host` means Electron's main
  * process holds it and the renderer has nothing, and `none` is a plain browser. Both of those read as empty and refuse to write.
@@ -69,6 +78,7 @@ export interface PlatformAdapters {
   audio: AudioAdapter;
   session: SessionAdapter;
   files: FileAdapter;
+  fullscreen?: FullscreenAdapter;
 }
 
 export class PlatformNotImplementedError extends Error {

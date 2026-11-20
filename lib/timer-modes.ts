@@ -459,3 +459,92 @@ export function modePattern(id: StudyModeId, settings: ModeSettings): { phase: T
   }
   return pattern;
 }
+
+/** Custom study/break cycle parameters shared between Focus setup and the session timer. */
+export interface CustomIntervalSettings {
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  cyclesBeforeLongBreak: number;
+  autoStartBreak: boolean;
+  autoStartFocus: boolean;
+  endChime?: boolean;
+}
+
+export const DEFAULT_CUSTOM_INTERVALS: CustomIntervalSettings = {
+  focusMinutes: 40,
+  shortBreakMinutes: 8,
+  longBreakMinutes: 20,
+  cyclesBeforeLongBreak: 3,
+  autoStartBreak: true,
+  autoStartFocus: false,
+  endChime: true,
+};
+
+const clampInt = (value: unknown, min: number, max: number, fallback: number) => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(value)));
+};
+
+export function normalizeCustomIntervals(raw: Partial<CustomIntervalSettings> | null | undefined): CustomIntervalSettings {
+  const input = raw ?? {};
+  return {
+    focusMinutes: clampInt(input.focusMinutes, 5, 180, DEFAULT_CUSTOM_INTERVALS.focusMinutes),
+    shortBreakMinutes: clampInt(input.shortBreakMinutes, 1, 60, DEFAULT_CUSTOM_INTERVALS.shortBreakMinutes),
+    longBreakMinutes: clampInt(input.longBreakMinutes, 5, 90, DEFAULT_CUSTOM_INTERVALS.longBreakMinutes),
+    cyclesBeforeLongBreak: clampInt(input.cyclesBeforeLongBreak, 1, 8, DEFAULT_CUSTOM_INTERVALS.cyclesBeforeLongBreak),
+    autoStartBreak: typeof input.autoStartBreak === "boolean" ? input.autoStartBreak : DEFAULT_CUSTOM_INTERVALS.autoStartBreak,
+    autoStartFocus: typeof input.autoStartFocus === "boolean" ? input.autoStartFocus : DEFAULT_CUSTOM_INTERVALS.autoStartFocus,
+    endChime: typeof input.endChime === "boolean" ? input.endChime : true,
+  };
+}
+
+export function customModeStart(raw: Partial<CustomIntervalSettings> | null | undefined): ModeStart {
+  const settings = normalizeCustomIntervals(raw);
+  return {
+    phase: "focus",
+    seconds: settings.focusMinutes * 60,
+    label: `CUSTOM FOCUS 1/${settings.cyclesBeforeLongBreak}`,
+    round: 1,
+    rounds: settings.cyclesBeforeLongBreak,
+  };
+}
+
+export function customModeNext(
+  raw: Partial<CustomIntervalSettings> | null | undefined,
+  phase: TimerPhase,
+  round: number,
+  rounds: number
+): ModeStep {
+  const settings = normalizeCustomIntervals(raw);
+  const chime = settings.endChime !== false;
+  if (phase === "focus") {
+    return round >= settings.cyclesBeforeLongBreak
+      ? { phase: "long-break", seconds: settings.longBreakMinutes * 60, label: "LONG BREAK", round, pause: !settings.autoStartBreak, pauseReason: "manual", chime }
+      : { phase: "short-break", seconds: settings.shortBreakMinutes * 60, label: "SHORT BREAK", round, pause: !settings.autoStartBreak, pauseReason: "manual", chime };
+  }
+  const next = phase === "long-break" ? 1 : round + 1;
+  return {
+    phase: "focus",
+    seconds: settings.focusMinutes * 60,
+    label: `CUSTOM FOCUS ${next}/${rounds}`,
+    round: next,
+    pause: !settings.autoStartFocus,
+    pauseReason: "manual",
+    chime,
+  };
+}
+
+export function customModePattern(raw: Partial<CustomIntervalSettings> | null | undefined): { phase: TimerPhase; seconds: number | null }[] {
+  const settings = normalizeCustomIntervals(raw);
+  const pattern: { phase: TimerPhase; seconds: number | null }[] = [];
+  for (let round = 1; round <= settings.cyclesBeforeLongBreak; round++) {
+    pattern.push({ phase: "focus", seconds: settings.focusMinutes * 60 });
+    if (round < settings.cyclesBeforeLongBreak) {
+      pattern.push({ phase: "short-break", seconds: settings.shortBreakMinutes * 60 });
+    } else {
+      pattern.push({ phase: "long-break", seconds: settings.longBreakMinutes * 60 });
+    }
+  }
+  return pattern;
+}

@@ -5,7 +5,16 @@ import { describe, expect, it } from "vitest";
 // There is one session clock, and it is in packages/spaces/src/session/model.ts. A surface that shows the session may read it and may not keep time of its
 // own, so none of them calls Date.now(), performance.now() or setInterval(). This is the invariant that has held by convention since Phase 10, as a test.
 const root = join(import.meta.dirname, "..");
-const SURFACES = ["shell/focus", "shell/session", "shell/TimerDock.tsx", "shell/audio", "spaces/home/destinations/FocusDestination.tsx", "spaces/home/destinations/TodayDestination.tsx", "spaces/workspace/tools/TimerTool.tsx"];
+const SURFACES = [
+  "shell/focus",
+  "shell/session",
+  "shell/TimerDock.tsx",
+  "shell/audio",
+  "spaces/home/destinations/FocusDestination.tsx",
+  "spaces/home/focus",
+  "spaces/home/destinations/TodayDestination.tsx",
+  "spaces/workspace/tools/TimerTool.tsx",
+];
 
 function files(path: string): string[] {
   const full = join(root, path);

@@ -21,6 +21,7 @@ import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from 
 import { canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
 import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
+import { focusRecap, formatSylvieFocusContext, resolveFocusContext } from "@/lib/ai/sylvie/focus-context";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
@@ -169,6 +170,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // Sylf Native's choices for a turn (opt-in, Stage 6): how hard she thinks, and what to make in this reply. Absent, nothing changes.
     let thinkingInput: unknown;
     let skillsInput: unknown;
+    let focusContextInput: unknown;
 
     const contentType = req.headers.get("content-type") || "";
 
@@ -185,6 +187,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       workspaceInput = formData.get("workspace");
       thinkingInput = formData.get("thinking");
       skillsInput = formData.get("skills");
+      focusContextInput = formData.get("focusContext") ?? formData.get("focus");
       const pageStr = formData.get("pageContext");
       if (typeof pageStr === "string" && pageStr.length <= 500) {
         try { pageInput = JSON.parse(pageStr); } catch {}
@@ -210,6 +213,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       workspaceInput = body.workspace;
       thinkingInput = body.thinking;
       skillsInput = body.skills;
+      focusContextInput = body.focusContext ?? body.focus;
     }
     const surface = parseSylvieSurface(surfaceInput);
     const canvas = surface === "canvas";
@@ -221,6 +225,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // Checked against strict allowlists (`turn-options.ts`); anything else is ignored as if it were absent.
     const thinkingChoice = parseSylvieThinking(thinkingInput);
     const skills = parseSylvieSkills(skillsInput);
+    const hasFocusContext = focusContextInput !== undefined && focusContextInput !== null && focusContextInput !== "";
 
     if (typeof messageText !== "string" || typeof modelPreference !== "string") {
       return NextResponse.json({ error: "Invalid message." }, { status: 400 });
@@ -305,12 +310,15 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       return NextResponse.json({ error: "Empty message" }, { status: 400 });
     }
 
+    const resolvedFocusContext = hasFocusContext ? await resolveFocusContext(userId, focusContextInput) : null;
+
     // ── Cheap-Answer Engine: easy low-reasoning questions from every genre
     //    are answered deterministically (math, units, dates, app stats…)
     //    before the LLM — no tokens, no quota, saved to the session. ──
     if (!hasImageInput && messageText && !contextOverride && modelPreference === "auto" && !answering && !workspace && !skills && !isSylvieCalendarRequest(messageText, [], page)) {
       const cheapContext = recallCheapContext(userId, sessionIdStr);
-      const cheap = await resolveCheapAnswer(userId, messageText, cheapContext);
+      const recap = focusRecap(messageText, resolvedFocusContext);
+      const cheap = recap ? { content: recap } : await resolveCheapAnswer(userId, messageText, cheapContext);
       if (cheap) {
         try {
           const fallbackTitle =
@@ -340,7 +348,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           });
 
 
-          rememberCheapContext(userId, String(detSessionId), cheap.intentId, cheap.params);
+          if ("intentId" in cheap) rememberCheapContext(userId, String(detSessionId), cheap.intentId, cheap.params);
           return NextResponse.json(
             {
               userMessage: detUserMessage,
@@ -508,11 +516,11 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const localDate = TimezoneService.getUserLocalDate(timezone);
     const { classifyWorkload } = await import("@/lib/ai/agent-router");
     const workloadResult = classifyWorkload(messageText || "", undefined, {
-      hasMedia: imageParts.length > 0, isFocusMode: page?.path === "/focus",
+      hasMedia: imageParts.length > 0, isFocusMode: page?.path === "/focus" || Boolean(resolvedFocusContext),
     });
     const currentAgent = workloadResult.agent;
     const knowledge = retrieveSylvieKnowledge({ message: messageText, page, recentUserMessages: normalizedHistory.filter((turn) => turn.role === "user").map((turn) => turn.content ?? "") });
-    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge), formatSylvieWorkspace(workspace)].filter(Boolean).join("\n\n");
+    const reference = [formatSylviePage(page), formatSylvieKnowledge(knowledge), formatSylvieWorkspace(workspace), formatSylvieFocusContext(resolvedFocusContext)].filter(Boolean).join("\n\n");
     // The canvas adds its display tools (steps, a question, bringing a window forward) and its web research (`searchWeb`, `readWebPage`);
     // none is a mutation tool and none reaches the executor. The window's `googleSearch` (a Gemini summary with no pages behind it) is left
     // out there: on the canvas every finding comes from a page she can show as a source.
@@ -532,6 +540,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
+    const focusSharingNotice = resolvedFocusContext
+      ? "[The student shared their current study context in the FOCUS SESSION REFERENCE for this turn.]\n"
+      : "";
     // The model's copy of the student's message says when their windows came with it. What she can see changes from one message to the
     // next (they agree to share, hide a window, open another), and in the Stage 6 live run she said she had no page while that page was
     // in this turn's reference, because she had said so one message earlier. Only a count goes here: the windows' own words stay in
@@ -541,7 +552,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       : "";
     const currentUserMsg: NormalizedMessage = {
       role: "user",
-      content: sharing + (answered
+      content: sharing + focusSharingNotice + (answered
         ? `[The student is answering your question: "${answered.question.text}"]\n${messageText || "(They sent a picture.)"}`
         : messageText || "Please analyze this attachment."),
       parts: imageParts.length ? imageParts : undefined

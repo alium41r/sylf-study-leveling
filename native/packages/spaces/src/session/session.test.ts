@@ -544,6 +544,26 @@ describe("modes and breaks", () => {
     vi.advanceTimersByTime(6 * MINUTE);
     expect(session.readout()).toMatchObject({ status: "paused", phase: "focus" });
   });
+  it("banks the time actually taken when the student ends a break", () => {
+    const { session } = model();
+    session.setMode("freeflow");
+    session.start();
+    vi.advanceTimersByTime(10 * MINUTE);
+    expect(session.takeBreak()).toBe(true);
+    vi.advanceTimersByTime(40 * SECOND);
+    expect(session.pause()).toBe(true);
+    vi.advanceTimersByTime(3 * MINUTE);
+    expect(session.endBreak()).toBe(true);
+    expect(session.readout()).toMatchObject({ status: "running", phase: "focus", focusSeconds: 600, breakSeconds: 40 });
+    expect(session.state().active?.operations.at(-1)).toMatchObject({ action: "RESUME", focus: 600, breaks: 40 });
+  });
+
+  it("clears omitted associations only when the caller explicitly passes null", () => {
+    const { session } = model();
+    session.setPlan({ title: null, subject: "Physics", subjectId: 12, questId: 34 });
+    expect(session.start({ subject: null, subjectId: null, questId: null })).toBe(true);
+    expect(session.state().active).toMatchObject({ subject: null, subjectId: null, questId: null });
+  });
   it("refuses a break in a scheduled mode", () => {
     const { session } = model();
     session.setMode("pomodoro");
@@ -644,5 +664,188 @@ describe("a session studied with a party (ADR 0015 decision 11, owner decision E
     raw.active.party = { partyId: "nope" };
     expect(parseSessionState(raw).active?.party).toBeUndefined();
     expect(parseSessionState(raw).active?.clientKey).toBe(session.state().active!.clientKey);
+  });
+});
+
+describe("custom intervals, objectives, settlement and away tracking", () => {
+  it("runs custom intervals mode with clamped cycle settings and survives serialization", () => {
+    const { session, storage } = model();
+    expect(session.setCustomIntervals({ focusMinutes: 35, shortBreakMinutes: 7, longBreakMinutes: 18, cyclesBeforeLongBreak: 2, autoStartBreak: true, autoStartFocus: false })).toBe(true);
+    expect(session.setMode("custom")).toBe(true);
+    expect(session.readout()).toMatchObject({ status: "idle", clock: 35 * 60, label: "CUSTOM FOCUS 1/2" });
+    expect(session.start({ title: "Custom Cycle" })).toBe(true);
+    expect(session.state().active?.phase).toEqual({ mode: "custom", label: "CUSTOM FOCUS 1/2", round: 1, rounds: 2, seconds: 35 * 60 });
+    vi.advanceTimersByTime(35 * MINUTE + 10);
+    expect(session.readout()).toMatchObject({ status: "running", phase: "short-break", label: "SHORT BREAK" });
+    expect(session.readout().clock).toBeGreaterThanOrEqual(7 * 60 - 1);
+    vi.advanceTimersByTime(7 * MINUTE + 10);
+    expect(session.readout()).toMatchObject({ status: "paused", phase: "focus", clock: 35 * 60, label: "CUSTOM FOCUS 2/2" });
+    const restored = model(storage);
+    expect(restored.session.state().active?.phase?.mode).toBe("custom");
+    expect(restored.session.state().customIntervals?.focusMinutes).toBe(35);
+  });
+
+  it("manages session objectives from pending to active and carries unfinished items forward", () => {
+    const { session } = model();
+    const first = session.addObjective("Solve problem set A");
+    const second = session.addObjective("Read chapter 4");
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(session.toggleObjective(first!.id)).toBe(true);
+
+    session.start({ title: "Deep study", objectives: ["Review lecture notes"] });
+    expect(session.state().pendingObjectives).toBeUndefined();
+    expect(session.state().active?.objectives).toHaveLength(3);
+
+    vi.advanceTimersByTime(5 * MINUTE);
+    const ended = session.end({ completeQuest: true });
+    expect(ended?.completeQuest).toBeUndefined();
+    expect(session.carryUnfinishedObjectives(ended!.clientKey)).toBe(2);
+    expect(session.state().pendingObjectives?.map((o) => o.text)).toEqual(["Read chapter 4", "Review lecture notes"]);
+    expect(session.carryUnfinishedObjectives(ended!.clientKey)).toBe(0);
+  });
+
+  it("records completeQuest on ended session only when questId exists and merges quest settlement", () => {
+    const { session } = model();
+    session.start({ title: "Quest A", questId: 42, goalId: 9, goalTitle: "Linear Algebra", subjectColor: "#4f46e5" });
+    vi.advanceTimersByTime(10 * MINUTE);
+    const ended = session.end({ completeQuest: true })!;
+    expect(ended.completeQuest).toBe(true);
+    expect(ended.goalId).toBe(9);
+    expect(ended.goalTitle).toBe("Linear Algebra");
+
+    expect(
+      session.settleAccepted(ended.clientKey, {
+        serverId: 900,
+        focusSeconds: 600,
+        breakSeconds: 0,
+        settlement: {
+          durationSeconds: 600,
+          breakSeconds: 0,
+          xpGained: 120,
+          sylphGained: 30,
+          totalSylphEarned: 30,
+          questCompleted: false,
+          questXp: 0,
+          questSylph: 0,
+          hpHealed: 0,
+          level: 3,
+          hunterRank: "D",
+          levelsGained: 0,
+          didRankUp: false,
+          masteryGranted: 5,
+        },
+      })
+    ).toBe(true);
+
+    expect(
+      session.settleAccepted(ended.clientKey, {
+        serverId: 900,
+        focusSeconds: 600,
+        breakSeconds: 0,
+        settlement: {
+          xpGained: 80,
+          sylphGained: 25,
+          totalSylphEarned: 55,
+          questCompleted: true,
+          questXp: 80,
+          questSylph: 25,
+          hpHealed: 10,
+          level: 4,
+          hunterRank: "C",
+          levelsGained: 1,
+          didRankUp: true,
+          masteryGranted: 5,
+        },
+      })
+    ).toBe(true);
+
+    expect(session.state().ended[0].settlement).toMatchObject({
+      durationSeconds: 600,
+      xpGained: 200,
+      sylphGained: 55,
+      questCompleted: true,
+      questXp: 80,
+      questSylph: 25,
+      level: 4,
+      hunterRank: "C",
+      didRankUp: true,
+    });
+  });
+
+  it("preserves prior session sylph in totalSylphEarned when merging a partial follow-up quest settlement", () => {
+    const { session } = model();
+    session.start({ title: "Quest follow-up" });
+    vi.advanceTimersByTime(5 * MINUTE);
+    const ended = session.end()!;
+
+    session.settleAccepted(ended.clientKey, {
+      serverId: 901,
+      focusSeconds: 300,
+      breakSeconds: 0,
+      settlement: {
+        durationSeconds: 300,
+        xpGained: 60,
+        sylphGained: 15,
+        totalSylphEarned: 15,
+        questCompleted: false,
+        questXp: 0,
+        questSylph: 0,
+        hpHealed: 0,
+        level: 3,
+        hunterRank: "D",
+        levelsGained: 0,
+        didRankUp: false,
+        masteryGranted: 5,
+      },
+    });
+
+    session.settleAccepted(ended.clientKey, {
+      serverId: 901,
+      focusSeconds: 300,
+      breakSeconds: 0,
+      settlement: {
+        xpGained: 0,
+        sylphGained: 0,
+        totalSylphEarned: 50,
+        questCompleted: true,
+        questXp: 80,
+        questSylph: 50,
+        hpHealed: 10,
+        level: 4,
+        hunterRank: "C",
+        levelsGained: 1,
+        didRankUp: true,
+        masteryGranted: 5,
+      },
+    });
+
+    expect(session.state().ended[0].settlement).toMatchObject({
+      xpGained: 140,
+      sylphGained: 65,
+      totalSylphEarned: 65,
+      questCompleted: true,
+      questSylph: 50,
+    });
+  });
+
+  it("tracks epoch-based away episodes when away exceeds threshold while running", () => {
+    const { session } = model();
+    session.start({ title: "Focused block" });
+    expect(session.noteAwayState(true, 10)).toBe(true);
+    vi.advanceTimersByTime(4 * SECOND);
+    expect(session.noteAwayState(false, 10)).toBe(true);
+    expect(session.state().active?.awayCount).toBeUndefined();
+
+    expect(session.noteAwayState(true, 10)).toBe(true);
+    vi.advanceTimersByTime(15 * SECOND);
+    expect(session.noteAwayState(false, 10)).toBe(true);
+    expect(session.state().active?.awayCount).toBe(1);
+
+    session.pause();
+    expect(session.noteAwayState(true, 10)).toBe(true);
+    vi.advanceTimersByTime(20 * SECOND);
+    expect(session.noteAwayState(false, 10)).toBe(true);
+    expect(session.state().active?.awayCount).toBe(1);
   });
 });

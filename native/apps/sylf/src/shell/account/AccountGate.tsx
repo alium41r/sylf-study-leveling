@@ -14,6 +14,8 @@ import { OnboardingSurface } from "./OnboardingSurface";
 import { SignInSurface } from "./SignInSurface";
 import { AccountAccessStatus } from "./AccountAccessStatus";
 import { audioEngine } from "../audio/engine";
+import { clearFocusBackdropCache } from "../focus/useFocusBackground";
+import { focusPreferencesStore } from "../focus/preferences";
 
 // Document content and saved layouts have their own persistence. Only the open window's transient selection is reset.
 const PERSONAL_TOOL_STATE = { thread: null, title: null, document: null, sound: null, done: null, day: null };
@@ -52,8 +54,10 @@ export default function AccountGate({ backend, workspace, home }: { backend: Bac
   // because the app may be closed in between.
   const lastOwner = useRef(auth.userId);
   useEffect(() => {
+    focusPreferencesStore.setAccountId(auth.userId ?? null);
     if (lastOwner.current !== null && lastOwner.current !== auth.userId) {
-      audioEngine.stop();
+      audioEngine.stopAll();
+      clearFocusBackdropCache();
       workspace.state().windows.forEach((window) => workspace.patchTool(window.id, PERSONAL_TOOL_STATE));
       home.select("today");
       home.setAccountOpen(false);

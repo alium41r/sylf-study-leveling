@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { APP_ORIGIN, CONTENT_SECURITY_POLICY, SECURE_WEB_PREFERENCES, isAppUrl, parseDevUrl, resolveInside } from "./security.mjs";
+import { APP_ORIGIN, CONTENT_SECURITY_POLICY, SECURE_WEB_PREFERENCES, isAppPermission, isAppUrl, parseDevUrl, resolveInside } from "./security.mjs";
 
 describe("desktop security policy", () => {
   it("uses hardened web preferences", () => {
@@ -26,5 +26,15 @@ describe("desktop security policy", () => {
     expect(resolveInside(root, "/index.html", path)).toBe(path.join(root, "index.html"));
     expect(resolveInside(root, "/../../etc/passwd", path)).toBeUndefined();
     expect(resolveInside(root, "/%2e%2e/secret", path)).toBeUndefined();
+  });
+  it("permits only interactive fullscreen from a trusted main frame", () => {
+    const own = `${APP_ORIGIN}/`;
+    const outside = "https://example.com";
+    expect(isAppPermission("fullscreen", true, own, own, undefined)).toBe(true);
+    expect(isAppPermission("fullscreen", false, own, own, undefined)).toBe(false);
+    expect(isAppPermission("fullscreen", true, outside, own, undefined)).toBe(false);
+    expect(isAppPermission("fullscreen", true, own, outside, undefined)).toBe(false);
+    expect(isAppPermission("automatic-fullscreen", true, own, own, undefined)).toBe(false);
+    expect(isAppPermission("media", true, own, own, undefined)).toBe(false);
   });
 });

@@ -27,11 +27,13 @@ export function detectCapabilities(): PlatformCapabilities {
     // Pen availability on desktop is only known once a pen event arrives (PointerEvent.pointerType === "pen").
     input: { stylus: "unknown", hover: media("(hover: hover)"), finePointer: media("(pointer: fine)") },
     display: { refreshRates: [], scale: typeof devicePixelRatio === "number" ? devicePixelRatio : 1 },
+    supportsFullscreen: typeof document !== "undefined" && Boolean(document.fullscreenEnabled),
     model: desktop ? `Electron ${desktop.versions.electron ?? "?"} / Chromium ${desktop.versions.chrome ?? "?"}` : (typeof navigator === "undefined" ? "unknown" : navigator.userAgent),
   };
 }
 
 export function createAdapters(): PlatformAdapters {
+  const fullscreenSupported = typeof document !== "undefined" && Boolean(document.fullscreenEnabled);
   return {
     crypto: {
       randomUUID: () => globalThis.crypto.randomUUID(),
@@ -55,5 +57,27 @@ export function createAdapters(): PlatformAdapters {
     audio: { backgroundPlayback: bridge() !== undefined },
     session: { backgroundSession: bridge() ? "desktop" : "unavailable" },
     files: { picker: true },
+    fullscreen: {
+      supported: fullscreenSupported,
+      isFullscreen: () => typeof document !== "undefined" && Boolean(document.fullscreenElement),
+      async enter() {
+        if (!fullscreenSupported || typeof document === "undefined") return false;
+        try {
+          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+          return Boolean(document.fullscreenElement);
+        } catch {
+          return false;
+        }
+      },
+      async exit() {
+        if (typeof document === "undefined" || !document.fullscreenElement) return;
+        await document.exitFullscreen().catch(() => undefined);
+      },
+      subscribe(listener) {
+        if (typeof document === "undefined") return () => undefined;
+        document.addEventListener("fullscreenchange", listener);
+        return () => document.removeEventListener("fullscreenchange", listener);
+      },
+    },
   };
 }

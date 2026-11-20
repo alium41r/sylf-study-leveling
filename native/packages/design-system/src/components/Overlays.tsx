@@ -61,12 +61,12 @@ function usePresence(open: boolean, exitMs: number) {
   return present;
 }
 
-function Scrim({ open, onPress, label = "Dismiss" }: { open: boolean; onPress: () => void; label?: string }) {
+function Scrim({ open, onPress, label = "Dismiss", transparent = false }: { open: boolean; onPress: () => void; label?: string; transparent?: boolean }) {
   const { color, motion } = useTheme();
   const opacity = useSharedValue(0);
   useEffect(() => { opacity.value = fade(open ? 1 : 0, motion, "base"); }, [open, motion, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }, style]}><Pressable role="button" aria-label={label} style={StyleSheet.absoluteFill} onPress={onPress} tabIndex={-1} /></Animated.View>;
+  return <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: transparent ? "transparent" : color.scrim }, style]}><Pressable role="button" aria-label={label} style={StyleSheet.absoluteFill} onPress={onPress} tabIndex={-1} /></Animated.View>;
 }
 
 export interface PopoverProps { open: boolean; anchor: RefObject<ViewHandle | null>; onClose: () => void; side?: Side; children: ReactNode; label: string; width?: number; matchWidth?: boolean; point?: { x: number; y: number } }
@@ -110,11 +110,16 @@ function PopoverBody({ open, anchor, onClose, side, children, label, width, matc
         ref={body as never}
         role="dialog"
         aria-label={label}
-        onLayout={onLayout}
-        style={[surface("float", "lg"), { position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, width: matchWidth && rect ? Math.max(rect.width, 200) : width, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24, overflow: "hidden" }, tuckStyle, animated]}
+        style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24 }, animated]}
       >
-        {children}
-        <Corners behind={theme.color.ground} />
+        {/* Measure on a plain View: Reanimated's Animated.View wrapper can skip initial onLayout on web. */}
+        <View
+          onLayout={onLayout}
+          style={[surface("float", "lg"), { flexShrink: 1, width: matchWidth && rect ? Math.max(rect.width, 200) : width, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24, overflow: "hidden" }, tuckStyle]}
+        >
+          {children}
+          <Corners behind={theme.color.ground} />
+        </View>
       </Animated.View>
     </View>
   );
@@ -200,9 +205,11 @@ function TooltipBody({ anchor, text, shortcut, side, colors, radius, gap }: { an
   const placement = rect && size ? placeFloating(rect, size, windowSize, insets, side, 6) : null;
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
-    <Animated.View pointerEvents="none" role="tooltip" onLayout={(e) => setSize(e.nativeEvent.layout)} style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, flexDirection: "row", gap, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius, backgroundColor: colors.inverse.fill }, animated]}>
-      <Text variant="caption" style={{ color: colors.inverse.on }}>{text}</Text>
-      {shortcut ? <Text variant="micro" style={{ color: colors.inverse.on, opacity: 0.75 }}>{shortcut}</Text> : null}
+    <Animated.View pointerEvents="none" role="tooltip" style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0 }, animated]}>
+      <View onLayout={(e) => setSize(e.nativeEvent.layout)} style={{ flexDirection: "row", gap, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius, backgroundColor: colors.inverse.fill }}>
+        <Text variant="caption" style={{ color: colors.inverse.on }}>{text}</Text>
+        {shortcut ? <Text variant="micro" style={{ color: colors.inverse.on, opacity: 0.75 }}>{shortcut}</Text> : null}
+      </View>
     </Animated.View>
   );
 }
@@ -217,7 +224,7 @@ function useKeyboardHeight() {
   return height;
 }
 
-export interface SheetProps { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; modal?: boolean; headerAccessory?: ReactNode }
+export interface SheetProps { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; width?: number; modal?: boolean; transparentBackdrop?: boolean; headerAccessory?: ReactNode }
 
 /** A bottom sheet in compact windows, an edge panel otherwise. Same content and same gesture, either way. */
 export function Sheet(props: SheetProps) {
@@ -225,7 +232,7 @@ export function Sheet(props: SheetProps) {
   return present ? <Portal><SheetBody {...props} /></Portal> : null;
 }
 
-function SheetBody({ open, onClose, title, children, footer, width = 420, modal = true, headerAccessory }: SheetProps) {
+function SheetBody({ open, onClose, title, children, footer, width = 420, modal = true, transparentBackdrop = false, headerAccessory }: SheetProps) {
   const theme = useTheme();
   const { space, motion, surface, color } = theme;
   const { size, width: windowWidth, height: windowHeight } = useWindowClass();
@@ -267,7 +274,7 @@ function SheetBody({ open, onClose, title, children, footer, width = 420, modal 
 
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
-      {modal ? <Scrim open={open} onPress={onClose} /> : null}
+      {modal ? <Scrim open={open} onPress={onClose} transparent={transparentBackdrop} /> : null}
       <Animated.View ref={body as never} role="dialog" aria-modal={modal || undefined} aria-label={title} accessibilityViewIsModal={modal} style={[surface("float", "xl"), { position: "absolute", overflow: "hidden" }, placement, animated]}>
         <GestureDetector gesture={drag}>
           <View>

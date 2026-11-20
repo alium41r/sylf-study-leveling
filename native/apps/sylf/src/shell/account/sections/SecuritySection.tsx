@@ -1,16 +1,21 @@
-// Security: the password, the devices signed in, signing out everywhere, and the accounts linked. Ending a device really ends it, and this device is marked.
-// An account made with a provider has no password, and says so rather than offering one. There is no two-step sign-in: it is a stub on the server, so
-// nothing here pretends to be one, and linking a provider is not here either, for the same reason.
-import { useState } from "react";
-import { View } from "react-native";
-import { Badge, Button, Callout, Dialog, ListRow, Sheet, Stack, Text, TextField, useNotice, useTheme } from "@sylf/design-system";
+// Security: password change, active devices, sign-out everywhere, and linked OAuth accounts.
+import { useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
+import { Badge, Button, Callout, Dialog, Placeholder, Sheet, Stack, Text, TextField, useNotice, useTheme } from "@sylf/design-system";
 import type { DeviceSession, UserStats } from "@sylf/backend";
 import { useBackend, useLiveBackend } from "../../backend";
 import { describeFailureText } from "../failure";
+import { validatePasswordFields } from "../settings-model";
 import { useConnections, useDevices } from "../useAccount";
-import { AccountSection } from "./Section";
+import { AccountSection, SettingsGroup, SettingsRow } from "./Section";
 
-const PROVIDER_NAMES: Record<string, string> = { GOOGLE: "Google", GITHUB: "GitHub", DISCORD: "Discord", INSTAGRAM: "Instagram", APPLE: "Apple" };
+const PROVIDER_NAMES: Record<string, string> = {
+  GOOGLE: "Google",
+  GITHUB: "GitHub",
+  DISCORD: "Discord",
+  INSTAGRAM: "Instagram",
+  APPLE: "Apple",
+};
 
 function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { space } = useTheme();
@@ -21,130 +26,386 @@ function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const close = () => { setCurrent(""); setNext(""); setAgain(""); setFailure(null); onClose(); };
-  const problem = next && next.length < 6 ? "Use at least 6 characters." : again && again !== next ? "The two passwords don't match." : next && next === current ? "Choose a different password from the current one." : null;
+
+  useEffect(() => {
+    if (!open) {
+      setCurrent("");
+      setNext("");
+      setAgain("");
+      setFailure(null);
+    }
+  }, [open]);
+
+  const close = () => {
+    setCurrent("");
+    setNext("");
+    setAgain("");
+    setFailure(null);
+    onClose();
+  };
+
+  const fieldErrors = validatePasswordFields({ current, next, confirm: again });
+  const canSubmit = !busy && !fieldErrors.next && !fieldErrors.confirm && Boolean(current && next && again);
+
   const save = async () => {
-    if (!backend || busy || problem || !current || !next || !again) return;
-    setBusy(true); setFailure(null);
-    try { await backend.reads.account.changePassword(current, next); notice("Password changed. Your other devices were signed out."); backend.resources.invalidate("account-devices"); close(); }
-    catch (error) { setFailure(error instanceof Error && "detail" in error && (error as { detail?: { code?: string } }).detail?.code === "password_incorrect" ? "That isn't your current password." : describeFailureText(error)); }
+    if (!backend || !canSubmit) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await backend.reads.account.changePassword(current, next);
+      notice("Password updated. Other devices signed out.");
+      backend.resources.invalidate("account-devices");
+      close();
+    } catch (error) {
+      setFailure(
+        error instanceof Error && "detail" in error && (error as { detail?: { code?: string } }).detail?.code === "password_incorrect"
+          ? "Incorrect current password."
+          : describeFailureText(error),
+      );
+    }
     setBusy(false);
   };
+
   return (
-    <Sheet open={open} onClose={close} title="Change password">
-      <View style={{ padding: space.lg }}>
-        <Stack gap="md">
-          <TextField label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" testID="account-current-password" />
-          <TextField label="New password" helper="At least 6 characters." value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" testID="account-new-password" />
-          <TextField label="Again, to be sure" value={again} onChangeText={setAgain} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" error={problem ?? undefined} testID="account-confirm-password" />
-          {failure ? <View role="alert" testID="account-password-error"><Text variant="small" tone="critical">{failure}</Text></View> : null}
-          <Button title={busy ? "Saving" : "Change password"} variant="emphasis" disabled={busy || Boolean(problem) || !current || !next || !again} testID="account-password-save" onPress={() => void save()} />
-        </Stack>
-      </View>
+    <Sheet
+      open={open}
+      onClose={close}
+      title="Change password"
+      footer={
+        <Button
+          title={busy ? "Saving" : "Update password"}
+          variant="emphasis"
+          fill
+          disabled={!canSubmit}
+          testID="account-password-save"
+          onPress={() => void save()}
+        />
+      }
+    >
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 460 }}>
+        <View style={{ padding: space.lg }}>
+          <Stack gap="md">
+            <TextField
+              label="Current password"
+              value={current}
+              onChangeText={setCurrent}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="current-password"
+              testID="account-current-password"
+            />
+            <TextField
+              label="New password"
+              helper="At least 6 characters."
+              error={fieldErrors.next ?? undefined}
+              value={next}
+              onChangeText={setNext}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              testID="account-new-password"
+            />
+            <TextField
+              label="Confirm password"
+              value={again}
+              onChangeText={setAgain}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              error={fieldErrors.confirm ?? undefined}
+              testID="account-confirm-password"
+            />
+            {failure ? (
+              <View role="alert" testID="account-password-error">
+                <Text variant="small" tone="critical">{failure}</Text>
+              </View>
+            ) : null}
+          </Stack>
+        </View>
+      </ScrollView>
     </Sheet>
   );
 }
 
-function Devices() {
+function DevicesGroup({ stats }: { stats: UserStats }) {
+  const { space } = useTheme();
   const backend = useLiveBackend();
+  const authBackend = useBackend();
   const notice = useNotice();
   const result = useDevices();
   const [ending, setEnding] = useState<DeviceSession | null>(null);
-  const end = async () => {
+  const [allOpen, setAllOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busyAll, setBusyAll] = useState(false);
+  const [errorAll, setErrorAll] = useState<string | null>(null);
+
+  const endDevice = async () => {
     if (!backend || !ending) return;
     const target = ending;
     setEnding(null);
-    try { await backend.reads.account.endDevice(target.id); notice(`${target.device} was signed out.`); }
-    catch (error) { notice(describeFailureText(error)); }
+    try {
+      await backend.reads.account.endDevice(target.id);
+      notice(`${target.device} signed out.`);
+    } catch (error) {
+      notice(describeFailureText(error));
+    }
     backend.resources.invalidate("account-devices");
   };
-  if (!result) return <Text tone="soft">Loading your devices.</Text>;
-  if (!result.data) return <Callout tone="caution" title="Devices didn't load" message={result.live.failure ?? "Try again in a moment."} />;
-  return (
-    <Stack gap="xs" testID="account-devices">
-      {result.data.map((device) => (
-        <View key={device.id} testID={`account-device-${device.id}`}>
-          <ListRow title={device.device} detail={[device.platform, device.lastActive].filter(Boolean).join(", ")} trailing={device.isCurrent ? <Badge label="This device" tone="accent" /> : <Button title="Sign out" size="small" variant="ghost" testID={`account-end-${device.id}`} onPress={() => setEnding(device)} />} />
-        </View>
-      ))}
-      <Dialog open={ending !== null} onClose={() => setEnding(null)} title={`Sign out ${ending?.device ?? "this device"}?`} message="It stops working at once, and anything it holds that wasn't saved stays on it." actions={[{ label: "Not now", onPress: () => setEnding(null) }, { label: "Sign out", variant: "critical", onPress: () => void end() }]} />
-    </Stack>
-  );
-}
 
-function SignOutEverywhere({ stats }: { stats: UserStats }) {
-  const { space } = useTheme();
-  const backend = useBackend();
-  const notice = useNotice();
-  const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  const close = () => { setOpen(false); setPassword(""); setFailure(null); };
-  const go = async () => {
-    if (!backend || busy) return;
-    setBusy(true); setFailure(null);
-    try { await backend.reads.account.signOutEverywhere(stats.hasPassword ? password : undefined); close(); notice("Signed out everywhere."); await backend.auth.signOut(); }
-    catch (error) { setFailure(describeFailureText(error)); }
-    setBusy(false);
+  const closeAll = () => {
+    setAllOpen(false);
+    setPassword("");
+    setErrorAll(null);
   };
+
+  const signOutAll = async () => {
+    if (!authBackend || busyAll) return;
+    setBusyAll(true);
+    setErrorAll(null);
+    try {
+      await authBackend.reads.account.signOutEverywhere(stats.hasPassword ? password : undefined);
+      closeAll();
+      notice("Signed out everywhere.");
+      await authBackend.auth.signOut();
+    } catch (error) {
+      setErrorAll(describeFailureText(error));
+    }
+    setBusyAll(false);
+  };
+
+  const headerAction = (
+    <Button
+      title="Sign out all"
+      size="small"
+      variant="ghost"
+      testID="account-sign-out-all"
+      onPress={() => setAllOpen(true)}
+    />
+  );
+
   return (
     <>
-      <View style={{ flexDirection: "row" }}><Button title="Sign out everywhere" variant="ghost" testID="account-sign-out-all" onPress={() => setOpen(true)} /></View>
-      <Sheet open={open} onClose={close} title="Sign out everywhere">
-        <View style={{ padding: space.lg }}>
-          <Stack gap="md">
-            <Text variant="small">Every device is signed out, this one too. You'll sign in again here.</Text>
-            {stats.hasPassword ? <TextField label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" testID="account-signout-all-password" /> : null}
-            {failure ? <View role="alert" testID="account-signout-all-error"><Text variant="small" tone="critical">{failure}</Text></View> : null}
-            <Button title={busy ? "Working" : "Sign out everywhere"} variant="critical" disabled={busy || (stats.hasPassword === true && !password)} testID="account-signout-all-confirm" onPress={() => void go()} />
-          </Stack>
-        </View>
+      <SettingsGroup label="Active devices" action={headerAction} testID="account-devices">
+        {!result ? (
+          <View style={{ padding: space.md, gap: space.sm }}>
+            <Placeholder height={16} width="50%" />
+            <Placeholder height={14} width="35%" />
+          </View>
+        ) : !result.data ? (
+          <View style={{ padding: space.md, gap: space.sm }}>
+            <Callout
+              tone={result.live.offline ? "caution" : "critical"}
+              title={result.live.offline ? "Offline" : "Devices unavailable"}
+              message={result.live.offline ? "Connect to view active devices." : result.live.failure ?? "Try again in a moment."}
+            />
+            <View style={{ flexDirection: "row" }}>
+              <Button title="Retry" icon="reset" size="small" variant="quiet" onPress={() => result.live.retry()} />
+            </View>
+          </View>
+        ) : result.data.length === 0 ? (
+          <View style={{ padding: space.md }}>
+            <Text variant="small" tone="soft">No active sessions.</Text>
+          </View>
+        ) : (
+          result.data.map((device, idx) => (
+            <SettingsRow
+              key={device.id}
+              icon="device"
+              iconTone={device.isCurrent ? "accent" : "soft"}
+              title={device.device}
+              detail={[device.platform, device.lastActive].filter(Boolean).join(" · ") || undefined}
+              badge={device.isCurrent ? <Badge label="This device" tone="accent" /> : undefined}
+              trailing={
+                device.isCurrent ? undefined : (
+                  <Button
+                    title="Sign out"
+                    size="small"
+                    variant="ghost"
+                    testID={`account-end-${device.id}`}
+                    onPress={() => setEnding(device)}
+                  />
+                )
+              }
+              divider={idx < result.data!.length - 1}
+              testID={`account-device-${device.id}`}
+            />
+          ))
+        )}
+      </SettingsGroup>
+
+      <Dialog
+        open={ending !== null}
+        onClose={() => setEnding(null)}
+        title={`Sign out ${ending?.device ?? "this device"}?`}
+        message="It disconnects immediately. Unsaved local changes remain on that device."
+        actions={[
+          { label: "Cancel", onPress: () => setEnding(null) },
+          { label: "Sign out", variant: "critical", onPress: () => void endDevice() },
+        ]}
+      />
+
+      <Sheet
+        open={allOpen}
+        onClose={closeAll}
+        title="Sign out everywhere"
+        footer={
+          <Button
+            title={busyAll ? "Working" : "Sign out all devices"}
+            variant="critical"
+            fill
+            disabled={busyAll || (stats.hasPassword === true && !password)}
+            testID="account-signout-all-confirm"
+            onPress={() => void signOutAll()}
+          />
+        }
+      >
+        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 400 }}>
+          <View style={{ padding: space.lg }}>
+            <Stack gap="md">
+              <Text variant="small" tone="soft">Signs out every active session, including this device.</Text>
+              {stats.hasPassword ? (
+                <TextField
+                  label="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  testID="account-signout-all-password"
+                />
+              ) : null}
+              {errorAll ? (
+                <View role="alert" testID="account-signout-all-error">
+                  <Text variant="small" tone="critical">{errorAll}</Text>
+                </View>
+              ) : null}
+            </Stack>
+          </View>
+        </ScrollView>
       </Sheet>
     </>
   );
 }
 
-function Connected({ stats }: { stats: UserStats }) {
+function ConnectionsGroup({ stats }: { stats: UserStats }) {
+  const { space } = useTheme();
   const backend = useLiveBackend();
   const notice = useNotice();
   const result = useConnections();
   const [asking, setAsking] = useState<string | null>(null);
+
   const linked = (result?.data ?? []).filter((connection) => connection.isLinked);
+  const onlyWay = !stats.hasPassword && linked.length === 1;
+
   const unlink = async () => {
     if (!backend || !asking) return;
     const provider = asking;
     setAsking(null);
-    try { await backend.reads.account.unlink(provider); notice(`${PROVIDER_NAMES[provider] ?? provider} unlinked.`); }
-    catch (error) { notice(describeFailureText(error)); }
+    try {
+      await backend.reads.account.unlink(provider);
+      notice(`${PROVIDER_NAMES[provider] ?? provider} unlinked.`);
+    } catch (error) {
+      notice(describeFailureText(error));
+    }
     backend.resources.invalidate("account-connections");
   };
-  if (!result) return <Text tone="soft">Loading your linked accounts.</Text>;
-  if (!result.data) return <Callout tone="caution" title="Linked accounts didn't load" message={result.live.failure ?? "Try again in a moment."} />;
-  const onlyWay = !stats.hasPassword && linked.length === 1;
+
   return (
-    <Stack gap="xs" testID="account-connections">
-      {linked.length ? linked.map((connection) => (
-        <View key={connection.provider} testID={`account-connection-${connection.provider}`}>
-          <ListRow title={PROVIDER_NAMES[connection.provider] ?? connection.provider} detail={connection.email ?? connection.username ?? "Linked"} trailing={<Button title="Unlink" size="small" variant="ghost" disabled={onlyWay} testID={`account-unlink-${connection.provider}`} onPress={() => setAsking(connection.provider)} />} />
-        </View>
-      )) : <Text variant="small" tone="soft">No other accounts are linked.</Text>}
-      {onlyWay ? <Text variant="caption" tone="soft">This is your only way to sign in, so it can't be unlinked.</Text> : null}
-      <Dialog open={asking !== null} onClose={() => setAsking(null)} title={`Unlink ${PROVIDER_NAMES[asking ?? ""] ?? "this account"}?`} message="You won't be able to sign in with it any more." actions={[{ label: "Not now", onPress: () => setAsking(null) }, { label: "Unlink", variant: "critical", onPress: () => void unlink() }]} />
-    </Stack>
+    <>
+      <SettingsGroup label="Connected accounts" testID="account-connections">
+        {!result ? (
+          <View style={{ padding: space.md, gap: space.sm }}>
+            <Placeholder height={16} width="45%" />
+          </View>
+        ) : !result.data ? (
+          <View style={{ padding: space.md, gap: space.sm }}>
+            <Callout
+              tone={result.live.offline ? "caution" : "critical"}
+              title={result.live.offline ? "Offline" : "Connections unavailable"}
+              message={result.live.offline ? "Connect to view connected accounts." : result.live.failure ?? "Try again in a moment."}
+            />
+            <View style={{ flexDirection: "row" }}>
+              <Button title="Retry" icon="reset" size="small" variant="quiet" onPress={() => result.live.retry()} />
+            </View>
+          </View>
+        ) : linked.length === 0 ? (
+          <View style={{ padding: space.md }}>
+            <Text variant="small" tone="soft">No linked providers.</Text>
+          </View>
+        ) : (
+          linked.map((connection, idx) => (
+            <SettingsRow
+              key={connection.provider}
+              icon="link"
+              title={PROVIDER_NAMES[connection.provider] ?? connection.provider}
+              detail={
+                onlyWay
+                  ? [connection.email ?? connection.username, "Primary sign-in method"].filter(Boolean).join(" · ")
+                  : connection.email ?? connection.username ?? "Linked"
+              }
+              trailing={
+                <Button
+                  title="Unlink"
+                  size="small"
+                  variant="ghost"
+                  disabled={onlyWay}
+                  testID={`account-unlink-${connection.provider}`}
+                  onPress={() => setAsking(connection.provider)}
+                />
+              }
+              divider={idx < linked.length - 1}
+              testID={`account-connection-${connection.provider}`}
+            />
+          ))
+        )}
+      </SettingsGroup>
+
+      <Dialog
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        title={`Unlink ${PROVIDER_NAMES[asking ?? ""] ?? "account"}?`}
+        message="You won't be able to sign in with it anymore."
+        actions={[
+          { label: "Cancel", onPress: () => setAsking(null) },
+          { label: "Unlink", variant: "critical", onPress: () => void unlink() },
+        ]}
+      />
+    </>
   );
 }
 
-export function SecuritySection({ stats, onPlace }: { stats: UserStats; onPlace: (id: string, y: number) => void }) {
+export function SecuritySection({ stats }: { stats: UserStats }) {
   const [changing, setChanging] = useState(false);
+
   return (
-    <AccountSection id="security" title="Security" onPlace={onPlace}>
-      <Stack gap="lg">
-        {stats.hasPassword ? <View style={{ flexDirection: "row" }}><Button title="Change password" testID="account-change-password" onPress={() => setChanging(true)} /></View> : <Text variant="small" tone="soft" testID="account-no-password">You sign in with a linked account, so there is no password to change.</Text>}
-        <Stack gap="sm"><Text variant="caption" tone="soft">Devices</Text><Devices /></Stack>
-        <SignOutEverywhere stats={stats} />
-        <Stack gap="sm"><Text variant="caption" tone="soft">Linked accounts</Text><Connected stats={stats} /></Stack>
-      </Stack>
+    <AccountSection title="Security" testID="account-section-security">
+      <SettingsGroup label="Sign-in">
+        {stats.hasPassword ? (
+          <SettingsRow
+            icon="lock"
+            title="Password"
+            value="Change"
+            testID="account-change-password"
+            onPress={() => setChanging(true)}
+          />
+        ) : (
+          <SettingsRow
+            icon="lock"
+            title="Password"
+            detail="Managed via linked sign-in provider"
+            badge={<Badge tone="neutral" label="Provider login" />}
+            testID="account-no-password"
+          />
+        )}
+      </SettingsGroup>
+
+      <DevicesGroup stats={stats} />
+      <ConnectionsGroup stats={stats} />
+
       <PasswordSheet open={changing} onClose={() => setChanging(false)} />
     </AccountSection>
   );

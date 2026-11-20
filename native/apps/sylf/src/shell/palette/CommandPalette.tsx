@@ -91,7 +91,7 @@ export default function CommandPalette({ open }: { open: boolean }) {
     for (const id of spaces) out.push({ id: `space:${id}`, title: SPACE_LABELS[id], detail: "Space", icon: id === "home" ? "home" : id === "workspace" ? "workspace" : "world", group: "Go to", keywords: ["space", "switch"], run: () => store.select(id) });
     for (const destination of HOME_DESTINATIONS) out.push({ id: `home:${destination}`, title: HOME_LABELS[destination], detail: "Home", icon: HOME_ICONS[destination], group: "Go to", keywords: ["home", "page"], run: () => { navigation.select(destination); store.select("home"); } });
     out.push({ id: "focus-environment", title: "Focus environment", detail: "Full-screen timer and backgrounds", icon: "focus", group: "Go to", keywords: ["focus", "zen", "background", "immersive"], run: () => focusEnvironment.open() });
-    if (account) out.push({ id: "account", title: "Account", detail: "Profile, devices and privacy", icon: "lock", group: "Go to", keywords: ["profile", "settings", "sign", "password", "privacy"], run: () => account.open() });
+    if (account) out.push({ id: "account", title: "Settings", detail: "Profile, appearance and security", icon: "settings", group: "Go to", keywords: ["account", "profile", "settings", "sign", "password", "privacy"], run: () => account.open() });
 
     // The study session.
     const status = session.status();

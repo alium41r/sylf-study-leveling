@@ -2,9 +2,16 @@
 // failure in one place and never as `undefined` on a screen. Unknown extra fields are allowed: an older client keeps working when a route
 // grows. Hidden values really are null: `level` and `hunterRank` on a friend can be null, and that is not zero (Phase 11, S-9).
 import { z } from "zod";
-import { weeklyQuestSchema } from "./progress";
 
 const instant = z.string();
+
+/** GET /api/quests/weekly: the week's focus quest. Sunday resets it, and the reward scales with level on the server. */
+export const weeklyQuestSchema = z.object({
+  targetMinutes: z.number(), progressMinutes: z.number(), percentComplete: z.number(), isCompleted: z.boolean(), weekKey: z.string().optional(),
+  daysRemaining: z.number().optional(), timeRemainingMs: z.number().optional(), xpReward: z.number().optional(), sylphReward: z.number().optional(),
+  streakWeeks: z.number().optional(), hasStreakFreeze: z.boolean().optional(), freezeCount: z.number().optional(),
+}).loose();
+export type WeeklyQuest = z.infer<typeof weeklyQuestSchema>;
 
 /** GET /api/user/stats. Rank is `hunterRank`. Rewards and progression are read from here, and never computed on a client. */
 export const userStatsSchema = z.object({

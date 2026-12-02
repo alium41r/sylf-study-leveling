@@ -3,6 +3,9 @@
 // Native shows none (ADR 0017), and none of these answers carries it.
 import { z } from "zod";
 import type { BackendClient } from "./client";
+import { weeklyQuestSchema, type WeeklyQuest } from "./contracts";
+
+export { weeklyQuestSchema, type WeeklyQuest };
 
 export const rankingEntrySchema = z.object({
   id: z.number().int(), username: z.string(), name: z.string().nullable().optional(), hunterRank: z.string(), level: z.number(), currentXP: z.number().optional(),
@@ -18,14 +21,6 @@ export const attributesSchema = z.object({ skillPoints: z.number(), sylph: z.num
 export type Attributes = z.infer<typeof attributesSchema>;
 export type Ability = z.infer<typeof abilitySchema>;
 export type InvestCurrency = "sp" | "sylph";
-
-/** GET /api/quests/weekly: the week's focus quest. Sunday resets it, and the reward scales with level on the server. */
-export const weeklyQuestSchema = z.object({
-  targetMinutes: z.number(), progressMinutes: z.number(), percentComplete: z.number(), isCompleted: z.boolean(), weekKey: z.string().optional(),
-  daysRemaining: z.number().optional(), timeRemainingMs: z.number().optional(), xpReward: z.number().optional(), sylphReward: z.number().optional(),
-  streakWeeks: z.number().optional(), hasStreakFreeze: z.boolean().optional(), freezeCount: z.number().optional(),
-}).loose();
-export type WeeklyQuest = z.infer<typeof weeklyQuestSchema>;
 
 export function createProgressReads(client: BackendClient) {
   return {

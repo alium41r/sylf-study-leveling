@@ -29,18 +29,18 @@ import type { ExpansionItem } from "../expansion-fields";
 import type { FrozenItemView } from "../rebalance-policy";
 import { masteryInput } from "../mastery-policy";
 import { periodSpecsFor, roadmapInput } from "../roadmap-policy";
-import { examFixture, examProposal } from "@/__tests__/planner/exam-fixtures";
+import { examFixture, examProposal } from "./fixtures/exam-fixtures";
 import {
   longRoadmapFixture,
   roadmapFixture,
   roadmapProposal,
-} from "@/__tests__/planner/roadmap-fixtures";
+} from "./fixtures/roadmap-fixtures";
 import {
   masteryFixture,
   masteryProposal,
   secureMasteryFixture,
   shortMasteryFixture,
-} from "@/__tests__/planner/mastery-fixtures";
+} from "./fixtures/mastery-fixtures";
 
 export type CorpusKind = "PLAN" | "EXPANSION" | "REPLAN";
 export type CorpusMode = "EXAM" | "ROADMAP" | "MASTERY";

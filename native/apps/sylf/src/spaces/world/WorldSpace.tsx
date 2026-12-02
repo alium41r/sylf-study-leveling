@@ -64,8 +64,8 @@ function WorldStage({ sky }: { sky: WorldSky }) {
 
   return (
     <View {...(Platform.OS === "web" ? { onPointerMove } as object : {})} style={{ flex: 1, backgroundColor: color.ground, overflow: "hidden" }}>
-      <StatusBar style={palette.polarity === "dark" ? "light" : "dark"} />
-      {beyond ? <Suspense fallback={null}><PreviewSurface sky={sky} /></Suspense> : <LobbyScene sky={sky} drift={saved.drift !== false} through={through} aim={aim} open={open} pointer={pointer} />}
+      {activeSpace === "world" ? <StatusBar style={palette.polarity === "dark" ? "light" : "dark"} /> : null}
+      {beyond ? <Suspense fallback={null}><PreviewSurface sky={sky} /></Suspense> : <LobbyScene sky={sky} drift={activeSpace === "world" && saved.drift !== false} through={through} aim={aim} open={open} pointer={pointer} />}
 
       {!beyond && world === "entry" ? (
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, veil]}>

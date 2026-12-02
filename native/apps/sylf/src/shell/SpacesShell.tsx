@@ -17,6 +17,7 @@ import { LevelNotice } from "./LevelNotice";
 import { AppearanceSeed } from "./AppearanceSeed";
 import { commandPalette, useCommandPaletteOpen } from "./palette/palette";
 import { PALETTE_SHORTCUT, usePaletteKeys } from "./shell-keys";
+import { isShellPerfEnabled, markLifecycle, markScreenReady } from "./perf";
 
 const FocusEnvironment = lazy(() => import("./focus/FocusEnvironment"));
 const CommandPalette = lazy(() => import("./palette/CommandPalette"));
@@ -62,6 +63,29 @@ export function SpacesShell() {
   const free = !worldHoldsNavigation(world) && !focusing && !filling;
   const [barReach, setBarReach] = useState<number | null>(null);
   const navigation = useHomeNavigation();
+  useEffect(() => {
+    if (!isShellPerfEnabled()) return;
+    let cancelled = false;
+    let rafId: number | null = null;
+    if (typeof requestAnimationFrame === "function") {
+      rafId = requestAnimationFrame(() => { if (!cancelled) markLifecycle("firstMeaningfulPaint"); });
+    } else {
+      markLifecycle("firstMeaningfulPaint");
+    }
+    let lastDestination = navigation.destination();
+    const unsub = navigation.subscribe(() => {
+      const next = navigation.destination();
+      if (next !== lastDestination) {
+        lastDestination = next;
+        markScreenReady(`home:${next}`);
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (rafId !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
+      unsub();
+    };
+  }, [navigation]);
   const openMessages = (id: number) => { conversationRequest.ask(id); navigation.setView("circle", "messages"); navigation.select("circle"); };
   // The palette mounts the first time it is asked for and stays, so its next opening is instant.
   const paletteOpen = useCommandPaletteOpen();

@@ -3,6 +3,7 @@ import { ScrollView, View } from "react-native";
 import { Activity, Dialog, Divider, ListRow, Progress, Row, Stack, Text, useTheme } from "@sylf/design-system";
 import { useLiveBackend, useOptionalResource } from "../../backend";
 import { useSessionState, useStudySession } from "../../context";
+import { goalsResource, questsTodayResource } from "../../live";
 import { subjectColour } from "../../subjectColour";
 import { formatMinutes } from "../../../spaces/home/format";
 
@@ -30,32 +31,10 @@ export function FocusQuestInfoTool() {
   );
   const questDetail = useOptionalResource(questRes)?.data ?? null;
 
-  const dayQuestsRes = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-tool-quests-today",
-            tags: ["plan", "today"],
-            ttlMs: 60_000,
-            load: (signal) => backend.reads.questsToday(signal),
-          })
-        : null,
-    [backend]
-  );
+  const dayQuestsRes = useMemo(() => (backend ? backend.resources.resource(questsTodayResource(backend)) : null), [backend]);
   const openQuests = (useOptionalResource(dayQuestsRes)?.data ?? []).filter((q) => q.status !== "COMPLETED");
 
-  const goalsRes = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-tool-goals",
-            tags: ["plan"],
-            ttlMs: 60_000,
-            load: (signal) => backend.reads.goals(signal),
-          })
-        : null,
-    [backend]
-  );
+  const goalsRes = useMemo(() => (backend ? backend.resources.resource(goalsResource(backend)) : null), [backend]);
   const goals = useOptionalResource(goalsRes)?.data ?? [];
 
   const linkedGoal = goals.find((g) => g.id === (questDetail?.goalId ?? questDetail?.goal?.id ?? active?.goalId ?? plan?.goalId));

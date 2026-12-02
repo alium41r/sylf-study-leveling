@@ -2,6 +2,7 @@
 // failure in one place and never as `undefined` on a screen. Unknown extra fields are allowed: an older client keeps working when a route
 // grows. Hidden values really are null: `level` and `hunterRank` on a friend can be null, and that is not zero (Phase 11, S-9).
 import { z } from "zod";
+import { weeklyQuestSchema } from "./progress";
 
 const instant = z.string();
 
@@ -251,6 +252,26 @@ export type Insight = z.infer<typeof insightsSchema>[number];
 
 /** GET /api/user/earned-this-week. What the ledgers credited since the student's own Monday. */
 export const earnedThisWeekSchema = z.object({ xp: z.number(), sylph: z.number() });
+
+/** GET /api/native/home. Consolidated Home (Today) bootstrap response matching the individual read contracts. */
+export const homeBootstrapSchema = z.object({
+  today: z.string(),
+  stats: userStatsSchema,
+  schedule: studyScheduleSchema,
+  questsToday: questDaySchema,
+  questsAll: questPageSchema,
+  goals: goalsSchema,
+  todayEvents: calendarRangeSchema,
+  summary: studySummarySchema,
+  subjects: subjectsSchema,
+  weeklyQuest: weeklyQuestSchema,
+  friends: friendsSchema,
+  friendRequests: friendRequestsSchema,
+  party: focusPartySchema,
+  briefing: chatMessagesSchema,
+  insights: insightsSchema,
+}).loose();
+export type HomeBootstrap = z.infer<typeof homeBootstrapSchema>;
 
 /** GET /api/user/focus-backgrounds item and POST/PATCH response item. */
 export const userFocusBackgroundSchema = z.object({

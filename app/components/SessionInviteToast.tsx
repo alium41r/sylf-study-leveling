@@ -25,16 +25,24 @@ export function SessionInviteToast() {
   const { user } = useAuth();
   const [invites, setInvites] = useState<Invite[]>([]);
 
+  const userId = user?.id;
+
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setInvites([]);
       return;
     }
 
+    let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const isVisible = () =>
+      typeof document === "undefined" || document.visibilityState === "visible";
+
     const fetchInvites = async () => {
+      if (!isVisible()) return;
       try {
         const res = await fetch("/api/invites");
-        if (res.ok) {
+        if (!cancelled && res.ok) {
           const data = await res.json();
           setInvites(data);
         }
@@ -43,10 +51,45 @@ export function SessionInviteToast() {
       }
     };
 
-    fetchInvites();
-    const interval = setInterval(fetchInvites, 30000); // 30s
-    return () => clearInterval(interval);
-  }, [user]);
+    const stopPolling = () => {
+      if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    const startPolling = () => {
+      if (!isVisible() || interval !== null) return;
+      interval = setInterval(() => {
+        if (!isVisible()) {
+          stopPolling();
+          return;
+        }
+        void fetchInvites();
+      }, 30000); // 30s
+    };
+
+    if (isVisible()) {
+      void fetchInvites();
+      startPolling();
+    }
+
+    const handleVisibilityChange = () => {
+      if (isVisible()) {
+        void fetchInvites();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [userId]);
 
   const handleAction = async (inviteId: number, action: "ACCEPTED" | "DECLINED", subjectId?: number) => {
     try {

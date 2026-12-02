@@ -9,7 +9,6 @@ import { QuestDifficulty } from "@prisma/client";
 import { revalidateTag } from "next/cache";
 import { StudyScheduleService } from "@/lib/study-schedule-service";
 
-import { calculateSemanticScopeWeight, evaluateSyllabusScopeWithAI } from "@/lib/ai/scope-evaluator";
 import { reserveQuota, releaseQuota } from "@/lib/ai/usage-limiter";
 import { calculateQuestRewards } from "@/lib/difficulty-engine";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
@@ -256,6 +255,9 @@ export async function POST(req: NextRequest) {
       subjectNodeId = node.id;
       subjectId = node.subjectId;
       evaluatedNodeSnapshot = JSON.stringify(node);
+
+      const { calculateSemanticScopeWeight, evaluateSyllabusScopeWithAI } =
+        await import("@/lib/ai/scope-evaluator");
 
       // S4: scope evaluation is quota-reserved like the dedicated endpoint.
       // A configured owner account bypasses the reservation (charged === false)

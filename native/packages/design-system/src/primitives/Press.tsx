@@ -36,7 +36,81 @@ export interface PressProps extends Omit<PressableProps, "children" | "style" | 
 const webPointer = Platform.select<ViewStyle>({ web: { cursor: "pointer", outlineStyle: "none", userSelect: "none" } as unknown as ViewStyle, default: {} });
 const webDisabled = Platform.select<ViewStyle>({ web: { cursor: "not-allowed" } as unknown as ViewStyle, default: {} });
 
-export function Press({ children, label, hint, role = "button", disabled, busy, selected, checked, expanded, feedback = "surface", radius, style, bodyStyle, minHit = 44, height, onHover, onFocusChange, onPress, onLongPress, onPressIn, onPressOut, onFocus, onBlur, hitSlop, ...rest }: PressProps) {
+function StaticPress({ children, label, hint, role = "button", disabled, busy, selected, checked, expanded, feedback = "surface", radius, style, bodyStyle, minHit = 44, height, onHover, onFocusChange, onPress, onLongPress, onPressIn, onPressOut, onFocus, onBlur, hitSlop, ...rest }: PressProps) {
+  const { motion, material, shape, color } = useTheme();
+  const format = useInputFormat();
+  const inputMode = useInputMode();
+  const [focused, setFocused] = useState(false);
+  const lastHover = useRef(false);
+  const inert = disabled || busy;
+  const cornerRadius = radius ?? shape.radius.md;
+
+  const setHover = useCallback((next: boolean) => {
+    if (lastHover.current === next) return;
+    lastHover.current = next;
+    onHover?.(next);
+  }, [onHover]);
+
+  const slop: Insets | number | undefined = hitSlop ?? (format === "touch" && height !== undefined && height < minHit ? { top: (minHit - height) / 2, bottom: (minHit - height) / 2 } : undefined);
+  const sinkDepth = feedback === "sink" ? material.pressDepth * Math.max(motion.amount, 0) : 0;
+  const sinkScale = feedback === "sink" ? 1 - (1 - motion.pressScale) * motion.amount : 1;
+
+  return (
+    <Pressable
+      {...rest}
+      role={role as PressableProps["role"]}
+      aria-label={label}
+      aria-disabled={inert || undefined}
+      aria-busy={busy || undefined}
+      aria-selected={selected}
+      aria-checked={checked}
+      aria-expanded={expanded}
+      accessibilityHint={hint}
+      disabled={inert}
+      hitSlop={slop}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onHoverIn={onHover ? () => setHover(true) : undefined}
+      onHoverOut={onHover ? () => setHover(false) : undefined}
+      onFocus={(event) => { if (focusImpliesKeyboard) setInputMode("keyboard"); setFocused(true); onFocusChange?.(true); onFocus?.(event); }}
+      onBlur={(event) => { setFocused(false); onFocusChange?.(false); onBlur?.(event); }}
+      style={[inert ? webDisabled : webPointer, style]}
+    >
+      {feedback === "none" ? (
+        <>
+          <View style={[height !== undefined ? { minHeight: height } : null, { borderRadius: cornerRadius }, bodyStyle, inert ? { opacity: 0.5 } : null]}>
+            {children}
+          </View>
+          {focused && inputMode === "keyboard" ? <FocusRing radius={cornerRadius} /> : null}
+        </>
+      ) : (
+        ({ pressed }) => (
+          <>
+            <View
+              style={[
+                height !== undefined ? { minHeight: height } : null,
+                { borderRadius: cornerRadius },
+                bodyStyle,
+                pressed && feedback === "sink" && (sinkDepth !== 0 || sinkScale !== 1)
+                  ? { transform: [{ translateY: sinkDepth }, { scale: sinkScale }] }
+                  : null,
+                inert ? { opacity: 0.5 } : null,
+              ]}
+            >
+              {pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }]} /> : null}
+              {children}
+            </View>
+            {focused && inputMode === "keyboard" ? <FocusRing radius={cornerRadius} /> : null}
+          </>
+        )
+      )}
+    </Pressable>
+  );
+}
+
+function AnimatedWebPress({ children, label, hint, role = "button", disabled, busy, selected, checked, expanded, feedback = "surface", radius, style, bodyStyle, minHit = 44, height, onHover, onFocusChange, onPress, onLongPress, onPressIn, onPressOut, onFocus, onBlur, hitSlop, ...rest }: PressProps) {
   const theme = useTheme();
   const format = useInputFormat();
   const inputMode = useInputMode();
@@ -88,12 +162,20 @@ export function Press({ children, label, hint, role = "button", disabled, busy, 
       style={[inert ? webDisabled : webPointer, style]}
     >
       <Animated.View style={[height !== undefined ? { minHeight: height } : null, { borderRadius: cornerRadius }, bodyStyle, feedback === "sink" ? sink : null, inert ? { opacity: 0.5 } : null]}>
-        {feedback !== "none" ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }, overlay]} /> : null}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }, overlay]} />
         {children}
       </Animated.View>
       {focused && inputMode === "keyboard" ? <FocusRing radius={cornerRadius} /> : null}
     </Pressable>
   );
+}
+
+export function Press(props: PressProps) {
+  // On native touch devices and for feedback="none", skip Reanimated shared values/worklets entirely.
+  if (props.feedback === "none" || Platform.OS !== "web") {
+    return <StaticPress {...props} />;
+  }
+  return <AnimatedWebPress {...props} />;
 }
 
 /** A two-layer ring: the gap keeps it visible on any fill, whatever the theme or custom colors. */

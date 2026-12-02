@@ -16,11 +16,15 @@
   },
   "peerDependencies": {
     "expo-crypto": "*",
+    "expo-sqlite": "*",
     "react-native": "*",
     "expo-secure-store": "*"
   },
   "peerDependenciesMeta": {
     "expo-crypto": {
+      "optional": true
+    },
+    "expo-sqlite": {
       "optional": true
     },
     "react-native": {

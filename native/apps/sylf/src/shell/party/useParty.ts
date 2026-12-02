@@ -3,7 +3,8 @@
 import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
 import type { PartyState } from "@sylf/backend";
-import { useLiveBackend, useOptionalResource, useRealtimeLink } from "../backend";
+import { useLiveBackend, useOptionalResource, useRealtimeLink, useRealtimeRetain } from "../backend";
+import { focusPartyResource } from "../live";
 
 const ROOM_POLL_MS = 15_000;
 /** With Realtime live the room is nudged when it changes, so this is only a safety net. */
@@ -11,7 +12,7 @@ const ROOM_POLL_LIVE_MS = 120_000;
 
 export function usePartySummary() {
   const backend = useLiveBackend();
-  const resource = useMemo(() => (backend ? backend.resources.resource({ key: "circle-party-summary", tags: ["circle", "party"], ttlMs: 30_000, load: (signal) => backend.reads.party(signal) }) : null), [backend]);
+  const resource = useMemo(() => (backend ? backend.resources.resource(focusPartyResource(backend)) : null), [backend]);
   const state = useOptionalResource(resource);
   return { summary: state?.data ?? null, loading: Boolean(resource) && state?.data == null && state?.status !== "failed" && state?.status !== "offline", resource };
 }
@@ -20,6 +21,7 @@ export function useRoom(partyId: number | null, watching: boolean): { state: Par
   const backend = useLiveBackend();
   const resource = useMemo(() => (backend && partyId ? backend.resources.resource({ key: `party-room-${partyId}`, tags: ["party"], ttlMs: 10_000, load: (signal) => backend.reads.parties.state(partyId, signal) }) : null), [backend, partyId]);
   const read = useOptionalResource(resource);
+  useRealtimeRetain(Boolean(backend && partyId && watching));
   const link = useRealtimeLink();
   useEffect(() => {
     if (!resource || !watching) return;

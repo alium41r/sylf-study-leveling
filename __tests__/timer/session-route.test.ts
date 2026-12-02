@@ -9,9 +9,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.query,
 vi.mock("@/lib/auth-server", () => ({ getSession: async () => ({ userId: 7 }) }));
 vi.mock("@/lib/cache-service", () => ({ invalidateRankingsCache: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn() }));
-vi.mock("@/lib/planner/v2/server/web", () => ({ durablePlanner: () => ({ sessions: {
+vi.mock("@/lib/planner/v2/server/sessions-web", () => ({ durableSessions: () => ({
   start: mocks.start, settleLegacy: mocks.settleLegacy,
-} }) }));
+}) }));
 import { POST, PATCH } from "@/app/api/sessions/route";
 
 beforeEach(() => { vi.resetAllMocks(); mocks.count.mockResolvedValue(0); mocks.user.mockResolvedValue({ username: "student" }); });

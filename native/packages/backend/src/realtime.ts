@@ -42,8 +42,12 @@ export interface Realtime {
   subscribe(listener: () => void): () => void;
   /** Hears which tags moved, so a screen holding its own request (an open conversation) can read again at once. */
   onNudge(listener: (tags: ReadonlySet<string>) => void): () => void;
-  /** Starts when someone is signed in and the app is in front, and closes the socket otherwise. */
+  /** Tracks whether someone is signed in and the app is in front. Connects only while active AND retained (retainers > 0). */
   setActive(active: boolean): void;
+  /** Demand-driven lease: keeps Realtime eligible to connect while at least one consumer holds it. Returns an idempotent release function. */
+  retain(): () => void;
+  /** Number of active retainers currently holding a Realtime lease. */
+  retainers(): number;
   dispose(): void;
 }
 
@@ -59,6 +63,7 @@ export function createRealtime({ client, resources, config, socket, timers = { s
   const nudges = new Set<(tags: ReadonlySet<string>) => void>();
   let link: RealtimeLink = "off";
   let active = false;
+  let retainerCount = 0;
   let generation = 0;
   let current: RealtimeSocketLike | null = null;
   let token: string | null = null;
@@ -68,6 +73,7 @@ export function createRealtime({ client, resources, config, socket, timers = { s
   let failures = 0;
   const pending = new Set<string>();
 
+  const shouldRun = () => active && retainerCount > 0;
   const setLink = (next: RealtimeLink) => { if (next === link) return; link = next; listeners.forEach((listener) => listener()); };
   const flush = () => {
     flushTimer = undefined;
@@ -94,19 +100,19 @@ export function createRealtime({ client, resources, config, socket, timers = { s
   }
 
   function retry() {
-    if (!active || retryTimer !== undefined) return;
+    if (!shouldRun() || retryTimer !== undefined) return;
     setLink("retrying");
     retryTimer = timers.set(() => { retryTimer = undefined; void open(); }, RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]);
     failures++;
   }
 
   async function open() {
-    if (!config || !active || current) return;
+    if (!config || !shouldRun() || current) return;
     const mine = ++generation;
     setLink("connecting");
     try {
       token = await mint();
-      if (mine !== generation || !active) return;
+      if (mine !== generation || !shouldRun()) return;
       // The server has no Realtime configured, or no secret to sign with. That is the normal state of a fresh install: stay on the fallbacks, quietly.
       if (!token) { setLink("off"); return; }
       const sock = socket(config, async () => token);
@@ -135,6 +141,16 @@ export function createRealtime({ client, resources, config, socket, timers = { s
     }
   }
 
+  function sync() {
+    if (shouldRun()) {
+      failures = 0;
+      void open();
+    } else {
+      close();
+      setLink("off");
+    }
+  }
+
   return {
     state: () => link,
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
@@ -142,9 +158,20 @@ export function createRealtime({ client, resources, config, socket, timers = { s
     setActive(next) {
       if (next === active) return;
       active = next;
-      if (next) { failures = 0; void open(); }
-      else { close(); setLink("off"); }
+      sync();
     },
-    dispose() { active = false; close(); if (flushTimer !== undefined) timers.clear(flushTimer); listeners.clear(); nudges.clear(); },
+    retain() {
+      let released = false;
+      retainerCount++;
+      if (retainerCount === 1) sync();
+      return () => {
+        if (released) return;
+        released = true;
+        retainerCount = Math.max(0, retainerCount - 1);
+        if (retainerCount === 0) sync();
+      };
+    },
+    retainers: () => retainerCount,
+    dispose() { active = false; retainerCount = 0; close(); if (flushTimer !== undefined) timers.clear(flushTimer); listeners.clear(); nudges.clear(); },
   };
 }

@@ -3,8 +3,8 @@
 // never one SVG across the world (a full-window SVG rasterizes to about 50 MB on Android: DotGrid, Phase 5). While Sylvie is working on
 // a row, its dashes slide along the branch towards the card she is writing, moved by a transform on the UI thread; with reduced motion
 // they stand still.
-import { memo, useEffect } from "react";
-import { View } from "react-native";
+import { memo, useEffect, useState } from "react";
+import { AppState, View } from "react-native";
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import Svg, { Line } from "react-native-svg";
 import { useTheme } from "@sylf/design-system";
@@ -23,7 +23,12 @@ const STROKE: Record<BranchWeight, { width: number; opacity: number }> = { trunk
 
 const RunStrip = memo(function RunStrip({ run, active, weight }: { run: Run; active: boolean; weight: BranchWeight }) {
   const { color, motion } = useTheme();
-  const moving = active && !motion.reduced && motion.amount > 0;
+  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => setForeground(state === "active"));
+    return () => sub.remove();
+  }, []);
+  const moving = active && foreground && !motion.reduced && motion.amount > 0;
   const shift = useSharedValue(0);
   useEffect(() => {
     if (moving) { shift.value = 0; shift.value = withRepeat(withTiming(1, { duration: SLIDE_MS, easing: Easing.linear }), -1, false); }

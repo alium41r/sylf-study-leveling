@@ -14,10 +14,15 @@ type Reminder = {
   time: string;
   minutes: number;
 };
+export const WEB_BROWSER_REMINDERS_KEY = "sylf.web.browserReminders";
 export const browserReminderKey = (id: number) => `sylf_calendar_browser:${id}`;
 export function browserRemindersEnabled(id: number) {
   try {
-    return localStorage.getItem(browserReminderKey(id)) === "true";
+    const webOptIn = localStorage.getItem(WEB_BROWSER_REMINDERS_KEY);
+    if (webOptIn === "0") return false;
+    const accountOptIn = localStorage.getItem(browserReminderKey(id));
+    if (accountOptIn === "false") return false;
+    return webOptIn === "1" || accountOptIn === "true";
   } catch {
     return false;
   }
@@ -35,7 +40,17 @@ export default function CalendarReminderAgent() {
     const controller = new AbortController();
     let busy = false,
       lastCheck = 0;
+    let timer: ReturnType<typeof window.setInterval> | null = null;
+    const isVisible = () =>
+      typeof document === "undefined" || document.visibilityState === "visible";
+    const stopPolling = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
     const check = async () => {
+      if (!isVisible()) return;
       if (busy || Date.now() - lastCheck < 45000) return;
       busy = true;
       lastCheck = Date.now();
@@ -102,16 +117,38 @@ export default function CalendarReminderAgent() {
         busy = false;
       }
     };
-    void check();
-    const timer = window.setInterval(() => void check(), 60000);
-    const wake = () => void check();
-    window.addEventListener("online", wake);
-    document.addEventListener("visibilitychange", wake);
+    const startPolling = () => {
+      if (!isVisible() || timer !== null) return;
+      timer = window.setInterval(() => {
+        if (!isVisible()) {
+          stopPolling();
+          return;
+        }
+        void check();
+      }, 60000);
+    };
+    if (isVisible()) {
+      void check();
+      startPolling();
+    }
+    const handleOnline = () => {
+      if (isVisible()) void check();
+    };
+    const handleVisibilityChange = () => {
+      if (isVisible()) {
+        void check();
+        startPolling();
+      } else {
+        stopPolling();
+      }
+    };
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener("online", wake);
-      document.removeEventListener("visibilitychange", wake);
+      stopPolling();
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [user?.id]);
   const visible = alert?.owner === user?.id ? alert : null;

@@ -6,6 +6,7 @@ import { formFactorFromScreen, type PlatformCapabilities } from "./capabilities"
 import type { PlatformAdapters } from "./adapters/types";
 import { toHex } from "./hex";
 import { nativePreferences, readNativeDeviceInfo } from "./native-device";
+import { createSqliteCacheAdapter } from "./cache-storage.native";
 
 export function detectCapabilities(): PlatformCapabilities {
   const screen = Dimensions.get("screen");
@@ -40,7 +41,8 @@ export function createAdapters(): PlatformAdapters {
       sha256Hex: async (bytes) => toHex(await ExpoCrypto.digest(ExpoCrypto.CryptoDigestAlgorithm.SHA256, bytes as BufferSource)),
     },
     preferences: nativePreferences() ?? { getItem: () => null, setItem: () => undefined },
-    storage: { backend: "unavailable" },
+    storage: { backend: "sqlite" },
+    cache: createSqliteCacheAdapter(),
     pen: { sampleFormat: "sylf-ink/1" },
     pdf: { renderer: Platform.OS === "ios" ? "pdfkit" : "pdfrenderer" },
     audio: { backgroundPlayback: false },

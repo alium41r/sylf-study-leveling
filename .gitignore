@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-*/
 /out/
 
 # production
@@ -63,6 +64,7 @@ scratch/
 /.cg/
 
 # Local agent harness state and cached presets (not project source).
+/.browser-qa/
 /.dsh-presets/
 /.playwright-mcp/
 

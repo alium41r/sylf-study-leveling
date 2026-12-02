@@ -56,11 +56,11 @@ export async function GET() {
       { categories: normalized },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+          "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
         },
       }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[api/focus-backgrounds] Failed to fetch catalog:", err);
     return NextResponse.json(
       { error: "Failed to load background catalog" },

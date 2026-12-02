@@ -10,7 +10,7 @@ import { focusEnvironment } from "../focus/environment";
 import { useLibrarySnapshot, useNotesLibrary } from "../notes/library";
 import { TOOL_ICONS } from "../../spaces/workspace/icons";
 import { openDocumentWindow } from "../../spaces/workspace/notes/open-window";
-import { createOptions, noteStyle } from "../../spaces/workspace/notes/note-style";
+import { createOptions, noteStyle } from "../../spaces/workspace/notes/pages/note-style";
 import { commandPalette, rankCommands, type Command } from "./palette";
 
 const KIND: Record<NoteKind, { label: string; icon: "notes" | "pdf" | "whiteboard" }> = { note: { label: "Note", icon: "notes" }, handwriting: { label: "Note", icon: "notes" }, pdf: { label: "PDF", icon: "pdf" }, board: { label: "Whiteboard", icon: "whiteboard" } };
@@ -66,7 +66,7 @@ export default function CommandPalette({ open }: { open: boolean }) {
     const importPdf = async () => {
       try {
         // pdf.js loads with the first PDF, never with the palette.
-        const { importPdfFile } = await import("../../spaces/workspace/notes/pdf-import");
+        const { importPdfFile } = await import("../../spaces/workspace/notes/pdf/pdf-import");
         const id = await importPdfFile(library, null, studying == null ? null : String(studying));
         const entry = id ? library.getSnapshot().entries.find((e) => e.id === id) : null;
         if (entry) openEntry(entry);

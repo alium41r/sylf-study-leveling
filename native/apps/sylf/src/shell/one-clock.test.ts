@@ -12,7 +12,7 @@ const SURFACES = [
   "shell/audio",
   "spaces/home/destinations/FocusDestination.tsx",
   "spaces/home/focus",
-  "spaces/home/destinations/TodayDestination.tsx",
+  "spaces/home/destinations/today/TodayDestination.tsx",
   "spaces/workspace/tools/TimerTool.tsx",
 ];
 

@@ -5,11 +5,12 @@ import { useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { Button, Checkbox, IconButton, ListRow, Marker, Meter, Plane, Press, Segmented, Stack, Text, TextField, useNotice, useTheme, useWindowClass } from "@sylf/design-system";
 import { quickAdd } from "@sylf/shared";
-import type { DayQuest, MonthDay, PlanEvent } from "@sylf/backend";
+import type { DayQuest, EventData, GoalDetail, MonthDay, PlanEvent, Quest } from "@sylf/backend";
 import { useLiveBackend } from "../../../shell/backend";
-import { useSubjectColour } from "../../../shell/live";
+import { RESOURCE_KEYS, useSubjectColour } from "../../../shell/live";
 import { describeFailureText } from "../../../shell/account/failure";
 import { useHomeNavigation, useSessionState, useStudySession } from "../../../shell/context";
+import type { TodayView } from "../data/contracts";
 import { formatMinutes } from "../format";
 import { EventSheet, type EventTarget } from "./EventSheet";
 import { addDays, clock, dateKey, dayDensity, dayTitle, deviceTimezone, eventsOn, instantOf, monthRows, questDone, questFailed, questMinutes, questOverdue, shortDay, validTime, weekOf } from "./shared";
@@ -123,8 +124,24 @@ function Agenda({ view, from, onSelect, onEvent }: { view: MonthView | null; fro
   );
 }
 
+function monthKeyForDate(isoDate: string): string {
+  const [y, m] = isoDate.split("-");
+  const year = Number(y);
+  const month = Number(m) - 1;
+  if (!Number.isFinite(year) || !Number.isFinite(month)) {
+    const now = new Date();
+    return `plan-month-${now.getFullYear()}-${now.getMonth()}`;
+  }
+  return `plan-month-${year}-${month}`;
+}
+
+function generateEventId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  return `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 /** "Lab at 3pm" reads as an event, and anything without a time as a quest. The choice is shown and can be changed, so nothing lands by surprise. */
-function AddField({ day, rest, onAdded, onDetails }: { day: string; rest: boolean; onAdded: () => void; onDetails: () => void }) {
+function AddField({ day, monthKey, rest, onAdded, onDetails }: { day: string; monthKey: string; rest: boolean; onAdded: () => void; onDetails: () => void }) {
   const { space } = useTheme();
   const backend = useLiveBackend();
   const notice = useNotice();
@@ -141,15 +158,120 @@ function AddField({ day, rest, onAdded, onDetails }: { day: string; rest: boolea
   const preview = draft ? [dayTitle(draft.data.startDate), draft.data.allDay ? "all day" : `${clock(draft.data.startsAt!)} to ${clock(draft.data.endsAt!)}`, draft.data.recurrence ? "repeats" : null].filter(Boolean).join(", ") : null;
   const add = async () => {
     if (!backend || !text.trim() || busy || timeError) return;
+    if (kind === "event") {
+      const eventId = generateEventId();
+      const eventData: EventData = draft
+        ? draft.data
+        : (() => {
+            const startsAt = time.trim() ? instantOf(day, time) : null;
+            const endsAt = startsAt ? new Date(Date.parse(startsAt) + 3_600_000).toISOString() : null;
+            return {
+              title: text.trim(),
+              description: "",
+              color: "BLUE",
+              allDay: !startsAt,
+              startDate: day,
+              endDate: startsAt ? new Date(endsAt!).toLocaleDateString("en-CA") : addDays(day, 1),
+              startsAt,
+              endsAt,
+              timezone: deviceTimezone(),
+            };
+          })();
+
+      const optimisticEvent: PlanEvent = {
+        id: eventId,
+        revision: 1,
+        title: eventData.title,
+        description: eventData.description,
+        color: eventData.color,
+        category: eventData.category,
+        allDay: eventData.allDay,
+        startDate: eventData.startDate,
+        endDate: eventData.endDate,
+        startsAt: eventData.startsAt,
+        endsAt: eventData.endsAt,
+        timezone: eventData.timezone,
+        recurrence: (eventData.recurrence as PlanEvent["recurrence"]) ?? null,
+      };
+
+      const targetMonthKeys = Array.from(new Set([monthKey, monthKeyForDate(eventData.startDate)]));
+      const isTodayEvent = eventData.startDate === dateKey(new Date());
+      let previousToday: TodayView | null = null;
+
+      // Optimistically insert event into cached calendar month(s) and Today (<10 ms, works offline).
+      for (const key of targetMonthKeys) {
+        backend.resources.patch<MonthView>(
+          key,
+          (current) => (current ? { ...current, events: [...current.events, optimisticEvent] } : current),
+          { tags: ["plan", "calendar", "today", "subjects"] },
+        );
+      }
+      if (isTodayEvent) {
+        backend.resources.patch<TodayView>(
+          RESOURCE_KEYS.homeToday,
+          (current) => {
+            if (!current) return current;
+            previousToday = current;
+            if (eventData.allDay || !eventData.startsAt) {
+              return { ...current, allDay: [...(current.allDay ?? []), eventData.title] };
+            }
+            const startsAtMs = Date.parse(eventData.startsAt);
+            const endsAtMs = eventData.endsAt ? Date.parse(eventData.endsAt) : startsAtMs;
+            const mins = Math.round((endsAtMs - startsAtMs) / 60_000);
+            const nextEntries = [
+              ...current.entries,
+              {
+                id: eventId,
+                startsAt: startsAtMs,
+                title: eventData.title,
+                detail: mins > 0 ? `${formatMinutes(mins)}, until ${clock(eventData.endsAt!)}` : "Event",
+                kind: eventData.category === "time-block" ? ("session" as const) : ("class" as const),
+                state: startsAtMs < Date.now() ? ("past" as const) : ("later" as const),
+              },
+            ].sort((a, b) => a.startsAt - b.startsAt);
+            return { ...current, entries: nextEntries };
+          },
+          { tags: ["today", "sessions", "plan"] },
+        );
+      }
+
+      setText("");
+      setTime("");
+      onAdded();
+      if (backend.connectivity.state() === "offline") notice("Event saved — will sync when online.");
+
+      const rollback = (error: unknown) => {
+        for (const key of targetMonthKeys) {
+          backend.resources.patch<MonthView>(
+            key,
+            (current) => (current ? { ...current, events: current.events.filter((item) => item.id !== eventId) } : current),
+            { tags: ["plan", "calendar", "today", "subjects"] },
+          );
+        }
+        if (previousToday) {
+          const restored = previousToday;
+          backend.resources.patch<TodayView>(RESOURCE_KEYS.homeToday, () => restored, { tags: ["today", "sessions", "plan"] });
+        }
+        notice(describeFailureText(error));
+      };
+
+      void backend.mutations
+        .enqueue(
+          "create_event",
+          { id: eventId, data: eventData },
+          {
+            idempotencyKey: `create_event:${eventId}`,
+            narrowKeys: [...targetMonthKeys, RESOURCE_KEYS.homeToday],
+            onRollback: rollback,
+          },
+        )
+        .catch(rollback);
+      return;
+    }
+
     setBusy(true);
     try {
-      if (kind === "quest") await backend.reads.plan.createQuest({ title: text.trim(), scheduledFor: day, targetMinutes: 30, difficulty: "NORMAL" });
-      else if (draft) await backend.reads.plan.createEvent(globalThis.crypto.randomUUID(), draft.data);
-      else {
-        const startsAt = time.trim() ? instantOf(day, time) : null;
-        const endsAt = startsAt ? new Date(Date.parse(startsAt) + 3_600_000).toISOString() : null;
-        await backend.reads.plan.createEvent(globalThis.crypto.randomUUID(), { title: text.trim(), description: "", color: "BLUE", allDay: !startsAt, startDate: day, endDate: startsAt ? new Date(endsAt!).toLocaleDateString("en-CA") : day, startsAt, endsAt, timezone: deviceTimezone() });
-      }
+      await backend.reads.plan.createQuest({ title: text.trim(), scheduledFor: day, targetMinutes: 30, difficulty: "NORMAL" });
       setText(""); setTime(""); refreshPlan(backend); onAdded();
     } catch (error) { notice(describeFailureText(error)); }
     setBusy(false);
@@ -188,7 +310,7 @@ function DayQuestRow({ quest, date, today, sending, onTick, onOpen, onMove, onSt
   );
 }
 
-function DayPage({ view, day, onEvent, onNewEvent, onQuest }: { view: MonthView | null; day: string; onEvent: (event: PlanEvent) => void; onNewEvent: () => void; onQuest: (target: QuestTarget) => void }) {
+function DayPage({ view, day, monthKey, onEvent, onNewEvent, onQuest }: { view: MonthView | null; day: string; monthKey: string; onEvent: (event: PlanEvent) => void; onNewEvent: () => void; onQuest: (target: QuestTarget) => void }) {
   const { space } = useTheme();
   const backend = useLiveBackend();
   const notice = useNotice();
@@ -210,6 +332,110 @@ function DayPage({ view, day, onEvent, onNewEvent, onQuest }: { view: MonthView 
     setSending(false);
     refreshPlan(backend);
   };
+  const tickQuest = (quest: DayQuest) => {
+    if (!backend || questDone(quest)) return;
+    const previousStatus = quest.status;
+    let previousToday: TodayView | null = null;
+
+    const patchMonthQuest = (nextStatus: string, completedDelta: number) => {
+      backend.resources.patch<MonthView>(
+        monthKey,
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            month: {
+              ...current.month,
+              days: current.month.days.map((entry) =>
+                entry.date !== day
+                  ? entry
+                  : {
+                      ...entry,
+                      questsCompleted: Math.max(0, entry.questsCompleted + completedDelta),
+                      quests: entry.quests.map((item) => (item.id === quest.id ? { ...item, status: nextStatus } : item)),
+                    },
+              ),
+            },
+          };
+        },
+        { tags: ["plan", "calendar", "today", "subjects"] },
+      );
+    };
+
+    const patchQuestList = (list: Quest[] | null, nextStatus: string): Quest[] | null =>
+      list ? list.map((item) => (item.id === quest.id ? { ...item, status: nextStatus } : item)) : list;
+
+    // Optimistically mark quest done across Calendar, Today, and Quests (<10 ms, works offline). XP stays server-authoritative.
+    patchMonthQuest("COMPLETED", 1);
+    backend.resources.patch<TodayView>(
+      RESOURCE_KEYS.homeToday,
+      (current) => {
+        if (!current) return current;
+        previousToday = current;
+        const updated = current.objectives.map((item) => (item.questId === quest.id ? { ...item, done: true } : item));
+        return { ...current, objectives: [...updated.filter((item) => !item.done), ...updated.filter((item) => item.done)] };
+      },
+      { tags: ["today", "sessions", "plan"] },
+    );
+    backend.resources.patch<{ quests: Quest[]; goals: GoalDetail[] }>(
+      RESOURCE_KEYS.planQuests,
+      (current) =>
+        current
+          ? {
+              quests: patchQuestList(current.quests, "COMPLETED") ?? current.quests,
+              goals: current.goals.map((goal) =>
+                goal.quests
+                  ? { ...goal, quests: goal.quests.map((q) => (q.id === quest.id ? { ...q, status: "COMPLETED" } : q)) }
+                  : goal,
+              ),
+            }
+          : current,
+      { tags: ["plan", "today"] },
+    );
+    backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsAll, (current) => patchQuestList(current, "COMPLETED"), { tags: ["plan", "today"] });
+    backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsToday, (current) => patchQuestList(current, "COMPLETED"), { tags: ["plan", "today"] });
+
+    notice(backend.connectivity.state() === "offline" ? "Quest checked — will sync when online." : "Quest done.");
+
+    const rollback = (error: unknown) => {
+      patchMonthQuest(previousStatus, -1);
+      if (previousToday) {
+        const restored = previousToday;
+        backend.resources.patch<TodayView>(RESOURCE_KEYS.homeToday, () => restored, { tags: ["today", "sessions", "plan"] });
+      }
+      backend.resources.patch<{ quests: Quest[]; goals: GoalDetail[] }>(
+        RESOURCE_KEYS.planQuests,
+        (current) =>
+          current
+            ? {
+                quests: patchQuestList(current.quests, previousStatus) ?? current.quests,
+                goals: current.goals.map((goal) =>
+                  goal.quests
+                    ? { ...goal, quests: goal.quests.map((q) => (q.id === quest.id ? { ...q, status: previousStatus } : q)) }
+                    : goal,
+                ),
+              }
+            : current,
+        { tags: ["plan", "today"] },
+      );
+      backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsAll, (current) => patchQuestList(current, previousStatus), { tags: ["plan", "today"] });
+      backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsToday, (current) => patchQuestList(current, previousStatus), { tags: ["plan", "today"] });
+      notice(describeFailureText(error));
+    };
+
+    void backend.mutations
+      .enqueue(
+        "complete_quest",
+        {
+          id: quest.id,
+          plannedMinutes: quest.plannedMinutes ?? null,
+          executionVersion: (quest as { executionVersion?: number }).executionVersion,
+          title: quest.title,
+        },
+        { narrowKeys: [monthKey], onRollback: rollback },
+      )
+      .catch(rollback);
+  };
   const study = (quest: DayQuest) => { session.setPlan({ title: quest.title, subject: null, subjectId: (quest as { subjectId?: number | null }).subjectId ?? null, questId: quest.id }); navigation.select("focus"); };
   return (
     <Plane level="raised" radius="lg" testID="plan-day-page" style={{ padding: space.lg, gap: space.md }}>
@@ -219,9 +445,9 @@ function DayPage({ view, day, onEvent, onNewEvent, onQuest }: { view: MonthView 
       </Stack>
       {milestones.map((item) => <Text key={item.id} variant="small">{`Goal due: ${item.title}`}</Text>)}
       {events.map((event) => <View key={event.id} testID={`plan-event-${event.id}`}><ListRow title={event.title} detail={event.allDay ? "All day" : `${clock(event.startsAt!)}${event.endsAt ? ` to ${clock(event.endsAt)}` : ""}`} onPress={() => onEvent(event)} /></View>)}
-      {quests.map((quest) => <DayQuestRow key={quest.id} quest={quest} date={day} today={today} sending={sending} onTick={() => backend && void run(() => backend.reads.completeQuest({ id: quest.id, plannedMinutes: quest.plannedMinutes ?? null, executionVersion: (quest as { executionVersion?: number }).executionVersion }), "Quest done.")} onOpen={() => onQuest({ quest, day })} onMove={() => backend && void run(() => backend.reads.plan.updateQuest(quest.id, { scheduledFor: today }), "Moved to today.")} onStudy={day === today && !questDone(quest) && !questFailed(quest) && !active ? () => study(quest) : undefined} />)}
+      {quests.map((quest) => <DayQuestRow key={quest.id} quest={quest} date={day} today={today} sending={sending} onTick={() => tickQuest(quest)} onOpen={() => onQuest({ quest, day })} onMove={() => backend && void run(() => backend.reads.plan.updateQuest(quest.id, { scheduledFor: today }), "Moved to today.")} onStudy={day === today && !questDone(quest) && !questFailed(quest) && !active ? () => study(quest) : undefined} />)}
       {!events.length && !quests.length ? <Text variant="small" tone="soft">Nothing here yet.</Text> : null}
-      <AddField day={day} rest={rest} onAdded={() => undefined} onDetails={onNewEvent} />
+      <AddField day={day} monthKey={monthKey} rest={rest} onAdded={() => undefined} onDetails={onNewEvent} />
       {rest || day < today ? null : <Button title="Make this a rest day" size="small" variant="ghost" testID="plan-rest-day" disabled={sending} onPress={() => backend && void run(() => backend.reads.plan.setFloatingRestDay(day, true), "This is now a rest day.")} />}
       {floating && day >= today ? <Button title="Study on this day after all" size="small" variant="ghost" testID="plan-unrest-day" disabled={sending} onPress={() => backend && void run(() => backend.reads.plan.setFloatingRestDay(day, false))} /> : null}
     </Plane>
@@ -270,7 +496,7 @@ export function CalendarView() {
       {span === "month" ? <MonthGrid view={view} year={shown.year} month={shown.month} selected={selected} onSelect={select} /> : span === "week" ? <WeekGrid events={view?.events ?? []} quests={questsOn} colourOf={colourOf} selected={selected} today={view?.today ?? dateKey(now)} onSelect={select} onEvent={(event) => setEventTarget({ event, day: selected })} onNew={(day, time) => setEventTarget({ event: null, day, time })} /> : span === "day" ? <WeekGrid days={[selected]} events={view?.events ?? []} quests={questsOn} colourOf={colourOf} selected={selected} today={view?.today ?? dateKey(now)} onSelect={select} onEvent={(event) => setEventTarget({ event, day: selected })} onNew={(day, time) => setEventTarget({ event: null, day, time })} /> : <Agenda view={view} from={selected} onSelect={select} onEvent={(event) => setEventTarget({ event, day: selected })} />}
     </Stack>
   );
-  const page = <DayPage view={view} day={selected} onEvent={(event) => setEventTarget({ event, day: selected })} onNewEvent={() => setEventTarget({ event: null, day: selected })} onQuest={setQuestTarget} />;
+  const page = <DayPage view={view} day={selected} monthKey={`plan-month-${shown.year}-${shown.month}`} onEvent={(event) => setEventTarget({ event, day: selected })} onNewEvent={() => setEventTarget({ event: null, day: selected })} onQuest={setQuestTarget} />;
   return (
     <>
       {size === "expanded" ? <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xl }}><View style={{ flex: 3, minWidth: 0 }}>{main}</View><View style={{ flex: 2, minWidth: 0 }}>{page}</View></View> : <Stack gap="xl">{main}{page}</Stack>}

@@ -54,17 +54,21 @@ async function handle(req: NextRequest) {
       return note ? json({ note }) : json({ error: "Note not found." }, 404);
     }
     if (req.method === "GET") {
-      after(async () => {
-        const { runCalendarSyncBatch } =
-          await import("@/lib/calendar/external/worker");
-        await runCalendarSyncBatch(session.userId, 20000);
-      });
+      const start = req.nextUrl.searchParams.get("start") || "";
+      const end = req.nextUrl.searchParams.get("end") || "";
+      const eventsOnly = req.nextUrl.searchParams.get("eventsOnly") === "1";
+      if (!eventsOnly) {
+        after(async () => {
+          const { runCalendarSyncBatch } =
+            await import("@/lib/calendar/external/worker");
+          await runCalendarSyncBatch(session.userId, 20000);
+        });
+        return json(await readPersonalCalendar(session.userId, start, end));
+      }
       return json(
-        await readPersonalCalendar(
-          session.userId,
-          req.nextUrl.searchParams.get("start") || "",
-          req.nextUrl.searchParams.get("end") || ""
-        )
+        await readPersonalCalendar(session.userId, start, end, {
+          eventsOnly: true,
+        })
       );
     }
     if (req.headers.get("sec-fetch-site") === "cross-site")

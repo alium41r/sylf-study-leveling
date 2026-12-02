@@ -22,13 +22,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const facts = await readAchievementFacts(userId);
+    const [facts, claimedRecords] = await Promise.all([
+      readAchievementFacts(userId),
+      prisma.userAchievement.findMany({
+        where: { userId },
+        select: { achievementId: true, claimedAt: true },
+      }),
+    ]);
     if (!facts)
       return NextResponse.json({ error: "User not found" }, { status: 404 });
-    const claimedRecords = await prisma.userAchievement.findMany({
-      where: { userId },
-      select: { achievementId: true, claimedAt: true },
-    });
     const claimedSet = new Set(
       claimedRecords.map((record) => record.achievementId)
     );

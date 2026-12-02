@@ -2,7 +2,7 @@
 // comes back to where it was.
 import { useRef, useSyncExternalStore, type ComponentRef, type ReactNode } from "react";
 import { ScrollView, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
-import { Badge, Button, EmptyState, IconButton, Placeholder, Segmented, Stack, Text, useDismiss, useTheme, useWindowClass, type IconName } from "@sylf/design-system";
+import { Badge, Button, ContentReveal, EmptyState, IconButton, Segmented, SkeletonCard, SkeletonRow, Stack, StaleIndicator, Text, useDeferredLoading, useDismiss, useTheme, useWindowClass, type IconName } from "@sylf/design-system";
 import { HOME_VIEWS, type HomeDestination, type HomeViewDestination, type HomeViewOf } from "@sylf/spaces";
 import { useDockMetrics, useHomeNavigation, useShellMetrics } from "../../shell/context";
 import type { LiveStatus } from "../../shell/live-result";
@@ -14,7 +14,6 @@ const WIDE_PAGE_WIDTH = 1200;
 const MIN_EYEBROW = 144;
 /** Side by side until a section would be narrower than this, then they wrap, so a third section never squeezes the others. */
 const SECTION_WIDTH = 260;
-const LOADING_ROWS = ["100%", "82%", "64%"] as const;
 
 function useRestoredScroll(destination: HomeDestination, ready: boolean) {
   const navigation = useHomeNavigation();
@@ -40,18 +39,21 @@ export function useHomeContentWidth(wide = false) {
   return Math.min(wide ? WIDE_PAGE_WIDTH : PAGE_WIDTH, Math.max(0, width - insets.left - insets.right - sides));
 }
 
-export function HomePage({ destination, eyebrow, live, ready, wide, children }: { destination: HomeDestination; eyebrow?: string; live?: LiveStatus; ready: boolean; /** Read `useHomeContentWidth(true)` for the same width. */ wide?: boolean; children: ReactNode }) {
+export function HomePage({ destination, eyebrow, live, ready, wide, reveal = true, children }: { destination: HomeDestination; eyebrow?: string; live?: LiveStatus; ready: boolean; /** Read `useHomeContentWidth(true)` for the same width. */ wide?: boolean; /** Set false when a destination wraps its own arriving content in ContentReveal. */ reveal?: boolean; children: ReactNode }) {
   const { color, space } = useTheme();
   const { size, width } = useWindowClass();
   const { control, edge, insets, left, rail, top } = useShellMetrics();
   const { restLeft } = useDockMetrics();
   const scroll = useRestoredScroll(destination, ready);
+  const initialReady = useRef(ready);
   const compact = size === "compact";
   const pageWidth = wide ? WIDE_PAGE_WIDTH : PAGE_WIDTH;
+  const contentGap = destination === "today" ? space.xl : space.air;
   // The strip ends before the shell's timer. Offline status moves into the page if the strip cannot hold it.
   const stripStart = compact ? left + control + space.md : insets.left + rail + space.xl + Math.max(0, (width - insets.left - rail - space.xl - insets.right - space.xxl - pageWidth) / 2);
   const stripRoom = Math.max(0, restLeft - space.md - stripStart);
   const offline = live?.offline ? <View testID="home-offline" aria-label="Offline. Showing the last saved data."><Badge label="Offline" /></View> : null;
+  const refreshing = Boolean(live?.stale && !live?.offline);
   const offlineInStrip = stripRoom >= MIN_EYEBROW;
   const sides = compact ? { paddingLeft: insets.left + space.lg, paddingRight: insets.right + space.lg } : { paddingLeft: space.xl, paddingRight: insets.right + space.xxl };
   return (
@@ -61,6 +63,7 @@ export function HomePage({ destination, eyebrow, live, ready, wide, children }: 
           <View testID={`home-strip-${destination}`} style={{ flexDirection: "row", alignItems: "center", gap: space.md, maxWidth: stripRoom }}>
             {eyebrow && stripRoom >= MIN_EYEBROW && !offline ? <Text variant="caption" tone="soft" numberOfLines={1} style={{ flexShrink: 1 }}>{eyebrow}</Text> : null}
             {offlineInStrip ? offline : null}
+            {refreshing ? <StaleIndicator stale showLabel={stripRoom >= MIN_EYEBROW} testID="home-refreshing" /> : null}
           </View>
         </View>
       </View>
@@ -73,7 +76,14 @@ export function HomePage({ destination, eyebrow, live, ready, wide, children }: 
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ ...sides, paddingTop: destination === "today" ? space.md : space.lg, paddingBottom: compact ? space.xl : space.sky + insets.bottom, backgroundColor: color.ground }}
       >
-        <View style={{ width: "100%", maxWidth: pageWidth, alignSelf: "center", gap: destination === "today" ? space.xl : space.air }}>{!offlineInStrip ? offline : null}{children}</View>
+        <View style={{ width: "100%", maxWidth: pageWidth, alignSelf: "center", gap: contentGap }}>
+          {!offlineInStrip ? offline : null}
+          {ready && reveal ? (
+            <ContentReveal immediate={initialReady.current} style={{ gap: contentGap }}>
+              {children}
+            </ContentReveal>
+          ) : children}
+        </View>
       </ScrollView>
     </View>
   );
@@ -152,10 +162,19 @@ export function FailedPage({ title, icon, live }: { title?: string; icon: IconNa
 
 export function LoadingPage({ title }: { title?: string }) {
   const { space } = useTheme();
+  const { visible } = useDeferredLoading(true);
   return (
     <>
       {title ? <PageTitle title={title} /> : null}
-      <View aria-label="Loading" style={{ gap: space.md, maxWidth: 560 }}>{LOADING_ROWS.map((width) => <Placeholder key={width} width={width} />)}</View>
+      {visible ? (
+        <View aria-label="Loading" style={{ gap: space.lg, maxWidth: 680 }}>
+          <SkeletonCard header lines={3} />
+          <Stack gap="sm">
+            <SkeletonRow avatar lines={2} trailing />
+            <SkeletonRow avatar lines={2} trailing />
+          </Stack>
+        </View>
+      ) : null}
     </>
   );
 }

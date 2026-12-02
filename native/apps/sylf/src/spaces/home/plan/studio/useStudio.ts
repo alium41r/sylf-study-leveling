@@ -6,8 +6,7 @@ import { AppState } from "react-native";
 import { useNotice } from "@sylf/design-system";
 import { planning } from "@sylf/shared";
 import type { BackendError, BlockEdit, PlanRequest, StudioEvent, StudioProposal, StudioState, StudioWorkflow, SyllabusEdit } from "@sylf/backend";
-import { useLiveBackend } from "../studioShell";
-import { describeFailureText } from "../studioShell";
+import { RESOURCE_KEYS, describeFailureText, useDestinationSeen, useLiveBackend, useOptionalResource } from "../studioShell";
 import { refreshPlan } from "../usePlan";
 
 type Block = planning.Block;
@@ -47,9 +46,22 @@ export function useStudio() {
   const backend = useLiveBackend();
   const notice = useNotice();
   const reads = backend?.reads.plan.studio ?? null;
-  const [state, setState] = useState<StudioState | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
+  const resource = useMemo(
+    () =>
+      backend
+        ? backend.resources.resource<StudioState>({
+            key: RESOURCE_KEYS.plannerStudio,
+            tags: ["plan", "studio"],
+            ttlMs: 60_000,
+            load: (signal) => backend.reads.plan.studio.open(signal),
+          })
+        : null,
+    [backend],
+  );
+  const snapshot = useOptionalResource(resource);
+  const state = snapshot?.data ?? null;
+  const offline = snapshot?.status === "offline";
+  const failure = snapshot?.error ? describeFailureText(snapshot.error) : null;
   const [busy, setBusy] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [preview, setPreview] = useState<LocalPreview | null>(null);
@@ -59,6 +71,14 @@ export function useStudio() {
   const keys = useRef(new Map<string, string>());
   const alive = useRef(true);
   const stream = useRef<AbortController | null>(null);
+  const announcedRepair = useRef<string | null>(null);
+
+  const setState = useCallback(
+    (next: StudioState) => {
+      backend?.resources.seed(RESOURCE_KEYS.plannerStudio, next, { tags: ["plan", "studio"] });
+    },
+    [backend],
+  );
 
   const keyFor = useCallback((name: string) => {
     let key = keys.current.get(name);
@@ -66,29 +86,39 @@ export function useStudio() {
     return key ?? "";
   }, [reads]);
 
-  const fail = useCallback((error: unknown) => {
-    const kind = (error as BackendError)?.kind;
-    if (kind === "cancelled") return;
-    setOffline(kind === "offline");
-    setFailure(describeFailureText(error));
-  }, []);
-
   const open = useCallback(async () => {
-    if (!reads) return;
-    try {
-      const next = await reads.open();
-      if (!alive.current) return;
-      setState(next); setFailure(null); setOffline(false);
-      if (next.repaired) notice(`Plan updated: ${next.repaired.summary}`);
-    } catch (error) { if (alive.current) fail(error); }
-  }, [reads, notice, fail]);
+    resource?.refresh();
+  }, [resource]);
+
+  useEffect(() => {
+    if (!state?.repaired) return;
+    const tag = `${state.version}:${state.repaired.summary}`;
+    if (announcedRepair.current === tag) return;
+    announcedRepair.current = tag;
+    notice(`Plan updated: ${state.repaired.summary}`);
+  }, [state, notice]);
+
+  const seen = useDestinationSeen("plan");
+  const seenRef = useRef(seen);
+  seenRef.current = seen;
+  const wasBackgroundedWhileOnPlan = useRef(false);
 
   useEffect(() => {
     alive.current = true;
-    void open();
-    const subscription = AppState.addEventListener("change", (status) => { if (status === "active") void open(); });
+    const subscription = AppState.addEventListener("change", (status) => {
+      if (status !== "active") {
+        wasBackgroundedWhileOnPlan.current = seenRef.current;
+      }
+    });
     return () => { alive.current = false; subscription.remove(); stream.current?.abort(); };
-  }, [open]);
+  }, []);
+
+  useEffect(() => {
+    if (seen && wasBackgroundedWhileOnPlan.current) {
+      wasBackgroundedWhileOnPlan.current = false;
+      resource?.refresh();
+    }
+  }, [seen, resource]);
 
   /** Runs one write. On success the key is retired; a refusal retires it too, while a lost answer keeps it so a retry finds the first outcome. */
   const write = useCallback(async <T,>(name: string, send: (key: string) => Promise<T>, done?: (value: T) => void): Promise<T | null> => {

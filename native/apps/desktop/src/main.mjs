@@ -7,17 +7,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { APP_ORIGIN, CONTENT_SECURITY_POLICY, SCHEME, SECURE_WEB_PREFERENCES, isAppPermission, isAppUrl, parseDevUrl, resolveInside } from "./security.mjs";
 import { createBackendProxy, parseBackendOrigin } from "./backend-proxy.mjs";
 import { createSessionVault } from "./session-vault.mjs";
-import { runBackendCheck, startBackendStub } from "./backend-check.mjs";
-import { runJourneyCheck } from "./journey-check.mjs";
-import { runStudioCheck } from "./studio-check.mjs";
-import { runDesignCheck } from "./design-check.mjs";
-import { runReviewCapture } from "./review-capture.mjs";
-import { runSelfTest } from "./self-test.mjs";
-import { runSessionCheck } from "./session-check.mjs";
-import { runSpacesCheck } from "./spaces-check.mjs";
-import { runHomeCheck } from "./home-check.mjs";
-import { runWorkspaceCheck } from "./workspace-check.mjs";
-import { runWorldCheck } from "./world-check.mjs";
+import { runBackendCheck, startBackendStub } from "./checks/backend-check.mjs";
+import { runJourneyCheck } from "./checks/journey-check.mjs";
+import { runStudioCheck } from "./checks/studio-check.mjs";
+import { runDesignCheck } from "./checks/design-check.mjs";
+import { runReviewCapture } from "./checks/review-capture.mjs";
+import { runSelfTest } from "./checks/self-test.mjs";
+import { runSessionCheck } from "./checks/session-check.mjs";
+import { runSpacesCheck } from "./checks/spaces-check.mjs";
+import { runHomeCheck } from "./checks/home-check.mjs";
+import { runWorkspaceCheck } from "./checks/workspace-check.mjs";
+import { runWorldCheck } from "./checks/world-check.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(here, "../../sylf/dist");
@@ -129,7 +129,7 @@ app.whenReady().then(async () => {
     }
     // The check puts a recording stub in front of the real server, so the origin is only known once that is listening.
     const stub = !FIXTURE_CHECK && (BACKEND_CHECK || JOURNEY_CHECK) ? await startBackendStub() : null;
-    const fixtureModule = FIXTURE_CHECK ? await import("./frontend-fixture.mjs") : null;
+    const fixtureModule = FIXTURE_CHECK ? await import("./checks/frontend-fixture.mjs") : null;
     const fixture = fixtureModule ? await fixtureModule.startFrontendFixture() : null;
     fixtureHandle = fixture;
     let testSession = null;
@@ -151,7 +151,7 @@ app.whenReady().then(async () => {
     if (FRONTEND_CHECK && fixture) {
       const window = createWindow();
       if (process.env.SYLF_FRONTEND_INSPECT !== "1") {
-        const { runFrontendCheck } = await import("./frontend-check.mjs");
+        const { runFrontendCheck } = await import("./checks/frontend-check.mjs");
         void runFrontendCheck(window, fixture);
       }
       return;

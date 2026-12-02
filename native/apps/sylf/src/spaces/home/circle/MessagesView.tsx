@@ -4,10 +4,10 @@
 // message appears once the server has it.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import { ScrollView, View } from "react-native";
-import { Avatar, Badge, Button, Callout, Dialog, EmptyState, IconButton, Press, Stack, Text, TextField, useNotice, useTheme } from "@sylf/design-system";
+import { Avatar, Badge, Button, Callout, ContentReveal, Dialog, EmptyState, IconButton, Press, SkeletonCard, SkeletonRow, Stack, Text, TextField, useDeferredLoading, useNotice, useTheme } from "@sylf/design-system";
 import { openProfile } from "../../../shell/profile/store";
 import type { BackendError, ChatMessage, Conversation, ConversationSummary } from "@sylf/backend";
-import { useAuth, useLiveBackend, useOptionalResource, useRealtimeLink, useRealtimeNudge } from "../../../shell/backend";
+import { useAuth, useLiveBackend, useOptionalResource, useRealtimeLink, useRealtimeNudge, useRealtimeRetain } from "../../../shell/backend";
 import { toLiveResult } from "../../../shell/live-result";
 import { describeFailureText } from "../../../shell/account/failure";
 import { useDestinationSeen } from "./useSeen";
@@ -22,12 +22,15 @@ export function MessagesView({ openId, onOpened }: { openId?: number | null; onO
   const { space } = useTheme();
   const backend = useLiveBackend();
   const seen = useDestinationSeen("circle");
+  useRealtimeRetain(Boolean(backend) && seen);
   const link = useRealtimeLink();
   const [open, setOpen] = useState<number | null>(openId ?? null);
   const [grouping, setGrouping] = useState(false);
   useEffect(() => { if (openId) { setOpen(openId); onOpened?.(); } }, [openId, onOpened]);
   const resource = useMemo(() => (backend ? backend.resources.resource({ key: "circle-conversations", tags: ["circle", "messages"], ttlMs: 30_000, load: (signal) => backend.reads.social.conversations(signal) }) : null), [backend]);
   const list = toLiveResult(useOptionalResource(resource), resource);
+  const hadListOnMount = useRef(Boolean(list?.data));
+  const loadingList = useDeferredLoading(!list && Boolean(backend) && open === null, { hasData: Boolean(list?.data) });
   // The list refreshes at the same bounded pace, seen only.
   useEffect(() => {
     if (!seen || open !== null || !resource) return undefined;
@@ -37,18 +40,28 @@ export function MessagesView({ openId, onOpened }: { openId?: number | null; onO
 
   if (!backend) return <EmptyState icon="circle" title="Messages live in your account" message="Sign in to talk with your friends." />;
   if (open !== null) return <ConversationView id={open} seen={seen} onBack={() => { setOpen(null); backend.resources.invalidate("messages"); }} />;
-  if (!list) return <Text tone="soft">Loading your conversations.</Text>;
+  if (!list) {
+    return loadingList.visible ? (
+      <Stack gap="xs" aria-label="Loading" testID="circle-messages-loading">
+        <SkeletonRow avatar avatarSize={40} lines={2} trailing />
+        <SkeletonRow avatar avatarSize={40} lines={2} trailing />
+        <SkeletonRow avatar avatarSize={40} lines={2} trailing />
+      </Stack>
+    ) : null;
+  }
   if (list.live.failure && !list.data) return <Callout tone="caution" title={list.live.offline ? "You're offline" : "Messages didn't load"} message={list.live.failure} />;
   const conversations = list.data ?? [];
   const sheet = <NewGroupSheet open={grouping} onClose={() => setGrouping(false)} onCreated={(id) => { setGrouping(false); setOpen(id); }} />;
   if (!conversations.length) return <><EmptyState icon="circle" title="No conversations yet" message="Open a friend in People and choose Message to start one, or make a group." action={<Button title="New group" testID="messages-new-group" onPress={() => setGrouping(true)} />} />{sheet}</>;
   return (
-    <Stack gap="xs" testID="circle-messages">
-      <View style={{ flexDirection: "row" }}><Button title="New group" size="small" icon="plus" testID="messages-new-group" onPress={() => setGrouping(true)} /></View>
-      {sheet}
-      {list.live.offline ? <Badge label="Offline. Showing what you last saw." /> : null}
-      <View style={{ gap: space.hair }}>{conversations.map((conversation) => <ConversationRow key={conversation.id} conversation={conversation} onPress={() => setOpen(conversation.id)} />)}</View>
-    </Stack>
+    <ContentReveal immediate={hadListOnMount.current}>
+      <Stack gap="xs" testID="circle-messages">
+        <View style={{ flexDirection: "row" }}><Button title="New group" size="small" icon="plus" testID="messages-new-group" onPress={() => setGrouping(true)} /></View>
+        {sheet}
+        {list.live.offline ? <Badge label="Offline. Showing what you last saw." /> : null}
+        <View style={{ gap: space.hair }}>{conversations.map((conversation) => <ConversationRow key={conversation.id} conversation={conversation} onPress={() => setOpen(conversation.id)} />)}</View>
+      </Stack>
+    </ContentReveal>
   );
 }
 
@@ -91,6 +104,8 @@ function ConversationView({ id, seen, onBack }: { id: number; seen: boolean; onB
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const alive = useRef(true);
   const newest = useRef(0);
+  const hadConversationOnMount = useRef(Boolean(conversation));
+  const loadingConversation = useDeferredLoading(!conversation && !failure, { hasData: Boolean(conversation) });
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const merge = useCallback((incoming: ChatMessage[]) => {
@@ -145,13 +160,28 @@ function ConversationView({ id, seen, onBack }: { id: number; seen: boolean; onB
     catch (error) { notice(describeFailureText(error)); }
   };
 
-  if (!conversation) return <Stack gap="md"><Button title="Messages" size="small" icon="chevronLeft" onPress={onBack} testID="conversation-back" />{failure ? <Callout tone="caution" title="This conversation didn't load" message={failure} /> : <Text tone="soft">Opening.</Text>}</Stack>;
+  if (!conversation) {
+    return (
+      <Stack gap="md">
+        <Button title="Messages" size="small" icon="chevronLeft" onPress={onBack} testID="conversation-back" />
+        {failure ? (
+          <Callout tone="caution" title="This conversation didn't load" message={failure} />
+        ) : loadingConversation.visible ? (
+          <Stack gap="sm" aria-label="Loading">
+            <SkeletonCard lines={2} />
+            <SkeletonCard lines={2} />
+          </Stack>
+        ) : null}
+      </Stack>
+    );
+  }
   const others = conversation.participants.filter((person) => String(person.id) !== String(me));
   const title = conversation.name ?? (others.length ? others.map((person) => person.name ?? person.username).join(", ") : "Just you");
   const direct = !conversation.isGroup && others.length === 1 ? others[0]! : null;
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   return (
-    <Stack gap="md" testID="conversation">
+    <ContentReveal immediate={hadConversationOnMount.current}>
+      <Stack gap="md" testID="conversation">
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
         <IconButton icon="chevronLeft" label="Back to messages" onPress={onBack} testID="conversation-back" />
         <Press role={direct ? "button" : undefined} label={direct ? `${title}. Open profile` : title} onPress={direct ? () => openProfile(direct.username) : undefined} disabled={!direct} style={{ flex: 1, minWidth: 0 }} bodyStyle={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
@@ -194,7 +224,8 @@ function ConversationView({ id, seen, onBack }: { id: number; seen: boolean; onB
         <Button title={busy ? "Sending" : editing ? "Save" : "Send"} variant="emphasis" disabled={!text.trim() || busy} testID="message-send" onPress={() => void submit()} />
       </View>
       <Dialog open={removing !== null} onClose={() => setRemoving(null)} title="Delete this message?" message="It is removed for everyone in the conversation." actions={[{ label: "Keep it", onPress: () => setRemoving(null) }, { label: "Delete", variant: "critical", onPress: () => { const target = removing; setRemoving(null); if (target) void remove(target); } }]} />
-    </Stack>
+      </Stack>
+    </ContentReveal>
   );
 }
 

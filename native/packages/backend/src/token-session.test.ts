@@ -13,16 +13,74 @@ function session(respond: () => Promise<Response>, vault = vaultWith(), now = Da
 }
 
 describe("the vault", () => {
-  it("holds the refresh token and identity, and never the access token", async () => {
-    const { tokens, vault } = session(refreshed(2));
-    await tokens.adopt(credentials(1));
-    expect(JSON.parse(vault.peek()!)).toEqual({ refreshToken: "sid.refresh-1", sessionId: "sid", userId: 7 });
+  it("persists the refresh token, identity, and short-lived access token with expiry", async () => {
+    const clock = 1_000_000;
+    const { tokens, vault } = session(refreshed(2), vaultWith(), () => clock);
+    await tokens.adopt(credentials(1, 900_000, clock));
+    expect(JSON.parse(vault.peek()!)).toEqual({
+      refreshToken: "sid.refresh-1",
+      sessionId: "sid",
+      userId: 7,
+      accessToken: "access-1",
+      accessExpiresAt: clock + 900_000,
+    });
   });
 
   it("reads identity with no network", async () => {
     const { tokens, fetch } = session(refreshed(2), vaultWith(JSON.stringify({ refreshToken: "sid.r", sessionId: "sid", userId: 7 })));
     expect(await tokens.restore()).toEqual({ userId: 7, sessionId: "sid" });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("hydrates a fresh persisted access token on restore and skips /token refresh", async () => {
+    const clock = 1_000_000;
+    const initial = JSON.stringify({
+      refreshToken: "sid.refresh-1",
+      sessionId: "sid",
+      userId: 7,
+      accessToken: "access-warm",
+      accessExpiresAt: clock + 120_000,
+    });
+    const { tokens, fetch } = session(refreshed(2), vaultWith(initial), () => clock);
+    expect(await tokens.restore()).toEqual({ userId: 7, sessionId: "sid" });
+    expect(await tokens.accessToken()).toEqual({ token: "access-warm", reason: "ok" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("triggers refresh when a persisted access token is expired or within the expiry margin", async () => {
+    const clock = 1_000_000;
+    const nearExpiry = JSON.stringify({
+      refreshToken: "sid.refresh-1",
+      sessionId: "sid",
+      userId: 7,
+      accessToken: "access-stale",
+      accessExpiresAt: clock + 20_000, // inside 30s EXPIRY_MARGIN_MS
+    });
+    const { tokens, fetch, vault } = session(() => Promise.resolve(Response.json({ session: credentials(2, 900_000, clock) })), vaultWith(nearExpiry), () => clock);
+    expect(await tokens.restore()).toEqual({ userId: 7, sessionId: "sid" });
+    expect(await tokens.accessToken()).toEqual({ token: "access-2", reason: "ok" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(vault.peek()!)).toMatchObject({ refreshToken: "sid.refresh-2", accessToken: "access-2", accessExpiresAt: clock + 900_000 });
+  });
+
+  it("remains backwards-compatible with legacy vaults lacking accessToken", async () => {
+    const clock = 1_000_000;
+    const legacy = JSON.stringify({ refreshToken: "sid.legacy", sessionId: "sid", userId: 7 });
+    const { tokens, fetch, vault } = session(() => Promise.resolve(Response.json({ session: credentials(2, 900_000, clock) })), vaultWith(legacy), () => clock);
+    expect(await tokens.restore()).toEqual({ userId: 7, sessionId: "sid" });
+    expect(await tokens.accessToken()).toEqual({ token: "access-2", reason: "ok" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(vault.peek()!)).toMatchObject({ refreshToken: "sid.refresh-2", accessToken: "access-2" });
+  });
+
+  it("clears both refresh and persisted access token on logout", async () => {
+    const clock = 1_000_000;
+    const { tokens, vault } = session(refreshed(2), vaultWith(), () => clock);
+    await tokens.adopt(credentials(1, 900_000, clock));
+    expect(JSON.parse(vault.peek()!).accessToken).toBe("access-1");
+    expect(await tokens.end()).toBe("sid.refresh-1");
+    expect(vault.peek()).toBeNull();
+    expect(await tokens.accessToken()).toEqual({ token: null, reason: "signed-out" });
   });
 
   it("reads as signed out when the vault fails, which is what a restored backup looks like", async () => {

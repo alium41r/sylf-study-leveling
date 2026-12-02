@@ -6,10 +6,10 @@ import type { LibraryEntry, NoteKind, NotesLibrary, OpenDocument, SaveState } fr
 import { adoptDeviceNotes, notesAreDurable, useDeviceNotesWaiting, useLibrarySnapshot, useNotesLibrary } from "../../../shell/notes/library";
 import { isSeen, type ToolProps } from "../tools/shared";
 import BoardCanvas from "./BoardCanvas";
-import LibraryBrowser, { KIND_ICON, type LibraryLocation } from "./LibraryBrowser";
+import LibraryBrowser, { KIND_ICON, type LibraryLocation } from "./library/LibraryBrowser";
 import DocumentActions, { type DocumentActionsProps } from "./DocumentActions";
-import { ToolbarRow } from "./FormatBar";
-import PagedInk from "./PagedInk";
+import { ToolbarRow } from "./rich-text/FormatBar";
+import PagedInk from "./pages/PagedInk";
 import NoteEditor from "./NoteEditor";
 import { isLayeredNote } from "@sylf/notes";
 import { detectCapabilities } from "@sylf/platform";
@@ -18,10 +18,10 @@ const stylusDevice = (() => { try { return detectCapabilities().input.stylus ===
 import { openBeside, openDocumentWindow } from "./open-window";
 import { useWorkspaceModel, useWorkspaceState } from "../../../shell/context";
 import { LIVE_EDITORS } from "./editor-budget";
-import { useNoteStyle } from "./note-style";
+import { useNoteStyle } from "./pages/note-style";
 
 // BlockNote and ProseMirror are large: they load with the first typed note, never with the app.
-const RichTextEditor = lazy(() => import("./RichTextEditor"));
+const RichTextEditor = lazy(() => import("./rich-text/RichTextEditor"));
 
 /** Opens a document for as long as the window shows it, sharing the replica with any other window on it. */
 export function useOpenDocument(library: NotesLibrary, id: string | null) {

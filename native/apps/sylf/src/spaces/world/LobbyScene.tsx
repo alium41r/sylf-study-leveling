@@ -3,7 +3,7 @@
 // is scheduled at all with reduced motion, the Still intensity or Drift off, and this unmounts as soon as someone is through the gate.
 // Plates are images and not SVG: a full-window SVG costs about 50 MB on Android (Phase 5), and these cost a few MB.
 import { memo, useEffect, useState } from "react";
-import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
+import { AppState, Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import Animated, { Easing, ReduceMotion, cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withRepeat, withTiming, type SharedValue } from "react-native-reanimated";
 import { useTheme, useWindowClass } from "@sylf/design-system";
 import type { WorldSky } from "@sylf/spaces";
@@ -88,7 +88,10 @@ const SkySet = memo(function SkySet({ sky, layout, motion, aim, open }: { sky: W
 function Layer({ sky, layout, motion, aim, open, arriving }: { sky: WorldSky; layout: SceneLayout; motion: Motion; aim: SharedValue<number>; open: SharedValue<number>; arriving: boolean }) {
   const theme = useTheme();
   const shown = useSharedValue(arriving ? 0 : 1);
-  useEffect(() => { if (arriving) shown.value = withTiming(1, { duration: theme.motion.amount === 0 ? theme.motion.fade.base : CROSSFADE_MS, reduceMotion: ReduceMotion.Never }); }, [arriving, shown, theme.motion]);
+  useEffect(() => {
+    if (arriving) shown.value = withTiming(1, { duration: theme.motion.amount === 0 ? theme.motion.fade.base : CROSSFADE_MS, reduceMotion: ReduceMotion.Never });
+    return () => cancelAnimation(shown);
+  }, [arriving, shown, theme.motion]);
   const style = useAnimatedStyle(() => ({ opacity: shown.value }));
   return <Animated.View style={[StyleSheet.absoluteFill, style]}><SkySet sky={sky} layout={layout} motion={motion} aim={aim} open={open} /></Animated.View>;
 }
@@ -100,9 +103,14 @@ function Layer({ sky, layout, motion, aim, open, arriving }: { sky: WorldSky; la
 export function LobbyScene({ sky, drift, through, aim, open, pointer }: { sky: WorldSky; drift: boolean; through: SharedValue<number>; aim: SharedValue<number>; open: SharedValue<number>; pointer: SharedValue<number> }) {
   const { motion } = useTheme();
   const { size, width, height } = useWindowClass();
+  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => setForeground(state === "active"));
+    return () => subscription.remove();
+  }, []);
   const layout = sceneLayout(width, height, size === "compact");
   const clock = useSharedValue(0);
-  const moving = drift && motion.amount > 0;
+  const moving = drift && foreground && motion.amount > 0;
   const rate = motion.steps > 0 ? motion.steps : LOOP_UPDATES_PER_SECOND;
   const updates = (LOOP_MS / 1000) * rate;
   const tick = useDerivedValue(() => Math.floor(clock.value * updates) / updates);

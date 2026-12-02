@@ -7,7 +7,7 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue } from 
 import { scheduleOnRN } from "react-native-worklets";
 import { Icon, Plane, Stack, Text, useNotice, useNoticeClearance, useTheme, useWindowClass, type ViewHandle } from "@sylf/design-system";
 import { OVERVIEW_ZOOM, LAUNCHER_TOOLS, ZOOM, canvasSylvieWindow, isUprightDock, type DockPlace, fillTiles, openWindows, presetTiles, screenToWorld, pinchRegions, planLifecycles, seenWindowIds, windowTitle, TOOLS, type Point, type Rect, type Size, type ToolId } from "@sylf/spaces";
-import { useShellMetrics, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
+import { useShellMetrics, useSpaces, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "../../shell/context";
 import { AskBar, ASK_BAR_HEIGHT, ASK_BESIDE_MIN_WIDTH } from "./sylvie/AskBar";
 import { STRIP_HEIGHT } from "./sylvie/SeeStrip";
 import { SylvieCanvasProvider } from "./sylvie/SylvieCanvasContext";
@@ -24,7 +24,7 @@ import { WorkspaceCanvas } from "./WorkspaceCanvas";
 import { DropPreview, FillArrangeContext, FillSeams, dropZone } from "./FillDividers";
 import { useDropTarget } from "./drop";
 import { openDocumentWindow } from "./notes/open-window";
-import { importPdfBytes } from "./notes/pdf-import";
+import { importPdfBytes } from "./notes/pdf/pdf-import";
 import { useNotesLibrary } from "../../shell/notes/library";
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, index) => id === b[index]);
@@ -36,6 +36,8 @@ export default function WorkspaceSpace() {
   const { space } = useTheme();
   const { size } = useWindowClass();
   const { control, edge, insets, top } = useShellMetrics();
+  const { state: { activeSpace } } = useSpaces();
+  const spaceActive = activeSpace === "workspace";
   const model = useWorkspaceModel();
   const state = useWorkspaceState();
   const notice = useNotice();
@@ -162,7 +164,8 @@ export default function WorkspaceSpace() {
     hand: setHand,
   });
 
-  const lifecycles = useMemo(() => planLifecycles(state, seen), [state, seen]);
+  // Suspend all window tools (releasing live WebViews and editors) immediately whenever Workspace is not the active Space.
+  const lifecycles = useMemo(() => (spaceActive ? planLifecycles(state, seen) : {}), [spaceActive, state, seen]);
   const fillOrder = useMemo(() => new Map(state.recent.map((id, index) => [id, index])), [state.recent]);
   const stackedRect = useMemo<Rect | null>(() => (compact && viewport ? { x: insets.left, y: clearTop, width: viewport.width - insets.left - insets.right, height: Math.max(0, viewport.height - clearTop - clearBottom) } : null), [compact, viewport, insets.left, insets.right, clearTop, clearBottom]);
   const fillArea = useMemo(() => (fill && viewport ? { x: insets.left, y: insets.top, width: Math.max(0, viewport.width - insets.left - insets.right), height: Math.max(0, viewport.height - insets.top - insets.bottom) } : null), [fill, viewport, insets.left, insets.right, insets.top, insets.bottom]);
@@ -234,7 +237,7 @@ export default function WorkspaceSpace() {
           </>
         }
       >
-        {canvasId ? <SylvieLayer overview={overview} zoom={zoom} /> : null}
+        {canvasId ? <SylvieLayer overview={overview} zoom={zoom} active={spaceActive} /> : null}
         {state.windows.map((window) => {
           if (window.id === canvasId) return null;
           const pane = panes?.[window.id];

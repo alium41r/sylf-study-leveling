@@ -52,16 +52,17 @@ export async function GET(req: NextRequest) {
       where.sessionId = null;
     }
 
-    const messages = await prisma.systemMessage.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
-
-    // Also return the unread count for notification badges
-    const unreadCount = await prisma.systemMessage.count({
-      where: { userId: session.userId, read: false },
-    });
+    const [messages, unreadCount] = await Promise.all([
+      prisma.systemMessage.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+      }),
+      // Also return the unread count for notification badges
+      prisma.systemMessage.count({
+        where: { userId: session.userId, read: false },
+      }),
+    ]);
 
     return NextResponse.json({ messages: messages.map((message) => ({
       ...exposeChatImages(message),

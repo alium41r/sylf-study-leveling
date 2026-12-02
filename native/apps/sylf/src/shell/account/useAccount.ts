@@ -1,11 +1,12 @@
 // The Account page's reads. One resource each, so every section says loading, offline and failed once. A write invalidates by tag, so the page, Home and
 // the profile others see never disagree. All of it is memory only and goes at sign-out with the rest of the cache (ADR 0011).
 import { useMemo } from "react";
-import type { Backend, Connection, Cosmetics, DeviceSession, NotificationPreferences, Privacy, ResourceDefinition, UserStats } from "@sylf/backend";
+import type { Backend, Connection, Cosmetics, DeviceSession, NotificationPreferences, Privacy, ResourceDefinition } from "@sylf/backend";
 import { useLiveBackend, useOptionalResource } from "../backend";
+import { userStatsResource } from "../live";
 import { toLiveResult } from "../live-result";
 
-const statsResource = (backend: Backend): ResourceDefinition<UserStats> => ({ key: "user-stats", tags: ["progress", "traveller"], ttlMs: 30_000, load: (signal) => backend.reads.stats(signal) });
+const statsResource = (backend: Backend) => userStatsResource(backend);
 const privacyResource = (backend: Backend): ResourceDefinition<Privacy> => ({ key: "account-privacy", tags: ["account-privacy"], ttlMs: 5 * 60_000, load: (signal) => backend.reads.account.privacy(signal) });
 const notificationsResource = (backend: Backend): ResourceDefinition<NotificationPreferences> => ({ key: "account-notifications", tags: ["account-notifications"], ttlMs: 5 * 60_000, load: async (signal) => (await backend.reads.account.notificationPreferences(signal)).preferences });
 const devicesResource = (backend: Backend): ResourceDefinition<DeviceSession[]> => ({ key: "account-devices", tags: ["account-devices"], ttlMs: 30_000, load: async (signal) => (await backend.reads.account.devices(signal)).sessions });

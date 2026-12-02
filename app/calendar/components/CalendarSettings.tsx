@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Bell, ChevronDown, Settings2, X } from "lucide-react";
 import type { CalendarPreferences } from "@/lib/calendar/preferences";
 import {
+  WEB_BROWSER_REMINDERS_KEY,
   browserReminderKey,
   browserRemindersEnabled,
 } from "./CalendarReminderAgent";
@@ -36,8 +37,20 @@ export default function CalendarSettings({
   const enableBrowser = async () => {
     try {
       if (browser) {
+        localStorage.setItem(WEB_BROWSER_REMINDERS_KEY, "0");
         localStorage.setItem(browserReminderKey(owner), "false");
         setBrowser(false);
+        try {
+          const isStandalone =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(display-mode: standalone)").matches;
+          if (!isStandalone && "serviceWorker" in navigator) {
+            const registration = await navigator.serviceWorker.getRegistration("/");
+            await registration?.unregister();
+          }
+        } catch {
+          // Non-blocking: SW cleanup is best-effort when disabling browser alerts
+        }
         setStatus(
           "Browser alerts are off on this device. In-app reminders remain enabled."
         );
@@ -60,6 +73,7 @@ export default function CalendarSettings({
       }
       if ("serviceWorker" in navigator)
         await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      localStorage.setItem(WEB_BROWSER_REMINDERS_KEY, "1");
       localStorage.setItem(browserReminderKey(owner), "true");
       setBrowser(true);
       setStatus("Browser alerts enabled on this device while Sylf is running.");

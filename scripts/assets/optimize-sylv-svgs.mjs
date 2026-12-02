@@ -3,7 +3,7 @@ import path from "node:path";
 import { optimize } from "svgo";
 import svgoConfig from "../../config/svgo.config.mjs";
 
-const SYLVS_DIR = path.resolve(process.cwd(), "sylvs");
+const SYLVS_DIR = path.resolve(process.cwd(), "assets/sylvs");
 
 function findSvgFiles(dir, files = []) {
   if (!fs.existsSync(dir)) return files;

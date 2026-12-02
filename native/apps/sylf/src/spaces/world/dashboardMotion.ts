@@ -27,10 +27,11 @@ const GLOW = { low: 0.62, duration: 4_200, steps: 4 } as const;
 
 /**
  * `amount` is the theme's resolved animation amount (0 with reduced motion or the Still intensity), and `steps` its frames per second when it is a stepped
- * theme. Null means nothing moves at all: no animation is created, so there is nothing to pause.
+ * theme. Pass `ambient = false` on mobile/tablet native runtimes so the dashboard stays calm static art with zero idle VSYNC burn.
+ * Null means nothing moves at all: no animation is created, so there is nothing to pause.
  */
-export function islandMotion(amount: number, steps: number): IslandMotion | null {
-  if (!(amount > 0)) return null;
+export function islandMotion(amount: number, steps: number, ambient = true): IslandMotion | null {
+  if (!ambient || !(amount > 0)) return null;
   const scale = Math.min(amount, 1.4);
   const swing = ({ distance, duration }: { distance: number; duration: number }): Swing => {
     const travel = Math.max(1, Math.round(distance * scale));

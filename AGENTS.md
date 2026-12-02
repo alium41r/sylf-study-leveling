@@ -27,12 +27,13 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 | Path | Contents |
 | --- | --- |
+| `native/` | Primary Sylf Native client workspace (Electron desktop + Expo/React Native tablets and shared packages); see `native/README.md`. |
 | `app/` | Next.js App Router routes, route-local components, and API handlers. |
 | `lib/` | Shared engines, contracts, services, and catalogs; no route components. |
 | `__tests__/` | Vitest suites grouped by app/lib/feature area. |
 | `prisma/` | Schema and ordered migration history. |
 | `public/` | Runtime static assets served by the app. |
-| `assets/` | Source/design artwork and reference screenshots; never served at runtime. |
+| `assets/` | Non-runtime source/design artwork, `sylvs/` vector sources, `media/`, and reference screenshots; never served at runtime. |
 | `scripts/` | Build, asset, database, test, verify, security, and QA utilities; see `scripts/README.md`. |
 | `config/` | Auxiliary TypeScript/Vitest/SVGO configuration; framework configs stay at the root. |
 | `mobile/` | Vite/Capacitor client; `mobile/dist/` is generated and ignored. |
@@ -79,10 +80,10 @@ Check `package.json` and tool configuration when commands change.
 | Production build / serve | `npm run build` / `npm run start` |
 | Tests | `npm run test -- --run [path-filter]` (Vitest; `npm test` watches) |
 | Typecheck | `npx tsc --noEmit`; run `npx next typegen` first on a fresh checkout or after route changes |
-| Lint | `npx eslint <changed-files>`; `npx eslint .` for a full audit |
+| Lint | `npm run lint` (`eslint .`) for a full audit, or `npx eslint <changed-files>` |
 | Mobile build / bundle checks | `npm run mobile:build` and `npm run mobile:verify` |
 | Planner database integration | `node scripts/test/test-planner-postgres.mjs [path-filter]` (disposable PostgreSQL; Docker required) |
 
-`npm run lint` currently invokes the removed `next lint`; use ESLint directly. Next.js builds do not run linting.
+Next.js builds do not run linting.
 
 For meaningful code changes, run relevant tests, typecheck, and lint; add regression coverage for changed behavior. Build for routing, shared-screen, server/client boundary, configuration, or dependency changes; run mobile checks for shared client changes. Visually verify UI at relevant desktop/mobile sizes, in both modes and with custom colors. Database/provider suites may be opt-in: inspect prerequisites, report skipped coverage/blockers, and distinguish existing failures from regressions. Documentation-only edits need content, reference, and diff checks.

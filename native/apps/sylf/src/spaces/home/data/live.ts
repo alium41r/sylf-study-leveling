@@ -1,7 +1,18 @@
 // Home over the real backend. Each destination is one resource, composed here from the reads it needs, so a screen sees one state and one retry.
 // The mappers are pure and hold no rule the server owns: levels, ranks, streaks and rewards are read as they come. What a quest does not have, a time
 // of day, is not invented: timed events go on the line, and quests follow in order.
-import type { Backend, CalendarEvent, Friend, FriendRequest, FocusParty, Quest, RecentSessions, ResourceDefinition, StudySchedule, StudySummary, UserStats, AchievementRecord } from "@sylf/backend";
+import type { Backend, CalendarEvent, Friend, FriendRequest, FocusParty, HomeBootstrap, Quest, RecentSessions, ResourceDefinition, StudySchedule, StudySummary, UserStats, AchievementRecord } from "@sylf/backend";
+import {
+  RESOURCE_KEYS,
+  consumeRecentHomeBootstrap,
+  joinInFlightHomeBootstrap,
+  markHomeBootstrapConsumedByToday,
+  readFreshResourceData,
+  runHomeBootstrap,
+  seedCanonicalHomeResources,
+  studyScheduleResource,
+  studySummaryResource,
+} from "../../../shell/resources";
 import type { Achievement, CircleView, DayEntry, FocusView, Objective, ProgressView, RecentSession, TodayView } from "./contracts";
 import { formatMinutes } from "../format";
 
@@ -129,19 +140,47 @@ export function mapCircle(friends: Friend[], party: FocusParty, requests: Friend
 export interface HomeViews { today: TodayView; focus: FocusView; circle: CircleView }
 export type HomeView = keyof HomeViews;
 
+/** Seeds every canonical Home resource in memory + one batched disk write from a single `GET /api/native/home` payload. */
+export function seedHomeBootstrap(backend: Backend, boot: HomeBootstrap, now = new Date()): TodayView {
+  const todayView = mapToday(boot.todayEvents.events, boot.questsToday, boot.schedule, boot.summary, now);
+  const circleView = mapCircle(boot.friends, boot.party, boot.friendRequests, now);
+  seedCanonicalHomeResources(backend, boot);
+  backend.resources.seed(RESOURCE_KEYS.homeCircle, circleView, { tags: ["circle"] });
+  return todayView;
+}
+
 export function liveHomeViews(backend: Backend) {
   const { reads } = backend;
   const views: { [K in HomeView]: ResourceDefinition<HomeViews[K]> } = {
     today: {
-      key: "home-today", tags: ["today", "sessions", "plan"], ttlMs: 60_000,
+      key: RESOURCE_KEYS.homeToday, tags: ["today", "sessions", "plan"], ttlMs: 60_000,
       async load(signal) {
+        const boot = consumeRecentHomeBootstrap(backend) ?? (await runHomeBootstrap(backend, signal));
+        if (boot) {
+          markHomeBootstrapConsumedByToday(backend, boot);
+          return seedHomeBootstrap(backend, boot, new Date());
+        }
+        // Graceful fallback for older servers without GET /api/native/home.
         const now = new Date();
-        const [quests, schedule, calendar, summary] = await Promise.all([reads.questsToday(signal), reads.schedule(signal), reads.calendar(localDay(now), localDay(addDays(now, 1)), signal), reads.studySummary(signal)]);
+        const cachedSchedule = readFreshResourceData(backend, studyScheduleResource(backend), 60_000);
+        const cachedSummary = readFreshResourceData(backend, studySummaryResource(backend), 60_000);
+        const [quests, schedule, calendar, summary] = await Promise.all([
+          reads.questsToday(signal),
+          cachedSchedule ? Promise.resolve(cachedSchedule) : reads.schedule(signal),
+          reads.calendar(localDay(now), localDay(addDays(now, 1)), signal, { eventsOnly: true }),
+          cachedSummary ? Promise.resolve(cachedSummary) : reads.studySummary(signal),
+        ]);
+        backend.resources.seedMany([
+          { key: RESOURCE_KEYS.questsToday, data: quests, tags: ["plan", "today"] },
+          { key: RESOURCE_KEYS.studySchedule, data: schedule, tags: ["plan", "today", "progress"] },
+          { key: RESOURCE_KEYS.studySummary, data: summary, tags: ["progress", "today", "sessions"] },
+          { key: RESOURCE_KEYS.progressRecord, data: { summary, schedule }, tags: ["progress"] },
+        ]);
         return mapToday(calendar.events, quests, schedule, summary, new Date());
       },
     },
     focus: {
-      key: "home-focus", tags: ["sessions"], ttlMs: 60_000,
+      key: RESOURCE_KEYS.homeFocus, tags: ["sessions"], ttlMs: 60_000,
       async load(signal) {
         const page = await reads.recentSessions(20, signal);
         const now = new Date();
@@ -149,9 +188,15 @@ export function liveHomeViews(backend: Backend) {
       },
     },
     circle: {
-      key: "home-circle", tags: ["circle"], ttlMs: 30_000,
+      key: RESOURCE_KEYS.homeCircle, tags: ["circle"], ttlMs: 30_000,
       async load(signal) {
+        const boot = await joinInFlightHomeBootstrap(backend, signal);
+        if (boot) return mapCircle(boot.friends, boot.party, boot.friendRequests, new Date());
         const [friends, party, requests] = await Promise.all([reads.friends(signal), reads.party(signal), reads.friendRequests(signal)]);
+        backend.resources.seedMany([
+          { key: RESOURCE_KEYS.friends, data: friends, tags: ["circle"] },
+          { key: RESOURCE_KEYS.focusParty, data: party, tags: ["circle", "party"] },
+        ]);
         return mapCircle(friends, party, requests, new Date());
       },
     },

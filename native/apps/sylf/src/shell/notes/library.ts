@@ -3,6 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { DEVICE_OWNER, createNotesLibrary, ownerKey, type LibrarySnapshot, type NotesLibrary } from "@sylf/notes";
 import { useAuth } from "../backend";
+import { registerNotesFlusher } from "./flush-hook";
 import { sha256 } from "./hash";
 import { createPlatformNotesStorage, durableNotesStorage } from "./storage";
 
@@ -20,6 +21,7 @@ export function notesLibraryFor(owner: string): NotesLibrary {
 
 /** Writes every open document now: before the app is backgrounded or someone signs out. */
 export const flushNotes = () => Promise.all([...libraries.values()].map((library) => library.flush().catch(() => undefined)));
+registerNotesFlusher(flushNotes);
 
 /** Moves the device's notes into the signed-in account's library, then forgets the device library's stale view of them. */
 export async function adoptDeviceNotes(into: NotesLibrary) {

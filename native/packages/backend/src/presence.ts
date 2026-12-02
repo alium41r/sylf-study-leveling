@@ -1,7 +1,8 @@
-// Tells the server this person is here, so friends see them online. One beat on the way in and one a minute after that, while the app is in front
-// and someone is signed in. Nothing beats in the background, and a failed beat is forgotten: the next one says the same thing.
+// Tells the server this person is here, so friends see them online. One beat on the way in and one every five minutes after that, while the app is
+// in front and someone is signed in. Nothing beats in the background, and a failed beat is forgotten: the next one says the same thing.
 // On a native session the server only records the time. It never charges HP from here (ADR 0017).
-const BEAT_MS = 60_000;
+export const PRESENCE_BEAT_MS = 300_000;
+const BEAT_MS = PRESENCE_BEAT_MS;
 
 export interface Presence { update(signedIn: boolean): void; setForeground(active: boolean): void; stop(): void }
 

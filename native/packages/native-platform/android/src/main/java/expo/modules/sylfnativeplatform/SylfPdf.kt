@@ -43,7 +43,7 @@ class SylfPdf(private val context: Context) {
   }
 
   @Synchronized fun render(key: String, index: Int, pixelWidth: Int): String {
-    val width = pixelWidth.coerceIn(64, 2400)
+    val width = pixelWidth.coerceIn(64, 1600)
     val out = File(root, "$key-$index-$width.png")
     if (out.exists()) return "file://${out.absolutePath}"
     val r = renderer(key)

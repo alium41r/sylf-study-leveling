@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { modes } from "@sylf/shared";
 import type { CustomIntervalSettings, SessionLength, SessionMode, StudySessionStorage } from "@sylf/spaces";
 import { normalizeMixLayers, clampAudioVolume, type AmbientMixLayer } from "../audio/mixer";
-import { BUILTIN_SCENE_MAP, type BuiltinSceneId } from "./scenes/catalog";
+import { isBuiltinSceneId, type BuiltinSceneId } from "./scenes/catalog";
 
 export type TimerStyleId = "dial" | "digital" | "numerals" | "compact";
 export type TimerFontFamily = "system" | "instrument" | "voice";
@@ -266,7 +266,7 @@ function parseBackdrop(raw: unknown): FocusBackdropPreference {
   const localName = typeof candidate.localName === "string" ? candidate.localName.slice(0, 80) : null;
 
   if (source === "scene") {
-    if (typeof id !== "string" || !BUILTIN_SCENE_MAP.has(id as BuiltinSceneId)) {
+    if (!isBuiltinSceneId(id)) {
       id = DEFAULT_BACKDROP.id;
     }
   } else if (source === "official" || source === "custom") {

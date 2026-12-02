@@ -158,4 +158,28 @@ describe("the Electron renderer client", () => {
     expect(await gateway.restore()).toBeNull();
     expect(await gateway.configured()).toBe(false);
   });
+
+  it("uses initialSession once on restore without firing a second /api/auth/native/session call", async () => {
+    const fetch = vi.fn(async () => Response.json({ configured: true, signedIn: false, userId: null })) as unknown as typeof globalThis.fetch;
+    const gateway = createHostGateway(fetch, { initialSession: { configured: true, signedIn: true, userId: 42 } });
+    expect(await gateway.configured()).toBe(true);
+    expect(await gateway.restore()).toEqual({ userId: 42 });
+    expect(fetch).not.toHaveBeenCalled();
+    // Subsequent restore queries the live host rather than reusing a stale hint.
+    expect(await gateway.restore()).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe("/api/auth/native/session");
+  });
+
+  it("drops an unconsumed initialSession after signOut", async () => {
+    const fetch = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).endsWith("/logout")
+        ? Response.json({ success: true })
+        : Response.json({ configured: true, signedIn: false, userId: null })
+    ) as unknown as typeof globalThis.fetch;
+    const gateway = createHostGateway(fetch, { initialSession: { configured: true, signedIn: true, userId: 42 } });
+    await gateway.signOut();
+    expect(await gateway.restore()).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).toEqual(["/api/auth/native/logout", "/api/auth/native/session"]);
+  });
 });

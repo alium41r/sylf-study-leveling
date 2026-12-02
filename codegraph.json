@@ -13,6 +13,11 @@
     "out",
     "coverage",
     "mobile/dist",
+    "native/node_modules",
+    "native/apps/sylf/dist",
+    ".browser-qa",
+    "archive",
+    "documentation",
     "prisma/generated",
     "*.generated.*"
   ],

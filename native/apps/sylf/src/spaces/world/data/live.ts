@@ -1,6 +1,7 @@
 // The lobby over the real backend: who is about to step through, and what they own. Identity and progression are read as the server gives them, and
 // names come from the existing cosmetics catalog. Nothing here is a game concept, and World's own saves wait for Phase 15.
 import type { Backend, Cosmetics, ResourceDefinition, UserStats } from "@sylf/backend";
+import { RESOURCE_KEYS, readFreshResourceData, userStatsResource } from "../../../shell/resources";
 import type { CollectionView, TravellerView } from "./contracts";
 
 const CATEGORY_LABELS: Record<string, string> = { FRAME: "Frames", TITLE: "Titles", NAME_COLOR: "Name colors", AVATAR: "Avatars", THEME: "Themes", BACKGROUND: "Backgrounds", CLASS: "Classes" };
@@ -42,7 +43,16 @@ export function liveWorldViews(backend: Backend) {
     traveller: {
       key: "world-traveller", tags: ["traveller"], ttlMs: 60_000,
       async load(signal) {
-        const [stats, earned] = await Promise.all([reads.stats(signal), reads.earnedThisWeek(signal)]);
+        const cachedStats = readFreshResourceData(backend, userStatsResource(backend), 30_000);
+        const [stats, earned] = await Promise.all([
+          cachedStats
+            ? Promise.resolve(cachedStats)
+            : reads.stats(signal).then((fresh) => {
+                backend.resources.seed(RESOURCE_KEYS.userStats, fresh, { tags: ["progress", "traveller"] });
+                return fresh;
+              }),
+          reads.earnedThisWeek(signal),
+        ]);
         return mapTraveller(stats, earned, reads);
       },
     },

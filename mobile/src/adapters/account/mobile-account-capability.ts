@@ -1,4 +1,8 @@
-import { AccountCapability, AccountActionResult } from "@/app/settings/account/services/account-capability";
+import {
+  registerMobileAccountCapabilities,
+  type AccountCapability,
+  type AccountActionResult,
+} from "@/lib/account-capability";
 import { MOCK_STUDENT_USER } from "../api/mock-api";
 
 /**
@@ -157,3 +161,13 @@ export class PreAuthMobileAccountCapability implements AccountCapability {
     return { ok: false, error: PreAuthMobileAccountCapability.DEFERRED_ERROR };
   }
 }
+
+export function registerMobileAccountCapabilityProviders(): void {
+  registerMobileAccountCapabilities({
+    createMock: () => new MockAccountCapability(),
+    createPreAuth: () => new PreAuthMobileAccountCapability(),
+  });
+}
+
+// Register mobile capability factories when this adapter module loads.
+registerMobileAccountCapabilityProviders();

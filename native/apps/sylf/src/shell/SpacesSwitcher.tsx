@@ -67,7 +67,7 @@ export function SpacesSwitcher({ onReach }: { onReach: (right: number | null) =>
   const activeLayout = layouts[activeSpace];
   const ready = fit !== null && activeLayout !== undefined;
 
-  const show = () => { preloadSpaces(); setOpen(true); };
+  const show = () => { if (Platform.OS === "web") preloadSpaces(); setOpen(true); };
   const hide = (restoreFocus = true) => { setOpen(false); if (restoreFocus) moveFocus(icon.current); };
   const select = (id: SpaceId) => {
     const changed = id !== activeSpace;

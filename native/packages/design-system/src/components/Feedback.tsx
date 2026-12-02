@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import { AppState, View } from "react-native";
+import Animated, { Easing, ReduceMotion, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { Icon, type IconName } from "../icons";
 import { Marker } from "../primitives/Marker";
 import { Text } from "../primitives/Text";
@@ -51,11 +51,21 @@ export function Activity({ label }: { label: string }) {
 
 export function Placeholder({ width = "100%", height = 12 }: { width?: number | `${number}%`; height?: number }) {
   const { color, motion, shape } = useTheme();
+  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => setForeground(state === "active"));
+    return () => sub.remove();
+  }, []);
   const opacity = useSharedValue(1);
   useEffect(() => {
-    if (motion.amount === 0) return;
+    if (!foreground || motion.reduced || motion.amount === 0) {
+      cancelAnimation(opacity);
+      opacity.value = 1;
+      return;
+    }
     opacity.value = withRepeat(withSequence(withTiming(0.45, { duration: 900, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never }), withTiming(1, { duration: 900, easing: Easing.inOut(Easing.sin), reduceMotion: ReduceMotion.Never })), -1);
-  }, [motion.amount, opacity]);
+    return () => { cancelAnimation(opacity); };
+  }, [foreground, motion.reduced, motion.amount, opacity]);
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return <Animated.View aria-hidden style={[{ width, height, borderRadius: Math.min(shape.radius.xs, height / 2), backgroundColor: color.line }, animated]} />;
 }

@@ -16,12 +16,13 @@ App Router project with a Prisma/PostgreSQL backend; a Vite/Capacitor client in
 
 | Path | Contents |
 | --- | --- |
-| `app/` | Routes, route-local UI, and API handlers. |
+| `native/` | Primary Sylf Native client workspace (Electron desktop + Expo/React Native tablets and shared packages). See [`native/README.md`](native/README.md). |
+| `app/` | Next.js App Router routes, route-local UI, and API handlers. |
 | `lib/` | Shared engines, contracts, services, and catalogs. |
 | `__tests__/` | Vitest suites grouped by feature area. |
 | `prisma/` | `schema.prisma` and ordered migration history (including RPCs/RLS). |
 | `public/` | Runtime static assets. |
-| `assets/` | Source/design artwork and reference screenshots, not served at runtime. |
+| `assets/` | Non-runtime source artwork, branding, design references, `sylvs/` vector sources, and `media/`. See [`assets/README.md`](assets/README.md). |
 | `scripts/` | Build, asset, database, test, verify, security, and QA utilities. See [`scripts/README.md`](scripts/README.md). |
 | `config/` | Alternate TypeScript/Vitest/SVGO configuration. See [`config/README.md`](config/README.md). |
 | `documentation/` | Current contracts, feature indexes, reports/evidence, security audits, research, specifications, and the design-system reference set. |
@@ -54,14 +55,12 @@ worker assets before starting.
 | Production build / serve | `npm run build` / `npm run start` |
 | Tests | `npm run test -- --run [path-filter]` (`npm test` watches) |
 | Typecheck | `npx tsc --noEmit`; run `npx next typegen` first on a fresh checkout or after route changes |
-| Lint | `npx eslint <changed-files>` |
+| Lint | `npm run lint` (`eslint .`) or `npx eslint <changed-files>` |
 | Mobile | `npm run mobile:build` / `npm run mobile:verify` |
 | Android | `npm run android:sync` / `npm run android:build` |
 | Security audit | `npm run audit:secrets` / `npm run audit:models` |
 | Planner worker | `npm run planner:worker:build` |
 | Disposable PostgreSQL checks | `node scripts/test/test-*.mjs` (Docker required) |
-
-`npm run lint` still invokes the removed `next lint`; use ESLint directly.
 
 ## Optional performance layers
 

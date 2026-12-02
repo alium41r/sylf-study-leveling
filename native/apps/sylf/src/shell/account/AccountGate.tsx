@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import { useNotice } from "@sylf/design-system";
 import type { Backend } from "@sylf/backend";
 import { speakSessionClock, type HomeNavigation, type WorkspaceModel } from "@sylf/spaces";
-import { currentBridge, useResource } from "../backend";
-import { AccountEntryProvider } from "../context";
+import { currentBridge, currentPreferences, useResource } from "../backend";
+import { AccountEntryProvider, usePlatformAdapters } from "../context";
+import { userStatsResource } from "../live";
 import { SpacesShell } from "../SpacesShell";
 import { ClaimSheet } from "./ClaimSheet";
 import { OnboardingSurface } from "./OnboardingSurface";
@@ -36,14 +37,50 @@ function SavedNotices() {
   return null;
 }
 
-/** A person who has not answered the first-run questions sees them once, on any client. Nothing waits on this read when it fails: they keep studying. */
-function FirstRun({ backend, children, home }: { backend: Backend; children: ReactNode; home: HomeNavigation }) {
-  const resource = useMemo(() => backend.resources.resource({ key: "user-stats", load: (signal) => backend.reads.stats(signal), tags: ["progress", "traveller"], ttlMs: 60_000 }), [backend]);
+const onboardedKey = (userId: number) => `sylf.native.onboarded.${userId}`;
+
+/**
+ * A person who has not answered the first-run questions sees them once, on any client. Once onboarding is confirmed for this account, a
+ * lightweight per-account flag in `adapters.preferences` lets cold launches mount `<SpacesShell />` immediately without blocking on
+ * `GET /api/user/stats`, while still observing `user-stats` in the background.
+ */
+function FirstRun({ backend, userId, children, home }: { backend: Backend; userId: number | null; children: ReactNode; home: HomeNavigation }) {
+  const adapters = usePlatformAdapters();
+  const prefs = currentPreferences() ?? adapters?.preferences ?? null;
+  const resource = useMemo(() => backend.resources.resource(userStatsResource(backend)), [backend]);
   const state = useResource(resource);
+  const [knownOnboarded, setKnownOnboarded] = useState<boolean>(() => (userId !== null ? prefs?.getItem(onboardedKey(userId)) === "1" : false));
   const [done, setDone] = useState(false);
-  if (!done && !state.data && (state.status === "idle" || state.status === "loading")) return <AccountAccessStatus waiting />;
-  if (done || state.data?.hasCompletedOnboarding !== false) return children;
-  return <OnboardingSurface backend={backend} onDone={(next) => { home.select(next === "plan" ? "plan" : "focus"); setDone(true); }} />;
+
+  const serverOnboarded = state.data?.hasCompletedOnboarding;
+  useEffect(() => {
+    if (userId === null || serverOnboarded === undefined) return;
+    if (serverOnboarded === true) {
+      prefs?.setItem(onboardedKey(userId), "1");
+      setKnownOnboarded(true);
+    } else if (serverOnboarded === false) {
+      prefs?.setItem(onboardedKey(userId), "0");
+      setKnownOnboarded(false);
+    }
+  }, [prefs, serverOnboarded, userId]);
+
+  if (!done && serverOnboarded === false) {
+    return (
+      <OnboardingSurface
+        backend={backend}
+        onDone={(next) => {
+          if (userId !== null) prefs?.setItem(onboardedKey(userId), "1");
+          setKnownOnboarded(true);
+          home.select(next === "plan" ? "plan" : "focus");
+          setDone(true);
+        }}
+      />
+    );
+  }
+  if (!done && !knownOnboarded && !state.data && (state.status === "idle" || state.status === "loading")) {
+    return <AccountAccessStatus waiting />;
+  }
+  return children;
 }
 
 export default function AccountGate({ backend, workspace, home }: { backend: Backend; workspace: WorkspaceModel; home: HomeNavigation }) {
@@ -56,6 +93,7 @@ export default function AccountGate({ backend, workspace, home }: { backend: Bac
   useEffect(() => {
     focusPreferencesStore.setAccountId(auth.userId ?? null);
     if (lastOwner.current !== null && lastOwner.current !== auth.userId) {
+      currentPreferences()?.setItem(onboardedKey(lastOwner.current), "0");
       audioEngine.stopAll();
       clearFocusBackdropCache();
       workspace.state().windows.forEach((window) => workspace.patchTool(window.id, PERSONAL_TOOL_STATE));
@@ -69,7 +107,7 @@ export default function AccountGate({ backend, workspace, home }: { backend: Bac
   if (auth.status !== "signed-in") return <SignInSurface backend={backend} ended={auth.ended} />;
   return (
     <AccountEntryProvider value={entry}>
-      <FirstRun key={auth.userId} backend={backend} home={home}><SpacesShell /></FirstRun>
+      <FirstRun key={auth.userId} backend={backend} userId={auth.userId} home={home}><SpacesShell /></FirstRun>
       <SavedNotices />
       <ClaimSheet backend={backend} />
     </AccountEntryProvider>

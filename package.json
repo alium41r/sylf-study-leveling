@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "NODE_OPTIONS=\"--max-old-space-size=4096\" next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "vitest",
     "sylv:vectorize": "node scripts/assets/pipeline-vectorize-sylvs.mjs",
     "sylv:optimize": "node scripts/assets/optimize-sylv-svgs.mjs",

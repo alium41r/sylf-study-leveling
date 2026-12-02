@@ -3,8 +3,8 @@ import path from "path";
 import sharp from "sharp";
 
 const ARTIFACT_DIR = "/Users/aliumair/.gemini/antigravity-ide/brain/25fcef4d-d9cb-41ad-9e2a-69f0c8d0bd29";
-const maleSvgPath = path.resolve(process.cwd(), "sylvs/base/male/base-male.svg");
-const femaleSvgPath = path.resolve(process.cwd(), "sylvs/base/female/base-female.svg");
+const maleSvgPath = path.resolve(process.cwd(), "assets/sylvs/base/male/base-male.svg");
+const femaleSvgPath = path.resolve(process.cwd(), "assets/sylvs/base/female/base-female.svg");
 
 function resolveCssVarsForRaster(svgStr, gender) {
   const primary = gender === "female" ? "#FAF5F3" : "#F6F5F2";

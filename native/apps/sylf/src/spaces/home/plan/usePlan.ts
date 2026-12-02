@@ -2,6 +2,13 @@
 import { useMemo } from "react";
 import type { Backend, CalendarMonth, GoalDetail, PlanEvent, PlansView, Quest, ResourceDefinition } from "@sylf/backend";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
+import {
+  RESOURCE_KEYS,
+  goalsResource,
+  joinInFlightHomeBootstrap,
+  questsAllResource,
+  readFreshResourceData,
+} from "../../../shell/live";
 import { toLiveResult } from "../../../shell/live-result";
 import { dateKey } from "./shared";
 
@@ -20,10 +27,21 @@ const monthResource = (backend: Backend, year: number, month: number): ResourceD
 });
 
 const questsResource = (backend: Backend): ResourceDefinition<QuestsView> => ({
-  key: "plan-quests", tags: ["plan", "today"], ttlMs: 60_000,
+  key: RESOURCE_KEYS.planQuests, tags: ["plan", "today"], ttlMs: 60_000,
   async load(signal) {
-    const [page, goals] = await Promise.all([backend.reads.plan.questPage(null, signal), backend.reads.plan.goals(signal)]);
-    return { quests: page.quests, goals };
+    const boot = await joinInFlightHomeBootstrap(backend, signal);
+    if (boot) return { quests: boot.questsAll.quests, goals: boot.goals as GoalDetail[] };
+    const cachedQuests = readFreshResourceData(backend, questsAllResource(backend), 60_000);
+    const cachedGoals = readFreshResourceData(backend, goalsResource(backend), 60_000);
+    const [quests, goals] = await Promise.all([
+      cachedQuests ? Promise.resolve(cachedQuests) : backend.reads.plan.questPage(null, signal).then((page) => page.quests),
+      cachedGoals ? Promise.resolve(cachedGoals as GoalDetail[]) : backend.reads.plan.goals(signal),
+    ]);
+    backend.resources.seedMany([
+      { key: RESOURCE_KEYS.questsAll, data: quests, tags: ["plan", "today"] },
+      { key: RESOURCE_KEYS.goals, data: goals, tags: ["plan"] },
+    ]);
+    return { quests, goals };
   },
 });
 

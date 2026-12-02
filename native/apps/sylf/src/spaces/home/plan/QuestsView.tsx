@@ -3,11 +3,13 @@
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Badge, Button, Callout, Chip, DateField, ListRow, Plane, Press, Progress, Sheet, Stack, Text, TextField, useNotice, useTheme, useWindowClass } from "@sylf/design-system";
-import type { GoalDetail, Quest, StudySchedule, Subject } from "@sylf/backend";
+import type { CompleteQuestMutationPayload, GoalDetail, Quest, StudySchedule, Subject } from "@sylf/backend";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
 import { describeFailureText } from "../../../shell/account/failure";
-import { useSubjects, useSubjectColour } from "../../../shell/live";
+import { useSaveSchedule } from "../../../shell/account/useSchedule";
+import { RESOURCE_KEYS, studyScheduleResource, useMutationSync, useSubjects, useSubjectColour } from "../../../shell/live";
 import { useHomeNavigation, useSessionState, useStudySession } from "../../../shell/context";
+import type { TodayView } from "../data/contracts";
 import { formatMinutes } from "../format";
 import { QuestSheet, type QuestTarget } from "./QuestSheet";
 import { dateKey, dayTitle, questDone, questFailed, questMinutes, shortDay, subjectCode, validDay } from "./shared";
@@ -16,14 +18,14 @@ import { refreshPlan, useQuestsAndGoals } from "./usePlan";
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const PALETTE = ["#8B5CF6", "#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#EC4899"];
 
-function QuestLine({ quest, today, colour, onTick, onOpen, onStudy, sending }: { quest: Quest; today: string; colour: string | null; onTick: () => void; onOpen: () => void; onStudy: (() => void) | null; sending: boolean }) {
+function QuestLine({ quest, today, colour, pendingTag, onTick, onOpen, onStudy, sending }: { quest: Quest; today: string; colour: string | null; pendingTag?: string | null; onTick: () => void; onOpen: () => void; onStudy: (() => void) | null; sending: boolean }) {
   const { color, shape, space } = useTheme();
   const minutes = questMinutes(quest);
   const day = quest.scheduledFor;
   const open = !questDone(quest) && !questFailed(quest);
   const late = open && Boolean(day) && day! < today;
   const when = !day ? null : day === today ? "Today" : late ? `Was ${shortDay(day)}` : shortDay(day);
-  const detail = [when, quest.subject?.name, minutes ? formatMinutes(minutes) : null, quest.xpReward ? `+${quest.xpReward} XP` : null, questFailed(quest) ? "Not finished" : null].filter(Boolean).join("  ·  ");
+  const detail = [when, quest.subject?.name, minutes ? formatMinutes(minutes) : null, quest.xpReward ? `+${quest.xpReward} XP` : null, questFailed(quest) ? "Not finished" : null, pendingTag ?? null].filter(Boolean).join("  ·  ");
   const tickable = open && Boolean(day) && day! <= today;
   return (
     <View testID={`plan-list-quest-${quest.id}`} style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm, paddingRight: space.xs, borderRadius: shape.radius.md }}>
@@ -106,21 +108,26 @@ function WeekSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { space } = useTheme();
   const backend = useLiveBackend();
   const notice = useNotice();
-  const resource = useMemo(() => backend?.resources.resource({ key: "study-schedule", tags: ["plan"], ttlMs: 60_000, load: (signal) => backend.reads.schedule(signal) }) ?? null, [backend]);
+  const saveSchedule = useSaveSchedule();
+  const resource = useMemo(() => (backend ? backend.resources.resource(studyScheduleResource(backend)) : null), [backend]);
   const schedule: StudySchedule | null = useOptionalResource(resource)?.data ?? null;
   const [goal, setGoal] = useState<string | null>(null);
   const [rest, setRest] = useState<number[] | null>(null);
-  const [busy, setBusy] = useState(false);
   const shownGoal = goal ?? String(schedule?.dailyGoalMinutes ?? "");
   const shownRest = rest ?? schedule?.restDays ?? [];
   const minutes = Number(shownGoal);
   const invalid = !Number.isInteger(minutes) || minutes < 10 || minutes > 1440 || shownRest.length > 6;
-  const save = async () => {
-    if (!backend || invalid || busy) return;
-    setBusy(true);
-    try { await backend.reads.saveSchedule({ dailyGoalMinutes: minutes, restDays: shownRest }); refreshPlan(backend); setGoal(null); setRest(null); onClose(); }
-    catch (error) { notice(describeFailureText(error)); }
-    setBusy(false);
+  const save = () => {
+    if (!backend || invalid) return;
+    const offline = backend.connectivity.state() === "offline";
+    void saveSchedule(
+      { dailyGoalMinutes: minutes, restDays: shownRest },
+      { onRollback: (error) => notice(describeFailureText(error)) },
+    ).catch((error) => notice(describeFailureText(error)));
+    setGoal(null);
+    setRest(null);
+    onClose();
+    if (offline) notice("Schedule saved — will sync when online.");
   };
   return (
     <Sheet open={open} onClose={onClose} title="Your study week">
@@ -134,7 +141,7 @@ function WeekSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             </View>
             <Text variant="caption" tone="soft">Quests can't land on a rest day.</Text>
           </Stack>
-          <Button title={busy ? "Saving" : "Save"} variant="emphasis" disabled={invalid || busy || !schedule} testID="week-save" onPress={() => void save()} />
+          <Button title="Save" variant="emphasis" disabled={invalid || !schedule} testID="week-save" onPress={save} />
         </Stack>
       </View>
     </Sheet>
@@ -151,28 +158,114 @@ export function QuestsView() {
   const navigation = useHomeNavigation();
   const { active: running } = useSessionState();
   const result = useQuestsAndGoals();
+  const sync = useMutationSync();
   const [questTarget, setQuestTarget] = useState<QuestTarget | null>(null);
   const [goalSheet, setGoalSheet] = useState<{ goal: GoalDetail | null } | null>(null);
   const [subjectsOpen, setSubjectsOpen] = useState(false);
   const [weekOpen, setWeekOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const today = useMemo(() => dateKey(new Date()), []);
   const data = result?.data;
   const goals = useMemo(() => (data?.goals ?? []).filter((goal) => goal.status !== "COMPLETED"), [data]);
   const quests = useMemo(() => [...(data?.quests ?? [])].sort((a, b) => (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? "")), [data]);
+  const pendingQuestIds = useMemo(() => {
+    const ids = new Set<number>();
+    for (const item of sync.items) {
+      if (item.kind !== "complete_quest") continue;
+      const questId = (item.payload as CompleteQuestMutationPayload | null)?.id;
+      if (typeof questId === "number") ids.add(questId);
+    }
+    return ids;
+  }, [sync.items]);
   const open = (quest: Quest) => setQuestTarget({ quest: { ...quest, plannedMinutes: quest.plannedMinutes ?? null, requiredMinutes: quest.requiredMinutes ?? null }, day: quest.scheduledFor ?? today, goalId: quest.goal?.id, goals });
-  const tick = async (quest: Quest) => {
-    if (!backend || sending) return;
-    setSending(true);
-    try { await backend.reads.completeQuest(quest); notice("Quest done."); } catch (error) { notice(describeFailureText(error)); }
-    setSending(false);
-    refreshPlan(backend);
+  const tick = (quest: Quest) => {
+    if (!backend || questDone(quest)) return;
+    const previousStatus = quest.status;
+    let previousToday: TodayView | null = null;
+
+    const patchQuests = (list: Quest[] | null, nextStatus: string): Quest[] | null =>
+      list ? list.map((item) => (item.id === quest.id ? { ...item, status: nextStatus } : item)) : list;
+
+    // Optimistically mark quest done (<10 ms, works offline). XP/stats stay server-authoritative.
+    backend.resources.patch<{ quests: Quest[]; goals: GoalDetail[] }>(
+      RESOURCE_KEYS.planQuests,
+      (current) =>
+        current
+          ? {
+              quests: patchQuests(current.quests, "COMPLETED") ?? current.quests,
+              goals: current.goals.map((goal) =>
+                goal.quests
+                  ? { ...goal, quests: goal.quests.map((q) => (q.id === quest.id ? { ...q, status: "COMPLETED" } : q)) }
+                  : goal,
+              ),
+            }
+          : current,
+      { tags: ["plan", "today"] },
+    );
+    backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsAll, (current) => patchQuests(current, "COMPLETED"), { tags: ["plan", "today"] });
+    backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsToday, (current) => patchQuests(current, "COMPLETED"), { tags: ["plan", "today"] });
+    backend.resources.patch<TodayView>(
+      RESOURCE_KEYS.homeToday,
+      (current) => {
+        if (!current) return current;
+        previousToday = current;
+        const updated = current.objectives.map((item) => (item.questId === quest.id ? { ...item, done: true } : item));
+        return { ...current, objectives: [...updated.filter((item) => !item.done), ...updated.filter((item) => item.done)] };
+      },
+      { tags: ["today", "sessions", "plan"] },
+    );
+
+    notice(backend.connectivity.state() === "offline" ? "Quest checked — will sync when online." : "Quest done.");
+
+    const rollback = (error: unknown) => {
+      backend.resources.patch<{ quests: Quest[]; goals: GoalDetail[] }>(
+        RESOURCE_KEYS.planQuests,
+        (current) =>
+          current
+            ? {
+                quests: patchQuests(current.quests, previousStatus) ?? current.quests,
+                goals: current.goals.map((goal) =>
+                  goal.quests
+                    ? { ...goal, quests: goal.quests.map((q) => (q.id === quest.id ? { ...q, status: previousStatus } : q)) }
+                    : goal,
+                ),
+              }
+            : current,
+        { tags: ["plan", "today"] },
+      );
+      backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsAll, (current) => patchQuests(current, previousStatus), { tags: ["plan", "today"] });
+      backend.resources.patch<Quest[]>(RESOURCE_KEYS.questsToday, (current) => patchQuests(current, previousStatus), { tags: ["plan", "today"] });
+      if (previousToday) {
+        const restored = previousToday;
+        backend.resources.patch<TodayView>(RESOURCE_KEYS.homeToday, () => restored, { tags: ["today", "sessions", "plan"] });
+      }
+      notice(describeFailureText(error));
+    };
+
+    void backend.mutations
+      .enqueue(
+        "complete_quest",
+        { id: quest.id, plannedMinutes: quest.plannedMinutes, executionVersion: quest.executionVersion, title: quest.title },
+        { onRollback: rollback },
+      )
+      .catch(rollback);
   };
   const study = (quest: Quest) => {
     session.setPlan({ title: quest.title, subject: quest.subject?.name ?? null, subjectId: quest.subject?.id ?? null, questId: quest.id });
     navigation.select("focus");
   };
-  const line = (quest: Quest) => <QuestLine key={quest.id} quest={quest} today={today} colour={colourOf(quest.subject?.id)} sending={sending} onTick={() => void tick(quest)} onOpen={() => open(quest)} onStudy={running ? null : () => study(quest)} />;
+  const line = (quest: Quest) => (
+    <QuestLine
+      key={quest.id}
+      quest={quest}
+      today={today}
+      colour={colourOf(quest.subject?.id)}
+      pendingTag={pendingQuestIds.has(quest.id) ? (sync.offline ? "Saved offline" : "Syncing") : null}
+      sending={false}
+      onTick={() => tick(quest)}
+      onOpen={() => open(quest)}
+      onStudy={running ? null : () => study(quest)}
+    />
+  );
   const active = quests.filter((quest) => !questDone(quest) && !questFailed(quest));
   const loose = active.filter((quest) => !quest.goal);
   const actions = (

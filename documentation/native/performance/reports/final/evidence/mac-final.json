@@ -1,0 +1,1358 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-25T03:10:57.861Z",
+  "mode": "loopback-fixture",
+  "simulatedLatencyMs": 0,
+  "origin": "http://127.0.0.1:64950",
+  "runs": 3,
+  "budgets": {
+    "coldLaunchToHomeUsableMs": 1500,
+    "warmLaunchToHomeUsableMs": 1500,
+    "warmScreenSwitchMs": 100,
+    "mutationTapToVisibleMs": 100,
+    "coldHttpRequestsMax": 3,
+    "warmHttpRequestsMax": 3,
+    "warmDiskHitsMin": 1
+  },
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "route": "/api/native/home",
+        "status": 200,
+        "coldTtfbMs": 22.34,
+        "coldTotalMs": 22.53,
+        "warmAvgTtfbMs": 1.01,
+        "warmAvgTotalMs": 1.14,
+        "warmP50Ms": 1.16,
+        "warmP95Ms": 1.26,
+        "payloadBytes": 3251
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/stats",
+        "status": 200,
+        "coldTtfbMs": 0.97,
+        "coldTotalMs": 1.08,
+        "warmAvgTtfbMs": 1.38,
+        "warmAvgTotalMs": 1.49,
+        "warmP50Ms": 1.64,
+        "warmP95Ms": 1.8,
+        "payloadBytes": 269
+      },
+      {
+        "method": "GET",
+        "route": "/api/quests",
+        "status": 200,
+        "coldTtfbMs": 0.53,
+        "coldTotalMs": 0.59,
+        "warmAvgTtfbMs": 0.43,
+        "warmAvgTotalMs": 0.48,
+        "warmP50Ms": 0.48,
+        "warmP95Ms": 0.5,
+        "payloadBytes": 387
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/study-schedule",
+        "status": 200,
+        "coldTtfbMs": 0.6,
+        "coldTotalMs": 0.66,
+        "warmAvgTtfbMs": 0.53,
+        "warmAvgTotalMs": 0.59,
+        "warmP50Ms": 0.61,
+        "warmP95Ms": 0.61,
+        "payloadBytes": 37
+      },
+      {
+        "method": "GET",
+        "route": "/api/calendar/personal?end=*&start=*",
+        "status": 200,
+        "coldTtfbMs": 0.79,
+        "coldTotalMs": 0.86,
+        "warmAvgTtfbMs": 0.56,
+        "warmAvgTotalMs": 0.61,
+        "warmP50Ms": 0.59,
+        "warmP95Ms": 0.7,
+        "payloadBytes": 389
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/detailed-stats?summary=true",
+        "status": 200,
+        "coldTtfbMs": 0.54,
+        "coldTotalMs": 0.6,
+        "warmAvgTtfbMs": 0.68,
+        "warmAvgTotalMs": 0.74,
+        "warmP50Ms": 0.57,
+        "warmP95Ms": 1.08,
+        "payloadBytes": 267
+      },
+      {
+        "method": "GET",
+        "route": "/api/subjects",
+        "status": 200,
+        "coldTtfbMs": 0.48,
+        "coldTotalMs": 0.53,
+        "warmAvgTtfbMs": 0.49,
+        "warmAvgTotalMs": 0.55,
+        "warmP50Ms": 0.54,
+        "warmP95Ms": 0.59,
+        "payloadBytes": 56
+      },
+      {
+        "method": "GET",
+        "route": "/api/subjects?totals=1",
+        "status": 200,
+        "coldTtfbMs": 0.56,
+        "coldTotalMs": 0.61,
+        "warmAvgTtfbMs": 0.48,
+        "warmAvgTotalMs": 0.53,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.59,
+        "payloadBytes": 56
+      },
+      {
+        "method": "GET",
+        "route": "/api/sessions?limit=20",
+        "status": 200,
+        "coldTtfbMs": 0.43,
+        "coldTotalMs": 0.47,
+        "warmAvgTtfbMs": 0.43,
+        "warmAvgTotalMs": 0.47,
+        "warmP50Ms": 0.47,
+        "warmP95Ms": 0.48,
+        "payloadBytes": 33
+      },
+      {
+        "method": "GET",
+        "route": "/api/friends",
+        "status": 200,
+        "coldTtfbMs": 0.43,
+        "coldTotalMs": 0.48,
+        "warmAvgTtfbMs": 0.46,
+        "warmAvgTotalMs": 0.5,
+        "warmP50Ms": 0.49,
+        "warmP95Ms": 0.54,
+        "payloadBytes": 573
+      },
+      {
+        "method": "GET",
+        "route": "/api/friends/requests",
+        "status": 200,
+        "coldTtfbMs": 0.45,
+        "coldTotalMs": 0.53,
+        "warmAvgTtfbMs": 0.45,
+        "warmAvgTotalMs": 0.5,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.51,
+        "payloadBytes": 67
+      },
+      {
+        "method": "GET",
+        "route": "/api/focus-party",
+        "status": 200,
+        "coldTtfbMs": 0.62,
+        "coldTotalMs": 0.66,
+        "warmAvgTtfbMs": 0.45,
+        "warmAvgTotalMs": 0.49,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.5,
+        "payloadBytes": 125
+      },
+      {
+        "method": "GET",
+        "route": "/api/achievements",
+        "status": 200,
+        "coldTtfbMs": 0.42,
+        "coldTotalMs": 0.47,
+        "warmAvgTtfbMs": 0.43,
+        "warmAvgTotalMs": 0.48,
+        "warmP50Ms": 0.48,
+        "warmP95Ms": 0.5,
+        "payloadBytes": 19
+      },
+      {
+        "method": "GET",
+        "route": "/api/goals",
+        "status": 200,
+        "coldTtfbMs": 0.45,
+        "coldTotalMs": 0.49,
+        "warmAvgTtfbMs": 0.45,
+        "warmAvgTotalMs": 0.49,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.5,
+        "payloadBytes": 179
+      },
+      {
+        "method": "GET",
+        "route": "/api/acoustics",
+        "status": 200,
+        "coldTtfbMs": 0.35,
+        "coldTotalMs": 0.39,
+        "warmAvgTtfbMs": 0.31,
+        "warmAvgTotalMs": 0.35,
+        "warmP50Ms": 0.34,
+        "warmP95Ms": 0.37,
+        "payloadBytes": 306
+      },
+      {
+        "method": "GET",
+        "route": "/api/insights",
+        "status": 200,
+        "coldTtfbMs": 0.43,
+        "coldTotalMs": 0.46,
+        "warmAvgTtfbMs": 0.71,
+        "warmAvgTotalMs": 0.76,
+        "warmP50Ms": 0.54,
+        "warmP95Ms": 1.27,
+        "payloadBytes": 2
+      },
+      {
+        "method": "GET",
+        "route": "/api/system-messages?global=true&limit=1&type=DAILY_BRIEFING&unreadOnly=true",
+        "status": 200,
+        "coldTtfbMs": 0.43,
+        "coldTotalMs": 0.47,
+        "warmAvgTtfbMs": 0.42,
+        "warmAvgTotalMs": 0.46,
+        "warmP50Ms": 0.46,
+        "warmP95Ms": 0.48,
+        "payloadBytes": 15
+      },
+      {
+        "method": "GET",
+        "route": "/api/chats?limit=20",
+        "status": 200,
+        "coldTtfbMs": 0.31,
+        "coldTotalMs": 0.35,
+        "warmAvgTtfbMs": 0.28,
+        "warmAvgTotalMs": 0.32,
+        "warmP50Ms": 0.32,
+        "warmP95Ms": 0.34,
+        "payloadBytes": 33
+      },
+      {
+        "method": "GET",
+        "route": "/api/calendar/month?month=*&year=*",
+        "status": 200,
+        "coldTtfbMs": 0.41,
+        "coldTotalMs": 0.45,
+        "warmAvgTtfbMs": 0.41,
+        "warmAvgTotalMs": 0.45,
+        "warmP50Ms": 0.44,
+        "warmP95Ms": 0.48,
+        "payloadBytes": 195
+      },
+      {
+        "method": "GET",
+        "route": "/api/quests?all=true&limit=50",
+        "status": 200,
+        "coldTtfbMs": 0.31,
+        "coldTotalMs": 0.35,
+        "warmAvgTtfbMs": 0.36,
+        "warmAvgTotalMs": 0.42,
+        "warmP50Ms": 0.36,
+        "warmP95Ms": 0.53,
+        "payloadBytes": 606
+      },
+      {
+        "method": "GET",
+        "route": "/api/planner/capabilities",
+        "status": 200,
+        "coldTtfbMs": 0.51,
+        "coldTotalMs": 0.55,
+        "warmAvgTtfbMs": 0.47,
+        "warmAvgTotalMs": 0.52,
+        "warmP50Ms": 0.52,
+        "warmP95Ms": 0.55,
+        "payloadBytes": 62
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/earned-this-week",
+        "status": 200,
+        "coldTtfbMs": 0.42,
+        "coldTotalMs": 0.47,
+        "warmAvgTtfbMs": 0.4,
+        "warmAvgTotalMs": 0.44,
+        "warmP50Ms": 0.42,
+        "warmP95Ms": 0.48,
+        "payloadBytes": 22
+      },
+      {
+        "method": "GET",
+        "route": "/api/cosmetics",
+        "status": 200,
+        "coldTtfbMs": 0.41,
+        "coldTotalMs": 0.45,
+        "warmAvgTtfbMs": 0.43,
+        "warmAvgTotalMs": 0.48,
+        "warmP50Ms": 0.44,
+        "warmP95Ms": 0.57,
+        "payloadBytes": 108
+      }
+    ],
+    "mutations": [
+      {
+        "name": "schedule.update",
+        "method": "PATCH",
+        "route": "/api/user/study-schedule",
+        "status": 200,
+        "ttfbMs": 1.12,
+        "totalMs": 1.18,
+        "payloadBytes": 37
+      },
+      {
+        "name": "quest.tick",
+        "method": "PATCH",
+        "route": "/api/quests/:id",
+        "status": 200,
+        "ttfbMs": 0.74,
+        "totalMs": 0.82,
+        "payloadBytes": 192
+      },
+      {
+        "name": "session.start",
+        "method": "POST",
+        "route": "/api/sessions",
+        "status": 200,
+        "ttfbMs": 1.47,
+        "totalMs": 1.53,
+        "payloadBytes": 33
+      }
+    ]
+  },
+  "electron": {
+    "passed": true,
+    "journeys": {
+      "coldLaunchToHomeUsable": {
+        "ok": true,
+        "wallMs": 1313.73,
+        "lifecycle": {
+          "bootStart": 0,
+          "backendPrepare": 1.1,
+          "backendReady": 93.3,
+          "authRestored": 146.5,
+          "firstMeaningfulPaint": 424.9,
+          "homeUsable": 728.3
+        },
+        "requestCount": 2,
+        "resourceCount": 17,
+        "coldRequests": [
+          {
+            "route": "/api/native/home",
+            "method": "GET",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 2.6,
+            "avgTotalMs": 4.9,
+            "p50TotalMs": 4.9,
+            "p95TotalMs": 4.9,
+            "maxTotalMs": 4.9,
+            "totalPayloadBytes": 3255
+          },
+          {
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 3.1,
+            "avgTotalMs": 3.5,
+            "p50TotalMs": 3.5,
+            "p95TotalMs": 3.5,
+            "maxTotalMs": 3.5,
+            "totalPayloadBytes": 2
+          }
+        ]
+      },
+      "warmLaunchToHomeUsable": {
+        "ok": true,
+        "wallMs": 448.2,
+        "lifecycle": {
+          "bootStart": 0,
+          "backendPrepare": 0.3,
+          "backendReady": 70.1,
+          "authRestored": 76.8,
+          "homeUsable": 378.1,
+          "firstMeaningfulPaint": 380.8
+        },
+        "requestCount": 2,
+        "resourceCount": 27,
+        "diskHits": 19,
+        "staleServes": 19,
+        "warmRequests": [
+          {
+            "route": "/api/native/home",
+            "method": "GET",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 11.6,
+            "avgTotalMs": 22.4,
+            "p50TotalMs": 22.4,
+            "p95TotalMs": 22.4,
+            "maxTotalMs": 22.4,
+            "totalPayloadBytes": 3255
+          },
+          {
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 1.9,
+            "avgTotalMs": 2.2,
+            "p50TotalMs": 2.2,
+            "p95TotalMs": 2.2,
+            "maxTotalMs": 2.2,
+            "totalPayloadBytes": 2
+          }
+        ]
+      },
+      "switches": [
+        {
+          "name": "Home -> Workspace",
+          "ok": true,
+          "wallMs": 10.97
+        },
+        {
+          "name": "Workspace -> Notes",
+          "ok": true,
+          "wallMs": 27.13
+        },
+        {
+          "name": "Workspace -> World",
+          "ok": true,
+          "wallMs": 28.7
+        },
+        {
+          "name": "World -> Home",
+          "ok": true,
+          "wallMs": 39.67
+        },
+        {
+          "name": "Home -> Plan",
+          "ok": true,
+          "wallMs": 32.55
+        },
+        {
+          "name": "Plan -> Home",
+          "ok": true,
+          "wallMs": 30.54
+        }
+      ],
+      "mutations": [
+        {
+          "name": "quest.tick.ui",
+          "ok": true,
+          "wallMs": 6.81,
+          "perfSpanMs": 7.7
+        }
+      ]
+    },
+    "perfSnapshot": {
+      "enabled": true,
+      "capturedAt": 2580.6,
+      "bootOriginMs": 1795576255251,
+      "lifecycle": {
+        "bootStart": 0,
+        "backendPrepare": 0.3,
+        "backendReady": 70.1,
+        "authRestored": 76.8,
+        "homeUsable": 378.1,
+        "firstMeaningfulPaint": 380.8
+      },
+      "marks": [
+        {
+          "name": "lifecycle:backendPrepare",
+          "atMs": 54.3,
+          "sinceBootMs": 0.3
+        },
+        {
+          "name": "lifecycle:backendReady",
+          "atMs": 124.1,
+          "sinceBootMs": 70.1
+        },
+        {
+          "name": "lifecycle:authRestored",
+          "atMs": 130.8,
+          "sinceBootMs": 76.8
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 432.1,
+          "sinceBootMs": 378.1,
+          "target": "space:home"
+        },
+        {
+          "name": "lifecycle:homeUsable",
+          "atMs": 432.1,
+          "sinceBootMs": 378.1
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 432.2,
+          "sinceBootMs": 378.2,
+          "target": "home"
+        },
+        {
+          "name": "lifecycle:firstMeaningfulPaint",
+          "atMs": 434.8,
+          "sinceBootMs": 380.8
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 736.9,
+          "sinceBootMs": 682.9,
+          "target": "workspace"
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 741.2,
+          "sinceBootMs": 687.2,
+          "target": "workspace"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 974.4,
+          "sinceBootMs": 920.4,
+          "target": "space:workspace"
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 1352.3,
+          "sinceBootMs": 1298.3,
+          "target": "world"
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 1358.5,
+          "sinceBootMs": 1304.5,
+          "target": "world"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 1387.5,
+          "sinceBootMs": 1333.5,
+          "target": "space:world"
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 1680.7,
+          "sinceBootMs": 1626.7,
+          "target": "home"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 1688.9,
+          "sinceBootMs": 1634.9,
+          "target": "space:home"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 2008.1,
+          "sinceBootMs": 1954.1,
+          "target": "home:plan"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 2293.1,
+          "sinceBootMs": 2239.1,
+          "target": "home:today"
+        }
+      ],
+      "spans": [
+        {
+          "name": "backend.init",
+          "startMs": 89,
+          "sinceBootMs": 35,
+          "durationMs": 35.1
+        },
+        {
+          "name": "auth.restore",
+          "startMs": 124.2,
+          "sinceBootMs": 70.2,
+          "durationMs": 6.5
+        },
+        {
+          "name": "space.switch",
+          "startMs": 736.9,
+          "sinceBootMs": 682.9,
+          "durationMs": 237.5,
+          "from": "home",
+          "to": "workspace"
+        },
+        {
+          "name": "space.switch",
+          "startMs": 1352.3,
+          "sinceBootMs": 1298.3,
+          "durationMs": 35.2,
+          "from": "workspace",
+          "to": "world"
+        },
+        {
+          "name": "space.switch",
+          "startMs": 1680.7,
+          "sinceBootMs": 1626.7,
+          "durationMs": 8.2,
+          "from": "world",
+          "to": "home"
+        },
+        {
+          "name": "mutation",
+          "startMs": 2572.7,
+          "sinceBootMs": 2518.7,
+          "durationMs": 7.7,
+          "target": "quest.tick"
+        }
+      ],
+      "dropped": {
+        "marks": 0,
+        "spans": 0
+      },
+      "backend": {
+        "enabled": true,
+        "capturedAt": 2580.7,
+        "requests": [
+          {
+            "kind": "request",
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "startMs": 130.4,
+            "ttfbMs": 1.9,
+            "totalMs": 2.2,
+            "payloadBytes": 2,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/native/home",
+            "method": "GET",
+            "startMs": 430.9,
+            "ttfbMs": 11.6,
+            "totalMs": 22.4,
+            "payloadBytes": 3255,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/user/earned-this-week",
+            "method": "GET",
+            "startMs": 1387.2,
+            "ttfbMs": 5.3,
+            "totalMs": 6,
+            "payloadBytes": 22,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/planner/studio",
+            "method": "POST",
+            "startMs": 2314,
+            "ttfbMs": 6.7,
+            "totalMs": 12.3,
+            "payloadBytes": 43,
+            "status": 404,
+            "outcome": "error",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "not-found"
+          }
+        ],
+        "resources": [
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 430.8,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 431.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-record",
+            "tags": [
+              "progress"
+            ],
+            "startMs": 431.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 431.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 431.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 431.6,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 431.6,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 431.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-briefing",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 431.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-insights",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 431.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 431.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-weekly-quest",
+            "tags": [
+              "progress",
+              "today"
+            ],
+            "startMs": 431.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-circle",
+            "tags": [
+              "circle"
+            ],
+            "startMs": 431.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-today",
+            "tags": [
+              "today",
+              "sessions",
+              "plan"
+            ],
+            "startMs": 431.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 432.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 432.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 432.4,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 432.4,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-record",
+            "tags": [
+              "progress"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-weekly-quest",
+            "tags": [
+              "progress",
+              "today"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-briefing",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "loading",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-insights",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 453.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-circle",
+            "tags": [
+              "circle"
+            ],
+            "startMs": 460.6,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-today",
+            "tags": [
+              "today",
+              "sessions",
+              "plan"
+            ],
+            "startMs": 431.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": 31.4,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "world-traveller",
+            "tags": [
+              "traveller"
+            ],
+            "startMs": 1387.2,
+            "subscribeToFirstDataMs": 6.2,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 6.2,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "planner-studio",
+            "tags": [
+              "plan",
+              "studio"
+            ],
+            "startMs": 2313.9,
+            "subscribeToFirstDataMs": null,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 12.5,
+            "fromStatus": "idle",
+            "toStatus": "failed"
+          }
+        ],
+        "dropped": {
+          "requests": 0,
+          "resources": 0
+        },
+        "summary": {
+          "routes": [
+            {
+              "route": "/api/native/home",
+              "method": "GET",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 11.6,
+              "avgTotalMs": 22.4,
+              "p50TotalMs": 22.4,
+              "p95TotalMs": 22.4,
+              "maxTotalMs": 22.4,
+              "totalPayloadBytes": 3255
+            },
+            {
+              "route": "/api/planner/studio",
+              "method": "POST",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 1,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 6.7,
+              "avgTotalMs": 12.3,
+              "p50TotalMs": 12.3,
+              "p95TotalMs": 12.3,
+              "maxTotalMs": 12.3,
+              "totalPayloadBytes": 43
+            },
+            {
+              "route": "/api/user/earned-this-week",
+              "method": "GET",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 5.3,
+              "avgTotalMs": 6,
+              "p50TotalMs": 6,
+              "p95TotalMs": 6,
+              "maxTotalMs": 6,
+              "totalPayloadBytes": 22
+            },
+            {
+              "route": "/api/user/heartbeat",
+              "method": "POST",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 1.9,
+              "avgTotalMs": 2.2,
+              "p50TotalMs": 2.2,
+              "p95TotalMs": 2.2,
+              "maxTotalMs": 2.2,
+              "totalPayloadBytes": 2
+            }
+          ],
+          "resources": [
+            {
+              "key": "world-traveller",
+              "count": 1,
+              "memoryHits": 0,
+              "diskHits": 0,
+              "staleServes": 0,
+              "avgFirstDataMs": 6.2,
+              "avgNetworkRefreshMs": 6.2
+            },
+            {
+              "key": "user-stats",
+              "count": 8,
+              "memoryHits": 1,
+              "diskHits": 7,
+              "staleServes": 7,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "progress-record",
+              "count": 2,
+              "memoryHits": 1,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "subjects",
+              "count": 4,
+              "memoryHits": 1,
+              "diskHits": 3,
+              "staleServes": 3,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "plan-quests",
+              "count": 3,
+              "memoryHits": 1,
+              "diskHits": 2,
+              "staleServes": 2,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "today-briefing",
+              "count": 2,
+              "memoryHits": 0,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "today-insights",
+              "count": 2,
+              "memoryHits": 1,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "progress-weekly-quest",
+              "count": 2,
+              "memoryHits": 1,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "home-circle",
+              "count": 2,
+              "memoryHits": 1,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "home-today",
+              "count": 2,
+              "memoryHits": 0,
+              "diskHits": 2,
+              "staleServes": 2,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 31.4
+            },
+            {
+              "key": "planner-studio",
+              "count": 1,
+              "memoryHits": 0,
+              "diskHits": 0,
+              "staleServes": 0,
+              "avgFirstDataMs": null,
+              "avgNetworkRefreshMs": 12.5
+            }
+          ]
+        }
+      }
+    }
+  },
+  "budgetCheck": {
+    "passed": true,
+    "checks": [
+      {
+        "name": "coldLaunchWallMs",
+        "ok": true,
+        "detail": "1313.73 ms (budget < 1500 ms, ok=true)"
+      },
+      {
+        "name": "warmLaunchWallMs",
+        "ok": true,
+        "detail": "448.2 ms (budget < 1500 ms, ok=true)"
+      },
+      {
+        "name": "coldHttpRequests",
+        "ok": true,
+        "detail": "2 (budget <= 3)"
+      },
+      {
+        "name": "warmHttpRequests",
+        "ok": true,
+        "detail": "2 (budget <= 3)"
+      },
+      {
+        "name": "warmDiskHits",
+        "ok": true,
+        "detail": "19 (budget >= 1)"
+      },
+      {
+        "name": "switch:Home -> Workspace",
+        "ok": true,
+        "detail": "10.97 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "switch:Workspace -> Notes",
+        "ok": true,
+        "detail": "27.13 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "switch:Workspace -> World",
+        "ok": true,
+        "detail": "28.7 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "switch:World -> Home",
+        "ok": true,
+        "detail": "39.67 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "switch:Home -> Plan",
+        "ok": true,
+        "detail": "32.55 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "switch:Plan -> Home",
+        "ok": true,
+        "detail": "30.54 ms (budget < 100 ms, ok=true)"
+      },
+      {
+        "name": "questTickUiMs",
+        "ok": true,
+        "detail": "6.81 ms (budget < 100 ms, ok=true)"
+      }
+    ],
+    "failures": []
+  }
+}

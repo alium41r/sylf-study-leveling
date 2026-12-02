@@ -2,7 +2,9 @@
 // The one owner of a native client's tokens (ADR 0009). Plain JavaScript on purpose: Electron's main process loads it as it is, and the
 // React Native client imports the same file, so refresh has one implementation.
 //
-// The access token lives in memory. The refresh token lives behind a vault: Keychain or Keystore on a device, safeStorage on Electron.
+// Both the refresh token and the short-lived access token (with its expiry) live behind a vault: Keychain or Keystore on a device,
+// safeStorage on Electron. Restoring a still-fresh access token avoids a blocking refresh round trip on cold launch, while legacy vaults
+// holding only the refresh token still restore cleanly and refresh on demand.
 // Refresh is a single flight, because a second concurrent refresh with the same token looks like theft to the server.
 //
 // A refresh can fail two ways, and they mean opposite things. "ended" means the server refused: this session is over, so the vault is
@@ -26,7 +28,7 @@ export function isNativeCredentials(value) {
  */
 export function createTokenSession({ origin, fetch, vault, now = Date.now, onEnded = () => undefined, requestOptions = {} }) {
   /** @type {NativeCredentials | null} */ let current = null;
-  /** @type {{ refreshToken: string, sessionId: string, userId: number } | null} */ let stored = null;
+  /** @type {{ refreshToken: string, sessionId: string, userId: number, accessToken?: string, accessExpiresAt?: number } | null} */ let stored = null;
   /** @type {Promise<RefreshResult> | null} */ let refreshing = null;
   /** Raised by adopt and end, so a refresh that was already running cannot bring back a session that has since changed. */
   let generation = 0;
@@ -39,7 +41,13 @@ export function createTokenSession({ origin, fetch, vault, now = Date.now, onEnd
   /** @param {NativeCredentials} credentials */
   const remember = async (credentials) => {
     current = credentials;
-    stored = { refreshToken: credentials.refreshToken, sessionId: credentials.sessionId, userId: credentials.userId };
+    stored = {
+      refreshToken: credentials.refreshToken,
+      sessionId: credentials.sessionId,
+      userId: credentials.userId,
+      accessToken: credentials.accessToken,
+      accessExpiresAt: credentials.accessExpiresAt,
+    };
     await persist();
   };
 
@@ -85,7 +93,22 @@ export function createTokenSession({ origin, fetch, vault, now = Date.now, onEnd
       try {
         const parsed = JSON.parse(raw);
         if (typeof parsed?.refreshToken !== "string" || typeof parsed?.sessionId !== "string" || typeof parsed?.userId !== "number") return null;
-        stored = { refreshToken: parsed.refreshToken, sessionId: parsed.sessionId, userId: parsed.userId };
+        const hasAccess = typeof parsed?.accessToken === "string" && parsed.accessToken.length > 0 && typeof parsed?.accessExpiresAt === "number" && Number.isFinite(parsed.accessExpiresAt);
+        stored = {
+          refreshToken: parsed.refreshToken,
+          sessionId: parsed.sessionId,
+          userId: parsed.userId,
+          ...(hasAccess ? { accessToken: parsed.accessToken, accessExpiresAt: parsed.accessExpiresAt } : {}),
+        };
+        current = hasAccess && parsed.accessExpiresAt - now() > EXPIRY_MARGIN_MS
+          ? {
+              accessToken: parsed.accessToken,
+              accessExpiresAt: parsed.accessExpiresAt,
+              refreshToken: parsed.refreshToken,
+              sessionId: parsed.sessionId,
+              userId: parsed.userId,
+            }
+          : null;
         return { userId: stored.userId, sessionId: stored.sessionId };
       } catch {
         return null;

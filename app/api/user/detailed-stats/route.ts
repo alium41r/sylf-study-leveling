@@ -20,39 +20,31 @@ export async function GET(req: NextRequest) {
     const userId = session.userId;
     const summaryOnly = req.nextUrl.searchParams.get("summary") === "true";
 
-    // Get user with basic stats
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        username: true,
-        name: true,
-        hunterRank: true,
-        level: true,
-        currentXP: true,
-        xpToNextLevel: true,
-        hp: true,
-        maxHp: true,
-        streakDays: true,
-        totalStudyMinutes: true,
-        totalStudySeconds: true,
-        createdAt: true,
-        timezone: true,
-      },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
-    const timezone = user.timezone || "UTC";
-
     // Get sessions from the last 35 days UTC to cover timezone offsets safely
     const thirtyFiveDaysAgo = new Date();
     thirtyFiveDaysAgo.setDate(thirtyFiveDaysAgo.getDate() - 35);
 
-    // ── Independent reads in parallel: sessions + quest stats + goal stats ──
-    const [sessions, allQuests, goals] = await Promise.all([
+    // ── Single parallel wave: user + sessions + quest stats + goal stats ──
+    const [user, sessions, allQuests, questGroups, goals, goalGroups] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          hunterRank: true,
+          level: true,
+          currentXP: true,
+          xpToNextLevel: true,
+          hp: true,
+          maxHp: true,
+          streakDays: true,
+          totalStudyMinutes: true,
+          totalStudySeconds: true,
+          createdAt: true,
+          timezone: true,
+        },
+      }),
       prisma.studySession.findMany({
         where: {
           userId,
@@ -78,11 +70,34 @@ export async function GET(req: NextRequest) {
             where: { userId },
             select: { status: true, xpReward: true, requiredMinutes: true },
           }),
-      prisma.goal.findMany({
-        where: { userId },
-        select: { status: true },
-      }),
+      summaryOnly
+        ? prisma.quest.groupBy({
+            by: ["status"],
+            where: { userId },
+            _count: { _all: true },
+            _sum: { xpReward: true },
+          })
+        : Promise.resolve(null),
+      summaryOnly
+        ? Promise.resolve([])
+        : prisma.goal.findMany({
+            where: { userId },
+            select: { status: true },
+          }),
+      summaryOnly
+        ? prisma.goal.groupBy({
+            by: ["status"],
+            where: { userId },
+            _count: { _all: true },
+          })
+        : Promise.resolve(null),
     ]);
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const timezone = user.timezone || "UTC";
 
     // Aggregate daily study time for the last 30 local calendar days.
     // EXACT-SECOND accounting: sub-minute sessions (15s, 40s) are real study
@@ -155,9 +170,6 @@ export async function GET(req: NextRequest) {
       .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime());
 
     // Quest stats
-    const questGroups = summaryOnly
-      ? await prisma.quest.groupBy({ by: ["status"], where: { userId }, _count: { _all: true }, _sum: { xpReward: true } })
-      : null;
     const questCount = (status: string) => questGroups
       ? questGroups.find((group) => group.status === status)?._count._all ?? 0
       : allQuests.filter((q) => q.status === status).length;
@@ -175,11 +187,17 @@ export async function GET(req: NextRequest) {
     };
 
     // Goals stats
-    const goalStats = {
-      total: goals.length,
-      active: goals.filter((g) => g.status === "ACTIVE").length,
-      completed: goals.filter((g) => g.status === "COMPLETED").length,
-    };
+    const goalStats = goalGroups
+      ? {
+          total: goalGroups.reduce((sum, group) => sum + group._count._all, 0),
+          active: goalGroups.find((group) => group.status === "ACTIVE")?._count._all ?? 0,
+          completed: goalGroups.find((group) => group.status === "COMPLETED")?._count._all ?? 0,
+        }
+      : {
+          total: goals.length,
+          active: goals.filter((g) => g.status === "ACTIVE").length,
+          completed: goals.filter((g) => g.status === "COMPLETED").length,
+        };
 
     // Compute derived stats — EXACT-second accuracy everywhere:
     // totals are summed in seconds, then converted for display.

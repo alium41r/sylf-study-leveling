@@ -421,6 +421,7 @@ model Quest {
   planItem                            PlanItemQuest?
 
   @@index([userId, status])
+  @@index([userId, scheduledFor, createdAt])
   @@index([subjectNodeId])
   @@index([goalId])
 }
@@ -850,6 +851,7 @@ model SystemMessage {
 
   @@index([userId, read, createdAt(sort: Desc)])
   @@index([userId, sessionId])
+  @@index([userId, sessionId, createdAt(sort: Desc)])
 }
 
 model ChatSession {
@@ -888,6 +890,7 @@ model BlockedUser {
   createdAt DateTime @default(now())
 
   @@unique([userId, blockedId])
+  @@index([blockedId, userId])
 }
 
 model FriendRequest {

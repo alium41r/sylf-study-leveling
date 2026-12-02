@@ -1,4 +1,4 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { memo, useMemo, useState, useSyncExternalStore } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { modes } from "@sylf/shared";
 import {
@@ -29,8 +29,8 @@ import {
   type EndedSession,
 } from "@sylf/spaces";
 import { useAuth, useLiveBackend, useOptionalResource, useSessionSync } from "../../../shell/backend";
-import { useHomeNavigation, useSessionReadout, useSessionState, useStudySession } from "../../../shell/context";
-import { useStats } from "../../../shell/live";
+import { useHomeNavigation, useSessionReadout, useSessionState, useSpaces, useStudySession } from "../../../shell/context";
+import { goalsResource, questsAllResource, subjectsTotalsResource, useStats, useStudySchedule } from "../../../shell/live";
 import { applyFocusPresetWithRuntime } from "../../../shell/focus/applyPreset";
 import { useEnterFocus } from "../../../shell/focus/enter";
 import { ModeChooser } from "../../../shell/focus/ModeChooser";
@@ -45,6 +45,7 @@ import {
   buildFocusSubjects,
   computeTodayTotal,
   filterQuests,
+  remainingMinutes,
   type FocusQuestItem,
   type FocusSubjectItem,
   type QuestFilter,
@@ -54,7 +55,11 @@ import { HomePage, PageTitle, Section } from "../HomePage";
 
 function useFocusIsShowing() {
   const navigation = useHomeNavigation();
-  return useSyncExternalStore(navigation.subscribe, navigation.destination, navigation.destination) === "focus";
+  const {
+    state: { activeSpace },
+  } = useSpaces();
+  const destination = useSyncExternalStore(navigation.subscribe, navigation.destination, navigation.destination);
+  return activeSpace === "home" && destination === "focus";
 }
 
 function ElsewhereNote() {
@@ -107,7 +112,7 @@ function formatSecondsHuman(totalSeconds: number): string {
   return formatMinutes(Math.round(totalSeconds / 60));
 }
 
-function TodaySummary({
+const TodaySummary = memo(function TodaySummary({
   showing,
   todayCount,
 }: {
@@ -115,24 +120,10 @@ function TodaySummary({
   todayCount: number;
 }) {
   const { color, shape } = useTheme();
-  const backend = useLiveBackend();
   const readout = useSessionReadout(showing);
   const { active } = useSessionState();
   const stats = useStats();
-
-  const scheduleRes = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-schedule",
-            tags: ["today", "plan"],
-            ttlMs: 120_000,
-            load: (signal) => backend.reads.schedule(signal),
-          })
-        : null,
-    [backend]
-  );
-  const schedule = useOptionalResource(scheduleRes)?.data ?? null;
+  const schedule = useStudySchedule();
 
   const totalSec = computeTodayTotal(stats, readout, active?.questId);
   const goalMinutes = schedule?.dailyGoalMinutes ?? 0;
@@ -181,9 +172,65 @@ function TodaySummary({
       ) : null}
     </Stack>
   );
-}
+});
 
-function SessionLaunchCard({ showing }: { showing: boolean }) {
+const SubjectTimeReadout = memo(function SubjectTimeReadout({
+  todaySeconds,
+  totalSeconds,
+  isActive,
+  showing,
+}: {
+  todaySeconds: number;
+  totalSeconds: number;
+  isActive: boolean;
+  showing: boolean;
+}) {
+  const readout = useSessionReadout(showing && isActive);
+  const liveAdd = isActive ? readout.focusSeconds : 0;
+  const today = todaySeconds + liveAdd;
+  const total = totalSeconds + liveAdd;
+  return (
+    <Stack align="flex-end" gap="hair">
+      <Text variant="caption" tone="soft">
+        {today > 0 ? `${formatSecondsHuman(today)} today` : "Ready"}
+      </Text>
+      {total > 0 ? (
+        <Text variant="micro" tone="soft">
+          {formatSecondsHuman(total)} total
+        </Text>
+      ) : null}
+    </Stack>
+  );
+});
+
+const QuestMetaReadout = memo(function QuestMetaReadout({
+  quest,
+  isActive,
+  showing,
+}: {
+  quest: FocusQuestItem;
+  isActive: boolean;
+  showing: boolean;
+}) {
+  const readout = useSessionReadout(showing && isActive);
+  const rem =
+    isActive && quest.plannedMinutes != null
+      ? remainingMinutes(quest.plannedMinutes, quest.elapsedSeconds + readout.focusSeconds)
+      : quest.remainingMinutes;
+  const metaParts = [
+    quest.subjectName,
+    quest.goalTitle,
+    rem != null ? `${rem} min left` : null,
+  ].filter(Boolean);
+  if (!metaParts.length) return null;
+  return (
+    <Text variant="caption" tone="soft" numberOfLines={1}>
+      {metaParts.join(" · ")}
+    </Text>
+  );
+});
+
+const SessionLaunchCard = memo(function SessionLaunchCard({ showing }: { showing: boolean }) {
   const { color, shape, space } = useTheme();
   const session = useStudySession();
   const state = useSessionState();
@@ -365,7 +412,7 @@ function SessionLaunchCard({ showing }: { showing: boolean }) {
       )}
     </Plane>
   );
-}
+});
 
 export function FocusDestination() {
   const { color, shape, space, surface } = useTheme();
@@ -374,7 +421,6 @@ export function FocusDestination() {
   const backend = useLiveBackend();
   const session = useStudySession();
   const state = useSessionState();
-  const readout = useSessionReadout(showing);
   const { userId } = useAuth();
   const result = useHomeResult("focus");
 
@@ -386,58 +432,40 @@ export function FocusDestination() {
   >(null);
 
   const subjectsResource = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-subjects-totals",
-            tags: ["subjects", "sessions"],
-            ttlMs: 60_000,
-            load: (signal) => backend.reads.subjects(signal, true),
-          })
-        : null,
+    () => (backend ? backend.resources.resource(subjectsTotalsResource(backend)) : null),
     [backend]
   );
   const subjectsState = useOptionalResource(subjectsResource);
 
   const questsResource = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-all-open-quests",
-            tags: ["plan", "today"],
-            ttlMs: 60_000,
-            load: (signal) => backend.reads.plan.questPage(null, signal).then((page) => page.quests),
-          })
-        : null,
+    () => (backend ? backend.resources.resource(questsAllResource(backend)) : null),
     [backend]
   );
   const questsState = useOptionalResource(questsResource);
 
-  const goalsResource = useMemo(
-    () =>
-      backend
-        ? backend.resources.resource({
-            key: "focus-goals-list",
-            tags: ["plan"],
-            ttlMs: 60_000,
-            load: (signal) => backend.reads.goals(signal),
-          })
-        : null,
+  const goalsResourceHandle = useMemo(
+    () => (backend ? backend.resources.resource(goalsResource(backend)) : null),
     [backend]
   );
-  const goalsState = useOptionalResource(goalsResource);
+  const goalsState = useOptionalResource(goalsResourceHandle);
 
-  const activeElapsed = state.active ? readout.focusSeconds : 0;
-  const subjects = buildFocusSubjects(subjectsState?.data ?? [], state.active?.subjectId, activeElapsed);
-  const todayKey = localDay(new Date());
-  const allQuests = buildFocusQuests(
-    questsState?.data ?? [],
-    goalsState?.data ?? [],
-    todayKey,
-    state.active?.questId,
-    activeElapsed
+  const subjects = useMemo(
+    () => buildFocusSubjects(subjectsState?.data ?? [], state.active?.subjectId, 0),
+    [subjectsState?.data, state.active?.subjectId]
   );
-  const visibleQuests = filterQuests(allQuests, questFilter);
+  const todayKey = localDay(new Date());
+  const allQuests = useMemo(
+    () =>
+      buildFocusQuests(
+        questsState?.data ?? [],
+        goalsState?.data ?? [],
+        todayKey,
+        state.active?.questId,
+        0
+      ),
+    [questsState?.data, goalsState?.data, todayKey, state.active?.questId]
+  );
+  const visibleQuests = useMemo(() => filterQuests(allQuests, questFilter), [allQuests, questFilter]);
 
   const ended = endedSessionsFor(state, userId).filter((item) => !item.saved && item.focusSeconds > 0);
   const focusView = result?.data ?? null;
@@ -550,8 +578,9 @@ export function FocusDestination() {
             ) : (
               <Stack gap="xs">
                 {subjects.map((subject) => {
+                  const isActiveSubject = state.active?.subjectId === subject.id;
                   const selected =
-                    (state.active ? state.active.subjectId === subject.id && !state.active.questId : state.plan?.subjectId === subject.id && !state.plan?.questId);
+                    (state.active ? isActiveSubject && !state.active.questId : state.plan?.subjectId === subject.id && !state.plan?.questId);
                   return (
                     <Press
                       key={subject.id}
@@ -578,16 +607,12 @@ export function FocusDestination() {
                           {subject.name}
                         </Text>
                       </Row>
-                      <Stack align="flex-end" gap="hair">
-                        <Text variant="caption" tone="soft">
-                          {subject.todaySeconds > 0 ? `${formatSecondsHuman(subject.todaySeconds)} today` : "Ready"}
-                        </Text>
-                        {subject.totalSeconds > 0 ? (
-                          <Text variant="micro" tone="soft">
-                            {formatSecondsHuman(subject.totalSeconds)} total
-                          </Text>
-                        ) : null}
-                      </Stack>
+                      <SubjectTimeReadout
+                        todaySeconds={subject.todaySeconds}
+                        totalSeconds={subject.totalSeconds}
+                        isActive={isActiveSubject}
+                        showing={showing}
+                      />
                     </Press>
                   );
                 })}
@@ -635,12 +660,8 @@ export function FocusDestination() {
             ) : (
               <Stack gap="xs">
                 {visibleQuests.map((quest) => {
-                  const selected = state.active ? state.active.questId === quest.id : state.plan?.questId === quest.id;
-                  const metaParts = [
-                    quest.subjectName,
-                    quest.goalTitle,
-                    quest.remainingMinutes != null ? `${quest.remainingMinutes} min left` : null,
-                  ].filter(Boolean);
+                  const isActiveQuest = state.active?.questId === quest.id;
+                  const selected = state.active ? isActiveQuest : state.plan?.questId === quest.id;
                   return (
                     <Press
                       key={quest.id}
@@ -672,11 +693,7 @@ export function FocusDestination() {
                         />
                         <Stack flex={1} gap="hair" style={{ minWidth: 0 }}>
                           <Text variant="small" numberOfLines={1}>{quest.title}</Text>
-                          {metaParts.length ? (
-                            <Text variant="caption" tone="soft" numberOfLines={1}>
-                              {metaParts.join(" · ")}
-                            </Text>
-                          ) : null}
+                          <QuestMetaReadout quest={quest} isActive={isActiveQuest} showing={showing} />
                         </Stack>
                       </Row>
                     </Press>

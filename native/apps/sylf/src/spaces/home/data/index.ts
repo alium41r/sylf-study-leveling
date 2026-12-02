@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { UserStats } from "@sylf/backend";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
+import { userStatsResource } from "../../../shell/live";
 import { toLiveResult } from "../../../shell/live-result";
 import { liveHomeViews, type HomeView, type HomeViews } from "./live";
 
@@ -16,6 +17,6 @@ export function useHomeResult<K extends HomeView>(view: K) {
  */
 export function useStatsResult() {
   const backend = useLiveBackend();
-  const resource = useMemo(() => backend ? backend.resources.resource<UserStats>({ key: "user-stats", load: (signal) => backend.reads.stats(signal), tags: ["progress", "traveller"], ttlMs: 30_000 }) : null, [backend]);
+  const resource = useMemo(() => backend ? backend.resources.resource<UserStats>(userStatsResource(backend)) : null, [backend]);
   return toLiveResult(useOptionalResource(resource), resource);
 }

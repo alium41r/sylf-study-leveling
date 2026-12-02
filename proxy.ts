@@ -149,8 +149,9 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public assets (.svg, .png, .jpg, .jpeg, .gif, .webp, .ico, .woff, .woff2)
-     * - api/auth routes
+     * - api routes (except /api/dev): API handlers enforce auth via getSession()
+     *   and security headers apply via next.config.ts before proxy execution.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$|api/auth).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$|api(?:/(?!dev(?:/|$))|$)).*)",
   ],
 };

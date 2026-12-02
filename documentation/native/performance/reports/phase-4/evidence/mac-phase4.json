@@ -1,0 +1,2063 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-11-25T02:25:34.343Z",
+  "mode": "loopback-fixture",
+  "origin": "http://127.0.0.1:64690",
+  "runs": 3,
+  "budgets": {
+    "coldLaunchToHomeUsableMs": 1500,
+    "warmScreenSwitchMs": 100,
+    "mutationTapToVisibleMs": 100
+  },
+  "http": {
+    "routes": [
+      {
+        "method": "GET",
+        "route": "/api/native/home",
+        "status": 200,
+        "coldTtfbMs": 20.5,
+        "coldTotalMs": 20.66,
+        "warmAvgTtfbMs": 1.26,
+        "warmAvgTotalMs": 1.4,
+        "warmP50Ms": 1.32,
+        "warmP95Ms": 1.86,
+        "payloadBytes": 3251
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/stats",
+        "status": 200,
+        "coldTtfbMs": 1,
+        "coldTotalMs": 1.12,
+        "warmAvgTtfbMs": 1.68,
+        "warmAvgTotalMs": 1.81,
+        "warmP50Ms": 1.73,
+        "warmP95Ms": 2.72,
+        "payloadBytes": 269
+      },
+      {
+        "method": "GET",
+        "route": "/api/quests",
+        "status": 200,
+        "coldTtfbMs": 0.61,
+        "coldTotalMs": 0.69,
+        "warmAvgTtfbMs": 0.44,
+        "warmAvgTotalMs": 0.5,
+        "warmP50Ms": 0.48,
+        "warmP95Ms": 0.57,
+        "payloadBytes": 387
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/study-schedule",
+        "status": 200,
+        "coldTtfbMs": 0.64,
+        "coldTotalMs": 0.7,
+        "warmAvgTtfbMs": 0.66,
+        "warmAvgTotalMs": 0.74,
+        "warmP50Ms": 0.8,
+        "warmP95Ms": 0.82,
+        "payloadBytes": 37
+      },
+      {
+        "method": "GET",
+        "route": "/api/calendar/personal?end=*&start=*",
+        "status": 200,
+        "coldTtfbMs": 0.72,
+        "coldTotalMs": 0.78,
+        "warmAvgTtfbMs": 0.54,
+        "warmAvgTotalMs": 0.59,
+        "warmP50Ms": 0.59,
+        "warmP95Ms": 0.61,
+        "payloadBytes": 389
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/detailed-stats?summary=true",
+        "status": 200,
+        "coldTtfbMs": 0.59,
+        "coldTotalMs": 0.67,
+        "warmAvgTtfbMs": 0.98,
+        "warmAvgTotalMs": 1.06,
+        "warmP50Ms": 0.82,
+        "warmP95Ms": 1.6,
+        "payloadBytes": 267
+      },
+      {
+        "method": "GET",
+        "route": "/api/subjects",
+        "status": 200,
+        "coldTtfbMs": 0.73,
+        "coldTotalMs": 0.79,
+        "warmAvgTtfbMs": 0.56,
+        "warmAvgTotalMs": 0.63,
+        "warmP50Ms": 0.64,
+        "warmP95Ms": 0.64,
+        "payloadBytes": 56
+      },
+      {
+        "method": "GET",
+        "route": "/api/subjects?totals=1",
+        "status": 200,
+        "coldTtfbMs": 0.56,
+        "coldTotalMs": 0.62,
+        "warmAvgTtfbMs": 0.5,
+        "warmAvgTotalMs": 0.56,
+        "warmP50Ms": 0.55,
+        "warmP95Ms": 0.57,
+        "payloadBytes": 56
+      },
+      {
+        "method": "GET",
+        "route": "/api/sessions?limit=20",
+        "status": 200,
+        "coldTtfbMs": 0.5,
+        "coldTotalMs": 0.55,
+        "warmAvgTtfbMs": 0.48,
+        "warmAvgTotalMs": 0.53,
+        "warmP50Ms": 0.54,
+        "warmP95Ms": 0.54,
+        "payloadBytes": 33
+      },
+      {
+        "method": "GET",
+        "route": "/api/friends",
+        "status": 200,
+        "coldTtfbMs": 0.48,
+        "coldTotalMs": 0.52,
+        "warmAvgTtfbMs": 0.54,
+        "warmAvgTotalMs": 0.61,
+        "warmP50Ms": 0.58,
+        "warmP95Ms": 0.68,
+        "payloadBytes": 573
+      },
+      {
+        "method": "GET",
+        "route": "/api/friends/requests",
+        "status": 200,
+        "coldTtfbMs": 0.67,
+        "coldTotalMs": 0.75,
+        "warmAvgTtfbMs": 0.72,
+        "warmAvgTotalMs": 0.8,
+        "warmP50Ms": 0.8,
+        "warmP95Ms": 0.87,
+        "payloadBytes": 67
+      },
+      {
+        "method": "GET",
+        "route": "/api/focus-party",
+        "status": 200,
+        "coldTtfbMs": 0.59,
+        "coldTotalMs": 0.64,
+        "warmAvgTtfbMs": 0.49,
+        "warmAvgTotalMs": 0.54,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.64,
+        "payloadBytes": 125
+      },
+      {
+        "method": "GET",
+        "route": "/api/achievements",
+        "status": 200,
+        "coldTtfbMs": 0.47,
+        "coldTotalMs": 0.51,
+        "warmAvgTtfbMs": 0.44,
+        "warmAvgTotalMs": 0.5,
+        "warmP50Ms": 0.5,
+        "warmP95Ms": 0.51,
+        "payloadBytes": 19
+      },
+      {
+        "method": "GET",
+        "route": "/api/goals",
+        "status": 200,
+        "coldTtfbMs": 0.5,
+        "coldTotalMs": 0.55,
+        "warmAvgTtfbMs": 0.55,
+        "warmAvgTotalMs": 0.61,
+        "warmP50Ms": 0.61,
+        "warmP95Ms": 0.69,
+        "payloadBytes": 179
+      },
+      {
+        "method": "GET",
+        "route": "/api/acoustics",
+        "status": 200,
+        "coldTtfbMs": 0.41,
+        "coldTotalMs": 0.46,
+        "warmAvgTtfbMs": 0.34,
+        "warmAvgTotalMs": 0.4,
+        "warmP50Ms": 0.39,
+        "warmP95Ms": 0.43,
+        "payloadBytes": 306
+      },
+      {
+        "method": "GET",
+        "route": "/api/insights",
+        "status": 200,
+        "coldTtfbMs": 0.44,
+        "coldTotalMs": 0.48,
+        "warmAvgTtfbMs": 0.7,
+        "warmAvgTotalMs": 0.74,
+        "warmP50Ms": 0.51,
+        "warmP95Ms": 1.22,
+        "payloadBytes": 2
+      },
+      {
+        "method": "GET",
+        "route": "/api/system-messages?global=true&limit=1&type=DAILY_BRIEFING&unreadOnly=true",
+        "status": 200,
+        "coldTtfbMs": 0.45,
+        "coldTotalMs": 0.49,
+        "warmAvgTtfbMs": 0.51,
+        "warmAvgTotalMs": 0.56,
+        "warmP50Ms": 0.6,
+        "warmP95Ms": 0.6,
+        "payloadBytes": 15
+      },
+      {
+        "method": "GET",
+        "route": "/api/chats?limit=20",
+        "status": 200,
+        "coldTtfbMs": 0.38,
+        "coldTotalMs": 0.42,
+        "warmAvgTtfbMs": 0.34,
+        "warmAvgTotalMs": 0.41,
+        "warmP50Ms": 0.4,
+        "warmP95Ms": 0.46,
+        "payloadBytes": 33
+      },
+      {
+        "method": "GET",
+        "route": "/api/calendar/month?month=*&year=*",
+        "status": 200,
+        "coldTtfbMs": 0.5,
+        "coldTotalMs": 0.54,
+        "warmAvgTtfbMs": 0.4,
+        "warmAvgTotalMs": 0.44,
+        "warmP50Ms": 0.44,
+        "warmP95Ms": 0.45,
+        "payloadBytes": 195
+      },
+      {
+        "method": "GET",
+        "route": "/api/quests?all=true&limit=50",
+        "status": 200,
+        "coldTtfbMs": 0.34,
+        "coldTotalMs": 0.37,
+        "warmAvgTtfbMs": 0.3,
+        "warmAvgTotalMs": 0.35,
+        "warmP50Ms": 0.35,
+        "warmP95Ms": 0.38,
+        "payloadBytes": 606
+      },
+      {
+        "method": "GET",
+        "route": "/api/planner/capabilities",
+        "status": 200,
+        "coldTtfbMs": 0.43,
+        "coldTotalMs": 0.47,
+        "warmAvgTtfbMs": 0.77,
+        "warmAvgTotalMs": 0.87,
+        "warmP50Ms": 0.91,
+        "warmP95Ms": 1.01,
+        "payloadBytes": 62
+      },
+      {
+        "method": "GET",
+        "route": "/api/user/earned-this-week",
+        "status": 200,
+        "coldTtfbMs": 0.59,
+        "coldTotalMs": 0.63,
+        "warmAvgTtfbMs": 0.41,
+        "warmAvgTotalMs": 0.46,
+        "warmP50Ms": 0.47,
+        "warmP95Ms": 0.48,
+        "payloadBytes": 22
+      },
+      {
+        "method": "GET",
+        "route": "/api/cosmetics",
+        "status": 200,
+        "coldTtfbMs": 0.42,
+        "coldTotalMs": 0.46,
+        "warmAvgTtfbMs": 0.39,
+        "warmAvgTotalMs": 0.43,
+        "warmP50Ms": 0.43,
+        "warmP95Ms": 0.44,
+        "payloadBytes": 108
+      }
+    ],
+    "mutations": [
+      {
+        "name": "schedule.update",
+        "method": "PATCH",
+        "route": "/api/user/study-schedule",
+        "status": 200,
+        "ttfbMs": 0.83,
+        "totalMs": 0.87,
+        "payloadBytes": 37
+      },
+      {
+        "name": "quest.tick",
+        "method": "PATCH",
+        "route": "/api/quests/:id",
+        "status": 200,
+        "ttfbMs": 0.63,
+        "totalMs": 0.68,
+        "payloadBytes": 192
+      },
+      {
+        "name": "session.start",
+        "method": "POST",
+        "route": "/api/sessions",
+        "status": 200,
+        "ttfbMs": 0.56,
+        "totalMs": 0.61,
+        "payloadBytes": 33
+      }
+    ]
+  },
+  "electron": {
+    "passed": true,
+    "journeys": {
+      "coldLaunchToHomeUsable": {
+        "ok": true,
+        "wallMs": 1337.07,
+        "lifecycle": {
+          "bootStart": 0,
+          "backendPrepare": 1.7,
+          "backendReady": 92.5,
+          "authRestored": 140.2,
+          "firstMeaningfulPaint": 420.7,
+          "homeUsable": 726.9
+        },
+        "requestCount": 3,
+        "resourceCount": 18,
+        "coldRequests": [
+          {
+            "route": "/api/native/home",
+            "method": "GET",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 4.4,
+            "avgTotalMs": 6.1,
+            "p50TotalMs": 6.1,
+            "p95TotalMs": 6.1,
+            "maxTotalMs": 6.1,
+            "totalPayloadBytes": 3255
+          },
+          {
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 3.7,
+            "avgTotalMs": 4.1,
+            "p50TotalMs": 4.1,
+            "p95TotalMs": 4.1,
+            "maxTotalMs": 4.1,
+            "totalPayloadBytes": 2
+          },
+          {
+            "route": "/api/user/stats",
+            "method": "GET",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 1.9,
+            "avgTotalMs": 3.1,
+            "p50TotalMs": 3.1,
+            "p95TotalMs": 3.1,
+            "maxTotalMs": 3.1,
+            "totalPayloadBytes": 269
+          }
+        ]
+      },
+      "warmLaunchToHomeUsable": {
+        "ok": true,
+        "wallMs": 453.67,
+        "lifecycle": {
+          "bootStart": 0,
+          "backendPrepare": 0.3,
+          "backendReady": 73.2,
+          "authRestored": 79.2,
+          "homeUsable": 383.3,
+          "firstMeaningfulPaint": 387.1
+        },
+        "requestCount": 14,
+        "resourceCount": 27,
+        "diskHits": 19,
+        "staleServes": 19,
+        "warmRequests": [
+          {
+            "route": "/api/user/study-schedule",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.7,
+            "avgTotalMs": 38.6,
+            "p50TotalMs": 38.6,
+            "p95TotalMs": 38.6,
+            "maxTotalMs": 38.6,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/user/detailed-stats?summary=true",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.7,
+            "avgTotalMs": 38.4,
+            "p50TotalMs": 38.4,
+            "p95TotalMs": 38.4,
+            "maxTotalMs": 38.4,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/goals",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.2,
+            "avgTotalMs": 38.1,
+            "p50TotalMs": 38.1,
+            "p95TotalMs": 38.1,
+            "maxTotalMs": 38.1,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/system-messages?global=true&limit=1&type=DAILY_BRIEFING&unreadOnly=true",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.1,
+            "avgTotalMs": 38.1,
+            "p50TotalMs": 38.1,
+            "p95TotalMs": 38.1,
+            "maxTotalMs": 38.1,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/quests?all=true&limit=100",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.2,
+            "avgTotalMs": 38,
+            "p50TotalMs": 38,
+            "p95TotalMs": 38,
+            "maxTotalMs": 38,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/subjects",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.2,
+            "avgTotalMs": 37.9,
+            "p50TotalMs": 37.9,
+            "p95TotalMs": 37.9,
+            "maxTotalMs": 37.9,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/insights",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20,
+            "avgTotalMs": 37.9,
+            "p50TotalMs": 37.9,
+            "p95TotalMs": 37.9,
+            "maxTotalMs": 37.9,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/quests/weekly",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20,
+            "avgTotalMs": 37.7,
+            "p50TotalMs": 37.7,
+            "p95TotalMs": 37.7,
+            "maxTotalMs": 37.7,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/friends",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 19.9,
+            "avgTotalMs": 37.6,
+            "p50TotalMs": 37.6,
+            "p95TotalMs": 37.6,
+            "maxTotalMs": 37.6,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/focus-party",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 19.9,
+            "avgTotalMs": 37.6,
+            "p50TotalMs": 37.6,
+            "p95TotalMs": 37.6,
+            "maxTotalMs": 37.6,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/friends/requests",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 19.9,
+            "avgTotalMs": 37.5,
+            "p50TotalMs": 37.5,
+            "p95TotalMs": 37.5,
+            "maxTotalMs": 37.5,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/native/home",
+            "method": "GET",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 16,
+            "avgTotalMs": 29.8,
+            "p50TotalMs": 29.8,
+            "p95TotalMs": 29.8,
+            "maxTotalMs": 29.8,
+            "totalPayloadBytes": 3255
+          },
+          {
+            "route": "/api/user/stats",
+            "method": "GET",
+            "count": 1,
+            "okCount": 0,
+            "errorCount": 0,
+            "cancelledCount": 1,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 20.9,
+            "avgTotalMs": 28.7,
+            "p50TotalMs": 28.7,
+            "p95TotalMs": 28.7,
+            "maxTotalMs": 28.7,
+            "totalPayloadBytes": 0
+          },
+          {
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "count": 1,
+            "okCount": 1,
+            "errorCount": 0,
+            "cancelledCount": 0,
+            "dedupedCount": 0,
+            "totalRetries": 0,
+            "avgTtfbMs": 2,
+            "avgTotalMs": 2.3,
+            "p50TotalMs": 2.3,
+            "p95TotalMs": 2.3,
+            "maxTotalMs": 2.3,
+            "totalPayloadBytes": 2
+          }
+        ]
+      },
+      "switches": [
+        {
+          "name": "Home -> Workspace",
+          "ok": true,
+          "wallMs": 13.43
+        },
+        {
+          "name": "Workspace -> Notes",
+          "ok": true,
+          "wallMs": 27.17
+        },
+        {
+          "name": "Workspace -> World",
+          "ok": true,
+          "wallMs": 24.95
+        },
+        {
+          "name": "World -> Home",
+          "ok": true,
+          "wallMs": 50.07
+        },
+        {
+          "name": "Home -> Plan",
+          "ok": true,
+          "wallMs": 26.09
+        },
+        {
+          "name": "Plan -> Home",
+          "ok": true,
+          "wallMs": 16.66
+        }
+      ],
+      "mutations": [
+        {
+          "name": "quest.tick.ui",
+          "ok": true,
+          "wallMs": 2.39,
+          "perfSpanMs": 5.9
+        }
+      ]
+    },
+    "perfSnapshot": {
+      "enabled": true,
+      "capturedAt": 2587.6,
+      "bootOriginMs": 1795573531700,
+      "lifecycle": {
+        "bootStart": 0,
+        "backendPrepare": 0.3,
+        "backendReady": 73.2,
+        "authRestored": 79.2,
+        "homeUsable": 383.3,
+        "firstMeaningfulPaint": 387.1
+      },
+      "marks": [
+        {
+          "name": "lifecycle:backendPrepare",
+          "atMs": 50.2,
+          "sinceBootMs": 0.3
+        },
+        {
+          "name": "lifecycle:backendReady",
+          "atMs": 123.1,
+          "sinceBootMs": 73.2
+        },
+        {
+          "name": "lifecycle:authRestored",
+          "atMs": 129.1,
+          "sinceBootMs": 79.2
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 433.2,
+          "sinceBootMs": 383.3,
+          "target": "space:home"
+        },
+        {
+          "name": "lifecycle:homeUsable",
+          "atMs": 433.2,
+          "sinceBootMs": 383.3
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 433.2,
+          "sinceBootMs": 383.3,
+          "target": "home"
+        },
+        {
+          "name": "lifecycle:firstMeaningfulPaint",
+          "atMs": 437,
+          "sinceBootMs": 387.1
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 755,
+          "sinceBootMs": 705.1,
+          "target": "workspace"
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 758.5,
+          "sinceBootMs": 708.6,
+          "target": "workspace"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 993.7,
+          "sinceBootMs": 943.8,
+          "target": "space:workspace"
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 1364.2,
+          "sinceBootMs": 1314.3,
+          "target": "world"
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 1368.9,
+          "sinceBootMs": 1319,
+          "target": "world"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 1391.5,
+          "sinceBootMs": 1341.6,
+          "target": "space:world"
+        },
+        {
+          "name": "space.switch.start",
+          "atMs": 1690,
+          "sinceBootMs": 1640.1,
+          "target": "home"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 1711.3,
+          "sinceBootMs": 1661.4,
+          "target": "space:home"
+        },
+        {
+          "name": "space.mounted",
+          "atMs": 1711.3,
+          "sinceBootMs": 1661.4,
+          "target": "home"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 2035.4,
+          "sinceBootMs": 1985.5,
+          "target": "home:plan"
+        },
+        {
+          "name": "screen.ready",
+          "atMs": 2312.1,
+          "sinceBootMs": 2262.2,
+          "target": "home:today"
+        }
+      ],
+      "spans": [
+        {
+          "name": "backend.init",
+          "startMs": 86.7,
+          "sinceBootMs": 36.8,
+          "durationMs": 36.3
+        },
+        {
+          "name": "auth.restore",
+          "startMs": 123.1,
+          "sinceBootMs": 73.2,
+          "durationMs": 6
+        },
+        {
+          "name": "space.switch",
+          "startMs": 755,
+          "sinceBootMs": 705.1,
+          "durationMs": 238.7,
+          "from": "home",
+          "to": "workspace"
+        },
+        {
+          "name": "space.switch",
+          "startMs": 1364.2,
+          "sinceBootMs": 1314.3,
+          "durationMs": 27.3,
+          "from": "workspace",
+          "to": "world"
+        },
+        {
+          "name": "space.switch",
+          "startMs": 1690,
+          "sinceBootMs": 1640.1,
+          "durationMs": 21.3,
+          "from": "world",
+          "to": "home"
+        },
+        {
+          "name": "mutation",
+          "startMs": 2580.9,
+          "sinceBootMs": 2531,
+          "durationMs": 5.9,
+          "target": "quest.tick"
+        }
+      ],
+      "dropped": {
+        "marks": 0,
+        "spans": 0
+      },
+      "backend": {
+        "enabled": true,
+        "capturedAt": 2587.6,
+        "requests": [
+          {
+            "kind": "request",
+            "route": "/api/user/heartbeat",
+            "method": "POST",
+            "startMs": 128.9,
+            "ttfbMs": 2,
+            "totalMs": 2.3,
+            "payloadBytes": 2,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/native/home",
+            "method": "GET",
+            "startMs": 432.8,
+            "ttfbMs": 16,
+            "totalMs": 29.8,
+            "payloadBytes": 3255,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/user/stats",
+            "method": "GET",
+            "startMs": 435.3,
+            "ttfbMs": 20.9,
+            "totalMs": 28.7,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/subjects",
+            "method": "GET",
+            "startMs": 436.1,
+            "ttfbMs": 20.2,
+            "totalMs": 37.9,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/user/detailed-stats?summary=true",
+            "method": "GET",
+            "startMs": 435.6,
+            "ttfbMs": 20.7,
+            "totalMs": 38.4,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/user/study-schedule",
+            "method": "GET",
+            "startMs": 435.6,
+            "ttfbMs": 20.7,
+            "totalMs": 38.6,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/quests/weekly",
+            "method": "GET",
+            "startMs": 436.5,
+            "ttfbMs": 20,
+            "totalMs": 37.7,
+            "payloadBytes": null,
+            "status": 404,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/quests?all=true&limit=100",
+            "method": "GET",
+            "startMs": 436.2,
+            "ttfbMs": 20.2,
+            "totalMs": 38,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/goals",
+            "method": "GET",
+            "startMs": 436.2,
+            "ttfbMs": 20.2,
+            "totalMs": 38.1,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/friends",
+            "method": "GET",
+            "startMs": 436.7,
+            "ttfbMs": 19.9,
+            "totalMs": 37.6,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/focus-party",
+            "method": "GET",
+            "startMs": 436.7,
+            "ttfbMs": 19.9,
+            "totalMs": 37.6,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/friends/requests",
+            "method": "GET",
+            "startMs": 436.8,
+            "ttfbMs": 19.9,
+            "totalMs": 37.5,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/system-messages?global=true&limit=1&type=DAILY_BRIEFING&unreadOnly=true",
+            "method": "GET",
+            "startMs": 436.3,
+            "ttfbMs": 20.1,
+            "totalMs": 38.1,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/insights",
+            "method": "GET",
+            "startMs": 436.5,
+            "ttfbMs": 20,
+            "totalMs": 37.9,
+            "payloadBytes": null,
+            "status": 200,
+            "outcome": "cancelled",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "cancelled"
+          },
+          {
+            "kind": "request",
+            "route": "/api/user/earned-this-week",
+            "method": "GET",
+            "startMs": 1391.2,
+            "ttfbMs": 5.4,
+            "totalMs": 6.5,
+            "payloadBytes": 22,
+            "status": 200,
+            "outcome": "ok",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0
+          },
+          {
+            "kind": "request",
+            "route": "/api/planner/studio",
+            "method": "POST",
+            "startMs": 2321.1,
+            "ttfbMs": 5.9,
+            "totalMs": 6.2,
+            "payloadBytes": 43,
+            "status": 404,
+            "outcome": "error",
+            "deduped": false,
+            "attempts": 1,
+            "retries": 0,
+            "errorKind": "not-found"
+          }
+        ],
+        "resources": [
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 431.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 431.8,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-record",
+            "tags": [
+              "progress"
+            ],
+            "startMs": 431.8,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 432.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 432.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 432.4,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 432.4,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 432.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-briefing",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 432.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-insights",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 432.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 432.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-weekly-quest",
+            "tags": [
+              "progress",
+              "today"
+            ],
+            "startMs": 432.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-circle",
+            "tags": [
+              "circle"
+            ],
+            "startMs": 432.6,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-today",
+            "tags": [
+              "today",
+              "sessions",
+              "plan"
+            ],
+            "startMs": 432.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 433.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 433.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 433.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 433.3,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 463.4,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 463.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-record",
+            "tags": [
+              "progress"
+            ],
+            "startMs": 463.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-weekly-quest",
+            "tags": [
+              "progress",
+              "today"
+            ],
+            "startMs": 463.5,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 463.6,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-circle",
+            "tags": [
+              "circle"
+            ],
+            "startMs": 463.8,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-briefing",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 463.8,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "loading",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-insights",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 463.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": 0,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-today",
+            "tags": [
+              "today",
+              "sessions",
+              "plan"
+            ],
+            "startMs": 432.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "disk",
+            "staleServe": true,
+            "networkRefreshMs": 42.3,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "world-traveller",
+            "tags": [
+              "traveller"
+            ],
+            "startMs": 1391.2,
+            "subscribeToFirstDataMs": 6.6,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 6.6,
+            "fromStatus": "idle",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 1710.7,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 1710.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-record",
+            "tags": [
+              "progress"
+            ],
+            "startMs": 1710.9,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "user-stats",
+            "tags": [
+              "progress",
+              "traveller"
+            ],
+            "startMs": 1711,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 1711.1,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 1711.1,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 1711.1,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "plan-quests",
+            "tags": [
+              "plan",
+              "today"
+            ],
+            "startMs": 1711.1,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "today-insights",
+            "tags": [
+              "sylvie"
+            ],
+            "startMs": 1711.1,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "subjects",
+            "tags": [
+              "subjects"
+            ],
+            "startMs": 1711.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "progress-weekly-quest",
+            "tags": [
+              "progress",
+              "today"
+            ],
+            "startMs": 1711.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-circle",
+            "tags": [
+              "circle"
+            ],
+            "startMs": 1711.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "home-today",
+            "tags": [
+              "today",
+              "sessions",
+              "plan"
+            ],
+            "startMs": 1711.2,
+            "subscribeToFirstDataMs": 0,
+            "cacheHit": "memory",
+            "staleServe": false,
+            "networkRefreshMs": null,
+            "fromStatus": "ready",
+            "toStatus": "ready"
+          },
+          {
+            "kind": "resource",
+            "key": "planner-studio",
+            "tags": [
+              "plan",
+              "studio"
+            ],
+            "startMs": 2321.1,
+            "subscribeToFirstDataMs": null,
+            "cacheHit": "none",
+            "staleServe": false,
+            "networkRefreshMs": 6.3,
+            "fromStatus": "idle",
+            "toStatus": "failed"
+          }
+        ],
+        "dropped": {
+          "requests": 0,
+          "resources": 0
+        },
+        "summary": {
+          "routes": [
+            {
+              "route": "/api/user/study-schedule",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.7,
+              "avgTotalMs": 38.6,
+              "p50TotalMs": 38.6,
+              "p95TotalMs": 38.6,
+              "maxTotalMs": 38.6,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/user/detailed-stats?summary=true",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.7,
+              "avgTotalMs": 38.4,
+              "p50TotalMs": 38.4,
+              "p95TotalMs": 38.4,
+              "maxTotalMs": 38.4,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/goals",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.2,
+              "avgTotalMs": 38.1,
+              "p50TotalMs": 38.1,
+              "p95TotalMs": 38.1,
+              "maxTotalMs": 38.1,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/system-messages?global=true&limit=1&type=DAILY_BRIEFING&unreadOnly=true",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.1,
+              "avgTotalMs": 38.1,
+              "p50TotalMs": 38.1,
+              "p95TotalMs": 38.1,
+              "maxTotalMs": 38.1,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/quests?all=true&limit=100",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.2,
+              "avgTotalMs": 38,
+              "p50TotalMs": 38,
+              "p95TotalMs": 38,
+              "maxTotalMs": 38,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/subjects",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.2,
+              "avgTotalMs": 37.9,
+              "p50TotalMs": 37.9,
+              "p95TotalMs": 37.9,
+              "maxTotalMs": 37.9,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/insights",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20,
+              "avgTotalMs": 37.9,
+              "p50TotalMs": 37.9,
+              "p95TotalMs": 37.9,
+              "maxTotalMs": 37.9,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/quests/weekly",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20,
+              "avgTotalMs": 37.7,
+              "p50TotalMs": 37.7,
+              "p95TotalMs": 37.7,
+              "maxTotalMs": 37.7,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/friends",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 19.9,
+              "avgTotalMs": 37.6,
+              "p50TotalMs": 37.6,
+              "p95TotalMs": 37.6,
+              "maxTotalMs": 37.6,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/focus-party",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 19.9,
+              "avgTotalMs": 37.6,
+              "p50TotalMs": 37.6,
+              "p95TotalMs": 37.6,
+              "maxTotalMs": 37.6,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/friends/requests",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 19.9,
+              "avgTotalMs": 37.5,
+              "p50TotalMs": 37.5,
+              "p95TotalMs": 37.5,
+              "maxTotalMs": 37.5,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/native/home",
+              "method": "GET",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 16,
+              "avgTotalMs": 29.8,
+              "p50TotalMs": 29.8,
+              "p95TotalMs": 29.8,
+              "maxTotalMs": 29.8,
+              "totalPayloadBytes": 3255
+            },
+            {
+              "route": "/api/user/stats",
+              "method": "GET",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 0,
+              "cancelledCount": 1,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 20.9,
+              "avgTotalMs": 28.7,
+              "p50TotalMs": 28.7,
+              "p95TotalMs": 28.7,
+              "maxTotalMs": 28.7,
+              "totalPayloadBytes": 0
+            },
+            {
+              "route": "/api/user/earned-this-week",
+              "method": "GET",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 5.4,
+              "avgTotalMs": 6.5,
+              "p50TotalMs": 6.5,
+              "p95TotalMs": 6.5,
+              "maxTotalMs": 6.5,
+              "totalPayloadBytes": 22
+            },
+            {
+              "route": "/api/planner/studio",
+              "method": "POST",
+              "count": 1,
+              "okCount": 0,
+              "errorCount": 1,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 5.9,
+              "avgTotalMs": 6.2,
+              "p50TotalMs": 6.2,
+              "p95TotalMs": 6.2,
+              "maxTotalMs": 6.2,
+              "totalPayloadBytes": 43
+            },
+            {
+              "route": "/api/user/heartbeat",
+              "method": "POST",
+              "count": 1,
+              "okCount": 1,
+              "errorCount": 0,
+              "cancelledCount": 0,
+              "dedupedCount": 0,
+              "totalRetries": 0,
+              "avgTtfbMs": 2,
+              "avgTotalMs": 2.3,
+              "p50TotalMs": 2.3,
+              "p95TotalMs": 2.3,
+              "maxTotalMs": 2.3,
+              "totalPayloadBytes": 2
+            }
+          ],
+          "resources": [
+            {
+              "key": "world-traveller",
+              "count": 1,
+              "memoryHits": 0,
+              "diskHits": 0,
+              "staleServes": 0,
+              "avgFirstDataMs": 6.6,
+              "avgNetworkRefreshMs": 6.6
+            },
+            {
+              "key": "user-stats",
+              "count": 11,
+              "memoryHits": 4,
+              "diskHits": 7,
+              "staleServes": 7,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "progress-record",
+              "count": 3,
+              "memoryHits": 2,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "subjects",
+              "count": 7,
+              "memoryHits": 4,
+              "diskHits": 3,
+              "staleServes": 3,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "plan-quests",
+              "count": 5,
+              "memoryHits": 3,
+              "diskHits": 2,
+              "staleServes": 2,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "today-briefing",
+              "count": 2,
+              "memoryHits": 0,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "today-insights",
+              "count": 3,
+              "memoryHits": 2,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "progress-weekly-quest",
+              "count": 3,
+              "memoryHits": 2,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "home-circle",
+              "count": 3,
+              "memoryHits": 2,
+              "diskHits": 1,
+              "staleServes": 1,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 0
+            },
+            {
+              "key": "home-today",
+              "count": 3,
+              "memoryHits": 1,
+              "diskHits": 2,
+              "staleServes": 2,
+              "avgFirstDataMs": 0,
+              "avgNetworkRefreshMs": 42.3
+            },
+            {
+              "key": "planner-studio",
+              "count": 1,
+              "memoryHits": 0,
+              "diskHits": 0,
+              "staleServes": 0,
+              "avgFirstDataMs": null,
+              "avgNetworkRefreshMs": 6.3
+            }
+          ]
+        }
+      }
+    }
+  }
+}

@@ -309,3 +309,40 @@ From the [quality pass](../reports/2026-11-12-notes-workspace-quality/README.md)
 - [ ] Lasso some strokes and drag them: the selection box follows.
 - [ ] `npm run android:notes-check`, `android:pen-check` and `android:pinch-check` pass.
 
+---
+
+## Native Speed Plan (Phases 0–7) Tablet Verification (2 December 2026 — Core Live Run Complete on `app.sylf.client.perf`)
+
+From branch `perf/native-speed` ([Live Tablet Optimization Report](../performance/reports/tablet-optimization/README.md) · [Final Report](../performance/reports/final/README.md) · [Owner Handoff](native-speed.md)). Core build, functional, cold/warm launch, HTTP count, keep-alive, CPU/RAM/VSYNC/thermal, and background hygiene checks ran on Galaxy Tab S9 FE (`R52Y10745WJ` / `SM_X510`) side-by-side as `app.sylf.client.perf` against the local fixture server (leaving owner's `app.sylf.client` untouched and zero Avast/Play Protect prompts). Airplane Mode / offline queue (`S2`, `S3` offline replay, `S4`), Reset Local Cache / account switch (`S6`), and multi-theme visual sweep (`S7`) remain to be run when convenient.
+
+> [!CAUTION]
+> **Avast One / Google Play Protect rule:** After `npm run android:install`, run `adb shell dumpsys window | grep mCurrentFocus`. If Avast One ("Suspicious app") or Google Play Protect ("Send app for a security check?") appears, **STOP IMMEDIATELY and ask the owner** — never dismiss or alter security software settings.
+
+### Setup & Build (local disposable backend only — never hosted production)
+```bash
+# Terminal 1 (from repo root, Docker Desktop running):
+node scripts/test/run-backend-local.mjs --serve --build
+
+# Terminal 2 (from native/):
+export ANDROID_HOME=~/Library/Android/sdk
+export JAVA_HOME=~/development/jdk17/zulu17.70.113-ca-jdk17.0.21.0.3-macosx_aarch64/Contents/Home
+export PATH="$PATH:$ANDROID_HOME/platform-tools"
+adb devices
+adb reverse tcp:3111 tcp:3111
+EXPO_PUBLIC_SYLF_API_ORIGIN=http://127.0.0.1:3111 EXPO_PUBLIC_SYLF_PERF=1 SYLF_ANDROID_ABIS=arm64-v8a npm run android:build
+npm run android:install
+adb shell dumpsys window | grep mCurrentFocus   # STOP immediately if Avast One or Play Protect appears
+npm run android:smoke
+```
+
+### Verification Checklist
+- [x] **S1. Cold & warm launch with SQLite WAL SWR (`sylf-cache.db`):** Verified on `SM_X510` (`app.sylf.client.perf`, 2 Dec 2026): cold launch `286 ms`, signed-in force-stop warm launch **`239 ms`** on Home Today (`289 ms` on Plan) with zero `FirstRun`/Sign-In flash, `libexpo-sqlite.so` active, and strictly **`2` HTTP requests** (`POST /api/user/heartbeat` + `GET /api/native/home`). See [tablet-optimization report](../performance/reports/tablet-optimization/README.md).
+- [ ] **S2. Offline read cache & restart:** Enable Airplane Mode on the tablet, force-stop and relaunch. Home, Plan, Progress, and Circle render last-known cached data cleanly with the subtle `StaleIndicator` / Offline cue and no infinite spinners. *(Requires device setting toggle — not changed during automated run.)*
+- [ ] **S3. Optimistic quest tick & offline sync (`MutationQueue`):** Online optimistic quest tick verified on `SM_X510` (`0 of 2 done` -> `1 of 2 done` immediately, `PATCH /api/quests/31` in `2 ms`). Airplane Mode offline replay (`Saved offline`, Study Schedule edit, Calendar event creation, reconnect FIFO drain) still pending owner-authorized Airplane Mode check.
+- [ ] **S4. Server-authoritative boundary check:** With Airplane Mode ON, attempt to claim an achievement or message Sylvie. Confirm both stay online-first with honest offline feedback (never queued in `MutationQueue`, never pre-crediting XP).
+- [x] **S5. Keep-alive Space switches & memory:** Verified live on `SM_X510` (`Home -> Plan -> Workspace -> World -> Home`): instant switches, Home destination preserved, World drift animation paused cleanly when hidden, steady-state idle `0 frames / 10 s`, Plan PSS **`120.8 MB`** (`-31.7%` vs `176.9 MB` baseline) and **`175` Views** (`-74.6%` vs `689` baseline), background `0.0%` CPU / `+0` switches / `0` services/alarms/jobs/wakelocks. *(Optional 24-cycle automated `android:memory-check` stress sweep can still be run if desired.)*
+- [ ] **S6. Per-owner wipe & Reset local cache:** Open Account → Settings → **Reset local cache** (clears cached reads while preserving Notes and pending timer/mutations). Then sign out and sign in as a second test account: confirm zero data from the first account appears anywhere on screen or in `sylf-cache.db`.
+- [ ] **S7. Loading anti-flicker & visual check (Light / Dark / Custom Accents):** Run `npm run android:design-check` and visually inspect `Loading.tsx` shaped skeletons, `ContentReveal`, `StaleIndicator`, `AccountAccessStatus` slow/offline state, and World panel Retry buttons in Light mode, Dark mode, and custom accent colors (portrait & landscape).
+- [x] **S8. Clean release/dev rebuild:** Verified clean release APK (`44.4 MiB`, `EXPO_PUBLIC_SYLF_DEV_TOOLS` and `EXPO_PUBLIC_SYLF_PERF` OFF, `0` `SYLF_FOUNDATION` lines, `0` `WebViewFactory` loads).
+
+

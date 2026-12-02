@@ -6,9 +6,9 @@
 // of transform or opacity (Reanimated's CSS engine: real @keyframes on the web, the UI thread on a device), so between frames no JavaScript runs and React
 // renders nothing. `playing` pauses all of it when Home's dashboard is not what is on screen, and with reduced motion or the Still intensity no animation is
 // created at all. It lives in World's folder because World's art may only be imported from there, and Home loads it with import() when it first draws it.
-import { memo, useMemo } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import { Image, Platform, View, type ImageSourcePropType, type ViewStyle } from "react-native";
-import Animated, { steps as stepped } from "react-native-reanimated";
+import Animated, { steps as stepped, type AnimatedStyle } from "react-native-reanimated";
 import { useTheme } from "@sylf/design-system";
 import type { WorldSky } from "@sylf/spaces";
 import { GATE_ANCHORS, GLOW_PLATE, PLATE_SIZES, SKY_PLATES } from "./art/plates.generated";
@@ -46,25 +46,32 @@ function swingStyle(swing: Swing | undefined, axis: Axis, sign: 1 | -1, playing:
   } as const;
 }
 
+function MotionLayer({ style, animated, children }: { style: ViewStyle; animated?: AnimatedStyle<ViewStyle> | null; children: ReactNode }) {
+  if (!animated) return <View style={style}>{children}</View>;
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}
+
 export const DashboardWindow = memo(function DashboardWindow({ sky, playing = true, testID }: { sky: WorldSky; /** False while the dashboard is not what is on screen. */ playing?: boolean; testID?: string }) {
   const { color, motion, shape } = useTheme();
   const plates = SKY_PLATES[sky];
   const look = SKY_STYLES[sky];
-  const plan = useMemo(() => islandMotion(motion.amount, motion.steps), [motion.amount, motion.steps]);
-  const styles = useMemo(() => ({
-    float: swingStyle(plan?.float, "translateY", -1, playing),
-    cloudNear: swingStyle(plan?.cloudNear, "translateX", -1, playing),
-    cloudFar: swingStyle(plan?.cloudFar, "translateX", 1, playing),
-    sea: swingStyle(plan?.sea, "translateX", 1, playing),
-    glow: plan ? {
+  // Calm static art on Android/iOS native so an idle dashboard never wakes VSYNC/SurfaceFlinger; subtle CSS drift stays on desktop/web.
+  const allowAmbientMotion = Platform.OS === "web" && !motion.reduced;
+  const plan = useMemo(() => islandMotion(motion.amount, motion.steps, allowAmbientMotion), [motion.amount, motion.steps, allowAmbientMotion]);
+  const styles = useMemo(() => (plan ? {
+    float: swingStyle(plan.float, "translateY", -1, playing) as AnimatedStyle<ViewStyle> | null,
+    cloudNear: swingStyle(plan.cloudNear, "translateX", -1, playing) as AnimatedStyle<ViewStyle> | null,
+    cloudFar: swingStyle(plan.cloudFar, "translateX", 1, playing) as AnimatedStyle<ViewStyle> | null,
+    sea: swingStyle(plan.sea, "translateX", 1, playing) as AnimatedStyle<ViewStyle> | null,
+    glow: {
       animationName: { from: { opacity: look.threshold }, to: { opacity: look.threshold * plan.glow.low } },
       animationDuration: plan.glow.duration,
       animationTimingFunction: plan.glow.steps > 0 ? stepped(plan.glow.steps) : "ease-in-out",
       animationIterationCount: "infinite",
       animationDirection: "alternate",
       animationPlayState: playing ? "running" : "paused",
-    } as const : null,
-  }), [plan, playing, look.threshold]);
+    } as unknown as AnimatedStyle<ViewStyle>,
+  } : null), [plan, playing, look.threshold]);
 
   const skyBox: ViewStyle = { position: "absolute", left: 0, right: 0, bottom: 0, top: percent(ISLAND_FRAME.skyTop), borderRadius: shape.radius.xl, overflow: "hidden" };
   const glowLeft = percent(GATE_ANCHORS.threshold.x - THRESHOLD_GLOW / 2);
@@ -75,21 +82,21 @@ export const DashboardWindow = memo(function DashboardWindow({ sky, playing = tr
       <View style={[skyBox, { backgroundColor: color.sunken }]}>
         <Plate source={plates.sky} />
         {look.stars ? WINDOW_STARS.map(([x, y, size], index) => <View key={index} style={{ position: "absolute", left: percent(x), top: percent(y * 1.6), width: size, height: size, backgroundColor: STAR_COLOR, opacity: 0.35 + (index % 4) * 0.2 }} />) : null}
-        <Animated.View style={[{ position: "absolute", top: "9%", left: "5%", width: "24%", aspectRatio: CLOUD_B_RATIO, opacity: 0.8 * look.clouds }, styles.cloudFar]}><Plate source={plates.cloudB} stretch /></Animated.View>
-        <Animated.View style={[{ position: "absolute", top: "20%", right: "3%", width: "33%", aspectRatio: CLOUD_A_RATIO, opacity: 0.94 * look.clouds }, styles.cloudNear]}><Plate source={plates.cloudA} stretch /></Animated.View>
+        <MotionLayer style={{ position: "absolute", top: "9%", left: "5%", width: "24%", aspectRatio: CLOUD_B_RATIO, opacity: 0.8 * look.clouds }} animated={styles?.cloudFar}><Plate source={plates.cloudB} stretch /></MotionLayer>
+        <MotionLayer style={{ position: "absolute", top: "20%", right: "3%", width: "33%", aspectRatio: CLOUD_A_RATIO, opacity: 0.94 * look.clouds }} animated={styles?.cloudNear}><Plate source={plates.cloudA} stretch /></MotionLayer>
       </View>
       {/* The gate is clipped by the sky's lower edge and corners, and by nothing above, so its roof stands clear of the window. */}
       <View style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden", borderBottomLeftRadius: shape.radius.xl, borderBottomRightRadius: shape.radius.xl }}>
-        <Animated.View style={[{ position: "absolute", alignSelf: "center", bottom: percent(ISLAND_FRAME.gateBottom), height: percent(ISLAND_FRAME.gateHeight), aspectRatio: GATE_RATIO }, styles.float]}>
+        <MotionLayer style={{ position: "absolute", alignSelf: "center", bottom: percent(ISLAND_FRAME.gateBottom), height: percent(ISLAND_FRAME.gateHeight), aspectRatio: GATE_RATIO }} animated={styles?.float}>
           <Plate source={plates.gate} stretch />
-          <Animated.View style={[{ position: "absolute", left: glowLeft, top: glowTop, width: percent(THRESHOLD_GLOW), aspectRatio: 1, opacity: look.threshold }, styles.glow]}><Plate source={GLOW_PLATE} stretch /></Animated.View>
+          <MotionLayer style={{ position: "absolute", left: glowLeft, top: glowTop, width: percent(THRESHOLD_GLOW), aspectRatio: 1, opacity: look.threshold }} animated={styles?.glow}><Plate source={GLOW_PLATE} stretch /></MotionLayer>
           {GATE_ANCHORS.lanterns.map((anchor) => (
             <View key={anchor.x} style={{ position: "absolute", left: percent(anchor.x - LANTERN_GLOW / 2), top: percent(anchor.y - (LANTERN_GLOW * GATE_RATIO) / 2), width: percent(LANTERN_GLOW), aspectRatio: 1, opacity: look.lantern }}><Plate source={GLOW_PLATE} stretch /></View>
           ))}
-        </Animated.View>
+        </MotionLayer>
       </View>
       <View style={skyBox}>
-        <Animated.View style={[{ position: "absolute", bottom: percent(ISLAND_FRAME.seaBottom), left: "-24%", width: "148%", aspectRatio: SEA_RATIO }, styles.sea]}><Plate source={plates.sea} stretch /></Animated.View>
+        <MotionLayer style={{ position: "absolute", bottom: percent(ISLAND_FRAME.seaBottom), left: "-24%", width: "148%", aspectRatio: SEA_RATIO }} animated={styles?.sea}><Plate source={plates.sea} stretch /></MotionLayer>
       </View>
     </View>
   );

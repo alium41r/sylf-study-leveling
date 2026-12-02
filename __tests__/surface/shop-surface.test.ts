@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import {
-  CATALOG_ITEMS,
-  ARCHIVED_CATALOG_ITEMS,
   isRankSufficient,
   calculateSetBundlePrice,
-  RANK_WEIGHTS,
 } from "@/lib/shop-items";
+import { CATALOG_ITEMS as ARCHIVED_CATALOG_ITEMS } from "@/archive/legacy_catalog/shop-items.legacy";
 import { POST as purchaseRoute } from "@/app/api/shop/purchase/route";
 import { GET as getShopRoute } from "@/app/api/shop/route";
 import { NextRequest } from "next/server";

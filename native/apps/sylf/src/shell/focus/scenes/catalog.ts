@@ -1,5 +1,5 @@
-import lakeArt from "../art/lake.jpg";
-import cedarsArt from "../art/cedars.jpg";
+// Pure metadata for built-in Focus scenes (no eager JPEG/asset imports so cold launch stays lean).
+// Actual photo assets live in `./photos.ts`, loaded only inside the lazy `FocusEnvironment` chunk.
 
 export type BuiltinSceneId =
   | "lake"
@@ -30,7 +30,6 @@ export const BUILTIN_SCENES: readonly BuiltinSceneMeta[] = [
     subtitle: "Still mountain lake & rose horizon",
     polarity: "dark",
     previewColors: ["#3b4c72", "#9e88a6"],
-    photoSource: lakeArt,
   },
   {
     id: "cedars",
@@ -39,7 +38,6 @@ export const BUILTIN_SCENES: readonly BuiltinSceneMeta[] = [
     subtitle: "Hushed old-growth evergreens",
     polarity: "dark",
     previewColors: ["#2d4438", "#6d8475"],
-    photoSource: cedarsArt,
   },
   {
     id: "daybreak",
@@ -100,5 +98,8 @@ export const BUILTIN_SCENES: readonly BuiltinSceneMeta[] = [
 ];
 
 export const BUILTIN_SCENE_MAP = new Map(BUILTIN_SCENES.map((scene) => [scene.id, scene]));
+export const BUILTIN_SCENE_IDS: ReadonlySet<string> = new Set(BUILTIN_SCENES.map((scene) => scene.id));
+export const isBuiltinSceneId = (id: unknown): id is BuiltinSceneId =>
+  typeof id === "string" && BUILTIN_SCENE_IDS.has(id);
 export const PHOTO_SCENES = BUILTIN_SCENES.filter((scene) => scene.kind === "photo");
 export const AMBIENT_SCENES = BUILTIN_SCENES.filter((scene) => scene.kind === "ambient");

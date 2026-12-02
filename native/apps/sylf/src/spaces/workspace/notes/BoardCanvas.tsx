@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import { IconButton, Text, useTheme } from "@sylf/design-system";
 import { InkScene, type OpenDocument } from "@sylf/notes";
-import InkToolbar from "./InkToolbar";
-import InkView from "./InkView";
-import { DEFAULT_TOOL, type InkCamera } from "./ink-types";
-import { useInkTool } from "./ink-tool";
-import { watchScene } from "./scene-face";
-import { ZoomBadge, type ZoomBadgeHandle } from "./ZoomBadge";
+import InkToolbar from "./ink/InkToolbar";
+import InkView from "./ink/InkView";
+import { DEFAULT_TOOL, type InkCamera } from "./ink/ink-types";
+import { useInkTool } from "./ink/ink-tool";
+import { watchScene } from "./ink/scene-face";
+import { ZoomBadge, type ZoomBadgeHandle } from "./pages/ZoomBadge";
 
 const MIN = 0.15, MAX = 4;
 

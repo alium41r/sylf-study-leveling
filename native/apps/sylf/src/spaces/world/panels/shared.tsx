@@ -1,6 +1,8 @@
-// What the lobby's panels share: section headings, and the row for something that arrives with the game.
+// What the lobby's panels share: section headings, loading/failure states, and the row for something that arrives with the game.
 import type { ReactNode } from "react";
-import { Badge, EmptyState, ListRow, Placeholder, Stack, Text, useTheme, type IconName } from "@sylf/design-system";
+import { Badge, Button, EmptyState, ListRow, SkeletonCard, SkeletonRow, Stack, Text, useDeferredLoading, useTheme, type IconName } from "@sylf/design-system";
+import type { LiveStatus } from "../../../shell/live-result";
+
 export function SectionHeading({ children }: { children: ReactNode }) {
   return <Text variant="label" tone="soft" role="heading" aria-level={3}>{children}</Text>;
 }
@@ -12,9 +14,28 @@ export function ReservedRow({ title, detail, icon }: { title: string; detail: st
 
 export function PanelLoading() {
   const { space } = useTheme();
-  return <Stack gap="md" style={{ paddingVertical: space.sm }}>{(["100%", "78%", "56%"] as const).map((width) => <Placeholder key={width} width={width} height={14} />)}</Stack>;
+  const { visible } = useDeferredLoading(true);
+  if (!visible) return null;
+  return (
+    <Stack gap="md" aria-label="Loading" style={{ paddingVertical: space.sm }}>
+      <SkeletonRow avatar avatarSize={44} lines={2} />
+      <SkeletonCard lines={3} />
+    </Stack>
+  );
 }
 
 export function PanelEmpty({ title, message, icon }: { title: string; message: string; icon: IconName }) {
   return <EmptyState title={title} message={message} icon={icon} />;
+}
+
+/** A World panel read that failed or is offline with nothing cached to fall back on. */
+export function PanelFailed({ title, icon, live, fallbackMessage }: { title?: string; icon: IconName; live: LiveStatus; fallbackMessage?: string }) {
+  return (
+    <EmptyState
+      icon={icon}
+      title={title ?? (live.offline ? "You're offline" : "This didn't load")}
+      message={live.failure ?? fallbackMessage ?? "Try again in a moment."}
+      action={<Button title="Try again" size="small" testID="world-panel-retry" onPress={live.retry} />}
+    />
+  );
 }

@@ -1,8 +1,20 @@
 // Home's mappers against the shapes the server really sends. They hold no rule of the server's: a quest gets no invented time, a hidden value stays hidden, and
 // levels, ranks and rewards pass through untouched.
-import { describe, expect, it } from "vitest";
-import type { CalendarEvent, Friend, Quest, UserStats, StudySummary } from "@sylf/backend";
-import { localDay, mapCircle, mapProgress, mapRecent, mapToday, mapTodaySessionCount } from "./live";
+import { describe, expect, it, vi } from "vitest";
+import type { Backend, CalendarEvent, Friend, HomeBootstrap, Quest, UserStats, StudySummary } from "@sylf/backend";
+import {
+  HOME_HYDRATION_KEYS,
+  RESOURCE_KEYS,
+  focusPartyResource,
+  friendsResource,
+  goalsResource,
+  questsAllResource,
+  studyScheduleResource,
+  studySummaryResource,
+  subjectsResource,
+  userStatsResource,
+} from "../../../shell/resources";
+import { liveHomeViews, localDay, mapCircle, mapProgress, mapRecent, mapToday, mapTodaySessionCount } from "./live";
 
 const at = (hour: number, minute = 0) => new Date(2026, 10, 2, hour, minute);
 const event = (id: string, start: Date, end: Date, overrides: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, title: id, allDay: false, startDate: localDay(start), endDate: localDay(end), startsAt: start.toISOString(), endsAt: end.toISOString(), ...overrides });
@@ -146,5 +158,222 @@ describe("Circle", () => {
     expect(view.parties).toEqual([{ id: "4", name: "Exam prep", members: 3, inSession: false }]);
     expect(view.invites).toEqual([{ id: "5", name: "Night owls", from: "mei" }]);
     expect(view.requests).toEqual([{ id: 6, name: "Jonas" }]);
+  });
+});
+
+describe("Home bootstrap hydration & fallback", () => {
+  const sampleBoot: HomeBootstrap = {
+    today: "2026-11-02",
+    stats: { hunterRank: "D", level: 9, currentXP: 200, xpToNextLevel: 400, streakDays: 4, hasCompletedOnboarding: true },
+    schedule: { dailyGoalMinutes: 90, restDays: [0] },
+    questsToday: [quest(1)],
+    questsAll: { quests: [quest(1), quest(2, { scheduledFor: "2026-11-05" })], nextCursor: null },
+    goals: [{ id: 10, title: "Physics exam", status: "ACTIVE", quests: [{ id: 1, status: "PENDING" }] }],
+    todayEvents: { events: [event("e1", at(13), at(14))] },
+    summary: { todayDate: "2026-11-02", dailyStudy: [{ date: "2026-11-02", minutes: 30 }], subjectBreakdown: [], summary: { totalSessions: 1, activeDaysLast30: 1, avgSessionSeconds: 1800, longestSessionSeconds: 1800 } },
+    subjects: [{ id: 9, name: "Physics", color: "BLUE" }],
+    weeklyQuest: { targetMinutes: 240, progressMinutes: 60, percentComplete: 25, isCompleted: false },
+    friends: [],
+    friendRequests: [],
+    party: { activeParty: null, pendingInvites: [] },
+    briefing: { messages: [] },
+    insights: [],
+  };
+
+  it("hydrates all canonical Home keys from a single homeBootstrap call without firing individual reads", async () => {
+    const { createResourceStore } = await import("@sylf/backend");
+    const resources = createResourceStore();
+    const homeBootstrap = vi.fn(async () => sampleBoot);
+    const statsRead = vi.fn(async () => sampleBoot.stats);
+    const scheduleRead = vi.fn(async () => sampleBoot.schedule);
+    const backend = {
+      resources,
+      reads: { homeBootstrap, stats: statsRead, schedule: scheduleRead },
+    } as unknown as Backend;
+
+    const views = liveHomeViews(backend);
+    const todayView = await views.today.load(new AbortController().signal);
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+    expect(todayView.objectives).toHaveLength(1);
+    expect(todayView.target).toEqual({ studied: 30, goal: 90, rest: false });
+
+    const statsRes = resources.resource({ key: RESOURCE_KEYS.userStats, load: statsRead, ttlMs: 30_000 });
+    statsRes.subscribe(() => undefined);
+    expect(statsRes.getSnapshot().data).toMatchObject({ level: 9, hunterRank: "D" });
+    expect(statsRead).not.toHaveBeenCalled();
+
+    const schedRes = resources.resource({ key: RESOURCE_KEYS.studySchedule, load: scheduleRead, ttlMs: 60_000 });
+    schedRes.subscribe(() => undefined);
+    expect(schedRes.getSnapshot().data).toEqual({ dailyGoalMinutes: 90, restDays: [0] });
+    expect(scheduleRead).not.toHaveBeenCalled();
+  });
+
+  it("falls back to individual reads with eventsOnly=true when /api/native/home returns not-found", async () => {
+    const { createResourceStore } = await import("@sylf/backend");
+    const resources = createResourceStore();
+    const homeBootstrap = vi.fn(async () => {
+      throw Object.assign(new Error("Not found"), { kind: "not-found" });
+    });
+    const calendar = vi.fn(async () => sampleBoot.todayEvents);
+    const backend = {
+      resources,
+      reads: {
+        homeBootstrap,
+        questsToday: vi.fn(async () => sampleBoot.questsToday),
+        schedule: vi.fn(async () => sampleBoot.schedule),
+        calendar,
+        studySummary: vi.fn(async () => sampleBoot.summary),
+      },
+    } as unknown as Backend;
+
+    const views = liveHomeViews(backend);
+    const todayView = await views.today.load(new AbortController().signal);
+    expect(todayView.objectives).toHaveLength(1);
+    expect(calendar).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.any(AbortSignal), { eventsOnly: true });
+  });
+
+  it("coalesces warm-launch child SWR refreshes before home-today into ONE homeBootstrap call and preserves targeted post-boot invalidations", async () => {
+    const { createResourceStore } = await import("@sylf/backend");
+    const ownerId = 42;
+    const diskUpdatedAt = Date.now() - 120_000;
+    const cachedRecords = new Map<string, { key: string; ownerId: number; tags: string[]; data: unknown; updatedAt: number; schemaVersion: number }>();
+    const putCached = (key: string, data: unknown, tags: string[] = []) => {
+      cachedRecords.set(key, { key, ownerId, tags, data, updatedAt: diskUpdatedAt, schemaVersion: 1 });
+    };
+    putCached(RESOURCE_KEYS.homeToday, mapToday(sampleBoot.todayEvents.events, sampleBoot.questsToday, sampleBoot.schedule, sampleBoot.summary, at(11)), ["today", "sessions", "plan"]);
+    putCached(RESOURCE_KEYS.userStats, sampleBoot.stats, ["progress", "traveller"]);
+    putCached(RESOURCE_KEYS.studySchedule, sampleBoot.schedule, ["plan", "today", "progress"]);
+    putCached(RESOURCE_KEYS.studySummary, sampleBoot.summary, ["progress", "today", "sessions"]);
+    putCached(RESOURCE_KEYS.subjects, sampleBoot.subjects, ["subjects"]);
+    putCached(RESOURCE_KEYS.goals, sampleBoot.goals, ["plan"]);
+    putCached(RESOURCE_KEYS.questsAll, sampleBoot.questsAll.quests, ["plan", "today"]);
+    putCached(RESOURCE_KEYS.friends, sampleBoot.friends, ["circle"]);
+    putCached(RESOURCE_KEYS.focusParty, sampleBoot.party, ["circle", "party"]);
+    putCached(RESOURCE_KEYS.homeCircle, mapCircle(sampleBoot.friends, sampleBoot.party, sampleBoot.friendRequests, at(11)), ["circle"]);
+
+    const cache = {
+      async get(_owner: number, key: string) { return cachedRecords.get(key) ?? null; },
+      async getMany(_owner: number, keys: readonly string[]) {
+        const out: Record<string, (typeof cachedRecords extends Map<string, infer V> ? V : never)> = {};
+        for (const key of keys) {
+          const rec = cachedRecords.get(key);
+          if (rec) out[key] = rec;
+        }
+        return out;
+      },
+      async put(rec: { key: string; ownerId: number; tags: string[]; data: unknown; updatedAt: number; schemaVersion: number }) { cachedRecords.set(rec.key, rec); },
+      async putMany(recs: readonly { key: string; ownerId: number; tags: string[]; data: unknown; updatedAt: number; schemaVersion: number }[]) {
+        for (const rec of recs) cachedRecords.set(rec.key, rec);
+      },
+      async delete(_owner: number, key: string) { cachedRecords.delete(key); },
+      async deleteByOwner() { cachedRecords.clear(); },
+      async clearAll() { cachedRecords.clear(); },
+    };
+
+    const resources = createResourceStore({ cache, getOwnerId: () => ownerId });
+    await resources.hydrate(ownerId, HOME_HYDRATION_KEYS);
+
+    let resolveBoot!: (boot: HomeBootstrap) => void;
+    const homeBootstrap = vi.fn(() => new Promise<HomeBootstrap>((resolve) => { resolveBoot = resolve; }));
+    const statsRead = vi.fn(async () => sampleBoot.stats);
+    const scheduleRead = vi.fn(async () => sampleBoot.schedule);
+    const summaryRead = vi.fn(async () => sampleBoot.summary);
+    const subjectsRead = vi.fn(async () => sampleBoot.subjects);
+    const goalsRead = vi.fn(async () => sampleBoot.goals);
+    const questPageRead = vi.fn(async () => sampleBoot.questsAll);
+    const friendsRead = vi.fn(async () => sampleBoot.friends);
+    const partyRead = vi.fn(async () => sampleBoot.party);
+    const friendRequestsRead = vi.fn(async () => sampleBoot.friendRequests);
+
+    const backend = {
+      auth: { getSnapshot: () => ({ status: "signed-in" as const, userId: ownerId, user: null, ended: false }) },
+      resources,
+      reads: {
+        homeBootstrap,
+        stats: statsRead,
+        schedule: scheduleRead,
+        studySummary: summaryRead,
+        subjects: subjectsRead,
+        goals: goalsRead,
+        friends: friendsRead,
+        party: partyRead,
+        friendRequests: friendRequestsRead,
+        plan: { questPage: questPageRead },
+      },
+    } as unknown as Backend;
+
+    const views = liveHomeViews(backend);
+    // Warm launch: child quadrant resources subscribe BEFORE TodayDestination's home-today.
+    const unsubs = [
+      resources.resource(userStatsResource(backend)).subscribe(() => undefined),
+      resources.resource(studyScheduleResource(backend)).subscribe(() => undefined),
+      resources.resource(studySummaryResource(backend)).subscribe(() => undefined),
+      resources.resource(subjectsResource(backend)).subscribe(() => undefined),
+      resources.resource(goalsResource(backend)).subscribe(() => undefined),
+      resources.resource(questsAllResource(backend)).subscribe(() => undefined),
+      resources.resource(friendsResource(backend)).subscribe(() => undefined),
+      resources.resource(focusPartyResource(backend)).subscribe(() => undefined),
+      resources.resource(views.circle).subscribe(() => undefined),
+      resources.resource(views.today).subscribe(() => undefined),
+    ];
+
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+    resolveBoot(sampleBoot);
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+    expect(statsRead).not.toHaveBeenCalled();
+    expect(scheduleRead).not.toHaveBeenCalled();
+    expect(summaryRead).not.toHaveBeenCalled();
+    expect(subjectsRead).not.toHaveBeenCalled();
+    expect(goalsRead).not.toHaveBeenCalled();
+    expect(questPageRead).not.toHaveBeenCalled();
+    expect(friendsRead).not.toHaveBeenCalled();
+    expect(partyRead).not.toHaveBeenCalled();
+    expect(friendRequestsRead).not.toHaveBeenCalled();
+
+    // Post-boot targeted tag invalidation ("circle") must NOT re-trigger full homeBootstrap.
+    resources.invalidate("circle");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+    expect(friendsRead).toHaveBeenCalled();
+    expect(partyRead).toHaveBeenCalled();
+    expect(friendRequestsRead).toHaveBeenCalled();
+
+    // Post-boot "today" invalidation MUST fetch fresh homeBootstrap (never serving stale boot).
+    homeBootstrap.mockImplementationOnce(async () => sampleBoot);
+    resources.invalidate("today");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(homeBootstrap).toHaveBeenCalledTimes(2);
+
+    unsubs.forEach((unsub) => unsub());
+  });
+
+  it("reuses FirstRun's just-completed bootstrap when home-today mounts right afterward", async () => {
+    const { createResourceStore } = await import("@sylf/backend");
+    const resources = createResourceStore();
+    const homeBootstrap = vi.fn(async () => sampleBoot);
+    const statsRead = vi.fn(async () => sampleBoot.stats);
+    const backend = {
+      auth: { getSnapshot: () => ({ status: "signed-in" as const, userId: 7, user: null, ended: false }) },
+      resources,
+      reads: { homeBootstrap, stats: statsRead },
+    } as unknown as Backend;
+
+    // FirstRun subscribes to user-stats before HomeSpace/TodayDestination mounts.
+    const statsRes = resources.resource(userStatsResource(backend));
+    const unsubStats = statsRes.subscribe(() => undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+    expect(statsRead).not.toHaveBeenCalled();
+    expect(statsRes.getSnapshot().data).toMatchObject({ level: 9 });
+
+    // TodayDestination mounts shortly after and loads home-today.
+    const views = liveHomeViews(backend);
+    const todayView = await views.today.load(new AbortController().signal);
+    expect(todayView.objectives).toHaveLength(1);
+    expect(homeBootstrap).toHaveBeenCalledTimes(1);
+
+    unsubStats();
   });
 });

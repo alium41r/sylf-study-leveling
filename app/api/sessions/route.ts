@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { invalidateRankingsCache } from "@/lib/cache-service";
 import { revalidateTag } from "next/cache";
-import { durablePlanner } from "@/lib/planner/v2/server/web";
+import { durableSessions } from "@/lib/planner/v2/server/sessions-web";
 import { DurablePlannerError } from "@/lib/planner/v2/server/database";
 import { StudySessionTransitionV2Schema } from "@/lib/planner/v2/contracts";
 import { nextPage, pageLimit } from "@/lib/pagination";
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
   const id = Number(req.nextUrl.searchParams.get("id"));
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: "Invalid session" }, { status: 400 });
   try {
-    const record = await durablePlanner().sessions.restore(session.userId, id);
+    const record = await durableSessions().restore(session.userId, id);
     if (!req.nextUrl.searchParams.has("receipt")) return NextResponse.json(record);
     const xp = record.endedAt ? await prisma.xpLedger.aggregate({
       where: { userId: session.userId, reason: "FOCUS_SESSION", metadata: { path: ["sessionId"], equals: id } },
@@ -128,14 +128,14 @@ export async function POST(req: NextRequest) {
       `;
       if (linked?.plannedMinutes !== null && linked?.plannedMinutes !== undefined) {
         if (executionProtocol !== 2) return NextResponse.json({ error: "PLANNER_EXECUTION_PROTOCOL_REQUIRED", message: "Update this client before starting this plan's work." }, { status: 409 });
-        const execution = identity ? await durablePlanner().sessions.start(userId, questId, identity, subjectId) : await durablePlanner().sessions.start(userId, questId);
+        const execution = identity ? await durableSessions().start(userId, questId, identity, subjectId) : await durableSessions().start(userId, questId);
         return NextResponse.json({ id: execution.sessionId, userId, questId, subjectId: subjectId ?? null,
           durationMinutes: Math.floor(execution.acceptedFocusSeconds / 60), durationSeconds: execution.acceptedFocusSeconds,
           startedAt: execution.startedAt, execution }, { status: 201 });
       }
     }
 
-    if (identity) return NextResponse.json(await durablePlanner().sessions.startLegacy(userId, questId, subjectId, identity, executionProtocol === 2), { status: 201 });
+    if (identity) return NextResponse.json(await durableSessions().startLegacy(userId, questId, subjectId, identity, executionProtocol === 2), { status: 201 });
 
     // Execute atomic PostgreSQL start_study_session RPC
     const rows = await prisma.$queryRaw<
@@ -187,7 +187,7 @@ export async function PATCH(req: NextRequest) {
     if (body?.executionTransition) {
       const transition = StudySessionTransitionV2Schema.safeParse(body.executionTransition);
       if (!transition.success) return NextResponse.json({ error: "INVALID_OUTPUT", message: "Invalid versioned timer transition." }, { status: 400 });
-      const result = await durablePlanner().sessions.transition(session.userId, transition.data);
+      const result = await durableSessions().transition(session.userId, transition.data);
       invalidateSessionViews(session.userId);
       return NextResponse.json({ ...result.settlement, execution: result.execution, durationSeconds: result.execution.acceptedFocusSeconds,
         breakSeconds: result.execution.acceptedBreakSeconds }, { status: 200 });
@@ -223,7 +223,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const rpcResult = await durablePlanner().sessions.settleLegacy(session.userId, {
+    const rpcResult = await durableSessions().settleLegacy(session.userId, {
       id, focus: claimedSeconds, breaks: breakSeconds ?? 0, questId,
       complete: completeQuest === true, final: final === true, ...(endedAt ? { endedAt } : {}),
     });

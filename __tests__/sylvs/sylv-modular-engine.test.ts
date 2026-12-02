@@ -150,7 +150,7 @@ describe("Sylv Modular Character System (Phase 1)", () => {
     const rootDir = process.cwd();
 
     it("validates categories.json schema and layer hierarchy", () => {
-      const categoriesPath = path.join(rootDir, "sylvs/metadata/categories.json");
+      const categoriesPath = path.join(rootDir, "assets/sylvs/metadata/categories.json");
       expect(fs.existsSync(categoriesPath)).toBe(true);
 
       const data = JSON.parse(fs.readFileSync(categoriesPath, "utf-8"));
@@ -166,7 +166,7 @@ describe("Sylv Modular Character System (Phase 1)", () => {
     });
 
     it("validates assets.json contains canonical male and female bases", () => {
-      const assetsPath = path.join(rootDir, "sylvs/metadata/assets.json");
+      const assetsPath = path.join(rootDir, "assets/sylvs/metadata/assets.json");
       expect(fs.existsSync(assetsPath)).toBe(true);
 
       const data = JSON.parse(fs.readFileSync(assetsPath, "utf-8"));
@@ -186,7 +186,7 @@ describe("Sylv Modular Character System (Phase 1)", () => {
     });
 
     it("validates compatibility.json defines canvas specifications", () => {
-      const compatPath = path.join(rootDir, "sylvs/metadata/compatibility.json");
+      const compatPath = path.join(rootDir, "assets/sylvs/metadata/compatibility.json");
       expect(fs.existsSync(compatPath)).toBe(true);
 
       const data = JSON.parse(fs.readFileSync(compatPath, "utf-8"));
@@ -197,8 +197,8 @@ describe("Sylv Modular Character System (Phase 1)", () => {
 
   describe("4. Static SVG Asset Cleanliness & Geometry Quality", () => {
     const rootDir = process.cwd();
-    const maleSvgPath = path.join(rootDir, "sylvs/base/male/base-male.svg");
-    const femaleSvgPath = path.join(rootDir, "sylvs/base/female/base-female.svg");
+    const maleSvgPath = path.join(rootDir, "assets/sylvs/base/male/base-male.svg");
+    const femaleSvgPath = path.join(rootDir, "assets/sylvs/base/female/base-female.svg");
 
     it("verifies male base SVG structure and complexity limits", () => {
       expect(fs.existsSync(maleSvgPath)).toBe(true);

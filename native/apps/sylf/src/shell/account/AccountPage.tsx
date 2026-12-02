@@ -171,6 +171,8 @@ export default function AccountPage() {
         return <NotificationsSection />;
       case "privacy":
         return <PrivacySection />;
+      case "leaving":
+        return <LeavingSection stats={stats} onDeleted={close} />;
     }
 
     if (!stats) {
@@ -207,8 +209,6 @@ export default function AccountPage() {
         return <YouSection stats={stats} />;
       case "security":
         return <SecuritySection stats={stats} />;
-      case "leaving":
-        return <LeavingSection stats={stats} onDeleted={close} />;
     }
   };
 

@@ -9,7 +9,7 @@ import { invalidateRankingsCache } from "@/lib/cache-service";
 import { StudyScheduleService } from "@/lib/study-schedule-service";
 import { manualLinkedQuest, isPlannerConflict } from "@/lib/planner/server/mutation-guards";
 import { PlannerError } from "@/lib/planner/errors";
-import { durablePlanner } from "@/lib/planner/v2/server/web";
+import { durableSessions } from "@/lib/planner/v2/server/sessions-web";
 import { DurablePlannerError } from "@/lib/planner/v2/server/database";
 import { executionTransaction } from "@/lib/execution-coordination";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
@@ -91,7 +91,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         if (status !== "COMPLETED" || validation.data.expectedExecutionVersion === undefined ||
           [title, description, requiredMinutes, scheduledFor, elapsedSeconds, difficulty, goalId].some(value => value !== undefined))
           return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: "Review plan changes in Planner." }, { status: 409 });
-        const rewards = await durablePlanner().sessions.complete(session.userId, owned.id, validation.data.expectedExecutionVersion);
+        const rewards = await durableSessions().complete(session.userId, owned.id, validation.data.expectedExecutionVersion);
         const quest = await prisma.quest.findFirst({ where: { id: owned.id, userId: session.userId } });
         invalidateRankingsCache();
         return NextResponse.json({ quest, rewards });

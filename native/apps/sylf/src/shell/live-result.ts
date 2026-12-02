@@ -5,6 +5,8 @@ import { describeFailureText } from "./account/failure";
 /** How an authenticated read is going. */
 export interface LiveStatus {
   offline: boolean;
+  /** True while showing cached data that is refreshing in the background or failed to refresh. */
+  stale: boolean;
   /** Set when the last read did not work. With data, what is on screen is the last good copy. */
   failure: string | null;
   retry(): void;
@@ -18,5 +20,5 @@ export function toLiveResult<T>(state: ResourceState<T> | null, resource: Resour
   if (state.data === null && (state.status === "idle" || state.status === "loading")) return null;
   const offline = state.status === "offline";
   const failure = offline || state.status === "failed" || state.status === "signed-out" ? (state.error ? describeFailureText(state.error) : null) : null;
-  return { data: state.data, live: { offline, failure, retry: () => resource.refresh() } };
+  return { data: state.data, live: { offline, stale: Boolean(state.stale), failure, retry: () => resource.refresh() } };
 }

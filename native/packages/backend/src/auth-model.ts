@@ -33,7 +33,11 @@ export interface AuthModel {
   sessionEnded(): void;
 }
 
-export function createAuthModel(gateway: AuthGateway | null, resources: ResourceStore): AuthModel {
+export function createAuthModel(
+  gateway: AuthGateway | null,
+  resources: ResourceStore,
+  options?: { beforeRestoreCommit?: (userId: number) => Promise<void> },
+): AuthModel {
   let snapshot: AuthSnapshot = { status: gateway ? "restoring" : "not-configured", userId: null, user: null, ended: false };
   const listeners = new Set<() => void>();
   let restoring: Promise<void> | null = null;
@@ -42,7 +46,7 @@ export function createAuthModel(gateway: AuthGateway | null, resources: Resource
 
   const open = (user: NativeUser) => {
     // Another person's cached reads must not outlive the change, even for a frame.
-    if (snapshot.userId !== null && snapshot.userId !== user.id) resources.clear();
+    if (snapshot.userId !== null && snapshot.userId !== user.id) resources.clear(snapshot.userId);
     set({ status: "signed-in", userId: user.id, user, ended: false });
   };
 
@@ -51,7 +55,11 @@ export function createAuthModel(gateway: AuthGateway | null, resources: Resource
     subscribe(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     restore() {
       if (!gateway) return Promise.resolve();
-      restoring ??= gateway.restore().then((identity) => {
+      restoring ??= gateway.restore().then(async (identity) => {
+        if (snapshot.status !== "restoring") return;
+        if (identity && options?.beforeRestoreCommit) {
+          await options.beforeRestoreCommit(identity.userId).catch(() => undefined);
+        }
         if (snapshot.status !== "restoring") return;
         set(identity ? { status: "signed-in", userId: identity.userId, user: null, ended: false } : { status: "signed-out", userId: null, user: null, ended: false });
       }, () => { if (snapshot.status === "restoring") set({ status: "signed-out", userId: null, user: null, ended: false }); });
@@ -63,13 +71,15 @@ export function createAuthModel(gateway: AuthGateway | null, resources: Resource
     async requestPasswordReset(email) { if (!gateway) throw refused(); await gateway.requestPasswordReset(email); },
     async signOut() {
       if (!gateway) return;
-      resources.clear();
+      const previousOwner = snapshot.userId;
+      resources.clear(previousOwner);
       set({ status: "signed-out", userId: null, user: null, ended: false });
       await gateway.signOut();
     },
     sessionEnded() {
       if (snapshot.status !== "signed-in") return;
-      resources.clear();
+      const previousOwner = snapshot.userId;
+      resources.clear(previousOwner);
       set({ status: "signed-out", userId: null, user: null, ended: true });
     },
   };

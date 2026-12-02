@@ -2,6 +2,7 @@
 // Implementations live in ../implementation.web.ts (desktop/web: existing Sylf web owners) and
 // ../implementation.native.ts (Expo modules).
 import type { InkSample } from "@sylf/shared";
+import type { LocalCacheAdapter } from "../cache-storage-core";
 
 /** Phase 3: real. Covers what lib/notes/vault.ts and bytes.ts need (SHA-256 now; AES-GCM in Phase 14). */
 export interface CryptoAdapter {
@@ -73,6 +74,7 @@ export interface PlatformAdapters {
   preferences: PreferencesAdapter;
   secureSession: SecureSessionAdapter;
   storage: StorageAdapter;
+  cache: LocalCacheAdapter;
   pen: PenInputAdapter;
   pdf: PdfAdapter;
   audio: AudioAdapter;

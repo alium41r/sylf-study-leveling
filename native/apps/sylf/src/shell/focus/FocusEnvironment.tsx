@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { modes } from "@sylf/shared";
@@ -161,15 +161,26 @@ function FocusTransportPill({
   );
 }
 
+/** Isolated 1 Hz readout leaf so FocusEnvironmentInner never re-renders every second during active sessions. */
+const EnvironmentClockReadout = memo(function EnvironmentClockReadout({
+  onScenicBackdrop,
+}: {
+  onScenicBackdrop: boolean;
+}) {
+  const readout = useSessionReadout(true);
+  const state = useSessionState();
+  const stats = useStats();
+  const studiedTodaySeconds = computeTodayTotal(stats, readout, state.active?.questId);
+  return <FocusClock live studiedTodaySeconds={studiedTodaySeconds} onScenicBackdrop={onScenicBackdrop} />;
+});
+
 function FocusEnvironmentInner() {
   const { color, space } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const session = useStudySession();
   const state = useSessionState();
-  const readout = useSessionReadout();
   const { userId } = useAuth();
-  const stats = useStats();
   const sync = useSessionSync();
   const notice = useNotice();
   const prefs = useFocusPreferences();
@@ -276,7 +287,6 @@ function FocusEnvironmentInner() {
   const chromeVisible = !controlsHidden;
 
   const isScenic = media.kind !== "classic";
-  const studiedTodaySeconds = computeTodayTotal(stats, readout, state.active?.questId);
 
   const performEnd = () => {
     const active = state.active;
@@ -461,7 +471,7 @@ function FocusEnvironmentInner() {
         />
       ) : (
         <>
-          <FocusClock live studiedTodaySeconds={studiedTodaySeconds} onScenicBackdrop={isScenic} />
+          <EnvironmentClockReadout onScenicBackdrop={isScenic} />
 
           <View
             pointerEvents="box-none"

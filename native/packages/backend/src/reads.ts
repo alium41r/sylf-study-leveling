@@ -18,7 +18,7 @@ export const SYLVIE_IMAGE_LIMIT = 4;
 export const SYLVIE_IMAGE_BYTES = 5 * 1024 * 1024;
 import type { z } from "zod";
 import { mergeSource, readSylvieTrailers } from "./sylvie-canvas";
-import { SYLVIE_SKILLS, SYLVIE_SKILL_LIMIT, SYLVIE_THINKING_LEVELS, type SylvieSkill, type SylvieThinking, insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest, type SylvieFocus, type SylvieFocusContext } from "./contracts";
+import { SYLVIE_SKILLS, SYLVIE_SKILL_LIMIT, SYLVIE_THINKING_LEVELS, type SylvieSkill, type SylvieThinking, insightsSchema, pendingActionSchema, sylvieActionSchema, sylvieQuestionSchema, sylvieSourceSchema, sylvieStepEventSchema, type PendingAction, type SylvieAction, type SylvieWorkspace, type SylvieQuestion, type SylvieSource, type SylvieStep, type SylvieStepEvent, achievementsSchema, calendarRangeSchema, chatMessagesSchema, chatsSchema, cosmeticsSchema, earnedThisWeekSchema, focusPartySchema, friendRequestsSchema, friendsSchema, goalsSchema, homeBootstrapSchema, plannerCapabilitiesSchema, questDaySchema, recentSessionsSchema, soundsSchema, studyScheduleSchema, studySummarySchema, subjectsSchema, userStatsSchema, type Quest, type SylvieFocus, type SylvieFocusContext } from "./contracts";
 
 export interface SylvieTurn {
   /** Text so far, as it arrives. */
@@ -127,11 +127,14 @@ export function createReads(client: BackendClient) {
     /** The student's today, decided by the server in their timezone. */
     questsToday: (signal: AbortSignal) => client.get("/api/quests", questDaySchema, { signal }),
     goals: (signal: AbortSignal) => client.get("/api/goals", goalsSchema, { signal }),
-    /** `end` is exclusive, and the server accepts up to 93 days. */
-    calendar: (start: string, end: string, signal: AbortSignal) => client.get(`/api/calendar/personal?start=${start}&end=${end}`, calendarRangeSchema, { signal }),
+    /** `end` is exclusive, and the server accepts up to 93 days. `eventsOnly` skips notes/shared-calendar sync work for Today. */
+    calendar: (start: string, end: string, signal: AbortSignal, options?: { eventsOnly?: boolean }) =>
+      client.get(`/api/calendar/personal?start=${start}&end=${end}${options?.eventsOnly ? "&eventsOnly=1" : ""}`, calendarRangeSchema, { signal }),
     planner: (signal: AbortSignal) => client.get("/api/planner/capabilities", plannerCapabilitiesSchema, { signal }),
-    friends: (signal: AbortSignal) => client.get("/api/friends", friendsSchema, { signal }),
-    friendRequests: (signal: AbortSignal) => client.get("/api/friends/requests", friendRequestsSchema, { signal }),
+    friends: (signal: AbortSignal) => client.get("/api/friends?compact=1", friendsSchema, { signal }),
+    friendRequests: (signal: AbortSignal) => client.get("/api/friends/requests?compact=1", friendRequestsSchema, { signal }),
+    /** Consolidated Home (Today) bootstrap read in a single authenticated round trip. */
+    homeBootstrap: (signal: AbortSignal) => client.get("/api/native/home", homeBootstrapSchema, { signal }),
     party: (signal: AbortSignal) => client.get("/api/focus-party", focusPartySchema, { signal }),
     cosmetics: (signal: AbortSignal) => client.get("/api/cosmetics", cosmeticsSchema, { signal }),
     earnedThisWeek: (signal: AbortSignal) => client.get("/api/user/earned-this-week", earnedThisWeekSchema, { signal }),

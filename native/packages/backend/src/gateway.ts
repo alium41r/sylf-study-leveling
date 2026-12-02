@@ -152,8 +152,22 @@ export function createBearerGateway({ origin, clientName, vault, crypto, openUrl
   };
 }
 
+export interface HostSessionState {
+  configured: boolean;
+  signedIn: boolean;
+  userId: number | null;
+}
+
+export interface HostGatewayOptions {
+  /** Parsed result of an earlier `/api/auth/native/session` check, consumed once by `restore()` to avoid a redundant boot IPC call. */
+  initialSession?: HostSessionState | null;
+}
+
 /** Electron's renderer (ADR 0009 decision 10). It talks to its own origin, the main process does the rest, and this file never sees a token. */
-export function createHostGateway(request: typeof fetch = (input, init) => globalThis.fetch(input, init)): AuthGateway & { configured(): Promise<boolean> } {
+export function createHostGateway(
+  request: typeof fetch = (input, init) => globalThis.fetch(input, init),
+  options: HostGatewayOptions = {},
+): AuthGateway & { configured(): Promise<boolean> } {
   const call = async (path: string, init?: RequestInit) => {
     try { return await request(path, { cache: "no-store", ...init }); }
     catch (error) { throw errorFromThrown(error, undefined); }
@@ -165,20 +179,30 @@ export function createHostGateway(request: typeof fetch = (input, init) => globa
     if (!parsed.success) throw new BackendError("contract", "The sign-in answer did not match its contract.");
     return parsed.data;
   };
-  const session = async () => (await call("/api/auth/native/session")).json() as Promise<{ configured: boolean; signedIn: boolean; userId: number | null }>;
+  const session = async () => (await call("/api/auth/native/session")).json() as Promise<HostSessionState>;
+  let pendingInitial = options.initialSession ?? null;
+  const consumeInitial = () => {
+    const next = pendingInitial;
+    pendingInitial = null;
+    return next;
+  };
 
   return {
     transport: (path, init) => request(path, { cache: "no-store", ...init }),
-    configured: () => session().then((state) => state.configured, () => false),
-    restore: () => session().then((state) => (state.signedIn && state.userId ? { userId: state.userId } : null), () => null),
-    signIn: async (input) => open(await post("/api/auth/native/login", input)),
-    register: async (input) => open(await post("/api/auth/native/register", input)),
-    signInWithProvider: async (provider) => open(await post("/api/auth/native/oauth/begin", { provider })),
+    configured: () => (pendingInitial ? Promise.resolve(pendingInitial.configured) : session().then((state) => state.configured, () => false)),
+    restore: () => {
+      const initial = consumeInitial();
+      if (initial) return Promise.resolve(initial.signedIn && initial.userId ? { userId: initial.userId } : null);
+      return session().then((state) => (state.signedIn && state.userId ? { userId: state.userId } : null), () => null);
+    },
+    signIn: async (input) => { pendingInitial = null; return open(await post("/api/auth/native/login", input)); },
+    register: async (input) => { pendingInitial = null; return open(await post("/api/auth/native/register", input)); },
+    signInWithProvider: async (provider) => { pendingInitial = null; return open(await post("/api/auth/native/oauth/begin", { provider })); },
     async requestPasswordReset(email) {
       const response = await post("/api/auth/forgot-password", { email });
       if (!response.ok) throw await refusal(response);
     },
-    async signOut() { try { await post("/api/auth/native/logout"); } catch { /* The host forgets its copy either way. */ } },
+    async signOut() { pendingInitial = null; try { await post("/api/auth/native/logout"); } catch { /* The host forgets its copy either way. */ } },
     ping: () => call("/api/auth/native/ping").then((response) => response.ok, () => false),
   };
 }

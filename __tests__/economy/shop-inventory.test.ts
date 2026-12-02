@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import {
-  CATALOG_ITEMS,
-  ARCHIVED_CATALOG_ITEMS,
   isRankSufficient,
   calculateSetBundlePrice,
-  RANK_WEIGHTS,
 } from "@/lib/shop-items";
+import { CATALOG_ITEMS as ARCHIVED_CATALOG_ITEMS } from "@/archive/legacy_catalog/shop-items.legacy";
 import { HpPenaltyService } from "@/lib/hp-penalty-service";
 
 describe("Gamification Engine Phase 2 — Economy, Consumables & Wardrobe Engine", () => {

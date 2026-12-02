@@ -12,7 +12,7 @@ import type { WorkspaceWindow } from "@sylf/spaces";
 import { useLibrarySnapshot, useNotesLibrary } from "../../../shell/notes/library";
 import { useStudySession, useWorkspaceModel, useWorkspaceState } from "../../../shell/context";
 import { SESSION_STATUS_LABELS } from "../../../shell/session/SessionParts";
-import { pdfPageText, renderPdfThumbnail } from "../notes/pdf-engine";
+import { pdfPageText, renderPdfThumbnail } from "../notes/pdf/pdf-engine";
 import { buildSylvieWorkspace, isShared, shareLabel, shareableWindows } from "../sylvie-context";
 import { sylvieConsent, useSylvieConsent, type SylvieConsent } from "./consent";
 

@@ -5,7 +5,7 @@ import vtracer from "@visioncortex/vtracer";
 import { optimize } from "svgo";
 import svgoConfig from "../../config/svgo.config.mjs";
 
-const REFERENCE_IMAGE = path.resolve(process.cwd(), "sylvs/source/base-reference.png");
+const REFERENCE_IMAGE = path.resolve(process.cwd(), "assets/sylvs/source/base-reference.png");
 
 if (!fs.existsSync(REFERENCE_IMAGE)) {
   console.error("Reference image not found at:", REFERENCE_IMAGE);
@@ -75,7 +75,7 @@ async function prepareTransparentCrop(gender) {
     rgba[i * 4 + 3] = visited[i] ? 0 : 255;
   }
 
-  const outPath = path.resolve(process.cwd(), `sylvs/source/${gender}-clean-crop.png`);
+  const outPath = path.resolve(process.cwd(), `assets/sylvs/source/${gender}-clean-crop.png`);
   await sharp(rgba, { raw: { width: w, height: h, channels: 4 } })
     .png()
     .toFile(outPath);
@@ -323,11 +323,11 @@ async function vectorizeGender(gender) {
 
   // Run SVGO with our config
   const optimized = optimize(structuredSvg, {
-    path: `sylvs/base/${gender}/base-${gender}.svg`,
+    path: `assets/sylvs/base/${gender}/base-${gender}.svg`,
     ...svgoConfig,
   });
 
-  const svgDest = path.resolve(process.cwd(), `sylvs/base/${gender}/base-${gender}.svg`);
+  const svgDest = path.resolve(process.cwd(), `assets/sylvs/base/${gender}/base-${gender}.svg`);
   fs.writeFileSync(svgDest, optimized.data, "utf-8");
 
   const totalPaths = (optimized.data.match(/<path\b/g) || []).length;

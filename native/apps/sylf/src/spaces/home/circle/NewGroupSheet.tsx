@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Button, Checkbox, Sheet, Stack, Text, TextField, useNotice, useTheme } from "@sylf/design-system";
 import { useLiveBackend, useOptionalResource } from "../../../shell/backend";
+import { friendsResource } from "../../../shell/live";
 import { describeFailureText } from "../../../shell/account/failure";
 import { useMemo } from "react";
 
@@ -13,7 +14,7 @@ export function NewGroupSheet({ open, onClose, onCreated }: { open: boolean; onC
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
-  const resource = useMemo(() => (backend && open ? backend.resources.resource({ key: "circle-friends", tags: ["circle"], ttlMs: 60_000, load: (signal) => backend.reads.friends(signal) }) : null), [backend, open]);
+  const resource = useMemo(() => (backend && open ? backend.resources.resource(friendsResource(backend)) : null), [backend, open]);
   const friends = useOptionalResource(resource)?.data ?? [];
   useEffect(() => { if (!open) { setName(""); setChosen([]); } }, [open]);
 

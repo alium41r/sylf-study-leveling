@@ -7,6 +7,7 @@ import { useNotice } from "@sylf/design-system";
 import type { BackendError, PlannerActivity, PlannerView } from "@sylf/backend";
 import { useLiveBackend } from "../../../shell/backend";
 import { describeFailureText } from "../../../shell/account/failure";
+import { useDestinationSeen } from "../circle/useSeen";
 import { refreshPlan } from "./usePlan";
 
 const POLL_MS = 5_000;
@@ -15,9 +16,15 @@ const DEFINITE = new Set(["invalid", "conflict", "forbidden", "not-found"]);
 
 export interface Problem { action: string; text: string; /** True when the outcome is unknown and the same action can be sent again safely. */ retryable: boolean }
 
+/** Pure predicate controlling whether the planner poll loop should schedule timers. */
+export function shouldPollPlanner(running: boolean, seen: boolean, appState: string = "active"): boolean {
+  return running && seen && appState === "active";
+}
+
 export function usePlannerPlan(planId: string) {
   const backend = useLiveBackend();
   const notice = useNotice();
+  const seen = useDestinationSeen("plan");
   const [view, setView] = useState<PlannerView | null>(null);
   const [activity, setActivity] = useState<PlannerActivity | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -27,6 +34,7 @@ export function usePlannerPlan(planId: string) {
   const keys = useRef(new Map<string, string>());
   const alive = useRef(true);
   const reading = useRef<AbortController | null>(null);
+  const wasPaused = useRef(false);
 
   const load = useCallback(async () => {
     if (!backend) return null;
@@ -53,13 +61,32 @@ export function usePlannerPlan(planId: string) {
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; reading.current?.abort(); }; }, [load]);
 
   const running = view?.attempt ? backend?.reads.plan.planner.settled(view.attempt.state) === false : false;
+  const shouldPoll = shouldPollPlanner(running, seen);
   useEffect(() => {
-    if (!running) return undefined;
+    if (!shouldPoll) {
+      if (running) wasPaused.current = true;
+      return undefined;
+    }
+    let active = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const schedule = () => { timer = setTimeout(() => { if (AppState.currentState === "active") void load().finally(schedule); else schedule(); }, POLL_MS); };
-    schedule();
-    return () => { if (timer) clearTimeout(timer); };
-  }, [running, load]);
+    const schedule = () => {
+      if (!active) return;
+      timer = setTimeout(() => {
+        if (!active || AppState.currentState !== "active") return;
+        void load().finally(() => { if (active) schedule(); });
+      }, POLL_MS);
+    };
+    if (wasPaused.current) {
+      wasPaused.current = false;
+      void load().finally(() => { if (active) schedule(); });
+    } else {
+      schedule();
+    }
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [shouldPoll, running, load]);
 
   const keyFor = (name: string) => {
     let key = keys.current.get(name);

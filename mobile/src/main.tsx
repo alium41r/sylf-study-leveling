@@ -4,6 +4,10 @@ import MobileApp from "./MobileApp";
 import "@/app/globals.css";
 import { configureApiTransport } from "@/lib/api-transport";
 import { setupMockApiInterception } from "./adapters/api/mock-api";
+import { registerMobileAccountCapabilityProviders } from "./adapters/account/mobile-account-capability";
+
+// Register mobile-specific account capability providers before mounting UI
+registerMobileAccountCapabilityProviders();
 
 // Configure ApiTransport for the mobile client
 configureApiTransport({

@@ -71,9 +71,11 @@ describe("no token reaches the renderer", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("stores the refresh token, and only that, in the vault", async () => {
+  it("stores only the encrypted session payload in the vault", async () => {
     const { vault } = await signedIn();
-    expect(JSON.parse(vault.peek())).toEqual({ refreshToken: "sid.refresh-1", sessionId: "sid", userId: 7 });
+    const stored = JSON.parse(vault.peek());
+    expect(stored).toMatchObject({ refreshToken: "sid.refresh-1", sessionId: "sid", userId: 7, accessToken: "access-1" });
+    expect(typeof stored.accessExpiresAt).toBe("number");
   });
 });
 

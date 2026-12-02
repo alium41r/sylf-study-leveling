@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Button, Divider, IconButton, Press, Row, Slider, Stack, Text, useTheme } from "@sylf/design-system";
 import { BUILTIN_SCENES } from "../scenes/catalog";
+import { scenePhotoSource } from "../scenes/photos";
 import { focusPreferencesStore, useFocusPreferences } from "../preferences";
 import { useFocusBackground } from "../useFocusBackground";
 import { CustomUploadDialog } from "./CustomUploadDialog";
@@ -79,15 +80,17 @@ export function SceneTab() {
             preview={<View style={{ flex: 1, backgroundColor: color.ground }} />}
           />
 
-          {BUILTIN_SCENES.map((scene) => (
+          {BUILTIN_SCENES.map((scene) => {
+            const photoSource = scene.kind === "photo" ? (scene.photoSource ?? scenePhotoSource(scene.id)) : undefined;
+            return (
             <SceneCard
               key={scene.id}
               title={scene.title}
               selected={backdrop.source === "scene" && backdrop.id === scene.id}
               onPress={() => selectScene(scene.id)}
               preview={
-                scene.kind === "photo" && scene.photoSource ? (
-                  <Image source={scene.photoSource} contentFit="cover" style={{ width: "100%", height: "100%" }} accessible={false} />
+                scene.kind === "photo" && photoSource ? (
+                  <Image source={photoSource} contentFit="cover" style={{ width: "100%", height: "100%" }} accessible={false} />
                 ) : (
                   <Svg width="100%" height="100%" preserveAspectRatio="none">
                     <Defs>
@@ -101,7 +104,8 @@ export function SceneTab() {
                 )
               }
             />
-          ))}
+            );
+          })}
 
           {backdrop.source === "local" && backdrop.localUri ? (
             <SceneCard

@@ -32,7 +32,7 @@ const config: ExpoConfig = {
     requireFullScreen: false,
   },
   android: {
-    package: "app.sylf.client",
+    package: process.env.SYLF_ANDROID_PACKAGE?.trim() || "app.sylf.client",
   },
   web: {
     bundler: "metro",

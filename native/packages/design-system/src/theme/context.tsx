@@ -64,7 +64,10 @@ function useResolvedAccess(access: AccessPreference) {
     const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setSystemReduced);
     return () => { live = false; sub.remove(); };
   }, []);
-  return { moreContrast: access.contrast === "more" || systemContrast, reducedMotion: access.motion === "reduced" || systemReduced, textScale: access.textScale };
+  const moreContrast = access.contrast === "more" || systemContrast;
+  const reducedMotion = access.motion === "reduced" || systemReduced;
+  const textScale = access.textScale;
+  return useMemo(() => ({ moreContrast, reducedMotion, textScale }), [moreContrast, reducedMotion, textScale]);
 }
 
 export interface AppearanceProviderProps {

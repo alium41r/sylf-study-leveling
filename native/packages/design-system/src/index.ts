@@ -28,6 +28,7 @@ export * from "./components/Field";
 export * from "./components/DateField";
 export * from "./components/Overlays";
 export * from "./components/Feedback";
+export * from "./components/Loading";
 export * from "./components/Structure";
 export * from "./studio/ThemeStudio";
 export * from "./studio/ColorPicker";

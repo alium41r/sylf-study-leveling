@@ -67,9 +67,6 @@ export function calculateSetBundlePrice(piecePrices: number[], discountPercentag
 // Database-driven armory: Items are populated dynamically as new PixelLab MCP assets are forged.
 export const CATALOG_ITEMS: CatalogItemDefinition[] = [];
 
-// ─── Legacy & Test Reference Catalog Items ────────────────────
-export { CATALOG_ITEMS as ARCHIVED_CATALOG_ITEMS } from "@/archive/legacy_catalog/shop-items.legacy";
-
 export interface LegacyShopItem {
   id: string;
   itemKey: string;

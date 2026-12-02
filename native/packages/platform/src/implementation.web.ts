@@ -3,6 +3,7 @@
 import type { OperatingSystem, PlatformCapabilities } from "./capabilities";
 import { PlatformNotImplementedError, type PlatformAdapters } from "./adapters/types";
 import { toHex } from "./hex";
+import { createIndexedDbCacheAdapter } from "./cache-storage.web";
 
 interface DesktopBridge { platform: string; versions: Record<string, string> }
 const bridge = (): DesktopBridge | undefined => (globalThis as { sylfDesktop?: DesktopBridge }).sylfDesktop;
@@ -52,6 +53,7 @@ export function createAdapters(): PlatformAdapters {
       clear: async () => undefined,
     },
     storage: { backend: typeof indexedDB === "undefined" ? "unavailable" : "indexeddb" },
+    cache: createIndexedDbCacheAdapter(),
     pen: { sampleFormat: "sylf-ink/1" },
     pdf: { renderer: "pdfjs" },
     audio: { backgroundPlayback: bridge() !== undefined },

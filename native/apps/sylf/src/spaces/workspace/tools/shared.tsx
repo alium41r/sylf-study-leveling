@@ -2,7 +2,7 @@
 // into the window manager, and each draws inside the same quiet page. Nothing in a hidden window may run, so a tool asks `isSeen` first.
 import type { ComponentRef, ReactNode, Ref } from "react";
 import { ScrollView, View, type ScrollViewProps } from "react-native";
-import { Button, EmptyState, Placeholder, Stack, useTheme, type IconName } from "@sylf/design-system";
+import { Button, EmptyState, SkeletonCard, SkeletonLine, SkeletonRow, Stack, useDeferredLoading, useTheme, type IconName } from "@sylf/design-system";
 import type { ToolLifecycle, ToolState, WorkspaceWindow } from "@sylf/spaces";
 import { useWorkspaceModel } from "../../../shell/context";
 import type { LiveStatus } from "../../../shell/live-result";
@@ -30,9 +30,19 @@ export function ToolPage({ children, padded = true, contentContainerStyle, ref, 
   return <ScrollView ref={ref} showsVerticalScrollIndicator={false} overScrollMode="never" keyboardShouldPersistTaps="handled" {...rest} style={{ flex: 1 }} contentContainerStyle={contentContainerStyle ?? (padded ? { padding: space.lg, gap: space.lg } : undefined)}>{children}</ScrollView>;
 }
 
-export function ToolLoading() {
+export function ToolLoading({ rows = 3 }: { rows?: number } = {}) {
   const { space } = useTheme();
-  return <View aria-label="Loading" style={{ padding: space.lg, gap: space.md }}><Placeholder width="72%" height={16} /><Placeholder width="100%" /><Placeholder width="88%" /><Placeholder width="64%" /></View>;
+  const { visible } = useDeferredLoading(true);
+  if (!visible) return <View style={{ flex: 1 }} />;
+  return (
+    <View aria-label="Loading" style={{ flex: 1, padding: space.lg, gap: space.md }}>
+      <SkeletonLine width="56%" variant="heading" />
+      <SkeletonCard lines={2} />
+      <Stack gap="xs">
+        {Array.from({ length: rows }, (_, index) => <SkeletonRow key={index} avatar avatarSize={34} lines={2} />)}
+      </Stack>
+    </View>
+  );
 }
 
 export function ToolEmpty({ icon, title, message }: { icon: IconName; title: string; message: string }) {

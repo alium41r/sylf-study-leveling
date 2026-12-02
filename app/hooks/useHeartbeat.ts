@@ -19,35 +19,67 @@ import {
 export function useHeartbeat() {
   const { user } = useAuth();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const userId = user?.id;
 
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
+
+    const isVisible = () =>
+      typeof document === "undefined" || document.visibilityState === "visible";
 
     const sendHeartbeat = () => {
+      if (!isVisible()) return;
       fetch("/api/user/heartbeat", {
         method: "POST",
       }).catch(() => {}); // Silently fail
     };
 
-    // Send immediately on mount — durable anchor for lastSeenAt.
-    sendHeartbeat();
-
-    const schedule = () => {
-      const { connected } = getRealtimeStatus();
-      return setInterval(sendHeartbeat, connected ? 5 * 60_000 : 60_000);
+    const stopSchedule = () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     };
 
-    intervalRef.current = schedule();
+    const startSchedule = () => {
+      stopSchedule();
+      if (!isVisible()) return;
+      const { connected } = getRealtimeStatus();
+      intervalRef.current = setInterval(() => {
+        if (!isVisible()) {
+          stopSchedule();
+          return;
+        }
+        sendHeartbeat();
+      }, connected ? 5 * 60_000 : 60_000);
+    };
+
+    // Send immediately on mount when visible — durable anchor for lastSeenAt.
+    if (isVisible()) {
+      sendHeartbeat();
+      startSchedule();
+    }
+
+    const handleVisibilityChange = () => {
+      if (isVisible()) {
+        sendHeartbeat();
+        startSchedule();
+      } else {
+        stopSchedule();
+      }
+    };
 
     // Re-schedule when presence connectivity changes (joined/left the channel).
     const unsubscribe = subscribeRealtimeStatus(() => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = schedule();
+      startSchedule();
     });
 
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      stopSchedule();
       unsubscribe();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [user?.id]);
+  }, [userId]);
 }

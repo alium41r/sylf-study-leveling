@@ -150,15 +150,35 @@ export function ImmersiveModeProvider({ children }: { children: React.ReactNode 
     refreshCapabilities();
     syncThemeColorMeta();
 
-    // Register lightweight PWA service worker on web (skip in Capacitor native shell)
+    // Only register lightweight PWA service worker when explicitly opted into
+    // web browser reminders or already running in standalone PWA display mode.
     if (
       typeof window !== "undefined" &&
       !isNativeCapacitorPlatform(window) &&
       "serviceWorker" in navigator
     ) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
-        // Non-blocking: SW registration is optional in dev/unsupported contexts
-      });
+      let optedIntoWebReminders = false;
+      try {
+        optedIntoWebReminders =
+          window.localStorage.getItem("sylf.web.browserReminders") === "1";
+      } catch {
+        optedIntoWebReminders = false;
+      }
+      let isStandaloneDisplayMode = false;
+      if (typeof window.matchMedia === "function") {
+        try {
+          isStandaloneDisplayMode = window.matchMedia(
+            "(display-mode: standalone)"
+          ).matches;
+        } catch {
+          isStandaloneDisplayMode = false;
+        }
+      }
+      if (optedIntoWebReminders || isStandaloneDisplayMode) {
+        navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+          // Non-blocking: SW registration is optional in dev/unsupported contexts
+        });
+      }
     }
 
     const handleBeforeInstallPrompt = (event: Event) => {

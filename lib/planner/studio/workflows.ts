@@ -980,12 +980,16 @@ export async function loadState(userId: number, options: { sync: boolean } = { s
   for (const item of ctx.model.items) { const note = calibrationNote(item, ctx.snapshot.calibration, subjectName(item.subject)); if (note) calibrationNotes[item.key] = note; }
   const { demand: _demand, stats: _stats, ...plan } = candidate.result;
   void _demand; void _stats;
+  const [historyEntries, feedback] = await Promise.all([
+    history(userId),
+    feedbackFor(userId).catch(() => ({})),
+  ]);
   return {
     readiness: studioReadiness(), version: ctx.space.version, settings: ctx.snapshot.settings, snapshot: ctx.snapshot, model: ctx.model, blocks: ctx.blocks,
     plan: { ...plan, quality: candidate.verification.quality, critics: candidate.verification.critics }, proposal,
-    signals: computeSignals(ctx.snapshot, ctx.model, candidate.result, ctx.lastStudied, ctx.blocks), history: await history(userId), lockedGoals: ctx.lockedGoals,
+    signals: computeSignals(ctx.snapshot, ctx.model, candidate.result, ctx.lastStudied, ctx.blocks), history: historyEntries, lockedGoals: ctx.lockedGoals,
     facts: ctx.facts, calibrationNotes, repaired: applied && !applied.replayed && applied.proposal.diff.changes.length ? { summary: applied.proposal.summary } : null,
-    feedback: await feedbackFor(userId).catch(() => ({})),
+    feedback,
   };
 }
 

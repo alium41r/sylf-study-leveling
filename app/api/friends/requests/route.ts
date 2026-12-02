@@ -16,6 +16,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const compact = req.nextUrl.searchParams.get("compact") === "1";
+
     const requests = await prisma.friendRequest.findMany({
       where: {
         receiverId: session.userId,
@@ -33,13 +35,17 @@ export async function GET(req: NextRequest) {
             activeAvatar: true,
             activeFrame: true,
             activeTitle: true,
-            characterConfig: true,
+            characterConfig: !compact,
             createdAt: true,
           },
         },
       },
       orderBy: { createdAt: "desc" },
     });
+
+    if (compact) {
+      return NextResponse.json(requests);
+    }
 
     const companions = await selectedCompanionsForUsers(requests.map(request => request.sender.id), session.userId, "public");
     return NextResponse.json(requests.map(request => ({ ...request, sender: { ...request.sender, companion: companions.get(request.sender.id) } })));

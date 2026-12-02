@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { ISLAND_FRAME, islandMotion } from "./dashboardMotion";
 
 describe("the dashboard island's motion", () => {
-  it("creates no animation with reduced motion or the Still intensity", () => {
+  it("creates no animation with reduced motion, Still intensity, or ambient disabled (native)", () => {
     expect(islandMotion(0, 0)).toBeNull();
     expect(islandMotion(0, 12)).toBeNull();
     expect(islandMotion(Number.NaN, 0)).toBeNull();
+    expect(islandMotion(1, 0, false)).toBeNull();
+    expect(islandMotion(1, 12, false)).toBeNull();
   });
 
   it("stays a few pixels and slow at every intensity", () => {

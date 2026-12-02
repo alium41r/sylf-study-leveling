@@ -1,20 +1,23 @@
 // Who is about to step through: identity and progression from the existing backend. Portraits, the companion and appearance belong to
 // the game, so they keep a place here without being drawn.
+import { useRef } from "react";
 import { View } from "react-native";
-import { Avatar, Divider, Progress, Readout, Row, Stack, Text, useTheme } from "@sylf/design-system";
+import { Avatar, ContentReveal, Divider, Progress, Readout, Row, Stack, Text, useTheme } from "@sylf/design-system";
 import { useWorldResult } from "../data";
-import { PanelEmpty, PanelLoading, ReservedRow, SectionHeading } from "./shared";
+import { PanelEmpty, PanelFailed, PanelLoading, ReservedRow, SectionHeading } from "./shared";
 
 
 export function TravellerPanel() {
   const { space } = useTheme();
   const result = useWorldResult("traveller");
+  const hadTravellerOnMount = useRef(Boolean(result?.data));
   if (!result) return <PanelLoading />;
   const traveller = result.data;
+  const failed = Boolean(!traveller && (result.live.failure || result.live.offline));
   return (
     <Stack gap="lg">
       {traveller ? (
-        <>
+        <ContentReveal immediate={hadTravellerOnMount.current} style={{ gap: space.lg }}>
           <Row gap="md" align="center">
             <Avatar name={traveller.name} size={52} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -38,8 +41,12 @@ export function TravellerPanel() {
             <Text variant="small" tone="soft">Rewards come from your sessions, quests and achievements. Time in World never counts as study.</Text>
           </Stack>
           <Divider />
-        </>
-      ) : <PanelEmpty icon="progress" title="No traveller yet" message={result.live?.failure ?? "Your level, rank and Sylph could not be loaded."} />}
+        </ContentReveal>
+      ) : failed ? (
+        <PanelFailed icon="progress" live={result.live} fallbackMessage="Your level, rank and Sylph could not be loaded." />
+      ) : (
+        <PanelEmpty icon="progress" title="No traveller yet" message="Your level, rank and Sylph could not be loaded." />
+      )}
       <Stack gap="xs" style={{ marginHorizontal: -space.md }}>
         <ReservedRow title="Appearance" detail="Arrives with the game" />
         <ReservedRow title="Companion" detail="Arrives with the game" />

@@ -6,7 +6,6 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppearanceProvider, NoticeHost, OverlayHost, createAppearanceStore, useAppearanceStore } from "@sylf/design-system";
 import { createAdapters, detectCapabilities, windowSizeClass } from "@sylf/platform";
-import { runParitySuite } from "@sylf/shared/parity";
 import { availableSpaces, createHomeNavigation, createSpacesStore, createStudySessionModel, createSylvieCanvasModel, createWorkspaceModel, createWorldController } from "@sylf/spaces";
 import { AdaptersProvider, HomeNavigationProvider, SpacesProvider, StudySessionProvider, SylvieCanvasModelProvider, WorkspaceModelProvider, WorldControllerProvider } from "./shell/context";
 import { connectBackend, currentBackend, noteForeground, prepareBackend, useBackend, useBackendPhase } from "./shell/backend";
@@ -17,7 +16,7 @@ import { onForegroundChange } from "./shell/focus/alerts";
 import { FocusQuietProvider } from "./shell/focus/distraction/FocusQuietContext";
 import { focusPreferencesStore } from "./shell/focus/preferences";
 import { AccountAccessStatus } from "./shell/account/AccountAccessStatus";
-import { flushNotes } from "./shell/notes/library";
+import { flushLoadedNotes } from "./shell/notes/flush-hook";
 
 const Showcase = lazy(() => import("./showcase/Showcase"));
 const AccountGate = lazy(() => import("./shell/account/AccountGate"));
@@ -37,14 +36,14 @@ const sylvieCanvasModel = createSylvieCanvasModel(spacesStore);
 const studySession = createStudySessionModel(adapters.preferences, {
   createKey: () => adapters.crypto.randomUUID(),
   ownerId: () => currentBackend()?.auth.getSnapshot().userId ?? null,
-  log: (event, detail) => console.log(`SYLF_SESSION ${event} ${JSON.stringify(detail)}`),
+  log: (event, detail) => { if (DEV_TOOLS) console.log(`SYLF_SESSION ${event} ${JSON.stringify(detail)}`); },
 });
 // Holds no host until someone enters World. The host's code is its own chunk, imported at that moment and at no other.
 const worldController = createWorldController(spacesStore, {
   loadHost: () => import("./spaces/world/host/preview").then(({ createPreviewHost }) => createPreviewHost(worldHostScenario() ?? "normal")),
   window: () => Dimensions.get("window"),
   entryAllowed: () => studySession.status() !== "running",
-  log: (event, detail) => console.log(`SYLF_WORLD ${event}${detail === undefined ? "" : ` ${JSON.stringify(detail)}`}`),
+  log: (event, detail) => { if (DEV_TOOLS) console.log(`SYLF_WORLD ${event}${detail === undefined ? "" : ` ${JSON.stringify(detail)}`}`); },
 });
 
 // Backgrounding is the last reliable moment before the OS may end the process.
@@ -54,34 +53,48 @@ AppState.addEventListener("change", (state) => {
   void onForegroundChange(state === "active", studySession);
   noteForeground(state === "active");
   if (state === "active") currentBackend()?.wake();
-  if (state !== "active") { currentBackend()?.sleep(); homeNavigation.flush(); workspaceModel.flush(); spacesStore.flush(); appearanceStore.flush(); void flushNotes(); }
+  if (state !== "active") { currentBackend()?.sleep(); homeNavigation.flush(); workspaceModel.flush(); spacesStore.flush(); appearanceStore.flush(); void flushLoadedNotes(); }
 });
-spacesStore.subscribe(() => {
-  const { state, world } = spacesStore.getSnapshot();
-  // Workspace's snapshot can be large and it changes with every drop, so the log carries a summary of it.
-  const windows = (state.snapshots.workspace as { windows?: unknown[] } | undefined)?.windows?.length;
-  console.log("SYLF_SPACES " + JSON.stringify({ active: state.activeSpace, returnSpace: state.returnSpace, world, snapshots: { ...state.snapshots, workspace: windows === undefined ? undefined : { windows } } }));
-});
+if (DEV_TOOLS) {
+  spacesStore.subscribe(() => {
+    const { state, world } = spacesStore.getSnapshot();
+    // Workspace's snapshot can be large and it changes with every drop, so the log carries a summary of it.
+    const windows = (state.snapshots.workspace as { windows?: unknown[] } | undefined)?.windows?.length;
+    console.log("SYLF_SPACES " + JSON.stringify({ active: state.activeSpace, returnSpace: state.returnSpace, world, snapshots: { ...state.snapshots, workspace: windows === undefined ? undefined : { windows } } }));
+  });
+}
 
 function useFoundationReport() {
   const scheme = useColorScheme();
   const { width, height, fontScale } = useWindowDimensions();
   const capabilities = useMemo(() => detectCapabilities(), []);
   useEffect(() => {
-    adapters.crypto.sha256Hex(new TextEncoder().encode("sylf")).then((sha256) => {
-      const parity = runParitySuite();
-      console.log("SYLF_FOUNDATION " + JSON.stringify({
-        readyMs: Date.now() - startedAt,
-        capabilities,
-        scheme,
-        spaces: availableSpaces(capabilities.formFactor),
-        parity: { passed: parity.every((p) => p.ok), results: parity },
-        crypto: { sha256 },
-        adapters: { storage: adapters.storage.backend, pdf: adapters.pdf.renderer, session: adapters.session.backgroundSession, secureSession: adapters.secureSession.holder },
-      }));
-    });
+    if (!DEV_TOOLS) return;
+    let cancelled = false;
+    void Promise.all([
+      adapters.crypto.sha256Hex(new TextEncoder().encode("sylf")),
+      import("@sylf/shared/parity"),
+    ])
+      .then(([sha256, { runParitySuite }]) => {
+        if (cancelled) return;
+        const parity = runParitySuite();
+        console.log("SYLF_FOUNDATION " + JSON.stringify({
+          readyMs: Date.now() - startedAt,
+          capabilities,
+          scheme,
+          spaces: availableSpaces(capabilities.formFactor),
+          parity: { passed: parity.every((p) => p.ok), results: parity },
+          crypto: { sha256 },
+          adapters: { storage: adapters.storage.backend, pdf: adapters.pdf.renderer, session: adapters.session.backgroundSession, secureSession: adapters.secureSession.holder },
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [capabilities]);
   useEffect(() => {
+    if (!DEV_TOOLS) return;
     console.log(`SYLF_WINDOW ${Math.round(width)}x${Math.round(height)} class=${windowSizeClass(width)} fontScale=${fontScale}`);
   }, [width, height, fontScale]);
   return capabilities.formFactor === "desktop" ? "pointer" as const : "touch" as const;

@@ -7,6 +7,8 @@ import { Linking } from "react-native";
 import type { PlatformAdapters, PlatformCapabilities } from "@sylf/platform";
 import type { StudySessionModel } from "@sylf/spaces";
 import type { AuthSnapshot, Backend, PartyPresence, PartyPresenceState, Realtime, RealtimeLink, Resource, ResourceState, SessionBridge, SessionSyncState } from "@sylf/backend";
+import { HOME_HYDRATION_KEYS } from "./resources";
+import { attachBackendPerf, endPerfSpan, markLifecycle, startPerfSpan } from "./perf";
 
 let backend: Backend | null = null;
 let bridge: SessionBridge | null = null;
@@ -66,10 +68,20 @@ export function useRealtimeNudge(tag: string, onNudge: () => void) {
   useEffect(() => realtime?.onNudge((tags) => { if (tags.has(tag)) latest.current(); }), [joined, tag]);
 }
 
+/** Demand-driven Realtime lease: opens the socket only while at least one visible screen/session needs live nudges. */
+export function useRealtimeRetain(active = true) {
+  const joined = useBackend();
+  useEffect(() => {
+    if (!active || !realtime) return undefined;
+    return realtime.retain();
+  }, [joined, active]);
+}
+
 /** The app moved to or from the front. Realtime runs only in front, and only while someone is signed in. */
 export function noteForeground(active: boolean) {
   foreground = active;
   syncRealtime();
+  if (active) backend?.mutations.wake();
 }
 function syncRealtime() { realtime?.setActive(foreground && backend?.auth.getSnapshot().status === "signed-in"); }
 
@@ -88,15 +100,36 @@ const nothing = () => null;
 /** The same, for a resource that may not exist: with nobody signed in there is nothing to watch. */
 export const useOptionalResource = <T,>(resource: Resource<T> | null): ResourceState<T> | null => useSyncExternalStore(resource?.subscribe ?? noSubscribe, resource?.getSnapshot ?? nothing);
 
-async function hostHasBackend() {
-  try { return ((await (await fetch("/api/auth/native/session", { cache: "no-store" })).json()) as { configured?: boolean }).configured === true; }
-  catch { return false; }
+interface HostSessionHint {
+  configured: boolean;
+  signedIn: boolean;
+  userId: number | null;
+}
+
+async function readHostSession(): Promise<HostSessionHint | null> {
+  try {
+    const parsed = (await (await fetch("/api/auth/native/session", { cache: "no-store" })).json()) as {
+      configured?: unknown;
+      signedIn?: unknown;
+      userId?: unknown;
+    } | null;
+    if (!parsed || typeof parsed.configured !== "boolean") return null;
+    return {
+      configured: parsed.configured,
+      signedIn: parsed.signedIn === true,
+      userId: typeof parsed.userId === "number" ? parsed.userId : null,
+    };
+  } catch {
+    return null;
+  }
 }
 
 const installName = (capabilities: PlatformCapabilities) => `Sylf for ${{ android: "Android", ios: capabilities.formFactor === "phone" ? "iPhone" : "iPad", macos: "Mac", windows: "Windows", linux: "Linux", unknown: "this device" }[capabilities.os]}`;
 
 /** Says before the first frame whether there is a question to wait for. */
 export function prepareBackend(capabilities: PlatformCapabilities) {
+  markLifecycle("bootStart");
+  markLifecycle("backendPrepare");
   if (capabilities.runtime === "desktop" || (capabilities.runtime === "native" && process.env.EXPO_PUBLIC_SYLF_API_ORIGIN)) phase = "pending";
 }
 
@@ -105,17 +138,19 @@ const settle = (next: "none" | "ready") => { phase = next; notify(); };
 /** Runs once, after the first frame. */
 export async function connectBackend(adapters: PlatformAdapters, capabilities: PlatformCapabilities, session: StudySessionModel): Promise<void> {
   if (backend) return;
+  startPerfSpan("backend.init");
   const desktop = capabilities.runtime === "desktop";
   const configuredOrigin = process.env.EXPO_PUBLIC_SYLF_API_ORIGIN;
-  if (desktop ? !(await hostHasBackend()) : !(capabilities.runtime === "native" && configuredOrigin)) { settle("none"); return; }
+  const hostSession = desktop ? await readHostSession() : null;
+  if (desktop ? hostSession?.configured !== true : !(capabilities.runtime === "native" && configuredOrigin)) { endPerfSpan("backend.init"); settle("none"); return; }
   // A chunk that will not load falls back to the connection screen.
   const loaded = await import("@sylf/backend").catch(() => null);
-  if (!loaded) { console.warn("SYLF_BACKEND could not load its code."); settle("none"); return; }
+  if (!loaded) { console.warn("SYLF_BACKEND could not load its code."); endPerfSpan("backend.init"); settle("none"); return; }
   const { createBackend, createBearerGateway, createHostGateway, createPartyPresence, createRealtime, createSessionBridge, createSupabaseSocket, parseBackendOrigin } = loaded;
   const origin = desktop ? null : parseBackendOrigin(configuredOrigin);
-  if (!desktop && !origin) { console.warn("SYLF_BACKEND refused an origin that is neither https nor this machine."); settle("none"); return; }
+  if (!desktop && !origin) { console.warn("SYLF_BACKEND refused an origin that is neither https nor this machine."); endPerfSpan("backend.init"); settle("none"); return; }
   let joined: Backend | null = null;
-  const gateway = desktop ? createHostGateway() : createBearerGateway({
+  const gateway = desktop ? createHostGateway(undefined, hostSession ? { initialSession: hostSession } : undefined) : createBearerGateway({
     origin: origin as string,
     clientName: installName(capabilities),
     vault: adapters.secureSession,
@@ -123,7 +158,14 @@ export async function connectBackend(adapters: PlatformAdapters, capabilities: P
     openUrl: (url) => Linking.openURL(url),
     onEnded: () => joined?.auth.sessionEnded(),
   });
-  joined = createBackend({ gateway, preferences: adapters.preferences, assetUrl: (path) => (origin ? `${origin}${path}` : path) });
+  joined = createBackend({
+    gateway,
+    preferences: adapters.preferences,
+    cache: adapters.cache,
+    hydrateKeys: HOME_HYDRATION_KEYS,
+    assetUrl: (path) => (origin ? `${origin}${path}` : path),
+  });
+  attachBackendPerf(joined.perf);
   backend = joined;
   preferences = adapters.preferences;
   bridge = createSessionBridge({ session, delivery: joined.timer, auth: joined.auth, resources: joined.resources, connectivity: joined.connectivity });
@@ -134,6 +176,11 @@ export async function connectBackend(adapters: PlatformAdapters, capabilities: P
   realtime = createRealtime({ client: joined.client, resources: joined.resources, config: realtimeUrl && realtimeKey ? { url: realtimeUrl, key: realtimeKey } : null, socket: createSupabaseSocket });
   joined.auth.subscribe(syncRealtime);
   settle("ready");
+  endPerfSpan("backend.init");
+  markLifecycle("backendReady");
+  startPerfSpan("auth.restore");
   await joined.start();
+  endPerfSpan("auth.restore");
+  markLifecycle("authRestored");
   syncRealtime();
 }

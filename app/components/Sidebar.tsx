@@ -168,8 +168,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
     }
 
     let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const isVisible = () =>
+      typeof document === "undefined" || document.visibilityState === "visible";
 
     const fetchNotifications = async () => {
+      if (!isVisible()) return;
       const data = await fetchNotificationsSingleFlight();
       if (cancelled || !Array.isArray(data)) return;
       setNotifications((prev) => {
@@ -190,23 +194,42 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
       });
     };
 
-    void fetchNotifications();
-    // Only the primary rail runs the 30s background timer; mobile drawer shares single-flight & events
-    const interval = mobile
-      ? null
-      : setInterval(() => {
-          if (typeof document === "undefined" || document.visibilityState === "visible") {
-            void fetchNotifications();
-          }
-        }, 30000);
+    const stopPolling = () => {
+      if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    // Only the primary rail runs the 30s timer while visible; mobile drawer shares single-flight & events
+    const startPolling = () => {
+      if (mobile || !isVisible() || interval !== null) return;
+      interval = setInterval(() => {
+        if (!isVisible()) {
+          stopPolling();
+          return;
+        }
+        void fetchNotifications();
+      }, 30000);
+    };
+
+    if (isVisible()) {
+      void fetchNotifications();
+      startPolling();
+    }
 
     const handleUpdate = () => {
-      void fetchNotifications();
+      if (isVisible()) {
+        void fetchNotifications();
+      }
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") {
+      if (isVisible()) {
         void fetchNotifications();
+        startPolling();
+      } else {
+        stopPolling();
       }
     };
 
@@ -217,7 +240,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
 
     return () => {
       cancelled = true;
-      if (interval) clearInterval(interval);
+      stopPolling();
       window.removeEventListener("notification-preferences-updated", handleUpdate);
       window.removeEventListener("notifications-updated", handleUpdate);
       window.removeEventListener("focus", handleUpdate);

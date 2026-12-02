@@ -40,7 +40,7 @@ export default function CalendarReminderAgent() {
     const controller = new AbortController();
     let busy = false,
       lastCheck = 0;
-    let timer: ReturnType<typeof window.setInterval> | null = null;
+    let timer: number | null = null;
     const isVisible = () =>
       typeof document === "undefined" || document.visibilityState === "visible";
     const stopPolling = () => {

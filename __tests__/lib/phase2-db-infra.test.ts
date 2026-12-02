@@ -182,9 +182,11 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
 
   describe("proxy.ts matcher excludes non-dev API routes", () => {
     it("skips /api/user/stats, /api/native/home, /api/auth/* while keeping page and /dev routes", () => {
-      expect(proxyConfig.matcher).toHaveLength(1);
-      const matcher = proxyConfig.matcher[0];
-      const regex = new RegExp(`^${matcher}$`);
+      expect(proxyConfig.matcher.length).toBeGreaterThanOrEqual(1);
+      const regexes = proxyConfig.matcher.map((pattern) =>
+        new RegExp(`^${pattern.replace("/:path*", "(?:/.*)?")}$`)
+      );
+      const matchesProxy = (pathname: string) => regexes.some((re) => re.test(pathname));
 
       // Excluded API routes (must NOT invoke proxy)
       for (const excluded of [
@@ -198,7 +200,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
         "/_next/static/chunks/main.js",
         "/logo.svg",
       ]) {
-        expect(regex.test(excluded), `expected proxy to skip ${excluded}`).toBe(false);
+        expect(matchesProxy(excluded), `expected proxy to skip ${excluded}`).toBe(false);
       }
 
       // Included page & dev routes (must still invoke proxy)
@@ -215,7 +217,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
         "/api/dev/probe",
         "/apiculture",
       ]) {
-        expect(regex.test(included), `expected proxy to match ${included}`).toBe(true);
+        expect(matchesProxy(included), `expected proxy to match ${included}`).toBe(true);
       }
     });
   });

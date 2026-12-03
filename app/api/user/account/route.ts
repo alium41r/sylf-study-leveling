@@ -12,6 +12,9 @@ import bcrypt from "bcryptjs";
 import { sendEmailChangedNotice } from "@/lib/email";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkSecurityCode } from "@/lib/security-code";
+import { toCompactUserMediaUrl } from "@/lib/user-media";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -82,7 +85,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const updates: any = {};
+    const updates: Record<string, string> = {};
 
     if (username !== undefined && username !== currentUser.username) {
       // Check duplicate
@@ -129,10 +132,30 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ message: "No changes detected." }, { status: 200 });
     }
 
-    // Apply updates and fetch updated user
+    // Apply updates and fetch updated user with explicit select (avoid huge characterConfig/bannerUrl blobs)
     const updatedUser = await executionTransaction(userId, tx => tx.user.update({
       where: { id: userId },
       data: updates,
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        name: true,
+        scholarId: true,
+        verificationStatus: true,
+        hunterRank: true,
+        level: true,
+        currentXP: true,
+        hp: true,
+        maxHp: true,
+        streakDays: true,
+        totalStudyMinutes: true,
+        hasCompletedOnboarding: true,
+        tokenVersion: true,
+        createdAt: true,
+        avatarUrl: true,
+        timezone: true,
+      },
     }));
     primeUserTimezoneCache(updatedUser.id, updatedUser.timezone);
 
@@ -178,11 +201,11 @@ export async function PATCH(req: NextRequest) {
           totalStudyMinutes: updatedUser.totalStudyMinutes,
           hasCompletedOnboarding: updatedUser.hasCompletedOnboarding,
           createdAt: updatedUser.createdAt,
-          avatarUrl: updatedUser.avatarUrl,
+          avatarUrl: toCompactUserMediaUrl(updatedUser.id, "avatar", updatedUser.avatarUrl),
           timezone: updatedUser.timezone || "UTC",
         },
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
 
     // Set updated session cookie

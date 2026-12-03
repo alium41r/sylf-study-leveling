@@ -21,8 +21,34 @@ const globalForPrisma = globalThis as unknown as {
 const SCHEMA_BUILD_VERSION = 44;
 let applicationPool: Pool | undefined;
 
+const MIN_POOL_MAX = 1;
+const MAX_POOL_MAX = 50;
+const PROD_DEFAULT_POOL_MAX = 5;
+const DEV_DEFAULT_POOL_MAX = 20;
+
+/**
+ * Resolves the pg.Pool `max` size from `PG_POOL_MAX` with safe bounds.
+ * Serverless production instances default to 5 to avoid exhausting PgBouncer/
+ * Supabase poolers under concurrent bursts; dev/test default to 20.
+ */
+export function resolvePoolMax(env: NodeJS.ProcessEnv = process.env): number {
+  const fallback = env.NODE_ENV === "production" ? PROD_DEFAULT_POOL_MAX : DEV_DEFAULT_POOL_MAX;
+  const raw = env.PG_POOL_MAX?.trim();
+  if (!raw || !/^\d+$/.test(raw)) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isSafeInteger(parsed) || parsed < MIN_POOL_MAX || parsed > MAX_POOL_MAX) {
+    return fallback;
+  }
+  return parsed;
+}
+
 /** Raw durable-core transactions reuse the web pool already owned by Prisma. */
 export function getApplicationPool(): Pool {
+  const existing = applicationPool ?? globalForPrisma.pool;
+  if (existing) {
+    applicationPool = existing;
+    return existing;
+  }
   getPrismaClient();
   const pool = applicationPool ?? globalForPrisma.pool;
   if (!pool) throw new Error("Application database pool is unavailable");
@@ -31,6 +57,9 @@ export function getApplicationPool(): Pool {
 
 export function getPrismaClient(): PrismaClient {
   if (globalForPrisma.prisma && globalForPrisma.prismaVersion === SCHEMA_BUILD_VERSION) {
+    if (globalForPrisma.pool && !applicationPool) {
+      applicationPool = globalForPrisma.pool;
+    }
     return globalForPrisma.prisma;
   }
 
@@ -67,7 +96,7 @@ export function getPrismaClient(): PrismaClient {
   const connectionString = process.env.DATABASE_POOL_URL || process.env.DATABASE_URL;
   const pool = globalForPrisma.pool ?? new Pool({
     connectionString,
-    max: process.env.NODE_ENV === "production" ? 20 : 10,
+    max: resolvePoolMax(),
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
     query_timeout: 35000,
@@ -79,13 +108,15 @@ export function getPrismaClient(): PrismaClient {
     options: "-c statement_timeout=30000",
   });
 
-  // An unhandled 'error' event on an idle pooled client would otherwise
-  // crash the Node process (classic pg + serverless issue). Log instead.
-  pool.on("error", (err) => {
-    console.error("[pg pool] idle client error:", err.message);
-  });
-
-  if (process.env.NODE_ENV !== "production") {
+  if (!globalForPrisma.pool) {
+    // An unhandled 'error' event on an idle pooled client would otherwise
+    // crash the Node process (classic pg + serverless issue). Log instead.
+    pool.on("error", (err) => {
+      console.error("[pg pool] idle client error:", err.message);
+    });
+    // Always cache the singleton pool across calls in both dev and production
+    // so getApplicationPool() / getPrismaClient() never leak pools or pay cold
+    // TCP/TLS handshakes per request.
     globalForPrisma.pool = pool;
   }
 
@@ -93,10 +124,8 @@ export function getPrismaClient(): PrismaClient {
   applicationPool = pool;
   const client = new PrismaConstructor({ adapter });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-    globalForPrisma.prismaVersion = SCHEMA_BUILD_VERSION;
-  }
+  globalForPrisma.prisma = client;
+  globalForPrisma.prismaVersion = SCHEMA_BUILD_VERSION;
 
   return client;
 }

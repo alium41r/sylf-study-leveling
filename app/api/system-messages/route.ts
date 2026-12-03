@@ -8,10 +8,17 @@ import { exposeChatImages } from "@/lib/ai/sylvie/image-storage";
 import { z } from "zod";
 import { hasOutputLimit } from "@/lib/ai/sylvie/completion";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 const directMessage = z.object({
   sessionId: z.number().int().positive().safe().optional(),
   content: z.string().trim().min(1).max(20_000),
   type: z.enum(["USER", "INFO", "SYSTEM"]).default("SYSTEM"),
+});
+
+const patchSystemMessagesSchema = z.object({
+  markAllRead: z.boolean().optional(),
+  messageIds: z.array(z.number().int().positive()).max(200).optional(),
 });
 
 /**
@@ -52,16 +59,17 @@ export async function GET(req: NextRequest) {
       where.sessionId = null;
     }
 
-    const messages = await prisma.systemMessage.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
-
-    // Also return the unread count for notification badges
-    const unreadCount = await prisma.systemMessage.count({
-      where: { userId: session.userId, read: false },
-    });
+    const [messages, unreadCount] = await Promise.all([
+      prisma.systemMessage.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+      }),
+      // Also return the unread count for notification badges
+      prisma.systemMessage.count({
+        where: { userId: session.userId, read: false },
+      }),
+    ]);
 
     return NextResponse.json({ messages: messages.map((message) => ({
       ...exposeChatImages(message),
@@ -70,9 +78,9 @@ export async function GET(req: NextRequest) {
       pendingAction: message.type === "INFO"
         ? parseSylvieAction(message.content, session.userId, message.sessionId, message.id) : undefined,
       plannerHandoff: message.type === "INFO" ? parsePlannerHandoff(message.content) : undefined,
-    })), unreadCount }, { status: 200 });
+    })), unreadCount }, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -85,17 +93,21 @@ export async function PATCH(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
-    const body = await req.json();
+    const parsed = patchSystemMessagesSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid messageIds payload" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const body = parsed.data;
 
     if (body.markAllRead) {
       await prisma.systemMessage.updateMany({
         where: { userId: session.userId, read: false },
         data: { read: true },
       });
-    } else if (body.messageIds && Array.isArray(body.messageIds)) {
+    } else if (body.messageIds && body.messageIds.length > 0) {
       await prisma.systemMessage.updateMany({
         where: {
           id: { in: body.messageIds },
@@ -105,9 +117,9 @@ export async function PATCH(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ message: "Messages updated" }, { status: 200 });
+    return NextResponse.json({ message: "Messages updated" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 

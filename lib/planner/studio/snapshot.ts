@@ -50,8 +50,8 @@ export function defaultSettings(dailyGoalMinutes: number): StudioSettings {
   return { ...DEFAULT_SETTINGS, dailyCap: Math.max(120, Math.min(360, Math.round((dailyGoalMinutes * 2) / 5) * 5)) };
 }
 
-export async function loadSpace(userId: number, dailyGoalMinutes: number): Promise<SpaceRow> {
-  const existing = await prisma.planningSpace.findUnique({ where: { userId } });
+export async function loadSpace(userId: number, dailyGoalMinutes: number, existingRow?: Awaited<ReturnType<typeof prisma.planningSpace.findUnique>>): Promise<SpaceRow> {
+  const existing = existingRow !== undefined ? existingRow : await prisma.planningSpace.findUnique({ where: { userId } });
   const row = existing ?? await prisma.planningSpace.upsert({
     where: { userId }, update: {},
     create: { userId, workModel: emptyWorkModel() as object, settings: defaultSettings(dailyGoalMinutes) as object },
@@ -108,13 +108,17 @@ export function horizonFor(base: number, today: string, models: WorkModel[], unt
 }
 
 export async function compileContext(userId: number, now = new Date(), options: { until?: string | null } = {}): Promise<CompiledContext> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, restDays: true, dailyGoalMinutes: true } });
+  // Parallelize header queries (user, planningSpace, open proposal) into 1 wave
+  const [user, existingSpace, pending] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, restDays: true, dailyGoalMinutes: true } }),
+    prisma.planningSpace.findUnique({ where: { userId } }),
+    prisma.planVersion.findFirst({ where: { space: { userId }, state: "PROPOSED" }, select: { workModel: true } }),
+  ]);
   const timezone = TimezoneService.validateTimezone(user.timezone) ? user.timezone : "UTC";
-  const space = await loadSpace(userId, user.dailyGoalMinutes);
+  const space = await loadSpace(userId, user.dailyGoalMinutes, existingSpace);
   const local = localParts(timezone, now);
   const today = local.date;
   // An open proposal's exams count too, so a proposal is always shown and re-checked over the days it was planned on.
-  const pending = await prisma.planVersion.findFirst({ where: { spaceId: space.id, state: "PROPOSED" }, select: { workModel: true } });
   const horizon = horizonFor(space.settings.horizonDays, today, [space.workModel, ...(pending ? [normalizeModel(pending.workModel)] : [])], options.until ?? null);
   const end = addDays(today, horizon);
   const historyStart = addDays(today, -28);

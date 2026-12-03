@@ -6,6 +6,8 @@ import { getSession } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 const updateStudyScheduleSchema = z.object({
   dailyGoalMinutes: z.number().int().min(10).max(1440).optional(),
   restDays: z.array(z.number().int().min(0).max(6)).max(6).optional(),
@@ -43,7 +45,7 @@ export async function GET(req: NextRequest) {
         restDays: user.restDays ?? [0],
         enableHpPenalty: user.enableHpPenalty ?? true,
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("GET /api/user/study-schedule error:", error);
@@ -73,7 +75,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const data: Record<string, any> = {};
+    const data: { dailyGoalMinutes?: number; restDays?: number[]; enableHpPenalty?: boolean } = {};
 
     if (parsed.data.dailyGoalMinutes !== undefined) {
       data.dailyGoalMinutes = parsed.data.dailyGoalMinutes;
@@ -96,9 +98,12 @@ export async function PATCH(req: NextRequest) {
       },
     }));
 
-    return NextResponse.json(updated, { status: 200 });
-  } catch (error: any) {
+    return NextResponse.json(updated, { status: 200, headers: NO_STORE_HEADERS });
+  } catch (error: unknown) {
     console.error("PATCH /api/user/study-schedule error:", error);
-    return NextResponse.json({ error: error?.message || "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Internal server error" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

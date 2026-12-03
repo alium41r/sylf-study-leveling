@@ -9,11 +9,12 @@ import { QuestDifficulty } from "@prisma/client";
 import { revalidateTag } from "next/cache";
 import { StudyScheduleService } from "@/lib/study-schedule-service";
 
-import { calculateSemanticScopeWeight, evaluateSyllabusScopeWithAI } from "@/lib/ai/scope-evaluator";
 import { reserveQuota, releaseQuota } from "@/lib/ai/usage-limiter";
 import { calculateQuestRewards } from "@/lib/difficulty-engine";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
 import { nextPage, pageLimit } from "@/lib/pagination";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 /**
  * GET /api/quests
@@ -133,8 +134,8 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    if (limit !== null) return NextResponse.json({ quests: enriched, nextCursor: paged.nextCursor }, { status: 200 });
-    return NextResponse.json(enriched, { status: 200 });
+    if (limit !== null) return NextResponse.json({ quests: enriched, nextCursor: paged.nextCursor }, { status: 200, headers: NO_STORE_HEADERS });
+    return NextResponse.json(enriched, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/quests error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -256,6 +257,9 @@ export async function POST(req: NextRequest) {
       subjectNodeId = node.id;
       subjectId = node.subjectId;
       evaluatedNodeSnapshot = JSON.stringify(node);
+
+      const { calculateSemanticScopeWeight, evaluateSyllabusScopeWithAI } =
+        await import("@/lib/ai/scope-evaluator");
 
       // S4: scope evaluation is quota-reserved like the dedicated endpoint.
       // A configured owner account bypasses the reservation (charged === false)
@@ -398,7 +402,7 @@ export async function POST(req: NextRequest) {
       }
     } catch {}
 
-    return NextResponse.json(quest, { status: 201 });
+    return NextResponse.json(quest, { status: 201, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("POST /api/quests error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -431,7 +435,7 @@ export async function DELETE(req: NextRequest) {
       },
     }));
 
-    return NextResponse.json({ success: true, count: result.count }, { status: 200 });
+    return NextResponse.json({ success: true, count: result.count }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
     console.error("Failed to bulk delete quests:", error);

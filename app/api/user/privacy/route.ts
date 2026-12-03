@@ -5,6 +5,8 @@ import { PrivacyLevel } from "@/lib/privacy-types";
 import { revalidateTag } from "next/cache";
 import { invalidateRedisKeys } from "@/lib/redis";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 // Reusable function to ensure a user has a privacy record
 async function getOrCreatePrivacy(userId: number) {
   let privacy = await prisma.userPrivacy.findUnique({ where: { userId } });
@@ -18,14 +20,14 @@ export async function GET(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const privacy = await getOrCreatePrivacy(payload.userId as number);
-    return NextResponse.json(privacy, { status: 200 });
+    return NextResponse.json(privacy, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("Privacy GET error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -33,7 +35,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json();
@@ -83,16 +85,16 @@ export async function PATCH(req: NextRequest) {
       const norm = user.username.toLowerCase();
       await invalidateRedisKeys(`user-data:${norm}`);
       try {
-        (revalidateTag as any)(`user-${norm}`, "max");
-        (revalidateTag as any)(`profile-stats-${norm}`, "max");
+        revalidateTag(`user-${norm}`, "max");
+        revalidateTag(`profile-stats-${norm}`, "max");
       } catch (cacheErr) {
         console.warn("[privacy] cache revalidation error:", cacheErr);
       }
     }
 
-    return NextResponse.json({ message: "Privacy settings updated", data: updatedPrivacy }, { status: 200 });
+    return NextResponse.json({ message: "Privacy settings updated", data: updatedPrivacy }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("Privacy PATCH error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

@@ -12,6 +12,9 @@ import { hash } from "bcryptjs";
 import { revalidateTag } from "next/cache";
 import { SKELETON_NODES } from "@/lib/skill-tree-skeleton";
 import { normalizeAppBackgroundId } from "@/lib/cosmetics-catalog";
+import { toCompactUserMediaUrl } from "@/lib/user-media";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 export async function POST(req: NextRequest) {
   try {
@@ -70,11 +73,11 @@ export async function POST(req: NextRequest) {
             totalStudyMinutes: currentUser.totalStudyMinutes,
             hasCompletedOnboarding: true,
             createdAt: currentUser.createdAt,
-            avatarUrl: currentUser.avatarUrl,
+            avatarUrl: toCompactUserMediaUrl(currentUser.id, "avatar", currentUser.avatarUrl),
             timezone: currentUser.timezone || "UTC",
           },
         },
-        { status: 200 }
+        { status: 200, headers: NO_STORE_HEADERS }
       );
 
       await attachReissuedSession(response, session, tokenPayload);
@@ -90,7 +93,7 @@ export async function POST(req: NextRequest) {
     const safeBackgroundId = normalizeAppBackgroundId(backgroundId) || "simple";
     const safeClassId = classId || avatarId || "class_scholar";
 
-    const userUpdates: any = {
+    const userUpdates: Record<string, string | boolean> = {
       activeTheme: safeThemeId,
       activeBackground: safeBackgroundId,
       activeAvatar: safeClassId,
@@ -238,10 +241,30 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Update user record
+      // Update user record with explicit select (avoid returning huge blobs)
       return tx.user.update({
         where: { id: userId },
         data: userUpdates,
+        select: {
+          id: true,
+          email: true,
+          username: true,
+          name: true,
+          scholarId: true,
+          verificationStatus: true,
+          hunterRank: true,
+          level: true,
+          currentXP: true,
+          hp: true,
+          maxHp: true,
+          streakDays: true,
+          totalStudyMinutes: true,
+          hasCompletedOnboarding: true,
+          tokenVersion: true,
+          createdAt: true,
+          avatarUrl: true,
+          timezone: true,
+        },
       });
     });
 
@@ -290,11 +313,11 @@ export async function POST(req: NextRequest) {
           totalStudyMinutes: updatedUser.totalStudyMinutes,
           hasCompletedOnboarding: true,
           createdAt: updatedUser.createdAt,
-          avatarUrl: updatedUser.avatarUrl,
+          avatarUrl: toCompactUserMediaUrl(updatedUser.id, "avatar", updatedUser.avatarUrl),
           timezone: updatedUser.timezone || "UTC",
         },
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
 
     // Set updated session cookie

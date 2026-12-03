@@ -9,6 +9,8 @@ import { invalidateRankingsCache } from "@/lib/cache-service";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 // Helper to authenticate
 async function getUserId(request: Request): Promise<number | null> {
   const session = await getSession(request);
@@ -19,16 +21,18 @@ async function getUserId(request: Request): Promise<number | null> {
 export async function GET(request: Request) {
   const userId = await getUserId(request);
   if (!userId)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
 
   try {
-    const facts = await readAchievementFacts(userId);
+    const [facts, claimedRecords] = await Promise.all([
+      readAchievementFacts(userId),
+      prisma.userAchievement.findMany({
+        where: { userId },
+        select: { achievementId: true, claimedAt: true },
+      }),
+    ]);
     if (!facts)
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    const claimedRecords = await prisma.userAchievement.findMany({
-      where: { userId },
-      select: { achievementId: true, claimedAt: true },
-    });
+      return NextResponse.json({ error: "User not found" }, { status: 404, headers: NO_STORE_HEADERS });
     const claimedSet = new Set(
       claimedRecords.map((record) => record.achievementId)
     );
@@ -44,12 +48,12 @@ export async function GET(request: Request) {
       (record) => !activeIds.has(record.achievementId)
     ).length;
 
-    return NextResponse.json({ achievements: enriched, retiredClaimedCount });
+    return NextResponse.json({ achievements: enriched, retiredClaimedCount }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error("Achievements GET Error:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -58,7 +62,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const userId = await getUserId(request);
   if (!userId)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
 
   try {
     const { achievementId } = await request.json().catch(() => ({}));
@@ -142,7 +146,7 @@ export async function POST(request: Request) {
       success: true,
       message: "Reward claimed!",
       user: safeUser,
-    });
+    }, { headers: NO_STORE_HEADERS });
     });
   } catch (error: unknown) {
     console.error("Achievement Claim Error:", error);
@@ -161,11 +165,11 @@ export async function POST(request: Request) {
       code === "23505" ||
       /ALREADY_CLAIMED/.test(message)
     ) {
-      return NextResponse.json({ error: "Already claimed" }, { status: 400 });
+      return NextResponse.json({ error: "Already claimed" }, { status: 400, headers: NO_STORE_HEADERS });
     }
     return NextResponse.json(
       { error: "Internal Server Error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

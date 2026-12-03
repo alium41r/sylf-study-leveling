@@ -12,11 +12,13 @@ import {
  * Returns the current authenticated user's active Focus Party (if any)
  * and all pending Focus Party invitations.
  */
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload) {
-      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId;
@@ -28,10 +30,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       activeParty,
       pendingInvites,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (err) {
     const mapped = mapFocusPartyError(err);
-    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.statusCode });
+    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.statusCode, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -44,7 +46,7 @@ export async function POST(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload) {
-      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId;
@@ -59,9 +61,9 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await createParty(userId, name);
-    return NextResponse.json(result, { status: 201 });
+    return NextResponse.json(result, { status: 201, headers: NO_STORE_HEADERS });
   } catch (err) {
     const mapped = mapFocusPartyError(err);
-    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.statusCode });
+    return NextResponse.json({ error: mapped.message, code: mapped.code }, { status: mapped.statusCode, headers: NO_STORE_HEADERS });
   }
 }

@@ -246,36 +246,6 @@ export class StudyScheduleService {
     monthIndex: number,
     options: { strict?: boolean } = {}
   ): Promise<MonthCalendarData> {
-    let user: {
-      id: number;
-      timezone: string;
-      dailyGoalMinutes: number;
-      restDays: number[];
-      enableHpPenalty: boolean;
-    } | null = null;
-
-    try {
-      user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          timezone: true,
-          dailyGoalMinutes: true,
-          restDays: true,
-          enableHpPenalty: true,
-        },
-      });
-    } catch (userErr) {
-      if (options.strict) throw userErr;
-      console.warn("StudyScheduleService user query fallback:", userErr);
-    }
-
-    if (options.strict && !user) throw new Error("Study schedule unavailable.");
-    const timezone = user?.timezone || "UTC";
-    const dailyGoalMinutes = Math.max(10, user?.dailyGoalMinutes ?? 120);
-    const restDays = user?.restDays ?? [0];
-    const enableHpPenalty = user?.enableHpPenalty ?? true;
-
     const dateStrings = this.getMonthDateStrings(year, monthIndex);
     const startDateStr = dateStrings[0];
     const endDateStr = dateStrings[dateStrings.length - 1];
@@ -286,10 +256,25 @@ export class StudyScheduleService {
     const monthEndObj = new Date(`${endDateStr}T23:59:59Z`);
     monthEndObj.setUTCDate(monthEndObj.getUTCDate() + 2);
 
-    // Fetch sessions, quests, objective milestones and floating rest days in parallel.
-    // The goal/floating queries are best-effort: older environments/schedule lookups
-    // must never break the calendar grid.
-    const [sessions, quests, goals, floatingRest] = await Promise.all([
+    // Fetch user settings, sessions, quests, objective milestones, and floating rest days
+    // in a single parallel wave (date bounds depend only on year/monthIndex).
+    const [user, sessions, quests, goals, floatingRest] = await Promise.all([
+      prisma.user
+        .findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            timezone: true,
+            dailyGoalMinutes: true,
+            restDays: true,
+            enableHpPenalty: true,
+          },
+        })
+        .catch((userErr) => {
+          if (options.strict) throw userErr;
+          console.warn("StudyScheduleService user query fallback:", userErr);
+          return null;
+        }),
       prisma.studySession.findMany({
         where: {
           userId,
@@ -362,6 +347,12 @@ export class StudyScheduleService {
           return [];
         }),
     ]);
+
+    if (options.strict && !user) throw new Error("Study schedule unavailable.");
+    const timezone = user?.timezone || "UTC";
+    const dailyGoalMinutes = Math.max(10, user?.dailyGoalMinutes ?? 120);
+    const restDays = user?.restDays ?? [0];
+    const enableHpPenalty = user?.enableHpPenalty ?? true;
 
     // Map objective deadlines (stored as UTC representational midnight) to
     // the user's local calendar days and keep only those in this month.

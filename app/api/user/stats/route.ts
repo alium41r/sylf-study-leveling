@@ -5,68 +5,100 @@ import { getSession } from "@/lib/auth-server";
 import { xpForNextLevel } from "@/lib/game-engine";
 import { formatScholarId } from "@/lib/scholar-id";
 import { TimezoneService } from "@/lib/timezone-service";
+import { getUserTimezone } from "@/lib/timezone-server";
 import { getCognitiveEffects } from "@/lib/cognitive-stats";
 import { storedStudySeconds, studySessionIsRunning } from "@/lib/session-math";
 import { isEmailInAdminBootstrap } from "@/lib/auth-admin";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      const res = NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const res = NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
       expireSessionCookie(res, req);
       return res;
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: {
-        id: true,
-        email: true,
-        username: true,
-        name: true,
-        password: true,
-        scholarId: true,
-        verificationStatus: true,
-        avatarUrl: true,
-        bannerUrl: true,
-        bio: true,
-        activeAvatar: true,
-        activeFrame: true,
-        activeTitle: true,
-        activeAura: true,
-        activeNameColor: true,
-        activeTheme: true,
-        activeBackground: true,
-        characterConfig: true,
-        socialLinks: true,
-        hunterRank: true,
-        level: true,
-        currentXP: true,
-        hp: true,
-        maxHp: true,
-        streakDays: true,
-        totalStudyMinutes: true,
-        totalStudySeconds: true,
-        lastActiveDate: true,
-        createdAt: true,
-        sylph: true,
-        timezone: true,
-        hasCompletedOnboarding: true,
-        isAdmin: true,
-        stats: {
-          select: { endurance: true },
+    const primedTimezone = await getUserTimezone(session.userId);
+    const now = new Date();
+    const readTodaySessions = (tz: string) => {
+      const todayStart = TimezoneService.getStartOfDayUTC(tz, now);
+      const todayDate = TimezoneService.getUserLocalDate(tz, now);
+      return prisma.studySession.findMany({
+        where: {
+          userId: session.userId,
+          OR: [
+            { executionState: null, startedAt: { gte: todayStart } },
+            { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: todayDate } },
+          ],
         },
-      },
-    });
+        select: {
+          id: true,
+          subjectId: true,
+          questId: true,
+          durationMinutes: true,
+          durationSeconds: true,
+          startedAt: true,
+          endedAt: true,
+          executionState: true,
+        },
+      });
+    };
+
+    const [user, initialTodaySessions] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: {
+          id: true,
+          email: true,
+          username: true,
+          name: true,
+          password: true,
+          scholarId: true,
+          verificationStatus: true,
+          avatarUrl: true,
+          bannerUrl: true,
+          bio: true,
+          activeAvatar: true,
+          activeFrame: true,
+          activeTitle: true,
+          activeAura: true,
+          activeNameColor: true,
+          activeTheme: true,
+          activeBackground: true,
+          characterConfig: true,
+          socialLinks: true,
+          hunterRank: true,
+          level: true,
+          currentXP: true,
+          hp: true,
+          maxHp: true,
+          streakDays: true,
+          totalStudyMinutes: true,
+          totalStudySeconds: true,
+          lastActiveDate: true,
+          createdAt: true,
+          sylph: true,
+          timezone: true,
+          hasCompletedOnboarding: true,
+          isAdmin: true,
+          stats: {
+            select: { endurance: true },
+          },
+        },
+      }),
+      readTodaySessions(primedTimezone),
+    ]);
 
     if (!user) {
-      const res = NextResponse.json({ error: "User not found" }, { status: 401 });
+      const res = NextResponse.json({ error: "User not found" }, { status: 401, headers: NO_STORE_HEADERS });
       expireSessionCookie(res, req);
       return res;
     }
-    
+
     // Controlled admin bootstrap fallback
     if (!user.isAdmin && user.verificationStatus === "VERIFIED" && isEmailInAdminBootstrap(user.email)) {
       await prisma.user.update({
@@ -76,27 +108,10 @@ export async function GET(req: NextRequest) {
       user.isAdmin = true;
     }
 
-    const timezone = user.timezone || "UTC";
-    const todayStart = TimezoneService.getStartOfDayUTC(timezone);
-
-    // Fetch user's study sessions from today
-    const todaySessions = await prisma.studySession.findMany({
-      where: {
-        userId: user.id,
-        OR: [{ executionState: null, startedAt: { gte: todayStart } },
-          { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: TimezoneService.getUserLocalDate(timezone) } }],
-      },
-      select: {
-        id: true,
-        subjectId: true,
-        questId: true,
-        durationMinutes: true,
-        durationSeconds: true,
-        startedAt: true,
-        endedAt: true,
-        executionState: true,
-      },
-    });
+    const userTimezone = user.timezone && TimezoneService.validateTimezone(user.timezone) ? user.timezone : "UTC";
+    const todaySessions = userTimezone === primedTimezone
+      ? initialTodaySessions
+      : await readTodaySessions(userTimezone);
 
     let completedTodaySeconds = 0;
     let todayStudySeconds = 0;
@@ -138,13 +153,13 @@ export async function GET(req: NextRequest) {
         activeSessionQuestId: activeTime?.questId ?? null,
         activeSessionStudySeconds: activeTime?.durationSeconds ?? 0,
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("GET /api/user/stats error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

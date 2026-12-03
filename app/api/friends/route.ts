@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { TimezoneService } from "@/lib/timezone-service";
+import { getUserTimezone } from "@/lib/timezone-server";
 import { isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
 import { selectedCompanionsForUsers } from "@/lib/pixel-companion-service";
@@ -22,17 +23,21 @@ function studyAggregateFailed(error: unknown): never[] {
  * every session row per friend through a nested include. Independent reads
  * (user timezone, friendships, blocked rows) run in parallel.
  */
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
+    const compact = req.nextUrl.searchParams.get("compact") === "1";
     const now = new Date();
-    const twoMinAgo = new Date(Date.now() - 2 * 60 * 1000);
-    const twelveHoursAgo = new Date(Date.now() - 12 * 3600 * 1000);
+    const twoMinAgo = new Date(now.getTime() - 2 * 60 * 1000);
+    const threeMinAgo = new Date(now.getTime() - 180_000);
+    const twelveHoursAgo = new Date(now.getTime() - 12 * 3600 * 1000);
 
     const FRIEND_FIELDS = {
       id: true,
@@ -48,16 +53,13 @@ export async function GET(req: NextRequest) {
       activeFrame: true,
       activeTitle: true,
       activeAura: true,
-      characterConfig: true,
+      characterConfig: !compact,
       privacy: { select: { showOnlineStatus: true, showCurrentSession: true, showStudyHours: true, showRank: true } },
     } as const;
 
-    // ── Independent reads in parallel ─────────────────────────
-    const [user, friendships, blockedRows] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { timezone: true },
-      }),
+    // ── Independent reads in parallel (timezone hits getSession-primed cache) ──
+    const [timezone, friendships, blockedRows] = await Promise.all([
+      getUserTimezone(userId),
       prisma.friendship.findMany({
         where: {
           OR: [{ userId }, { friendId: userId }],
@@ -73,8 +75,8 @@ export async function GET(req: NextRequest) {
       `.catch(() => []),
     ]);
 
-    const timezone = user?.timezone || "UTC";
-    const todayStart = TimezoneService.getStartOfDayUTC(timezone);
+    const todayStart = TimezoneService.getStartOfDayUTC(timezone, now);
+    const todayLocalDate = TimezoneService.getUserLocalDate(timezone, now);
 
     const blockedUserIds = new Set(
       blockedRows.flatMap((r) => [r.blockedId, r.userId]).filter((id) => id !== userId)
@@ -98,23 +100,31 @@ export async function GET(req: NextRequest) {
             prisma.$queryRaw<Array<{ userId: number; seconds: number; todaySeconds: number }>>`
               SELECT "userId", COALESCE(SUM(CASE WHEN "endedAt" IS NOT NULL THEN "durationSeconds" ELSE 0 END), 0)::int AS seconds,
                 COALESCE(SUM("durationSeconds"), 0)::int AS "todaySeconds"
-              FROM "StudySession" AS s
+              FROM "StudySession"
               WHERE "userId" = ANY(${friendIds}::int[])
-                AND CASE WHEN to_jsonb(s)->'executionContext'->>'actualCivilDate' IS NOT NULL
-                  THEN to_jsonb(s)->'executionContext'->>'actualCivilDate' = ${TimezoneService.getUserLocalDate(timezone)}
-                  ELSE "startedAt" >= ${todayStart} END
+                AND (
+                  ("executionState" IS NOT NULL AND "executionContext"->>'actualCivilDate' = ${todayLocalDate})
+                  OR ("executionState" IS NULL AND "startedAt" >= ${todayStart})
+                )
               GROUP BY "userId"
             `.catch(studyAggregateFailed),
             prisma.$queryRaw<Array<{ userId: number; startedAt: Date }>>`
               SELECT "userId", MAX("startedAt") AS "startedAt"
-              FROM "StudySession" AS s
+              FROM "StudySession"
               WHERE "userId" = ANY(${friendIds}::int[])
                 AND "endedAt" IS NULL
-                AND (to_jsonb(s)->>'executionState' = 'RUNNING' OR to_jsonb(s)->>'executionState' IS NULL
-                  AND ("startedAt" >= ${new Date(now.getTime() - 180_000)} OR "durationSeconds" > 0 AND "startedAt" >= ${twelveHoursAgo}))
+                AND (
+                  "executionState" = 'RUNNING'
+                  OR (
+                    "executionState" IS NULL
+                    AND ("startedAt" >= ${threeMinAgo} OR ("durationSeconds" > 0 AND "startedAt" >= ${twelveHoursAgo}))
+                  )
+                )
               GROUP BY "userId"
             `.catch(studyAggregateFailed),
-            selectedCompanionsForUsers(friendIds, userId, "friends"),
+            compact
+              ? Promise.resolve(new Map())
+              : selectedCompanionsForUsers(friendIds, userId, "friends"),
           ])
         : [[], [], new Map()];
 
@@ -192,13 +202,11 @@ export async function GET(req: NextRequest) {
       return (a.name || a.username).localeCompare(b.name || b.username);
     });
 
-    // Short-lived private cache: the social page polls every 15s, so letting
-    // multiple tabs/windows share a fresh-enough response cuts redundant DB work.
     return NextResponse.json(result, {
-      headers: { "Cache-Control": "private, max-age=8, stale-while-revalidate=10" },
+      headers: NO_STORE_HEADERS,
     });
   } catch (error) {
     console.error("GET friends error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

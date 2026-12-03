@@ -4,6 +4,8 @@ import { getSession } from "@/lib/auth-server";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 /**
  * GET /api/ai-costs
  * Diagnostic token/cost telemetry for the authenticated user's AI usage
@@ -15,7 +17,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -148,10 +150,10 @@ export async function GET(req: NextRequest) {
         today: aggregate(dayStart),
         last7Days: aggregate(weekStart),
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch {
     console.error("GET /api/ai-costs unavailable");
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

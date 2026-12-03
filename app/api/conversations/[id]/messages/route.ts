@@ -6,6 +6,14 @@ import { rateLimit } from "@/lib/rate-limit";
 import { areAnyUsersBlocked } from "@/lib/block-service";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 const SENDER_SELECT = {
   id: true,
   name: true,
@@ -29,28 +37,35 @@ export async function GET(
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const conversationId = parseInt(id);
+    const conversationId = parseStrictPositiveInt(id);
+    if (conversationId === null) {
+      return NextResponse.json({ error: "Invalid conversation ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = session.userId;
+
+    const afterParam = req.nextUrl.searchParams.get("after");
+    if (!afterParam || !/^\d+$/.test(afterParam)) {
+      return NextResponse.json({ error: "Invalid 'after' parameter" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
+    const afterId = Number(afterParam);
+    if (!Number.isSafeInteger(afterId)) {
+      return NextResponse.json({ error: "Invalid 'after' parameter" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
 
     const participant = await prisma.conversationParticipant.findUnique({
       where: { userId_conversationId: { userId, conversationId } },
     });
     if (!participant) {
-      return NextResponse.json({ error: "Not a participant" }, { status: 403 });
-    }
-
-    const afterParam = req.nextUrl.searchParams.get("after");
-    if (!afterParam || !/^\d+$/.test(afterParam)) {
-      return NextResponse.json({ error: "Invalid 'after' parameter" }, { status: 400 });
+      return NextResponse.json({ error: "Not a participant" }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
     const messages = (
       await prisma.message.findMany({
-        where: { conversationId, id: { gt: parseInt(afterParam) } },
+        where: { conversationId, id: { gt: afterId } },
         include: { sender: { select: SENDER_SELECT } },
         orderBy: { id: "asc" },
         // Oldest first, so a poller that gets a full page simply asks again from its last id.
@@ -66,10 +81,10 @@ export async function GET(
         : m.sender,
     }));
 
-    return NextResponse.json({ messages }, { status: 200 });
+    return NextResponse.json({ messages }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET messages error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -85,11 +100,14 @@ export async function POST(
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const conversationId = parseInt(id);
+    const conversationId = parseStrictPositiveInt(id);
+    if (conversationId === null) {
+      return NextResponse.json({ error: "Invalid conversation ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = session.userId;
     const body = await req.json();
 
@@ -168,9 +186,9 @@ export async function POST(
         : message.sender,
     };
 
-    return NextResponse.json(compactMessage, { status: 201 });
+    return NextResponse.json(compactMessage, { status: 201, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("POST message error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

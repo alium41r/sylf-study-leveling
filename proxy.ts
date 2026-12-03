@@ -149,8 +149,10 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      * - public assets (.svg, .png, .jpg, .jpeg, .gif, .webp, .ico, .woff, .woff2)
-     * - api/auth routes
+     * - api routes (API handlers enforce auth via getSession(); /api/dev is matched explicitly below)
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$|api/auth).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff|woff2)$|api/|api$).*)",
+    "/api/dev",
+    "/api/dev/:path*",
   ],
 };

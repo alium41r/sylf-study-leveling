@@ -22,6 +22,7 @@ import {
   dateKeySchema,
 } from "./contracts";
 import { TimezoneService } from "@/lib/timezone-service";
+import { getUserTimezone } from "@/lib/timezone-server";
 import type { z } from "zod";
 
 function sameNoteDocument(a: unknown, b: unknown): boolean {
@@ -51,7 +52,8 @@ export class CalendarError extends Error {
 export async function readPersonalCalendar(
   userId: number,
   start: string,
-  end: string
+  end: string,
+  options?: { eventsOnly?: boolean; timezone?: string }
 ) {
   if (
     !dateKeySchema.safeParse(start).success ||
@@ -60,13 +62,27 @@ export async function readPersonalCalendar(
     Date.parse(end) - Date.parse(start) > 93 * 86400000
   )
     throw new CalendarError("Choose a range of up to 93 days.", 400);
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { timezone: true },
-  });
-  const timezone = TimezoneService.validateTimezone(user.timezone)
-    ? user.timezone
-    : "UTC";
+  const timezone = options?.timezone
+    ? TimezoneService.validateTimezone(options.timezone)
+      ? options.timezone
+      : "UTC"
+    : await getUserTimezone(userId);
+  if (options?.eventsOnly) {
+    const events = await readUnifiedCalendarEvents(
+      userId,
+      start,
+      end,
+      timezone,
+      false,
+      false
+    );
+    return {
+      events: events.events,
+      notes: [],
+      externalCoverage: events.coverage,
+      sharedCount: 0,
+    };
+  }
   const [events, notes, sharedCount] = await Promise.all([
     readUnifiedCalendarEvents(userId, start, end, timezone, false, false),
     prisma.$queryRaw<

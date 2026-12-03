@@ -17,6 +17,8 @@ export interface CachedLeaderboardEntry {
   privacy: { profileVisibility: string; showRank: string; showStudyHours: string };
 }
 
+export const GLOBAL_RANKINGS_REDIS_KEY = "rankings:global:v2";
+
 /**
  * In-memory cached global leaderboard data.
  * Revalidates every 5 minutes (300s) or on-demand via tag 'global-rankings'.
@@ -25,7 +27,7 @@ export const getCachedGlobalRankings = unstable_cache(
   async (): Promise<CachedLeaderboardEntry[]> => {
     // Redis (or in-process fallback) absorbs the leaderboard reads across
     // serverless instances; the DB only recomputes every 120s per key.
-    const allUsers = await cachedWithRedis("rankings:global:v2", 120, async () => {
+    const allUsers = await cachedWithRedis(GLOBAL_RANKINGS_REDIS_KEY, 120, async () => {
       return prisma.user.findMany({
         select: {
           id: true,
@@ -121,7 +123,7 @@ export function invalidateRankingsCache() {
   }
   // Best-effort Redis invalidation so other serverless instances pick up
   // the fresh leaderboard immediately.
-  invalidateRedisKeys("rankings:global").catch((err) =>
+  invalidateRedisKeys(GLOBAL_RANKINGS_REDIS_KEY).catch((err) =>
     console.warn("Failed to invalidate rankings Redis key:", err)
   );
 }

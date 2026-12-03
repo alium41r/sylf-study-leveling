@@ -11,6 +11,8 @@ import {
   targetDateToWeeks,
 } from "@/lib/goal-theme";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 const createGoalSchema = z.object({
   title: z.string().min(1, "Goal title is required"),
   description: z.string().optional(),
@@ -18,6 +20,10 @@ const createGoalSchema = z.object({
   effortLevel: z.enum(["RELAXED", "NORMAL", "INTENSE", "EXTREME"]).default("NORMAL"),
   targetDate: z.string().optional(),
   color: z.enum(GOAL_COLOR_TOKENS).optional(),
+});
+
+const deleteGoalsSchema = z.object({
+  ids: z.array(z.number().int().positive()).min(1).max(100),
 });
 
 /**
@@ -28,7 +34,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const goals = await prisma.goal.findMany({
@@ -48,9 +54,9 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(goals, { status: 200 });
+    return NextResponse.json(goals, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -63,7 +69,7 @@ export async function POST(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json();
@@ -71,7 +77,7 @@ export async function POST(req: NextRequest) {
     if (!validation.success) {
       return NextResponse.json(
         { error: "Invalid data", details: validation.error.format() },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -86,10 +92,10 @@ export async function POST(req: NextRequest) {
       try {
         effectiveTargetDate = targetDateToUtc(targetDate);
         effectiveTargetWeeks = targetDateToWeeks(effectiveTargetDate);
-      } catch (e) {
+      } catch {
         return NextResponse.json(
           { error: "Invalid targetDate. Expected YYYY-MM-DD." },
-          { status: 400 }
+          { status: 400, headers: NO_STORE_HEADERS }
         );
       }
     }
@@ -115,9 +121,9 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json(goal, { status: 201 });
+    return NextResponse.json(goal, { status: 201, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -130,18 +136,17 @@ export async function DELETE(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
-    const body = await req.json();
-    const { ids } = body;
-
-    if (!Array.isArray(ids) || ids.length === 0) {
-      return NextResponse.json({ error: "No IDs provided" }, { status: 400 });
+    const parsed = deleteGoalsSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid IDs provided" }, { status: 400, headers: NO_STORE_HEADERS });
     }
+    const { ids } = parsed.data;
 
     const guarded = await deleteUnlinkedGoals(session.userId, ids);
-    if (guarded) return NextResponse.json({ success: true, count: guarded.goals });
+    if (guarded) return NextResponse.json({ success: true, count: guarded.goals }, { headers: NO_STORE_HEADERS });
     await assertNoPlannerGoals(session.userId, ids);
     // Since onDelete: Cascade is NOT fully reliable across all database wrappers, 
     // it's a good practice to delete quests associated with the goals first (if needed).
@@ -160,10 +165,10 @@ export async function DELETE(req: NextRequest) {
       },
     }));
 
-    return NextResponse.json({ success: true, count: result.count }, { status: 200 });
+    return NextResponse.json({ success: true, count: result.count }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
     console.error("Failed to bulk delete goals:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

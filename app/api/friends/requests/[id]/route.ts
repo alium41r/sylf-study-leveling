@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * PATCH /api/friends/requests/[id]
  * Accept or reject a friend request.
@@ -14,17 +22,20 @@ export async function PATCH(
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const requestId = parseInt(id);
+    const requestId = parseStrictPositiveInt(id);
+    if (requestId === null) {
+      return NextResponse.json({ error: "Invalid request ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = session.userId;
     const body = await req.json();
     const { action } = body;
 
     if (!["ACCEPT", "REJECT"].includes(action)) {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid action" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     // Verify the request exists and is for this user
@@ -33,7 +44,7 @@ export async function PATCH(
     });
 
     if (!friendRequest) {
-      return NextResponse.json({ error: "Request not found" }, { status: 404 });
+      return NextResponse.json({ error: "Request not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     if (action === "ACCEPT") {
@@ -70,9 +81,9 @@ export async function PATCH(
       });
     }
 
-    return NextResponse.json({ success: true, action });
+    return NextResponse.json({ success: true, action }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("PATCH friend request error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

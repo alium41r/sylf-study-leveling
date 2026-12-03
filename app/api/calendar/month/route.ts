@@ -1,22 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { getSession } from "@/lib/auth-server";
 import { isNativeSession } from "@/lib/auth";
 import { StudyScheduleService } from "@/lib/study-schedule-service";
 import { HpPenaltyService } from "@/lib/hp-penalty-service";
+import { TimezoneService } from "@/lib/timezone-service";
+import { getUserTimezone } from "@/lib/timezone-server";
 
 export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+const reconciledDayByUser = new Map<number, string>();
+
+function markReconciledToday(userId: number, today: string): boolean {
+  if (reconciledDayByUser.get(userId) === today) return false;
+  if (reconciledDayByUser.size >= 5000) reconciledDayByUser.clear();
+  reconciledDayByUser.set(userId, today);
+  return true;
+}
 
 /**
  * GET /api/calendar/month?year=YYYY&month=M
  * Returns the calendar month grid with enriched day statistics, targets, rest days,
  * and subject/quest breakdowns.
- * Also performs lazy HP penalty reconciliation for past missed active days.
+ * Schedules HP penalty reconciliation non-blockingly via after() at most once per local day.
  */
 export async function GET(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId as number;
@@ -36,21 +48,33 @@ export async function GET(req: NextRequest) {
       month = now.getMonth();
     }
 
-    // 1. Trigger lazy HP penalty reconciliation. Sylf Native has no HP, so reading its calendar never charges anyone.
-    if (!isNativeSession(payload)) {
+    // Fetch enriched calendar month data immediately without blocking on HP reconciliation.
+    const [timezone, monthData] = await Promise.all([
+      getUserTimezone(userId),
+      StudyScheduleService.getMonthCalendarData(userId, year, month),
+    ]);
+
+    // Trigger lazy HP penalty reconciliation non-blockingly at most once per local day.
+    // Sylf Native has no HP, so reading its calendar never charges anyone.
+    const todayLocal = TimezoneService.getUserLocalDate(timezone, now);
+    if (!isNativeSession(payload) && markReconciledToday(userId, todayLocal)) {
       try {
-        await HpPenaltyService.reconcileDailyHpPenalty(userId);
-      } catch (penaltyError) {
-        console.warn("Lazy HP penalty reconciliation blip in calendar API:", penaltyError);
+        after(async () => {
+          try {
+            await HpPenaltyService.reconcileDailyHpPenalty(userId, timezone);
+          } catch (penaltyError) {
+            reconciledDayByUser.delete(userId);
+            console.warn("Lazy HP penalty reconciliation blip in calendar API:", penaltyError);
+          }
+        });
+      } catch {
+        // Direct unit tests may have no Next.js request lifecycle for after().
       }
     }
 
-    // 2. Fetch enriched calendar month data
-    const monthData = await StudyScheduleService.getMonthCalendarData(userId, year, month);
-
-    return NextResponse.json(monthData, { status: 200 });
+    return NextResponse.json(monthData, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/calendar/month error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

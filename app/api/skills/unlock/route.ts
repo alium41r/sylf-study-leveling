@@ -10,6 +10,8 @@ import {
 } from "@/lib/skill-tree-skeleton";
 import type { SkillBranch } from "@/lib/skill-tree";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession(req);
@@ -72,15 +74,9 @@ export async function POST(req: NextRequest) {
 
     // Atomic, durable unlock via SECURITY DEFINER RPC (row-locked,
     // idempotent, prerequisite + SP validated inside Postgres).
-    const rows = await prisma.$queryRawUnsafe<
+    const rows = await prisma.$queryRaw<
       Array<{ success: boolean; remaining_sp: number; unlocked_node_key: string }>
-    >(
-      `SELECT * FROM public.unlock_skill_node_atomic($1::text, $2::text, $3::int, $4::text[])`,
-      String(userId),
-      fullNodeKey,
-      skeletonNode.costSP,
-      satisfiedPrereqKeys
-    );
+    >`SELECT * FROM public.unlock_skill_node_atomic(${String(userId)}::text, ${fullNodeKey}::text, ${skeletonNode.costSP}::int, ${satisfiedPrereqKeys}::text[])`;
 
     const rpcResult = rows[0];
     if (!rpcResult || !rpcResult.success) {
@@ -109,32 +105,36 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(result, { status: 200 });
-  } catch (error: any) {
+    return NextResponse.json(result, { status: 200, headers: NO_STORE_HEADERS });
+  } catch (error: unknown) {
     console.error("POST /api/skills/unlock error:", error);
 
+    const errObj = typeof error === "object" && error !== null ? (error as { code?: unknown; message?: unknown }) : null;
+    const code = typeof errObj?.code === "string" ? errObj.code : "";
+    const message = typeof errObj?.message === "string" ? errObj.message : error instanceof Error ? error.message : "";
+
     // Map atomic-RPC error codes to precise client responses.
-    if (error?.code === "A0003" || /ALREADY_UNLOCKED/.test(error?.message || "")) {
+    if (code === "A0003" || /ALREADY_UNLOCKED/.test(message)) {
       return NextResponse.json(
         { error: "Skill node already unlocked", alreadyUnlocked: true },
-        { status: 409 }
+        { status: 409, headers: NO_STORE_HEADERS }
       );
     }
-    if (error?.code === "A0004" || /PREREQUISITES_UNMET/.test(error?.message || "")) {
+    if (code === "A0004" || /PREREQUISITES_UNMET/.test(message)) {
       return NextResponse.json(
         { error: "Prerequisite skill nodes not unlocked" },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
-    if (error?.code === "A0005" || /INSUFFICIENT_SKILL_POINTS/.test(error?.message || "")) {
+    if (code === "A0005" || /INSUFFICIENT_SKILL_POINTS/.test(message)) {
       return NextResponse.json(
         { error: "Insufficient Skill Points" },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
     return NextResponse.json(
-      { error: error?.message || "Failed to unlock skill node" },
-      { status: 500 }
+      { error: message || "Failed to unlock skill node" },
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

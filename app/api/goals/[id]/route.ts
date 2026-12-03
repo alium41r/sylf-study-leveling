@@ -23,6 +23,14 @@ const updateGoalSchema = z.object({
 
 type RouteParams = { params: Promise<{ id: string }> };
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * GET /api/goals/[id]
  * Get a single goal with all its quests.
@@ -32,12 +40,16 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
+    }
+    const goalId = parseStrictPositiveInt(id);
+    if (goalId === null) {
+      return NextResponse.json({ error: "Invalid goal ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const goal = await prisma.goal.findFirst({
       where: {
-        id: parseInt(id),
+        id: goalId,
         userId: session.userId,
       },
       include: {
@@ -48,12 +60,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
     });
 
     if (!goal) {
-      return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+      return NextResponse.json({ error: "Goal not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
-    return NextResponse.json(goal, { status: 200 });
+    return NextResponse.json(goal, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -66,7 +78,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
+    }
+    const goalId = parseStrictPositiveInt(id);
+    if (goalId === null) {
+      return NextResponse.json({ error: "Invalid goal ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json();
@@ -74,16 +90,16 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     if (!validation.success) {
       return NextResponse.json(
         { error: "Invalid data", details: validation.error.format() },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
     // Verify ownership
     const existing = await prisma.goal.findFirst({
-      where: { id: parseInt(id), userId: session.userId },
+      where: { id: goalId, userId: session.userId },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+      return NextResponse.json({ error: "Goal not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     const dataToUpdate: Record<string, unknown> = { ...validation.data };
@@ -99,28 +115,28 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
           const parsed = targetDateToUtc(validation.data.targetDate);
           dataToUpdate.targetDate = parsed;
           dataToUpdate.targetWeeks = validation.data.targetWeeks ?? targetDateToWeeks(parsed);
-        } catch (e) {
+        } catch {
           return NextResponse.json(
             { error: "Invalid targetDate. Expected YYYY-MM-DD." },
-            { status: 400 }
+            { status: 400, headers: NO_STORE_HEADERS }
           );
         }
       }
     }
 
     if (dataToUpdate.color !== undefined && !isGoalColorToken(dataToUpdate.color)) {
-      return NextResponse.json({ error: "Invalid color token." }, { status: 400 });
+      return NextResponse.json({ error: "Invalid color token." }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    const updated = await manualPlannerGoal(session.userId, parseInt(id), dataToUpdate) ?? await executionTransaction(session.userId, tx => tx.goal.update({
-      where: { id: parseInt(id) },
+    const updated = await manualPlannerGoal(session.userId, goalId, dataToUpdate) ?? await executionTransaction(session.userId, tx => tx.goal.update({
+      where: { id: goalId },
       data: dataToUpdate,
     }));
 
-    return NextResponse.json(updated, { status: 200 });
+    return NextResponse.json(updated, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -133,23 +149,27 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     const { id } = await params;
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
+    }
+    const goalId = parseStrictPositiveInt(id);
+    if (goalId === null) {
+      return NextResponse.json({ error: "Invalid goal ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     // Verify ownership
     const existing = await prisma.goal.findFirst({
-      where: { id: parseInt(id), userId: session.userId },
+      where: { id: goalId, userId: session.userId },
     });
     if (!existing) {
-      return NextResponse.json({ error: "Goal not found" }, { status: 404 });
+      return NextResponse.json({ error: "Goal not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
-    await assertNoPlannerGoals(session.userId, [parseInt(id)]);
-    await executionTransaction(session.userId, tx => tx.goal.delete({ where: { id: parseInt(id) } }));
+    await assertNoPlannerGoals(session.userId, [goalId]);
+    await executionTransaction(session.userId, tx => tx.goal.delete({ where: { id: goalId } }));
 
-    return NextResponse.json({ message: "Goal abandoned" }, { status: 200 });
+    return NextResponse.json({ message: "Goal abandoned" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

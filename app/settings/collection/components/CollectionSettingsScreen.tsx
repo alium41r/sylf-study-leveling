@@ -26,6 +26,8 @@ import {
   type CollectionCosmetic,
 } from "@/lib/system-collection";
 import { LibraryEmpty, SystemLibrary } from "../../components/SystemLibrary";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { CardGridSkeleton } from "@/app/components/ui/DeferredLoading";
 import styles from "../../components/SystemLibrary.module.css";
 
 type Section =
@@ -147,6 +149,11 @@ function CollectionContent() {
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const userId = user?.id;
+  const isCollectionLoading = !user || loading;
+  const deferred = useDeferredLoading(isCollectionLoading, {
+    stickyReady: true,
+    resetKey: `${userId ?? "guest"}:${revision}`,
+  });
 
   useEffect(() => {
     if (!userId) return;
@@ -352,10 +359,25 @@ function CollectionContent() {
               )}
             </div>
           )}
-          {!user || loading ? (
-            <p className={styles.loading} role="status">
-              Opening your collection…
-            </p>
+          {!deferred.showContent || !user ? (
+            deferred.showSkeleton ? (
+              <CardGridSkeleton
+                cards={6}
+                columnsClassName={styles.grid}
+                cardHeight={168}
+                minHeight={360}
+                slow={deferred.slow}
+                onRetry={() => {
+                  setLoading(true);
+                  setErrors([]);
+                  setData(EMPTY);
+                  setRevision((value) => value + 1);
+                }}
+                label="Opening your collection…"
+              />
+            ) : (
+              <div className="min-h-[360px]" aria-busy="true" />
+            )
           ) : (
             <>
               {section === "items" &&

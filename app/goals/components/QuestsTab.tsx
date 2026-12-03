@@ -7,6 +7,8 @@ import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { resolveGoalColor } from "@/lib/goal-theme";
 import CustomDatePicker from "../../components/CustomDatePicker";
 import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import styles from "../Goals.module.css";
@@ -124,15 +126,28 @@ export function QuestsTab() {
       .catch(console.error);
   };
 
+  const deferred = useDeferredLoading(isLoading, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
   useEffect(() => {
     fetchQuests();
   }, [user?.id]);
 
-  if (isLoading) {
+  if (!deferred.showContent) {
+    if (!deferred.showSkeleton) {
+      return <div className="min-h-[420px] w-full" aria-busy="true" />;
+    }
     return (
-      <div className="p-12 text-center text-muted">
-        Loading Quests...
-      </div>
+      <ListSkeleton
+        rows={5}
+        showHeader
+        minHeight={420}
+        slow={deferred.slow}
+        onRetry={() => fetchQuests(true)}
+        label="Loading Quests..."
+      />
     );
   }
 

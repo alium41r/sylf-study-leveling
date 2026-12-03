@@ -7,6 +7,8 @@ import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import MarkdownRenderer from "../../components/LazyMarkdownRenderer";
 import CustomDatePicker from "../../components/CustomDatePicker";
 import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import {
   GOAL_COLOR_TOKENS,
   GOAL_COLOR_PALETTE,
@@ -139,18 +141,28 @@ export function GoalsTab() {
       });
   };
 
+  const deferred = useDeferredLoading(isLoading, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
   useEffect(() => {
     fetchGoals();
   }, [user?.id]);
 
-  if (isLoading) {
+  if (!deferred.showContent) {
+    if (!deferred.showSkeleton) {
+      return <div className="min-h-[380px] w-full" aria-busy="true" />;
+    }
     return (
-      <div className={`${styles.card} p-12 text-center flex flex-col items-center justify-center`}>
-        <div className="w-8 h-8 border-2 border-accent-primary-light/30 border-t-accent-primary-light rounded-full animate-spin mb-3" />
-        <span className="font-['Rajdhani'] text-sm tracking-widest uppercase font-semibold" style={{ color: "var(--muted)" }}>
-          Loading Objectives...
-        </span>
-      </div>
+      <ListSkeleton
+        rows={4}
+        showHeader
+        minHeight={380}
+        slow={deferred.slow}
+        onRetry={() => fetchGoals(true)}
+        label="Loading Objectives..."
+      />
     );
   }
 

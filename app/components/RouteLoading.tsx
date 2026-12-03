@@ -1,20 +1,49 @@
+"use client";
+
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  SkeletonBlock,
+  SlowLoadHint,
+} from "@/app/components/ui/DeferredLoading";
+
 /**
- * Minimal route-transition skeleton used by loading.tsx boundaries.
- * Keeps navigation instant: Next.js shows this immediately while the
- * route renders/streams, instead of leaving the previous page frozen.
+ * Deferred route-transition skeleton used by loading.tsx boundaries.
+ * Shows nothing for the first 150ms so fast transitions never flash, then
+ * presents a layout-matched calm skeleton using semantic appearance tokens.
  */
-export default function RouteLoading({ label = "Loading..." }: { label?: string }) {
+export default function RouteLoading({
+  label = "Loading...",
+}: {
+  label?: string;
+}) {
+  const { showSkeleton, slow } = useDeferredLoading(true);
+
+  if (!showSkeleton) {
+    return (
+      <div
+        className="min-h-[50vh] w-full"
+        aria-busy="true"
+        data-testid="route-loading-idle"
+      />
+    );
+  }
+
   return (
-    <div className="flex items-center justify-center min-h-[50vh]">
-      <div className="text-center">
-        <div className="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-        <p
-          className="text-sm uppercase tracking-widest text-text-muted animate-pulse"
-          style={{ fontFamily: "'Rajdhani', sans-serif" }}
-        >
-          {label}
-        </p>
+    <div
+      className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-[50vh] flex flex-col gap-6"
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+      data-testid="route-loading-skeleton"
+    >
+      <span className="sr-only">{label}</span>
+      <div className="flex items-center justify-between gap-4">
+        <SkeletonBlock width={200} height={34} rounded="md" />
+        <SkeletonBlock width={110} height={32} rounded="lg" />
       </div>
+      <CardGridSkeleton cards={3} cardHeight={200} />
+      <SlowLoadHint visible={slow} />
     </div>
   );
 }

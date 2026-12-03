@@ -18,6 +18,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, modalDialogVariants, tabContentVariants } from "@/lib/motion";
 import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  SkeletonBlock,
+  usePrefersReducedMotion,
+} from "@/app/components/ui/DeferredLoading";
 import styles from "../Social.module.css";
 import {
   Users,
@@ -593,14 +599,48 @@ function SocialContent() {
     });
   }, [groups, groupsSearchQuery]);
 
-  if (isLoading) {
+  const reducedMotion = usePrefersReducedMotion();
+  const loadingAuth = isLoading && !user;
+  const authDeferred = useDeferredLoading(loadingAuth, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
+  const loadingFriends = isLoadingData && friendsLive.length === 0;
+  const friendsDeferred = useDeferredLoading(loadingFriends, {
+    hasData: friendsLive.length > 0,
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
+  if (!authDeferred.showContent) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center font-['Rajdhani']">
-          <div className="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm uppercase tracking-widest text-text-muted">
-            Loading Social...
-          </p>
+      <div className={styles.socialContainer}>
+        <div className={styles.topGlow} aria-hidden="true" />
+        <div className={styles.contentWrapper}>
+          {authDeferred.showSkeleton ? (
+            <div className="flex flex-col gap-6 min-h-[640px]">
+              <div className="flex items-center justify-between gap-4">
+                <SkeletonBlock width={140} height={38} rounded="md" />
+                <div className="flex items-center gap-2">
+                  <SkeletonBlock width={104} height={34} rounded="md" />
+                  <SkeletonBlock width={116} height={34} rounded="md" />
+                </div>
+              </div>
+              <SkeletonBlock width="100%" height={42} rounded="md" />
+              <CardGridSkeleton
+                cards={6}
+                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
+                cardHeight={340}
+                minHeight={480}
+                slow={authDeferred.slow}
+                onRetry={() => window.location.reload()}
+                label="Loading Social..."
+              />
+            </div>
+          ) : (
+            <div className="min-h-[640px]" aria-busy="true" />
+          )}
         </div>
       </div>
     );
@@ -783,10 +823,24 @@ function SocialContent() {
                 </div>
 
           {/* Friends Spacious YPT Card Grid (2-3 Columns) */}
-          {isLoadingData && friendsLive.length === 0 ? (
-            <div className="py-24 text-center text-text-muted font-['Rajdhani'] font-bold animate-pulse">
-              Loading Friends...
-            </div>
+          {!friendsDeferred.showContent && friendsLive.length === 0 ? (
+            friendsDeferred.showSkeleton ? (
+              <CardGridSkeleton
+                cards={3}
+                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
+                cardHeight={340}
+                minHeight={380}
+                slow={friendsDeferred.slow}
+                onRetry={() => {
+                  void loadFriends(true);
+                  void loadRequests(true);
+                  void loadConversations(true);
+                }}
+                label="Loading Friends..."
+              />
+            ) : (
+              <div className="min-h-[380px]" aria-busy="true" />
+            )
           ) : !shouldShowUserCard && filteredFriends.length === 0 ? (
             <div className="system-card p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto">
               <div className="w-16 h-16 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-4 text-text-muted">
@@ -818,10 +872,9 @@ function SocialContent() {
               {/* ─── Self / User Card (Always Appears First) ─── */}
               {shouldShowUserCard && (
                 <motion.div
-                  layout
-                  initial={{ opacity: 0, y: 15 }}
+                  initial={reducedMotion ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                  transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
                   className={`${styles.friendCard} ${isUserStudying ? styles.friendCardStudying : ""}`}
                 >
                   {/* Top Status Header */}
@@ -921,10 +974,9 @@ function SocialContent() {
                 return (
                   <motion.div
                     key={friend.id}
-                    layout
-                    initial={{ opacity: 0, y: 15 }}
+                    initial={reducedMotion ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3 }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
                     className={`${styles.friendCard} ${friend.isStudying ? styles.friendCardStudying : ""}`}
                   >
                     {/* Top Status Header */}

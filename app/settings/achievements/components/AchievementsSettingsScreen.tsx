@@ -18,6 +18,11 @@ import {
   type EnrichedAchievement,
 } from "@/lib/achievements-catalog";
 import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  ListSkeleton,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
 import { LibraryEmpty, SystemLibrary } from "../../components/SystemLibrary";
 import styles from "../../components/SystemLibrary.module.css";
 
@@ -56,6 +61,11 @@ function AchievementsContent() {
   const claimingRef = useRef(false);
   const requestVersion = useRef(0);
   const userId = user?.id;
+  const [retryRevision, setRetryRevision] = useState(0);
+  const deferred = useDeferredLoading(loading, {
+    stickyReady: true,
+    resetKey: `${userId ?? "guest"}:${retryRevision}`,
+  });
 
   const load = useCallback(async (forceFresh = false) => {
     if (!userId) return;
@@ -238,6 +248,7 @@ function AchievementsContent() {
           <span>{error}</span>
           <button
             onClick={() => {
+              if (!achievements.length) setRetryRevision((r) => r + 1);
               setLoading(true);
               setError(null);
               void load(true);
@@ -315,6 +326,7 @@ function AchievementsContent() {
                   : NOTES[category]}
               </p>
             </div>
+            <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
           </div>
           <div className={styles.tools}>
             <label className={styles.search}>
@@ -344,10 +356,23 @@ function AchievementsContent() {
               ))}
             </div>
           </div>
-          {loading && !achievements.length ? (
-            <p className={styles.loading} role="status">
-              Opening your milestone register…
-            </p>
+          {!deferred.showContent && !achievements.length ? (
+            deferred.showSkeleton ? (
+              <ListSkeleton
+                rows={6}
+                rowHeight={84}
+                minHeight={480}
+                slow={deferred.slow}
+                onRetry={() => {
+                  setError(null);
+                  setRetryRevision((r) => r + 1);
+                  void load(true);
+                }}
+                label="Opening your milestone register…"
+              />
+            ) : (
+              <div className="min-h-[480px]" aria-busy="true" />
+            )
           ) : visible.length ? (
             categories
               .filter((name) => category === "All" || category === name)

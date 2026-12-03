@@ -29,6 +29,12 @@ import {
 } from "./DashboardIcons";
 import { PixelCompanionCard } from "./PixelCompanionCard";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  DashboardSkeleton,
+  SkeletonBlock,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
 import styles from "../Dashboard.module.css";
 
 // Lazy load MarkdownRenderer to keep route transitions instant
@@ -64,15 +70,26 @@ export function DashboardScreen() {
     );
   }, [insights]);
 
-  if (isLoading) {
+  const loadingAuth = isLoading && !user;
+  const deferred = useDeferredLoading(loadingAuth, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
+  if (!deferred.showContent) {
     return (
       <div className={styles.dashboardContainer}>
         <div className={styles.topGlow} aria-hidden="true" />
-        <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3 relative z-10">
-          <div className="w-8 h-8 rounded-full border-2 border-accent-primary-light border-t-transparent animate-spin" />
-          <p className="text-sm font-medium tracking-wider uppercase text-muted">
-            Entering the Sanctuary...
-          </p>
+        <div className={styles.contentWrapper}>
+          {deferred.showSkeleton ? (
+            <DashboardSkeleton
+              slow={deferred.slow}
+              onRetry={() => window.location.reload()}
+              label="Entering the Sanctuary..."
+            />
+          ) : (
+            <div className="min-h-[760px]" aria-busy="true" />
+          )}
         </div>
       </div>
     );
@@ -168,7 +185,10 @@ export function DashboardScreen() {
       <div className={styles.contentWrapper}>
         {/* ─── Header ───────────────────────────────────────── */}
         <header className={styles.headerArea}>
-          <h1 className={styles.title}>Dashboard</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className={styles.title}>Dashboard</h1>
+            <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
+          </div>
 
           {/* Companion, progression and daily metrics share one compact overview. */}
           <section className={styles.characterRow} aria-label="Scholar Identity and Progression">
@@ -310,7 +330,7 @@ export function DashboardScreen() {
                   <X size={16} />
                 </button>
               </div>
-              <Suspense fallback={<div className="h-20 animate-pulse rounded bg-surface/50" />}>
+              <Suspense fallback={<SkeletonBlock height={80} rounded="md" />}>
                 <MarkdownRenderer
                   content={(briefings[0]?.content || "")
                     .replace(/^\[SYSTEM NOTIFICATION\]\s*/i, "")
@@ -657,7 +677,7 @@ export function DashboardScreen() {
                             <span>{badge.label}</span>
                           </span>
                           <div>
-                            <Suspense fallback={<div className="h-14 animate-pulse rounded bg-elevated" />}>
+                            <Suspense fallback={<SkeletonBlock height={56} rounded="md" />}>
                               <MarkdownRenderer content={insight.content} compact />
                             </Suspense>
                           </div>

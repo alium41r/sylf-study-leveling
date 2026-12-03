@@ -5,6 +5,11 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  ListSkeleton,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
 import {
   Play,
   Plus,
@@ -106,6 +111,11 @@ export function TimerScreen() {
     // fetchSubjectsAndQuests is an account-scoped read; React stats updates do not create a subscription.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  const deferred = useDeferredLoading(isLoading, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
 
   const handleOpenAddSubject = () => {
     setSubjectModalMode("create");
@@ -296,16 +306,26 @@ export function TimerScreen() {
                 <h2 id="timer-quests-heading" className={styles.sectionTitle} aria-label="Active Quests">
                   <span className={styles.expandedLabel}>Active </span>Quests
                 </h2>
-                {!isLoading && (
+                {deferred.showContent && (
                   <span className={styles.countChip}>{activeQuests.length}</span>
                 )}
+                <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
               </div>
             </div>
 
-            {isLoading ? (
-              <div className={styles.emptyState}>
-                <p className={styles.emptyText}>Loading quests...</p>
-              </div>
+            {!deferred.showContent ? (
+              deferred.showSkeleton ? (
+                <ListSkeleton
+                  rows={3}
+                  rowHeight={68}
+                  minHeight={200}
+                  slow={deferred.slow}
+                  onRetry={() => void fetchSubjectsAndQuests()}
+                  label="Loading quests..."
+                />
+              ) : (
+                <div className="min-h-[200px]" aria-busy="true" />
+              )
             ) : activeQuests.length === 0 ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyIconCircle}>
@@ -379,16 +399,25 @@ export function TimerScreen() {
               <div className={styles.sectionTitleGroup}>
                 <SubjectGrimoireIcon className={styles.sectionIcon} size={18} />
                 <h2 id="timer-subjects-heading" className={styles.sectionTitle}>Subjects</h2>
-                {!isLoading && (
+                {deferred.showContent && (
                   <span className={styles.countChip}>{subjects.length}</span>
                 )}
               </div>
             </div>
 
-            {isLoading ? (
-              <div className={styles.emptyState}>
-                <p className={styles.emptyText}>Loading subjects...</p>
-              </div>
+            {!deferred.showContent ? (
+              deferred.showSkeleton ? (
+                <ListSkeleton
+                  rows={3}
+                  rowHeight={68}
+                  minHeight={200}
+                  slow={deferred.slow}
+                  onRetry={() => void fetchSubjectsAndQuests()}
+                  label="Loading subjects..."
+                />
+              ) : (
+                <div className="min-h-[200px]" aria-busy="true" />
+              )
             ) : subjects.length === 0 ? (
               <div className={styles.emptyState}>
                 <div className={styles.emptyIconCircle}>

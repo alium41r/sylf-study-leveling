@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ChevronDown } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import type { PlannerCapabilities } from "@/lib/planner/transport";
 import { workspaceRequest } from "@/lib/planner/v2/client/transport";
 import StudentPlannerEntry from "./StudentPlannerEntry";
@@ -48,7 +50,13 @@ export default function StudentPlannerScreen({
     };
   }, [ownerId, reload]);
   const current = result?.ownerId === ownerId ? result : null;
+  const deferred = useDeferredLoading(!current, {
+    stickyReady: true,
+    resetKey: ownerId ?? "guest",
+  });
+
   if (
+    !deferred.showContent ||
     !current ||
     current.error ||
     !current.capabilities?.studentWorkspace?.enabled
@@ -78,13 +86,20 @@ export default function StudentPlannerScreen({
             />
           </header>
           <div className={s.gate}>
-            {!current ? (
-              <div className={s.gateLoading} role="status">
-                <strong className={s.loadingTitle}>Loading…</strong>
-                <div className={s.loadingTrack} aria-hidden="true">
-                  <div className={s.loadingBar} />
-                </div>
-              </div>
+            {!deferred.showContent || !current ? (
+              deferred.showSkeleton ? (
+                <ListSkeleton
+                  rows={3}
+                  showHeader
+                  minHeight={240}
+                  className="max-w-xl"
+                  slow={deferred.slow}
+                  onRetry={() => setReload((n) => n + 1)}
+                  label="Loading Planner..."
+                />
+              ) : (
+                <div className="w-full max-w-xl min-h-[240px]" aria-busy="true" />
+              )
             ) : (
               <div className={s.gateError}>
                 <span className={s.gateWarningIcon}>

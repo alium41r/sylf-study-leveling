@@ -4,32 +4,25 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../components/AuthProvider";
 import StudyCalendar from "../../components/Calendar/StudyCalendar";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { CardGridSkeleton } from "@/app/components/ui/DeferredLoading";
 import { Calendar } from "lucide-react";
 import styles from "../Calendar.module.css";
 
 export default function CalendarScreen() {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const loadingAuth = isLoading || !user;
+  const deferred = useDeferredLoading(loadingAuth, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
 
   useEffect(() => {
     if (!isLoading && !user) {
       router.push("/login");
     }
   }, [isLoading, user, router]);
-
-  if (!user) {
-    return (
-      <div className={styles.calendarContainer}>
-        <div className={styles.topGlow} aria-hidden="true" />
-        <div
-          className="w-full max-w-[1600px] mx-auto px-4 sm:px-8 py-20 text-center font-['Rajdhani'] text-lg"
-          style={{ color: "var(--muted)" }}
-        >
-          Loading Calendar...
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={styles.calendarContainer}>
@@ -45,7 +38,23 @@ export default function CalendarScreen() {
           </h1>
         </div>
 
-        <StudyCalendar />
+        {!deferred.showContent || !user ? (
+          deferred.showSkeleton ? (
+            <CardGridSkeleton
+              cards={6}
+              columnsClassName="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+              cardHeight={180}
+              minHeight={640}
+              slow={deferred.slow}
+              onRetry={() => window.location.reload()}
+              label="Loading Calendar..."
+            />
+          ) : (
+            <div className="min-h-[640px]" aria-busy="true" />
+          )
+        ) : (
+          <StudyCalendar />
+        )}
       </div>
     </div>
   );

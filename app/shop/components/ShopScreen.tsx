@@ -9,6 +9,11 @@ import { useAuth } from "@/app/components/AuthProvider";
 import { useRouter } from "next/navigation";
 import { CharacterConfig } from "@/lib/character-traits";
 import { fetchCachedJSON, invalidateClientKeys } from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
 import {
   CATALOG_ITEMS,
   CatalogItemDefinition,
@@ -200,6 +205,11 @@ export function ShopScreen() {
     }
     void fetchShopData();
   }, [authLoading, userId, fetchShopData]);
+
+  const shopDeferred = useDeferredLoading(loading, {
+    stickyReady: true,
+    resetKey: userId ?? "guest",
+  });
 
   // ─── Set Bundle Lookup ──────────────────────────────────────
 
@@ -557,9 +567,12 @@ export function ShopScreen() {
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider relative z-10">
-            LIVE ARMORY
-          </span>
+            <div className="flex items-center gap-2 shrink-0 relative z-10">
+              <StaleRefreshPill isRefreshing={shopDeferred.isRefreshing} />
+              <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider">
+                LIVE ARMORY
+              </span>
+            </div>
         </div>
 
         {/* ─── System Toast Feedback ──────────────────────────────── */}
@@ -645,13 +658,20 @@ export function ShopScreen() {
             </div>
 
             {/* ─── Item Catalog Grid ──────────────────────────────── */}
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-[var(--muted)] gap-3">
-                <div className="w-8 h-8 border-3 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
-                <span className="text-sm font-['Rajdhani'] tracking-wider">
-                  Accessing System Armory...
-                </span>
-              </div>
+            {!shopDeferred.showContent ? (
+              shopDeferred.showSkeleton ? (
+                <CardGridSkeleton
+                  cards={8}
+                  columnsClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                  cardHeight={250}
+                  minHeight={520}
+                  slow={shopDeferred.slow}
+                  onRetry={() => void fetchShopData()}
+                  label="Accessing System Armory..."
+                />
+              ) : (
+                <div className="min-h-[520px]" aria-busy="true" />
+              )
             ) : filteredItems.length === 0 ? (
               <div className={`${styles.card} p-12 text-center text-[var(--muted)] flex flex-col items-center gap-3 relative overflow-hidden`}>
                 <div className={styles.topHighlight} aria-hidden="true" />

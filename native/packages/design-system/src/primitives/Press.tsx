@@ -1,12 +1,13 @@
 // Every interactive surface is a Press. It owns hover, press, keyboard focus, disabled and busy state for touch, stylus,
 // mouse, trackpad and keyboard, so individual controls only describe how they look.
-import { useCallback, useRef, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { Platform, Pressable, StyleSheet, View, type AccessibilityRole, type GestureResponderEvent, type Insets, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useInputFormat, useTheme } from "../theme/context";
 import { fade, move } from "../runtime/motion";
 import { focusImpliesKeyboard } from "../runtime/input-listeners";
 import { setInputMode, useInputMode } from "../runtime/input";
+import { GlassHover, GlassTouch, type PointerTrack, type TouchPoint } from "./GlassLight";
 import type { ViewHandle } from "./Layout";
 
 export interface PressProps extends Omit<PressableProps, "children" | "style" | "disabled" | "role"> {
@@ -36,14 +37,40 @@ export interface PressProps extends Omit<PressableProps, "children" | "style" | 
 const webPointer = Platform.select<ViewStyle>({ web: { cursor: "pointer", outlineStyle: "none", userSelect: "none" } as unknown as ViewStyle, default: {} });
 const webDisabled = Platform.select<ViewStyle>({ web: { cursor: "not-allowed" } as unknown as ViewStyle, default: {} });
 
+/**
+ * Glass answers a touch with light from the point of contact (GlassLight.tsx). The point is measured against the body
+ * itself, because a touch's location is reported relative to whichever child was hit. Nothing is held while at rest.
+ */
+function useTouchLight(enabled: boolean, body: RefObject<ViewHandle | null>) {
+  const [point, setPoint] = useState<TouchPoint | null>(null);
+  const down = useRef(false);
+  const begin = useCallback((event: GestureResponderEvent) => {
+    if (!enabled) return;
+    down.current = true;
+    const { pageX, pageY } = event.nativeEvent;
+    body.current?.measure((_x: number, _y: number, width: number, height: number, left: number, top: number) => {
+      if (!width || !height) return;
+      setPoint({ x: pageX - left, y: pageY - top, width, height, key: Date.now(), released: !down.current });
+    });
+  }, [enabled, body]);
+  const end = useCallback(() => {
+    down.current = false;
+    setPoint((current) => (current && !current.released ? { ...current, released: true } : current));
+  }, []);
+  const done = useCallback(() => setPoint(null), []);
+  return { point, begin, end, done };
+}
+
 function StaticPress({ children, label, hint, role = "button", disabled, busy, selected, checked, expanded, feedback = "surface", radius, style, bodyStyle, minHit = 44, height, onHover, onFocusChange, onPress, onLongPress, onPressIn, onPressOut, onFocus, onBlur, hitSlop, ...rest }: PressProps) {
-  const { motion, material, shape, color } = useTheme();
+  const { motion, material, shape, color, glass } = useTheme();
   const format = useInputFormat();
   const inputMode = useInputMode();
   const [focused, setFocused] = useState(false);
   const lastHover = useRef(false);
   const inert = disabled || busy;
   const cornerRadius = radius ?? shape.radius.md;
+  const body = useRef<ViewHandle>(null);
+  const light = useTouchLight(!!glass && feedback !== "none", body);
 
   const setHover = useCallback((next: boolean) => {
     if (lastHover.current === next) return;
@@ -70,8 +97,8 @@ function StaticPress({ children, label, hint, role = "button", disabled, busy, s
       hitSlop={slop}
       onPress={onPress}
       onLongPress={onLongPress}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
+      onPressIn={glass ? (event) => { light.begin(event); onPressIn?.(event); } : onPressIn}
+      onPressOut={glass ? (event) => { light.end(); onPressOut?.(event); } : onPressOut}
       onHoverIn={onHover ? () => setHover(true) : undefined}
       onHoverOut={onHover ? () => setHover(false) : undefined}
       onFocus={(event) => { if (focusImpliesKeyboard) setInputMode("keyboard"); setFocused(true); onFocusChange?.(true); onFocus?.(event); }}
@@ -89,6 +116,7 @@ function StaticPress({ children, label, hint, role = "button", disabled, busy, s
         ({ pressed }) => (
           <>
             <View
+              ref={body}
               style={[
                 height !== undefined ? { minHeight: height } : null,
                 { borderRadius: cornerRadius },
@@ -99,7 +127,9 @@ function StaticPress({ children, label, hint, role = "button", disabled, busy, s
                 inert ? { opacity: 0.5 } : null,
               ]}
             >
-              {pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }]} /> : null}
+              {/* Glass lights up where it is touched instead of dimming all over. */}
+              {pressed && !glass ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }]} /> : null}
+              {light.point ? <GlassTouch key={light.point.key} point={light.point} radius={cornerRadius} onDone={light.done} /> : null}
               {children}
             </View>
             {focused && inputMode === "keyboard" ? <FocusRing radius={cornerRadius} /> : null}
@@ -114,24 +144,47 @@ function AnimatedWebPress({ children, label, hint, role = "button", disabled, bu
   const theme = useTheme();
   const format = useInputFormat();
   const inputMode = useInputMode();
-  const { motion, material, shape, color } = theme;
+  const { motion, material, shape, color, glass } = theme;
   const [focused, setFocused] = useState(false);
   const pressed = useSharedValue(0);
   const hovered = useSharedValue(0);
   const inert = disabled || busy;
   const cornerRadius = radius ?? shape.radius.md;
+  const body = useRef<ViewHandle>(null);
+  const light = useTouchLight(!!glass, body);
+  // The pointer's highlight on glass: mounted on hover, kept for its fade, positioned without a render per move. The
+  // position lives in a plain ref, so a Press holds no extra shared values until a pointer is over glass.
+  const [pointer, setPointer] = useState<"off" | "on" | "leaving">("off");
+  const track = useRef<PointerTrack>({ x: 0, y: 0, listen: null });
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(leaveTimer.current), []);
+  const { begin: lightBegin, end: lightEnd } = light;
 
-  const handlePressIn = useCallback((event: GestureResponderEvent) => { pressed.value = motion.amount === 0 ? fade(1, motion) : move(1, motion); onPressIn?.(event); }, [motion, onPressIn, pressed]);
-  const handlePressOut = useCallback((event: GestureResponderEvent) => { pressed.value = motion.amount === 0 ? fade(0, motion) : move(0, motion); onPressOut?.(event); }, [motion, onPressOut, pressed]);
+  const handlePressIn = useCallback((event: GestureResponderEvent) => { pressed.value = motion.amount === 0 ? fade(1, motion) : move(1, motion); lightBegin(event); onPressIn?.(event); }, [motion, onPressIn, pressed, lightBegin]);
+  const handlePressOut = useCallback((event: GestureResponderEvent) => { pressed.value = motion.amount === 0 ? fade(0, motion) : move(0, motion); lightEnd(); onPressOut?.(event); }, [motion, onPressOut, pressed, lightEnd]);
   const lastHover = useRef(false);
   const setHover = useCallback((next: boolean) => {
     if (lastHover.current === next) return;
     lastHover.current = next;
     hovered.value = fade(next ? 1 : 0, motion);
+    if (glass) {
+      clearTimeout(leaveTimer.current);
+      if (next) setPointer("on");
+      else { setPointer("leaving"); leaveTimer.current = setTimeout(() => setPointer("off"), motion.fade.base + 40); }
+    }
     onHover?.(next);
-  }, [hovered, motion, onHover]);
+  }, [hovered, motion, onHover, glass]);
+  const onPointerMove = useCallback((event: { clientX: number; clientY: number; currentTarget: unknown }) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect?.();
+    if (!rect) return;
+    const at = track.current;
+    at.x = event.clientX - rect.left;
+    at.y = event.clientY - rect.top;
+    at.listen?.(at.x, at.y);
+  }, []);
 
-  const overlay = useAnimatedStyle(() => ({ opacity: Math.min(1, hovered.value * 0.6 + pressed.value) }));
+  // Glass has no uniform tint: light comes from the touch and the pointer instead.
+  const overlay = useAnimatedStyle(() => ({ opacity: glass ? 0 : Math.min(1, hovered.value * 0.6 + pressed.value) }));
   const sinkDepth = feedback === "sink" ? material.pressDepth * Math.max(motion.amount, 0) : 0;
   const sinkScale = feedback === "sink" ? 1 - (1 - motion.pressScale) * motion.amount : 1;
   const sink = useAnimatedStyle(() => ({ transform: [{ translateY: pressed.value * sinkDepth }, { scale: 1 - pressed.value * (1 - sinkScale) }] }));
@@ -157,12 +210,15 @@ function AnimatedWebPress({ children, label, hint, role = "button", disabled, bu
       onPressOut={handlePressOut}
       onHoverIn={() => setHover(true)}
       onHoverOut={() => setHover(false)}
+      {...(glass ? { onPointerMove } as object : {})}
       onFocus={(event) => { if (focusImpliesKeyboard) setInputMode("keyboard"); setFocused(true); onFocusChange?.(true); onFocus?.(event); }}
       onBlur={(event) => { setFocused(false); onFocusChange?.(false); onBlur?.(event); }}
       style={[inert ? webDisabled : webPointer, style]}
     >
-      <Animated.View style={[height !== undefined ? { minHeight: height } : null, { borderRadius: cornerRadius }, bodyStyle, feedback === "sink" ? sink : null, inert ? { opacity: 0.5 } : null]}>
+      <Animated.View ref={body as never} style={[height !== undefined ? { minHeight: height } : null, { borderRadius: cornerRadius }, bodyStyle, feedback === "sink" ? sink : null, inert ? { opacity: 0.5 } : null]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: cornerRadius, backgroundColor: color.press }, overlay]} />
+        {glass && pointer !== "off" && !inert ? <GlassHover track={track} leaving={pointer === "leaving"} radius={cornerRadius} /> : null}
+        {light.point ? <GlassTouch key={light.point.key} point={light.point} radius={cornerRadius} onDone={light.done} /> : null}
         {children}
       </Animated.View>
       {focused && inputMode === "keyboard" ? <FocusRing radius={cornerRadius} /> : null}

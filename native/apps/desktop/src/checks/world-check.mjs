@@ -8,7 +8,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 const SKIES = ["dawn", "day", "sunset", "dusk", "night", "mist"];
 const GROUPS = ["look", "nav", "sky", "flow", "faults", "blocks", "motion", "isolation", "a11y", "contrast", "sizes", "themes", "frames", "retention"];
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }];

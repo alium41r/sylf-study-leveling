@@ -14,6 +14,8 @@ export interface AccessPreference {
   contrast: "system" | "more";
   /** "system" follows the OS. A theme can never raise motion above this. */
   motion: "system" | "reduced";
+  /** "system" follows the OS (iOS Reduce Transparency, prefers-reduced-transparency). Glass turns solid and stops blurring. */
+  transparency: "system" | "reduced";
   /** Multiplies type on top of the OS font scale. */
   textScale: number;
 }
@@ -38,7 +40,7 @@ export const TEXT_SCALE_RANGE = { min: 0.85, max: 1.4 } as const;
 
 export const DEFAULT_PREFERENCE: AppearancePreference = {
   version: 1, mode: "system", themeId: "signature", overrides: {}, saved: [], recents: { accents: [], grounds: [] },
-  access: { contrast: "system", motion: "system", textScale: 1 },
+  access: { contrast: "system", motion: "system", transparency: "system", textScale: 1 },
 };
 
 const hexOr = (value: unknown, fallback: string) => (typeof value === "string" && appearance.isValidHex(value) ? appearance.normalizeHex(value).toLowerCase() : fallback);
@@ -97,6 +99,7 @@ export function normalizePreference(raw: unknown): AppearancePreference {
     access: {
       contrast: input.access?.contrast === "more" ? "more" : "system",
       motion: input.access?.motion === "reduced" ? "reduced" : "system",
+      transparency: input.access?.transparency === "reduced" ? "reduced" : "system",
       textScale: Math.min(TEXT_SCALE_RANGE.max, Math.max(TEXT_SCALE_RANGE.min, scale)),
     },
   };

@@ -8,7 +8,7 @@ import path from "node:path";
 import { app, BrowserWindow } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 const TOOL_IDS = ["notes", "pdfs", "whiteboard", "sylvie", "timer", "calculator", "audio", "resources"];
 // Audio plays from the timer dock, so Workspace's shelf no longer offers it; a saved Audio window still opens.
 const SHELF_TOOLS = TOOL_IDS.filter((tool) => tool !== "audio");

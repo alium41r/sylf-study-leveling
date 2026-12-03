@@ -1,9 +1,10 @@
 // Composes axes, mode and accessibility into the semantic tokens every component reads. Components only ever see this
 // result, never a theme id: nothing in the system may branch on "if Voxel". New personalities are data.
 import { Platform, type TextStyle } from "react-native";
-import { resolvePalette, type Palette, type Polarity } from "../color/palette";
+import { groundPolarity, resolvePalette, type Palette, type Polarity } from "../color/palette";
 import { DENSITIES, ICON_STYLES, INTENSITIES, MARKERS, MATERIALS, MOTION_CHARACTERS, RAMPS, SHAPES, type DensityTokens, type Elevation, type MarkerTokens, type MaterialTokens, type MotionCharacter, type ShapeTokens, type ThemeAxes } from "./axes";
 import { FONT_FAMILIES, tabularVariant, type FontFamily } from "./fonts";
+import { resolveGlass, type GlassBackdrop, type ResolvedGlass } from "./glass";
 import { activeGround } from "./preference";
 
 export type TextVariant = "hero" | "display" | "title" | "quote" | "heading" | "subheading" | "body" | "small" | "label" | "caption" | "readoutXL" | "readout" | "value" | "micro";
@@ -32,12 +33,44 @@ export interface DesignTheme {
   icon: (typeof ICON_STYLES)[keyof typeof ICON_STYLES];
   type: Record<TextVariant, TextStyle & { maxScale: number }>;
   fonts: { voice: FontFamily; interface: FontFamily; instrument: FontFamily };
-  surface(level: Elevation, radius?: keyof ShapeTokens["radius"]): SurfaceStyle;
+  /** Present only for a glass material. Components that draw their own bodies read their light from here. */
+  glass: ResolvedGlass | null;
+  /** The highlight on a glossy Marker (MarkerTokens.gloss): the glass's own specular light, or a plain one elsewhere. */
+  gloss: string | null;
+  surface(level: Elevation, radius?: keyof ShapeTokens["radius"], options?: SurfaceOptions): SurfaceStyle;
 }
 
-export interface SurfaceStyle { backgroundColor: string; borderWidth: number; borderColor: string; borderRadius: number; boxShadow?: string; borderCurve?: "continuous" }
+export interface SurfaceStyle {
+  backgroundColor: string;
+  borderWidth: number;
+  borderColor: string;
+  borderRadius: number;
+  boxShadow?: string;
+  borderCurve?: "continuous";
+  /** Glass only: the light painted inside the surface. */
+  backgroundImage?: string;
+  /** Glass only, desktop only: what is behind floating glass is blurred and compressed. */
+  backdropFilter?: string;
+}
 
-export interface ResolveContext { mode: Polarity; moreContrast?: boolean; reducedMotion?: boolean; textScale?: number }
+export interface SurfaceOptions {
+  /**
+   * "none" keeps a floating surface solid. Use it for large, long-lived surfaces that move (Workspace windows): live
+   * glass there would blur the screen behind them on every frame of a drag, and what shows through would be clutter.
+   */
+  backdrop?: "auto" | "none";
+}
+
+export interface ResolveContext {
+  mode: Polarity;
+  moreContrast?: boolean;
+  reducedMotion?: boolean;
+  /** Glass turns solid (Reduce Transparency). More Contrast does the same. */
+  reducedTransparency?: boolean;
+  /** What this renderer can do behind floating glass. Defaults to "frosted", which needs nothing from the platform. */
+  glassBackdrop?: Exclude<GlassBackdrop, "solid">;
+  textScale?: number;
+}
 
 function buildType(axes: ThemeAxes, textScale: number) {
   const ramp = RAMPS[axes.ramp];
@@ -62,10 +95,11 @@ function buildType(axes: ThemeAxes, textScale: number) {
   const u = ui.faces;
   const m = mono.faces;
   const quoteFace = ramp.quoteItalic && v.italic ? v.italic : v.regular;
+  const voiceFace = ramp.voiceFace === "strong" ? v.strong : v.regular;
   return {
-    hero: make(voice, v.regular, ramp.hero, 1.08, ramp.voiceTracking - 0.015, 1.2, voiceCase),
-    display: make(voice, v.regular, ramp.display, 1.12, ramp.voiceTracking - 0.012, 1.25, voiceCase),
-    title: make(voice, v.regular, ramp.title, 1.2, ramp.voiceTracking - 0.008, 1.3, voiceCase),
+    hero: make(voice, voiceFace, ramp.hero, 1.08, ramp.voiceTracking - 0.015, 1.2, voiceCase),
+    display: make(voice, voiceFace, ramp.display, 1.12, ramp.voiceTracking - 0.012, 1.25, voiceCase),
+    title: make(voice, voiceFace, ramp.title, 1.2, ramp.voiceTracking - 0.008, 1.3, voiceCase),
     quote: make(voice, quoteFace, ramp.heading + 1, 1.4, ramp.voiceTracking, 1.5, voiceCase),
     heading: make(ui, u.strong, ramp.heading, 1.32, -0.006, 1.5),
     subheading: make(ui, u.strong, ramp.subheading, 1.36, -0.002, 1.6),
@@ -87,17 +121,23 @@ function shadowFor(kind: MaterialTokens["shadow"][Elevation], palette: Palette) 
   return palette.shadow[kind];
 }
 
-export function resolveDesign(axes: ThemeAxes, { mode, moreContrast = false, reducedMotion = false, textScale = 1 }: ResolveContext): DesignTheme {
-  const palette = resolvePalette({ groundHex: activeGround(axes, mode), accentHex: axes.accentHex, presence: axes.presence, moreContrast });
-  const shape = SHAPES[axes.shape];
+export function resolveDesign(axes: ThemeAxes, { mode, moreContrast = false, reducedMotion = false, reducedTransparency = false, glassBackdrop = "frosted", textScale = 1 }: ResolveContext): DesignTheme {
   const material = MATERIALS[axes.material];
+  const spec = material.glass;
+  const ground = activeGround(axes, mode);
+  const sheen = spec ? spec.sheen[groundPolarity(ground)] : 0;
+  const palette = resolvePalette({ groundHex: ground, accentHex: axes.accentHex, presence: axes.presence, moreContrast, glass: spec ? { sheen } : undefined });
+  const backdrop: GlassBackdrop = reducedTransparency || moreContrast ? "solid" : glassBackdrop;
+  const glass = spec ? resolveGlass(spec, { palette, accentHex: axes.accentHex, presence: axes.presence, backdrop }) : null;
+  const shape = SHAPES[axes.shape];
   const density = DENSITIES[axes.density];
   const character = MOTION_CHARACTERS[axes.motion];
   const reduced = reducedMotion || axes.intensity === "still";
   const amount = reduced ? 0 : INTENSITIES[axes.intensity].amount;
   const space = Object.fromEntries(Object.entries(SPACE).map(([k, v]) => [k, Math.round(v * density.space)])) as SpaceTokens;
-  const shadows = { plane: shadowFor(material.shadow.plane, palette), raised: shadowFor(material.shadow.raised, palette), float: shadowFor(material.shadow.float, palette) };
-  const borderColor = palette.color[material.borderRole];
+  const ring = (value: string | undefined) => (glass?.ring && value ? `${value}, ${glass.ring}` : value);
+  const shadows = { plane: shadowFor(material.shadow.plane, palette), raised: ring(shadowFor(material.shadow.raised, palette)), float: ring(shadowFor(material.shadow.float, palette)) };
+  const borderColor = glass && !moreContrast ? glass.rim : palette.color[material.borderRole];
 
   return {
     axes,
@@ -113,16 +153,22 @@ export function resolveDesign(axes: ThemeAxes, { mode, moreContrast = false, red
     icon: ICON_STYLES[axes.icons],
     type: buildType(axes, textScale),
     fonts: { voice: FONT_FAMILIES[axes.fontVoice], interface: FONT_FAMILIES[axes.fontInterface], instrument: FONT_FAMILIES[axes.fontInstrument] },
-    surface(level, radius = "lg") {
+    glass,
+    gloss: MARKERS[axes.marker].gloss ? glass?.specular ?? "rgba(255, 255, 255, 0.6)" : null,
+    surface(level, radius = "lg", options) {
       const elevated = level !== "plane" && palette.report.surfacesCompressed;
       const border = moreContrast ? Math.max(1, material.border[level]) : Math.max(material.border[level], elevated ? 1 : 0);
+      // Only floating glass is see-through, and only where it was not asked to stay solid.
+      const clear = glass && level === "float" && options?.backdrop !== "none";
       return {
-        backgroundColor: palette.color[level],
+        backgroundColor: clear ? glass.fill.float : palette.color[level],
         borderWidth: border,
         borderColor,
         borderRadius: shape.radius[radius],
         ...(shadows[level] ? { boxShadow: shadows[level] } : null),
         ...(Platform.OS === "ios" && shape.radius[radius] > 0 ? { borderCurve: "continuous" as const } : null),
+        ...(glass ? { backgroundImage: glass.sheen } : null),
+        ...(clear && glass.backdropFilter ? { backdropFilter: glass.backdropFilter } : null),
       };
     },
   };
@@ -133,7 +179,7 @@ const cache = new Map<string, DesignTheme>();
 
 /** Switching themes must feel instant, so recent resolutions are kept. The result is pure and safe to share. */
 export function resolveDesignCached(axes: ThemeAxes, context: ResolveContext): DesignTheme {
-  const key = JSON.stringify([axes, context.mode, !!context.moreContrast, !!context.reducedMotion, context.textScale ?? 1]);
+  const key = JSON.stringify([axes, context.mode, !!context.moreContrast, !!context.reducedMotion, !!context.reducedTransparency, context.glassBackdrop ?? "frosted", context.textScale ?? 1]);
   const hit = cache.get(key);
   if (hit) return hit;
   const theme = resolveDesign(axes, context);

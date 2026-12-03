@@ -7,7 +7,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 const CHAPTERS = ["studio", "controls", "overlays"];
 const WINDOWS = [{ name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -184,8 +184,39 @@ async function runChecks(window) {
   // 8. Frame pacing while the marker flies and while themes switch.
   await open("chapter=motion&theme=signature&mode=dark");
   results.framesMarker = await js(`new Promise((resolve) => { const stamps = []; let last = performance.now(); const tabs = ['Solve','Read','Rest','Write','Review']; let i = 0; const timer = setInterval(() => { [...document.querySelectorAll('[role=tab]')].find((t) => t.getAttribute('aria-label') === tabs[i++ % 5])?.click(); }, 240); const tick = (t) => { stamps.push(t - last); last = t; if (stamps.length < 150) requestAnimationFrame(tick); else { clearInterval(timer); const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); })`);
+  // 8b. Liquid Glass. The lens flows between tabs at full frame rate; floating glass is bent by the desktop lens filter;
+  // the menu emerges whole (live glass is never faded: an ancestor below full opacity cuts Chromium's backdrop off).
+  for (const mode of ["light", "dark"]) {
+    await open(`chapter=glass&theme=liquid&mode=${mode}`);
+    await shot(`glass-${mode}`);
+  }
+  await open("chapter=glass&theme=liquid&mode=dark&accent=ff5a1f&day=fff4e0&night=140a24");
+  await shot("glass-custom-colors");
+  await open("chapter=glass&theme=liquid&mode=dark");
+  results.framesGlass = await js(`new Promise((resolve) => { const stamps = []; let last = performance.now(); const tabs = ['Break','Rest','Focus','Review']; let i = 0; const timer = setInterval(() => { [...document.querySelectorAll('[role=tab]')].find((t) => t.getAttribute('aria-label') === tabs[i++ % 4])?.click(); }, 240); const tick = (t) => { stamps.push(t - last); last = t; if (stamps.length < 150) requestAnimationFrame(tick); else { clearInterval(timer); const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); })`);
+  checks.glassLensFlowsAtFrameRate = results.framesGlass.p95 < 20;
+  results.glassLens = await js(`({ lensed: [...document.querySelectorAll('div')].filter((e) => getComputedStyle(e).backdropFilter.startsWith('url(')).length, filters: document.querySelectorAll('filter[id^=sylf-glass-lens-]').length })`);
+  checks.glassLensApplied = results.glassLens.lensed >= 2 && results.glassLens.filters >= 2;
+  await clickLabel("Open a menu");
+  await sleep(60);
+  results.glassMenuEmerging = await js(`(() => { const menu = document.querySelector('[role=dialog][aria-label="Glass menu"]'); if (!menu) return null; let faded = false; for (let e = menu; e; e = e.parentElement) if (Number(getComputedStyle(e).opacity) < 1) faded = true; return { faded, transform: getComputedStyle(menu).transform }; })()`);
+  checks.glassMenuNeverFades = results.glassMenuEmerging !== null && !results.glassMenuEmerging.faded;
+  await sleep(500);
+  await shot("glass-menu");
+  await key("Escape");
+  await sleep(300);
+  // The system's Reduce Transparency turns glass solid: nothing blurs its backdrop, and the chapter says so.
+  contents.debugger.attach("1.3");
+  await contents.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  await open("chapter=glass&theme=liquid&mode=dark");
+  results.glassReducedTransparency = await js(`({ blurred: [...document.querySelectorAll('div')].filter((e) => { const f = getComputedStyle(e).backdropFilter; return f && f !== 'none'; }).length, solid: document.body.innerText.includes('Solid: Reduce Transparency') })`);
+  checks.glassSolidUnderReduceTransparency = results.glassReducedTransparency.blurred === 0 && results.glassReducedTransparency.solid;
+  await shot("glass-reduced-transparency");
+  await contents.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [] });
+  contents.debugger.detach();
+
   await open("chapter=studio&theme=signature&mode=dark");
-  results.themeSwitchMs = await js(`(async () => { const times = []; for (const name of ['Studio.','Arcane.','Voxel.','Cozy.','Student.','Sylf Signature.','Studio.','Arcane.']) { const target = [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label').startsWith(name)); const before = document.body.style.backgroundColor; const t0 = performance.now(); target.click(); while (document.body.style.backgroundColor === before && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r)); times.push(+(performance.now() - t0).toFixed(1)); await new Promise((r) => setTimeout(r, 350)); } return times; })()`);
+  results.themeSwitchMs = await js(`(async () => { const times = []; for (const name of ['Studio.','Arcane.','Liquid Glass.','Voxel.','Cozy.','Student.','Sylf Signature.','Liquid Glass.']) { const target = [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label').startsWith(name)); const before = document.body.style.backgroundColor; const t0 = performance.now(); target.click(); while (document.body.style.backgroundColor === before && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r)); times.push(+(performance.now() - t0).toFixed(1)); await new Promise((r) => setTimeout(r, 350)); } return times; })()`);
   checks.themeSwitchUnder300ms = [...results.themeSwitchMs].sort((a, b) => a - b)[results.themeSwitchMs.length >> 1] < 300;
 
   // 9. A saved preference survives a full reload with no deep link.
@@ -203,6 +234,6 @@ async function runChecks(window) {
   const passed = Object.values(checks).every(Boolean);
   const report = { passed, checks, ...results, versions: { electron: process.versions.electron, chrome: process.versions.chrome } };
   fs.writeFileSync(path.join(out, "electron-design-check.json"), JSON.stringify(report, null, 2));
-  console.log("SYLF_DESIGN_CHECK " + JSON.stringify({ passed, checks, consoleErrors: results.consoleErrors, framesMarker: results.framesMarker, themeSwitchMs: results.themeSwitchMs, memory: results.memory }));
+  console.log("SYLF_DESIGN_CHECK " + JSON.stringify({ passed, checks, consoleErrors: results.consoleErrors, framesMarker: results.framesMarker, framesGlass: results.framesGlass, themeSwitchMs: results.themeSwitchMs, memory: results.memory }));
   app.exit(passed ? 0 : 1);
 }

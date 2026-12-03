@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
 
-export function useSystemContrast() {
-  const [more, setMore] = useState(() => typeof matchMedia === "function" && matchMedia("(prefers-contrast: more)").matches);
+function useMediaQuery(media: string) {
+  const [matches, setMatches] = useState(() => typeof matchMedia === "function" && matchMedia(media).matches);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
-    const query = matchMedia("(prefers-contrast: more)");
-    const onChange = () => setMore(query.matches);
+    const query = matchMedia(media);
+    const onChange = () => setMatches(query.matches);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
-  }, []);
-  return more;
+  }, [media]);
+  return matches;
 }
+
+export const useSystemContrast = () => useMediaQuery("(prefers-contrast: more)");
+
+/** macOS and Windows "reduce transparency", which Chromium reports through prefers-reduced-transparency. */
+export const useSystemTransparency = () => useMediaQuery("(prefers-reduced-transparency: reduce)");
 
 export function applyRootBackground(color: string) { if (typeof document !== "undefined") document.body.style.backgroundColor = color; }

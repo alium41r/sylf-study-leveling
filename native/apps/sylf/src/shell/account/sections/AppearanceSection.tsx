@@ -184,6 +184,19 @@ export function AppearanceSection({ onOpen }: { onOpen: () => void }) {
           }
           divider
         />
+        <SettingsRow
+          icon="layers"
+          title="Reduce transparency"
+          trailing={
+            <Toggle
+              label="Reduce transparency"
+              hint="Glass becomes solid and stops blurring what is behind it"
+              value={preference.access.transparency === "reduced"}
+              onChange={(reduced) => store.setAccess({ transparency: reduced ? "reduced" : "system" })}
+            />
+          }
+          divider
+        />
         <View style={{ paddingHorizontal: space.md, paddingVertical: space.md }}>
           <Slider
             label="Text size"

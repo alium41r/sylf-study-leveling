@@ -346,3 +346,17 @@ npm run android:smoke
 - [x] **S8. Clean release/dev rebuild:** Verified clean release APK (`44.4 MiB`, `EXPO_PUBLIC_SYLF_DEV_TOOLS` and `EXPO_PUBLIC_SYLF_PERF` OFF, `0` `SYLF_FOUNDATION` lines, `0` `WebViewFactory` loads).
 
 
+
+---
+
+## Liquid Glass (4 December 2026, unrun)
+
+From the [Liquid Glass report](../reports/2026-12-04-liquid-glass/README.md). On tablets glass is frosted (no live blur), so these checks are about legibility, light and motion. The contract is the [Liquid Glass guide](../design/liquid-glass.md).
+
+- [ ] Choose **Liquid Glass** in Theme Studio, then open Design System Showcase › Glass (chapter 17) in Day and in Night: the readouts say `frosted` and a 90% tint; the floating panel and the pill read as glass (rim, sheen, shadow), and every line of text on them is easy to read.
+- [ ] Touch and hold a quiet button, the switch, and the slider thumb: light blooms from the finger and drains on release; the switch knob and the thumb swell and clear into a lens. Nothing stutters while holding.
+- [ ] Tap between the Segmented tabs quickly: the capsule lens draws out and gathers itself, and the droplet marker in Light physics stretches as it flows.
+- [ ] Open a menu, a dialog, a sheet and send a notice: each comes and goes cleanly; with Reduce transparency on (Account › Appearance) every one is solid and still readable.
+- [ ] Set a custom mid-tone ground (for example `#723DED`) with a bright accent: text on glass and on the Home panes stays readable in both modes.
+- [ ] Switch between Home, Workspace and World with Liquid Glass active, open the timer dock and the Spaces switcher: nothing stutters, as with Signature.
+- [ ] `npm run android:design-check` passes; it now renders Liquid Glass in both modes, including its Glass chapter (`theme-liquid-*-glass.png`).

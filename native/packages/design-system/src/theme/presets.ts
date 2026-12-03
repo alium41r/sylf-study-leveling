@@ -1,8 +1,9 @@
-// The six built-in personalities, plus every swatch the web Appearance Settings offers, so nothing a user could pick
-// there is lost. Signature is the default and the purest expression of the design language.
+// The seven built-in personalities, plus every swatch the web Appearance Settings offers, so nothing a user could pick
+// there is lost. Signature is the default and the purest expression of the design language. Liquid Glass is the one
+// personality built around a transparent material; its design language is documentation/native/design/liquid-glass.md.
 import type { ThemeAxes } from "./axes";
 
-export type PresetId = "signature" | "studio" | "arcane" | "voxel" | "cozy" | "student";
+export type PresetId = "signature" | "liquid" | "studio" | "arcane" | "voxel" | "cozy" | "student";
 
 export interface ThemePreset {
   id: PresetId;
@@ -15,6 +16,11 @@ export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
   signature: {
     id: "signature", name: "Sylf Signature", tagline: "Quiet, held in air. One point of light.",
     axes: { accentHex: "#6e5be6", groundDay: "#f3f2f8", groundNight: "#100e17", presence: "balanced", fontVoice: "newsreader", fontInterface: "instrument-sans", fontInstrument: "spline-mono", ramp: "editorial", shape: "soft", material: "aloft", marker: "mote", density: "comfortable", motion: "glide", intensity: "standard", icons: "square" },
+  },
+  liquid: {
+    id: "liquid", name: "Liquid Glass", tagline: "Light, bent through water.",
+    // Morning water by day, deep water at night, and a clear tide-blue: the glass needs a little color to carry light.
+    axes: { accentHex: "#2b84f6", groundDay: "#edf1f8", groundNight: "#080a10", presence: "balanced", fontVoice: "instrument-sans", fontInterface: "instrument-sans", fontInstrument: "instrument-sans", ramp: "glass", shape: "liquid", material: "glass", marker: "droplet", density: "comfortable", motion: "fluid", intensity: "standard", icons: "liquid" },
   },
   studio: {
     id: "studio", name: "Studio", tagline: "Exact, dense, nothing decorative.",
@@ -38,7 +44,7 @@ export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
   },
 };
 
-export const PRESET_ORDER: PresetId[] = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+export const PRESET_ORDER: PresetId[] = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 
 /** Web accent presets, kept verbatim: they are user-facing choices, not web styling. */
 export const ACCENT_SWATCHES = [

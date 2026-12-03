@@ -1,8 +1,13 @@
 // Sylf's original icon set, drawn on a 20-unit grid. Each glyph is a line drawing plus (usually) exactly one filled
 // mark: the system's Marker in miniature. It takes the theme's marker shape, and lights up in the accent when active.
-import { memo } from "react";
-import Svg, { Path, Rect } from "react-native-svg";
+//
+// The Liquid set (icon style "liquid") redraws the glyphs that have a body as soft, rounded volumes of glass: each gets
+// a translucent body lit from above, behind the same line, and its mark becomes a glossy droplet. Glyphs without a body
+// (arrows, chevrons, text tools) keep their line, which the style draws round-capped.
+import { memo, useId } from "react";
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { useTheme } from "./theme/context";
+import { svgId } from "./logic/svg-id";
 
 interface Glyph { d: string; mark?: [number, number] }
 
@@ -117,22 +122,111 @@ const glyphs = {
 export type IconName = keyof typeof glyphs;
 export const ICON_NAMES = Object.keys(glyphs) as IconName[];
 
+// Liquid geometry. Numbers are trimmed so the paths stay short.
+const n = (v: number) => String(+v.toFixed(2));
+/** A rounded rectangle, drawn clockwise from the top left. */
+function rr(x: number, y: number, w: number, h: number, r: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  return `M${n(x + k)} ${n(y)}h${n(w - 2 * k)}a${n(k)} ${n(k)} 0 0 1 ${n(k)} ${n(k)}v${n(h - 2 * k)}a${n(k)} ${n(k)} 0 0 1 ${n(-k)} ${n(k)}h${n(-(w - 2 * k))}a${n(k)} ${n(k)} 0 0 1 ${n(-k)} ${n(-k)}v${n(-(h - 2 * k))}a${n(k)} ${n(k)} 0 0 1 ${n(k)} ${n(-k)}Z`;
+}
+function disc(cx: number, cy: number, r: number) {
+  return `M${n(cx + r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 1 ${n(-2 * r)} 0a${n(r)} ${n(r)} 0 1 1 ${n(2 * r)} 0Z`;
+}
+const page = "M6.5 2.5h5.5l3.5 3.5v9.5a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2Z";
+
+/** A Liquid redraw: `d` replaces the line where the glass needs softer geometry; `body` is the volume of glass. */
+interface LiquidGlyph { d?: string; body: string; mark?: [number, number] }
+
+const LIQUID: Partial<Record<IconName, LiquidGlyph>> = {
+  home: { d: "M2.5 10L10 3.5l7.5 6.5M4.5 8.6v6.9a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V8.6", body: "M4.5 9.2L10 4.4l5.5 4.8v6.3a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2Z" },
+  workspace: { d: `${rr(2.5, 3.5, 15, 10, 2.5)}M7 16.5h6`, body: rr(2.5, 3.5, 15, 10, 2.5) },
+  world: { body: "M4.5 10.5L7 14.5h2l1 3 1-3h2l2.5-4Z" },
+  spaces: { d: `${rr(3, 3, 6, 6, 1.8)}${rr(11, 11, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}`, body: `${rr(3, 3, 6, 6, 1.8)}${rr(11, 11, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}` },
+  spacesHome: { d: `${rr(11, 3, 6, 6, 1.8)}${rr(11, 11, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}`, body: `${rr(11, 3, 6, 6, 1.8)}${rr(11, 11, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}` },
+  spacesWorld: { d: `${rr(3, 3, 6, 6, 1.8)}${rr(11, 3, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}`, body: `${rr(3, 3, 6, 6, 1.8)}${rr(11, 3, 6, 6, 1.8)}${rr(3, 11, 6, 6, 1.8)}` },
+  today: { body: "M5.5 14.5a4.5 4.5 0 0 1 9 0Z" },
+  focus: { d: "M3 7.5V5a2 2 0 0 1 2-2h2.5M12.5 3H15a2 2 0 0 1 2 2v2.5M17 12.5V15a2 2 0 0 1-2 2h-2.5M7.5 17H5a2 2 0 0 1-2-2v-2.5", body: disc(10, 10, 3.4) },
+  timer: { body: disc(10, 11.25, 6.5) },
+  circle: { body: disc(7.5, 10, 5) },
+  notes: { d: `${page}M12 2.5V6h3.5M9.5 10.5h3.5M7 14h6`, body: page },
+  paper: { d: `${page}M12 2.5V6h3.5`, body: page },
+  pdf: { d: `${page}M12 2.5V6h3.5M7 6.5h2M7 14.5h6`, body: page },
+  whiteboard: { d: `${rr(2.5, 3.5, 15, 10, 2)}M7.5 13.5l-2 4M12.5 13.5l2 4M6 7.5h4`, body: rr(2.5, 3.5, 15, 10, 2) },
+  planner: { d: `M8.5 5h9M8.5 10h9M8.5 15h9${rr(3, 8.75, 2.5, 2.5, 0.9)}${rr(3, 13.75, 2.5, 2.5, 0.9)}`, body: `${rr(3, 8.75, 2.5, 2.5, 0.9)}${rr(3, 13.75, 2.5, 2.5, 0.9)}` },
+  calendar: { d: `${rr(3, 5, 14, 12.5, 2.5)}M3 9h14M7 2.5V6M13 2.5V6`, body: rr(3, 5, 14, 12.5, 2.5) },
+  sylvie: { body: "M9 4c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" },
+  calculator: { d: `${rr(4.5, 2.5, 11, 15, 2.2)}M7.5 6h5M7.5 10h.8M7.5 14h.8M11.7 14h.8`, body: rr(4.5, 2.5, 11, 15, 2.2) },
+  resources: { d: `${rr(3, 7, 14, 10.5, 2.2)}M5 7V5.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1V7M7.5 2.5h5`, body: rr(3, 7, 14, 10.5, 2.2) },
+  settings: { body: disc(10, 10, 5.5) },
+  search: { body: disc(8.75, 8.75, 5.25) },
+  user: { body: `${disc(10, 6.25, 3)}M4.5 17c0-2.75 2.5-4.5 5.5-4.5s5.5 1.75 5.5 4.5Z` },
+  bell: { d: "M5 13.5V9a5 5 0 0 1 10 0v4.5l1.2 1.6a.6.6 0 0 1-.5.9H4.3a.6.6 0 0 1-.5-.9ZM8.5 18h3", body: "M5 13.5V9a5 5 0 0 1 10 0v4.5l1.2 1.6a.6.6 0 0 1-.5.9H4.3a.6.6 0 0 1-.5-.9Z" },
+  palette: { body: "M10 2.5a7.5 7.5 0 1 0 0 15c1.4 0 1.9-1 1.5-2-.5-1.3.2-2.5 1.6-2.5H15c1.5 0 2.5-1.2 2.5-2.8 0-4-3.3-7.7-7.5-7.7Z" },
+  sun: { body: disc(10, 10, 3.5) },
+  moon: { body: "M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3Z" },
+  auto: { body: "M10 3.5a6.5 6.5 0 0 1 0 13Z" },
+  folder: { d: "M2.5 6.5A1.5 1.5 0 0 1 4 5h4l1.5 2H16a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15Z", body: "M2.5 6.5A1.5 1.5 0 0 1 4 5h4l1.5 2H16a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15Z" },
+  play: { d: "M6.6 3.9l9 5.2a1 1 0 0 1 0 1.8l-9 5.2a1 1 0 0 1-1.5-.9V4.8a1 1 0 0 1 1.5-.9Z", body: "M6.6 3.9l9 5.2a1 1 0 0 1 0 1.8l-9 5.2a1 1 0 0 1-1.5-.9V4.8a1 1 0 0 1 1.5-.9Z" },
+  pause: { d: `${rr(5.25, 3.5, 2.5, 13, 1.25)}${rr(12.25, 3.5, 2.5, 13, 1.25)}`, body: `${rr(5.25, 3.5, 2.5, 13, 1.25)}${rr(12.25, 3.5, 2.5, 13, 1.25)}` },
+  stop: { d: rr(4.5, 4.5, 11, 11, 2.6), body: rr(4.5, 4.5, 11, 11, 2.6) },
+  lock: { d: `${rr(4, 9, 12, 8.5, 2.2)}M6.5 9V6.5a3.5 3.5 0 0 1 7 0V9`, body: rr(4, 9, 12, 8.5, 2.2) },
+  shield: { body: "M10 2.5l6 2.5v4.8c0 4-2.6 6.4-6 7.7-3.4-1.3-6-3.7-6-7.7V5Z" },
+  info: { body: disc(10, 10, 7) },
+  warning: { d: "M8.7 3.8a1.5 1.5 0 0 1 2.6 0l6.4 11.2a1.5 1.5 0 0 1-1.3 2.25H3.6a1.5 1.5 0 0 1-1.3-2.25ZM10 8.5v3.5", body: "M8.7 3.8a1.5 1.5 0 0 1 2.6 0l6.4 11.2a1.5 1.5 0 0 1-1.3 2.25H3.6a1.5 1.5 0 0 1-1.3-2.25Z" },
+  eye: { body: "M2 10s3-5.5 8-5.5 8 5.5 8 5.5-3 5.5-8 5.5S2 10 2 10Z" },
+  trash: { d: "M3 5.5h14M7.5 5.5V4a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 12.5 4v1.5M4.5 5.5l1 10.5A1.5 1.5 0 0 0 7 17.5h6a1.5 1.5 0 0 0 1.5-1.5l1-10.5", body: "M4.5 5.5h11l-1 10.5a1.5 1.5 0 0 1-1.5 1.5H7a1.5 1.5 0 0 1-1.5-1.5Z" },
+  bookmark: { d: "M6.5 2.5h7A1.5 1.5 0 0 1 15 4v13.5l-5-4-5 4V4a1.5 1.5 0 0 1 1.5-1.5Z", body: "M6.5 2.5h7A1.5 1.5 0 0 1 15 4v13.5l-5-4-5 4V4a1.5 1.5 0 0 1 1.5-1.5Z" },
+  mail: { d: `${rr(2.5, 4.75, 15, 10.5, 2.2)}M3.2 6l6.8 4.75L16.8 6`, body: rr(2.5, 4.75, 15, 10.5, 2.2) },
+  globe: { body: disc(10, 10, 7.5) },
+  device: { d: `${rr(2.5, 3.75, 15, 9.5, 2)}M7 16.25h6M10 13.25v3`, body: rr(2.5, 3.75, 15, 9.5, 2) },
+  image: { d: `${rr(2.5, 4, 15, 12, 2.2)}M2.8 13.2l4.2-4.2 3.5 3.5 2-2 4.7 4.7`, body: rr(2.5, 4, 15, 12, 2.2) },
+  copy: { d: `${rr(7, 7, 10.5, 10.5, 2)}M13 7V4.5a2 2 0 0 0-2-2H4.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2H7`, body: rr(7, 7, 10.5, 10.5, 2) },
+  keyboard: { d: `${rr(2, 5, 16, 10.5, 2)}M5.5 12.5h9M5.5 8.5h.8M9.6 8.5h.8M13.7 8.5h.8`, body: rr(2, 5, 16, 10.5, 2) },
+  sidebar: { d: `${rr(2.5, 4, 15, 12, 2.2)}M7.5 4v12`, body: "M7.5 4H4.7a2.2 2.2 0 0 0-2.2 2.2v7.6A2.2 2.2 0 0 0 4.7 16h2.8Z" },
+  grid: { d: `${rr(3, 3, 5.5, 5.5, 1.6)}${rr(11.5, 3, 5.5, 5.5, 1.6)}${rr(3, 11.5, 5.5, 5.5, 1.6)}${rr(11.5, 11.5, 5.5, 5.5, 1.6)}`, body: `${rr(3, 3, 5.5, 5.5, 1.6)}${rr(11.5, 11.5, 5.5, 5.5, 1.6)}` },
+  split: { d: `${rr(2.5, 3.5, 15, 13, 2.2)}M10 3.5v13`, body: rr(2.5, 3.5, 15, 13, 2.2) },
+  float: { d: `${rr(2.5, 3.5, 15, 13, 2.2)}${rr(9.5, 9.5, 5.5, 4.5, 1.2)}`, body: rr(9.5, 9.5, 5.5, 4.5, 1.2) },
+  pin: { body: "M7 2.5h6l-.8 6 2.8 3H5l2.8-3Z" },
+  progress: { body: `${rr(3, 12.5, 2, 5, 1)}${rr(9, 8.5, 2, 9, 1)}${rr(15, 6.5, 2, 11, 1)}` },
+};
+
 export interface IconProps { name: IconName; size?: number; color?: string; active?: boolean; markColor?: string }
 
 export const Icon = memo(function Icon({ name, size = 20, color, active, markColor }: IconProps) {
   const theme = useTheme();
   const stroke = color ?? theme.color.ink;
-  const glyph: Glyph = glyphs[name];
+  const base: Glyph = glyphs[name];
+  const liquid = theme.icon.set === "liquid" ? LIQUID[name] : undefined;
+  const d = liquid?.d ?? base.d;
+  const at = liquid?.mark ?? base.mark;
   const fill = markColor ?? (active ? theme.color.accent.mote : stroke);
-  const { marker, icon } = theme;
-  const pixel = name === "more" ? 2.4 : Math.max(2.2, icon.stroke + 0.8);
+  const { marker, icon, gloss } = theme;
+  const pixel = name === "more" ? 2.4 : Math.max(2.2, icon.stroke + 0.8) + (liquid ? 0.4 : 0);
+  const id = svgId(`glass-${useId()}`);
   const mark = (x: number, y: number, key: string) => (
     <Rect key={key} x={x - pixel / 2} y={y - pixel / 2} width={pixel} height={pixel} rx={marker.radius > 1 ? pixel / 2 : 0} fill={fill} transform={marker.rotate ? `rotate(${marker.rotate} ${x} ${y})` : undefined} />
   );
+  // A glossy mark catches a point of light on its upper left, like the Marker it miniaturizes.
+  const shine = (x: number, y: number, key: string) => (gloss && marker.radius > 1 ? <Rect key={key} x={x - pixel * 0.34} y={y - pixel * 0.36} width={pixel * 0.36} height={pixel * 0.36} rx={pixel * 0.18} fill={gloss} /> : null);
+  // The glass body: the line's color (the accent when active), lit from above and clearing toward the bottom.
+  const tint = active ? theme.color.accent.mote : stroke;
+  const strength = icon.body * (active ? 1.7 : 1);
   return (
     <Svg width={size} height={size} viewBox="0 0 20 20" fill="none" aria-hidden>
-      {glyph.d ? <Path d={glyph.d} stroke={stroke} strokeWidth={icon.stroke} strokeLinecap={icon.cap} strokeLinejoin={icon.join} /> : null}
-      {name === "more" ? [mark(4, 10, "a"), mark(10, 10, "b"), mark(16, 10, "c")] : glyph.mark ? mark(glyph.mark[0], glyph.mark[1], "m") : null}
+      {liquid ? (
+        <>
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={tint} stopOpacity={Math.min(1, strength * 1.5)} />
+              <Stop offset="1" stopColor={tint} stopOpacity={strength * 0.55} />
+            </LinearGradient>
+          </Defs>
+          <Path d={liquid.body} fill={`url(#${id})`} />
+        </>
+      ) : null}
+      {d ? <Path d={d} stroke={stroke} strokeWidth={icon.stroke} strokeLinecap={icon.cap} strokeLinejoin={icon.join} /> : null}
+      {name === "more" ? [mark(4, 10, "a"), mark(10, 10, "b"), mark(16, 10, "c")] : at ? mark(at[0], at[1], "m") : null}
+      {liquid && at ? shine(at[0], at[1], "s") : null}
     </Svg>
   );
 });

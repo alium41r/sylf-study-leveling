@@ -10,7 +10,7 @@ import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue } fr
 import { Icon, Press, Text, useTheme, withAlpha, type ViewHandle } from "@sylf/design-system";
 import { planning } from "@sylf/shared";
 import { addDays, blockMinutes, clockLabel, compactLabel, dayLabel, daySummary, formatMinutes, hourRange, itemOf, live, subjectColour, titleOf, weekdayOf } from "./format";
-import { useDragMove, type AutoScroll } from "./drag";
+import { dragOutline, useDragMove, type AutoScroll } from "./drag";
 
 type Block = planning.Block;
 export type Zoom = "day" | "week" | "month" | "term";
@@ -77,7 +77,7 @@ function GridBlock({ block, x, y, width, height, draggable, slotOf, onLift, onSl
   const drag = useDragMove({ enabled: draggable, x, y, slotOf, onLift: lift, onSlot: slot, onDrop: drop, scroll });
   const body = (
     <Animated.View style={[{ position: "absolute", left: x, top: y, width, height }, drag.style]}>
-      <Animated.View pointerEvents="none" style={[theme.surface("float", "sm"), { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "transparent" }, drag.shadow]} />
+      <Animated.View pointerEvents="none" style={[dragOutline(theme.surface("float", "sm")), { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, drag.shadow]} />
       {children}
     </Animated.View>
   );

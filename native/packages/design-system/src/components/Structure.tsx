@@ -130,7 +130,7 @@ export function Lift({ container, initial, size, children, label }: { container:
   const animated = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value - lifted.value * 3 * amount }, { scale: 1 + lifted.value * 0.025 * amount }] }));
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View aria-label={label} role="button" style={[theme.surface("float", "lg"), { position: "absolute", width: size.width, height: size.height, borderRadius: shape.radius.lg }, Platform.select({ web: { cursor: "grab", touchAction: "none", userSelect: "none" } as object, default: {} }), animated]}>{children}</Animated.View>
+      <Animated.View aria-label={label} role="button" style={[theme.surface("float", "lg", { backdrop: "none" }), { position: "absolute", width: size.width, height: size.height, borderRadius: shape.radius.lg }, Platform.select({ web: { cursor: "grab", touchAction: "none", userSelect: "none" } as object, default: {} }), animated]}>{children}</Animated.View>
     </GestureDetector>
   );
 }

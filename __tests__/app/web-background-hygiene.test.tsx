@@ -512,7 +512,7 @@ describe("web background hygiene", () => {
         await vi.advanceTimersByTimeAsync(4_000);
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/invites");
+      expect((fetchMock.mock.calls as unknown[][])[0]?.[0]).toBe("/api/invites");
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(26_000);

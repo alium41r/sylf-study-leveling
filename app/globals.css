@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap');
-@import "katex/dist/katex.min.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-surface-polarity="dark"], [data-surface-polarity="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"], html:not([data-surface-polarity="light"]).dark *, html:not([data-surface-polarity="light"]).dark));
@@ -800,12 +798,12 @@ input[type="search"]::-webkit-search-results-decoration {
 /* ─── Fantasy Chronometer Breathing Glow ─────────────────────────── */
 @keyframes fantasyGlowBreathe {
   0%, 100% {
-    opacity: 0.7;
-    filter: drop-shadow(0 0 10px var(--accent-primary-dim));
+    opacity: 0.65;
+    scale: 0.992;
   }
   50% {
     opacity: 1;
-    filter: drop-shadow(0 0 22px var(--accent-primary-mid));
+    scale: 1.012;
   }
 }
 
@@ -1275,8 +1273,32 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   animation: exp-shimmer 3s infinite;
 }
 
-/* ─── Accessibility: Reduced Motion ──────────────────────────── */
+/* ─── Accessibility: Reduced Motion & Hidden Tab Pause ─────────── */
+[data-tab-hidden="true"] .progress-bar-fill::after,
+[data-tab-hidden="true"] .hp-fill.hp-low,
+[data-tab-hidden="true"] .animate-edge-flow,
+[data-tab-hidden="true"] .fantasy-glow-breathe,
+[data-tab-hidden="true"] .classic-orbiting-bar,
+[data-tab-hidden="true"] .animate-float,
+[data-tab-hidden="true"] .animate-glow,
+[data-tab-hidden="true"] .animate-exp-glow,
+[data-tab-hidden="true"] .animate-exp-shimmer {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .progress-bar-fill::after,
+  .hp-fill.hp-low,
+  .animate-edge-flow,
+  .fantasy-glow-breathe,
+  .classic-orbiting-bar,
+  .animate-float,
+  .animate-glow,
+  .animate-exp-glow,
+  .animate-exp-shimmer {
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

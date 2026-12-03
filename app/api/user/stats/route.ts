@@ -11,11 +11,13 @@ import { storedStudySeconds, studySessionIsRunning } from "@/lib/session-math";
 import { isEmailInAdminBootstrap } from "@/lib/auth-admin";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      const res = NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      const res = NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
       expireSessionCookie(res, req);
       return res;
     }
@@ -92,7 +94,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     if (!user) {
-      const res = NextResponse.json({ error: "User not found" }, { status: 401 });
+      const res = NextResponse.json({ error: "User not found" }, { status: 401, headers: NO_STORE_HEADERS });
       expireSessionCookie(res, req);
       return res;
     }
@@ -151,13 +153,13 @@ export async function GET(req: NextRequest) {
         activeSessionQuestId: activeTime?.questId ?? null,
         activeSessionStudySeconds: activeTime?.durationSeconds ?? 0,
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("GET /api/user/stats error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

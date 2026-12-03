@@ -58,15 +58,14 @@ export function SystemScreen() {
   const [plannerHandoffState, setPlannerHandoff] = useState<{ userId: number | undefined; handoff: SylviePlannerHandoff | null }>(
     { userId: user?.id, handoff: null },
   );
-  if (plannerHandoffState.userId !== user?.id) {
-    setPlannerHandoff({ userId: user?.id, handoff: null });
-  }
   const plannerHandoff = plannerHandoffState.userId === user?.id ? plannerHandoffState.handoff : null;
 
   useEffect(() => {
     if (!handoffUserId) {
       discardPlannerHandoff();
-      return;
+      return () => {
+        setPlannerHandoff({ userId: undefined, handoff: null });
+      };
     }
     const receive = () => {
       const handoff = consumePlannerHandoff(handoffUserId);
@@ -76,7 +75,10 @@ export function SystemScreen() {
     };
     receive();
     window.addEventListener(PLANNER_HANDOFF_EVENT, receive);
-    return () => window.removeEventListener(PLANNER_HANDOFF_EVENT, receive);
+    return () => {
+      window.removeEventListener(PLANNER_HANDOFF_EVENT, receive);
+      setPlannerHandoff({ userId: undefined, handoff: null });
+    };
   }, [handoffUserId]);
   // The neutral state on initial load is closed on all viewports;
   // users can open and close the Archives drawer via the toolbar toggle.

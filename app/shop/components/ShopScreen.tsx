@@ -8,7 +8,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useRouter } from "next/navigation";
 import { CharacterConfig } from "@/lib/character-traits";
-import { fetchCachedJSON, invalidateClientCaches } from "@/lib/client-data-cache";
+import { fetchCachedJSON, invalidateClientKeys } from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
 import {
   CATALOG_ITEMS,
   CatalogItemDefinition,
@@ -58,7 +63,7 @@ const SLOT_TO_CONFIG_KEY: Record<string, keyof CharacterConfig> = {
 
 const RARITY_CARD_GLOW: Record<ItemRarity, string> = {
   COMMON:
-    "border-zinc-700/60 hover:border-zinc-600",
+    "border-[var(--subtle-line)] hover:border-[var(--line)]",
   RARE:
     "border-blue-500/40 hover:border-blue-400/70 shadow-[0_0_15px_rgba(59,130,246,0.15)] hover:shadow-[0_0_22px_rgba(59,130,246,0.3)]",
   EPIC:
@@ -70,19 +75,19 @@ const RARITY_CARD_GLOW: Record<ItemRarity, string> = {
 };
 
 const RARITY_BADGE_STYLE: Record<ItemRarity, string> = {
-  COMMON: "border-zinc-700 bg-zinc-800 text-zinc-300",
-  RARE: "border-blue-500/50 bg-blue-500/20 text-blue-400",
-  EPIC: "border-purple-500/50 bg-purple-500/20 text-purple-400",
-  LEGENDARY: "border-amber-500/50 bg-amber-500/20 text-amber-400",
-  MYTHIC: "border-rose-500/60 bg-rose-500/20 text-rose-400",
+  COMMON: "border-[var(--line)] bg-[var(--elevated)] text-[var(--ink)]",
+  RARE: "border-blue-600/35 bg-blue-500/12 text-blue-700 dark:border-blue-400/45 dark:bg-blue-500/20 dark:text-blue-300",
+  EPIC: "border-purple-600/35 bg-purple-500/12 text-purple-700 dark:border-purple-400/45 dark:bg-purple-500/20 dark:text-purple-300",
+  LEGENDARY: "border-amber-600/40 bg-amber-500/12 text-amber-800 dark:border-amber-400/45 dark:bg-amber-500/20 dark:text-amber-300",
+  MYTHIC: "border-rose-600/40 bg-rose-500/12 text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-300",
 };
 
 const RARITY_LOCK_BADGE: Record<ItemRarity, string> = {
-  COMMON: "bg-zinc-900/80 border-zinc-700/60 text-zinc-400",
-  RARE: "bg-blue-950/60 border-blue-500/30 text-blue-400",
-  EPIC: "bg-purple-950/60 border-purple-500/30 text-purple-400",
-  LEGENDARY: "bg-amber-950/60 border-amber-500/30 text-amber-400",
-  MYTHIC: "bg-rose-950/60 border-rose-500/30 text-rose-400",
+  COMMON: "bg-[var(--elevated)] border-[var(--line)] text-[var(--muted)]",
+  RARE: "bg-blue-500/10 border-blue-600/30 text-blue-700 dark:bg-blue-950/70 dark:border-blue-400/35 dark:text-blue-300",
+  EPIC: "bg-purple-500/10 border-purple-600/30 text-purple-700 dark:bg-purple-950/70 dark:border-purple-400/35 dark:text-purple-300",
+  LEGENDARY: "bg-amber-500/10 border-amber-600/35 text-amber-800 dark:bg-amber-950/70 dark:border-amber-400/35 dark:text-amber-300",
+  MYTHIC: "bg-rose-500/10 border-rose-600/35 text-rose-700 dark:bg-rose-950/70 dark:border-rose-400/35 dark:text-rose-300",
 };
 
 // ─── Tab Configuration ──────────────────────────────────────────
@@ -101,7 +106,8 @@ const TABS: { id: TabType; label: string; icon: typeof Store }[] = [
 // ═════════════════════════════════════════════════════════════════
 
 export function ShopScreen() {
-  const { user, mutateUser } = useAuth();
+  const { user, isLoading: authLoading, mutateUser } = useAuth();
+  const userId = user?.id;
   const router = useRouter();
 
   // ─── Core State ─────────────────────────────────────────────
@@ -146,6 +152,7 @@ export function ShopScreen() {
   // ─── Data Fetching ──────────────────────────────────────────
 
   const fetchShopData = useCallback(async () => {
+    if (!userId) return;
     try {
       setLoading(true);
       // Stale-while-revalidate: the catalog is static and the inventory
@@ -156,7 +163,7 @@ export function ShopScreen() {
       }>(
         "/api/shop",
         {},
-        { ttlMs: 30_000, staleMs: 300_000, storageKey: `shop:data:${user?.id ?? 0}` }
+        { ttlMs: 30_000, staleMs: 300_000, storageKey: `shop:data:${userId}` }
       );
 
       if (data) {
@@ -187,11 +194,22 @@ export function ShopScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
-    fetchShopData();
-  }, [fetchShopData]);
+    if (authLoading || !userId) {
+      if (!authLoading && !userId) {
+        setLoading(false);
+      }
+      return;
+    }
+    void fetchShopData();
+  }, [authLoading, userId, fetchShopData]);
+
+  const shopDeferred = useDeferredLoading(loading, {
+    stickyReady: true,
+    resetKey: userId ?? "guest",
+  });
 
   // ─── Set Bundle Lookup ──────────────────────────────────────
 
@@ -351,7 +369,14 @@ export function ShopScreen() {
         throw new Error(data.error || "Purchase failed");
       }
 
-      invalidateClientCaches(["/api/shop", "shop:data:", "/api/inventory"]);
+      invalidateClientKeys([
+        "/api/shop",
+        `shop:data:${user.id}`,
+        "/api/inventory",
+        "/api/user/stats",
+        "/api/dashboard/bootstrap",
+        `dashboard_bootstrap:${user.id}`,
+      ]);
 
       // Instant state sync: mutate global user balance
       if (user) {
@@ -507,7 +532,7 @@ export function ShopScreen() {
             <div className={styles.telemetrySylph}>
               <div className="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[var(--accent)]">
                 <img
-                  src="/sylph-logo.jpg"
+                  src="/sylph-badge.webp"
                   alt="Sylph"
                   className="w-full h-full object-cover scale-[1.35]"
                 />
@@ -542,9 +567,12 @@ export function ShopScreen() {
               </p>
             </div>
           </div>
-          <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider relative z-10">
-            LIVE ARMORY
-          </span>
+            <div className="flex items-center gap-2 shrink-0 relative z-10">
+              <StaleRefreshPill isRefreshing={shopDeferred.isRefreshing} />
+              <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider">
+                LIVE ARMORY
+              </span>
+            </div>
         </div>
 
         {/* ─── System Toast Feedback ──────────────────────────────── */}
@@ -606,7 +634,7 @@ export function ShopScreen() {
                   placeholder="Search armory by name, description or perk..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`${styles.inputField} pl-10 pr-4 py-2 font-['Rajdhani']`}
+                  className={`${styles.inputField} !pl-10 pr-4 py-2 font-['Rajdhani']`}
                 />
               </div>
 
@@ -630,13 +658,20 @@ export function ShopScreen() {
             </div>
 
             {/* ─── Item Catalog Grid ──────────────────────────────── */}
-            {loading ? (
-              <div className="flex flex-col items-center justify-center py-20 text-[var(--muted)] gap-3">
-                <div className="w-8 h-8 border-3 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
-                <span className="text-sm font-['Rajdhani'] tracking-wider">
-                  Accessing System Armory...
-                </span>
-              </div>
+            {!shopDeferred.showContent ? (
+              shopDeferred.showSkeleton ? (
+                <CardGridSkeleton
+                  cards={8}
+                  columnsClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                  cardHeight={250}
+                  minHeight={520}
+                  slow={shopDeferred.slow}
+                  onRetry={() => void fetchShopData()}
+                  label="Accessing System Armory..."
+                />
+              ) : (
+                <div className="min-h-[520px]" aria-busy="true" />
+              )
             ) : filteredItems.length === 0 ? (
               <div className={`${styles.card} p-12 text-center text-[var(--muted)] flex flex-col items-center gap-3 relative overflow-hidden`}>
                 <div className={styles.topHighlight} aria-hidden="true" />
@@ -726,7 +761,7 @@ export function ShopScreen() {
                           {/* Right: Slot / Bundle / Owned Badges */}
                           <div className="flex items-center gap-1.5">
                             {isBundle ? (
-                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/12 text-amber-800 border border-amber-600/35 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/35 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
                                 4-PIECE SET
                               </span>
                             ) : (
@@ -736,7 +771,7 @@ export function ShopScreen() {
                             )}
 
                             {isConsumable && ownedQty > 0 && (
-                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold font-['Rajdhani']">
+                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/35 text-[10px] font-bold font-['Rajdhani']">
                                 Owned: x{ownedQty}
                               </span>
                             )}
@@ -793,7 +828,7 @@ export function ShopScreen() {
                       </div>
 
                       {/* ─── Card Bottom: Price & Action Button ──── */}
-                      <div className="mt-auto pt-3 border-t border-[var(--subtle-line)] flex items-center justify-between gap-3">
+                      <div className="mt-auto pt-3 border-t border-[var(--subtle-line)] flex flex-wrap items-center justify-between gap-2">
                         {/* Price Tag */}
                         <div className="flex flex-col">
                           {isBundle && aggregateCost > item.costSylph && (
@@ -804,7 +839,7 @@ export function ShopScreen() {
                           <div className="flex items-center gap-1.5">
                             <div className="w-4 h-4 rounded-full overflow-hidden flex items-center justify-center shrink-0">
                               <img
-                                src="/sylph-logo.jpg"
+                                src="/sylph-badge.webp"
                                 alt="Sylph"
                                 className="w-full h-full object-cover scale-[1.35]"
                               />
@@ -816,7 +851,7 @@ export function ShopScreen() {
                               Sylph
                             </span>
                             {isBundle && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold font-['Rajdhani'] uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 border border-amber-600/30 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/30 text-[9px] font-bold font-['Rajdhani'] uppercase">
                                 -15%
                               </span>
                             )}
@@ -828,7 +863,7 @@ export function ShopScreen() {
                           /* OWNED state */
                           <button
                             disabled
-                            className="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
+                            className="px-4 py-2 rounded-xl bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
                           >
                             <Check className="w-4 h-4" />
                             <span>Owned</span>
@@ -859,7 +894,7 @@ export function ShopScreen() {
                               handlePurchase(item);
                             }}
                             disabled={purchasingId === item.id}
-                            className={styles.btnPrimaryAction}
+                            className={`${styles.btnPrimaryAction} !px-3.5 !py-2 whitespace-nowrap shrink-0`}
                           >
                             {purchasingId === item.id ? (
                               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

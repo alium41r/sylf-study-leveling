@@ -70,6 +70,7 @@ vi.mock("@/app/components/system/SystemAIProvider", () => ({
 
 vi.mock("@/lib/api-transport", () => ({
   apiFetch: vi.fn(),
+  resolveApiUrl: (path: string) => path,
   fetchWithTimeout: (
     fetcher: typeof fetch,
     path: string,
@@ -118,6 +119,7 @@ import { useHeartbeat } from "@/app/hooks/useHeartbeat";
 import Sidebar from "@/app/components/Sidebar";
 import { apiFetch } from "@/lib/api-transport";
 import { defaultCalendarPreferences } from "@/lib/calendar/preferences";
+import { clearClientCache } from "@/lib/client-data-cache";
 
 let visibilityState: DocumentVisibilityState = "visible";
 
@@ -126,6 +128,10 @@ function setVisibility(state: DocumentVisibilityState, dispatch = false) {
   Object.defineProperty(document, "visibilityState", {
     configurable: true,
     get: () => visibilityState,
+  });
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => visibilityState === "hidden",
   });
   if (dispatch) {
     document.dispatchEvent(new Event("visibilitychange"));
@@ -144,6 +150,7 @@ const originalServiceWorker = Object.getOwnPropertyDescriptor(
 const originalMatchMedia = window.matchMedia;
 
 beforeEach(() => {
+  clearClientCache();
   vi.useFakeTimers();
   vi.clearAllMocks();
   localStorage.clear();
@@ -502,13 +509,13 @@ describe("web background hygiene", () => {
 
       await act(async () => {
         setVisibility("visible", true);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(4_000);
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(fetchMock).toHaveBeenCalledWith("/api/invites");
+      expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/invites");
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(26_000);
       });
       expect(fetchMock).toHaveBeenCalledTimes(2);
 
@@ -535,12 +542,12 @@ describe("web background hygiene", () => {
 
       await act(async () => {
         setVisibility("visible", true);
-        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(4_000);
       });
       expect(fetchMock).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(26_000);
       });
       expect(fetchMock).toHaveBeenCalledTimes(2);
 

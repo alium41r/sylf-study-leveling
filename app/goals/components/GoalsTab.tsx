@@ -1,12 +1,19 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 import { useAuth } from "../../components/AuthProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import MarkdownRenderer from "../../components/LazyMarkdownRenderer";
 import CustomDatePicker from "../../components/CustomDatePicker";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
+import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
+import { VirtualList } from "@/app/components/ui/VirtualList";
 import {
   GOAL_COLOR_TOKENS,
   GOAL_COLOR_PALETTE,
@@ -84,11 +91,20 @@ export function GoalsTab() {
 
   const [isNewGoalPanelOpen, setIsNewGoalPanelOpen] = useState(false);
 
-  // User-local "today" for date inputs
-  const todayStr = (() => {
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrated,
+    getServerHydrated
+  );
+
+  const userTimezone = user?.timezone || "UTC";
+
+  // User-local "today" for date inputs (computed post-hydration to avoid SSR mismatch)
+  const todayStr = useMemo(() => {
+    if (!isHydrated) return "";
     try {
       return new Intl.DateTimeFormat("en-CA", {
-        timeZone: user?.timezone || "UTC",
+        timeZone: userTimezone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -96,19 +112,40 @@ export function GoalsTab() {
     } catch {
       return new Date().toISOString().split("T")[0];
     }
-  })();
+  }, [isHydrated, userTimezone]);
 
   /** Target date derived from the timeline slider (today + N weeks). */
-  const sliderTargetDate = (() => {
+  const sliderTargetDate = useMemo(() => {
+    if (!todayStr) return "";
     const d = new Date(todayStr + "T00:00:00Z");
     d.setUTCDate(d.getUTCDate() + targetWeeks * 7);
     return d.toISOString().split("T")[0];
-  })();
+  }, [todayStr, targetWeeks]);
 
-  const fetchGoals = () => {
+  const invalidateGoalRelatedKeys = () => {
+    if (
+      Object.prototype.hasOwnProperty.call(clientCache, "invalidateClientKeys") &&
+      typeof clientCache.invalidateClientKeys === "function"
+    ) {
+      clientCache.invalidateClientKeys([
+        "/api/goals",
+        "/api/quests",
+        "/api/quests?all=true",
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
+    }
+  };
+
+  const fetchGoals = (forceFresh = false) => {
     if (!user) return;
     // Stale-while-revalidate: repeat visits to /goals paint instantly.
-    fetchCachedJSON<Goal[]>("/api/goals", {}, { ttlMs: 15_000, staleMs: 120_000 })
+    clientCache
+      .fetchCachedJSON<Goal[]>(
+        "/api/goals",
+        {},
+        { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+      )
       .then((data) => {
         setGoals(Array.isArray(data) ? data : []);
         setIsLoading(false);
@@ -119,27 +156,39 @@ export function GoalsTab() {
       });
   };
 
+  const deferred = useDeferredLoading(isLoading, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
   useEffect(() => {
     fetchGoals();
   }, [user?.id]);
 
-  if (isLoading) {
+  if (!deferred.showContent) {
+    if (!deferred.showSkeleton) {
+      return <div className="min-h-[380px] w-full" aria-busy="true" />;
+    }
     return (
-      <div className={`${styles.card} p-12 text-center flex flex-col items-center justify-center`}>
-        <div className="w-8 h-8 border-2 border-accent-primary-light/30 border-t-accent-primary-light rounded-full animate-spin mb-3" />
-        <span className="font-['Rajdhani'] text-sm tracking-widest uppercase font-semibold" style={{ color: "var(--muted)" }}>
-          Loading Objectives...
-        </span>
-      </div>
+      <ListSkeleton
+        rows={4}
+        showHeader
+        minHeight={380}
+        slow={deferred.slow}
+        onRetry={() => fetchGoals(true)}
+        label="Loading Objectives..."
+      />
     );
   }
 
   const handleDeleteGoal = async (id: number) => {
     if (!confirm("Are you sure you want to abandon this objective? All associated quests will be deleted.")) return;
     try {
-      await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
       setGoals(goals.filter(g => g.id !== id));
       setSelectedGoalIds(prev => prev.filter(selectedId => selectedId !== id));
+      invalidateGoalRelatedKeys();
     } catch (err) {
       console.error(err);
     }
@@ -149,14 +198,16 @@ export function GoalsTab() {
     if (selectedGoalIds.length === 0) return;
     if (!confirm(`Are you sure you want to abandon ${selectedGoalIds.length} objectives? All associated quests will be deleted.`)) return;
     try {
-      await fetch(`/api/goals`, {
+      const res = await fetch(`/api/goals`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedGoalIds })
       });
+      if (!res.ok) return;
       setGoals(goals.filter(g => !selectedGoalIds.includes(g.id)));
       setSelectedGoalIds([]);
       setIsSelectMode(false);
+      invalidateGoalRelatedKeys();
     } catch (err) {
       console.error(err);
     }
@@ -164,7 +215,7 @@ export function GoalsTab() {
 
   const handleSaveGoal = async (id: number) => {
     try {
-      await fetch(`/api/goals/${id}`, {
+      const res = await fetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -173,8 +224,10 @@ export function GoalsTab() {
           color: editGoalColor,
         })
       });
+      if (!res.ok) return;
       setEditingGoalId(null);
-      fetchGoals();
+      invalidateGoalRelatedKeys();
+      fetchGoals(true);
     } catch (err) {
       console.error(err);
     }
@@ -184,14 +237,16 @@ export function GoalsTab() {
     if (!newDeadline) return;
     try {
       const derivedWeeks = targetDateToWeeks(newDeadline);
-      await fetch(`/api/goals/${id}`, {
+      const res = await fetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetDate: newDeadline, targetWeeks: derivedWeeks })
       });
+      if (!res.ok) return;
       setEditingDeadlineId(null);
       setNewDeadline("");
-      fetchGoals();
+      invalidateGoalRelatedKeys();
+      fetchGoals(true);
     } catch (err) {
       console.error(err);
     }
@@ -219,7 +274,8 @@ export function GoalsTab() {
         setEffortLevel("NORMAL");
         setGoalColor("EMERALD");
         setIsNewGoalPanelOpen(false);
-        fetchGoals();
+        invalidateGoalRelatedKeys();
+        fetchGoals(true);
       }
     } catch (err) {
       console.error("Failed to create goal", err);
@@ -296,41 +352,14 @@ export function GoalsTab() {
               <span>Create First Objective</span>
             </button>
           </div>
-        ) : (
-          <AnimatePresence mode="popLayout">
-            {goals.map((goal) => {
-              const goalTheme = resolveGoalColor(goal.color);
-              const isOverdue = goal.targetDate ? daysUntil(goal.targetDate) < 0 : false;
-              const completedQuests = goal.quests.filter(q => q.status === "COMPLETED").length;
-              const totalQuests = goal.quests.length;
-
-              return (
-                <motion.div 
-                  key={goal.id} 
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                  className={`${styles.card} p-5 sm:p-6 w-full group ${
-                    isSelectMode ? 'cursor-pointer' : ''
-                  } ${
-                    isSelectMode && selectedGoalIds.includes(goal.id)
-                      ? "!bg-red-950/20 !border-red-500/50"
-                      : ""
-                  }`}
-                  style={{
-                    overflow: editingDeadlineId === goal.id ? "visible" : "hidden",
-                    zIndex: editingDeadlineId === goal.id ? 40 : 1,
-                  }}
-                  onClick={() => {
-                    if (isSelectMode) {
-                      setSelectedGoalIds(prev => 
-                        prev.includes(goal.id) ? prev.filter(id => id !== goal.id) : [...prev, goal.id]
-                      );
-                    }
-                  }}
-                >
+        ) : (() => {
+          const renderGoalCardBody = (goal: Goal) => {
+            const goalTheme = resolveGoalColor(goal.color);
+            const isOverdue = goal.targetDate ? daysUntil(goal.targetDate) < 0 : false;
+            const completedQuests = goal.quests.filter(q => q.status === "COMPLETED").length;
+            const totalQuests = goal.quests.length;
+            return (
+              <>
                   {/* Signature Specular Top Highlight Line */}
                   <div
                     className={styles.topHighlight}
@@ -562,11 +591,68 @@ export function GoalsTab() {
                       </button>
                     )}
                   </div>
+              </>
+            );
+          };
+
+          const getGoalCardAttrs = (goal: Goal) => ({
+            className: `${styles.card} p-5 sm:p-6 w-full group ${
+              isSelectMode ? 'cursor-pointer' : ''
+            } ${
+              isSelectMode && selectedGoalIds.includes(goal.id)
+                ? "!bg-red-950/20 !border-red-500/50"
+                : ""
+            }`,
+            style: {
+              overflow: editingDeadlineId === goal.id ? "visible" : "hidden",
+              zIndex: editingDeadlineId === goal.id ? 40 : 1,
+            },
+            onClick: () => {
+              if (isSelectMode) {
+                setSelectedGoalIds(prev => 
+                  prev.includes(goal.id) ? prev.filter(id => id !== goal.id) : [...prev, goal.id]
+                );
+              }
+            },
+          });
+
+          if (goals.length > 40) {
+            return (
+              <VirtualList
+                items={goals}
+                threshold={40}
+                windowScroll
+                estimateItemHeight={216}
+                gap={16}
+                className="flex flex-col gap-4"
+                getKey={(goal) => goal.id}
+                renderItem={(goal) => (
+                  <div key={goal.id} {...getGoalCardAttrs(goal)}>
+                    {renderGoalCardBody(goal)}
+                  </div>
+                )}
+              />
+            );
+          }
+
+          return (
+          <AnimatePresence mode="popLayout">
+            {goals.map((goal) => (
+                <motion.div 
+                  key={goal.id} 
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
+                  {...getGoalCardAttrs(goal)}
+                >
+                  {renderGoalCardBody(goal)}
                 </motion.div>
-              );
-            })}
+            ))}
           </AnimatePresence>
-        )}
+          );
+        })()}
       </div>
 
       {/* ─── Manual Objective Modal ──────────────────────── */}

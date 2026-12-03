@@ -16,10 +16,10 @@ import { AnimatePresence } from "framer-motion";
 import { useAuth } from "../AuthProvider";
 import { PagePresence, resolvePresence } from "./page-presence";
 import type { QuotaInfo } from "../AiPlannerModal";
-import SystemFab from "./SystemFab";
-import SystemOverlay from "./SystemOverlay";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 
+const SystemFab = dynamic(() => import("./SystemFab"), { ssr: false });
+const SystemOverlay = dynamic(() => import("./SystemOverlay"), { ssr: false });
 const LazyAiPlannerModal = dynamic(
   () => import("../AiPlannerModal").then((m) => m.AiPlannerModal),
   { ssr: false }
@@ -115,6 +115,7 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
   }, [userId, companionVisible]);
 
   const refreshQuotas = useCallback(async () => {
+    if (!userId) return;
     try {
       const apply = (data: { chat?: QuotaInfo | null; planner?: QuotaInfo | null } | null) => {
         if (data) {
@@ -133,11 +134,11 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error("Failed to fetch AI usage:", e);
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
-    if (userId !== undefined) void refreshQuotas();
-  }, [userId, refreshQuotas]);
+    if (Boolean(user?.id)) void refreshQuotas();
+  }, [user?.id, refreshQuotas]);
 
   // Close the overlay when it no longer applies (logout, or navigating to
   // a page without a registered presence).
@@ -150,7 +151,7 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
 
   const setOverlaySession = useCallback(
-    (id: number | null, _session?: { id: number; title: string } | null) => {
+    (id: number | null) => {
       setOverlaySessionId(id);
     },
     []
@@ -212,35 +213,39 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
       </Suspense>
 
       {/* ── Lightweight global access point (only where it belongs) ── */}
-      <AnimatePresence>
-        {presence && companionVisible && !overlayOpen && (
-          <SystemFab presence={presence} chatQuota={chatQuota} onClick={openOverlay} />
-        )}
-      </AnimatePresence>
+      {user ? (
+        <AnimatePresence>
+          {presence && companionVisible && !overlayOpen && (
+            <SystemFab presence={presence} chatQuota={chatQuota} onClick={openOverlay} />
+          )}
+        </AnimatePresence>
+      ) : null}
 
       {/* ── Quick conversational overlay ── */}
-      <SystemOverlay
-        key={userId ?? "signed-out"}
-        open={overlayOpen && !!presence}
-        presence={presence}
-        chatQuota={chatQuota}
-        sessionId={overlaySessionId}
-        onSessionChange={setOverlaySession}
-        onQuotaRefresh={refreshQuotas}
-        onOpenWorkspace={openWorkspace}
-        onOpenPlanner={openPlanner}
-        onClose={closeOverlay}
-      />
+      {user && overlayOpen && !!presence ? (
+        <SystemOverlay
+          key={userId ?? "signed-out"}
+          open={overlayOpen && !!presence}
+          presence={presence}
+          chatQuota={chatQuota}
+          sessionId={overlaySessionId}
+          onSessionChange={setOverlaySession}
+          onQuotaRefresh={refreshQuotas}
+          onOpenWorkspace={openWorkspace}
+          onOpenPlanner={openPlanner}
+          onClose={closeOverlay}
+        />
+      ) : null}
 
       {/* ── Global Planner (launched from any context's quick actions) ── */}
-      {plannerOpen && (
+      {user && plannerOpen && (
         <LazyAiPlannerModal
           isOpen={plannerOpen}
           onClose={() => setPlannerOpen(false)}
           quota={plannerQuota}
           onQuotaRefresh={refreshQuotas}
           sessionId={overlaySessionId}
-          onPlanCreated={(plan: any) => {
+          onPlanCreated={(plan: { sessionId?: number } | null | undefined) => {
             // Keep the overlay's "Open workspace" linked to the thread that
             // received the generated plan.
             if (plan?.sessionId) setOverlaySessionId(plan.sessionId);

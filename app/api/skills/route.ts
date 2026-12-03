@@ -9,11 +9,13 @@ import {
 } from "@/lib/skill-tree-skeleton";
 import type { SkillBranch } from "@/lib/skill-tree";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -82,10 +84,10 @@ export async function GET(req: NextRequest) {
           synthesis: 10,
         },
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("GET /api/skills error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

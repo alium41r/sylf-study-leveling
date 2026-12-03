@@ -16,6 +16,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useAuth } from "@/app/components/AuthProvider";
 import {
   attachRealtimeAuth,
+  getSupabaseBrowser,
   isRealtimeConfigured,
 } from "@/lib/supabase-browser";
 import { setRealtimeStatus } from "@/lib/realtime-status";
@@ -31,6 +32,15 @@ export interface RealtimePresence {
   onlineUserIds: Set<number>;
 }
 
+function isDocumentHidden(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    (document.hidden === true || document.visibilityState === "hidden")
+  );
+}
+
+const EMPTY_USER_IDS = new Set<number>();
+
 export function useRealtimePresence(): RealtimePresence {
   const { user } = useAuth();
   const userId = user?.id;
@@ -43,71 +53,113 @@ export function useRealtimePresence(): RealtimePresence {
 
   useEffect(() => {
     if (!userId || !isRealtimeConfigured()) {
+      enabledRef.current = false;
       setRealtimeStatus({ enabled: false, connected: false });
       return;
     }
 
-    let cancelled = false;
+    let disposed = false;
+    let connectEpoch = 0;
     let channel: RealtimeChannel | null = null;
 
-    const collectPresence = (ch: RealtimeChannel | null) => {
-      if (!ch) return;
-      const ids = new Set<number>();
-      for (const [, states] of Object.entries(
-        ch.presenceState<{ id?: number; ts?: number }>()
-      )) {
-        for (const state of states) {
-          if (typeof state?.id === "number") ids.add(state.id);
+    const disconnect = () => {
+      connectEpoch++;
+      const activeChannel = channel;
+      channel = null;
+      if (activeChannel) {
+        try {
+          activeChannel.untrack().catch(() => {});
+          const sb = getSupabaseBrowser();
+          if (sb && typeof sb.removeChannel === "function") {
+            void sb.removeChannel(activeChannel);
+          } else {
+            void activeChannel.unsubscribe();
+          }
+        } catch {
+          // Channel already torn down.
         }
       }
-      if (!cancelled) setOnlineUserIds(ids);
+      if (!disposed) {
+        setConnected(false);
+      }
+      setRealtimeStatus({ enabled: enabledRef.current, connected: false });
     };
 
-    (async () => {
-      const sb = await attachRealtimeAuth();
-      if (!sb || cancelled) return;
-      if (!enabledRef.current) {
-        enabledRef.current = true;
-        setEnabled(true);
-      }
+    const connect = () => {
+      if (disposed || isDocumentHidden() || channel) return;
+      const epoch = ++connectEpoch;
 
-      channel = sb.channel(PRESENCE_CHANNEL, {
-        config: { presence: { key: String(userId) } },
-      });
-
-      channel.on("presence", { event: "sync" }, () => collectPresence(channel));
-      channel.on("presence", { event: "join" }, () => collectPresence(channel));
-      channel.on("presence", { event: "leave" }, () => collectPresence(channel));
-
-      channel.subscribe(async (status) => {
-        if (cancelled) return;
-        if (status === "SUBSCRIBED") {
-          setConnected(true);
-          setRealtimeStatus({ enabled: true, connected: true });
-          await channel?.track({ id: userId, ts: Date.now() });
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setConnected(false);
-          setRealtimeStatus({ enabled: true, connected: false });
+      (async () => {
+        const sb = await attachRealtimeAuth();
+        if (!sb || disposed || epoch !== connectEpoch || isDocumentHidden()) return;
+        if (!enabledRef.current) {
+          enabledRef.current = true;
+          setEnabled(true);
         }
+
+        const nextChannel = sb.channel(PRESENCE_CHANNEL, {
+          config: { presence: { key: String(userId) } },
+        });
+        channel = nextChannel;
+
+        const collectPresence = () => {
+          if (disposed || epoch !== connectEpoch || channel !== nextChannel) return;
+          const ids = new Set<number>();
+          for (const [, states] of Object.entries(
+            nextChannel.presenceState<{ id?: number; ts?: number }>()
+          )) {
+            for (const state of states) {
+              if (typeof state?.id === "number") ids.add(state.id);
+            }
+          }
+          setOnlineUserIds(ids);
+        };
+
+        nextChannel.on("presence", { event: "sync" }, collectPresence);
+        nextChannel.on("presence", { event: "join" }, collectPresence);
+        nextChannel.on("presence", { event: "leave" }, collectPresence);
+
+        nextChannel.subscribe(async (status) => {
+          if (disposed || epoch !== connectEpoch || channel !== nextChannel) return;
+          if (status === "SUBSCRIBED") {
+            setConnected(true);
+            setRealtimeStatus({ enabled: true, connected: true });
+            await nextChannel.track({ id: userId, ts: Date.now() });
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            setConnected(false);
+            setRealtimeStatus({ enabled: true, connected: false });
+          }
+        });
+      })().catch((err) => {
+        console.warn("[realtime] presence join failed — falling back to heartbeat:", err);
       });
-    })().catch((err) => {
-      console.warn("[realtime] presence join failed — falling back to heartbeat:", err);
-    });
+    };
+
+    const handleVisibilityChange = () => {
+      if (isDocumentHidden()) {
+        disconnect();
+      } else {
+        connect();
+      }
+    };
+
+    if (!isDocumentHidden()) {
+      connect();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      cancelled = true;
-      try {
-        if (channel) {
-          channel.untrack().catch(() => {});
-          channel.unsubscribe();
-        }
-      } catch {
-        // Channel already torn down.
-      }
-      setConnected(false);
+      disposed = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      disconnect();
+      enabledRef.current = false;
       setRealtimeStatus({ enabled: false, connected: false });
     };
   }, [userId]);
 
-  return { enabled, connected, onlineUserIds };
+  const activeEnabled = enabled && Boolean(userId) && isRealtimeConfigured();
+  const activeConnected = connected && activeEnabled;
+  const activeOnlineUserIds = activeEnabled ? onlineUserIds : EMPTY_USER_IDS;
+
+  return { enabled: activeEnabled, connected: activeConnected, onlineUserIds: activeOnlineUserIds };
 }

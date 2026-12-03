@@ -5,6 +5,14 @@ import { isClearOrSafeImageAddress } from "@/lib/image-address";
 import { mayAddToConversation } from "@/lib/block-service";
 import { toCompactConversationAvatarUrl, toCompactUserMediaUrl } from "@/lib/user-media";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * GET /api/conversations/[id]
  * Returns conversation details + messages (latest 50 by default).
@@ -17,11 +25,14 @@ export async function GET(
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const conversationId = parseInt(id);
+    const conversationId = parseStrictPositiveInt(id);
+    if (conversationId === null) {
+      return NextResponse.json({ error: "Invalid conversation ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = session.userId;
 
     // Parse pagination
@@ -29,8 +40,12 @@ export async function GET(
     const limit = 50;
 
     const whereClause: { conversationId: number; id?: { lt: number } } = { conversationId };
-    if (beforeParam) {
-      whereClause.id = { lt: parseInt(beforeParam) };
+    if (beforeParam !== null) {
+      const beforeId = parseStrictPositiveInt(beforeParam);
+      if (beforeId === null) {
+        return NextResponse.json({ error: "Invalid 'before' parameter" }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      whereClause.id = { lt: beforeId };
     }
 
     const [participant, conversation, messages] = await Promise.all([
@@ -86,11 +101,11 @@ export async function GET(
     ]);
 
     if (!participant) {
-      return NextResponse.json({ error: "Not a participant" }, { status: 403 });
+      return NextResponse.json({ error: "Not a participant" }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
     if (!conversation) {
-      return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     // Mark as read — only for user-initiated loads when there is an unread
@@ -115,7 +130,7 @@ export async function GET(
         isGroup: conversation.isGroup,
         createdBy: conversation.createdBy,
         createdAt: conversation.createdAt,
-        participants: conversation.participants.map((p: any) => ({
+        participants: conversation.participants.map((p) => ({
           id: p.user.id,
           name: p.user.name,
           username: p.user.username,
@@ -145,10 +160,10 @@ export async function GET(
           : m.sender,
       })), // Return in chronological order
       hasMore: messages.length === limit,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET conversation error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -164,27 +179,39 @@ export async function PATCH(
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const conversationId = parseInt(id);
+    const conversationId = parseStrictPositiveInt(id);
+    if (conversationId === null) {
+      return NextResponse.json({ error: "Invalid conversation ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = session.userId;
     const body = await req.json();
 
-    // Verify user is a participant
-    const participant = await prisma.conversationParticipant.findUnique({
-      where: { userId_conversationId: { userId, conversationId } },
-    });
-    if (!participant) {
-      return NextResponse.json({ error: "Not a participant" }, { status: 403 });
+    if (
+      body.removeMemberIds !== undefined &&
+      (!Array.isArray(body.removeMemberIds) ||
+        !body.removeMemberIds.every((mid: unknown) => Number.isSafeInteger(mid) && (mid as number) > 0))
+    ) {
+      return NextResponse.json({ error: "Invalid members" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    const conversation = await prisma.conversation.findUnique({
-      where: { id: conversationId },
-    });
+    // Verify user is a participant and load conversation in parallel
+    const [participant, conversation] = await Promise.all([
+      prisma.conversationParticipant.findUnique({
+        where: { userId_conversationId: { userId, conversationId } },
+      }),
+      prisma.conversation.findUnique({
+        where: { id: conversationId },
+      }),
+    ]);
+    if (!participant) {
+      return NextResponse.json({ error: "Not a participant" }, { status: 403, headers: NO_STORE_HEADERS });
+    }
     if (!conversation || !conversation.isGroup) {
-      return NextResponse.json({ error: "Can only modify group conversations" }, { status: 400 });
+      return NextResponse.json({ error: "Can only modify group conversations" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     // S3: group administration is creator-only. A normal participant must not
@@ -241,36 +268,39 @@ export async function PATCH(
       });
     }
 
-    // Add members
-    if (body.addMemberIds && Array.isArray(body.addMemberIds)) {
-      for (const memberId of body.addMemberIds) {
-        await prisma.conversationParticipant.upsert({
-          where: { userId_conversationId: { userId: memberId, conversationId } },
-          create: { userId: memberId, conversationId },
-          update: {},
-        });
+    // Add members (batched — no N+1 upsert/user.findUnique/systemMessage loop)
+    if (body.addMemberIds && Array.isArray(body.addMemberIds) && body.addMemberIds.length > 0) {
+      const uniqueMemberIds = [...new Set<number>(body.addMemberIds)];
+      const otherMemberIds = uniqueMemberIds.filter((memberId) => memberId !== userId);
 
-        // ─── Important-event notification: "added to a group" ───
-        // Only when the acting user is someone else (not adding yourself),
-        // and scoped to event notifications (sessionId NULL).
-        if (memberId !== userId) {
-          try {
-            const adder = await prisma.user.findUnique({
-              where: { id: userId },
-              select: { name: true, username: true },
-            });
-            const adderLabel = adder?.name
-              ? `${adder.name} (@${adder.username})`
-              : `@${adder?.username || "Someone"}`;
-            await prisma.systemMessage.create({
-              data: {
-                userId: memberId,
-                type: "INFO",
-                content: `[GROUP_ADDED] **${adderLabel}** added you to the group **"${conversation.name || "Study Group"}"**.`,
-              },
-            });
-          } catch {}
-        }
+      const [, adder] = await Promise.all([
+        prisma.conversationParticipant.createMany({
+          data: uniqueMemberIds.map((memberId) => ({ userId: memberId, conversationId })),
+          skipDuplicates: true,
+        }),
+        otherMemberIds.length > 0
+          ? prisma.user
+              .findUnique({
+                where: { id: userId },
+                select: { name: true, username: true },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (otherMemberIds.length > 0) {
+        try {
+          const adderLabel = adder?.name
+            ? `${adder.name} (@${adder.username})`
+            : `@${adder?.username || "Someone"}`;
+          await prisma.systemMessage.createMany({
+            data: otherMemberIds.map((memberId) => ({
+              userId: memberId,
+              type: "INFO",
+              content: `[GROUP_ADDED] **${adderLabel}** added you to the group **"${conversation.name || "Study Group"}"**.`,
+            })),
+          });
+        } catch {}
       }
     }
 
@@ -303,9 +333,12 @@ export async function PATCH(
         avatarUrl: updatedConversation.avatarUrl,
         isGroup: updatedConversation.isGroup,
       },
-    });
-  } catch (error: any) {
+    }, { headers: NO_STORE_HEADERS });
+  } catch (error: unknown) {
     console.error("PATCH conversation error:", error);
-    return NextResponse.json({ error: error?.message || "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Internal server error" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

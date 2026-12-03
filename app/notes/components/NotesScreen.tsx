@@ -63,6 +63,11 @@ import NotesActions, {
   type NotesModal,
   type NotesSubject,
 } from "./NotesActions";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  ListSkeleton,
+} from "@/app/components/ui/DeferredLoading";
 import s from "../Notes.module.css";
 const InkEditor = lazy(() => import("./NotebookWorkspace"));
 const ImageThumbnail = lazy(() => import("./ImageThumbnail"));
@@ -500,17 +505,41 @@ export default function NotesScreen() {
                 : snapshot.verifiedAt
                   ? "Saved to Drive"
                   : "On this device";
-  if (isLoading || (opening && !ownsLibrary))
+  const isNotesOpening = isLoading || (opening && !ownsLibrary);
+  const notesDeferred = useDeferredLoading(isNotesOpening, {
+    hasData: ownsLibrary && !isLoading,
+  });
+
+  if (!notesDeferred.showContent)
     return (
       <div className={s.root}>
         <header className={s.pageHeader}>
           <h1>Notes</h1>
         </header>
-        <div className={s.loadingScreen} role="status">
-          <Loader2 className={s.spin} size={24} />
-          <p>Opening your library…</p>
-          <span>Verifying access and retaining your local changes.</span>
-        </div>
+        {notesDeferred.showSkeleton ? (
+          <div
+            className={s.workspace}
+            role="status"
+            aria-label="Opening your library…"
+            style={{ minHeight: "calc(100dvh - 120px)" }}
+          >
+            <div className={s.libraryNav} aria-hidden="true">
+              <ListSkeleton rows={4} rowHeight={40} />
+            </div>
+            <div className={s.mainPane} style={{ padding: "24px" }}>
+              <CardGridSkeleton
+                cards={6}
+                showPreview
+                cardHeight={220}
+                slow={notesDeferred.slow}
+                onRetry={() => setRetry((value) => value + 1)}
+                label="Opening your library…"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 min-h-[calc(100dvh-120px)]" aria-busy="true" />
+        )}
       </div>
     );
   if (!user)
@@ -1172,9 +1201,13 @@ export default function NotesScreen() {
                   )}
                   <Suspense
                     fallback={
-                      <p role="status" className={s.loading}>
-                        Loading editor…
-                      </p>
+                      <ListSkeleton
+                        rows={4}
+                        showHeader
+                        minHeight={360}
+                        label="Loading editor…"
+                        className="p-6"
+                      />
                     }
                   >
                     {isPdf ? (

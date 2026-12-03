@@ -6,6 +6,8 @@ import { getDbNotificationPreferences } from "@/lib/db-notification-preferences"
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 const NOTIFICATION_TYPES = [
   "WARNING",
   "REWARD",
@@ -34,17 +36,12 @@ export async function GET(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId as number;
-    const preferences = await getDbNotificationPreferences(userId);
 
-    // Master Switch: If alerts are silenced, return empty list
-    if (!preferences.masterEnabled) {
-      return NextResponse.json([], { status: 200 });
-    }
-
+    let preferences;
     let rawNotifications: Array<{
       id: number;
       content: string;
@@ -52,24 +49,46 @@ export async function GET(req: NextRequest) {
       read: boolean;
       createdAt: Date;
     }> = [];
+    let messagesResult:
+      | { ok: true; rows: typeof rawNotifications }
+      | { ok: false; error: unknown };
+
     try {
-      rawNotifications = await prisma.systemMessage.findMany({
-        where: notificationWhere(userId),
-        select: {
-          id: true,
-          content: true,
-          type: true,
-          read: true,
-          createdAt: true,
-        },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
+      [preferences, messagesResult] = await Promise.all([
+        getDbNotificationPreferences(userId),
+        prisma.systemMessage
+          .findMany({
+            where: notificationWhere(userId),
+            select: {
+              id: true,
+              content: true,
+              type: true,
+              read: true,
+              createdAt: true,
+            },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+          })
+          .then((rows) => ({ ok: true as const, rows }))
+          .catch((error: unknown) => ({ ok: false as const, error })),
+      ]);
     } catch (dbError: unknown) {
       const msg = dbError instanceof Error ? dbError.message : String(dbError);
       console.warn("Transient database connection error in /api/notifications:", msg);
-      return NextResponse.json({ error: "Notifications temporarily unavailable" }, { status: 503 });
+      return NextResponse.json({ error: "Notifications temporarily unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
     }
+
+    // Master Switch: If alerts are silenced, return empty list
+    if (!preferences.masterEnabled) {
+      return NextResponse.json([], { status: 200, headers: NO_STORE_HEADERS });
+    }
+
+    if (!messagesResult.ok) {
+      const msg = messagesResult.error instanceof Error ? messagesResult.error.message : String(messagesResult.error);
+      console.warn("Transient database connection error in /api/notifications:", msg);
+      return NextResponse.json({ error: "Notifications temporarily unavailable" }, { status: 503, headers: NO_STORE_HEADERS });
+    }
+    rawNotifications = messagesResult.rows;
 
     // Apply granular user preferences filter + chat message hard-block
     // (text-message echoes and stale legacy rows must never render).
@@ -85,12 +104,12 @@ export async function GET(req: NextRequest) {
       return isNotificationAllowed(n.type, n.content, preferences);
     });
 
-    return NextResponse.json(filtered.slice(0, 15), { status: 200 });
+    return NextResponse.json(filtered.slice(0, 15), { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/notifications error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -99,7 +118,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId as number;
@@ -116,10 +135,10 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    return NextResponse.json({ success: true }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("PATCH /api/notifications error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -127,7 +146,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId as number;
@@ -138,9 +157,9 @@ export async function DELETE(req: NextRequest) {
       where: notificationWhere(userId),
     });
 
-    return NextResponse.json({ success: true }, { status: 200 });
+    return NextResponse.json({ success: true }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("DELETE /api/notifications error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

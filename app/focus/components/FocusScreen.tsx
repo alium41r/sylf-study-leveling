@@ -21,6 +21,11 @@ import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-s
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
+import {
+  FocusClockProvider,
+  createFocusClockStore,
+  type FocusClockStore,
+} from "./FocusClockContext";
 import { AcousticsProvider } from "@/app/components/AcousticsContext";
 import {
   createInitialSnapshot,
@@ -55,6 +60,14 @@ function getSetting(mode: ModeConfig, key: string, fallback: number | boolean | 
   return found ? found.value : fallback;
 }
 
+function formatTime(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(safe / 3600);
+  const m = Math.floor((safe % 3600) / 60);
+  const s = safe % 60;
+  return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+}
+
 /* ─── FocusContent ─────────────────────────────────────────── */
 
 function FocusContent() {
@@ -87,15 +100,25 @@ function FocusContent() {
   const { isPrimary, isPrimaryRef, acquireLeadership, releaseLeadership } =
     useTimerLeadership(cacheKey);
 
-  // Timer state (displayed values are always DERIVED from the epoch snapshot)
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [breakSeconds, setBreakSeconds] = useState(0); // break/rest time inside this session (never counts as study)
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null); // null = stopwatch mode
+  // Timer state (displayed values are always DERIVED from the epoch snapshot;
+  // 1 Hz ticks live in clockStore so FocusContent never re-renders at 1 Hz!)
+  const [clockStore] = useState<FocusClockStore>(() =>
+    createFocusClockStore({
+      elapsedSeconds: 0,
+      breakSeconds: 0,
+      remainingSeconds: null,
+      todayElapsedSeconds: 0,
+    })
+  );
+  const [countdownSeed, setCountdownSeed] = useState<number | null>(null); // non-null = countdown mode
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [isEnding, setIsEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [pauseReason, setPauseReason] = useState<PauseReason>("manual");
+  const [isTabHidden, setIsTabHidden] = useState<boolean>(() =>
+    typeof document !== "undefined" ? document.hidden : false
+  );
 
   // Daily totals
   const [initialSubjectSeconds, setInitialSubjectSeconds] = useState(0);
@@ -150,26 +173,33 @@ function FocusContent() {
   const modeInitializedRef = useRef(false);
 
   // Set inside the timer tick (no side effects allowed there) and consumed
-  // by a dedicated effect so the 3-minute auto-save fires exactly once.
+  // outside React render so the 3-minute auto-save fires exactly once.
   const autoFlushDueRef = useRef<boolean>(false);
+  const flowNudgeLastSecRef = useRef<number>(-1);
+  const flowNudgeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attributedDayRef = useRef(attributedDay);
+  const userTimezoneRef = useRef(user?.timezone ?? "UTC");
   // Live mirrors for the tick callback (never stale).
   const questDataRef = useRef<any>(null);
   const activeModeRef = useRef<ModeConfig | null>(null);
   const tickRef = useRef<() => void>(() => {});
   const transitionPhaseRef = useRef<(forEnd?: boolean) => void>(() => {});
+  const flushSessionProgressRef = useRef<
+    (isFinal?: boolean, completeQuest?: boolean, action?: SessionActionV2) => Promise<boolean>
+  >(async () => false);
 
   // Keep refs in sync with React state
   useEffect(() => {
+    attributedDayRef.current = attributedDay;
+  }, [attributedDay]);
+
+  useEffect(() => {
+    userTimezoneRef.current = user?.timezone ?? "UTC";
+  }, [user?.timezone]);
+
+  useEffect(() => {
     sessionIdRef.current = sessionId;
   }, [sessionId]);
-
-  useEffect(() => {
-    elapsedSecondsRef.current = elapsedSeconds;
-  }, [elapsedSeconds]);
-
-  useEffect(() => {
-    breakSecondsRef.current = breakSeconds;
-  }, [breakSeconds]);
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -182,10 +212,6 @@ function FocusContent() {
   useEffect(() => {
     phaseLabelRef.current = phaseLabel;
   }, [phaseLabel]);
-
-  useEffect(() => {
-    remainingSecondsRef.current = remainingSeconds;
-  }, [remainingSeconds]);
 
   useEffect(() => {
     currentSessionRef.current = currentSession;
@@ -202,6 +228,38 @@ function FocusContent() {
   useEffect(() => {
     activeModeRef.current = activeMode;
   }, [activeMode]);
+
+  useEffect(() => {
+    return () => {
+      if (questPopupTimeoutRef.current) clearTimeout(questPopupTimeoutRef.current);
+      if (flowNudgeTimeoutRef.current) clearTimeout(flowNudgeTimeoutRef.current);
+    };
+  }, []);
+
+  const publishClockSnapshot = useCallback(
+    (
+      focusSec: number,
+      breakSec: number,
+      remainingSec: number | null,
+      dayOverride?: string
+    ) => {
+      elapsedSecondsRef.current = focusSec;
+      breakSecondsRef.current = breakSec;
+      remainingSecondsRef.current = remainingSec;
+      const day = dayOverride ?? attributedDayRef.current;
+      const todayElapsedSeconds =
+        !day || day === TimezoneService.getUserLocalDate(userTimezoneRef.current)
+          ? focusSec
+          : 0;
+      clockStore.setSnapshot({
+        elapsedSeconds: focusSec,
+        breakSeconds: breakSec,
+        remainingSeconds: remainingSec,
+        todayElapsedSeconds,
+      });
+    },
+    [clockStore]
+  );
 
   // ─── Load Mode Config & Cached Timer State ────────
   useEffect(() => {
@@ -258,7 +316,9 @@ function FocusContent() {
           }
         }
         startedAtRef.current = parsed.startedAt ?? new Date(parsed.runningSinceMs ?? parsed.timestamp ?? Date.now()).toISOString();
-        setAttributedDay(parsed.attributedDay ?? TimezoneService.getUserLocalDate(user?.timezone ?? "UTC", new Date(startedAtRef.current)));
+        const nextAttributedDay = parsed.attributedDay ?? TimezoneService.getUserLocalDate(user?.timezone ?? "UTC", new Date(startedAtRef.current));
+        attributedDayRef.current = nextAttributedDay;
+        setAttributedDay(nextAttributedDay);
 
         if (parsed.v === 2 && typeof parsed.focusMs === "number") {
           // New epoch format: anchors restore EXACTLY where the session was.
@@ -311,10 +371,8 @@ function FocusContent() {
           restoredStateRef.current = true;
 
           const d = deriveTimer(snapRef.current, Date.now());
-          setElapsedSeconds(d.focusSec);
-          setBreakSeconds(d.breakSec);
-          setRemainingSeconds(d.remainingSec);
-          remainingSecondsRef.current = d.remainingSec;
+          setCountdownSeed(d.remainingSec);
+          publishClockSnapshot(d.focusSec, d.breakSec, d.remainingSec, nextAttributedDay);
         } else {
           // Legacy tick-accumulator format → convert to an epoch snapshot.
           // The legacy `timestamp` becomes the live anchor, so time away
@@ -323,13 +381,9 @@ function FocusContent() {
           snapRef.current = snap;
 
           if (typeof parsed.elapsedSeconds === "number") {
-            setElapsedSeconds(parsed.elapsedSeconds);
-            elapsedSecondsRef.current = parsed.elapsedSeconds;
             lastSyncedSecondsRef.current = parsed.lastSyncedSeconds ?? 0;
           }
           if (typeof parsed.breakSeconds === "number") {
-            setBreakSeconds(parsed.breakSeconds);
-            breakSecondsRef.current = parsed.breakSeconds;
             lastSyncedBreakSecondsRef.current = parsed.lastSyncedBreakSeconds ?? 0;
           }
           if (parsed.sessionId) {
@@ -349,12 +403,19 @@ function FocusContent() {
             setPhaseLabel(parsed.phaseLabel);
             phaseLabelRef.current = parsed.phaseLabel;
           }
-          if (typeof parsed.remainingSeconds === "number" || parsed.remainingSeconds === null) {
-            setRemainingSeconds(parsed.remainingSeconds);
-            remainingSecondsRef.current = parsed.remainingSeconds;
-          }
+          const nextRemaining =
+            typeof parsed.remainingSeconds === "number" || parsed.remainingSeconds === null
+              ? parsed.remainingSeconds
+              : null;
+          setCountdownSeed(nextRemaining);
           if (typeof parsed.currentSession === "number") setCurrentSession(parsed.currentSession);
           if (typeof parsed.totalSessions === "number") setTotalSessions(parsed.totalSessions);
+          publishClockSnapshot(
+            typeof parsed.elapsedSeconds === "number" ? parsed.elapsedSeconds : 0,
+            typeof parsed.breakSeconds === "number" ? parsed.breakSeconds : 0,
+            nextRemaining,
+            nextAttributedDay
+          );
         }
       } else {
         const savedSeconds = sessionStorage.getItem(timerKey);
@@ -362,14 +423,13 @@ function FocusContent() {
           const sec = parseInt(savedSeconds, 10);
           if (Number.isFinite(sec) && sec > 0) {
             snapRef.current = legacyCacheToSnapshot({ elapsedSeconds: sec }, Date.now());
-            setElapsedSeconds(sec);
-            elapsedSecondsRef.current = sec;
+            publishClockSnapshot(sec, 0, null);
           }
         }
       }
     } catch {
       snapRef.current = createInitialSnapshot(Date.now());
-      setElapsedSeconds(0);
+      publishClockSnapshot(0, 0, null);
     }
   // This content remounts on account/route changes; stats refreshes must not restore it again.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -472,51 +532,50 @@ function FocusContent() {
         setPhase(snapRef.current.phase);
         phaseRef.current = snapRef.current.phase;
         const d = deriveTimer(snapRef.current, Date.now());
-        setElapsedSeconds(d.focusSec);
-        elapsedSecondsRef.current = d.focusSec;
-        setBreakSeconds(d.breakSec);
-        breakSecondsRef.current = d.breakSec;
-        setRemainingSeconds(d.remainingSec);
-        remainingSecondsRef.current = d.remainingSec;
+        setCountdownSeed(d.remainingSec);
+        publishClockSnapshot(d.focusSec, d.breakSec, d.remainingSec);
       };
       return () => {
         bc.close();
         bcRef.current = null;
       };
     }
-  }, [cacheKey, user]);
+  }, [cacheKey, user, publishClockSnapshot]);
 
-  // ─── Derivation → React state sync (single path) ────────
+  // ─── Derivation → Clock Store sync (zero top-level React re-renders) ────────
   const syncStateFromSnapshot = useCallback(() => {
     const d = deriveTimer(snapRef.current, Date.now());
-    if (d.focusSec !== elapsedSecondsRef.current) {
-      elapsedSecondsRef.current = d.focusSec;
-      setElapsedSeconds(d.focusSec);
+    const prevElapsed = elapsedSecondsRef.current;
+    const prevBreak = breakSecondsRef.current;
+    const prevRemaining = remainingSecondsRef.current;
+    if (d.focusSec !== prevElapsed) {
       try {
         sessionStorage.setItem(timerKey, String(d.focusSec));
       } catch { /* ignore */ }
     }
-    if (d.breakSec !== breakSecondsRef.current) {
-      breakSecondsRef.current = d.breakSec;
-      setBreakSeconds(d.breakSec);
+    if ((prevRemaining === null) !== (d.remainingSec === null)) {
+      setCountdownSeed(d.remainingSec);
     }
-    if (d.remainingSec !== remainingSecondsRef.current) {
-      remainingSecondsRef.current = d.remainingSec;
-      setRemainingSeconds(d.remainingSec);
+    if (
+      d.focusSec !== prevElapsed ||
+      d.breakSec !== prevBreak ||
+      d.remainingSec !== prevRemaining
+    ) {
+      publishClockSnapshot(d.focusSec, d.breakSec, d.remainingSec);
     }
-  }, [timerKey]);
+  }, [timerKey, publishClockSnapshot]);
 
   // ─── Countdown setter (banks the live stretch, re-anchors) ──
   const setCountdown = useCallback(
     (sec: number | null) => {
       snapRef.current = setCountdownSnapshot(snapRef.current, sec, Date.now());
       const d = deriveTimer(snapRef.current, Date.now());
-      remainingSecondsRef.current = d.remainingSec;
-      setRemainingSeconds(d.remainingSec);
+      setCountdownSeed(d.remainingSec);
+      publishClockSnapshot(d.focusSec, d.breakSec, d.remainingSec);
       persistTimerState();
       broadcastSnapshot();
     },
-    [persistTimerState, broadcastSnapshot]
+    [persistTimerState, broadcastSnapshot, publishClockSnapshot]
   );
 
   // The same durable journal owns every write, including unload recovery.
@@ -561,8 +620,19 @@ function FocusContent() {
     }
   }, [user, ensureJournal, isPrimaryRef]);
 
+  useEffect(() => {
+    flushSessionProgressRef.current = flushSessionProgress;
+  }, [flushSessionProgress]);
+
   const sendBeaconFlush = useCallback(() => {
-    if (isPrimaryRef.current && !endingRef.current) void flushSessionProgress(false);
+    if (!isPrimaryRef.current || endingRef.current) return;
+    // Respect lazy 15s session creation: do not create a new journal/session
+    // on hide/unload when visiting /focus idle without an active session.
+    if (!journalRef.current && !sessionIdRef.current) {
+      const d = deriveTimer(snapRef.current, Date.now());
+      if (d.focusSec < 15) return;
+    }
+    void flushSessionProgress(false);
   }, [flushSessionProgress, isPrimaryRef]);
 
   useEffect(() => {
@@ -789,7 +859,7 @@ function FocusContent() {
     phaseLabelRef.current = nextLabel;
     setCurrentSession(nextSession);
     currentSessionRef.current = nextSession;
-    setRemainingSeconds(nextRemaining);
+    setCountdownSeed(nextRemaining);
     remainingSecondsRef.current = nextRemaining;
     setIsPaused(nextPaused);
     isPausedRef.current = nextPaused;
@@ -822,33 +892,53 @@ function FocusContent() {
   // focus — so merely visiting /focus no longer leaks abandoned 0-second
   // rows. A carried-over legacy timer is attached immediately instead.
   const baselineOwnerId = user?.id;
+  const userBaselineRef = useRef(user);
+  useEffect(() => {
+    userBaselineRef.current = user;
+  }, [user]);
   useEffect(() => {
     if (!baselineOwnerId) return;
     let cancelled = false;
     let syncing = false;
 
-    async function startSessionAndFetchData() {
+    async function startSessionAndFetchData(forceStatsFetch = false) {
       if (cancelled || syncing) return;
       syncing = true;
       try {
+        const authUser = userBaselineRef.current as (Record<string, unknown> | null | undefined);
+        const canReuseAuthStats =
+          !forceStatsFetch &&
+          authUser &&
+          typeof authUser.todayStudySeconds === "number";
+
         const [subRes, statsRes] = await Promise.all([
           fetchWithTimeout(fetch, "/api/subjects"),
-          fetchWithTimeout(fetch, "/api/user/stats"),
+          canReuseAuthStats
+            ? Promise.resolve(null)
+            : fetchWithTimeout(fetch, "/api/user/stats"),
         ]);
 
         if (cancelled) return;
         let total = 0;
         let currentAccepted: number | null = null;
-        if (statsRes.ok) {
-          const stats = await statsRes.json();
+        const stats: any = canReuseAuthStats
+          ? authUser
+          : statsRes && statsRes.ok
+          ? await statsRes.json()
+          : null;
+        if (stats) {
           if (stats.id !== undefined && stats.id !== baselineOwnerId) return;
           // todayStudySeconds includes this session's already-flushed
           // (stored) seconds; completedTodaySeconds excludes active sessions.
           total = stats.todayStudySeconds ?? stats.completedTodaySeconds ?? 0;
-          const matching = stats.activeSessionId === sessionIdRef.current || !sessionIdRef.current
-            && stats.activeSessionSubjectId === (subjectId ? Number(subjectId) : null)
-            && stats.activeSessionQuestId === (questId ? Number(questId) : null);
-          if ("activeSessionId" in stats) currentAccepted = matching ? stats.activeSessionStudySeconds ?? 0 : 0;
+          const matching =
+            stats.activeSessionId === sessionIdRef.current ||
+            (!sessionIdRef.current &&
+              stats.activeSessionSubjectId === (subjectId ? Number(subjectId) : null) &&
+              stats.activeSessionQuestId === (questId ? Number(questId) : null));
+          if ("activeSessionId" in stats) {
+            currentAccepted = matching ? stats.activeSessionStudySeconds ?? 0 : 0;
+          }
         }
 
         let currentSubjectTime = 0;
@@ -872,17 +962,22 @@ function FocusContent() {
         const alreadyCredited = currentAccepted ?? lastSyncedSecondsRef.current ?? 0;
         setInitialTotalSeconds(Math.max(0, total - alreadyCredited));
         setInitialSubjectSeconds(Math.max(0, currentSubjectTime - alreadyCredited));
-
       } catch (err) {
         if (!cancelled) console.error("Failed to fetch baseline stats:", err);
-      } finally { syncing = false; }
+      } finally {
+        syncing = false;
+      }
     }
 
-    const refresh = () => { void startSessionAndFetchData(); };
-    const accepted = (event: Event) => {
-      if ((event as CustomEvent<{ ownerId: number }>).detail?.ownerId === baselineOwnerId) refresh();
+    const refresh = () => {
+      if (!endingRef.current) void startSessionAndFetchData(true);
     };
-    refresh();
+    const accepted = (event: Event) => {
+      if ((event as CustomEvent<{ ownerId: number }>).detail?.ownerId === baselineOwnerId) {
+        refresh();
+      }
+    };
+    void startSessionAndFetchData(false);
     window.addEventListener("online", refresh);
     window.addEventListener(TIMER_SYNC_EVENT, accepted);
     return () => {
@@ -939,10 +1034,36 @@ function FocusContent() {
       }
 
       // Throttled Auto-Save Checkpoint: flush every 3 minutes (180s) of
-      // active focus. No side effects inside the tick — just flag it.
+      // active focus without forcing a 1 Hz React state dependency.
       if (d.focusSec - lastSyncedSecondsRef.current >= 180 && now - lastCheckpointRef.current >= 180_000) {
         lastCheckpointRef.current = now;
         autoFlushDueRef.current = true;
+        void Promise.resolve().then(() => {
+          if (!autoFlushDueRef.current) return;
+          autoFlushDueRef.current = false;
+          if (!isPrimaryRef.current || endingRef.current) return;
+          void flushSessionProgressRef.current(false);
+        });
+      }
+    }
+
+    // Flowtime stretch nudge — fires at the configured reminder interval without 1 Hz React state.
+    const mode = activeModeRef.current;
+    if (mode && mode.id === "flowtime" && snap.phase === "focus") {
+      const intervalMin = Number(getSetting(mode, "reminderInterval", 45));
+      if (
+        intervalMin > 0 &&
+        d.focusSec > 0 &&
+        d.focusSec % (intervalMin * 60) === 0 &&
+        flowNudgeLastSecRef.current !== d.focusSec
+      ) {
+        flowNudgeLastSecRef.current = d.focusSec;
+        setFlowNudge(true);
+        if (flowNudgeTimeoutRef.current) clearTimeout(flowNudgeTimeoutRef.current);
+        flowNudgeTimeoutRef.current = setTimeout(() => {
+          flowNudgeTimeoutRef.current = null;
+          setFlowNudge(false);
+        }, 12000);
       }
     }
 
@@ -958,30 +1079,35 @@ function FocusContent() {
     tickRef.current = tick;
   });
 
-  // Interval is created ONCE per pause/phase change (not every second) —
-  // the tick re-derives everything from the wall clock.
+  // Interval is created ONCE per pause/phase/visibility change — paused
+  // completely when document.hidden === true; epoch math catches up on visible.
   useEffect(() => {
-    if (isPaused || phase === "done") return;
+    if (isPaused || phase === "done" || isTabHidden) return;
 
     intervalRef.current = setInterval(() => {
       tickRef.current?.();
     }, 500);
 
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     };
-  }, [isPaused, phase]);
-
-  // ─── Auto-save checkpoint (consumes the flag set by the tick) ──
-  useEffect(() => {
-    if (!autoFlushDueRef.current) return;
-    autoFlushDueRef.current = false;
-    if (!isPrimaryRef.current) return;
-    flushSessionProgress(false);
-  }, [elapsedSeconds, flushSessionProgress, isPrimaryRef]);
+  }, [isPaused, phase, isTabHidden]);
 
   // ─── Page Lifecycle, Visibility & Unload Sync ─────────
   useEffect(() => {
+    const syncTabHiddenAttr = (hidden: boolean) => {
+      if (typeof document === "undefined") return;
+      if (hidden) {
+        document.documentElement.setAttribute("data-tab-hidden", "true");
+      } else {
+        document.documentElement.removeAttribute("data-tab-hidden");
+      }
+    };
+    syncTabHiddenAttr(document.hidden);
+
     const handleBeforeUnload = () => {
       // Synchronous fire-and-forget: no awaits, keepalive survives unload.
       persistTimerState();
@@ -994,7 +1120,14 @@ function FocusContent() {
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") {
+      const hidden = document.hidden || document.visibilityState === "hidden";
+      syncTabHiddenAttr(hidden);
+      setIsTabHidden(hidden);
+      if (hidden) {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
         lastPersistRef.current = 0;
         persistTimerState();
         sendBeaconFlush();
@@ -1019,19 +1152,13 @@ function FocusContent() {
     window.addEventListener("pageshow", handlePageShow);
 
     return () => {
+      syncTabHiddenAttr(false);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("pagehide", handlePageHide);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pageshow", handlePageShow);
     };
   }, [persistTimerState, sendBeaconFlush]);
-
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
 
   const handleTogglePause = async () => {
     // A mirror tab takes over leadership before mutating anything.
@@ -1152,11 +1279,12 @@ function FocusContent() {
     phaseRef.current = breakPhase;
     setPhaseLabel(nextLabel);
     phaseLabelRef.current = nextLabel;
-    setRemainingSeconds(breakSec);
+    setCountdownSeed(breakSec);
     remainingSecondsRef.current = breakSec;
     setIsPaused(false);
     isPausedRef.current = false;
     setFlowNudge(false);
+    syncStateFromSnapshot();
     persistTimerState();
     broadcastSnapshot();
     acknowledgePhaseState(false);
@@ -1179,11 +1307,12 @@ function FocusContent() {
         : "FREE FLOW";
       setPhaseLabel(nextLabel);
       phaseLabelRef.current = nextLabel;
-      setRemainingSeconds(null);
+      setCountdownSeed(null);
       remainingSecondsRef.current = null;
       setIsPaused(false);
       isPausedRef.current = false;
       setFlowNudge(false);
+      syncStateFromSnapshot();
       persistTimerState();
       broadcastSnapshot();
       acknowledgePhaseState(false);
@@ -1194,21 +1323,11 @@ function FocusContent() {
     }
   };
 
-  // Flowtime stretch nudge — fires at the configured reminder interval.
-  useEffect(() => {
-    if (!activeMode || activeMode.id !== "flowtime" || phase !== "focus") return;
-    const intervalMin = Number(getSetting(activeMode, "reminderInterval", 45));
-    if (intervalMin <= 0) return;
-    if (elapsedSeconds > 0 && elapsedSeconds % (intervalMin * 60) === 0) {
-      setFlowNudge(true);
-      const timer = setTimeout(() => setFlowNudge(false), 12000);
-      return () => clearTimeout(timer);
-    }
-  }, [elapsedSeconds, activeMode, phase]);
-
-  // Determine display time — countdown for timed modes, elapsed for stopwatch
-  const displayTime = remainingSeconds !== null ? remainingSeconds : elapsedSeconds;
-  const isCountdown = remainingSeconds !== null;
+  // Determine display time seed (live 1 Hz updates come from FocusClockProvider)
+  const initialClock = clockStore.getSnapshot();
+  const displayTime =
+    countdownSeed !== null ? initialClock.remainingSeconds ?? countdownSeed : initialClock.elapsedSeconds;
+  const isCountdown = countdownSeed !== null;
   const isBreak = phase === "short-break" || phase === "long-break" || phase === "rest";
 
   // Phase color (sprint intensity shifts the focus accent)
@@ -1285,47 +1404,53 @@ function FocusContent() {
         <div aria-hidden="true" className="focus-dim-overlay" data-testid="focus-dim-overlay" />
       )}
       {/* ─── Category-Specific Presentational Layout Router ─── */}
-      <FocusTimerLayoutRouter
-        formattedDisplayTime={formatTime(displayTime)}
-        elapsedSeconds={elapsedSeconds}
-        todayElapsedSeconds={!attributedDay || attributedDay === TimezoneService.getUserLocalDate(user?.timezone ?? "UTC") ? elapsedSeconds : 0}
-        breakSeconds={breakSeconds}
-        remainingSeconds={remainingSeconds}
-        isCountdown={isCountdown}
-        isBreak={isBreak}
-        phase={phase}
-        phaseColor={phaseColor}
-        phaseLabel={phaseLabel}
-        modeDisplayName={modeDisplayName}
-        subjectName={subjectName}
-        questData={questData}
-        initialSubjectSeconds={initialSubjectSeconds}
-        initialTotalSeconds={initialTotalSeconds}
-        currentSession={currentSession}
-        totalSessions={totalSessions}
-        showSessionDots={Boolean(
-          activeMode &&
-            (activeMode.id === "pomodoro" ||
-              activeMode.id === "sprint" ||
-              activeMode.id === "5217" ||
-              activeMode.id === "animedoro")
-        )}
-        isPaused={isPaused}
-        pauseReason={pauseReason}
-        isEnding={isEnding}
-        endError={endError}
-        flowNudge={flowNudge}
-        onOpenBackgroundPicker={focusBg.openPicker}
-        onTogglePause={handleTogglePause}
-        onEndSession={handleEndSession}
-        onCompleteQuest={questData ? handleCompleteQuest : undefined}
-        onTakeFlowBreak={handleTakeFlowBreak}
-        onSkipFlowBreak={handleSkipFlowBreak}
-        background={focusBg.activeBackground}
-        category={focusBg.activeCategory}
-        layoutKey={focusBg.layoutKey}
-        formatTime={formatTime}
-      />
+      <FocusClockProvider store={clockStore}>
+        <FocusTimerLayoutRouter
+          formattedDisplayTime={formatTime(displayTime)}
+          elapsedSeconds={initialClock.elapsedSeconds}
+          todayElapsedSeconds={
+            !attributedDay || attributedDay === TimezoneService.getUserLocalDate(user?.timezone ?? "UTC")
+              ? initialClock.elapsedSeconds
+              : 0
+          }
+          breakSeconds={initialClock.breakSeconds}
+          remainingSeconds={countdownSeed !== null ? initialClock.remainingSeconds ?? countdownSeed : null}
+          isCountdown={isCountdown}
+          isBreak={isBreak}
+          phase={phase}
+          phaseColor={phaseColor}
+          phaseLabel={phaseLabel}
+          modeDisplayName={modeDisplayName}
+          subjectName={subjectName}
+          questData={questData}
+          initialSubjectSeconds={initialSubjectSeconds}
+          initialTotalSeconds={initialTotalSeconds}
+          currentSession={currentSession}
+          totalSessions={totalSessions}
+          showSessionDots={Boolean(
+            activeMode &&
+              (activeMode.id === "pomodoro" ||
+                activeMode.id === "sprint" ||
+                activeMode.id === "5217" ||
+                activeMode.id === "animedoro")
+          )}
+          isPaused={isPaused}
+          pauseReason={pauseReason}
+          isEnding={isEnding}
+          endError={endError}
+          flowNudge={flowNudge}
+          onOpenBackgroundPicker={focusBg.openPicker}
+          onTogglePause={handleTogglePause}
+          onEndSession={handleEndSession}
+          onCompleteQuest={questData ? handleCompleteQuest : undefined}
+          onTakeFlowBreak={handleTakeFlowBreak}
+          onSkipFlowBreak={handleSkipFlowBreak}
+          background={focusBg.activeBackground}
+          category={focusBg.activeCategory}
+          layoutKey={focusBg.layoutKey}
+          formatTime={formatTime}
+        />
+      </FocusClockProvider>
 
       {/* End / Complete failure feedback — never fail silently */}
       <AnimatePresence>

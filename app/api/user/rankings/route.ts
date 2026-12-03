@@ -5,6 +5,8 @@ import { getCachedGlobalRankings } from "@/lib/cache-service";
 import { isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 /**
  * GET /api/user/rankings
  * Returns leaderboard data: global rankings + friend rankings.
@@ -14,21 +16,21 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
     const { searchParams } = new URL(req.url);
     const sortBy = searchParams.get("sortBy") || "level";
 
-    // Retrieve cached global leaderboard data
-    const cachedUsers = await getCachedGlobalRankings();
-
-    // Get current user's friends
-    const friendships = await prisma.friendship.findMany({
-      where: { OR: [{ userId }, { friendId: userId }] },
-      select: { userId: true, friendId: true },
-    });
+    // Retrieve cached global leaderboard data and current user's friends in parallel
+    const [cachedUsers, friendships] = await Promise.all([
+      getCachedGlobalRankings(),
+      prisma.friendship.findMany({
+        where: { OR: [{ userId }, { friendId: userId }] },
+        select: { userId: true, friendId: true },
+      }),
+    ]);
 
     const friendIds = new Set<number>();
     friendIds.add(userId); // Include self in friend rankings
@@ -84,9 +86,9 @@ export async function GET(req: NextRequest) {
       friends: friendRankings,
       currentUserRank: currentUserGlobalRank,
       totalPlayers: globalRankings.length,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET rankings error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

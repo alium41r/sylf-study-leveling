@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemAIProvider } from "@/app/components/system/SystemAIProvider";
 import Sidebar from "@/app/components/Sidebar";
@@ -26,9 +26,16 @@ vi.mock("@/app/components/SettingsContext", () => ({
 vi.mock("@/app/components/ProfileModalContext", () => ({
   useProfileModal: () => ({ openProfile: vi.fn() }),
 }));
-vi.mock("@/lib/client-data-cache", () => ({
-  fetchCachedJSON: vi.fn(async () => ({})),
-  invalidateClientCache: vi.fn(),
+vi.mock("@/lib/client-data-cache", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/client-data-cache")>();
+  return {
+    ...actual,
+    fetchCachedJSON: vi.fn(async () => ({})),
+    invalidateClientCache: vi.fn(),
+  };
+});
+vi.mock("@/lib/client-prefetch", () => ({
+  prefetchRouteData: vi.fn(),
 }));
 vi.mock("@/app/components/AiPlannerModal", () => ({ AiPlannerModal: () => null }));
 vi.mock("@/app/components/system/SystemOverlay", () => ({
@@ -56,7 +63,7 @@ function App({ mobile = false, collapsed = false, onClose = vi.fn() } = {}) {
   return <SystemAIProvider><Sidebar isCollapsed={collapsed} setIsCollapsed={vi.fn()} mobile={mobile} onCloseMobile={onClose} /></SystemAIProvider>;
 }
 const companion = () => document.querySelector("[data-sylf-companion]");
-const launcher = () => screen.getByRole("button", { name: /Ask Sylvie/ });
+const findLauncher = () => screen.findByRole("button", { name: /Ask Sylvie/ });
 
 beforeEach(() => {
   localStorage.clear();
@@ -73,34 +80,37 @@ afterEach(() => {
 });
 
 describe("Floating System companion", () => {
-  it("reuses the canonical companion and opens/closes the existing conversation", () => {
+  it("reuses the canonical companion and opens/closes the existing conversation", async () => {
     render(<App />);
+    const fab = await findLauncher();
     expect(companion()).toHaveAttribute("data-expression", "NEUTRAL");
     expect(screen.getByRole("button", { name: "Hide companion" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(launcher());
-    expect(screen.getByRole("dialog", { name: "Sylvie" })).toBeInTheDocument();
+    fireEvent.click(fab);
+    expect(await screen.findByRole("dialog", { name: "Sylvie" })).toBeInTheDocument();
     expect(companion()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close conversation" }));
-    expect(launcher()).toBeInTheDocument();
+    expect(await findLauncher()).toBeInTheDocument();
   });
 
-  it("smiles and waves on hover/focus and returns to idle without replacing the art", () => {
+  it("smiles and waves on hover/focus and returns to idle without replacing the art", async () => {
     render(<App />);
+    const fab = await findLauncher();
     const svg = companion()?.querySelector("svg");
-    fireEvent.mouseEnter(launcher());
-    expect(launcher()).toHaveAttribute("data-attentive", "true");
+    fireEvent.mouseEnter(fab);
+    expect(fab).toHaveAttribute("data-attentive", "true");
     expect(companion()).toHaveAttribute("data-expression", "HAPPY");
     expect(companion()).toHaveAttribute("data-action", "HELLO");
-    fireEvent.focus(launcher());
-    fireEvent.mouseLeave(launcher());
+    fireEvent.focus(fab);
+    fireEvent.mouseLeave(fab);
     expect(companion()).toHaveAttribute("data-expression", "HAPPY");
-    fireEvent.blur(launcher());
+    fireEvent.blur(fab);
     expect(companion()).toHaveAttribute("data-expression", "NEUTRAL");
     expect(companion()?.querySelector("svg")).toBe(svg);
   });
 
-  it("remembers visibility across visits and keeps different accounts isolated", () => {
+  it("remembers visibility across visits and keeps different accounts isolated", async () => {
     const view = render(<App />);
+    await findLauncher();
     fireEvent.click(screen.getByRole("button", { name: "Hide companion" }));
     expect(localStorage.getItem("sylf:companion-visible:1")).toBe("false");
     expect(companion()).not.toBeInTheDocument();
@@ -110,16 +120,17 @@ describe("Floating System companion", () => {
     expect(screen.getByRole("button", { name: "Show companion" })).toHaveAttribute("aria-pressed", "false");
     state.user = { ...state.user!, id: 2 };
     nextVisit.rerender(<App collapsed />);
-    expect(companion()).toBeInTheDocument();
+    await waitFor(() => expect(companion()).toBeInTheDocument());
     state.user = { ...state.user!, id: 1 };
     nextVisit.rerender(<App collapsed />);
     expect(companion()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show companion" }));
-    expect(companion()).toBeInTheDocument();
+    await waitFor(() => expect(companion()).toBeInTheDocument());
   });
 
-  it("syncs changes from another tab and hides on logout or unsupported routes", () => {
+  it("syncs changes from another tab and hides on logout or unsupported routes", async () => {
     const view = render(<App />);
+    await findLauncher();
     act(() => {
       localStorage.setItem("sylf:companion-visible:1", "false");
       window.dispatchEvent(new StorageEvent("storage", { key: "sylf:companion-visible:1" }));
@@ -129,7 +140,7 @@ describe("Floating System companion", () => {
       localStorage.removeItem("sylf:companion-visible:1");
       window.dispatchEvent(new StorageEvent("storage", { key: null }));
     });
-    expect(companion()).toBeInTheDocument();
+    await waitFor(() => expect(companion()).toBeInTheDocument());
     state.pathname = "/system";
     view.rerender(<App />);
     expect(companion()).not.toBeInTheDocument();
@@ -139,23 +150,25 @@ describe("Floating System companion", () => {
     expect(companion()).not.toBeInTheDocument();
   });
 
-  it("keeps the toggle usable without storage and closes the mobile drawer", () => {
+  it("keeps the toggle usable without storage and closes the mobile drawer", async () => {
     vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("Storage blocked"); });
     vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
     const onClose = vi.fn();
     render(<App mobile onClose={onClose} />);
+    await findLauncher();
     fireEvent.click(screen.getByRole("button", { name: "Hide companion" }));
     expect(companion()).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Show companion" }));
-    expect(companion()).toBeInTheDocument();
+    await waitFor(() => expect(companion()).toBeInTheDocument());
   });
 
-  it("respects reduced motion while retaining the expression change", () => {
+  it("respects reduced motion while retaining the expression change", async () => {
     state.reducedMotion = true;
     render(<App />);
+    const fab = await findLauncher();
     expect(companion()).toHaveAttribute("data-motion", "none");
-    fireEvent.focus(launcher());
+    fireEvent.focus(fab);
     expect(companion()).toHaveAttribute("data-expression", "HAPPY");
   });
 });

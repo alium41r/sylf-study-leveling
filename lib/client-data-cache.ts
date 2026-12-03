@@ -1,15 +1,20 @@
 // ============================================================================
 // Client-side stale-while-revalidate (SWR) fetch cache.
 // ============================================================================
-// The app's pages are client components that fetch API data on mount. Without
-// a cache, every navigation pays the full network + DB cost before the page
-// can paint. This helper stores the last successful JSON response in memory
-// (and optionally localStorage) and replays it instantly on repeat visits,
-// then refreshes it in the background — the same pattern recommended for
-// scaling Next.js + Supabase apps (stale-while-revalidate + client caching).
+// Hot reads/writes use an in-memory Map synchronously (zero blocking
+// localStorage JSON.parse on the hot path or during invalidations).
+// Persistable entries are backed asynchronously per authenticated ownerId in
+// IndexedDB (`lib/client-idb-cache.ts`) and hydrated on sign-in / owner bind.
 // ============================================================================
 
 import { resolveApiUrl } from "./api-transport";
+import {
+  clearAllIdbCache,
+  deleteIdbKeys,
+  deleteIdbMatchingFragments,
+  readIdbEntriesForOwner,
+  writeIdbEntry,
+} from "./client-idb-cache";
 import { invalidateNotesAccess } from "./notes/session";
 
 interface CacheEntry {
@@ -18,16 +23,32 @@ interface CacheEntry {
   url?: string;
 }
 
+interface InflightTarget {
+  cacheKey: string;
+  url: string;
+  storageKey?: string;
+  epoch: number;
+  generation: number;
+}
+
+interface InflightGroup {
+  promise: Promise<unknown>;
+  canonicalKey: string | null;
+  targets: InflightTarget[];
+}
+
 const memoryCache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<unknown>>();
 const inflightUrls = new Map<string, string>();
+const inflightByCanonicalUrl = new Map<string, InflightGroup>();
 const generations = new Map<string, number>();
 const subscribers = new Map<string, Set<(data: unknown) => void>>();
 const inflightCallbacks = new Map<string, Set<(data: unknown) => void>>();
+const clearHooks = new Set<() => void>();
 
 const MAX_MEMORY_ENTRIES = 200;
 
-// S3: never persist these endpoints to localStorage — they contain private
+// S3: never persist these endpoints to IndexedDB — they contain private
 // AI content (daily briefings, insights, system chat transcripts) that must not
 // outlive the session on a shared device. They still benefit from the in-memory cache.
 const NO_PERSIST_FRAGMENTS = [
@@ -41,9 +62,50 @@ const NO_PERSIST_FRAGMENTS = [
   "system-messages",
 ];
 
+let sessionEpoch = 0;
+let activeOwnerId: number | null = null;
+let legacyLocalStorageCleaned = false;
+
 function isPersistable(key: string): boolean {
   const k = key.toLowerCase();
   return !NO_PERSIST_FRAGMENTS.some((f) => k.includes(f));
+}
+
+function canPersistEntry(cacheKey: string, url?: string): boolean {
+  return (
+    activeOwnerId !== null &&
+    isPersistable(cacheKey) &&
+    (!url || isPersistable(url))
+  );
+}
+
+const BOOTSTRAP_PERSIST_FRAGMENTS = [
+  "dashboard/bootstrap",
+  "dashboard_bootstrap",
+  "native/home",
+];
+
+function sanitizeEntryForPersistence(cacheKey: string, entry: CacheEntry): CacheEntry {
+  const keyLower = cacheKey.toLowerCase();
+  const urlLower = (entry.url ?? "").toLowerCase();
+  const isBootstrap = BOOTSTRAP_PERSIST_FRAGMENTS.some(
+    (f) => keyLower.includes(f) || urlLower.includes(f),
+  );
+  if (!isBootstrap || !entry.data || typeof entry.data !== "object" || Array.isArray(entry.data)) {
+    return entry;
+  }
+
+  const record = entry.data as Record<string, unknown>;
+  const sanitizedData: Record<string, unknown> = { ...record };
+  if ("briefing" in sanitizedData) sanitizedData.briefing = null;
+  if ("insights" in sanitizedData) sanitizedData.insights = [];
+  if ("systemMessages" in sanitizedData) delete sanitizedData.systemMessages;
+  if ("aiMemory" in sanitizedData) delete sanitizedData.aiMemory;
+
+  return {
+    ...entry,
+    data: sanitizedData,
+  };
 }
 
 function isSamePayload(a: unknown, b: unknown): boolean {
@@ -55,12 +117,160 @@ function isSamePayload(a: unknown, b: unknown): boolean {
   }
 }
 
+function isGetRequest(init?: RequestInit): boolean {
+  const method = init?.method ? init.method.toUpperCase() : "GET";
+  return method === "GET" && init?.body === undefined;
+}
+
+function notifySubscribers(keyOrUrl: string, data: unknown, url?: string): void {
+  const keysToNotify = !url || keyOrUrl === url ? [keyOrUrl] : [keyOrUrl, url];
+  for (const notifyKey of keysToNotify) {
+    const subs = subscribers.get(notifyKey);
+    if (!subs) continue;
+    for (const sub of subs) {
+      try {
+        sub(data);
+      } catch {
+        // ignore listener error
+      }
+    }
+  }
+}
+
+function invalidateInflightKey(key: string): void {
+  generations.set(key, (generations.get(key) ?? 0) + 1);
+  inflight.delete(key);
+  const url = inflightUrls.get(key);
+  inflightUrls.delete(key);
+  inflightCallbacks.delete(key);
+  if (url) {
+    const canonical = resolveApiUrl(url);
+    const group = inflightByCanonicalUrl.get(canonical);
+    if (group) {
+      group.targets = group.targets.filter((t) => t.cacheKey !== key);
+      if (group.targets.length === 0) {
+        inflightByCanonicalUrl.delete(canonical);
+      }
+    }
+  }
+}
+
+function resetMemoryAndInflight(): void {
+  memoryCache.clear();
+  for (const key of inflight.keys()) {
+    generations.set(key, (generations.get(key) ?? 0) + 1);
+  }
+  inflight.clear();
+  inflightUrls.clear();
+  inflightByCanonicalUrl.clear();
+  inflightCallbacks.clear();
+}
+
+function cleanupLegacyLocalStorageOnce(): void {
+  if (legacyLocalStorageCleaned || typeof window === "undefined") return;
+  legacyLocalStorageCleaned = true;
+  try {
+    const doomed: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith("sylf_cache:")) {
+        doomed.push(key);
+      }
+    }
+    for (const key of doomed) window.localStorage.removeItem(key);
+  } catch {
+    // Quota/corruption — nothing critical.
+  }
+}
+
+function pruneMemory(): void {
+  if (memoryCache.size <= MAX_MEMORY_ENTRIES) return;
+  const entries = [...memoryCache.entries()].sort(
+    (a, b) => a[1].fetchedAt - b[1].fetchedAt
+  );
+  for (const [key] of entries.slice(0, memoryCache.size - MAX_MEMORY_ENTRIES)) {
+    memoryCache.delete(key);
+  }
+}
+
+export function onClientCacheClear(listener: () => void): () => void {
+  clearHooks.add(listener);
+  return () => {
+    clearHooks.delete(listener);
+  };
+}
+
+export function getClientSessionEpoch(): number {
+  return sessionEpoch;
+}
+
+export function getClientCacheOwner(): number | null {
+  return activeOwnerId;
+}
+
+/**
+ * Bind the cache to the active authenticated owner (`ownerId`) or `null` when signed out.
+ * Switching owners synchronously clears `memoryCache` and bumps `sessionEpoch`, then
+ * asynchronously hydrates persistable IndexedDB entries for the new owner.
+ */
+export async function setClientCacheOwner(ownerId: number | null): Promise<void> {
+  if (ownerId === activeOwnerId) return;
+
+  activeOwnerId = ownerId;
+  sessionEpoch++;
+  resetMemoryAndInflight();
+
+  if (ownerId === null) return;
+
+  cleanupLegacyLocalStorageOnce();
+  const epoch = sessionEpoch;
+  const targetOwner = ownerId;
+
+  const entries = await readIdbEntriesForOwner(targetOwner);
+  if (sessionEpoch !== epoch || activeOwnerId !== targetOwner) return;
+
+  const hydratedKeys: Array<{ cacheKey: string; data: unknown; url?: string }> = [];
+  for (const item of entries) {
+    if (!isPersistable(item.cacheKey) || (item.url && !isPersistable(item.url))) {
+      continue;
+    }
+    const existing = memoryCache.get(item.cacheKey);
+    if (existing && existing.fetchedAt >= item.fetchedAt) {
+      continue;
+    }
+    memoryCache.set(item.cacheKey, {
+      data: item.data,
+      fetchedAt: item.fetchedAt,
+      ...(item.url ? { url: item.url } : {}),
+    });
+    if (!existing || !isSamePayload(existing.data, item.data)) {
+      hydratedKeys.push({ cacheKey: item.cacheKey, data: item.data, url: item.url });
+    }
+  }
+  pruneMemory();
+
+  for (const loaded of hydratedKeys) {
+    notifySubscribers(loaded.cacheKey, loaded.data, loaded.url);
+  }
+}
+
 /** Clear every client-side cache key that carries user data (S3 logout hygiene). */
-let sessionEpoch = 0;
-export function getClientSessionEpoch(): number { return sessionEpoch; }
 export function clearClientCache(): void {
   sessionEpoch++;
+  activeOwnerId = null;
+  resetMemoryAndInflight();
   invalidateNotesAccess();
+
+  for (const hook of clearHooks) {
+    try {
+      hook();
+    } catch {
+      // ignore hook failure
+    }
+  }
+
+  void clearAllIdbCache();
+
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event("calendar-session-ended"));
   try {
@@ -74,7 +284,7 @@ export function clearClientCache(): void {
           key.startsWith("focus_scratchpad") ||
           key.startsWith("focus_notes") ||
           key.startsWith("pixel_studio:") ||
-          key.startsWith("sylf_calendar_recognition_draft:") || key.startsWith("sylf_calendar_draft:") || key.startsWith("sylf_calendar_event:"))
+          key.startsWith("sylf_calendar_"))
       ) {
         doomed.push(key);
       }
@@ -83,45 +293,6 @@ export function clearClientCache(): void {
   } catch {
     // Quota/corruption — nothing critical.
   }
-  memoryCache.clear();
-  for (const key of inflight.keys()) generations.set(key, (generations.get(key) ?? 0) + 1);
-  inflight.clear();
-  inflightUrls.clear();
-  inflightCallbacks.clear();
-}
-
-function pruneMemory() {
-  if (memoryCache.size <= MAX_MEMORY_ENTRIES) return;
-  const entries = [...memoryCache.entries()].sort(
-    (a, b) => a[1].fetchedAt - b[1].fetchedAt
-  );
-  for (const [key] of entries.slice(0, memoryCache.size - MAX_MEMORY_ENTRIES)) {
-    memoryCache.delete(key);
-  }
-}
-
-function readStorage(key: string): CacheEntry | null {
-  try {
-    if (typeof window === "undefined") return null;
-    const raw = window.localStorage.getItem(`sylf_cache:${key}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CacheEntry;
-    if (parsed && typeof parsed.fetchedAt === "number" && "data" in parsed) {
-      return parsed;
-    }
-  } catch {
-    // Quota exceeded / corrupt JSON — treat as a miss.
-  }
-  return null;
-}
-
-function writeStorage(key: string, entry: CacheEntry) {
-  try {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(`sylf_cache:${key}`, JSON.stringify(entry));
-  } catch {
-    // Quota exceeded — memory cache still works.
-  }
 }
 
 export interface FetchCachedOptions<T = unknown> {
@@ -129,7 +300,7 @@ export interface FetchCachedOptions<T = unknown> {
   ttlMs?: number;
   /** Responses older than `ttlMs` but younger than this are replayed instantly and revalidated in the background. */
   staleMs?: number;
-  /** Optional localStorage key so the first paint is instant even after a full page reload. */
+  /** Optional cache key override (e.g., owner-scoped key) so the first paint is instant after hydration. */
   storageKey?: string;
   /** Bypass the cache completely and fetch fresh from network. */
   forceFresh?: boolean;
@@ -161,8 +332,29 @@ export function subscribeClientCache<T = unknown>(
 }
 
 /**
- * Synchronously read a warm cached value (from memory or localStorage) without
- * starting a network request. Useful for seeding initial component state.
+ * Synchronously read a warm cached entry (including staleness metadata) from
+ * `memoryCache` without starting a network request or touching `localStorage`.
+ */
+export function readCachedEntry<T = unknown>(
+  url: string,
+  opts: Pick<FetchCachedOptions<T>, "ttlMs" | "staleMs" | "storageKey"> = {}
+): { data: T; stale: boolean; fetchedAt: number } | null {
+  const { ttlMs = 10_000, staleMs = 60_000, storageKey } = opts;
+  const cacheKey = storageKey || url;
+  const entry = memoryCache.get(cacheKey);
+  if (!entry) return null;
+  const age = Date.now() - entry.fetchedAt;
+  if (age >= staleMs) return null;
+  return {
+    data: entry.data as T,
+    stale: age >= ttlMs,
+    fetchedAt: entry.fetchedAt,
+  };
+}
+
+/**
+ * Synchronously read a warm cached value from `memoryCache` without starting
+ * a network request. Useful for seeding initial component state.
  */
 export function readCachedJSON<T = unknown>(
   url: string,
@@ -170,15 +362,102 @@ export function readCachedJSON<T = unknown>(
 ): T | null {
   const { staleMs = 60_000, storageKey } = opts;
   const cacheKey = storageKey || url;
-  const memoryHit = memoryCache.get(cacheKey);
-  const entry: CacheEntry | null =
-    memoryHit ?? (storageKey && isPersistable(storageKey) && isPersistable(url) ? readStorage(storageKey) : null);
+  const entry = memoryCache.get(cacheKey);
   if (!entry) return null;
-  if (!memoryHit) memoryCache.set(cacheKey, entry);
   if (Date.now() - entry.fetchedAt < staleMs) {
     return entry.data as T;
   }
   return null;
+}
+
+/**
+ * Populate a cache key in `memoryCache` (and IndexedDB if persistable & bound to an owner)
+ * without triggering a network request, notifying subscribers if changed.
+ */
+export function seedClientCache<T>(
+  keyOrUrl: string,
+  data: T,
+  opts?: { url?: string; fetchedAt?: number; persist?: boolean }
+): void {
+  const fetchedAt = opts?.fetchedAt ?? Date.now();
+  const url = opts?.url;
+  const previous = memoryCache.get(keyOrUrl);
+  const changed = !previous || !isSamePayload(previous.data, data);
+
+  const entry: CacheEntry = {
+    data,
+    fetchedAt,
+    ...(url !== undefined ? { url } : previous?.url !== undefined ? { url: previous.url } : {}),
+  };
+  memoryCache.set(keyOrUrl, entry);
+  pruneMemory();
+
+  if (opts?.persist !== false && canPersistEntry(keyOrUrl, entry.url)) {
+    void writeIdbEntry(activeOwnerId!, keyOrUrl, sanitizeEntryForPersistence(keyOrUrl, entry));
+  }
+
+  if (changed) {
+    notifySubscribers(keyOrUrl, data, entry.url);
+  }
+}
+
+/**
+ * Synchronously patch a cached value in `memoryCache` (and IDB if persistable),
+ * notify subscribers, and return a safe `rollback()` restoring the previous value
+ * (or deleting if it was previously absent).
+ */
+export function patchClientCache<T>(
+  keyOrUrl: string,
+  updater: (current: T | undefined) => T
+): { previous: T | undefined; rollback: () => void } {
+  const epochAtPatch = sessionEpoch;
+  const ownerAtPatch = activeOwnerId;
+  const previousEntry = memoryCache.get(keyOrUrl);
+  const hadEntry = previousEntry !== undefined;
+  const previous = hadEntry ? (previousEntry.data as T) : undefined;
+  const nextData = updater(previous);
+
+  const nextEntry: CacheEntry = {
+    data: nextData,
+    fetchedAt: Date.now(),
+    ...(previousEntry?.url !== undefined ? { url: previousEntry.url } : {}),
+  };
+  memoryCache.set(keyOrUrl, nextEntry);
+  pruneMemory();
+
+  if (canPersistEntry(keyOrUrl, nextEntry.url)) {
+    void writeIdbEntry(activeOwnerId!, keyOrUrl, sanitizeEntryForPersistence(keyOrUrl, nextEntry));
+  }
+
+  if (!hadEntry || !isSamePayload(previous, nextData)) {
+    notifySubscribers(keyOrUrl, nextData, nextEntry.url);
+  }
+
+  let rolledBack = false;
+  const rollback = () => {
+    if (rolledBack) return;
+    rolledBack = true;
+    if (sessionEpoch !== epochAtPatch || activeOwnerId !== ownerAtPatch) return;
+
+    if (hadEntry && previousEntry) {
+      memoryCache.set(keyOrUrl, previousEntry);
+      if (canPersistEntry(keyOrUrl, previousEntry.url)) {
+        void writeIdbEntry(
+          activeOwnerId!,
+          keyOrUrl,
+          sanitizeEntryForPersistence(keyOrUrl, previousEntry),
+        );
+      }
+      notifySubscribers(keyOrUrl, previousEntry.data, previousEntry.url);
+    } else {
+      memoryCache.delete(keyOrUrl);
+      if (activeOwnerId !== null && isPersistable(keyOrUrl)) {
+        void deleteIdbKeys(activeOwnerId, [keyOrUrl]);
+      }
+    }
+  };
+
+  return { previous, rollback };
 }
 
 /** Share only an outstanding read, retaining neither a stale value nor storage.
@@ -186,16 +465,34 @@ export function readCachedJSON<T = unknown>(
 export function shareClientRead<T>(key: string, load: () => Promise<T>): Promise<T> {
   const existing = inflight.get(key);
   if (existing) return existing as Promise<T>;
-  const epoch = sessionEpoch, generation = generations.get(key) ?? 0;
-  const request = Promise.resolve().then(load).then(value => {
-    if (sessionEpoch !== epoch || (generations.get(key) ?? 0) !== generation)
-      throw new Error("CLIENT_READ_INVALIDATED");
-    return value;
-  }).finally(() => {
-    if (inflight.get(key) === request) inflight.delete(key);
-  });
+  const epoch = sessionEpoch;
+  const generation = generations.get(key) ?? 0;
+  const request = Promise.resolve()
+    .then(load)
+    .then((value) => {
+      if (sessionEpoch !== epoch || (generations.get(key) ?? 0) !== generation) {
+        throw new Error("CLIENT_READ_INVALIDATED");
+      }
+      return value;
+    })
+    .finally(() => {
+      if (inflight.get(key) === request) inflight.delete(key);
+    });
   inflight.set(key, request);
   return request;
+}
+
+/** Narrow invalidation for exact cache keys (deletes from memory + IDB and bumps generations). */
+export function invalidateClientKeys(exactKeys: readonly string[]): void {
+  if (exactKeys.length === 0) return;
+  const keys = [...new Set(exactKeys)];
+  for (const key of keys) {
+    memoryCache.delete(key);
+    invalidateInflightKey(key);
+  }
+  if (activeOwnerId !== null) {
+    void deleteIdbKeys(activeOwnerId, keys);
+  }
 }
 
 /** Invalidate client-side cache entries matching a URL or key fragment. */
@@ -205,41 +502,25 @@ export function invalidateClientCache(urlOrPrefix: string): void {
 
 /** One invalidation pass; never starts a fetch. Ignore stale in-flight responses. */
 export function invalidateClientCaches(fragments: readonly string[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    for (const key of new Set([...memoryCache.keys(), ...inflight.keys()])) {
-      const associatedUrl = memoryCache.get(key)?.url ?? inflightUrls.get(key) ?? "";
-      if (fragments.some(fragment => key.includes(fragment) || associatedUrl.includes(fragment))) {
-        memoryCache.delete(key);
-        generations.set(key, (generations.get(key) ?? 0) + 1);
-        inflight.delete(key);
-        inflightUrls.delete(key);
-        inflightCallbacks.delete(key);
-      }
+  if (fragments.length === 0) return;
+  const matchedKeys: string[] = [];
+  for (const key of new Set([...memoryCache.keys(), ...inflight.keys()])) {
+    const associatedUrl = memoryCache.get(key)?.url ?? inflightUrls.get(key) ?? "";
+    if (
+      fragments.some(
+        (fragment) => key.includes(fragment) || associatedUrl.includes(fragment)
+      )
+    ) {
+      matchedKeys.push(key);
+      memoryCache.delete(key);
+      invalidateInflightKey(key);
     }
-    const doomed: string[] = [];
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const key = window.localStorage.key(i);
-      if (!key || !key.startsWith("sylf_cache:")) continue;
-      if (fragments.some(fragment => key.includes(fragment))) {
-        doomed.push(key);
-        continue;
-      }
-      try {
-        const raw = window.localStorage.getItem(key);
-        if (raw) {
-          const parsed = JSON.parse(raw) as CacheEntry;
-          if (parsed?.url && fragments.some(fragment => parsed.url!.includes(fragment))) {
-            doomed.push(key);
-          }
-        }
-      } catch {
-        // ignore
-      }
+  }
+  if (activeOwnerId !== null) {
+    if (matchedKeys.length > 0) {
+      void deleteIdbKeys(activeOwnerId, matchedKeys);
     }
-    for (const key of doomed) window.localStorage.removeItem(key);
-  } catch {
-    // ignore
+    void deleteIdbMatchingFragments(activeOwnerId, fragments);
   }
 }
 
@@ -259,12 +540,9 @@ export async function fetchCachedJSON<T = unknown>(
   const cacheKey = storageKey || url;
 
   if (!forceFresh) {
-    const memoryHit = memoryCache.get(cacheKey);
-    const entry: CacheEntry | null =
-      memoryHit ?? (storageKey && isPersistable(storageKey) && isPersistable(url) ? readStorage(storageKey) : null);
+    const entry = memoryCache.get(cacheKey);
     if (entry) {
       if (!entry.url) entry.url = url;
-      if (!memoryHit) memoryCache.set(cacheKey, entry);
       const age = now - entry.fetchedAt;
       if (age < ttlMs) {
         return entry.data as T;
@@ -275,11 +553,20 @@ export async function fetchCachedJSON<T = unknown>(
         return entry.data as T;
       }
     }
-  } else if (inflight.has(cacheKey)) {
-    generations.set(cacheKey, (generations.get(cacheKey) ?? 0) + 1);
-    inflight.delete(cacheKey);
-    inflightUrls.delete(cacheKey);
-    inflightCallbacks.delete(cacheKey);
+  } else {
+    if (inflight.has(cacheKey)) {
+      invalidateInflightKey(cacheKey);
+    }
+    if (isGetRequest(init)) {
+      const canonical = resolveApiUrl(url);
+      const existingGroup = inflightByCanonicalUrl.get(canonical);
+      if (existingGroup) {
+        for (const target of [...existingGroup.targets]) {
+          invalidateInflightKey(target.cacheKey);
+        }
+        inflightByCanonicalUrl.delete(canonical);
+      }
+    }
   }
 
   return (await doFetch(url, init, storageKey)) as T | null;
@@ -302,71 +589,138 @@ function doFetch(
   onBackgroundUpdate?: (data: unknown) => void
 ): Promise<unknown> {
   const cacheKey = storageKey || url;
+  const canDedupeCanonical = isGetRequest(init);
+  const canonicalKey = canDedupeCanonical ? resolveApiUrl(url) : null;
+
   registerInflightCallback(cacheKey, onBackgroundUpdate);
+
   const existing = inflight.get(cacheKey);
-  if (existing) return existing; // Single-flight: share in-flight requests.
-  const epoch = sessionEpoch;
-  const generation = generations.get(cacheKey) ?? 0;
-  const previousEntry = memoryCache.get(cacheKey);
+  if (existing) return existing;
+
+  if (canonicalKey) {
+    const existingGroup = inflightByCanonicalUrl.get(canonicalKey);
+    if (existingGroup) {
+      const targetAlreadyTracked = existingGroup.targets.some(
+        (t) => t.cacheKey === cacheKey
+      );
+      if (!targetAlreadyTracked) {
+        existingGroup.targets.push({
+          cacheKey,
+          url,
+          storageKey,
+          epoch: sessionEpoch,
+          generation: generations.get(cacheKey) ?? 0,
+        });
+      }
+      inflight.set(cacheKey, existingGroup.promise);
+      inflightUrls.set(cacheKey, url);
+      return existingGroup.promise;
+    }
+  }
+
+  const initialTarget: InflightTarget = {
+    cacheKey,
+    url,
+    storageKey,
+    epoch: sessionEpoch,
+    generation: generations.get(cacheKey) ?? 0,
+  };
+
+  const group: InflightGroup = {
+    promise: Promise.resolve(null),
+    canonicalKey,
+    targets: [initialTarget],
+  };
+
+  const previousByKey = new Map<string, CacheEntry | undefined>();
+  previousByKey.set(cacheKey, memoryCache.get(cacheKey));
+
   inflightUrls.set(cacheKey, url);
 
   const request = (async () => {
     try {
-      const resolvedUrl = resolveApiUrl(url);
+      const resolvedUrl = canonicalKey ?? resolveApiUrl(url);
       const res = await fetch(resolvedUrl, { credentials: "include", ...init, cache: "no-store" });
       if (!res.ok) {
+        if (res.status === 401 && activeOwnerId !== null) {
+          clearClientCache();
+        }
         throw new Error(`Request failed with status ${res.status}`);
       }
       const data = await res.json();
-      const entry: CacheEntry = { data, fetchedAt: Date.now(), url };
-      if (sessionEpoch !== epoch || (generations.get(cacheKey) ?? 0) !== generation) return null;
-      memoryCache.set(cacheKey, entry);
-      // S3: sensitive endpoints stay memory-only even when a storageKey was
-      // requested.
-      if (storageKey && isPersistable(storageKey) && isPersistable(url)) {
-        writeStorage(storageKey, entry);
-      }
-      pruneMemory();
+      const fetchedAt = Date.now();
+      let anyValidTarget = false;
 
-      const changed = !previousEntry || !isSamePayload(previousEntry.data, data);
-      const callbacks = inflightCallbacks.get(cacheKey);
-      inflightCallbacks.delete(cacheKey);
-      if (changed && callbacks) {
-        for (const cb of callbacks) {
-          try {
-            cb(data);
-          } catch {
-            // ignore listener error
-          }
+      for (const target of group.targets) {
+        if (
+          sessionEpoch !== target.epoch ||
+          (generations.get(target.cacheKey) ?? 0) !== target.generation
+        ) {
+          continue;
         }
-      }
-      if (changed) {
-        const keysToNotify = cacheKey === url ? [cacheKey] : [cacheKey, url];
-        for (const notifyKey of keysToNotify) {
-          const subs = subscribers.get(notifyKey);
-          if (!subs) continue;
-          for (const sub of subs) {
+        anyValidTarget = true;
+        const previousEntry = previousByKey.has(target.cacheKey)
+          ? previousByKey.get(target.cacheKey)
+          : memoryCache.get(target.cacheKey);
+        const entry: CacheEntry = { data, fetchedAt, url: target.url };
+        memoryCache.set(target.cacheKey, entry);
+
+        // S3: sensitive endpoints stay memory-only even when a storageKey was requested;
+        // bootstrap responses also strip briefing/insights before writing to IDB.
+        if (canPersistEntry(target.cacheKey, target.url) && isGetRequest(init)) {
+          void writeIdbEntry(
+            activeOwnerId!,
+            target.cacheKey,
+            sanitizeEntryForPersistence(target.cacheKey, entry),
+          );
+        }
+
+        const changed = !previousEntry || !isSamePayload(previousEntry.data, data);
+        const callbacks = inflightCallbacks.get(target.cacheKey);
+        inflightCallbacks.delete(target.cacheKey);
+        if (changed && callbacks) {
+          for (const cb of callbacks) {
             try {
-              sub(data);
+              cb(data);
             } catch {
               // ignore listener error
             }
           }
         }
+        if (changed) {
+          notifySubscribers(target.cacheKey, data, target.url);
+        }
       }
+
+      if (!anyValidTarget) return null;
+      pruneMemory();
       return data;
     } catch {
       // Errors are never cached. Callers fall back to their previous state.
       return null;
     } finally {
-      if (sessionEpoch === epoch && (generations.get(cacheKey) ?? 0) === generation) {
-        inflight.delete(cacheKey);
-        inflightUrls.delete(cacheKey);
-        inflightCallbacks.delete(cacheKey);
+      for (const target of group.targets) {
+        if (
+          sessionEpoch === target.epoch &&
+          (generations.get(target.cacheKey) ?? 0) === target.generation
+        ) {
+          if (inflight.get(target.cacheKey) === group.promise) {
+            inflight.delete(target.cacheKey);
+          }
+          inflightUrls.delete(target.cacheKey);
+          inflightCallbacks.delete(target.cacheKey);
+        }
+      }
+      if (group.canonicalKey && inflightByCanonicalUrl.get(group.canonicalKey) === group) {
+        inflightByCanonicalUrl.delete(group.canonicalKey);
       }
     }
   })();
 
+  group.promise = request;
   inflight.set(cacheKey, request);
+  if (canonicalKey) {
+    inflightByCanonicalUrl.set(canonicalKey, group);
+  }
   return request;
 }

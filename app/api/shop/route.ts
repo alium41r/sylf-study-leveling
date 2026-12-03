@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { CATALOG_ITEMS } from "@/lib/shop-items";
-import { cachedWithRedis } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,34 +14,6 @@ export async function GET(req: NextRequest) {
     if (session) {
       userId = session.userId;
     }
-
-    // Strict projection: filter out quarantined legacy equipment and set
-    // bundles. The item catalog rarely changes, so it's a perfect Redis hot
-    // read — 5 minute TTL keeps it warm across serverless instances.
-    const dbItems = await cachedWithRedis("shop:db-items", 300, () =>
-      prisma.item.findMany({
-        where: {
-          category: {
-            notIn: ["EQUIPMENT", "SET_BUNDLE"],
-          },
-        },
-        select: {
-          id: true,
-          sku: true,
-          name: true,
-          description: true,
-          category: true,
-          slot: true,
-          rarity: true,
-          rankRequirement: true,
-          costSylph: true,
-          effectPayload: true,
-          spriteLayer: true,
-          setKey: true,
-        },
-        orderBy: { id: "asc" },
-      })
-    );
 
     let userInventory: Array<{ itemId: number; quantity: number; isEquipped: boolean }> = [];
     let stats = null;
@@ -92,10 +65,10 @@ export async function GET(req: NextRequest) {
           synthesis: 10,
         },
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/shop error:", error);
-    return NextResponse.json({ error: "Failed to fetch shop catalog" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch shop catalog" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

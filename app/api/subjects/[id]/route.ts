@@ -1,12 +1,19 @@
 import { executionTransaction } from "@/lib/execution-coordination";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { getSubjectDependencySummary } from "@/lib/subject-service";
 import { revalidateTag } from "next/cache";
 
 type RouteParams = { params: Promise<{ id: string }> };
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 async function getUserId(req: NextRequest): Promise<number | null> {
   const session = await getSession(req);
@@ -32,21 +39,21 @@ const updateSubjectSchema = z.object({
 export async function GET(req: NextRequest, props: RouteParams) {
   const userId = await getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
     const params = await props.params;
-    const subjectId = parseInt(params.id, 10);
-    if (isNaN(subjectId)) {
-      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
+    const subjectId = parseStrictPositiveInt(params.id);
+    if (subjectId === null) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const summary = await getSubjectDependencySummary(userId, subjectId);
     if (!summary.subject) {
       return NextResponse.json(
         { error: "Subject not found or unauthorized" },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -57,10 +64,10 @@ export async function GET(req: NextRequest, props: RouteParams) {
       activeQuestsCount: summary.activeQuestsCount,
       activePlansCount: summary.activePlansCount,
       totalSessionsCount: summary.totalSessionsCount,
-    });
+    }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/subjects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -71,14 +78,14 @@ export async function GET(req: NextRequest, props: RouteParams) {
 export async function PATCH(req: NextRequest, props: RouteParams) {
   const userId = await getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
     const params = await props.params;
-    const subjectId = parseInt(params.id, 10);
-    if (isNaN(subjectId)) {
-      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
+    const subjectId = parseStrictPositiveInt(params.id);
+    if (subjectId === null) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json();
@@ -178,11 +185,11 @@ export async function PATCH(req: NextRequest, props: RouteParams) {
       } catch {}
     }
 
-    return NextResponse.json(updated);
+    return NextResponse.json(updated, { headers: NO_STORE_HEADERS });
     });
   } catch (error) {
     console.error("PATCH /api/subjects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -195,14 +202,14 @@ export async function PATCH(req: NextRequest, props: RouteParams) {
 export async function DELETE(req: NextRequest, props: RouteParams) {
   const userId = await getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
     const params = await props.params;
-    const subjectId = parseInt(params.id, 10);
-    if (isNaN(subjectId)) {
-      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400 });
+    const subjectId = parseStrictPositiveInt(params.id);
+    if (subjectId === null) {
+      return NextResponse.json({ error: "Invalid subject ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     return await executionTransaction(userId, async tx => {
@@ -268,10 +275,10 @@ export async function DELETE(req: NextRequest, props: RouteParams) {
       success: true,
       message: `Subject "${existing.name}" removed from active subjects. Historical progress preserved.`,
       subject: archived,
-    });
+    }, { headers: NO_STORE_HEADERS });
     });
   } catch (error) {
     console.error("DELETE /api/subjects/[id] error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

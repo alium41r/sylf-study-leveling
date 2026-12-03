@@ -149,7 +149,7 @@ export function RankingsSettingsScreen() {
       {
         ttlMs: 30_000,
         staleMs: 120_000,
-        storageKey: `rankings:${sortBy}`,
+        storageKey: `rankings:${userId}:${sortBy}`,
         forceFresh: attempt > 0,
       }
     )

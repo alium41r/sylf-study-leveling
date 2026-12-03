@@ -943,6 +943,7 @@ model Message {
   createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt(sort: Asc)])
+  @@index([conversationId, id])
   @@index([senderId])
 }
 

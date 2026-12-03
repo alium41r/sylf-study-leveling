@@ -23,11 +23,13 @@ function studyAggregateFailed(error: unknown): never[] {
  * every session row per friend through a nested include. Independent reads
  * (user timezone, friendships, blocked rows) run in parallel.
  */
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -200,13 +202,11 @@ export async function GET(req: NextRequest) {
       return (a.name || a.username).localeCompare(b.name || b.username);
     });
 
-    // Short-lived private cache: the social page polls every 15s, so letting
-    // multiple tabs/windows share a fresh-enough response cuts redundant DB work.
     return NextResponse.json(result, {
-      headers: { "Cache-Control": "private, max-age=8, stale-while-revalidate=10" },
+      headers: NO_STORE_HEADERS,
     });
   } catch (error) {
     console.error("GET friends error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

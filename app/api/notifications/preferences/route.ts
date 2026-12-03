@@ -8,18 +8,20 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const preferences = await getDbNotificationPreferences(payload.userId as number);
-    return NextResponse.json({ preferences }, { status: 200 });
+    return NextResponse.json({ preferences }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/notifications/preferences error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -27,7 +29,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const payload = await getSession(req);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = payload.userId as number;
@@ -37,7 +39,7 @@ export async function PATCH(req: NextRequest) {
     if (!parseResult.success) {
       return NextResponse.json(
         { error: "Validation failed", details: parseResult.error.flatten() },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -51,11 +53,11 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json(
       { success: true, message: "Alert preferences updated successfully", preferences },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("PATCH /api/notifications/preferences error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 

@@ -6,7 +6,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { resolveGoalColor } from "@/lib/goal-theme";
 import CustomDatePicker from "../../components/CustomDatePicker";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
+import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
+import { VirtualList } from "@/app/components/ui/VirtualList";
 import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import styles from "../Goals.module.css";
@@ -30,10 +33,20 @@ interface GoalOption {
   color: string;
 }
 
+interface WeeklyQuestSummary {
+  daysRemaining: number;
+  xpReward: number;
+  sylphReward: number;
+  isCompleted: boolean;
+  progressMinutes: number;
+  percentComplete: number;
+  error?: string;
+}
+
 export function QuestsTab() {
-  const { user } = useAuth();
+  const { user, refreshStats } = useAuth();
   const [quests, setQuests] = useState<Quest[]>([]);
-  const [weeklyQuest, setWeeklyQuest] = useState<any>(null);
+  const [weeklyQuest, setWeeklyQuest] = useState<WeeklyQuestSummary | null>(null);
   const [goals, setGoals] = useState<GoalOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedQuestIds, setSelectedQuestIds] = useState<number[]>([]);
@@ -49,6 +62,7 @@ export function QuestsTab() {
   const [newQuestGoalId, setNewQuestGoalId] = useState("");
   const [isSubmittingQuest, setIsSubmittingQuest] = useState(false);
   const [questFormError, setQuestFormError] = useState<string | null>(null);
+  const [questActionError, setQuestActionError] = useState<string | null>(null);
 
   const getTodayLocalDate = () => {
     const d = new Date();
@@ -63,15 +77,45 @@ export function QuestsTab() {
   const [editQuestTitle, setEditQuestTitle] = useState("");
   const [editQuestMinutes, setEditQuestMinutes] = useState(30);
 
-  const fetchQuests = () => {
+  const invalidateQuestRelatedKeys = () => {
+    if (
+      Object.prototype.hasOwnProperty.call(clientCache, "invalidateClientKeys") &&
+      typeof clientCache.invalidateClientKeys === "function"
+    ) {
+      clientCache.invalidateClientKeys([
+        "/api/goals",
+        "/api/quests",
+        "/api/quests?all=true",
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
+    }
+  };
+
+  const fetchQuests = (forceFresh = false) => {
     if (!user) return;
     Promise.all([
       // Stale-while-revalidate: repeat visits to /goals paint instantly.
-      fetchCachedJSON<any[]>("/api/quests?all=true", {}, { ttlMs: 15_000, staleMs: 120_000 })
+      clientCache
+        .fetchCachedJSON<Quest[]>(
+          "/api/quests?all=true",
+          {},
+          { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+        )
         .catch(() => []),
-      fetchCachedJSON<any>("/api/quests/weekly", {}, { ttlMs: 30_000, staleMs: 300_000 })
+      clientCache
+        .fetchCachedJSON<WeeklyQuestSummary>(
+          "/api/quests/weekly",
+          {},
+          { ttlMs: 30_000, staleMs: 300_000, forceFresh }
+        )
         .catch(() => null),
-      fetchCachedJSON<any[]>("/api/goals", {}, { ttlMs: 15_000, staleMs: 120_000 })
+      clientCache
+        .fetchCachedJSON<GoalOption[]>(
+          "/api/goals",
+          {},
+          { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+        )
         .catch(() => []),
     ])
       .then(([questsData, weeklyData, goalsData]) => {
@@ -83,26 +127,39 @@ export function QuestsTab() {
       .catch(console.error);
   };
 
+  const deferred = useDeferredLoading(isLoading, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
   useEffect(() => {
     fetchQuests();
-    const d = new Date();
-    setNewQuestDate(d.toISOString().split("T")[0]);
   }, [user?.id]);
 
-  if (isLoading) {
+  if (!deferred.showContent) {
+    if (!deferred.showSkeleton) {
+      return <div className="min-h-[420px] w-full" aria-busy="true" />;
+    }
     return (
-      <div className="p-12 text-center text-muted">
-        Loading Quests...
-      </div>
+      <ListSkeleton
+        rows={5}
+        showHeader
+        minHeight={420}
+        slow={deferred.slow}
+        onRetry={() => fetchQuests(true)}
+        label="Loading Quests..."
+      />
     );
   }
 
   const handleDeleteQuest = async (id: number) => {
     if (!confirm("Are you sure you want to delete this quest?")) return;
     try {
-      await fetch(`/api/quests/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/quests/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
       setQuests(quests.filter(q => q.id !== id));
       setSelectedQuestIds(prev => prev.filter(selectedId => selectedId !== id));
+      invalidateQuestRelatedKeys();
     } catch (err) {
       console.error(err);
     }
@@ -112,31 +169,132 @@ export function QuestsTab() {
     if (selectedQuestIds.length === 0) return;
     if (!confirm(`Are you sure you want to delete ${selectedQuestIds.length} quests?`)) return;
     try {
-      await fetch(`/api/quests`, {
+      const res = await fetch(`/api/quests`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedQuestIds })
       });
+      if (!res.ok) return;
       setQuests(quests.filter(q => !selectedQuestIds.includes(q.id)));
       setSelectedQuestIds([]);
       setIsSelectMode(false);
+      invalidateQuestRelatedKeys();
     } catch (err) {
       console.error(err);
     }
   };
 
   const handleSaveQuest = async (id: number) => {
-    try {
-      await fetch(`/api/quests/${id}`, { 
-        method: "PATCH", 
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: editQuestTitle, requiredMinutes: editQuestMinutes })
-      });
-      setEditingQuestId(null);
-      fetchQuests();
-    } catch (err) {
-      console.error(err);
+    const previousQuests = quests;
+    setQuestActionError(null);
+    setQuests((prev) =>
+      prev.map((q) =>
+        q.id === id
+          ? { ...q, title: editQuestTitle, requiredMinutes: editQuestMinutes }
+          : q
+      )
+    );
+
+    const { runOptimisticMutation } = await import("@/lib/client-optimistic-queue");
+    const outcome = await runOptimisticMutation<Quest[], unknown>({
+      kind: "update_quest",
+      ownerId: user?.id ?? null,
+      cacheKey: "/api/quests?all=true",
+      patch: (current) =>
+        Array.isArray(current)
+          ? current.map((q) =>
+              q.id === id
+                ? { ...q, title: editQuestTitle, requiredMinutes: editQuestMinutes }
+                : q
+            )
+          : previousQuests.map((q) =>
+              q.id === id
+                ? { ...q, title: editQuestTitle, requiredMinutes: editQuestMinutes }
+                : q
+            ),
+      execute: async () => {
+        const res = await fetch(`/api/quests/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: editQuestTitle,
+            requiredMinutes: editQuestMinutes,
+          }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => null);
+          throw new Error(
+            errorData?.message || errorData?.error || `Failed to update quest (HTTP ${res.status})`
+          );
+        }
+        return await res.json();
+      },
+    });
+
+    if (!outcome.ok) {
+      setQuests(previousQuests);
+      setQuestActionError(
+        outcome.error instanceof Error ? outcome.error.message : "Failed to update quest."
+      );
+      return;
     }
+
+    setEditingQuestId(null);
+    invalidateQuestRelatedKeys();
+    fetchQuests(true);
+  };
+
+  const handleCompleteQuest = async (quest: Quest) => {
+    if (quest.status === "COMPLETED" || quest.status === "FAILED") return;
+    const previousQuests = quests;
+    setQuestActionError(null);
+    setQuests((prev) =>
+      prev.map((q) => (q.id === quest.id ? { ...q, status: "COMPLETED" } : q))
+    );
+
+    const { runOptimisticMutation } = await import("@/lib/client-optimistic-queue");
+    const outcome = await runOptimisticMutation<Quest[], unknown>({
+      kind: "complete_quest",
+      ownerId: user?.id ?? null,
+      cacheKey: "/api/quests?all=true",
+      patch: (current) =>
+        Array.isArray(current)
+          ? current.map((q) =>
+              q.id === quest.id ? { ...q, status: "COMPLETED" } : q
+            )
+          : previousQuests.map((q) =>
+              q.id === quest.id ? { ...q, status: "COMPLETED" } : q
+            ),
+      execute: async () => {
+        const res = await fetch(`/api/quests/${quest.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "COMPLETED" }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => null);
+          throw new Error(
+            errorData?.message || errorData?.error || `Failed to complete quest (HTTP ${res.status})`
+          );
+        }
+        return await res.json();
+      },
+    });
+
+    if (!outcome.ok) {
+      setQuests(previousQuests);
+      setQuestActionError(
+        outcome.error instanceof Error ? outcome.error.message : "Failed to complete quest."
+      );
+      return;
+    }
+
+    // XP/Sylph rewards are strictly server-authoritative via refreshStats().
+    invalidateQuestRelatedKeys();
+    if (typeof refreshStats === "function") {
+      void refreshStats();
+    }
+    fetchQuests(true);
   };
 
   /** Create a manually dispatched quest, optionally linked to an objective. */
@@ -151,27 +309,64 @@ export function QuestsTab() {
     }
 
     setQuestFormError(null);
+    setQuestActionError(null);
     setIsSubmittingQuest(true);
 
     // Duration clamp: 15 - 240 minutes
     const durationMinutes = Math.min(240, Math.max(15, Math.round(newQuestMinutes) || 45));
     const targetDate = newQuestDate || getTodayLocalDate();
+    const linkedGoal = newQuestGoalId
+      ? goals.find((g) => String(g.id) === newQuestGoalId) ?? null
+      : null;
+    const tempId = -Date.now();
+    const optimisticQuest: Quest = {
+      id: tempId,
+      title: trimmedTitle,
+      status: "PENDING",
+      xpReward: 0,
+      sylphReward: 0,
+      requiredMinutes: durationMinutes,
+      scheduledFor: targetDate,
+      difficulty: newQuestDifficulty,
+      goal: linkedGoal
+        ? { id: linkedGoal.id, title: linkedGoal.title, color: linkedGoal.color }
+        : null,
+    };
+    const previousQuests = quests;
+    setQuests((prev) => [...prev, optimisticQuest]);
 
     try {
-      const res = await fetch("/api/quests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: trimmedTitle,
-          description: newQuestDescription.trim() || undefined,
-          targetMinutes: durationMinutes,
-          difficulty: newQuestDifficulty,
-          scheduledFor: targetDate,
-          goalId: newQuestGoalId ? Number(newQuestGoalId) : undefined,
-        }),
+      const { runOptimisticMutation } = await import("@/lib/client-optimistic-queue");
+      const outcome = await runOptimisticMutation<Quest[], Quest>({
+        kind: "create_quest",
+        ownerId: user?.id ?? null,
+        cacheKey: "/api/quests?all=true",
+        patch: (current) =>
+          Array.isArray(current) ? [...current, optimisticQuest] : [...previousQuests, optimisticQuest],
+        execute: async () => {
+          const res = await fetch("/api/quests", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: trimmedTitle,
+              description: newQuestDescription.trim() || undefined,
+              targetMinutes: durationMinutes,
+              difficulty: newQuestDifficulty,
+              scheduledFor: targetDate,
+              goalId: newQuestGoalId ? Number(newQuestGoalId) : undefined,
+            }),
+          });
+          if (!res.ok) {
+            const errorData = await res.json().catch(() => null);
+            throw new Error(
+              errorData?.message || errorData?.error || `Failed to dispatch quest (HTTP ${res.status})`
+            );
+          }
+          return await res.json();
+        },
       });
 
-      if (res.ok) {
+      if (outcome.ok) {
         setNewQuestTitle("");
         setNewQuestDescription("");
         setNewQuestMinutes(45);
@@ -179,16 +374,24 @@ export function QuestsTab() {
         setNewQuestGoalId("");
         setQuestFormError(null);
         setIsNewQuestPanelOpen(false);
-        fetchQuests();
+        invalidateQuestRelatedKeys();
+        fetchQuests(true);
       } else {
-        const errorData = await res.json().catch(() => null);
+        setQuests(previousQuests);
         setQuestFormError(
-          errorData?.message || errorData?.error || `Failed to dispatch quest (HTTP ${res.status})`
+          outcome.error instanceof Error
+            ? outcome.error.message
+            : "A network error occurred. Please try again."
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      setQuests(previousQuests);
       console.error("Failed to create quest", err);
-      setQuestFormError(err?.message || "A network error occurred. Please try again.");
+      setQuestFormError(
+        err instanceof Error
+          ? err.message
+          : "A network error occurred. Please try again."
+      );
     } finally {
       setIsSubmittingQuest(false);
     }
@@ -247,6 +450,24 @@ export function QuestsTab() {
           )}
         </div>
       </div>
+
+      {/* ─── Action Error Banner ─────────────────────── */}
+      {questActionError && (
+        <div
+          role="alert"
+          className="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-['Rajdhani'] flex items-center justify-between gap-2"
+        >
+          <span>{questActionError}</span>
+          <button
+            type="button"
+            onClick={() => setQuestActionError(null)}
+            className="text-rose-300 hover:text-white px-1"
+            aria-label="Dismiss quest error"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* ─── Streak Quest Card ───────────────────────── */}
       {weeklyQuest && (
@@ -328,47 +549,11 @@ export function QuestsTab() {
               <span>Dispatch First Quest</span>
             </button>
           </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <AnimatePresence mode="popLayout">
-              {quests.map((quest) => {
-                // Color inheritance: linked quests carry their parent objective's
-                // accent (border, badge, XP chip). Unlinked quests fall back to
-                // the default difficulty/system accent.
-                const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
-                const statusColor = quest.status === "COMPLETED"
-                  ? "var(--accent-green)"
-                  : quest.status === "FAILED"
-                  ? "var(--accent-red)"
-                  : goalTheme
-                  ? goalTheme.base
-                  : "var(--accent-primary)";
-
-                return (
-                <motion.div 
-                  key={quest.id} 
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                  className={`${styles.card} flex flex-col md:flex-row md:items-center justify-between p-4 sm:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
-                    isSelectMode && selectedQuestIds.includes(quest.id)
-                      ? "!bg-red-900/20 !border-red-500/50"
-                      : ""
-                  }`}
-                  style={{
-                    borderLeft: `4px solid ${statusColor}`,
-                    ...(goalTheme ? { boxShadow: `inset 0 0 0 1px ${goalTheme.dim}` } : {}),
-                  }}
-                  onClick={() => {
-                    if (isSelectMode) {
-                      setSelectedQuestIds(prev => 
-                        prev.includes(quest.id) ? prev.filter(id => id !== quest.id) : [...prev, quest.id]
-                      );
-                    }
-                  }}
-                >
+        ) : (() => {
+          const renderQuestCardBody = (quest: Quest) => {
+            const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
+            return (
+              <>
                   <div className="flex-1 min-w-0 mr-0 md:mr-4 flex items-start gap-3 md:gap-4">
                     {isSelectMode && (
                       <div className={`mt-1.5 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedQuestIds.includes(quest.id) ? 'bg-red-500 border-red-500' : 'border-border-subtle'}`}>
@@ -428,7 +613,7 @@ export function QuestsTab() {
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
                             <div className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                              <img src="/sylph-logo.jpg" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
+                              <img src="/sylph-badge.webp" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
                             </div>
                             +{quest.sylphReward}
                           </span>
@@ -484,6 +669,16 @@ export function QuestsTab() {
                         </>
                       ) : (
                         <>
+                          {quest.status !== "COMPLETED" && quest.status !== "FAILED" && (
+                            <button
+                              onClick={() => void handleCompleteQuest(quest)}
+                              className={styles.actionIconBtn}
+                              title="Complete Quest"
+                              aria-label="Complete Quest"
+                            >
+                              <Check size={13} />
+                            </button>
+                          )}
                           <button 
                             onClick={() => { setEditingQuestId(quest.id); setEditQuestTitle(quest.title); setEditQuestMinutes(quest.requiredMinutes); }}
                             className={styles.actionIconBtn}
@@ -504,12 +699,78 @@ export function QuestsTab() {
                       )}
                     </div>
                   </div>
+              </>
+            );
+          };
+
+          const getCardAttrs = (quest: Quest) => {
+            const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
+            const statusColor = quest.status === "COMPLETED"
+              ? "var(--accent-green)"
+              : quest.status === "FAILED"
+              ? "var(--accent-red)"
+              : goalTheme
+              ? goalTheme.base
+              : "var(--accent-primary)";
+            return {
+              className: `${styles.card} flex flex-col md:flex-row md:items-center justify-between p-4 sm:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
+                isSelectMode && selectedQuestIds.includes(quest.id)
+                  ? "!bg-red-900/20 !border-red-500/50"
+                  : ""
+              }`,
+              style: {
+                borderLeft: `4px solid ${statusColor}`,
+                ...(goalTheme ? { boxShadow: `inset 0 0 0 1px ${goalTheme.dim}` } : {}),
+              },
+              onClick: () => {
+                if (isSelectMode) {
+                  setSelectedQuestIds(prev => 
+                    prev.includes(quest.id) ? prev.filter(id => id !== quest.id) : [...prev, quest.id]
+                  );
+                }
+              },
+            };
+          };
+
+          if (quests.length > 40) {
+            return (
+              <VirtualList
+                items={quests}
+                threshold={40}
+                windowScroll
+                estimateItemHeight={136}
+                gap={16}
+                className="flex flex-col gap-4"
+                getKey={(quest) => quest.id}
+                renderItem={(quest) => (
+                  <div key={quest.id} {...getCardAttrs(quest)}>
+                    {renderQuestCardBody(quest)}
+                  </div>
+                )}
+              />
+            );
+          }
+
+          return (
+          <div className="flex flex-col gap-4">
+            <AnimatePresence mode="popLayout">
+              {quests.map((quest) => (
+                <motion.div 
+                  key={quest.id} 
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
+                  {...getCardAttrs(quest)}
+                >
+                  {renderQuestCardBody(quest)}
                 </motion.div>
-                );
-              })}
+              ))}
             </AnimatePresence>
           </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Manual Quest Creation: mobile bottom sheet → centered modal on sm+ */}
@@ -681,7 +942,7 @@ export function QuestsTab() {
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ background: resolveGoalColor(goals.find((g) => String(g.id) === newQuestGoalId)?.color).base }}
                       />
-                      Quest inherits this objective's accent color
+                      Quest inherits this objective&apos;s accent color
                     </div>
                   )}
                 </div>

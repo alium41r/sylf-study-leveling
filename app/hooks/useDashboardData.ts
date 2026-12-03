@@ -2,9 +2,23 @@
 "use client";
 
 import { useAuth } from "@/app/components/AuthProvider";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 import { calculateWeeklyQuestReward } from "@/lib/game-engine";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
+import {
+  fetchCachedJSON,
+  invalidateClientKeys,
+  patchClientCache,
+  readCachedJSON,
+  seedClientCache,
+} from "@/lib/client-data-cache";
+import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
+
+const BRIEFING_CACHE_KEY =
+  "/api/system-messages?type=DAILY_BRIEFING&global=true&limit=1&unreadOnly=true";
 
 export interface Quest {
   id: number;
@@ -59,6 +73,14 @@ export interface DashboardData {
   maxHp: number;
   hpPercent: number;
   characterCfg: any;
+  completeQuest?: (questId: number) => Promise<boolean>;
+}
+
+function normalizeBriefingPayload(raw: any): { messages: any[] } {
+  if (raw && Array.isArray(raw.messages)) {
+    return { messages: raw.messages };
+  }
+  return { messages: raw ? [raw] : [] };
 }
 
 /**
@@ -67,88 +89,217 @@ export interface DashboardData {
  * with identical data fetching, cache policies, auth validation, and progression calculations.
  */
 export function useDashboardData(): DashboardData {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, refreshStats, seedUser } = useAuth();
   const [quests, setQuests] = useState<Quest[]>([]);
-  const [weeklyQuest, setWeeklyQuest] = useState<any>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const cached = localStorage.getItem("sylf_cached_weekly_quest");
-        if (cached) return JSON.parse(cached);
-      } catch {}
-    }
-    return null;
-  });
+  const [weeklyQuest, setWeeklyQuest] = useState<any>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [briefings, setBriefings] = useState<any[]>([]);
   const [insights, setInsights] = useState<any[]>([]);
 
-  const dismissBriefing = async (id: number) => {
-    setBriefings([]);
-    try {
-      await fetch("/api/system-messages", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messageIds: [id] }),
+  const bootstrapStorageKey = user?.id ? `dashboard_bootstrap:${user.id}` : undefined;
+
+  const dismissBriefing = useCallback(
+    async (id: number) => {
+      const previousBriefings = briefings;
+      setBriefings((prev) => prev.filter((item) => item?.id !== id));
+
+      const briefingPatch = patchClientCache<{ messages: any[] }>(
+        BRIEFING_CACHE_KEY,
+        (current) => ({
+          messages: Array.isArray(current?.messages)
+            ? current.messages.filter((m) => m?.id !== id)
+            : [],
+        })
+      );
+      const bootstrapPatch = bootstrapStorageKey
+        ? patchClientCache<any>(bootstrapStorageKey, (current) => {
+            if (!current || typeof current !== "object") return current;
+            const currentMessages = Array.isArray(current.briefing?.messages)
+              ? current.briefing.messages
+              : [];
+            return {
+              ...current,
+              briefing: {
+                messages: currentMessages.filter((m: any) => m?.id !== id),
+              },
+            };
+          })
+        : null;
+      const bootstrapUrlPatch = patchClientCache<any>(
+        "/api/dashboard/bootstrap",
+        (current) => {
+          if (!current || typeof current !== "object") return current;
+          const currentMessages = Array.isArray(current.briefing?.messages)
+            ? current.briefing.messages
+            : [];
+          return {
+            ...current,
+            briefing: {
+              messages: currentMessages.filter((m: any) => m?.id !== id),
+            },
+          };
+        }
+      );
+
+      try {
+        const res = await fetch("/api/system-messages", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messageIds: [id] }),
+        });
+        if (!res.ok) {
+          throw new Error(`Failed to dismiss briefing (${res.status})`);
+        }
+        invalidateClientKeys([
+          BRIEFING_CACHE_KEY,
+          "/api/dashboard/bootstrap",
+          ...(bootstrapStorageKey ? [bootstrapStorageKey] : []),
+        ]);
+      } catch (e) {
+        briefingPatch.rollback();
+        bootstrapPatch?.rollback();
+        bootstrapUrlPatch.rollback();
+        setBriefings(previousBriefings);
+        console.error("Failed to dismiss briefing:", e);
+      }
+    },
+    [briefings, bootstrapStorageKey]
+  );
+
+  const completeQuest = useCallback(
+    async (questId: number): Promise<boolean> => {
+      const previousQuests = quests;
+      setQuests((prev) =>
+        prev.map((q) => (q.id === questId ? { ...q, status: "COMPLETED" } : q))
+      );
+
+      const outcome = await runOptimisticMutation<Quest[], any>({
+        kind: "complete_quest",
+        ownerId: user?.id ?? null,
+        cacheKey: "/api/quests",
+        patch: (current) =>
+          Array.isArray(current)
+            ? current.map((q) =>
+                q.id === questId ? { ...q, status: "COMPLETED" } : q
+              )
+            : previousQuests.map((q) =>
+                q.id === questId ? { ...q, status: "COMPLETED" } : q
+              ),
+        execute: async () => {
+          const res = await fetch(`/api/quests/${questId}`, {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "COMPLETED" }),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => null);
+            throw new Error(
+              errData?.message || errData?.error || `HTTP ${res.status}`
+            );
+          }
+          return await res.json();
+        },
       });
-    } catch (e) {
-      console.error("Failed to dismiss briefing:", e);
-    }
-  };
+
+      if (!outcome.ok) {
+        setQuests(previousQuests);
+        return false;
+      }
+
+      // XP / Sylph / Level always remain strictly server-authoritative.
+      invalidateClientKeys([
+        "/api/quests",
+        "/api/quests?all=true",
+        "/api/goals",
+        "/api/dashboard/bootstrap",
+        ...(bootstrapStorageKey ? [bootstrapStorageKey] : []),
+      ]);
+      if (typeof refreshStats === "function") {
+        void refreshStats();
+      }
+      return true;
+    },
+    [quests, user?.id, bootstrapStorageKey, refreshStats]
+  );
 
   useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
     let active = true;
 
-    // 1. Fetch weekly focus quest independently
-    fetch("/api/quests/weekly", {})
-      .then((r) => (r.ok ? r.json().catch(() => null) : null))
-      .then((weeklyData) => {
-        if (active && weeklyData && !weeklyData.error) {
-          setWeeklyQuest(weeklyData);
-          try {
-            localStorage.setItem("sylf_cached_weekly_quest", JSON.stringify(weeklyData));
-          } catch {}
-        }
-      })
-      .catch(console.error);
+    const applyBootstrap = (data: any) => {
+      if (!active || !data || typeof data !== "object") return;
 
-    // 2-5. Cached stale-while-revalidate data loads with reactive background updates
-    const applyQuests = (questsData: any[] | null) => {
-      if (active && questsData) setQuests(Array.isArray(questsData) ? questsData : []);
+      if (data.stats && typeof seedUser === "function") {
+        seedUser(data.stats);
+      }
+      if (data.weeklyQuest && !data.weeklyQuest.error) {
+        setWeeklyQuest(data.weeklyQuest);
+        seedClientCache("/api/quests/weekly", data.weeklyQuest, {
+          url: "/api/quests/weekly",
+        });
+      }
+      if (Array.isArray(data.quests)) {
+        setQuests(data.quests);
+        seedClientCache("/api/quests", data.quests, { url: "/api/quests" });
+      }
+      if (Array.isArray(data.friends)) {
+        setFriends(data.friends);
+        seedClientCache("/api/friends", data.friends, { url: "/api/friends" });
+      }
+      if (data.briefing !== undefined) {
+        const briefingPayload = normalizeBriefingPayload(data.briefing);
+        setBriefings(briefingPayload.messages);
+        seedClientCache(BRIEFING_CACHE_KEY, briefingPayload, {
+          url: BRIEFING_CACHE_KEY,
+          persist: false,
+        });
+      }
+      if (Array.isArray(data.insights)) {
+        setInsights(data.insights);
+        seedClientCache("/api/insights", data.insights, {
+          url: "/api/insights",
+          persist: false,
+        });
+      }
+      if (Array.isArray(data.notifications)) {
+        seedClientCache("/api/notifications", data.notifications, {
+          url: "/api/notifications",
+        });
+      }
+      if (Array.isArray(data.invites)) {
+        seedClientCache("/api/invites", data.invites, {
+          url: "/api/invites",
+        });
+      }
     };
-    fetchCachedJSON<any[]>("/api/quests", {}, { ttlMs: 15_000, staleMs: 120_000, onUpdate: applyQuests })
-      .then(applyQuests)
-      .catch(console.error);
 
-    const applyFriends = (friendsData: any[] | null) => {
-      if (active && friendsData) setFriends(Array.isArray(friendsData) ? friendsData : []);
-    };
-    fetchCachedJSON<any[]>("/api/friends", {}, { ttlMs: 15_000, staleMs: 120_000, onUpdate: applyFriends })
-      .then(applyFriends)
-      .catch(console.error);
+    const warmBootstrap = readCachedJSON<any>("/api/dashboard/bootstrap", {
+      staleMs: 120_000,
+      storageKey: `dashboard_bootstrap:${user.id}`,
+    });
+    if (warmBootstrap) {
+      applyBootstrap(warmBootstrap);
+    }
 
-    const applyBriefings = (briefingsData: any) => {
-      if (active && briefingsData) setBriefings(briefingsData.messages || []);
-    };
     fetchCachedJSON<any>(
-      "/api/system-messages?type=DAILY_BRIEFING&global=true&limit=1&unreadOnly=true",
+      "/api/dashboard/bootstrap",
       {},
-      { ttlMs: 20_000, staleMs: 120_000, onUpdate: applyBriefings }
+      {
+        ttlMs: 15_000,
+        staleMs: 120_000,
+        storageKey: `dashboard_bootstrap:${user.id}`,
+        onUpdate: applyBootstrap,
+      }
     )
-      .then(applyBriefings)
-      .catch(console.error);
-
-    const applyInsights = (insightsData: any[] | null) => {
-      if (active && insightsData) setInsights(Array.isArray(insightsData) ? insightsData : []);
-    };
-    fetchCachedJSON<any[]>("/api/insights", {}, { ttlMs: 30_000, staleMs: 300_000, onUpdate: applyInsights })
-      .then(applyInsights)
+      .then(applyBootstrap)
       .catch(console.error);
 
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, seedUser]);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -187,17 +338,25 @@ export function useDashboardData(): DashboardData {
     }
   }
 
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrated,
+    getServerHydrated
+  );
+  const fallbackDaysRemaining = useMemo(() => {
+    if (!isHydrated) return 1;
+    const now = new Date();
+    const day = now.getDay();
+    return day === 0 ? 1 : 7 - day + 1;
+  }, [isHydrated]);
+
   const fallbackRewards = calculateWeeklyQuestReward(user?.level || 1);
   const activeWeeklyQuest: ActiveWeeklyQuest = weeklyQuest || {
     progressMinutes: 0,
     progressSeconds: 0,
     percentComplete: 0,
     isCompleted: false,
-    daysRemaining: (() => {
-      const now = new Date();
-      const day = now.getDay();
-      return day === 0 ? 1 : 7 - day + 1;
-    })(),
+    daysRemaining: fallbackDaysRemaining,
     xpReward: fallbackRewards.xpReward,
     sylphReward: fallbackRewards.sylphReward,
   };
@@ -224,6 +383,7 @@ export function useDashboardData(): DashboardData {
     maxHp,
     hpPercent,
     characterCfg,
+    completeQuest,
   };
 }
 

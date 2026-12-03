@@ -18,41 +18,37 @@ export default function TimerSyncWorker() {
     const sync = getTimerSync(ownerId);
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-    let retry: ReturnType<typeof setInterval> | undefined;
-    let started = false;
     let lastNotice: string | null = null;
     let authError: string | null = null;
+    let retryTimer: ReturnType<typeof setInterval> | undefined;
+    let started = false;
     const isVisible = () =>
-      typeof document === "undefined" || document.visibilityState === "visible";
+      typeof document === "undefined" ||
+      (document.hidden !== true && document.visibilityState === "visible");
+
     const stopRetry = () => {
-      if (retry !== undefined) {
-        clearInterval(retry);
-        retry = undefined;
+      if (retryTimer !== undefined) {
+        clearInterval(retryTimer);
+        retryTimer = undefined;
       }
     };
-    const syncRetrySchedule = () => {
-      if (!isVisible() || sync.status().pending <= 0) {
-        stopRetry();
-        return;
-      }
-      if (retry === undefined) {
-        retry = setInterval(() => {
-          if (!isVisible() || sync.status().pending <= 0) {
-            stopRetry();
-            return;
-          }
-          void sync.drain();
-        }, 2000);
-      }
-    };
-    const ensureStarted = () => {
-      if (!started) {
-        started = true;
-        sync.start();
+
+    const syncRetrySchedule = (pending: number) => {
+      if (pending > 0 && isVisible()) {
+        if (retryTimer === undefined) {
+          retryTimer = setInterval(() => {
+            if (!isVisible() || sync.status().pending <= 0) {
+              stopRetry();
+              return;
+            }
+            void sync.drain();
+          }, 2000);
+        }
       } else {
-        sync.wake();
+        stopRetry();
       }
     };
+
     const unsubscribe = sync.subscribe(() => {
       const status = sync.status();
       const message = status.pending > 0 ? status.error : null;
@@ -65,7 +61,7 @@ export default function TimerSyncWorker() {
       }
       if (status.error?.startsWith("Sign in") && authError !== status.error) { authError = status.error; void refreshStats(); }
       if (!status.error) authError = null;
-      syncRetrySchedule();
+      syncRetrySchedule(status.pending);
     });
     const accepted = sync.onAccepted(() => {
       for (const key of ["/api/subjects", "/api/quests", "/api/user/stats", "/api/goals", "/api/calendar"]) invalidateClientCache(key);
@@ -73,8 +69,13 @@ export default function TimerSyncWorker() {
     });
     const wake = () => {
       if (!isVisible()) return;
-      ensureStarted();
-      syncRetrySchedule();
+      if (!started) {
+        started = true;
+        sync.start();
+      } else {
+        sync.wake();
+      }
+      syncRetrySchedule(sync.status().pending);
     };
     const storage = (event: StorageEvent) => { if (event.key?.startsWith("sylf_timer_journal_v1:")) wake(); };
     const visibility = () => {
@@ -85,8 +86,9 @@ export default function TimerSyncWorker() {
       }
     };
     if (isVisible()) {
-      ensureStarted();
-      syncRetrySchedule();
+      started = true;
+      sync.start();
+      syncRetrySchedule(sync.status().pending);
     }
     window.addEventListener("online", wake);
     window.addEventListener("pageshow", wake);

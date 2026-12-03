@@ -86,7 +86,7 @@ export function AcousticsDynamicIsland() {
   const [showLayerMixer, setShowLayerMixer] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
   const [isPausedRetained, setIsPausedRetained] = useState<boolean>(false);
-  const [prevPlaying, setPrevPlaying] = useState<boolean>(false);
+  const prevPlayingRef = useRef<boolean>(false);
   const [position, setPosition] = useState<Position | null>(null);
   const [viewportBounds, setViewportBounds] = useState<{ width: number; height: number }>({
     width: 1200,
@@ -121,16 +121,16 @@ export function AcousticsDynamicIsland() {
   const currentIsPlaying = isCustomActive ? customAudio.isPlaying : acoustics.isPlaying;
   const currentVolume = isCustomActive ? customAudio.volume : acoustics.masterVolume;
 
-  // Track play/pause state transitions during render
-  if (prevPlaying && !currentIsPlaying) {
-    setPrevPlaying(false);
-    setIsPausedRetained(true);
-  } else if (!prevPlaying && currentIsPlaying) {
-    setPrevPlaying(true);
-    if (isPausedRetained) {
+  // Track play/pause state transitions in an effect instead of render
+  useEffect(() => {
+    const wasPlaying = prevPlayingRef.current;
+    prevPlayingRef.current = currentIsPlaying;
+    if (wasPlaying && !currentIsPlaying) {
+      setIsPausedRetained(true);
+    } else if (!wasPlaying && currentIsPlaying) {
       setIsPausedRetained(false);
     }
-  }
+  }, [currentIsPlaying]);
 
   const handleTogglePlay = () => {
     if (isCustomActive) {

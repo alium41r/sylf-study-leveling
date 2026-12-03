@@ -3,36 +3,37 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { xpForNextLevel } from "@/lib/game-engine";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function GET(request: Request) {
   try {
     const session = await getSession(request);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { 
-        totalStudyMinutes: true, 
-        streakDays: true, 
-        createdAt: true, 
-        level: true, 
-        currentXP: true 
-      }
-    });
+    const [user, questsCompleted, achievementsEarned] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          totalStudyMinutes: true,
+          streakDays: true,
+          createdAt: true,
+          level: true,
+          currentXP: true,
+        },
+      }),
+      prisma.quest.count({
+        where: { userId, status: "COMPLETED" },
+      }),
+      prisma.userAchievement.count({
+        where: { userId },
+      }),
+    ]);
 
-    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
-
-    const questsCompleted = await prisma.quest.count({
-      where: { userId, status: "COMPLETED" }
-    });
-
-    // @ts-ignore - Prisma types are cached in IDE
-    const achievementsEarned = await prisma.userAchievement.count({
-      where: { userId }
-    });
+    if (!user) return NextResponse.json({ error: "User not found" }, { status: 404, headers: NO_STORE_HEADERS });
 
     const nextLevelXP = xpForNextLevel(user.level);
 
@@ -49,9 +50,9 @@ export async function GET(request: Request) {
         requiredXP: nextLevelXP,
         nextLevel: user.level + 1
       }
-    });
-  } catch (error: any) {
+    }, { headers: NO_STORE_HEADERS });
+  } catch (error: unknown) {
     console.error("Profile Stats Error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

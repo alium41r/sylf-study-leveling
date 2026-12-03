@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useAuth } from "../components/AuthProvider";
+import { resolveApiUrl } from "../../lib/api-transport";
 import {
   getRealtimeStatus,
   subscribeRealtimeStatus,
@@ -15,69 +16,83 @@ import {
  * and the DB heartbeat only runs every 5 minutes to keep `lastSeenAt` fresh
  * as a durable fallback. Without Realtime configured it stays on the classic
  * 60-second cadence.
+ *
+ * Pauses completely while the document is hidden and resumes on visibility,
+ * sending an immediate anchor heartbeat only if the previous beat is stale.
  */
 export function useHeartbeat() {
   const { user } = useAuth();
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const userId = user?.id;
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!userId) return;
 
-    const isVisible = () =>
-      typeof document === "undefined" || document.visibilityState === "visible";
+    let lastSentAt = -Infinity;
+
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+
+    const getIntervalMs = () =>
+      getRealtimeStatus().connected ? 5 * 60_000 : 60_000;
 
     const sendHeartbeat = () => {
-      if (!isVisible()) return;
-      fetch("/api/user/heartbeat", {
+      lastSentAt = Date.now();
+      fetch(resolveApiUrl("/api/user/heartbeat"), {
         method: "POST",
       }).catch(() => {}); // Silently fail
     };
 
-    const stopSchedule = () => {
-      if (intervalRef.current) {
+    const clearSchedule = () => {
+      if (intervalRef.current !== null) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
       }
     };
 
     const startSchedule = () => {
-      stopSchedule();
-      if (!isVisible()) return;
-      const { connected } = getRealtimeStatus();
+      clearSchedule();
+      if (isHidden()) return;
       intervalRef.current = setInterval(() => {
-        if (!isVisible()) {
-          stopSchedule();
+        if (isHidden()) {
+          clearSchedule();
           return;
         }
         sendHeartbeat();
-      }, connected ? 5 * 60_000 : 60_000);
+      }, getIntervalMs());
     };
 
-    // Send immediately on mount when visible — durable anchor for lastSeenAt.
-    if (isVisible()) {
+    if (!isHidden()) {
+      // Send immediately on mount — durable anchor for lastSeenAt.
       sendHeartbeat();
       startSchedule();
     }
 
     const handleVisibilityChange = () => {
-      if (isVisible()) {
-        sendHeartbeat();
-        startSchedule();
-      } else {
-        stopSchedule();
+      if (isHidden()) {
+        clearSchedule();
+        return;
       }
+      if (Date.now() - lastSentAt >= getIntervalMs()) {
+        sendHeartbeat();
+      }
+      startSchedule();
     };
 
     // Re-schedule when presence connectivity changes (joined/left the channel).
     const unsubscribe = subscribeRealtimeStatus(() => {
+      if (isHidden()) {
+        clearSchedule();
+        return;
+      }
       startSchedule();
     });
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      stopSchedule();
+      clearSchedule();
       unsubscribe();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };

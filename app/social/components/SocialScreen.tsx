@@ -5,7 +5,7 @@ import { OwnCompanionPreview } from "@/app/components/companion/OwnCompanionPrev
 
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/refs */
 
-import { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext, Suspense } from "react";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { useRealtimePresence } from "@/app/hooks/useRealtimePresence";
@@ -18,6 +18,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, modalDialogVariants, tabContentVariants } from "@/lib/motion";
 import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  CardGridSkeleton,
+  SkeletonBlock,
+  usePrefersReducedMotion,
+} from "@/app/components/ui/DeferredLoading";
 import styles from "../Social.module.css";
 import {
   Users,
@@ -142,12 +148,88 @@ function formatHHMMSS(totalSeconds: number): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+type StudyTickerStore = {
+  subscribe: (listener: (now: number) => void) => () => void;
+};
+
+const StudyTickerContext = createContext<StudyTickerStore | null>(null);
+
+function isSocialDocumentHidden(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    (document.hidden === true || document.visibilityState === "hidden")
+  );
+}
+
 /**
- * Self-ticking timer for a friend card. Only THIS component re-renders every
- * second while the friend is studying — the rest of the page stays still.
- * The anchor (completedTodaySeconds + activeSessionStartedAt) comes from the
- * last /api/friends response; elapsed time is computed locally so the clock
- * runs smoothly between server refreshes.
+ * Single shared 1 Hz ticker for all studying friend cards in SocialScreen.
+ * Registers zero timers when nobody is studying or when the tab is hidden.
+ */
+function useSharedStudyTicker(): StudyTickerStore {
+  const listenersRef = useRef(new Set<(now: number) => void>());
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopTimer = useCallback(() => {
+    if (intervalRef.current !== null) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  }, []);
+
+  const syncTimer = useCallback(() => {
+    if (listenersRef.current.size > 0 && !isSocialDocumentHidden()) {
+      if (intervalRef.current === null) {
+        intervalRef.current = setInterval(() => {
+          if (isSocialDocumentHidden() || listenersRef.current.size === 0) {
+            stopTimer();
+            return;
+          }
+          const now = Date.now();
+          for (const listener of listenersRef.current) {
+            listener(now);
+          }
+        }, 1000);
+      }
+    } else {
+      stopTimer();
+    }
+  }, [stopTimer]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      syncTimer();
+      if (!isSocialDocumentHidden() && listenersRef.current.size > 0) {
+        const now = Date.now();
+        for (const listener of listenersRef.current) {
+          listener(now);
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      stopTimer();
+    };
+  }, [syncTimer, stopTimer]);
+
+  return useMemo<StudyTickerStore>(
+    () => ({
+      subscribe: (listener) => {
+        listenersRef.current.add(listener);
+        syncTimer();
+        return () => {
+          listenersRef.current.delete(listener);
+          syncTimer();
+        };
+      },
+    }),
+    [syncTimer]
+  );
+}
+
+/**
+ * Timer readout for a friend card driven by the shared 1 Hz visible-only ticker.
+ * Only studying cards subscribe, and the rest of SocialScreen stays still.
  */
 function FriendStudyTimer({
   friend,
@@ -155,13 +237,14 @@ function FriendStudyTimer({
   friend: Pick<Friend, "isStudying" | "todaySeconds" | "completedTodaySeconds" | "activeSessionStartedAt">;
 }) {
   const isStudying = friend.isStudying;
+  const ticker = useContext(StudyTickerContext);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (!isStudying) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [isStudying]);
+    if (!isStudying || !ticker) return;
+    setNow(Date.now());
+    return ticker.subscribe(setNow);
+  }, [isStudying, ticker]);
 
   let liveSeconds = friend.todaySeconds;
   if (isStudying && friend.activeSessionStartedAt) {
@@ -387,22 +470,77 @@ function SocialContent() {
     };
   }, [user?.id, loadFriends, loadRequests, loadConversations]);
 
+  const studyTicker = useSharedStudyTicker();
+  const [isPageVisible, setIsPageVisible] = useState(true);
+
+  useEffect(() => {
+    const syncVisibility = () => setIsPageVisible(!isSocialDocumentHidden());
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    return () => document.removeEventListener("visibilitychange", syncVisibility);
+  }, []);
+
   // ─── Background Polling ──────────────────────────────────
   // With Realtime postgres_changes push connected the intervals become slow
   // safety nets; without it they carry the live updates as before.
+  // All three intervals pause completely while the document is hidden.
   useEffect(() => {
-    if (!user) return;
+    if (!user?.id) return;
 
     const rosterMs = pushConnected ? 60_000 : 15_000;
     const requestsMs = pushConnected ? 120_000 : 30_000;
 
-    const friendsInterval = setInterval(() => void loadFriends(), rosterMs);
-    const requestsInterval = setInterval(() => void loadRequests(), requestsMs);
-    const convosInterval = setInterval(() => void loadConversations(), rosterMs);
+    let friendsInterval: ReturnType<typeof setInterval> | null = null;
+    let requestsInterval: ReturnType<typeof setInterval> | null = null;
+    let convosInterval: ReturnType<typeof setInterval> | null = null;
+    let hiddenAt: number | null = isSocialDocumentHidden() ? Date.now() : null;
+
+    const stopPolling = () => {
+      if (friendsInterval !== null) { clearInterval(friendsInterval); friendsInterval = null; }
+      if (requestsInterval !== null) { clearInterval(requestsInterval); requestsInterval = null; }
+      if (convosInterval !== null) { clearInterval(convosInterval); convosInterval = null; }
+    };
+
+    const startPolling = () => {
+      if (isSocialDocumentHidden() || friendsInterval !== null) return;
+      friendsInterval = setInterval(() => {
+        if (isSocialDocumentHidden()) { stopPolling(); return; }
+        void loadFriends();
+      }, rosterMs);
+      requestsInterval = setInterval(() => {
+        if (isSocialDocumentHidden()) { stopPolling(); return; }
+        void loadRequests();
+      }, requestsMs);
+      convosInterval = setInterval(() => {
+        if (isSocialDocumentHidden()) { stopPolling(); return; }
+        void loadConversations();
+      }, rosterMs);
+    };
+
+    const handleVisibilityChange = () => {
+      if (isSocialDocumentHidden()) {
+        hiddenAt = Date.now();
+        stopPolling();
+        return;
+      }
+      const awayMs = hiddenAt !== null ? Date.now() - hiddenAt : 0;
+      hiddenAt = null;
+      if (awayMs >= rosterMs) {
+        void loadFriends();
+        void loadConversations();
+      }
+      if (awayMs >= requestsMs) {
+        void loadRequests();
+      }
+      startPolling();
+    };
+
+    startPolling();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
-      clearInterval(friendsInterval);
-      clearInterval(requestsInterval);
-      clearInterval(convosInterval);
+      stopPolling();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [user?.id, pushConnected, loadFriends, loadRequests, loadConversations]);
 
@@ -593,20 +731,57 @@ function SocialContent() {
     });
   }, [groups, groupsSearchQuery]);
 
-  if (isLoading) {
+  const reducedMotion = usePrefersReducedMotion();
+  const loadingAuth = isLoading && !user;
+  const authDeferred = useDeferredLoading(loadingAuth, {
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
+  const loadingFriends = isLoadingData && friendsLive.length === 0;
+  const friendsDeferred = useDeferredLoading(loadingFriends, {
+    hasData: friendsLive.length > 0,
+    stickyReady: true,
+    resetKey: user?.id ?? "guest",
+  });
+
+  if (!authDeferred.showContent) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center font-['Rajdhani']">
-          <div className="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm uppercase tracking-widest text-text-muted">
-            Loading Social...
-          </p>
+      <div className={styles.socialContainer}>
+        <div className={styles.topGlow} aria-hidden="true" />
+        <div className={styles.contentWrapper}>
+          {authDeferred.showSkeleton ? (
+            <div className="flex flex-col gap-6 min-h-[640px]">
+              <div className="flex items-center justify-between gap-4">
+                <SkeletonBlock width={140} height={38} rounded="md" />
+                <div className="flex items-center gap-2">
+                  <SkeletonBlock width={104} height={34} rounded="md" />
+                  <SkeletonBlock width={116} height={34} rounded="md" />
+                </div>
+              </div>
+              <SkeletonBlock width="100%" height={42} rounded="md" />
+              <CardGridSkeleton
+                cards={6}
+                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
+                cardHeight={340}
+                minHeight={480}
+                slow={authDeferred.slow}
+                onRetry={() => window.location.reload()}
+                label="Loading Social..."
+              />
+            </div>
+          ) : (
+            <div className="min-h-[640px]" aria-busy="true" />
+          )}
         </div>
       </div>
     );
   }
 
+  const allowLiveAnimations = isPageVisible && !reducedMotion;
+
   return (
+    <StudyTickerContext.Provider value={studyTicker}>
     <div className={styles.socialContainer}>
       <div className={styles.topGlow} aria-hidden="true" />
       <div className={styles.contentWrapper}>
@@ -675,7 +850,7 @@ function SocialContent() {
                 </span>
               )}
               {hasActiveParty && Boolean(activePartySession) && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.5)]" />
+                <span className={`w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.5)] ${allowLiveAnimations ? "animate-pulse" : ""}`} />
               )}
             </button>
 
@@ -687,7 +862,7 @@ function SocialContent() {
               <MessageSquare className="w-4 h-4" />
               <span>Messages</span>
               {dms.some((c) => c.hasUnread) && (
-                <span className="w-2 h-2 rounded-full bg-accent-primary animate-ping" />
+                <span className={`w-2 h-2 rounded-full bg-accent-primary ${allowLiveAnimations ? "animate-ping" : ""}`} />
               )}
             </button>
 
@@ -699,7 +874,7 @@ function SocialContent() {
               <Shield className="w-4 h-4" />
               <span>Groups</span>
               {groups.some((c) => c.hasUnread) && (
-                <span className="w-2 h-2 rounded-full bg-accent-primary animate-ping" />
+                <span className={`w-2 h-2 rounded-full bg-accent-primary ${allowLiveAnimations ? "animate-ping" : ""}`} />
               )}
             </button>
           </div>
@@ -751,7 +926,7 @@ function SocialContent() {
                           statusFilter === "STUDYING" ? styles.filterChipStudyingActive : ""
                         }`}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className={`w-1.5 h-1.5 rounded-full bg-emerald-400 ${allowLiveAnimations ? "animate-pulse" : ""}`} />
                         Studying ({studyingFriendsCount})
                       </button>
                       <button
@@ -783,10 +958,24 @@ function SocialContent() {
                 </div>
 
           {/* Friends Spacious YPT Card Grid (2-3 Columns) */}
-          {isLoadingData && friendsLive.length === 0 ? (
-            <div className="py-24 text-center text-text-muted font-['Rajdhani'] font-bold animate-pulse">
-              Loading Friends...
-            </div>
+          {!friendsDeferred.showContent && friendsLive.length === 0 ? (
+            friendsDeferred.showSkeleton ? (
+              <CardGridSkeleton
+                cards={3}
+                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
+                cardHeight={340}
+                minHeight={380}
+                slow={friendsDeferred.slow}
+                onRetry={() => {
+                  void loadFriends(true);
+                  void loadRequests(true);
+                  void loadConversations(true);
+                }}
+                label="Loading Friends..."
+              />
+            ) : (
+              <div className="min-h-[380px]" aria-busy="true" />
+            )
           ) : !shouldShowUserCard && filteredFriends.length === 0 ? (
             <div className="system-card p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto">
               <div className="w-16 h-16 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-4 text-text-muted">
@@ -818,10 +1007,9 @@ function SocialContent() {
               {/* ─── Self / User Card (Always Appears First) ─── */}
               {shouldShowUserCard && (
                 <motion.div
-                  layout
-                  initial={{ opacity: 0, y: 15 }}
+                  initial={reducedMotion ? false : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
+                  transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
                   className={`${styles.friendCard} ${isUserStudying ? styles.friendCardStudying : ""}`}
                 >
                   {/* Top Status Header */}
@@ -829,7 +1017,7 @@ function SocialContent() {
                     <div className="flex items-center gap-1.5">
                       {isUserStudying ? (
                         <span className={`${styles.statusPill} ${styles.statusStudying}`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                          <span className={`w-1.5 h-1.5 rounded-full bg-cyan-400 ${allowLiveAnimations ? "animate-ping" : ""}`} />
                           <span>Studying</span>
                         </span>
                       ) : (
@@ -921,10 +1109,9 @@ function SocialContent() {
                 return (
                   <motion.div
                     key={friend.id}
-                    layout
-                    initial={{ opacity: 0, y: 15 }}
+                    initial={reducedMotion ? false : { opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3 }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
                     className={`${styles.friendCard} ${friend.isStudying ? styles.friendCardStudying : ""}`}
                   >
                     {/* Top Status Header */}
@@ -932,7 +1119,7 @@ function SocialContent() {
                       <div className="flex items-center gap-1.5">
                         {friend.isStudying ? (
                           <span className={`${styles.statusPill} ${styles.statusStudying}`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
+                            <span className={`w-1.5 h-1.5 rounded-full bg-cyan-400 ${allowLiveAnimations ? "animate-ping" : ""}`} />
                             <span>Studying</span>
                           </span>
                         ) : friend.isOnline ? (
@@ -1188,7 +1375,7 @@ function SocialContent() {
                             </p>
                           )}
                           {dm.hasUnread && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm animate-pulse">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm ${allowLiveAnimations ? "animate-pulse" : ""}`}>
                               NEW
                             </span>
                           )}
@@ -1336,7 +1523,7 @@ function SocialContent() {
                             </span>
                             {onlineCount > 0 && (
                               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1 shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${allowLiveAnimations ? "animate-pulse" : ""}`} />
                                 {onlineCount} Online
                               </span>
                             )}
@@ -1377,7 +1564,7 @@ function SocialContent() {
                             </p>
                           )}
                           {group.hasUnread && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm animate-pulse">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm ${allowLiveAnimations ? "animate-pulse" : ""}`}>
                               NEW
                             </span>
                           )}
@@ -1617,6 +1804,7 @@ function SocialContent() {
     </AnimatePresence>
       </div>
     </div>
+    </StudyTickerContext.Provider>
   );
 }
 

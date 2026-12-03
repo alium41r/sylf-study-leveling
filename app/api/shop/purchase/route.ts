@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { revalidateTag } from "next/cache";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession(req);
@@ -30,19 +32,16 @@ export async function POST(req: NextRequest) {
 
     // Atomic Transactional Wrapper: execute set_config and purchase_shop_item on same connection
     const result = await executionTransaction(userId, async (tx) => {
-      await tx.$executeRawUnsafe(
-        `SELECT set_config('request.jwt.claim.userId', $1, true)`,
-        String(userId)
-      );
+      await tx.$executeRaw`SELECT set_config('request.jwt.claim.userId', ${String(userId)}, true)`;
 
-      return tx.$queryRawUnsafe<
+      return tx.$queryRaw<
         Array<{
           success: boolean;
           remaining_currency: number;
           inventory_id: number;
           new_quantity: number;
         }>
-      >(`SELECT * FROM public.purchase_shop_item($1::integer)`, itemId);
+      >`SELECT * FROM public.purchase_shop_item(${itemId}::integer)`;
     });
 
     if (!result || result.length === 0 || !result[0].success) {
@@ -53,8 +52,8 @@ export async function POST(req: NextRequest) {
 
     // Trigger edge cache invalidation
     try {
-      (revalidateTag as any)(`user-${user.username.toLowerCase()}`);
-      (revalidateTag as any)(`profile-stats-${user.username.toLowerCase()}`);
+      revalidateTag(`user-${user.username.toLowerCase()}`, "max");
+      revalidateTag(`profile-stats-${user.username.toLowerCase()}`, "max");
     } catch {
       // Invariant: ignore cache tag error in non-static contexts
     }
@@ -66,11 +65,11 @@ export async function POST(req: NextRequest) {
         inventoryId: res.inventory_id,
         newQuantity: res.new_quantity,
       },
-      { status: 200 }
+      { status: 200, headers: NO_STORE_HEADERS }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/shop/purchase error:", error);
-    const message = error?.message || "Purchase failed";
+    const message = error instanceof Error ? error.message : "Purchase failed";
     
     if (message.includes("Insufficient Sylph")) {
       return NextResponse.json({ error: "Insufficient Sylph" }, { status: 400 });

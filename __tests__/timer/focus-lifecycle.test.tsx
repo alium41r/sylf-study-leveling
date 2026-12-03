@@ -15,10 +15,39 @@ vi.mock("@/app/focus/components/FocusToolsDock", () => ({ default: () => null })
 vi.mock("@/app/focus/components/FocusToolWindow", () => ({ default: () => null }));
 vi.mock("@/app/focus/components/FocusBackgroundRenderer", () => ({ FocusBackgroundRenderer: () => null }));
 vi.mock("@/app/focus/components/FocusBackgroundPicker", () => ({ default: () => null }));
-vi.mock("@/app/focus/components/FocusTimerLayoutRouter", () => ({ FocusTimerLayoutRouter: (props: {
-  elapsedSeconds: number; todayElapsedSeconds: number; initialTotalSeconds: number; isPaused: boolean; onEndSession: () => void; onTogglePause: () => void; endError: string | null;
-}) => <><span data-testid="elapsed">{props.elapsedSeconds}</span><span data-testid="today">{props.todayElapsedSeconds + props.initialTotalSeconds}</span><span>{props.isPaused ? "paused" : "running"}</span>
-  <button onClick={props.onEndSession}>End</button><button onClick={props.onTogglePause}>Pause</button><span>{props.endError}</span></> }));
+vi.mock("@/app/focus/components/FocusTimerLayoutRouter", async () => {
+  const { useFocusClockReadout } = await import("@/app/focus/components/FocusClockContext");
+  return {
+    FocusTimerLayoutRouter: (props: {
+      elapsedSeconds: number;
+      todayElapsedSeconds: number;
+      breakSeconds: number;
+      remainingSeconds: number | null;
+      initialTotalSeconds: number;
+      isPaused: boolean;
+      onEndSession: () => void;
+      onTogglePause: () => void;
+      endError: string | null;
+    }) => {
+      const clock = useFocusClockReadout({
+        elapsedSeconds: props.elapsedSeconds,
+        breakSeconds: props.breakSeconds,
+        remainingSeconds: props.remainingSeconds,
+        todayElapsedSeconds: props.todayElapsedSeconds,
+      });
+      return (
+        <>
+          <span data-testid="elapsed">{clock.elapsedSeconds}</span>
+          <span data-testid="today">{clock.todayElapsedSeconds + props.initialTotalSeconds}</span>
+          <span>{props.isPaused ? "paused" : "running"}</span>
+          <button onClick={props.onEndSession}>End</button>
+          <button onClick={props.onTogglePause}>Pause</button>
+          <span>{props.endError}</span>
+        </>
+      );
+    },
+  };
+});
 import { FocusScreen } from "@/app/focus/components/FocusScreen";
 import { getTimerSync } from "@/lib/timer-sync";
 

@@ -9,15 +9,328 @@
 "use client";
 
 import React, { memo } from "react";
-import { CheckCircle2, Play, Pause, Square, Coffee, FastForward } from "lucide-react";
+import { CheckCircle2, Play, Pause, Square, Coffee, FastForward, Loader2 } from "lucide-react";
 import { FocusTimerLayoutProps } from "../FocusTimerLayoutProps";
 import {
   resolveEffectiveTimerPosition,
   getFocusTimerDockClasses,
 } from "@/lib/focus-background-types";
-
+import {
+  useFocusClockLive,
+  formatClockSeconds,
+  type FocusClockSnapshot,
+} from "../FocusClockContext";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
-import { Loader2 } from "lucide-react";
+
+interface AnimeClockExtras {
+  hasScenicBackdrop?: boolean;
+  clockFallback?: FocusClockSnapshot;
+  initialTotalSeconds?: number;
+  isBreak?: boolean;
+  formatTime?: (seconds: number) => string;
+}
+
+const AnimeLensReadout = memo(function AnimeLensReadout({
+  fallbackDisplayTime,
+  fallbackProgressPercent,
+  isPaused,
+  isCountdown,
+  phaseColor,
+  hasScenicBackdrop,
+  primaryAction,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackDisplayTime: string;
+  fallbackProgressPercent: number;
+  isPaused: boolean;
+  isCountdown: boolean;
+  phaseColor: string;
+  hasScenicBackdrop: boolean;
+  primaryAction?: FocusTimerDockProps["primaryAction"];
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const formatted =
+    live && formatTime
+      ? formatTime(live.remainingSeconds !== null ? live.remainingSeconds : live.elapsedSeconds)
+      : fallbackDisplayTime;
+  const currentSecond = Number(formatted.slice(-2)) || 0;
+  let progressPercent = fallbackProgressPercent;
+  if (live && isCountdown && live.remainingSeconds !== null) {
+    progressPercent = Math.max(
+      0,
+      Math.min(100, (live.elapsedSeconds / (live.elapsedSeconds + live.remainingSeconds || 1)) * 100)
+    );
+  } else if (live && !isCountdown) {
+    progressPercent = 100;
+  }
+  const isCountdownMode = progressPercent < 100;
+  const gaugePercent = isCountdownMode ? progressPercent : (currentSecond / 60) * 100;
+  const orbitalAngle = isCountdownMode ? (progressPercent / 100) * 360 : (currentSecond / 60) * 360;
+
+  return (
+    <div
+      className={`w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-full ${
+        hasScenicBackdrop
+          ? "bg-white/[0.08] group-hover:bg-white/[0.14] border border-white/25"
+          : "bg-[var(--surface-2)] group-hover:bg-[var(--chip-bg)] border border-[var(--border-subtle)]"
+      } shadow-lg flex items-center justify-center relative overflow-hidden transition-all duration-300 group-hover:scale-[1.03] active:scale-95`}
+      style={
+        hasScenicBackdrop
+          ? {
+              boxShadow: `
+                inset 0 1px 1.5px rgba(255, 255, 255, 0.35),
+                0 6px 20px rgba(0, 0, 0, 0.4),
+                0 0 18px ${isPaused ? "#f59e0b" : phaseColor}25
+              `,
+            }
+          : undefined
+      }
+    >
+      {/* SVG Progress Arc in Lens */}
+      <svg viewBox="0 0 64 64" className="w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 -rotate-90 pointer-events-none">
+        <circle
+          cx="32"
+          cy="32"
+          r="26"
+          stroke={hasScenicBackdrop ? "rgba(255, 255, 255, 0.12)" : "var(--border-subtle)"}
+          strokeWidth="2.5"
+          fill="none"
+        />
+        <circle
+          cx="32"
+          cy="32"
+          r="26"
+          stroke={isPaused ? "#f59e0b" : phaseColor}
+          strokeWidth="3"
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={2 * Math.PI * 26}
+          strokeDashoffset={2 * Math.PI * 26 * (1 - (gaugePercent || 0) / 100)}
+          style={{
+            transition: isPaused ? "none" : "stroke-dashoffset 0.5s ease",
+          }}
+        />
+      </svg>
+
+      {/* Orbiting Second Bead */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-transform duration-500 ease-linear"
+        style={{
+          transform: `rotate(${orbitalAngle}deg)`,
+        }}
+      >
+        <div
+          className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full absolute top-[5px] left-1/2 -translate-x-1/2 shadow-sm"
+          style={{
+            backgroundColor: isPaused ? "#f59e0b" : hasScenicBackdrop ? "#ffffff" : phaseColor,
+            boxShadow: `0 0 8px ${isPaused ? "#f59e0b" : phaseColor}`,
+          }}
+        />
+      </div>
+
+      {/* Center Core: Live Rhythm / Percentage / Pause Glyph */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none transition-opacity duration-200 group-hover:opacity-0">
+        {isPaused ? (
+          <div className="flex flex-col items-center justify-center">
+            <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 fill-amber-400 ml-0.5" />
+            <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-wider text-amber-400/90 mt-0.5">
+              PAUSED
+            </span>
+          </div>
+        ) : isCountdownMode ? (
+          <div className="flex flex-col items-center justify-center">
+            <span className={`text-[11px] sm:text-xs font-mono font-bold tracking-tight ${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} tabular-nums`}>
+              {Math.round(progressPercent)}%
+            </span>
+            <span className={`text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest ${hasScenicBackdrop ? "text-white/50" : "text-[var(--text-muted)]"}`}>
+              FLOW
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center">
+            <span className={`text-[11px] sm:text-xs font-mono font-bold tracking-tight ${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} tabular-nums`}>
+              {String(currentSecond).padStart(2, "0")}s
+            </span>
+            <span
+              className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest"
+              style={{ color: phaseColor }}
+            >
+              RHYTHM
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Hover Trigger Action Overlay */}
+      {primaryAction && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+          {isPaused ? (
+            <>
+              <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 fill-amber-300 ml-0.5" />
+              <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-amber-200 mt-0.5">
+                RESUME
+              </span>
+            </>
+          ) : (
+            <>
+              <Pause className="w-4 h-4 sm:w-5 sm:h-5 text-white fill-white" />
+              <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-white/90 mt-0.5">
+                PAUSE
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});
+
+const AnimeClockDigits = memo(function AnimeClockDigits({
+  fallbackDisplayTime,
+  density,
+  phaseColor,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackDisplayTime: string;
+  density: "default" | "compact";
+  phaseColor: string;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const formatted =
+    live && formatTime
+      ? formatTime(live.remainingSeconds !== null ? live.remainingSeconds : live.elapsedSeconds)
+      : fallbackDisplayTime;
+  const isLongTime = formatted.length > 5;
+
+  return (
+    <div
+      data-testid="my-live-timer"
+      className={`${
+        density === "compact"
+          ? isLongTime
+            ? "text-3xl xs:text-4xl sm:text-4xl"
+            : "text-4xl xs:text-5xl sm:text-5xl"
+          : isLongTime
+          ? "text-3xl xs:text-4xl sm:text-5xl md:text-[3.25rem]"
+          : "text-5xl xs:text-6xl sm:text-6xl md:text-7xl"
+      } font-medium font-sans tracking-tight tabular-nums leading-none my-0.5 select-none ${
+        hasScenicBackdrop ? "text-white drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]" : "text-[var(--text-primary)]"
+      } whitespace-nowrap`}
+      style={{
+        fontVariantNumeric: "tabular-nums",
+        color: phaseColor,
+        textShadow: hasScenicBackdrop
+          ? `0 0 24px rgba(0, 0, 0, 0.85), 0 0 16px ${phaseColor}40`
+          : `0 0 18px ${phaseColor}26`,
+      }}
+    >
+      {formatted}
+    </div>
+  );
+});
+
+const AnimeTelemetryRow = memo(function AnimeTelemetryRow({
+  isPaused,
+  pauseReason,
+  initialTotalSeconds,
+  elapsedFormatted,
+  breakFormatted,
+  dailyTotalFormatted,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  isPaused: boolean;
+  pauseReason?: string;
+  initialTotalSeconds?: number;
+  elapsedFormatted?: string | null;
+  breakFormatted?: string | null;
+  dailyTotalFormatted?: string | null;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const liveElapsed = live && formatTime ? formatTime(live.elapsedSeconds) : elapsedFormatted;
+  const liveBreak =
+    live && formatTime
+      ? live.breakSeconds > 0
+        ? formatTime(live.breakSeconds)
+        : null
+      : breakFormatted;
+  const liveDaily =
+    live && formatTime && initialTotalSeconds !== undefined
+      ? formatTime(initialTotalSeconds + live.todayElapsedSeconds)
+      : dailyTotalFormatted;
+
+  if (!liveElapsed && !isPaused && !liveDaily && !liveBreak) return null;
+
+  return (
+    <div
+      className={`mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-0.5 text-xs font-mono ${
+        hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
+      }`}
+    >
+      {isPaused ? (
+        <span className="text-amber-400 font-bold font-['Rajdhani'] uppercase tracking-wider text-xs animate-pulse">
+          {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
+        </span>
+      ) : (
+        <>
+          {liveElapsed && (
+            <span>
+              Elapsed{" "}
+              <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+                {liveElapsed}
+              </strong>
+              {liveBreak && (
+                <span className="text-emerald-400"> · Break {liveBreak}</span>
+              )}
+            </span>
+          )}
+          {liveDaily && (
+            <span className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+              Today{" "}
+              <strong className={`${hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+                {liveDaily}
+              </strong>
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+});
+
+const AnimeStretchNudgeButton = memo(function AnimeStretchNudgeButton({
+  stretchNudge,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  stretchNudge: NonNullable<FocusTimerDockProps["stretchNudge"]>;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const message =
+    live && formatTime
+      ? `You've focused ${formatTime(live.elapsedSeconds)} — stretch break?`
+      : stretchNudge.message;
+
+  return (
+    <button
+      onClick={stretchNudge.onAction}
+      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-400/25 transition-all animate-pulse flex items-center justify-center gap-1.5 cursor-pointer"
+    >
+      <Coffee className="w-3.5 h-3.5" />
+      <span>{message}</span>
+    </button>
+  );
+});
 
 // ── Reusable Presentational Anime Dock ───────────────────────────────────────
 export const AnimeTimerDock = memo(function AnimeTimerDock({
@@ -27,7 +340,6 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
   isPaused = false,
   pauseReason,
   isFocusing = false,
-  isNotStarted = false,
   title,
   subtitle,
   elapsedFormatted,
@@ -41,12 +353,19 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
   density = "default",
   context = "solo",
   testId = "party-timer-dock-anime",
-}: FocusTimerDockProps) {
-  const isLongTime = formattedDisplayTime.length > 5;
-  const currentSecond = Number(formattedDisplayTime.slice(-2)) || 0;
-  const isCountdownMode = progressPercent < 100;
-  const gaugePercent = isCountdownMode ? progressPercent : (currentSecond / 60) * 100;
-  const orbitalAngle = isCountdownMode ? (progressPercent / 100) * 360 : (currentSecond / 60) * 360;
+  hasScenicBackdrop = true,
+  clockFallback,
+  initialTotalSeconds,
+  isCountdown = false,
+  formatTime,
+}: FocusTimerDockProps & AnimeClockExtras) {
+  const fallbackClock: FocusClockSnapshot = clockFallback ?? {
+    elapsedSeconds: 0,
+    breakSeconds: 0,
+    remainingSeconds: isCountdown ? 1 : null,
+    todayElapsedSeconds: 0,
+  };
+  const liveFormatTime = clockFallback ? formatTime : undefined;
 
   return (
     <div
@@ -55,15 +374,23 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
         density === "compact"
           ? "max-w-sm sm:max-w-md p-3.5 sm:p-4.5"
           : "max-w-sm sm:max-w-xl lg:max-w-2xl p-4 sm:p-6"
-      } rounded-tl-[36px] rounded-bl-[44px] rounded-tr-[22px] rounded-br-[32px] border border-white/[0.14] bg-black/35 backdrop-blur-xl shadow-[0_18px_45px_rgba(0,0,0,0.65)] transition-all select-none overflow-hidden`}
-      style={{
-        boxShadow: `
-          inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.22),
-          inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
-          0 20px 45px -10px rgba(0, 0, 0, 0.7),
-          0 0 24px -2px ${phaseColor}18
-        `,
-      }}
+      } rounded-tl-[36px] rounded-bl-[44px] rounded-tr-[22px] rounded-br-[32px] ${
+        hasScenicBackdrop
+          ? "border border-white/[0.14] bg-black/35 text-white backdrop-blur-xl shadow-[0_18px_45px_rgba(0,0,0,0.65)]"
+          : "border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 text-[var(--text-primary)] backdrop-blur-xl shadow-[var(--card-shadow)]"
+      } transition-all select-none overflow-hidden`}
+      style={
+        hasScenicBackdrop
+          ? {
+              boxShadow: `
+                inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.22),
+                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
+                0 20px 45px -10px rgba(0, 0, 0, 0.7),
+                0 0 24px -2px ${phaseColor}18
+              `,
+            }
+          : undefined
+      }
     >
       {/* Top Specular Arc Highlight */}
       <div
@@ -89,115 +416,17 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
           aria-label={isPaused ? "Resume focus session" : "Pause focus session"}
           className="group relative shrink-0 flex items-center justify-center p-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 cursor-pointer disabled:cursor-default"
         >
-          <div
-            className="w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 rounded-full bg-white/[0.08] group-hover:bg-white/[0.14] backdrop-blur-2xl border border-white/25 shadow-lg flex items-center justify-center relative overflow-hidden transition-all duration-300 group-hover:scale-[1.03] active:scale-95"
-            style={{
-              boxShadow: `
-                inset 0 1px 1.5px rgba(255, 255, 255, 0.35),
-                0 6px 20px rgba(0, 0, 0, 0.4),
-                0 0 18px ${isPaused ? "#f59e0b" : phaseColor}25
-              `,
-            }}
-          >
-            {/* SVG Progress Arc in Lens */}
-            <svg viewBox="0 0 64 64" className="w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16 -rotate-90 pointer-events-none">
-              {/* Outer Track */}
-              <circle
-                cx="32"
-                cy="32"
-                r="26"
-                stroke="rgba(255, 255, 255, 0.12)"
-                strokeWidth="2.5"
-                fill="none"
-              />
-              {/* Active Progress Stroke */}
-              <circle
-                cx="32"
-                cy="32"
-                r="26"
-                stroke={isPaused ? "#f59e0b" : phaseColor}
-                strokeWidth="3"
-                strokeLinecap="round"
-                fill="none"
-                strokeDasharray={2 * Math.PI * 26}
-                strokeDashoffset={2 * Math.PI * 26 * (1 - (gaugePercent || 0) / 100)}
-                style={{
-                  filter: `drop-shadow(0 0 6px ${isPaused ? "#f59e0b" : phaseColor})`,
-                  transition: isPaused ? "none" : "stroke-dashoffset 0.5s ease",
-                }}
-              />
-            </svg>
-
-            {/* Orbiting Second Bead (rotates around perimeter each minute) */}
-            <div
-              className="absolute inset-0 pointer-events-none transition-transform duration-500 ease-linear"
-              style={{
-                transform: `rotate(${orbitalAngle}deg)`,
-              }}
-            >
-              <div
-                className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full absolute top-[5px] left-1/2 -translate-x-1/2 shadow-sm"
-                style={{
-                  backgroundColor: isPaused ? "#f59e0b" : "#ffffff",
-                  boxShadow: `0 0 8px ${isPaused ? "#f59e0b" : phaseColor}`,
-                }}
-              />
-            </div>
-
-            {/* Center Core: Live Rhythm / Percentage / Pause Glyph */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none transition-opacity duration-200 group-hover:opacity-0">
-              {isPaused ? (
-                <div className="flex flex-col items-center justify-center">
-                  <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 fill-amber-300 ml-0.5" />
-                  <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-wider text-amber-300/90 mt-0.5">
-                    PAUSED
-                  </span>
-                </div>
-              ) : isCountdownMode ? (
-                <div className="flex flex-col items-center justify-center">
-                  <span className="text-[11px] sm:text-xs font-mono font-bold tracking-tight text-white/95 tabular-nums">
-                    {Math.round(progressPercent)}%
-                  </span>
-                  <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-white/50">
-                    FLOW
-                  </span>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center">
-                  <span className="text-[11px] sm:text-xs font-mono font-bold tracking-tight text-white/95 tabular-nums">
-                    {String(currentSecond).padStart(2, "0")}s
-                  </span>
-                  <span
-                    className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest"
-                    style={{ color: phaseColor }}
-                  >
-                    RHYTHM
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Hover Trigger Action Overlay (Appears on Hover) */}
-            {primaryAction && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 backdrop-blur-[2px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
-                {isPaused ? (
-                  <>
-                    <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 fill-amber-300 ml-0.5" />
-                    <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-amber-200 mt-0.5">
-                      RESUME
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="w-4 h-4 sm:w-5 sm:h-5 text-white fill-white" />
-                    <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-white/90 mt-0.5">
-                      PAUSE
-                    </span>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
+          <AnimeLensReadout
+            fallbackClock={fallbackClock}
+            fallbackDisplayTime={formattedDisplayTime}
+            fallbackProgressPercent={progressPercent}
+            isPaused={isPaused}
+            isCountdown={isCountdown}
+            phaseColor={phaseColor}
+            hasScenicBackdrop={hasScenicBackdrop}
+            primaryAction={primaryAction}
+            formatTime={liveFormatTime}
+          />
         </button>
 
         {/* ─── Center Body: Subject, Time, Telemetry ───────────────── */}
@@ -231,7 +460,9 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                   style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
                 />
                 <span
-                  className="text-xs font-semibold text-white/90 truncate tracking-wide"
+                  className={`text-xs font-semibold ${
+                    hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
+                  } truncate tracking-wide`}
                   style={{ fontFamily: "'Rajdhani', sans-serif" }}
                 >
                   {title || subtitle || phaseLabel}
@@ -240,53 +471,28 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
             )}
           </div>
 
-          {/* Clean Dominant Digits */}
-          <div
-            data-testid="my-live-timer"
-            className={`${
-              density === "compact"
-                ? isLongTime
-                  ? "text-3xl xs:text-4xl sm:text-4xl"
-                  : "text-4xl xs:text-5xl sm:text-5xl"
-                : isLongTime
-                ? "text-3xl xs:text-4xl sm:text-5xl md:text-[3.25rem]"
-                : "text-5xl xs:text-6xl sm:text-6xl md:text-7xl"
-            } font-medium font-sans tracking-tight tabular-nums leading-none my-0.5 select-none text-white whitespace-nowrap drop-shadow-[0_2px_14px_rgba(0,0,0,0.9)]`}
-            style={{
-              fontVariantNumeric: "tabular-nums",
-              color: phaseColor,
-              textShadow: `0 0 24px rgba(0, 0, 0, 0.85), 0 0 16px ${phaseColor}40`,
-            }}
-          >
-            {formattedDisplayTime}
-          </div>
+          {/* Clean Dominant Digits (1 Hz isolated leaf) */}
+          <AnimeClockDigits
+            fallbackClock={fallbackClock}
+            fallbackDisplayTime={formattedDisplayTime}
+            density={density}
+            phaseColor={phaseColor}
+            hasScenicBackdrop={hasScenicBackdrop}
+            formatTime={liveFormatTime}
+          />
 
-          {/* Sub-timers & Telemetry */}
-          {(elapsedFormatted || isPaused || dailyTotalFormatted || breakFormatted) && (
-            <div className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-0.5 text-xs font-mono text-white/70">
-              {isPaused ? (
-                <span className="text-amber-400 font-bold font-['Rajdhani'] uppercase tracking-wider text-xs animate-pulse">
-                  {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
-                </span>
-              ) : (
-                <>
-                  {elapsedFormatted && (
-                    <span>
-                      Elapsed <strong className="text-white/95 font-medium tabular-nums">{elapsedFormatted}</strong>
-                      {breakFormatted && (
-                        <span className="text-emerald-400"> · Break {breakFormatted}</span>
-                      )}
-                    </span>
-                  )}
-                  {dailyTotalFormatted && (
-                    <span className="text-white/60">
-                      Today <strong className="text-white/90 font-medium tabular-nums">{dailyTotalFormatted}</strong>
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {/* Sub-timers & Telemetry (1 Hz isolated leaf) */}
+          <AnimeTelemetryRow
+            fallbackClock={fallbackClock}
+            isPaused={isPaused}
+            pauseReason={pauseReason}
+            initialTotalSeconds={initialTotalSeconds}
+            elapsedFormatted={elapsedFormatted}
+            breakFormatted={breakFormatted}
+            dailyTotalFormatted={dailyTotalFormatted}
+            hasScenicBackdrop={hasScenicBackdrop}
+            formatTime={liveFormatTime}
+          />
 
           {/* Session Dots */}
           {sessionDots && sessionDots.total > 1 && (
@@ -299,7 +505,11 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                     height: "6px",
                     borderRadius: "50%",
                     backgroundColor:
-                      i + 1 <= sessionDots.current ? phaseColor : "rgba(255, 255, 255, 0.2)",
+                      i + 1 <= sessionDots.current
+                        ? phaseColor
+                        : hasScenicBackdrop
+                        ? "rgba(255, 255, 255, 0.2)"
+                        : "var(--border-subtle)",
                     boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
                   }}
                 />
@@ -309,19 +519,21 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
 
           {/* Flowtime stretch-break nudge */}
           {stretchNudge && (
-            <button
-              onClick={stretchNudge.onAction}
-              className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-300 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-400/25 transition-all animate-pulse flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Coffee className="w-3.5 h-3.5" />
-              <span>{stretchNudge.message}</span>
-            </button>
+            <AnimeStretchNudgeButton
+              fallbackClock={fallbackClock}
+              stretchNudge={stretchNudge}
+              formatTime={liveFormatTime}
+            />
           )}
         </div>
 
         {/* ─── Right Controls: Stacked or Pill Actions ───────────────── */}
         {(primaryAction || (secondaryActions && secondaryActions.length > 0)) && (
-          <div className="shrink-0 flex flex-col justify-center gap-2 w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-t-0 sm:border-l border-white/10 sm:pl-5 sm:ml-1">
+          <div
+            className={`shrink-0 flex flex-col justify-center gap-2 w-full sm:w-auto mt-2 sm:mt-0 pt-2 sm:pt-0 border-t sm:border-t-0 sm:border-l ${
+              hasScenicBackdrop ? "border-white/10" : "border-[var(--border-subtle)]"
+            } sm:pl-5 sm:ml-1`}
+          >
             {primaryAction && (
               <button
                 type="button"
@@ -333,23 +545,29 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                 disabled={primaryAction.disabled || primaryAction.isLoading}
                 className={`w-full sm:w-28 flex items-center justify-center gap-2 py-2 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer shadow-md active:scale-95 disabled:opacity-50 ${
                   isPaused
-                    ? "bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200"
-                    : "bg-white/[0.14] hover:bg-white/[0.22] border border-white/20 text-white"
+                    ? "bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-300"
+                    : hasScenicBackdrop
+                    ? "bg-white/[0.14] hover:bg-white/[0.22] border border-white/20 text-white"
+                    : "bg-[var(--surface-2)] hover:bg-[var(--chip-bg)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                 }`}
-                style={{
-                  boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.35)",
-                }}
+                style={
+                  hasScenicBackdrop
+                    ? {
+                        boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.35)",
+                      }
+                    : undefined
+                }
               >
                 {primaryAction.isLoading ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : primaryAction.icon === "play" ? (
                   <>
-                    <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
+                    <Play className="w-3.5 h-3.5 text-amber-400 fill-current" />
                     <span>{primaryAction.label}</span>
                   </>
                 ) : (
                   <>
-                    <Pause className="w-3.5 h-3.5 text-white fill-current" />
+                    <Pause className={`w-3.5 h-3.5 ${hasScenicBackdrop ? "text-white" : "text-[var(--text-primary)]"} fill-current`} />
                     <span>{primaryAction.label}</span>
                   </>
                 )}
@@ -365,16 +583,27 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                 disabled={sec.disabled || sec.isLoading}
                 className={`w-full sm:w-28 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer disabled:opacity-50 ${
                   sec.variant === "end"
-                    ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
+                    ? hasScenicBackdrop
+                      ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
+                      : "bg-[var(--surface-2)] hover:bg-red-500/15 active:scale-95 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
                     : sec.variant === "complete"
                     ? "w-full py-2 px-3 rounded-full bg-emerald-600/90 hover:bg-emerald-500 active:scale-95 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
                     : sec.variant === "break"
-                    ? "bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-200"
-                    : "bg-white/10 hover:bg-white/15 border border-white/15 text-white/90"
+                    ? "bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-400"
+                    : hasScenicBackdrop
+                    ? "bg-white/10 hover:bg-white/15 border border-white/15 text-white/90"
+                    : "bg-[var(--surface-2)] hover:bg-[var(--chip-bg)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
                 }`}
-                style={{
-                  boxShadow: sec.variant === "end" ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)" : "inset 0 1px 1px rgba(255, 255, 255, 0.15)",
-                }}
+                style={
+                  hasScenicBackdrop
+                    ? {
+                        boxShadow:
+                          sec.variant === "end"
+                            ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                            : "inset 0 1px 1px rgba(255, 255, 255, 0.15)",
+                      }
+                    : undefined
+                }
               >
                 {sec.icon === "square" && <Square className="w-2.5 h-2.5 fill-current" />}
                 {sec.icon === "coffee" && <Coffee className="w-3 h-3" />}
@@ -479,6 +708,13 @@ export const AnimeTimerLayout = memo(function AnimeTimerLayout({
     isCountdown && remainingSeconds !== null
       ? Math.max(0, Math.min(100, (elapsedSeconds / (elapsedSeconds + remainingSeconds || 1)) * 100))
       : 100;
+  const safeFormatTime = formatTime ?? formatClockSeconds;
+  const fallbackClock: FocusClockSnapshot = {
+    elapsedSeconds,
+    breakSeconds,
+    remainingSeconds,
+    todayElapsedSeconds,
+  };
 
   return (
     <div className="w-full flex-1 flex flex-col justify-between pt-4 pb-4 sm:pb-6 px-4 md:px-8 z-10 select-none">
@@ -498,15 +734,15 @@ export const AnimeTimerLayout = memo(function AnimeTimerLayout({
               ? subjectName
               : null
           }
-          elapsedFormatted={formatTime(elapsedSeconds)}
-          breakFormatted={breakSeconds > 0 ? formatTime(breakSeconds) : null}
-          dailyTotalFormatted={formatTime(initialTotalSeconds + todayElapsedSeconds)}
+          elapsedFormatted={safeFormatTime(elapsedSeconds)}
+          breakFormatted={breakSeconds > 0 ? safeFormatTime(breakSeconds) : null}
+          dailyTotalFormatted={safeFormatTime(initialTotalSeconds + todayElapsedSeconds)}
           progressPercent={progressPercent}
           sessionDots={showSessionDots ? { current: currentSession, total: totalSessions } : null}
           stretchNudge={
             flowNudge && onTakeFlowBreak
               ? {
-                  message: `You've focused ${formatTime(elapsedSeconds)} — stretch break?`,
+                  message: `You've focused ${safeFormatTime(elapsedSeconds)} — stretch break?`,
                   onAction: onTakeFlowBreak,
                 }
               : null
@@ -516,6 +752,11 @@ export const AnimeTimerLayout = memo(function AnimeTimerLayout({
           density="default"
           context="solo"
           testId="solo-timer-dock-anime"
+          hasScenicBackdrop={Boolean(background)}
+          clockFallback={fallbackClock}
+          initialTotalSeconds={initialTotalSeconds}
+          isCountdown={isCountdown}
+          formatTime={safeFormatTime}
         />
       </div>
 

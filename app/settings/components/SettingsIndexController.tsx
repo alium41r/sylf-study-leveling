@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useSettings } from "@/app/components/SettingsContext";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { DashboardSkeleton } from "@/app/components/ui/DeferredLoading";
 
 /**
  * SettingsIndexController — Canonical controller for the /settings root.
@@ -12,6 +14,7 @@ import { useSettings } from "@/app/components/SettingsContext";
 export function SettingsIndexController() {
   const router = useRouter();
   const { openSettings } = useSettings();
+  const { showSkeleton, slow } = useDeferredLoading(true);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -36,14 +39,13 @@ export function SettingsIndexController() {
     router.replace("/dashboard");
   }, [router, openSettings]);
 
+  if (!showSkeleton) {
+    return <div className="min-h-screen w-full" aria-busy="true" />;
+  }
+
   return (
-    <div
-      className="flex items-center justify-center min-h-screen"
-      style={{ color: "var(--text-muted)" }}
-    >
-      <p style={{ fontFamily: "'Rajdhani', sans-serif" }}>
-        Opening System Hub...
-      </p>
+    <div className="w-full max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-8 min-h-screen">
+      <DashboardSkeleton slow={slow} label="Opening System Hub..." />
     </div>
   );
 }

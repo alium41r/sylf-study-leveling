@@ -41,8 +41,10 @@ export default function CalendarReminderAgent() {
     let busy = false,
       lastCheck = 0;
     let timer: number | null = null;
-    const isVisible = () =>
-      typeof document === "undefined" || document.visibilityState === "visible";
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+    const isVisible = () => !isHidden();
     const stopPolling = () => {
       if (timer !== null) {
         window.clearInterval(timer);
@@ -127,13 +129,11 @@ export default function CalendarReminderAgent() {
         void check();
       }, 60000);
     };
-    if (isVisible()) {
-      void check();
-      startPolling();
-    }
+
     const handleOnline = () => {
       if (isVisible()) void check();
     };
+
     const handleVisibilityChange = () => {
       if (isVisible()) {
         void check();
@@ -142,6 +142,12 @@ export default function CalendarReminderAgent() {
         stopPolling();
       }
     };
+
+    if (isVisible()) {
+      void check();
+      startPolling();
+    }
+
     window.addEventListener("online", handleOnline);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {

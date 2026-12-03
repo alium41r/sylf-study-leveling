@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import { useHeartbeat } from "../hooks/useHeartbeat";
 import { SettingsProvider, useSettings } from "./SettingsContext";
 import { AcousticsProvider } from "./AcousticsContext";
 import { CustomAudioProvider } from "./CustomAudioContext";
-import TopRightBar from "./TopRightBar";
+
+const TopRightBar = dynamic(() => import("./TopRightBar"), { ssr: false });
+const TimerSyncWorker = dynamic(() => import("./TimerSyncWorker"), { ssr: false });
 
 const SessionInviteToast = dynamic(
   () => import("./SessionInviteToast").then((m) => m.SessionInviteToast),
@@ -229,7 +232,6 @@ import { useAuth } from "./AuthProvider";
 import { SystemAIProvider } from "./system/SystemAIProvider";
 import { LevelUpProvider } from "./LevelUpProvider";
 import { ImmersiveModeProvider } from "./ImmersiveModeContext";
-import TimerSyncWorker from "./TimerSyncWorker";
 import {
   resolveLegacyTheme,
   resolveLegacyBackground,
@@ -361,8 +363,15 @@ function DeferredGlobalModals() {
   const [hasOpenedProfile, setHasOpenedProfile] = useState(false);
   const [hasOpenedSettings, setHasOpenedSettings] = useState(false);
 
-  if (isProfileOpen && !hasOpenedProfile) setHasOpenedProfile(true);
-  if (isSettingsOpen && !hasOpenedSettings) setHasOpenedSettings(true);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isProfileOpen) setHasOpenedProfile(true);
+  }, [isProfileOpen]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (isSettingsOpen) setHasOpenedSettings(true);
+  }, [isSettingsOpen]);
 
   return (
     <>
@@ -375,6 +384,9 @@ function DeferredGlobalModals() {
 export function GlobalSystemWrapper({ children }: { children: React.ReactNode }) {
   useHeartbeat();
   const { user } = useAuth();
+  const pathname = usePathname();
+  const isPublicAuthRoute =
+    pathname === "/" || pathname === "/login" || pathname === "/register";
 
   // Apply saved theme + background on mount & sync when user or storage updates
   useEffect(() => {
@@ -460,8 +472,8 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
   return (
     <MotionConfig reducedMotion="user">
       <ImmersiveModeProvider>
-        <TimerSyncWorker />
-        {user ? <CalendarReminderAgent /> : null}
+        {user && !isPublicAuthRoute ? <TimerSyncWorker /> : null}
+        {user && !isPublicAuthRoute ? <CalendarReminderAgent /> : null}
         <AcousticsProvider>
           <CustomAudioProvider>
           <SettingsProvider>
@@ -488,10 +500,10 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
                 </LevelUpProvider>
               </SystemAIProvider>
               <DeferredGlobalModals />
-              {user ? <AcousticsDynamicIsland /> : null}
-              {user ? <SessionInviteToast /> : null}
-              {user ? <SessionEndToast /> : null}
-              <TopRightBar />
+              {user && !isPublicAuthRoute ? <AcousticsDynamicIsland /> : null}
+              {user && !isPublicAuthRoute ? <SessionInviteToast /> : null}
+              {user && !isPublicAuthRoute ? <SessionEndToast /> : null}
+              {user && !isPublicAuthRoute ? <TopRightBar /> : null}
             </ProfileModalProvider>
           </SettingsProvider>
           </CustomAudioProvider>

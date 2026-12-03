@@ -8,6 +8,8 @@ import { SKELETON_NODES } from "@/lib/skill-tree-skeleton";
 import { revalidateTag } from "next/cache";
 import { activeSubjectWhere } from "@/lib/subject-service";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 async function getUserId(req: NextRequest): Promise<number | null> {
   const session = await getSession(req);
   if (session && session.userId) {
@@ -19,7 +21,7 @@ async function getUserId(req: NextRequest): Promise<number | null> {
 export async function GET(req: NextRequest) {
   const userId = await getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
@@ -111,12 +113,12 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json(enriched);
+    return NextResponse.json(enriched, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET subjects error:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
@@ -124,7 +126,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const userId = await getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
 
   try {
@@ -207,13 +209,13 @@ export async function POST(req: NextRequest) {
         nodesCount: SKELETON_NODES.length,
         todaySeconds: 0,
       },
-      { status: 201 }
+      { status: 201, headers: NO_STORE_HEADERS }
     );
   } catch (error) {
     console.error("POST subject error:", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

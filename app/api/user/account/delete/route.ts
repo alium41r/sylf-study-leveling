@@ -5,12 +5,15 @@ import { expireSessionCookie } from "@/lib/auth-session-service";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 import { checkSecurityCode } from "@/lib/security-code";
+import { rateLimit } from "@/lib/rate-limit";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const user = await prisma.user.findUnique({
@@ -19,21 +22,31 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json().catch(() => ({}));
     const { code, password } = body;
     let verifiedTokenId: number | null = null;
 
-    // Unverified accounts can authenticate directly via password
+    // Unverified accounts can authenticate directly via password (rate-limited per user)
     if (user.verificationStatus === "UNVERIFIED" && password) {
       if (!user.password) {
-        return NextResponse.json({ error: "No password configured for this account." }, { status: 400 });
+        return NextResponse.json({ error: "No password configured for this account." }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      if (typeof password !== "string") {
+        return NextResponse.json({ error: "Invalid password." }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      const attempts = await rateLimit(`delete-account-pw:${session.userId}`, { limit: 5, windowMs: 10 * 60_000 });
+      if (!attempts.allowed) {
+        return NextResponse.json(
+          { error: "Too many password attempts. Wait a few minutes." },
+          { status: 429, headers: { ...NO_STORE_HEADERS, "Retry-After": String(attempts.retryAfterSeconds) } }
+        );
       }
       const isValid = await bcrypt.compare(password, user.password);
       if (!isValid) {
-        return NextResponse.json({ error: "Incorrect password. Account deletion cancelled." }, { status: 400 });
+        return NextResponse.json({ error: "Incorrect password. Account deletion cancelled." }, { status: 400, headers: NO_STORE_HEADERS });
       }
     } else {
       // Verified accounts (or OTP path) require valid 6-digit OTP

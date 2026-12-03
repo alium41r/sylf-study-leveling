@@ -4,12 +4,15 @@ import { getCookieToken, isNativeSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { parseUserAgent, formatLastActive, hashToken } from "@/lib/session-service";
 import { endAuthSession, expireSessionCookie, pruneAuthSessions } from "@/lib/auth-session-service";
+import { getUserTimezone } from "@/lib/timezone-server";
+
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -21,13 +24,9 @@ export async function GET(req: NextRequest) {
 
     const { device, platform, icon } = parseUserAgent(userAgent);
 
-    // Retrieve user's timezone to construct location
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { timezone: true },
-    });
-
-    const location = user?.timezone ? user.timezone.replace("_", " ") : "Current Location";
+    // Use primed timezone cache to construct location
+    const timezone = await getUserTimezone(userId);
+    const location = timezone ? timezone.replace("_", " ") : "Current Location";
     // A native row keeps the name it signed in with: its user agent is an HTTP library's, and says nothing a person would recognize.
     const seen = isNativeSession(session) ? { lastActiveAt: new Date(), ipAddress: ip, location } : { lastActiveAt: new Date(), ipAddress: ip, userAgent, device, platform, location };
 
@@ -35,19 +34,23 @@ export async function GET(req: NextRequest) {
     // here by its hash, which is how the older token can still be ended.
     let currentId: string | null = session.sid ?? null;
     if (session.sid) {
-      await prisma.authSession.updateMany({ where: { id: session.sid, userId }, data: seen }).catch(() => undefined);
+      await Promise.all([
+        prisma.authSession.updateMany({ where: { id: session.sid, userId }, data: seen }).catch(() => undefined),
+        pruneAuthSessions(userId),
+      ]);
     } else {
       const tokenHash = hashToken(getCookieToken(req) ?? `user_${userId}_default`);
       const legacy = { lastActiveAt: new Date(), ipAddress: ip, userAgent, device, platform, location };
-      const row = await prisma.authSession.upsert({
-        where: { tokenHash },
-        update: legacy,
-        create: { ...legacy, userId, tokenHash, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
-      }).catch(error => { console.warn("[Sessions] Upsert fallback:", error); return null; });
+      const [row] = await Promise.all([
+        prisma.authSession.upsert({
+          where: { tokenHash },
+          update: legacy,
+          create: { ...legacy, userId, tokenHash, expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+        }).catch(error => { console.warn("[Sessions] Upsert fallback:", error); return null; }),
+        pruneAuthSessions(userId),
+      ]);
       currentId = row?.id ?? null;
     }
-
-    await pruneAuthSessions(userId);
 
     // An ended session stays as a row until its token could no longer be presented, and is not listed.
     const sessions = await prisma.authSession.findMany({
@@ -71,10 +74,10 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ sessions: mapped });
+    return NextResponse.json({ sessions: mapped }, { headers: NO_STORE_HEADERS });
   } catch (error: unknown) {
     console.error("Fetch sessions error:", error);
-    return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
@@ -82,7 +85,7 @@ export async function DELETE(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const body = await req.json().catch(() => ({}));

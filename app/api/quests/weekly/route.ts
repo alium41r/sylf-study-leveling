@@ -8,6 +8,8 @@ import { getCognitiveEffects } from "@/lib/cognitive-stats";
 
 export const dynamic = "force-dynamic";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 /**
  * GET /api/quests/weekly
  * Returns current weekly 3-hour focus quest progress, level-scaled rewards,
@@ -17,7 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -59,7 +61,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     const userTimezone = user.timezone && TimezoneService.validateTimezone(user.timezone) ? user.timezone : "UTC";
@@ -70,6 +72,7 @@ export async function GET(req: NextRequest) {
       tenacity: user.stats?.tenacity ?? undefined,
     }).weeklyTargetMinutes;
 
+    // Aggregate all focus sessions in the current week (only re-query if DB timezone differed from primed)
     const weekSessions = userTimezone === primedTimezone
       ? initialWeekSessions
       : await prisma.studySession.aggregate({
@@ -111,9 +114,9 @@ export async function GET(req: NextRequest) {
       streakWeeks: user.streakDays,
       hasStreakFreeze: (freezeItem?.quantity || 0) > 0,
       freezeCount: freezeItem?.quantity || 0,
-    }, { status: 200 });
+    }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET /api/quests/weekly error:", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

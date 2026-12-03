@@ -187,17 +187,14 @@ export async function GET(req: NextRequest) {
     };
 
     // Goals stats
-    const goalStats = goalGroups
-      ? {
-          total: goalGroups.reduce((sum, group) => sum + group._count._all, 0),
-          active: goalGroups.find((group) => group.status === "ACTIVE")?._count._all ?? 0,
-          completed: goalGroups.find((group) => group.status === "COMPLETED")?._count._all ?? 0,
-        }
-      : {
-          total: goals.length,
-          active: goals.filter((g) => g.status === "ACTIVE").length,
-          completed: goals.filter((g) => g.status === "COMPLETED").length,
-        };
+    const goalCount = (status: string) => goalGroups
+      ? goalGroups.find((group) => group.status === status)?._count._all ?? 0
+      : goals.filter((g) => g.status === status).length;
+    const goalStats = {
+      total: goalGroups ? goalGroups.reduce((sum, group) => sum + group._count._all, 0) : goals.length,
+      active: goalCount("ACTIVE"),
+      completed: goalCount("COMPLETED"),
+    };
 
     // Compute derived stats — EXACT-second accuracy everywhere:
     // totals are summed in seconds, then converted for display.

@@ -90,8 +90,8 @@ describe("Surface Overhaul Phase 1 — Interactive System Store (`/shop`)", () =
 
       vi.spyOn(prisma, "$transaction").mockImplementation(async (cb: any) => {
         const fakeTx = {
-          $executeRawUnsafe: vi.fn().mockResolvedValue(1),
-          $queryRawUnsafe: vi.fn().mockResolvedValue(mockRpcResult),
+          $executeRaw: vi.fn().mockResolvedValue(1),
+          $queryRaw: vi.fn().mockResolvedValue(mockRpcResult),
         };
         return cb(fakeTx);
       });

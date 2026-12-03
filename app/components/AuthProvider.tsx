@@ -11,9 +11,15 @@ import {
   type ReactNode,
 } from "react";
 import { clearPixelCreations } from "@/lib/pixel-creations-client";
-import { clearClientCache } from "@/lib/client-data-cache";
+import {
+  clearClientCache,
+  getClientCacheOwner,
+  readCachedEntry,
+  readCachedJSON,
+  seedClientCache,
+  setClientCacheOwner,
+} from "@/lib/client-data-cache";
 import { resolveApiUrl, fetchWithTimeout } from "@/lib/api-transport";
-import { invalidateNotesAccess, prepareNotesLogout } from "@/lib/notes/session";
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -67,9 +73,47 @@ interface AuthContextType {
   logout: () => Promise<void>;
   refreshStats: () => Promise<void>;
   mutateUser: (user: Partial<UserStats> | null) => void;
+  seedUser?: (userData: UserStats) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+function isDeepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") {
+    return false;
+  }
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!isDeepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const objA = a as Record<string, unknown>;
+  const objB = b as Record<string, unknown>;
+  const keysA = Object.keys(objA);
+  const keysB = Object.keys(objB);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i];
+    if (!Object.prototype.hasOwnProperty.call(objB, key)) return false;
+    if (!isDeepEqual(objA[key], objB[key])) return false;
+  }
+  return true;
+}
+
+function areUserStatsEqual(previous: UserStats, next: UserStats): boolean {
+  return isDeepEqual(previous, next);
+}
+
+function isDocumentVisible(): boolean {
+  return (
+    typeof document === "undefined" ||
+    (document.hidden !== true && document.visibilityState === "visible")
+  );
+}
 
 // ─── Provider ────────────────────────────────────────────────
 
@@ -80,20 +124,70 @@ export function AuthProvider({
   children: ReactNode;
   initialUser?: UserStats | null;
 }) {
-  const [user, setUser] = useState<UserStats | null>(initialUser ?? null);
+  const [user, setUser] = useState<UserStats | null>(() => {
+    if (initialUser?.id) {
+      if (getClientCacheOwner() !== initialUser.id) {
+        void setClientCacheOwner(initialUser.id);
+      }
+      return initialUser;
+    }
+    if (initialUser === null) return null;
+    const cached = readCachedJSON<UserStats>("/api/user/stats", { staleMs: 120_000 });
+    if (cached && typeof cached.id === "number") {
+      if (getClientCacheOwner() !== cached.id) {
+        void setClientCacheOwner(cached.id);
+      }
+      return cached;
+    }
+    return null;
+  });
   const [notesLogoutError,setNotesLogoutError] = useState(false);
   const [logoutError,setLogoutError] = useState(false);
-  const [isLoading, setIsLoading] = useState(initialUser === undefined);
+  const [isLoading, setIsLoading] = useState(
+    () =>
+      initialUser === undefined &&
+      !readCachedJSON<UserStats>("/api/user/stats", { staleMs: 120_000 })
+  );
   const updateEpoch = useRef(0);
   const refreshSequence = useRef(0);
-  const owner = useRef(initialUser?.id ?? null);
+  const owner = useRef(user?.id ?? null);
   const needsRetry = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
   const inflightRefresh = useRef<{ epoch: number; sequence: number; promise: Promise<void> } | null>(null);
+  const refreshStatsRef = useRef<() => Promise<void>>(async () => {});
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleRetry = useCallback((attemptStartedAt = Date.now()) => {
+    if (!isMountedRef.current || !needsRetry.current || !isDocumentVisible()) {
+      clearRetryTimer();
+      return;
+    }
+    clearRetryTimer();
+    const delayMs = Math.max(1_000, 30_000 - (Date.now() - attemptStartedAt));
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      if (isMountedRef.current && needsRetry.current && isDocumentVisible()) {
+        void refreshStatsRef.current();
+      }
+    }, delayMs);
+  }, [clearRetryTimer]);
 
   const mutateUser = useCallback((newUserData: Partial<UserStats> | null) => {
     updateEpoch.current++;
     inflightRefresh.current = null;
-    if (newUserData === null) { clearClientCache(); clearPixelCreations(); owner.current = null; }
+    if (newUserData === null) {
+      clearClientCache();
+      clearPixelCreations();
+      owner.current = null;
+      void setClientCacheOwner(null);
+    }
     // S3: in-memory only — no user profile is persisted to localStorage.
     setUser(previous => {
       if (newUserData === null) return null;
@@ -101,6 +195,28 @@ export function AuthProvider({
       return { ...previous, ...newUserData };
     });
   }, []);
+
+  const seedUser = useCallback((userData: UserStats) => {
+    if (!userData || typeof userData.id !== "number") return;
+    updateEpoch.current++;
+    inflightRefresh.current = null;
+    needsRetry.current = false;
+    clearRetryTimer();
+    if (owner.current !== null && owner.current !== userData.id) {
+      clearClientCache();
+      clearPixelCreations();
+    }
+    owner.current = userData.id;
+    void setClientCacheOwner(userData.id);
+    seedClientCache("/api/user/stats", userData, { url: "/api/user/stats" });
+    setUser((previous) => {
+      if (previous && areUserStatsEqual(previous, userData)) {
+        return previous;
+      }
+      return userData;
+    });
+    setIsLoading(false);
+  }, [clearRetryTimer]);
 
   // Fetch fresh stats from the server (httpOnly cookie authenticates; no JWT
   // in JS and no Bearer headers anywhere). Single-flight per updateEpoch so
@@ -110,6 +226,8 @@ export function AuthProvider({
     if (inflightRefresh.current && inflightRefresh.current.epoch === epoch) {
       return inflightRefresh.current.promise;
     }
+    clearRetryTimer();
+    const attemptStartedAt = Date.now();
     const sequence = ++refreshSequence.current;
     const promise = (async () => {
       try {
@@ -119,10 +237,12 @@ export function AuthProvider({
           // An older read must not undo Apply/equip, login or logout.
           if (epoch !== updateEpoch.current || sequence !== refreshSequence.current) return;
           needsRetry.current = false;
+          clearRetryTimer();
           if (owner.current !== null && owner.current !== data.id) { clearClientCache(); clearPixelCreations(); }
           owner.current = data.id;
+          void setClientCacheOwner(data.id);
           setUser(previous => {
-            if (previous && JSON.stringify(previous) === JSON.stringify(data)) {
+            if (previous && areUserStatsEqual(previous, data)) {
               return previous;
             }
             return data;
@@ -130,15 +250,21 @@ export function AuthProvider({
         } else if (res.status === 401) {
           if (epoch !== updateEpoch.current || sequence !== refreshSequence.current) return;
           needsRetry.current = false;
+          clearRetryTimer();
           updateEpoch.current++; owner.current = null;
           clearClientCache(); clearPixelCreations();
+          void setClientCacheOwner(null);
           setUser(null);
         } else if (epoch === updateEpoch.current && sequence === refreshSequence.current) {
           needsRetry.current = true;
+          scheduleRetry(attemptStartedAt);
         }
         // Other errors (500, network issues): don't nuke the session
       } catch (err) {
-        if (epoch === updateEpoch.current && sequence === refreshSequence.current) needsRetry.current = true;
+        if (epoch === updateEpoch.current && sequence === refreshSequence.current) {
+          needsRetry.current = true;
+          scheduleRetry(attemptStartedAt);
+        }
         console.error("Failed to refresh stats:", err);
       } finally {
         if (inflightRefresh.current?.sequence === sequence) {
@@ -148,47 +274,79 @@ export function AuthProvider({
     })();
     inflightRefresh.current = { epoch, sequence, promise };
     return promise;
-  }, []);
+  }, [clearRetryTimer, scheduleRetry]);
 
-  // On mount: validate the cookie session with the server.
+  useEffect(() => {
+    refreshStatsRef.current = refreshStats;
+  }, [refreshStats]);
+
+  // On mount: validate session unless freshly seeded from bootstrap cache.
   useEffect(() => {
     let cancelled = false;
-    void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
-    const retry = () => { if (needsRetry.current) void refreshStats(); };
-    const visible = () => { if (document.visibilityState === "visible") retry(); };
-    const interval = setInterval(retry, 30_000);
+    isMountedRef.current = true;
+    if (initialUser?.id) {
+      void setClientCacheOwner(initialUser.id);
+    }
+    const cachedEntry = readCachedEntry<UserStats>("/api/user/stats", {
+      ttlMs: 15_000,
+      staleMs: 120_000,
+    });
+    if (!cachedEntry || cachedEntry.stale) {
+      void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
+    }
+    const retry = () => {
+      if (needsRetry.current && isDocumentVisible()) {
+        void refreshStats();
+      }
+    };
+    const visible = () => {
+      if (isDocumentVisible()) {
+        retry();
+      } else {
+        clearRetryTimer();
+      }
+    };
     window.addEventListener("online", retry);
     window.addEventListener("pageshow", retry);
     document.addEventListener("visibilitychange", visible);
     return () => {
       cancelled = true;
-      clearInterval(interval); window.removeEventListener("online", retry);
-      window.removeEventListener("pageshow", retry); document.removeEventListener("visibilitychange", visible);
+      isMountedRef.current = false;
+      clearRetryTimer();
+      window.removeEventListener("online", retry);
+      window.removeEventListener("pageshow", retry);
+      document.removeEventListener("visibilitychange", visible);
     };
-  }, [refreshStats]);
+  }, [refreshStats, clearRetryTimer, initialUser?.id]);
 
   const login = useCallback((userData: UserStats) => {
     setNotesLogoutError(false);
     setLogoutError(false);
     // A login in a previously anonymous tab can replace another tab's cookie owner.
-    invalidateNotesAccess();
+    void import("@/lib/notes/session").then(({ invalidateNotesAccess }) => {
+      invalidateNotesAccess();
+    });
     needsRetry.current = false;
+    clearRetryTimer();
     updateEpoch.current++;
     inflightRefresh.current = null;
     if (owner.current !== null && owner.current !== userData.id) { clearClientCache(); clearPixelCreations(); }
     owner.current = userData.id;
+    void setClientCacheOwner(userData.id);
     setUser(userData);
     setIsLoading(false);
-  }, []);
+  }, [clearRetryTimer]);
 
   const logout = useCallback(async () => {
     setLogoutError(false);
     // Do not navigate away from unacknowledged Notes work on an explicit logout.
     // Storage failure rejects logout; the Notes consumer retains its recovery bytes.
+    const { prepareNotesLogout, invalidateNotesAccess } = await import("@/lib/notes/session");
     try { await prepareNotesLogout(owner.current === null ? null : String(owner.current)); setNotesLogoutError(false); }
     catch(error) { setNotesLogoutError(true); throw error; }
     invalidateNotesAccess();
     needsRetry.current = false;
+    clearRetryTimer();
     updateEpoch.current++;
     inflightRefresh.current = null;
     try {
@@ -202,13 +360,14 @@ export function AuthProvider({
     // on a shared device cannot replay this session's data.
     clearClientCache();
     clearPixelCreations();
+    void setClientCacheOwner(null);
     setUser(null);
     window.location.href = "/login";
-  }, []);
+  }, [clearRetryTimer]);
 
   const contextValue = useMemo(
-    () => ({ user, isLoading, login, logout, refreshStats, mutateUser }),
-    [user, isLoading, login, logout, refreshStats, mutateUser]
+    () => ({ user, isLoading, login, logout, refreshStats, mutateUser, seedUser }),
+    [user, isLoading, login, logout, refreshStats, mutateUser, seedUser]
   );
 
   return (

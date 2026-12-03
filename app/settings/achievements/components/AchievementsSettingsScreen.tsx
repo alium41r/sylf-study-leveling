@@ -17,7 +17,13 @@ import {
   type AchievementCategory,
   type EnrichedAchievement,
 } from "@/lib/achievements-catalog";
-import { invalidateClientCaches } from "@/lib/client-data-cache";
+import * as clientCache from "@/lib/client-data-cache";
+import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import {
+  ListSkeleton,
+  StaleRefreshPill,
+} from "@/app/components/ui/DeferredLoading";
+import { VirtualList } from "@/app/components/ui/VirtualList";
 import { LibraryEmpty, SystemLibrary } from "../../components/SystemLibrary";
 import styles from "../../components/SystemLibrary.module.css";
 
@@ -56,17 +62,58 @@ function AchievementsContent() {
   const claimingRef = useRef(false);
   const requestVersion = useRef(0);
   const userId = user?.id;
+  const [retryRevision, setRetryRevision] = useState(0);
+  const deferred = useDeferredLoading(loading, {
+    stickyReady: true,
+    resetKey: `${userId ?? "guest"}:${retryRevision}`,
+  });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceFresh = false) => {
     if (!userId) return;
     const version = ++requestVersion.current;
     try {
-      const response = await fetch("/api/achievements", { cache: "no-store" });
-      if (!response.ok)
+      const storageKey = `achievements:${userId}`;
+      let data: {
+        achievements?: EnrichedAchievement[];
+        retiredClaimedCount?: number;
+      } | null = null;
+
+      const hasFetchCachedJSON = Object.prototype.hasOwnProperty.call(
+        clientCache,
+        "fetchCachedJSON"
+      );
+      if (hasFetchCachedJSON && typeof clientCache.fetchCachedJSON === "function") {
+        data = await clientCache.fetchCachedJSON<{
+          achievements?: EnrichedAchievement[];
+          retiredClaimedCount?: number;
+        }>(
+          "/api/achievements",
+          {},
+          {
+            ttlMs: 30_000,
+            staleMs: 120_000,
+            storageKey,
+            forceFresh,
+            onUpdate: (updated) => {
+              if (requestVersion.current !== version || !updated) return;
+              setAchievements(updated.achievements || []);
+              setRetiredCount(updated.retiredClaimedCount || 0);
+            },
+          }
+        );
+      } else {
+        const response = await fetch("/api/achievements", { cache: "no-store" });
+        if (!response.ok)
+          throw new Error(
+            "Your milestone register could not be loaded. Please try again."
+          );
+        data = await response.json();
+      }
+
+      if (!data)
         throw new Error(
           "Your milestone register could not be loaded. Please try again."
         );
-      const data = await response.json();
       if (requestVersion.current !== version) return;
       setAchievements(data.achievements || []);
       setRetiredCount(data.retiredClaimedCount || 0);
@@ -118,17 +165,20 @@ function AchievementsContent() {
       setNotice(
         `${achievement.title}: +${achievement.reward.amount.toLocaleString()} ${achievement.reward.type === "SYLPH" ? "Sylph" : "XP"} claimed.`
       );
-      invalidateClientCaches([
+      clientCache.invalidateClientCaches([
         "achievements",
         "collection:",
         "/api/currency/stats",
         "/api/user/stats",
-        "/api/rankings",
+        "/api/user/rankings",
+        "rankings:",
         "/api/inventory",
+        "/api/dashboard/bootstrap",
+        ...(userId ? [`dashboard_bootstrap:${userId}`] : []),
       ]);
       // Refetch without the stale cache: an XP reward may also unlock rank milestones.
       setLoading(true);
-      await load();
+      await load(true);
     } catch (failure) {
       if (requestVersion.current === version)
         setError(
@@ -170,6 +220,119 @@ function AchievementsContent() {
     );
   });
 
+  const activeGroups = categories
+    .filter((name) => category === "All" || category === name)
+    .map((name) => ({
+      name,
+      entries: visible.filter((entry) => entry.category === name),
+    }))
+    .filter((group) => group.entries.length > 0);
+
+  const renderAchievementEntry = (entry: EnrichedAchievement) => {
+    const claimable =
+      !entry.isClaimed && entry.currentProgress >= entry.target;
+    const progress = Math.min(
+      100,
+      Math.round((entry.currentProgress / entry.target) * 100)
+    );
+    return (
+      <article
+        key={entry.id}
+        className={styles.entry}
+        aria-label={entry.title}
+      >
+        <span className={styles.entryNumber} aria-hidden="true">
+          {entry.isClaimed ? (
+            <Check size={17} />
+          ) : claimable ? (
+            <Sparkles size={17} />
+          ) : (
+            String(achievements.indexOf(entry) + 1).padStart(2, "0")
+          )}
+        </span>
+        <div>
+          <div className={styles.entryHeading}>
+            <h3>{entry.title}</h3>
+            <span className={styles.badge}>{entry.rarity}</span>
+          </div>
+          {!["studyMinutes", "quests", "level"].includes(entry.metric) && (
+            <p>{entry.description}</p>
+          )}
+          {!entry.isClaimed && (
+            <div className={styles.progress}>
+              <div className={styles.progressLabel}>
+                <span>{progressLabel(entry)}</span>
+                <span>{progress}%</span>
+              </div>
+              <div
+                className={styles.track}
+                role="progressbar"
+                aria-label={`${entry.title} progress`}
+                aria-valuemin={0}
+                aria-valuemax={entry.target}
+                aria-valuenow={entry.currentProgress}
+                aria-valuetext={progressLabel(entry)}
+              >
+                <span style={{ width: `${progress}%` }} />
+              </div>
+            </div>
+          )}
+        </div>
+        <div className={styles.entryReward}>
+          <span
+            className={`${styles.reward} ${entry.reward.type === "SYLPH" ? styles.rewardCurrency : ""}`}
+          >
+            {entry.reward.type === "SYLPH" ? (
+              <Coins size={14} />
+            ) : (
+              <Zap size={14} />
+            )}
+            +{entry.reward.amount.toLocaleString()}{" "}
+            {entry.reward.type === "SYLPH" ? "Sylph" : "XP"}
+          </span>
+          {entry.isClaimed ? (
+            <span className={`${styles.badge} ${styles.active}`}>
+              <Check size={12} />
+              Claimed
+            </span>
+          ) : claimable ? (
+            <button
+              className={styles.claim}
+              disabled={claiming !== null}
+              aria-label={`Claim ${entry.title}`}
+              onClick={() => void claim(entry)}
+            >
+              {claiming === entry.id ? "Claiming…" : "Claim reward"}
+            </button>
+          ) : (
+            <span className={styles.badge}>
+              <LockKeyhole size={11} />
+              In progress
+            </span>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  type VirtualAchievementRow =
+    | { kind: "heading"; name: AchievementCategory; count: number }
+    | { kind: "entry"; entry: EnrichedAchievement };
+
+  const virtualAchievementRows: VirtualAchievementRow[] =
+    visible.length > 40
+      ? activeGroups.flatMap((group): VirtualAchievementRow[] => [
+          {
+            kind: "heading",
+            name: group.name,
+            count: group.entries.length,
+          },
+          ...group.entries.map(
+            (entry): VirtualAchievementRow => ({ kind: "entry", entry })
+          ),
+        ])
+      : [];
+
   return (
     <SystemLibrary volume="Achievements">
       <section className={styles.summary} aria-label="Achievement overview">
@@ -199,9 +362,10 @@ function AchievementsContent() {
           <span>{error}</span>
           <button
             onClick={() => {
+              if (!achievements.length) setRetryRevision((r) => r + 1);
               setLoading(true);
               setError(null);
-              void load();
+              void load(true);
             }}
           >
             Reload register
@@ -276,6 +440,7 @@ function AchievementsContent() {
                   : NOTES[category]}
               </p>
             </div>
+            <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
           </div>
           <div className={styles.tools}>
             <label className={styles.search}>
@@ -305,126 +470,56 @@ function AchievementsContent() {
               ))}
             </div>
           </div>
-          {loading && !achievements.length ? (
-            <p className={styles.loading} role="status">
-              Opening your milestone register…
-            </p>
+          {!deferred.showContent && !achievements.length ? (
+            deferred.showSkeleton ? (
+              <ListSkeleton
+                rows={6}
+                rowHeight={84}
+                minHeight={480}
+                slow={deferred.slow}
+                onRetry={() => {
+                  setError(null);
+                  setRetryRevision((r) => r + 1);
+                  void load(true);
+                }}
+                label="Opening your milestone register…"
+              />
+            ) : (
+              <div className="min-h-[480px]" aria-busy="true" />
+            )
           ) : visible.length ? (
-            categories
-              .filter((name) => category === "All" || category === name)
-              .map((name) => {
-                const entries = visible.filter(
-                  (entry) => entry.category === name
-                );
-                if (!entries.length) return null;
-                return (
-                  <div key={name}>
+            visible.length <= 40 ? (
+              activeGroups.map(({ name, entries }) => (
+                <div key={name}>
+                  <h3 className={styles.groupTitle}>
+                    {name} · {entries.length}{" "}
+                    {entries.length === 1 ? "milestone" : "milestones"}
+                  </h3>
+                  {entries.map((entry) => renderAchievementEntry(entry))}
+                </div>
+              ))
+            ) : (
+              <VirtualList
+                items={virtualAchievementRows}
+                threshold={40}
+                scrollContainerRef={sheetRef}
+                estimateItemHeight={96}
+                gap={0}
+                getKey={(row) =>
+                  row.kind === "heading" ? `heading:${row.name}` : row.entry.id
+                }
+                renderItem={(row) =>
+                  row.kind === "heading" ? (
                     <h3 className={styles.groupTitle}>
-                      {name} · {entries.length}{" "}
-                      {entries.length === 1 ? "milestone" : "milestones"}
+                      {row.name} · {row.count}{" "}
+                      {row.count === 1 ? "milestone" : "milestones"}
                     </h3>
-                    {entries.map((entry) => {
-                      const claimable =
-                        !entry.isClaimed &&
-                        entry.currentProgress >= entry.target;
-                      const progress = Math.min(
-                        100,
-                        Math.round((entry.currentProgress / entry.target) * 100)
-                      );
-                      return (
-                        <article
-                          key={entry.id}
-                          className={styles.entry}
-                          aria-label={entry.title}
-                        >
-                          <span
-                            className={styles.entryNumber}
-                            aria-hidden="true"
-                          >
-                            {entry.isClaimed ? (
-                              <Check size={17} />
-                            ) : claimable ? (
-                              <Sparkles size={17} />
-                            ) : (
-                              String(achievements.indexOf(entry) + 1).padStart(
-                                2,
-                                "0"
-                              )
-                            )}
-                          </span>
-                          <div>
-                            <div className={styles.entryHeading}>
-                              <h3>{entry.title}</h3>
-                              <span className={styles.badge}>
-                                {entry.rarity}
-                              </span>
-                            </div>
-                            {!["studyMinutes", "quests", "level"].includes(
-                              entry.metric
-                            ) && <p>{entry.description}</p>}
-                            {!entry.isClaimed && (
-                              <div className={styles.progress}>
-                                <div className={styles.progressLabel}>
-                                  <span>{progressLabel(entry)}</span>
-                                  <span>{progress}%</span>
-                                </div>
-                                <div
-                                  className={styles.track}
-                                  role="progressbar"
-                                  aria-label={`${entry.title} progress`}
-                                  aria-valuemin={0}
-                                  aria-valuemax={entry.target}
-                                  aria-valuenow={entry.currentProgress}
-                                  aria-valuetext={progressLabel(entry)}
-                                >
-                                  <span style={{ width: `${progress}%` }} />
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                          <div className={styles.entryReward}>
-                            <span
-                              className={`${styles.reward} ${entry.reward.type === "SYLPH" ? styles.rewardCurrency : ""}`}
-                            >
-                              {entry.reward.type === "SYLPH" ? (
-                                <Coins size={14} />
-                              ) : (
-                                <Zap size={14} />
-                              )}
-                              +{entry.reward.amount.toLocaleString()}{" "}
-                              {entry.reward.type === "SYLPH" ? "Sylph" : "XP"}
-                            </span>
-                            {entry.isClaimed ? (
-                              <span
-                                className={`${styles.badge} ${styles.active}`}
-                              >
-                                <Check size={12} />
-                                Claimed
-                              </span>
-                            ) : claimable ? (
-                              <button
-                                className={styles.claim}
-                                disabled={claiming !== null}
-                                aria-label={`Claim ${entry.title}`}
-                                onClick={() => void claim(entry)}
-                              >
-                                {claiming === entry.id
-                                  ? "Claiming…"
-                                  : "Claim reward"}
-                              </button>
-                            ) : (
-                              <span className={styles.badge}>
-                                <LockKeyhole size={11} />
-                                In progress
-                              </span>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                );
-              })
+                  ) : (
+                    renderAchievementEntry(row.entry)
+                  )
+                }
+              />
+            )
           ) : (
             <LibraryEmpty
               title={

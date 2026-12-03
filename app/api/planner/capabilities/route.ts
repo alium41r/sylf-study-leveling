@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { localToday } from "@/lib/planner/dates";
-import { studentWorkspaceEnabled } from "@/lib/planner/v2/server/student-workspace";
+import { studentWorkspaceEnabled } from "@/lib/planner/v2/server/config";
 export const dynamic = "force-dynamic";
 
 /**

@@ -7,13 +7,45 @@ import { readAchievementFacts } from "@/lib/achievement-facts";
 
 const ROOT = process.cwd();
 
-describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () => {
+function collectStaticImports(entryPath: string): Array<{ spec: string; fromFile: string; resolvedPath: string | null }> {
+  const visited = new Set<string>();
+  const queue = [entryPath];
+  const collected: Array<{ spec: string; fromFile: string; resolvedPath: string | null }> = [];
+
+  while (queue.length > 0) {
+    const filePath = queue.pop()!;
+    if (visited.has(filePath)) continue;
+    visited.add(filePath);
+    const src = readFileSync(filePath, "utf8");
+    const importRe = /^\s*import\s+(?!type\b)[\s\S]*?from\s+["']([^"']+)["']/gm;
+    for (const match of src.matchAll(importRe)) {
+      const spec = match[1];
+      let resolvedPath: string | null = null;
+      if (spec.startsWith(".")) {
+        const candidate = resolve(filePath, "..", `${spec}.ts`);
+        try {
+          readFileSync(candidate, "utf8");
+          resolvedPath = candidate;
+          queue.push(candidate);
+        } catch {
+          // ignore non-.ts or barrel targets not present as direct .ts
+        }
+      }
+      collected.push({ spec, fromFile: filePath, resolvedPath });
+    }
+  }
+  return collected;
+}
+
+describe("Phase 2 DB, Pool, Proxy, Cache, Config & Lean Sessions Regression Suite", () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const originalPoolMax = process.env.PG_POOL_MAX;
 
   afterEach(() => {
     vi.resetModules();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.doUnmock("pg");
     vi.doUnmock("@prisma/adapter-pg");
     vi.doUnmock("@prisma/client");
@@ -103,6 +135,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "50" } as NodeJS.ProcessEnv)).toBe(50);
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "0" } as NodeJS.ProcessEnv)).toBe(5);
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "-4" } as NodeJS.ProcessEnv)).toBe(5);
+        expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "51" } as NodeJS.ProcessEnv)).toBe(5);
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "999" } as NodeJS.ProcessEnv)).toBe(5);
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "abc" } as NodeJS.ProcessEnv)).toBe(5);
         expect(mod.resolvePoolMax({ NODE_ENV: "production", PG_POOL_MAX: "3.5" } as NodeJS.ProcessEnv)).toBe(5);
@@ -174,6 +207,13 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
       const cacheService = await import("@/lib/cache-service");
       expect(cacheService.GLOBAL_RANKINGS_REDIS_KEY).toBe("rankings:global:v2");
 
+      await cacheService.getCachedGlobalRankings();
+      expect(cachedWithRedis).toHaveBeenCalledWith(
+        "rankings:global:v2",
+        120,
+        expect.any(Function)
+      );
+
       cacheService.invalidateRankingsCache();
       expect(revalidateTag).toHaveBeenCalledWith("global-rankings", "max");
       expect(invalidateRedisKeys).toHaveBeenCalledWith("rankings:global:v2");
@@ -181,19 +221,18 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
   });
 
   describe("proxy.ts matcher excludes non-dev API routes", () => {
-    it("skips /api/user/stats, /api/native/home, /api/auth/* while keeping page and /dev routes", () => {
+    it("skips /api/quests, /api/user/stats, /api/native/home, /api/auth/* while keeping page and /dev routes", () => {
       expect(proxyConfig.matcher.length).toBeGreaterThanOrEqual(1);
       const regexes = proxyConfig.matcher.map((pattern) =>
         new RegExp(`^${pattern.replace("/:path*", "(?:/.*)?")}$`)
       );
       const matchesProxy = (pathname: string) => regexes.some((re) => re.test(pathname));
 
-      // Excluded API routes (must NOT invoke proxy)
       for (const excluded of [
         "/api",
+        "/api/quests",
         "/api/user/stats",
         "/api/native/home",
-        "/api/quests",
         "/api/auth/native/token",
         "/api/friends",
         "/favicon.ico",
@@ -203,7 +242,6 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
         expect(matchesProxy(excluded), `expected proxy to skip ${excluded}`).toBe(false);
       }
 
-      // Included page & dev routes (must still invoke proxy)
       for (const included of [
         "/",
         "/dashboard",
@@ -222,55 +260,70 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
     });
   });
 
-  describe("lib/planner/v2/server/sessions-web.ts lean cold-start entry", () => {
-    it("has zero static imports of AI/LLM/research/OCR/PDF/assistant modules", () => {
-      const visited = new Set<string>();
-      const queue = [resolve(ROOT, "lib/planner/v2/server/sessions-web.ts")];
-      const importedSpecs: string[] = [];
+  describe("lib/planner/v2/server/sessions-web.ts & config.ts zero-AI cold-start entries", () => {
+    const forbiddenPatterns = [
+      /@google\/genai/,
+      /\bopenai\b/,
+      /pdfjs-dist/,
+      /scope-evaluator/,
+      /\/server\/research(?:\.ts)?$/,
+      /\/server\/assistant(?:\.ts)?$/,
+      /\/server\/generation(?:\.ts)?$/,
+      /\/provider-runtime(?:\.ts)?$/,
+      /\/fetch-runtime(?:\.ts)?$/,
+      /\/ocr(?:\.ts)?$/,
+      /\/intelligence\/provider(?:\.ts)?$/,
+      /providers\/factory/,
+      /providers\/gemini/,
+    ];
 
-      while (queue.length > 0) {
-        const filePath = queue.pop()!;
-        if (visited.has(filePath)) continue;
-        visited.add(filePath);
-        const src = readFileSync(filePath, "utf8");
-        const importRe = /^\s*import\s+(?!type\b)[\s\S]*?from\s+["']([^"']+)["']/gm;
-        for (const match of src.matchAll(importRe)) {
-          const spec = match[1];
-          importedSpecs.push(spec);
-          if (spec.startsWith(".")) {
-            const candidate = resolve(filePath, "..", `${spec}.ts`);
-            try {
-              readFileSync(candidate, "utf8");
-              queue.push(candidate);
-            } catch {
-              // ignore non-.ts or barrel targets not present as direct .ts
-            }
-          }
-        }
-      }
+    it("sessions-web.ts has zero static imports of AI/LLM/research/OCR/PDF/assistant modules", () => {
+      const entry = resolve(ROOT, "lib/planner/v2/server/sessions-web.ts");
+      const imports = collectStaticImports(entry);
 
-      const directSrc = readFileSync(resolve(ROOT, "lib/planner/v2/server/sessions-web.ts"), "utf8");
-      const directImports = [...directSrc.matchAll(/^\s*import\s+(?!type\b)[\s\S]*?from\s+["']([^"']+)["']/gm)].map((m) => m[1]);
+      const directSrc = readFileSync(entry, "utf8");
+      const directImports = [
+        ...directSrc.matchAll(/^\s*import\s+(?!type\b)[\s\S]*?from\s+["']([^"']+)["']/gm),
+      ].map((m) => m[1]);
       expect(directImports).toEqual(["../../../prisma", "./database", "./sessions"]);
 
-      const forbiddenPatterns = [
-        /@google\/genai/,
-        /\bopenai\b/,
-        /pdfjs-dist/,
-        /scope-evaluator/,
-        /\/server\/research\b/,
-        /\/server\/assistant\b/,
-        /\/server\/generation\b/,
-        /\/ocr$/,
-        /\/intelligence\/provider$/,
-        /providers\/factory/,
-        /providers\/gemini/,
-      ];
-      for (const spec of importedSpecs) {
+      for (const imp of imports) {
+        const target = imp.resolvedPath ?? imp.spec;
         for (const banned of forbiddenPatterns) {
-          expect(spec, `unexpected heavy import ${spec}`).not.toMatch(banned);
+          expect(target, `unexpected heavy import ${imp.spec} from ${imp.fromFile}`).not.toMatch(banned);
         }
       }
+    });
+
+    it("config.ts has zero static imports of AI/Research/Generation modules and re-exports cleanly", async () => {
+      const entry = resolve(ROOT, "lib/planner/v2/server/config.ts");
+      const imports = collectStaticImports(entry);
+
+      const directSrc = readFileSync(entry, "utf8");
+      const directImports = [
+        ...directSrc.matchAll(/^\s*import\s+(?!type\b)[\s\S]*?from\s+["']([^"']+)["']/gm),
+      ].map((m) => m[1]);
+      expect(directImports).toEqual(["../client/workspace"]);
+
+      for (const imp of imports) {
+        const target = imp.resolvedPath ?? imp.spec;
+        for (const banned of forbiddenPatterns) {
+          expect(target, `unexpected heavy import ${imp.spec} from ${imp.fromFile}`).not.toMatch(banned);
+        }
+      }
+
+      const configMod = await import("@/lib/planner/v2/server/config");
+      const workspaceMod = await import("@/lib/planner/v2/server/student-workspace");
+      expect(workspaceMod.studentWorkspaceEnabled).toBe(configMod.studentWorkspaceEnabled);
+      expect(workspaceMod.studentReadiness).toBe(configMod.studentReadiness);
+
+      expect(configMod.studentWorkspaceEnabled({})).toBe(false);
+      expect(
+        configMod.studentWorkspaceEnabled({
+          PLANNER_V2_DURABLE_CORE_ENABLED: "true",
+          PLANNER_V2_STUDENT_WORKSPACE_ENABLED: "true",
+        })
+      ).toBe(true);
     });
 
     it("exports durableSessions() returning a SessionService bound to getApplicationPool()", async () => {
@@ -282,7 +335,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
     });
   });
 
-  describe("lib/achievement-facts.ts single-query SQL aggregation and fallback", () => {
+  describe("lib/achievement-facts.ts single-query SQL aggregation and fallback parity", () => {
     it("returns all achievement facts from a single parameterized $queryRaw call", async () => {
       const $queryRaw = vi.fn().mockResolvedValue([
         {
@@ -327,12 +380,71 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
       });
     });
 
-    it("returns null immediately when SQL reports userExists: false", async () => {
+    it("falls back to 1-wave Promise.all Prisma queries with identical facts when $queryRaw is absent", async () => {
+      const mockFallbackClient = {
+        user: {
+          findUnique: vi.fn().mockResolvedValue({
+            totalStudyMinutes: 40,
+            totalStudySeconds: 3600,
+            streakDays: 7,
+            level: 25,
+          }),
+        },
+        quest: { count: vi.fn().mockResolvedValue(12) },
+        friendship: {
+          findMany: vi.fn().mockResolvedValue([
+            { userId: 42, friendId: 10 },
+            { userId: 10, friendId: 42 },
+            { userId: 42, friendId: 11 },
+            { userId: 12, friendId: 42 },
+            { userId: 42, friendId: 42 },
+          ]),
+        },
+        studySession: { count: vi.fn().mockResolvedValue(9) },
+        subject: { count: vi.fn().mockResolvedValue(4) },
+        plannerPlan: { count: vi.fn().mockResolvedValue(2) },
+        focusSessionMember: { count: vi.fn().mockResolvedValue(1) },
+        userFocusBackground: { count: vi.fn().mockResolvedValue(2) },
+        userInventory: { count: vi.fn().mockResolvedValue(5) },
+        sylphLedger: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: -250 } }) },
+      };
+
+      const facts = await readAchievementFacts(42, mockFallbackClient as never);
+      expect(facts).toEqual({
+        studyMinutes: 60,
+        streakWeeks: 7,
+        level: 25,
+        friends: 3,
+        quests: 12,
+        sessions: 9,
+        subjects: 4,
+        plans: 2,
+        partySessions: 1,
+        backgrounds: 2,
+        items: 5,
+        sylphSpent: 250,
+      });
+    });
+
+    it("returns null when SQL reports userExists: false or fallback user.findUnique returns null", async () => {
       const $queryRaw = vi.fn().mockResolvedValue([{ userExists: false }]);
       const findUnique = vi.fn();
-      const facts = await readAchievementFacts(999, { $queryRaw, user: { findUnique } } as never);
-      expect(facts).toBeNull();
+      expect(await readAchievementFacts(999, { $queryRaw, user: { findUnique } } as never)).toBeNull();
       expect(findUnique).not.toHaveBeenCalled();
+
+      const missingFallbackClient = {
+        user: { findUnique: vi.fn().mockResolvedValue(null) },
+        quest: { count: vi.fn().mockResolvedValue(0) },
+        friendship: { findMany: vi.fn().mockResolvedValue([]) },
+        studySession: { count: vi.fn().mockResolvedValue(0) },
+        subject: { count: vi.fn().mockResolvedValue(0) },
+        plannerPlan: { count: vi.fn().mockResolvedValue(0) },
+        focusSessionMember: { count: vi.fn().mockResolvedValue(0) },
+        userFocusBackground: { count: vi.fn().mockResolvedValue(0) },
+        userInventory: { count: vi.fn().mockResolvedValue(0) },
+        sylphLedger: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }) },
+      };
+      expect(await readAchievementFacts(999, missingFallbackClient as never)).toBeNull();
     });
 
     it("propagates SQL errors visibly instead of returning zeroed facts", async () => {
@@ -342,7 +454,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
   });
 
   describe("Phase 2 PostgreSQL indexes migration & Prisma schema", () => {
-    it("contains all 5 proven missing indexes in migration.sql and 3 Prisma indexes in schema.prisma", () => {
+    it("contains all 5 Native indexes + Message index across migration.sql files and Prisma schema", () => {
       const migrationSql = readFileSync(
         resolve(ROOT, "prisma/migrations/20261124000000_native_speed_indexes/migration.sql"),
         "utf8"
@@ -355,10 +467,17 @@ describe("Phase 2 DB, Pool, Proxy, Cache & Lean Sessions Regression Suite", () =
       expect(migrationSql).toContain('CREATE INDEX IF NOT EXISTS "BlockedUser_blockedId_userId_idx"');
       expect(migrationSql).toContain('CREATE INDEX IF NOT EXISTS "SystemMessage_userId_sessionId_createdAt_idx"');
 
+      const webMigrationSql = readFileSync(
+        resolve(ROOT, "prisma/migrations/20261203000000_web_speed_message_index/migration.sql"),
+        "utf8"
+      );
+      expect(webMigrationSql).toContain('CREATE INDEX IF NOT EXISTS "Message_conversationId_id_idx"');
+
       const schema = readFileSync(resolve(ROOT, "prisma/schema.prisma"), "utf8");
       expect(schema).toContain("@@index([userId, scheduledFor, createdAt])");
       expect(schema).toContain("@@index([blockedId, userId])");
       expect(schema).toContain("@@index([userId, sessionId, createdAt(sort: Desc)])");
+      expect(schema).toContain("@@index([conversationId, id])");
     });
   });
 });

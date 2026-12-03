@@ -5,6 +5,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { selectedCompanionsForUsers } from "@/lib/pixel-companion-service";
 import { areUsersBlocked } from "@/lib/block-service";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 /**
  * GET /api/friends/requests
  * Returns all pending friend requests received by the user.
@@ -13,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const compact = req.nextUrl.searchParams.get("compact") === "1";
@@ -44,14 +46,14 @@ export async function GET(req: NextRequest) {
     });
 
     if (compact) {
-      return NextResponse.json(requests);
+      return NextResponse.json(requests, { headers: NO_STORE_HEADERS });
     }
 
     const companions = await selectedCompanionsForUsers(requests.map(request => request.sender.id), session.userId, "public");
-    return NextResponse.json(requests.map(request => ({ ...request, sender: { ...request.sender, companion: companions.get(request.sender.id) } })));
+    return NextResponse.json(requests.map(request => ({ ...request, sender: { ...request.sender, companion: companions.get(request.sender.id) } })), { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("GET friend requests error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 

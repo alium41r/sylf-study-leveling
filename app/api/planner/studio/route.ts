@@ -2,7 +2,7 @@
 // signed-in student's own plan, and carries an idempotency key where it writes.
 import { z } from "zod";
 import { readStudioBody, studioRoute } from "@/lib/planner/studio/http";
-import { loadState, runDirect, runExplain, runFeedback, runSyllabusEdit, runWhatIf, type BlockEdit } from "@/lib/planner/studio/workflows";
+import type { BlockEdit } from "@/lib/planner/studio/workflows";
 import { StudioError, acceptProposal, discardProposal, undoLatest, updateSettings } from "@/lib/planner/studio/store";
 import { studioReadiness } from "@/lib/planner/studio/config";
 
@@ -52,6 +52,7 @@ const action = z.discriminatedUnion("action", [
 export function GET(req: Request) {
   return studioRoute(req, async (userId) => {
     if (new URL(req.url).searchParams.get("readiness") === "1") return { readiness: studioReadiness() };
+    const { loadState } = await import("@/lib/planner/studio/workflows");
     return loadState(userId, { sync: false });
   });
 }
@@ -59,6 +60,7 @@ export function GET(req: Request) {
 export function POST(req: Request) {
   return studioRoute(req, async (userId) => {
     const body = action.parse(await readStudioBody(req));
+    const { loadState, runDirect, runExplain, runFeedback, runSyllabusEdit, runWhatIf } = await import("@/lib/planner/studio/workflows");
     switch (body.action) {
       case "open": return loadState(userId, { sync: true });
       case "accept": {

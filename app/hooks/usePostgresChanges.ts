@@ -27,12 +27,30 @@ export interface PostgresChangeFilter {
   filter?: string;
 }
 
+export interface UsePostgresChangesOptions {
+  /**
+   * Coalesce bursty change notifications per table over this window (ms)
+   * before invoking `onEvent`. Defaults to 250ms for reload triggers; pass `0`
+   * when every individual row payload must be delivered immediately.
+   */
+  coalesceMs?: number;
+}
+
 let nextChannelInstanceId = 0;
+
+function isDocumentHidden(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    (document.hidden === true || document.visibilityState === "hidden")
+  );
+}
 
 export function usePostgresChanges(
   filters: PostgresChangeFilter[],
-  onEvent: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void
+  onEvent: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void,
+  options: UsePostgresChangesOptions = {}
 ): { enabled: boolean; connected: boolean } {
+  const { coalesceMs = 250 } = options;
   const [connected, setConnected] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const onEventRef = useRef(onEvent);
@@ -47,57 +65,128 @@ export function usePostgresChanges(
       return;
     }
 
-    let cancelled = false;
+    let disposed = false;
+    let connectEpoch = 0;
     let channel: RealtimeChannel | null = null;
-    const channelName = `db-changes-${++nextChannelInstanceId}`;
+    let coalesceTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingByTable = new Map<string, RealtimePostgresChangesPayload<Record<string, unknown>>>();
 
-    (async () => {
-      const sb = await attachRealtimeAuth();
-      if (!sb || cancelled) return;
-      setEnabled(true);
-
-      channel = sb.channel(channelName);
-      for (const filter of filters) {
-        channel = channel.on(
-          "postgres_changes",
-          {
-            event: filter.event,
-            schema: "public",
-            table: filter.table,
-            ...(filter.filter ? { filter: filter.filter } : {}),
-          },
-          (payload) => {
-            if (!cancelled) onEventRef.current(payload);
-          }
-        );
+    const clearCoalesce = () => {
+      if (coalesceTimer !== null) {
+        clearTimeout(coalesceTimer);
+        coalesceTimer = null;
       }
+      pendingByTable.clear();
+    };
 
-      channel.subscribe((status) => {
-        if (cancelled) return;
-        setConnected(status === "SUBSCRIBED");
-      });
-    })().catch((err) => {
-      console.warn("[realtime] postgres_changes join failed — staying on polling:", err);
-    });
+    const flushPending = () => {
+      coalesceTimer = null;
+      if (disposed || isDocumentHidden() || pendingByTable.size === 0) {
+        pendingByTable.clear();
+        return;
+      }
+      const batch = Array.from(pendingByTable.values());
+      pendingByTable.clear();
+      for (const payload of batch) {
+        onEventRef.current(payload);
+      }
+    };
 
-    return () => {
-      cancelled = true;
-      if (channel) {
+    const enqueueEvent = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+      if (disposed || isDocumentHidden()) return;
+      if (coalesceMs <= 0) {
+        onEventRef.current(payload);
+        return;
+      }
+      pendingByTable.set(payload.table, payload);
+      if (coalesceTimer === null) {
+        coalesceTimer = setTimeout(flushPending, coalesceMs);
+      }
+    };
+
+    const disconnect = () => {
+      connectEpoch++;
+      clearCoalesce();
+      const activeChannel = channel;
+      channel = null;
+      if (activeChannel) {
         try {
           const sb = getSupabaseBrowser();
           if (sb && typeof sb.removeChannel === "function") {
-            void sb.removeChannel(channel);
+            void sb.removeChannel(activeChannel);
           } else {
-            void channel.unsubscribe();
+            void activeChannel.unsubscribe();
           }
         } catch {
           // Already torn down.
         }
       }
-      setConnected(false);
+      if (!disposed) {
+        setConnected(false);
+      }
+    };
+
+    const connect = () => {
+      if (disposed || isDocumentHidden() || channel) return;
+      const epoch = ++connectEpoch;
+      const channelName = `db-changes-${++nextChannelInstanceId}`;
+
+      (async () => {
+        const sb = await attachRealtimeAuth();
+        if (!sb || disposed || epoch !== connectEpoch || isDocumentHidden()) return;
+        setEnabled(true);
+
+        let nextChannel = sb.channel(channelName);
+        for (const filter of filters) {
+          nextChannel = nextChannel.on(
+            "postgres_changes",
+            {
+              event: filter.event,
+              schema: "public",
+              table: filter.table,
+              ...(filter.filter ? { filter: filter.filter } : {}),
+            },
+            (payload) => {
+              if (!disposed && epoch === connectEpoch) {
+                enqueueEvent(payload);
+              }
+            }
+          );
+        }
+        channel = nextChannel;
+
+        nextChannel.subscribe((status) => {
+          if (disposed || epoch !== connectEpoch || channel !== nextChannel) return;
+          setConnected(status === "SUBSCRIBED");
+        });
+      })().catch((err) => {
+        console.warn("[realtime] postgres_changes join failed — staying on polling:", err);
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (isDocumentHidden()) {
+        disconnect();
+      } else {
+        connect();
+      }
+    };
+
+    if (!isDocumentHidden()) {
+      connect();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey]);
+  }, [filterKey, coalesceMs]);
 
-  return { enabled, connected };
+  const activeEnabled = enabled && isRealtimeConfigured() && filters.length > 0;
+  const activeConnected = connected && activeEnabled;
+
+  return { enabled: activeEnabled, connected: activeConnected };
 }

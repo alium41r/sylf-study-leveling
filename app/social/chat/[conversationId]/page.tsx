@@ -84,15 +84,20 @@ export default function ModernChatPage({
   const { connected: pushConnected } = usePostgresChanges(
     [{ event: "INSERT", table: "Message", filter: `conversationId=eq.${conversationId}` }],
     (payload) => {
-      const row = payload.new as any;
-      if (!row || typeof row.id !== "number") return;
+      const row = payload.new as {
+        id?: number;
+        content?: string;
+        createdAt?: string;
+        senderId?: number;
+      } | null;
+      if (!row || typeof row.id !== "number" || typeof row.senderId !== "number") return;
       const senderProfile = conversationRef.current?.participants?.find(
         (p) => p.id === row.senderId
       );
       const msg: ChatMessage = {
         id: row.id,
-        content: row.content,
-        createdAt: row.createdAt,
+        content: row.content ?? "",
+        createdAt: row.createdAt ?? new Date().toISOString(),
         senderId: row.senderId,
         sender: senderProfile
           ? {
@@ -110,7 +115,8 @@ export default function ModernChatPage({
       // mergeServerMessages dedupes by id, so a message that also arrives
       // via the send-response or a poll is only rendered once.
       mergeRef.current([msg]);
-    }
+    },
+    { coalesceMs: 0 }
   );
 
   // Prevent outer body rubber-banding / double scrolling on mobile devices while in chat
@@ -177,22 +183,35 @@ export default function ModernChatPage({
     }
   };
 
+  const resetPollingBackoffRef = useRef<(() => void) | null>(null);
+
   // Lightweight incremental poll — only fetches messages newer than we have.
   // Works even when the conversation started empty (after=0) once initial load finishes.
-  const fetchNewMessages = async () => {
-    if (!hasInitialLoadedRef.current) return;
-    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  // Returns true if any new messages were received.
+  const fetchNewMessages = async (): Promise<boolean> => {
+    if (!hasInitialLoadedRef.current) return false;
+    if (
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden")
+    ) {
+      return false;
+    }
     try {
       const res = await fetch(
         `/api/conversations/${conversationId}/messages?after=${lastServerIdRef.current}`
       );
       if (res.ok) {
         const data = await res.json();
-        mergeServerMessages(data.messages || []);
+        const incoming: ChatMessage[] = Array.isArray(data.messages) ? data.messages : [];
+        if (incoming.length > 0) {
+          mergeServerMessages(incoming);
+          return true;
+        }
       }
     } catch (err) {
       console.error("Failed to poll messages", err);
     }
+    return false;
   };
 
   useEffect(() => {
@@ -202,29 +221,96 @@ export default function ModernChatPage({
   }, [conversationId]);
 
   useEffect(() => {
-    if (user) {
-      // Initial full load, incremental poll for new messages, and a slower
-      // full refresh for presence dots. With Realtime push connected the
-      // polls become slow safety nets instead of the live path.
-      void fetchChat();
-      const lightInterval = setInterval(() => void fetchNewMessages(), pushConnected ? 15000 : 1000);
-      const refreshInterval = setInterval(() => {
-        if (typeof document === "undefined" || document.visibilityState === "visible") {
+    if (!user?.id) return;
+
+    let cancelled = false;
+    let lightTimer: ReturnType<typeof setTimeout> | null = null;
+    let refreshTimer: ReturnType<typeof setInterval> | null = null;
+    let backoffIndex = 0;
+    const BACKOFF_STEPS_MS = [3000, 5000, 10000] as const;
+
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+
+    const stopTimers = () => {
+      if (lightTimer !== null) {
+        clearTimeout(lightTimer);
+        lightTimer = null;
+      }
+      if (refreshTimer !== null) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+      }
+    };
+
+    const scheduleLightPoll = () => {
+      if (cancelled || isHidden()) return;
+      if (lightTimer !== null) {
+        clearTimeout(lightTimer);
+        lightTimer = null;
+      }
+      const delayMs = pushConnected
+        ? 15_000
+        : BACKOFF_STEPS_MS[Math.min(backoffIndex, BACKOFF_STEPS_MS.length - 1)];
+      lightTimer = setTimeout(() => {
+        lightTimer = null;
+        if (cancelled || isHidden()) return;
+        void fetchNewMessages().then((received) => {
+          if (cancelled || isHidden()) return;
+          if (!pushConnected) {
+            backoffIndex = received
+              ? 0
+              : Math.min(backoffIndex + 1, BACKOFF_STEPS_MS.length - 1);
+          }
+          scheduleLightPoll();
+        });
+      }, delayMs);
+    };
+
+    const startTimers = () => {
+      if (cancelled || isHidden()) return;
+      scheduleLightPoll();
+      if (refreshTimer === null) {
+        refreshTimer = setInterval(() => {
+          if (isHidden()) {
+            stopTimers();
+            return;
+          }
           void fetchChat(true, true);
-        }
-      }, pushConnected ? 60000 : 30000);
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === "visible") {
-          void fetchNewMessages();
-        }
-      };
-      document.addEventListener("visibilitychange", handleVisibilityChange);
-      return () => {
-        clearInterval(lightInterval);
-        clearInterval(refreshInterval);
-        document.removeEventListener("visibilitychange", handleVisibilityChange);
-      };
+        }, pushConnected ? 60_000 : 30_000);
+      }
+    };
+
+    resetPollingBackoffRef.current = () => {
+      backoffIndex = 0;
+      if (!cancelled && !isHidden()) {
+        scheduleLightPoll();
+      }
+    };
+
+    void fetchChat();
+    if (!isHidden()) {
+      startTimers();
     }
+
+    const handleVisibilityChange = () => {
+      if (isHidden()) {
+        stopTimers();
+        return;
+      }
+      backoffIndex = 0;
+      void fetchNewMessages();
+      startTimers();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      cancelled = true;
+      resetPollingBackoffRef.current = null;
+      stopTimers();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [user?.id, conversationId, pushConnected]);
 
   // Track if user is near bottom of scroll window (within 100px)
@@ -294,9 +380,10 @@ export default function ModernChatPage({
       // order) can never render the message twice.
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       mergeServerMessages([realMsg]);
+      resetPollingBackoffRef.current?.();
       invalidateClientCache(`/api/conversations/${conversationId}`);
       invalidateClientCache("/api/conversations");
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Send message error:", err);
       // Rollback optimistic message
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -339,7 +426,7 @@ export default function ModernChatPage({
         setMessages((prev) => prev.map((m) => (m.id === messageId ? updatedMsg : m)));
         invalidateClientCache(`/api/conversations/${conversationId}`);
         invalidateClientCache("/api/conversations");
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Edit message error:", err);
         if (previousContent !== undefined) {
           const restored = previousContent;
@@ -374,7 +461,7 @@ export default function ModernChatPage({
         }
         invalidateClientCache(`/api/conversations/${conversationId}`);
         invalidateClientCache("/api/conversations");
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Delete message error:", err);
         if (deletedMessage) {
           const restored = deletedMessage;

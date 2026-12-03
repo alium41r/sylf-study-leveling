@@ -6,6 +6,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { areUsersBlocked, mayAddToConversation } from "@/lib/block-service";
 import { toCompactConversationAvatarUrl, toCompactUserMediaUrl } from "@/lib/user-media";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
 /**
  * GET /api/conversations
  * Returns all conversations the user participates in, with last message preview and unread count.
@@ -14,7 +16,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = await getSession(req);
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const userId = session.userId;
@@ -37,7 +39,6 @@ export async function GET(req: NextRequest) {
                     avatarUrl: true,
                     activeAvatar: true,
                     activeFrame: true,
-                    characterConfig: true,
                     lastSeenAt: true,
                   },
                 },
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const conversations = participantRecords.map((pr: any) => {
+    const conversations = participantRecords.map((pr) => {
       const conv = pr.conversation;
       const lastMessage = conv.messages[0] || null;
 
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
       // For DMs, use the other person's name
       let displayName = conv.name;
       if (!conv.isGroup) {
-        const otherParticipant = conv.participants.find((p: any) => p.userId !== userId);
+        const otherParticipant = conv.participants.find((p) => p.userId !== userId);
         displayName = otherParticipant?.user.name || otherParticipant?.user.username || "Unknown";
       }
 
@@ -77,7 +78,7 @@ export async function GET(req: NextRequest) {
         name: displayName,
         avatarUrl: toCompactConversationAvatarUrl(conv.id, conv.avatarUrl),
         isGroup: conv.isGroup,
-        participants: conv.participants.map((p: any) => ({
+        participants: conv.participants.map((p) => ({
           id: p.user.id,
           name: p.user.name,
           username: p.user.username,
@@ -86,7 +87,6 @@ export async function GET(req: NextRequest) {
           avatarUrl: toCompactUserMediaUrl(p.user.id, "avatar", p.user.avatarUrl),
           activeAvatar: p.user.activeAvatar || "class_scholar",
           activeFrame: p.user.activeFrame || "frame_default",
-          characterConfig: p.user.characterConfig,
           isOnline: p.user.lastSeenAt ? p.user.lastSeenAt >= twoMinAgo : false,
         })),
         lastMessage: lastMessage
@@ -103,18 +103,18 @@ export async function GET(req: NextRequest) {
     });
 
     // Sort by most recent activity
-    conversations.sort((a: any, b: any) => {
+    conversations.sort((a, b) => {
       const aTime = a.lastMessage?.createdAt || a.updatedAt;
       const bTime = b.lastMessage?.createdAt || b.updatedAt;
       return new Date(bTime).getTime() - new Date(aTime).getTime();
     });
 
     return NextResponse.json(conversations, {
-      headers: { "Cache-Control": "private, max-age=5, stale-while-revalidate=10" },
+      headers: NO_STORE_HEADERS,
     });
   } catch (error) {
     console.error("GET conversations error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 

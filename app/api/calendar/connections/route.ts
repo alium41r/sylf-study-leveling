@@ -56,42 +56,44 @@ export async function GET(req: NextRequest) {
   const session = await getSession(req);
   if (!session) return json({ error: "Unauthorized" }, 401);
   try {
-    const connections = await prisma.calendarConnection.findMany({
-      where: { userId: session.userId },
-      select: {
-        id: true,
-        provider: true,
-        label: true,
-        status: true,
-        calendars: {
-          select: {
-            id: true,
-            name: true,
-            writable: true,
-            visible: true,
-            planning: true,
-            error: true,
-            watchExpiresAt: true,
-            windows: { select: { lastSuccessAt: true, nextPage: true } },
+    const [connections, operations] = await Promise.all([
+      prisma.calendarConnection.findMany({
+        where: { userId: session.userId },
+        select: {
+          id: true,
+          provider: true,
+          label: true,
+          status: true,
+          calendars: {
+            select: {
+              id: true,
+              name: true,
+              writable: true,
+              visible: true,
+              planning: true,
+              error: true,
+              watchExpiresAt: true,
+              windows: { select: { lastSuccessAt: true, nextPage: true } },
+            },
           },
         },
-      },
-    });
-    const operations = await prisma.externalCalendarMutation.findMany({
-      where: {
-        calendar: { connection: { userId: session.userId } },
-        state: { not: "SUCCEEDED" },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        state: true,
-        error: true,
-        createdAt: true,
-        payload: true,
-      },
-    });
+      }),
+      prisma.externalCalendarMutation.findMany({
+        where: {
+          calendar: { connection: { userId: session.userId } },
+          state: { not: "SUCCEEDED" },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          state: true,
+          error: true,
+          createdAt: true,
+          payload: true,
+        },
+      }),
+    ]);
     let webConnectionURL: string | undefined;
     try {
       webConnectionURL = publicOrigin();

@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 
+const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function parseStrictPositiveInt(raw: string): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * PATCH /api/invites/[id]
  * Accept or decline a session invite.
@@ -14,17 +22,20 @@ export async function PATCH(
   try {
     const payload = await getSession(req);
     if (!payload) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
     }
 
     const { id } = await params;
-    const inviteId = parseInt(id);
+    const inviteId = parseStrictPositiveInt(id);
+    if (inviteId === null) {
+      return NextResponse.json({ error: "Invalid invite ID" }, { status: 400, headers: NO_STORE_HEADERS });
+    }
     const userId = payload.userId as number;
     const body = await req.json();
     const { action } = body;
 
     if (!["ACCEPTED", "DECLINED"].includes(action)) {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid action" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
     const invite = await prisma.sessionInvite.findUnique({
@@ -32,11 +43,11 @@ export async function PATCH(
     });
 
     if (!invite) {
-      return NextResponse.json({ error: "Invite not found" }, { status: 404 });
+      return NextResponse.json({ error: "Invite not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
     if (invite.receiverId !== userId) {
-      return NextResponse.json({ error: "Not your invite" }, { status: 403 });
+      return NextResponse.json({ error: "Not your invite" }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
     await prisma.sessionInvite.update({
@@ -44,9 +55,9 @@ export async function PATCH(
       data: { status: action }
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     console.error("PATCH invite error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

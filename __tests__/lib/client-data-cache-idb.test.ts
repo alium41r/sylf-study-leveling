@@ -391,4 +391,99 @@ describe("client-idb-cache, client-data-cache, optimistic-queue, and client-pref
       });
     }
   });
+
+  it("strips private briefing/insights from dashboard bootstrap IDB persistence across fetch, seed, and patch", async () => {
+    await setClientCacheOwner(1);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          stats: { xp: 420 },
+          briefing: { summary: "Secret AI plan", mood: "focused" },
+          insights: [{ id: "i1", text: "Private AI insight" }],
+          systemMessages: [{ id: 9, text: "Private chat" }],
+          aiMemory: { token: "secret" },
+        }),
+      }))
+    );
+
+    const payload = await fetchCachedJSON<{
+      stats: { xp: number };
+      briefing: unknown;
+      insights: unknown[];
+    }>("/api/dashboard/bootstrap", undefined, {
+      storageKey: "dashboard_bootstrap:1",
+    });
+
+    expect(payload?.briefing).toEqual({ summary: "Secret AI plan", mood: "focused" });
+    expect(payload?.insights).toHaveLength(1);
+    expect(
+      readCachedJSON<NonNullable<typeof payload>>("dashboard_bootstrap:1")?.briefing
+    ).toEqual({ summary: "Secret AI plan", mood: "focused" });
+
+    // Wait a tick for async IDB write completion
+    await new Promise((r) => setTimeout(r, 20));
+    let idbEntries = await readIdbEntriesForOwner(1);
+    const bootEntry = idbEntries.find((e) => e.cacheKey === "dashboard_bootstrap:1");
+    expect(bootEntry).toBeDefined();
+    expect(bootEntry?.data).toEqual({
+      stats: { xp: 420 },
+      briefing: null,
+      insights: [],
+    });
+
+    // Also verify seedClientCache and patchClientCache sanitize before IDB persistence
+    seedClientCache(
+      "dashboard_bootstrap:1",
+      {
+        stats: { xp: 500 },
+        briefing: { summary: "Seeded secret" },
+        insights: [{ id: "i2" }],
+      },
+      { url: "/api/dashboard/bootstrap" }
+    );
+    patchClientCache("dashboard_bootstrap:1", (prev) => ({
+      ...(prev as Record<string, unknown>),
+      stats: { xp: 550 },
+      briefing: { summary: "Patched secret" },
+      insights: [{ id: "i3" }],
+    }));
+
+    await new Promise((r) => setTimeout(r, 20));
+    idbEntries = await readIdbEntriesForOwner(1);
+    const updatedBoot = idbEntries.find((e) => e.cacheKey === "dashboard_bootstrap:1");
+    expect(updatedBoot?.data).toEqual({
+      stats: { xp: 550 },
+      briefing: null,
+      insights: [],
+    });
+  });
+
+  it("clears active owner memory and IDB caches when fetchCachedJSON receives 401", async () => {
+    await setClientCacheOwner(1);
+    seedClientCache("user_stats:1", { xp: 100 }, { url: "/api/user/stats" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await readIdbEntriesForOwner(1)).length).toBeGreaterThan(0);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 401,
+        json: async () => ({ error: "Unauthorized" }),
+      }))
+    );
+
+    const result = await fetchCachedJSON("/api/user/stats", undefined, {
+      storageKey: "user_stats:1",
+      forceFresh: true,
+    });
+    expect(result).toBeNull();
+
+    expect(readCachedJSON("user_stats:1")).toBeNull();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await readIdbEntriesForOwner(1)).toEqual([]);
+  });
 });

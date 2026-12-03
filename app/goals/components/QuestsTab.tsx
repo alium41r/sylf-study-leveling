@@ -613,7 +613,7 @@ export function QuestsTab() {
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
                             <div className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                              <img src="/sylph-logo.jpg" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
+                              <img src="/sylph-badge.webp" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
                             </div>
                             +{quest.sylphReward}
                           </span>

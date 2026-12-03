@@ -71,10 +71,18 @@ function argValue(flag, fallback = null) {
 const OUT_PATH = argValue("--out", null);
 const LATENCY_MS = Math.max(0, Number(argValue("--latency-ms", "0")) || 0);
 const EXTERNAL_BASE = argValue("--base", null);
+const SCREENSHOTS_DIR = argValue("--screenshots-dir", null);
 const ROUTES_ARG = argValue("--routes", null);
 const ROUTES = ROUTES_ARG
   ? ROUTES_ARG.split(",").map((r) => r.trim()).filter(Boolean)
   : DEFAULT_ROUTES;
+
+const SCREENSHOT_ROUTES = ["/dashboard", "/focus", "/shop", "/settings/appearance"];
+const SCREENSHOT_MODES = [
+  { key: "dark", appMode: "dark", appBackground: "simple", appTheme: "#7c3aed" },
+  { key: "light", appMode: "light", appBackground: "simple", appTheme: "#7c3aed" },
+  { key: "custom", appMode: "dark", appBackground: "#0f172a", appTheme: "#f59e0b" },
+];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -116,11 +124,11 @@ async function mintSyntheticSessionToken() {
     .sign(secret);
 }
 
-function buildApiFixtures() {
+function buildApiFixtures(appearanceState = { activeTheme: "cyberpunk", activeBackground: "simple" }) {
   const today = new Date().toISOString().slice(0, 10);
   const nowIso = new Date().toISOString();
 
-  const userStats = {
+  const buildUserStats = () => ({
     id: 1,
     email: "scholar@sylf.local",
     username: "benchmark_scholar",
@@ -135,8 +143,8 @@ function buildApiFixtures() {
     activeTitle: "title_novice",
     activeAura: "aura_monarch",
     activeNameColor: "default",
-    activeTheme: "cyberpunk",
-    activeBackground: "simple",
+    activeTheme: appearanceState.activeTheme,
+    activeBackground: appearanceState.activeBackground,
     characterConfig: null,
     socialLinks: null,
     hunterRank: "B",
@@ -163,7 +171,8 @@ function buildApiFixtures() {
     hasPassword: true,
     timezone: "UTC",
     createdAt: "2026-01-01T00:00:00.000Z",
-  };
+  });
+  const userStats = buildUserStats();
 
   const subjects = [
     {
@@ -381,27 +390,131 @@ function buildApiFixtures() {
     synthesis: 12,
   };
 
+  const weeklyQuest = {
+    targetMinutes: 180,
+    targetSeconds: 10800,
+    progressMinutes: 95,
+    progressSeconds: 5700,
+    isCompleted: false,
+    percentComplete: 53,
+    daysRemaining: 3,
+    xpReward: 300,
+    sylphReward: 120,
+    streakDays: 12,
+    hasStreakFreeze: true,
+  };
+
+  const shopCatalog = [
+    {
+      id: 1,
+      sku: "form_monarch_scholar",
+      name: "Astral Archivist",
+      description: "Celestial study cloak infused with starlight sigils.",
+      category: "HUNTER_FORM",
+      slot: "CHESTPLATE",
+      rarity: "EPIC",
+      rankRequirement: "RANK E",
+      costSylph: 180,
+      spriteLayer: "outfit_astral",
+    },
+    {
+      id: 2,
+      sku: "aura_celestial",
+      name: "Solaris Halo",
+      description: "Warm golden resonance around your companion.",
+      category: "AURA",
+      slot: "NONE",
+      rarity: "RARE",
+      rankRequirement: "RANK E",
+      costSylph: 120,
+      spriteLayer: "aura_monarch",
+    },
+    {
+      id: 3,
+      sku: "streak_freeze",
+      name: "Streak Freeze",
+      description: "Protects your streak for one missed active day.",
+      category: "CONSUMABLE",
+      slot: "NONE",
+      rarity: "COMMON",
+      rankRequirement: "RANK E",
+      costSylph: 75,
+    },
+  ];
+
   return function resolveApiResponse(urlString, method) {
     const parsed = new URL(urlString);
     const path = parsed.pathname;
+    const currentStats = buildUserStats();
 
-    if (path === "/api/user/stats") return { status: 200, body: userStats };
-    if (path === "/api/quests/weekly") {
+    if (path === "/api/user/stats") return { status: 200, body: currentStats };
+    if (path === "/api/dashboard/bootstrap") {
       return {
         status: 200,
         body: {
-          targetMinutes: 180,
-          targetSeconds: 10800,
-          progressMinutes: 95,
-          progressSeconds: 5700,
-          isCompleted: false,
-          percentComplete: 53,
-          daysRemaining: 3,
-          xpReward: 300,
-          sylphReward: 120,
-          streakDays: 12,
-          hasStreakFreeze: true,
+          today: { date: today, timezone: "UTC" },
+          stats: currentStats,
+          weeklyQuest,
+          quests,
+          friends: friends.map((f) => ({
+            ...f,
+            visible: { hours: true, session: true, online: true, rank: true },
+          })),
+          briefing: { messages: [] },
+          insights: [],
+          notifications: [],
+          unreadCount: 0,
+          invites: [],
         },
+      };
+    }
+    if (path === "/api/native/home") {
+      return {
+        status: 200,
+        body: {
+          today,
+          stats: currentStats,
+          schedule: { dailyGoalMinutes: 120, restDays: [0] },
+          questsToday: quests,
+          questsAll: { quests, nextCursor: null },
+          goals,
+          todayEvents: { events: [] },
+          summary: {
+            dailyStudy: [],
+            subjectBreakdown: [],
+            todayDate: today,
+            summary: {
+              totalSessions: 2,
+              activeDaysLast30: 1,
+              avgSessionSeconds: 1350,
+              longestSessionSeconds: 1800,
+            },
+          },
+          subjects,
+          weeklyQuest,
+          friends: friends.map((f) => ({
+            id: f.id,
+            name: f.name,
+            username: f.username,
+            visible: { hours: true, session: true, online: true, rank: true },
+            hunterRank: f.hunterRank,
+            level: f.level,
+            todaySeconds: f.todaySeconds,
+            isOnline: f.isOnline,
+            isStudying: f.isStudying,
+            activeSessionStartedAt: f.activeSessionStartedAt,
+          })),
+          friendRequests: [],
+          party: { activeParty: null, pendingInvites: [] },
+          briefing: { messages: [] },
+          insights: [],
+        },
+      };
+    }
+    if (path === "/api/quests/weekly") {
+      return {
+        status: 200,
+        body: weeklyQuest,
       };
     }
     if (path === "/api/quests") {
@@ -409,6 +522,27 @@ function buildApiFixtures() {
         return { status: 200, body: { quests, nextCursor: null } };
       }
       return { status: 200, body: quests };
+    }
+    if (/^\/api\/quests\/\d+$/.test(path)) {
+      const idNum = Number(path.split("/").pop());
+      const matched = quests.find((q) => q.id === idNum) || quests[0];
+      return {
+        status: 200,
+        body: {
+          quest: { ...matched, status: "COMPLETED", completedAt: nowIso },
+          rewards: {
+            xpGained: matched.xpReward ?? 120,
+            sylphGained: matched.sylphReward ?? 35,
+            newLevel: 14,
+            newCurrentXP: 540,
+            newXPToNextLevel: 1000,
+            newRank: "B",
+            previousRank: "B",
+            levelsGained: 0,
+            didRankUp: false,
+          },
+        },
+      };
     }
     if (path === "/api/goals") return { status: 200, body: goals };
     if (path === "/api/subjects") return { status: 200, body: subjects };
@@ -442,7 +576,10 @@ function buildApiFixtures() {
       };
     }
     if (path === "/api/focus-backgrounds") return { status: 200, body: { categories: [] } };
-    if (path === "/api/focus-backgrounds/preference") {
+    if (
+      path === "/api/focus-backgrounds/preference" ||
+      path === "/api/user/focus-background-preference"
+    ) {
       return {
         status: 200,
         body: {
@@ -591,7 +728,7 @@ function buildApiFixtures() {
         },
       };
     }
-    if (path === "/api/shop") return { status: 200, body: { catalog: [], inventory: [], stats: statsObj } };
+    if (path === "/api/shop") return { status: 200, body: { catalog: shopCatalog, inventory: [], stats: statsObj } };
     if (path === "/api/inventory") return { status: 200, body: { inventory: [], stats: statsObj } };
     if (path === "/api/cosmetics") {
       return {
@@ -599,8 +736,8 @@ function buildApiFixtures() {
         body: {
           cosmetics: [],
           active: {
-            activeTheme: "cyberpunk",
-            activeBackground: "simple",
+            activeTheme: appearanceState.activeTheme,
+            activeBackground: appearanceState.activeBackground,
             activeAvatar: "class_scholar",
             activeFrame: "none",
             activeTitle: "title_novice",
@@ -1339,8 +1476,151 @@ async function runMemoryLeakCheck(cdp, base) {
   };
 }
 
+async function measureQuestTickOnRoute(cdp, base, route, selector, tracker) {
+  await cdp.evaluate(`try { localStorage.clear(); sessionStorage.clear(); } catch {}`).catch(() => {});
+  await cdp.send("Page.navigate", { url: `${base}${route}` });
+  await waitForPageSettled(cdp);
+  await sleep(300);
+  tracker.reset();
+
+  const probe = await cdp.evaluate(`new Promise((resolve) => {
+    const btn = document.querySelector(${JSON.stringify(selector)});
+    if (!btn) {
+      resolve({ buttonFound: false, tapToDomChangeMs: null, detail: "no matching quest tick button" });
+      return;
+    }
+    const start = performance.now();
+    let settled = false;
+    const observer = new MutationObserver((mutations) => {
+      if (settled) return;
+      settled = true;
+      const elapsed = Math.round((performance.now() - start) * 100) / 100;
+      observer.disconnect();
+      resolve({
+        buttonFound: true,
+        tapToDomChangeMs: elapsed,
+        mutationCount: mutations.length,
+        detail: "dom-mutated",
+      });
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+    });
+    btn.click();
+    setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      observer.disconnect();
+      resolve({ buttonFound: true, tapToDomChangeMs: null, detail: "no-dom-mutation-within-1500ms" });
+    }, 1500);
+  })`);
+
+  await sleep(400);
+  const snap = tracker.snapshot();
+  const patchReqs = snap.requests.filter((r) => r.method === "PATCH" && /\/api\/quests\/\d+/.test(r.url));
+  return {
+    route,
+    selector,
+    apiLatencyMs: LATENCY_MS,
+    ...probe,
+    patchRequestsFired: patchReqs.length,
+    patchStatuses: patchReqs.map((r) => r.status),
+  };
+}
+
+async function runOptimisticQuestTickCheck(cdp, base, tracker) {
+  const dashboardCheck = await measureQuestTickOnRoute(
+    cdp,
+    base,
+    "/dashboard",
+    '[data-quest-complete], button[aria-label*="complete" i], button[title*="complete" i]',
+    tracker
+  );
+  const questsCheck = await measureQuestTickOnRoute(
+    cdp,
+    base,
+    "/goals?tab=quests",
+    'button[aria-label="Complete Quest"]',
+    tracker
+  );
+  return {
+    dashboard: dashboardCheck,
+    questsTab: questsCheck,
+  };
+}
+
+async function runScreenshotCapture(cdp, base, screenshotsDir, appearanceState) {
+  mkdirSync(screenshotsDir, { recursive: true });
+  const captured = [];
+  const prevTheme = appearanceState.activeTheme;
+  const prevBg = appearanceState.activeBackground;
+
+  try {
+    for (const mode of SCREENSHOT_MODES) {
+      appearanceState.activeTheme = mode.appTheme;
+      appearanceState.activeBackground = mode.appBackground;
+
+      for (const vp of VIEWPORTS) {
+        await cdp.send("Emulation.setDeviceMetricsOverride", {
+          width: vp.width,
+          height: vp.height,
+          deviceScaleFactor: vp.deviceScaleFactor,
+          mobile: vp.mobile,
+        });
+
+        for (const route of SCREENSHOT_ROUTES) {
+          // Ensure origin storage matches the target appearance preset before navigation
+          await cdp.send("Page.navigate", { url: `${base}/dashboard` });
+          await waitForPageSettled(cdp, 10_000);
+          await cdp.evaluate(`(() => {
+            try {
+              localStorage.setItem("app_mode", ${JSON.stringify(mode.appMode)});
+              localStorage.setItem("app_background", ${JSON.stringify(mode.appBackground)});
+              localStorage.setItem("app_theme", ${JSON.stringify(mode.appTheme)});
+            } catch {}
+          })()`);
+
+          await cdp.send("Page.navigate", { url: `${base}${route}` });
+          await waitForPageSettled(cdp, 15_000);
+          await sleep(400);
+
+          const applied = await cdp.evaluate(`(() => ({
+            dataMode: document.documentElement.getAttribute("data-mode"),
+            dataBg: document.documentElement.getAttribute("data-app-background"),
+            dataTheme: document.documentElement.getAttribute("data-app-theme"),
+            bgColor: getComputedStyle(document.documentElement).backgroundColor,
+          }))()`).catch(() => ({}));
+
+          const slug = route.replace(/^\//, "").replace(/\//g, "_") || "home";
+          const fileName = `${mode.key}-${vp.name}-${slug}.png`;
+          const outFile = join(screenshotsDir, fileName);
+          const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+          writeFileSync(outFile, Buffer.from(shot.data, "base64"));
+          captured.push({
+            mode: mode.key,
+            viewport: vp.name,
+            route,
+            file: outFile,
+            applied,
+          });
+        }
+      }
+    }
+  } finally {
+    appearanceState.activeTheme = prevTheme;
+    appearanceState.activeBackground = prevBg;
+    await cdp.evaluate(`try { localStorage.clear(); sessionStorage.clear(); } catch {}`).catch(() => {});
+  }
+
+  return captured;
+}
+
 async function main() {
-  const resolveApi = buildApiFixtures();
+  const appearanceState = { activeTheme: "cyberpunk", activeBackground: "simple" };
+  const resolveApi = buildApiFixtures(appearanceState);
   const token = await mintSyntheticSessionToken();
   const fallbackHits = new Set();
 
@@ -1424,7 +1704,7 @@ async function main() {
       }
     }
 
-    // Ensure authenticated desktop viewport for idle and memory leak checks
+    // Ensure authenticated desktop viewport for idle, quest tick, memory leak, and screenshot checks
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 1440,
       height: 900,
@@ -1446,7 +1726,11 @@ async function main() {
       idleChecks.push(await runIdleCheck(cdp, base, route, "hidden", tracker));
     }
 
+    const optimisticQuestTick = await runOptimisticQuestTickCheck(cdp, base, tracker);
     const memoryLeakCheck = await runMemoryLeakCheck(cdp, base);
+    const screenshots = SCREENSHOTS_DIR
+      ? await runScreenshotCapture(cdp, base, SCREENSHOTS_DIR, appearanceState)
+      : [];
 
     const report = {
       generatedAt: new Date().toISOString(),
@@ -1457,7 +1741,9 @@ async function main() {
       fallbackApiEndpoints: Array.from(fallbackHits).sort(),
       routes: routeResults,
       idleChecks,
+      optimisticQuestTick,
       memoryLeakCheck,
+      screenshots,
     };
 
     const json = JSON.stringify(report, null, 2);

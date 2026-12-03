@@ -79,6 +79,35 @@ function canPersistEntry(cacheKey: string, url?: string): boolean {
   );
 }
 
+const BOOTSTRAP_PERSIST_FRAGMENTS = [
+  "dashboard/bootstrap",
+  "dashboard_bootstrap",
+  "native/home",
+];
+
+function sanitizeEntryForPersistence(cacheKey: string, entry: CacheEntry): CacheEntry {
+  const keyLower = cacheKey.toLowerCase();
+  const urlLower = (entry.url ?? "").toLowerCase();
+  const isBootstrap = BOOTSTRAP_PERSIST_FRAGMENTS.some(
+    (f) => keyLower.includes(f) || urlLower.includes(f),
+  );
+  if (!isBootstrap || !entry.data || typeof entry.data !== "object" || Array.isArray(entry.data)) {
+    return entry;
+  }
+
+  const record = entry.data as Record<string, unknown>;
+  const sanitizedData: Record<string, unknown> = { ...record };
+  if ("briefing" in sanitizedData) sanitizedData.briefing = null;
+  if ("insights" in sanitizedData) sanitizedData.insights = [];
+  if ("systemMessages" in sanitizedData) delete sanitizedData.systemMessages;
+  if ("aiMemory" in sanitizedData) delete sanitizedData.aiMemory;
+
+  return {
+    ...entry,
+    data: sanitizedData,
+  };
+}
+
 function isSamePayload(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   try {
@@ -364,7 +393,7 @@ export function seedClientCache<T>(
   pruneMemory();
 
   if (opts?.persist !== false && canPersistEntry(keyOrUrl, entry.url)) {
-    void writeIdbEntry(activeOwnerId!, keyOrUrl, entry);
+    void writeIdbEntry(activeOwnerId!, keyOrUrl, sanitizeEntryForPersistence(keyOrUrl, entry));
   }
 
   if (changed) {
@@ -397,7 +426,7 @@ export function patchClientCache<T>(
   pruneMemory();
 
   if (canPersistEntry(keyOrUrl, nextEntry.url)) {
-    void writeIdbEntry(activeOwnerId!, keyOrUrl, nextEntry);
+    void writeIdbEntry(activeOwnerId!, keyOrUrl, sanitizeEntryForPersistence(keyOrUrl, nextEntry));
   }
 
   if (!hadEntry || !isSamePayload(previous, nextData)) {
@@ -413,7 +442,11 @@ export function patchClientCache<T>(
     if (hadEntry && previousEntry) {
       memoryCache.set(keyOrUrl, previousEntry);
       if (canPersistEntry(keyOrUrl, previousEntry.url)) {
-        void writeIdbEntry(activeOwnerId!, keyOrUrl, previousEntry);
+        void writeIdbEntry(
+          activeOwnerId!,
+          keyOrUrl,
+          sanitizeEntryForPersistence(keyOrUrl, previousEntry),
+        );
       }
       notifySubscribers(keyOrUrl, previousEntry.data, previousEntry.url);
     } else {
@@ -609,6 +642,9 @@ function doFetch(
       const resolvedUrl = canonicalKey ?? resolveApiUrl(url);
       const res = await fetch(resolvedUrl, { credentials: "include", ...init, cache: "no-store" });
       if (!res.ok) {
+        if (res.status === 401 && activeOwnerId !== null) {
+          clearClientCache();
+        }
         throw new Error(`Request failed with status ${res.status}`);
       }
       const data = await res.json();
@@ -629,9 +665,14 @@ function doFetch(
         const entry: CacheEntry = { data, fetchedAt, url: target.url };
         memoryCache.set(target.cacheKey, entry);
 
-        // S3: sensitive endpoints stay memory-only even when a storageKey was requested.
+        // S3: sensitive endpoints stay memory-only even when a storageKey was requested;
+        // bootstrap responses also strip briefing/insights before writing to IDB.
         if (canPersistEntry(target.cacheKey, target.url) && isGetRequest(init)) {
-          void writeIdbEntry(activeOwnerId!, target.cacheKey, entry);
+          void writeIdbEntry(
+            activeOwnerId!,
+            target.cacheKey,
+            sanitizeEntryForPersistence(target.cacheKey, entry),
+          );
         }
 
         const changed = !previousEntry || !isSamePayload(previousEntry.data, data);

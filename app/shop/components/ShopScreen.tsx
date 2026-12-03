@@ -532,7 +532,7 @@ export function ShopScreen() {
             <div className={styles.telemetrySylph}>
               <div className="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[var(--accent)]">
                 <img
-                  src="/sylph-logo.jpg"
+                  src="/sylph-badge.webp"
                   alt="Sylph"
                   className="w-full h-full object-cover scale-[1.35]"
                 />
@@ -634,7 +634,7 @@ export function ShopScreen() {
                   placeholder="Search armory by name, description or perk..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`${styles.inputField} pl-10 pr-4 py-2 font-['Rajdhani']`}
+                  className={`${styles.inputField} !pl-10 pr-4 py-2 font-['Rajdhani']`}
                 />
               </div>
 
@@ -828,7 +828,7 @@ export function ShopScreen() {
                       </div>
 
                       {/* ─── Card Bottom: Price & Action Button ──── */}
-                      <div className="mt-auto pt-3 border-t border-[var(--subtle-line)] flex items-center justify-between gap-3">
+                      <div className="mt-auto pt-3 border-t border-[var(--subtle-line)] flex flex-wrap items-center justify-between gap-2">
                         {/* Price Tag */}
                         <div className="flex flex-col">
                           {isBundle && aggregateCost > item.costSylph && (
@@ -839,7 +839,7 @@ export function ShopScreen() {
                           <div className="flex items-center gap-1.5">
                             <div className="w-4 h-4 rounded-full overflow-hidden flex items-center justify-center shrink-0">
                               <img
-                                src="/sylph-logo.jpg"
+                                src="/sylph-badge.webp"
                                 alt="Sylph"
                                 className="w-full h-full object-cover scale-[1.35]"
                               />
@@ -894,7 +894,7 @@ export function ShopScreen() {
                               handlePurchase(item);
                             }}
                             disabled={purchasingId === item.id}
-                            className={styles.btnPrimaryAction}
+                            className={`${styles.btnPrimaryAction} !px-3.5 !py-2 whitespace-nowrap shrink-0`}
                           >
                             {purchasingId === item.id ? (
                               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

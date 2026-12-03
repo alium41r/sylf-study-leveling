@@ -210,7 +210,7 @@ describe("Phase 3 cache wiring", () => {
       React.createElement(
         AuthProvider,
         { initialUser: SAMPLE_STATS } as React.ComponentProps<typeof AuthProvider>,
-        React.createElement(Sidebar, { isCollapsed: false, setIsCollapsed: vi.fn() }),
+        React.createElement(Sidebar),
         React.createElement(SessionInviteToast),
         React.createElement(Probe)
       )

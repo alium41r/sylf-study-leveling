@@ -59,8 +59,8 @@ vi.mock("framer-motion", async () => {
   return { motion, AnimatePresence: ({ children }: { children: React.ReactNode }) => children, useReducedMotion: () => state.reducedMotion };
 });
 
-function App({ mobile = false, collapsed = false, onClose = vi.fn() } = {}) {
-  return <SystemAIProvider><Sidebar isCollapsed={collapsed} setIsCollapsed={vi.fn()} mobile={mobile} onCloseMobile={onClose} /></SystemAIProvider>;
+function App({ mobile = false, onClose = vi.fn() } = {}) {
+  return <SystemAIProvider><Sidebar mobile={mobile} onCloseMobile={onClose} /></SystemAIProvider>;
 }
 const companion = () => document.querySelector("[data-sylf-companion]");
 const findLauncher = () => screen.findByRole("button", { name: /Ask Sylvie/ });
@@ -115,14 +115,14 @@ describe("Floating System companion", () => {
     expect(localStorage.getItem("sylf:companion-visible:1")).toBe("false");
     expect(companion()).not.toBeInTheDocument();
     view.unmount();
-    const nextVisit = render(<App collapsed />);
+    const nextVisit = render(<App />);
     expect(companion()).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show companion" })).toHaveAttribute("aria-pressed", "false");
     state.user = { ...state.user!, id: 2 };
-    nextVisit.rerender(<App collapsed />);
+    nextVisit.rerender(<App />);
     await waitFor(() => expect(companion()).toBeInTheDocument());
     state.user = { ...state.user!, id: 1 };
-    nextVisit.rerender(<App collapsed />);
+    nextVisit.rerender(<App />);
     expect(companion()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Show companion" }));
     await waitFor(() => expect(companion()).toBeInTheDocument());

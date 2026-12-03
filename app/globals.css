@@ -101,8 +101,7 @@
   --card-shadow: none;
 
   /* Spacing */
-  --sidebar-width: 280px;
-  --sidebar-collapsed-width: 58px;
+  --spaces-rail-width: 80px; /* The Spaces rail, centred under the switcher's corner icon */
 
   /* Liquid Glass Tokens (UI/UX Pro Max Architecture) */
   --glass-liquid-bg: rgba(13, 17, 28, 0.68);

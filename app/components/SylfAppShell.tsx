@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import SidebarWrapper from "./SidebarWrapper";
+import { showsSpacesNavigation, spaceForPath, transitionDirection, type SpaceId } from "@/lib/spaces-navigation";
 
 export interface SylfAppShellProps {
   children: React.ReactNode;
@@ -27,17 +28,53 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
 }
 
 /**
+ * A Space change moves the page in from the side the new Space sits on in the switcher, as Sylf Native's SpaceStage
+ * does: a short glide with a slight scale (none into Workspace), or a plain fade with reduced motion. Pages within one
+ * Space change without it. Only transform and opacity animate, and nothing remounts.
+ */
+function useSpaceEntrance(pathname: string | null) {
+  const mainRef = useRef<HTMLElement>(null);
+  const previous = useRef<{ space: SpaceId; shows: boolean } | null>(null);
+
+  useLayoutEffect(() => {
+    const current = { space: spaceForPath(pathname), shows: showsSpacesNavigation(pathname) };
+    const before = previous.current;
+    previous.current = current;
+    if (!before || !before.shows || !current.shows || before.space === current.space) return;
+    const node = mainRef.current;
+    if (!node || typeof node.animate !== "function") return;
+    const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const direction = transitionDirection(before.space, current.space);
+    const scale = current.space === "workspace" ? "" : " scale(0.985)";
+    const animation = reduced
+      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "linear" })
+      : node.animate(
+          [
+            { opacity: 0, transform: `translate3d(${direction * 24}px, 0, 0)${scale}` },
+            { opacity: 1, transform: "none" },
+          ],
+          { duration: 340, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+        );
+    return () => animation.cancel();
+  }, [pathname]);
+
+  return mainRef;
+}
+
+/**
  * Canonical Application Shell — Shared between Next.js Web and Mobile Client.
  *
  * Provides the persistent structural container:
- *   • SidebarWrapper (desktop rail + mobile top bar + off-canvas drawer)
+ *   • SidebarWrapper (Spaces switcher + rail on desktop, top bar + Spaces drawer on mobile)
  *   • Main content outlet with centralized safe-area padding
  *   • Static viewport locking for immersive fullscreen pages (Focus timer, AI system chat)
+ *   • The Space entrance motion when navigation crosses between Home, Workspace and Sylf World
  */
 export function SylfAppShell({ children }: SylfAppShellProps) {
   const pathname = usePathname();
   const isStatic = isStaticViewportRoute(pathname);
   const isFocusScreen = pathname === "/focus" || pathname?.startsWith("/focus/");
+  const mainRef = useSpaceEntrance(pathname);
 
   const isSettingsScreen =
     pathname === "/settings" || Boolean(pathname?.startsWith("/settings/"));
@@ -66,6 +103,7 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
     >
       <SidebarWrapper />
       <main
+        ref={mainRef}
         className={
           isStatic
             ? "flex-1 w-full min-w-0 flex flex-col h-full min-h-0 overflow-hidden overscroll-none"

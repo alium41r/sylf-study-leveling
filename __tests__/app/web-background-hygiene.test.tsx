@@ -533,7 +533,7 @@ describe("web background hygiene", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       setVisibility("hidden");
-      render(<Sidebar isCollapsed={false} setIsCollapsed={vi.fn()} />);
+      render(<Sidebar />);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(120_000);

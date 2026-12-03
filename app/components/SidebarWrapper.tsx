@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { PanelLeft } from "lucide-react";
 import Sidebar from "./Sidebar";
 import UserAvatar from "./UserAvatar";
 import { useAuth } from "./AuthProvider";
@@ -12,27 +11,23 @@ import { useProfileModal } from "./ProfileModalContext";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
 import { lockPageScroll } from "../../lib/scroll-lock";
 import { MOTION_SPRING } from "../../lib/motion";
-
-const PUBLIC_PATHS = ["/", "/companion-prototype", "/login", "/register", "/focus", "/onboarding"];
+import { SPACE_LABELS, showsSpacesNavigation, spaceForPath } from "../../lib/spaces-navigation";
+import { CORNER_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
 /**
  * Conditionally renders the Sidebar only on authenticated (non-public) pages.
  *
- * Viewport separation:
- *  - Desktop (md+): static/collapsible sidebar rail in flex flow (+ spacer).
- *  - Mobile (< 768px): the inline rail + spacer are hidden; navigation lives
- *    in an absolute off-canvas drawer (`fixed inset-y-0 left-0 z-50 w-72`)
- *    toggled by a sticky mobile header with a hamburger trigger, plus a
- *    backdrop layer that closes the drawer on tap.
+ * Navigation follows Sylf Native's Spaces (Home, Workspace, Sylf World):
+ *  - Desktop (md+): the Spaces switcher in the top-left corner above a compact
+ *    rail with the current Space's pages, plus a spacer in flex flow.
+ *  - Mobile (< 768px): the rail + spacer are hidden; a sticky top bar carries
+ *    the Spaces icon, which opens a floating drawer with a tab per Space and
+ *    that Space's pages, plus a backdrop layer that closes the drawer on tap.
  */
 export default function SidebarWrapper() {
   const pathname = usePathname();
-  const isPublicPage =
-    PUBLIC_PATHS.includes(pathname) ||
-    pathname.startsWith("/settings") ||
-    pathname.startsWith("/focus-party");
+  const isPublicPage = !showsSpacesNavigation(pathname);
   const isChatPage = pathname.startsWith("/social/chat");
-  const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Close the mobile drawer after in-drawer navigation
@@ -60,20 +55,16 @@ export default function SidebarWrapper() {
 
   return (
     <>
-      {/* ─── Desktop Sidebar (flex flow, md and above) ─────── */}
-      <Sidebar isCollapsed={isCollapsed} setIsCollapsed={setIsCollapsed} />
+      {/* ─── Desktop Spaces rail and switcher (md and above) ─────── */}
+      <Sidebar />
 
-      {/* Spacer div to push main content right of the fixed wall-dock sidebar (desktop only) */}
+      {/* Spacer div to push main content right of the fixed rail (desktop only) */}
       <div
+        aria-hidden="true"
         className="hidden md:block"
         style={{
-          width: isCollapsed
-            ? "var(--sidebar-collapsed-width)"
-            : "var(--sidebar-width)",
-          minWidth: isCollapsed
-            ? "var(--sidebar-collapsed-width)"
-            : "var(--sidebar-width)",
-          transition: "width 0.3s cubic-bezier(0.16, 1, 0.3, 1), min-width 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+          width: "calc(var(--spaces-rail-width) + env(safe-area-inset-left, 0px))",
+          minWidth: "calc(var(--spaces-rail-width) + env(safe-area-inset-left, 0px))",
           flexShrink: 0,
         }}
       />
@@ -112,14 +103,9 @@ export default function SidebarWrapper() {
                 }}
                 role="dialog"
                 aria-modal="true"
-                aria-label="Navigation menu"
+                aria-label="Spaces and pages"
               >
-                <Sidebar
-                  isCollapsed={false}
-                  setIsCollapsed={() => {}}
-                  mobile
-                  onCloseMobile={() => setIsMobileMenuOpen(false)}
-                />
+                <Sidebar mobile onCloseMobile={() => setIsMobileMenuOpen(false)} />
               </motion.div>
             </>
           )}
@@ -130,12 +116,13 @@ export default function SidebarWrapper() {
 }
 
 /**
- * Mobile-only sticky header: hamburger drawer trigger, rank badge, and
+ * Mobile-only sticky header: the Spaces icon (drawer trigger), rank badge, and
  * quick HP / Sylph status. Rendered only below the md breakpoint.
  */
 function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user } = useAuth();
   const { openProfile } = useProfileModal();
+  const space = spaceForPath(usePathname());
 
   const hp = Number(user?.hp ?? 0);
   const maxHp = Number(user?.maxHp ?? 100);
@@ -157,11 +144,12 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <button
           type="button"
           onClick={onOpenMenu}
-          aria-label="Open navigation menu"
-          title="Open sidebar"
-          className="w-10 h-10 shrink-0 flex items-center justify-center rounded-lg border border-border-subtle bg-bg-panel/70 text-text-primary hover:border-border-active hover:text-accent-primary-light transition-colors"
+          aria-label={`Open navigation menu. Current Space: ${SPACE_LABELS[space]}`}
+          aria-haspopup="dialog"
+          title="Spaces"
+          className="w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] hover:border-border-active hover:text-[var(--accent-text,var(--accent-primary))] active:scale-95 transition-colors"
         >
-          <PanelLeft className="w-5 h-5 text-text-secondary" />
+          <SpaceGlyph name={CORNER_GLYPH[space]} size={20} active />
         </button>
 
         <button

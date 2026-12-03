@@ -1,12 +1,19 @@
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act, within, cleanup } from "@testing-library/react";
 import Sidebar from "@/app/components/Sidebar";
 
-// Mock dependencies
-const mockUser = {
+// The Spaces navigation: the corner switcher, the current Space's rail, its foot, and the mobile drawer.
+
+const state = vi.hoisted(() => ({
+  pathname: "/dashboard",
+  push: vi.fn(),
+  user: null as Record<string, unknown> | null,
+}));
+
+const baseUser = {
   id: 1,
-  email: "alium41r@gmail.com",
+  email: "scholar@example.com",
   username: "ali",
   name: "ali",
   hunterRank: "E",
@@ -21,7 +28,7 @@ const mockUser = {
   hasCompletedOnboarding: true,
   createdAt: "2026-01-01T00:00:00.000Z",
   avatarUrl: "https://example.com/avatar.jpg",
-  isAdmin: true,
+  isAdmin: false,
 };
 
 const mockLogout = vi.fn();
@@ -34,174 +41,267 @@ vi.mock("@/app/components/system/SystemAIProvider", () => ({
 }));
 
 vi.mock("@/app/components/AuthProvider", () => ({
-  useAuth: () => ({
-    user: mockUser,
-    logout: mockLogout,
-    refreshStats: vi.fn(),
-  }),
+  useAuth: () => ({ user: state.user, logout: mockLogout, refreshStats: vi.fn() }),
 }));
 
 vi.mock("@/app/components/SettingsContext", () => ({
-  useSettings: () => ({
-    openSettings: mockOpenSettings,
-  }),
+  useSettings: () => ({ openSettings: mockOpenSettings }),
 }));
 
 vi.mock("@/app/components/ProfileModalContext", () => ({
-  useProfileModal: () => ({
-    openProfile: mockOpenProfile,
-  }),
+  useProfileModal: () => ({ openProfile: mockOpenProfile }),
 }));
+
+vi.mock("@/lib/client-prefetch", () => ({ prefetchRouteData: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
+  usePathname: () => state.pathname,
+  useRouter: () => ({ push: state.push }),
 }));
 
-// Mock fetch for notifications
-global.fetch = vi.fn(() =>
-  Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve([]),
-  } as Response)
-);
+async function renderSidebar(props: React.ComponentProps<typeof Sidebar> = {}) {
+  let result!: ReturnType<typeof render>;
+  await act(async () => {
+    result = render(<Sidebar {...props} />);
+  });
+  return result;
+}
 
-describe("Sidebar Layout and Animation Tests", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+const rail = () => screen.getByRole("navigation", { name: /pages$/ });
+const railLinks = () => within(rail()).getAllByRole("link");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  state.pathname = "/dashboard";
+  state.user = { ...baseUser };
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => [] })));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Spaces rail", () => {
+  it("shows Home's pages at /dashboard with Today selected", async () => {
+    await renderSidebar();
+    expect(screen.getByRole("navigation", { name: "Home pages" })).toBeInTheDocument();
+    expect(railLinks().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Today", "/dashboard"],
+      ["Objectives", "/goals"],
+      ["Calendar", "/calendar"],
+      ["Timer", "/timer"],
+      ["Social", "/social"],
+    ]);
+    expect(within(rail()).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+    // Roving focus: only the selected page is in the tab order.
+    expect(railLinks().map((link) => link.getAttribute("tabindex"))).toEqual(["0", "-1", "-1", "-1", "-1"]);
+    expect(screen.getByTestId("rail-marker")).toBeInTheDocument();
   });
 
-  it("renders desktop expanded sidebar with correct elements and positions", async () => {
-    const setIsCollapsed = vi.fn();
-    let container: HTMLElement;
-    await act(async () => {
-      const rendered = render(
-        <Sidebar isCollapsed={false} setIsCollapsed={setIsCollapsed} />
-      );
-      container = rendered.container;
-    });
-
-    // Toggle button
-    const collapseBtn = screen.getByRole("button", { name: /collapse sidebar/i });
-    expect(collapseBtn).toBeDefined();
-
-    // System Hub button
-    const hubBtn = screen.getByRole("button", { name: /system hub/i });
-    expect(hubBtn).toBeDefined();
-
-    // Notifications button
-    const notifBtn = screen.getByRole("button", { name: /notifications/i });
-    expect(notifBtn).toBeDefined();
-
-    // Scholar profile card with name and rank
-    expect(screen.getByText("ali")).toBeDefined();
-    expect(screen.getByText("E-Rank • Lv. 4")).toBeDefined();
-
-    // Navigation links
-    expect(screen.getByText("Home")).toBeDefined();
-    expect(screen.getByText("Timer")).toBeDefined();
-    expect(screen.getByText("Social")).toBeDefined();
-    const sylvie = screen.getByRole("link", { name: "Sylvie" });
+  it("shows Workspace's pages on Sylvie's page, keeping Sylvie's own icon", async () => {
+    state.pathname = "/system";
+    await renderSidebar();
+    expect(screen.getByRole("navigation", { name: "Workspace pages" })).toBeInTheDocument();
+    const sylvie = within(rail()).getByRole("link", { name: "Sylvie" });
     expect(sylvie).toHaveAttribute("href", "/system");
+    expect(sylvie).toHaveAttribute("aria-current", "page");
     expect(sylvie.querySelector("[data-sylvie-icon]")).toBeInTheDocument();
-    expect(screen.queryByText("The System")).toBeNull();
-    expect(screen.queryByText("AI", { exact: true })).toBeNull();
-    expect(screen.getByText("Objectives")).toBeDefined();
-    expect(screen.getByText("Calendar")).toBeDefined();
-    expect(screen.getByText("Locker")).toBeDefined();
-    expect(screen.getByText("Shop")).toBeDefined();
-    expect(screen.getByText("Studio")).toBeDefined();
-
-    // Logout button
-    const logoutBtn = screen.getByRole("button", { name: /logout/i });
-    expect(logoutBtn).toBeDefined();
-
-    // Check top container height in expanded mode
-    const topContainer = container!.querySelector(".relative.px-\\[3px\\]");
-    expect(topContainer).toBeDefined();
-    expect((topContainer as HTMLElement).style.height).toBe("112px");
+    expect(within(rail()).queryByRole("link", { name: /Studio/ })).toBeNull();
   });
 
-  it("renders desktop collapsed sidebar with sliding coordinate transforms", async () => {
-    const setIsCollapsed = vi.fn();
-    let container: HTMLElement;
-    await act(async () => {
-      const rendered = render(
-        <Sidebar isCollapsed={true} setIsCollapsed={setIsCollapsed} />
-      );
-      container = rendered.container;
-    });
-
-    // Expand button
-    const expandBtn = screen.getByRole("button", { name: /expand sidebar/i });
-    expect(expandBtn).toBeDefined();
-
-    // Check top container height in collapsed mode (190px for vertical stack)
-    const topContainer = container!.querySelector(".relative.px-\\[3px\\]");
-    expect(topContainer).toBeDefined();
-    expect((topContainer as HTMLElement).style.height).toBe("190px");
-
-    // System Hub button container should be transformed to (0px, 50px, 0)
-    const hubContainer = screen.getByRole("button", { name: /system hub/i }).parentElement;
-    expect(hubContainer?.style.transform).toBe("translate3d(0px, 50px, 0)");
-
-    // Profile card button container should be transformed to (0px, 150px, 0) and contracted to 40px
-    const profileBtn = screen.getByRole("button", { name: /view profile card/i });
-    const profileContainer = profileBtn.parentElement;
-    expect(profileContainer?.style.transform).toBe("translate3d(0px, 150px, 0)");
-    expect(profileContainer?.style.width).toBe("40px");
-    expect(profileContainer?.style.height).toBe("40px");
-
-    // Tooltips should be present in collapsed mode
-    expect(screen.getByText("Expand Sidebar")).toBeDefined();
-    expect(screen.getByText("System Hub")).toBeDefined();
+  it("adds Studio to Workspace for administrators", async () => {
+    state.pathname = "/admin/background-studio";
+    state.user = { ...baseUser, isAdmin: true };
+    await renderSidebar();
+    const studio = within(rail()).getByRole("link", { name: /Studio/ });
+    expect(studio).toHaveAttribute("href", "/admin/background-studio");
+    expect(studio).toHaveAttribute("aria-current", "page");
   });
 
-  it("handles toggling collapse state via the toggle button", async () => {
-    const setIsCollapsed = vi.fn();
-    await act(async () => {
-      render(<Sidebar isCollapsed={false} setIsCollapsed={setIsCollapsed} />);
-    });
-
-    const toggleBtn = screen.getByRole("button", { name: /collapse sidebar/i });
-    await act(async () => {
-      fireEvent.click(toggleBtn);
-    });
-    expect(setIsCollapsed).toHaveBeenCalledWith(true);
+  it("shows Sylf World's pages in the shop, with /shop and /inventory as one page", async () => {
+    state.pathname = "/shop";
+    await renderSidebar();
+    expect(screen.getByRole("navigation", { name: "Sylf World pages" })).toBeInTheDocument();
+    expect(railLinks().map((link) => link.textContent)).toEqual(["Locker", "Shop"]);
+    expect(within(rail()).getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("handles clicking System Hub to open settings", async () => {
-    await act(async () => {
-      render(<Sidebar isCollapsed={false} setIsCollapsed={vi.fn()} />);
-    });
+  it("selects nothing on a Home page that has no place on the rail", async () => {
+    state.pathname = "/planner";
+    await renderSidebar();
+    expect(screen.getByRole("navigation", { name: "Home pages" })).toBeInTheDocument();
+    expect(railLinks().every((link) => !link.hasAttribute("aria-current"))).toBe(true);
+    expect(railLinks()[0]).toHaveAttribute("tabindex", "0");
+  });
 
-    const hubBtn = screen.getByRole("button", { name: /system hub/i });
+  it("moves focus along the rail with the arrow keys", async () => {
+    await renderSidebar();
+    const [today, objectives] = railLinks();
+    today.focus();
+    fireEvent.keyDown(today, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(objectives);
+    fireEvent.keyDown(objectives, { key: "ArrowUp" });
+    fireEvent.keyDown(today, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(railLinks()[4]);
+  });
+});
+
+describe("Spaces switcher", () => {
+  it("rests as a single icon that names the current Space, with the bar hidden", async () => {
+    await renderSidebar();
+    const icon = screen.getByRole("button", { name: "Spaces. Current Space: Home" });
+    expect(icon).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("navigation", { name: "Spaces" })).toBeNull();
+    expect(document.getElementById("sylf-spaces-bar")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("opens into Home, Workspace and Sylf World, leading to each Space's first page", async () => {
+    await renderSidebar();
     await act(async () => {
-      fireEvent.click(hubBtn);
+      fireEvent.click(screen.getByTestId("spaces-icon"));
+    });
+    const bar = screen.getByRole("navigation", { name: "Spaces" });
+    const links = within(bar).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Home", "/dashboard"],
+      ["Workspace", "/notes"],
+      ["Sylf World", "/locker"],
+    ]);
+    expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("spaces-icon")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("returns each Space to the page last opened in it", async () => {
+    localStorage.setItem("sylf.web.spaces.v1:1", JSON.stringify({ workspace: "sylvie", world: "shop" }));
+    state.pathname = "/calendar";
+    await renderSidebar();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("spaces-icon"));
+    });
+    const bar = screen.getByRole("navigation", { name: "Spaces" });
+    expect(within(bar).getByRole("link", { name: "Workspace" })).toHaveAttribute("href", "/system");
+    expect(within(bar).getByRole("link", { name: "Sylf World" })).toHaveAttribute("href", "/inventory");
+    expect(within(bar).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/calendar");
+    expect(JSON.parse(localStorage.getItem("sylf.web.spaces.v1:1")!)).toEqual({ home: "calendar", workspace: "sylvie", world: "shop" });
+  });
+
+  it("closes on Escape and on an outside click, returning focus to the icon", async () => {
+    await renderSidebar();
+    const icon = screen.getByTestId("spaces-icon");
+    await act(async () => {
+      fireEvent.click(icon);
+    });
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    expect(icon).toHaveAttribute("aria-expanded", "false");
+    expect(document.activeElement).toBe(icon);
+    await act(async () => {
+      fireEvent.click(icon);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("spaces-outside"));
+    });
+    expect(icon).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("goes straight to a Space with Alt + 1, 2 or 3, but not while typing", async () => {
+    await renderSidebar();
+    await act(async () => {
+      fireEvent.keyDown(window, { code: "Digit2", key: "2", altKey: true });
+    });
+    expect(state.push).toHaveBeenCalledWith("/notes");
+    await act(async () => {
+      fireEvent.keyDown(window, { code: "Digit1", key: "1", altKey: true });
+    });
+    expect(state.push).toHaveBeenCalledTimes(1);
+
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    await act(async () => {
+      fireEvent.keyDown(input, { code: "Digit3", key: "3", altKey: true });
+    });
+    expect(state.push).toHaveBeenCalledTimes(1);
+    input.remove();
+  });
+});
+
+describe("Rail foot", () => {
+  it("keeps the companion toggle, notifications and the System Hub", async () => {
+    await renderSidebar();
+    expect(screen.getByRole("button", { name: "Hide companion" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Open System Hub" }));
     });
     expect(mockOpenSettings).toHaveBeenCalled();
   });
 
-  it("handles clicking Profile card to open profile modal", async () => {
+  it("opens the account menu with the profile and logout", async () => {
+    await renderSidebar();
+    const account = screen.getByRole("button", { name: "Account: ali" });
     await act(async () => {
-      render(<Sidebar isCollapsed={false} setIsCollapsed={vi.fn()} />);
+      fireEvent.click(account);
     });
-
-    const profileBtn = screen.getByRole("button", { name: /view profile card/i });
+    const menu = screen.getByRole("menu", { name: "Account" });
+    expect(within(menu).getByText("E-Rank • Lv. 4")).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(profileBtn);
+      fireEvent.click(within(menu).getByRole("menuitem", { name: "View profile" }));
     });
     expect(mockOpenProfile).toHaveBeenCalledWith("ali");
-  });
 
-  it("handles clicking Logout to trigger logout", async () => {
     await act(async () => {
-      render(<Sidebar isCollapsed={false} setIsCollapsed={vi.fn()} />);
+      fireEvent.click(account);
     });
-
-    const logoutBtn = screen.getByRole("button", { name: /logout/i });
     await act(async () => {
-      fireEvent.click(logoutBtn);
+      fireEvent.click(within(screen.getByRole("menu", { name: "Account" })).getByRole("menuitem", { name: "Logout" }));
     });
     expect(mockLogout).toHaveBeenCalled();
+  });
+});
+
+describe("Mobile drawer", () => {
+  it("shows a tab per Space and the viewed Space's pages, starting with the current Space", async () => {
+    const onClose = vi.fn();
+    await renderSidebar({ mobile: true, onCloseMobile: onClose });
+    const tabs = screen.getByRole("tablist", { name: "Spaces" });
+    expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Home (current)", "Workspace", "Sylf World"]);
+    expect(within(tabs).getByRole("tab", { name: /Home/ })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByRole("tabpanel")).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
+
+    await act(async () => {
+      fireEvent.click(within(tabs).getByRole("tab", { name: "Sylf World" }));
+    });
+    expect(within(tabs).getByRole("tab", { name: "Sylf World" })).toHaveAttribute("aria-selected", "true");
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Locker", "/locker"],
+      ["Shop", "/inventory"],
+    ]);
+    await act(async () => {
+      fireEvent.click(within(panel).getByRole("link", { name: "Locker" }));
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("keeps the profile card, System Hub and logout in the drawer", async () => {
+    await renderSidebar({ mobile: true });
+    expect(screen.getByText("E-Rank • Lv. 4")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /view profile card/i }));
+    });
+    expect(mockOpenProfile).toHaveBeenCalledWith("ali");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Open System Hub" }));
+    });
+    expect(mockOpenSettings).toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+    });
+    expect(mockLogout).toHaveBeenCalled();
+    // The desktop switcher is not part of the drawer.
+    expect(screen.queryByTestId("spaces-icon")).toBeNull();
   });
 });

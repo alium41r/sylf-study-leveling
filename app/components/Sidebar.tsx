@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeft, Bell, Sparkles, NotebookPen } from "lucide-react";
+import { Bell, Sparkles, NotebookPen, LogOut, UserRound } from "lucide-react";
 import { SylvieIcon, ObjectiveTargetIcon } from "@/app/components/icons";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { useProfileModal } from "./ProfileModalContext";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { MOTION_SPRING } from "@/lib/motion";
 import { useSystemAI } from "./system/SystemAIProvider";
 import {
@@ -20,6 +20,19 @@ import {
   subscribeClientCache,
 } from "@/lib/client-data-cache";
 import { prefetchRouteData } from "@/lib/client-prefetch";
+import {
+  SPACE_LABELS,
+  SPACE_ORDER,
+  destinationsFor,
+  indexForKey,
+  transitionDirection,
+  type DestinationId,
+  type SpaceDestination,
+  type SpaceId,
+} from "@/lib/spaces-navigation";
+import { useSpaces, useSpaceShortcuts } from "./spaces/useSpaces";
+import { SpacesSwitcher, SWITCHER_CONTROL, SWITCHER_TOP } from "./spaces/SpacesSwitcher";
+import { SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
 const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
 
@@ -31,99 +44,243 @@ interface SystemMessage {
   createdAt: string;
 }
 
-const NAV_ITEMS = [
-  {
-    href: "/dashboard",
-    label: "Home",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/timer",
-    label: "Timer",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/social",
-    label: "Social",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-      </svg>
-    ),
-  },
-  {
-    href: "/system",
-    label: "Sylvie",
-    icon: <SylvieIcon size={20} />,
-  },
-  {
-    href: "/goals",
-    label: "Objectives",
-    icon: <ObjectiveTargetIcon size={20} />,
-  },
-  {
-    href: "/calendar",
-    label: "Calendar",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-      </svg>
-    ),
-  },
-  { href: "/notes", label: "Notes", icon: <NotebookPen size={20} /> },
-  {
-    href: "/locker",
-    label: "Locker",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-      </svg>
-    ),
-  },
-  {
-    href: "/inventory",
-    label: "Shop",
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-      </svg>
-    ),
-  },
-];
+const svgIcon = (d: string) => (
+  <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={d} />
+  </svg>
+);
+
+/** The web keeps its own page icons; only Today takes Native's glyph, since Home is now the Space. */
+const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
+  today: <SpaceGlyph name="today" size={22} />,
+  objectives: <ObjectiveTargetIcon size={22} />,
+  calendar: svgIcon("M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"),
+  timer: svgIcon("M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"),
+  social: svgIcon(
+    "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
+  ),
+  notes: <NotebookPen size={22} strokeWidth={1.8} aria-hidden="true" />,
+  sylvie: <SylvieIcon size={22} />,
+  studio: svgIcon("M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"),
+  locker: svgIcon("M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"),
+  shop: svgIcon("M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"),
+};
+
+function classifyNotification(n: SystemMessage) {
+  const content = n.content || "";
+  let label = n.type || "SYSTEM";
+  let style = "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
+  if (content.includes("[FRIEND_REQUEST]") || content.toLowerCase().includes("friend request")) {
+    label = "FRIEND REQUEST";
+    style = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
+  } else if (content.includes("[GROUP_ADDED]") || content.toLowerCase().includes("added you to the group")) {
+    label = "GROUP";
+    style = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
+  } else if (content.includes("[DIRECT_MESSAGE]") || content.toLowerCase().includes("direct message")) {
+    label = "DIRECT MESSAGE";
+    style = "bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30";
+  } else if (content.includes("[GROUP_CHAT]") || content.toLowerCase().includes("group chat")) {
+    label = "GROUP CHAT";
+    style = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
+  } else if (content.includes("[ACHIEVEMENT]") || n.type === "REWARD") {
+    label = "ACHIEVEMENT";
+    style = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
+  } else if (n.type === "LEVEL_UP" || content.toLowerCase().includes("level up")) {
+    label = "LEVEL UP";
+    style = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
+  } else if (n.type === "STREAK" || content.toLowerCase().includes("streak")) {
+    label = "STREAK";
+    style = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
+  } else if (n.type === "QUEST" || content.toLowerCase().includes("quest")) {
+    label = "QUEST";
+    style = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
+  } else if (n.type === "WARNING") {
+    label = "ALERT";
+    style = "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30";
+  }
+  return { label, style, clean: content.replace(/^\[[A-Z_]+\]\s*/, "") };
+}
+
+/** Hover and keyboard-focus label for the rail's icon-only controls. */
+function RailTooltip({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "danger" }) {
+  return (
+    <div
+      role="tooltip"
+      className={`absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:translate-x-0 group-focus-within:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border ${
+        tone === "danger" ? "text-rose-500 dark:text-rose-400 border-rose-500/30" : "text-text-primary border-[var(--border-subtle)]"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
+const RAIL_ITEM = 56;
+const RAIL_GAP = 4;
+const RAIL_MARKER = 22;
+
+/** Roving focus along a list of links: Up and Down (or Left and Right) move and wrap, Home and End jump. */
+function rovingKeyDown(axis: "vertical" | "horizontal") {
+  return (event: ReactKeyboardEvent<HTMLElement>) => {
+    const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-roving]"));
+    const next = indexForKey(event.key, nodes.indexOf(document.activeElement as HTMLElement), nodes.length, axis);
+    if (next !== null) {
+      event.preventDefault();
+      nodes[next]?.focus();
+    }
+  };
+}
+
+/** The current Space's destinations: a column of icons with their labels, and the Marker along the rail's edge. */
+function SpaceRail({
+  space,
+  direction,
+  destinations,
+  active,
+  userId,
+}: {
+  space: SpaceId;
+  direction: number;
+  destinations: SpaceDestination[];
+  active: SpaceDestination | null;
+  userId: number | undefined;
+}) {
+  const reduced = useReducedMotion() ?? false;
+  const index = active ? destinations.findIndex((destination) => destination.id === active.id) : -1;
+  const focusIndex = index >= 0 ? index : 0;
+  return (
+    <nav aria-label={`${SPACE_LABELS[space]} pages`} data-space-rail={space} onKeyDown={rovingKeyDown("vertical")} className="my-auto w-full">
+    <motion.div
+      className="relative flex w-full flex-col items-center"
+      style={{ gap: RAIL_GAP }}
+      initial={reduced || direction === 0 ? { opacity: 0 } : { opacity: 0, x: direction * 12 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={reduced ? { duration: 0.12 } : { opacity: { duration: 0.18 }, x: { type: "spring", stiffness: 210, damping: 32, mass: 1 } }}
+    >
+      {destinations.map((destination, position) => {
+        const selected = destination.id === active?.id;
+        return (
+          <Link
+            key={destination.id}
+            href={destination.href}
+            data-roving
+            data-destination={destination.id}
+            aria-current={selected ? "page" : undefined}
+            tabIndex={position === focusIndex ? 0 : -1}
+            onMouseEnter={() => prefetchRouteData(destination.href, userId)}
+            onFocus={() => prefetchRouteData(destination.href, userId)}
+            className={`group relative flex w-16 flex-col items-center justify-center gap-1 rounded-2xl transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+              selected
+                ? "bg-[var(--accent-primary-dim)] text-[var(--text-primary)]"
+                : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
+            }`}
+            style={{ height: RAIL_ITEM }}
+          >
+            <span
+              className={`relative flex h-6 w-6 items-center justify-center transition-colors duration-200 ${
+                selected ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))] group-hover:text-[var(--accent-text,var(--accent-primary))]"
+              }`}
+            >
+              {DESTINATION_ICONS[destination.id]}
+              {destination.adminOnly ? (
+                <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
+              ) : null}
+            </span>
+            <span className="max-w-full truncate px-1 font-['Rajdhani'] text-[11px] font-bold leading-none tracking-wide">
+              {destination.label}
+              {destination.adminOnly ? <span className="sr-only"> (admin)</span> : null}
+            </span>
+          </Link>
+        );
+      })}
+      {/* The Marker travels along the rail's edge to the selected page, and steps aside on pages off the rail. */}
+      <motion.span
+        aria-hidden="true"
+        data-testid="rail-marker"
+        className="pointer-events-none absolute left-[3px] top-0 w-[3px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
+        style={{ height: RAIL_MARKER }}
+        initial={false}
+        animate={{ y: focusIndex * (RAIL_ITEM + RAIL_GAP) + (RAIL_ITEM - RAIL_MARKER) / 2, opacity: index >= 0 ? 1 : 0 }}
+        transition={reduced ? { duration: 0.12 } : { y: MOTION_SPRING.pill, opacity: { duration: 0.16 } }}
+      />
+    </motion.div>
+    </nav>
+  );
+}
 
 interface SidebarProps {
-  isCollapsed: boolean;
-  setIsCollapsed: (val: boolean) => void;
   /**
-   * Mobile drawer variant: renders inside the off-canvas drawer container
-   * (in-flow, full height, never collapsed) instead of the desktop fixed rail.
+   * Mobile drawer variant: renders inside the off-canvas drawer container (in flow, full height) with the Spaces as
+   * tabs above the chosen Space's pages, instead of the desktop rail and corner switcher.
    */
   mobile?: boolean;
   onCloseMobile?: () => void;
 }
 
-export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, onCloseMobile }: SidebarProps) {
+export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
   const { user, logout, refreshStats } = useAuth();
   const { openSettings } = useSettings();
   const { openProfile } = useProfileModal();
   const { companionVisible, toggleCompanion } = useSystemAI();
+  const reduced = useReducedMotion() ?? false;
+  const isAdmin = Boolean(user?.isAdmin);
+  const spaces = useSpaces({ userId: user?.id, isAdmin });
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  useSpaceShortcuts(!mobile && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
+
+  // The rail belongs to its Space: a new Space's rail arrives from the side it sits on in the switcher.
+  const [railStage, setRailStage] = useState<{ space: SpaceId; direction: number }>({ space: spaces.space, direction: 0 });
+  if (railStage.space !== spaces.space) {
+    setRailStage({ space: spaces.space, direction: transitionDirection(railStage.space, spaces.space) });
+  }
+
+  // In the drawer, a Space tab shows that Space's pages before anything is opened.
+  const [viewed, setViewed] = useState<{ space: SpaceId; direction: number }>({ space: spaces.space, direction: 0 });
+  const [viewedFor, setViewedFor] = useState(spaces.space);
+  if (viewedFor !== spaces.space) {
+    setViewedFor(spaces.space);
+    setViewed({ space: spaces.space, direction: 0 });
+  }
+
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const accountButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(event.target as Node)) setAccountOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAccountOpen(false);
+        accountButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    const frame = requestAnimationFrame(() => accountRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus());
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      cancelAnimationFrame(frame);
+    };
+  }, [accountOpen]);
 
   const handleOpenProfile = () => {
     if (user?.username) {
       openProfile(user.username);
+      setAccountOpen(false);
       if (mobile && onCloseMobile) {
         onCloseMobile();
       }
     }
+  };
+
+  const handleLogout = () => {
+    setAccountOpen(false);
+    void Promise.resolve(logout()).catch(() => { /* AuthProvider displays the durable Notes recovery notice. */ });
   };
 
   const [notifications, setNotifications] = useState<SystemMessage[]>([]);
@@ -367,66 +524,109 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
     }
   };
 
+  const displayName = user.name || user.username || "Scholar";
+  const avatarInitial = (user.name || user.username || "S").charAt(0).toUpperCase();
+  const rankLine = `${user.hunterRank}-Rank • Lv. ${user.level}`;
+
+  const renderAvatar = (className: string, textClass: string) => (
+    <span className={`overflow-hidden bg-[var(--surface-1)] flex items-center justify-center shrink-0 ${className}`}>
+      {user.avatarUrl ? (
+        <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
+      ) : (
+        <span className={`font-bold font-['Rajdhani'] text-emerald-400 ${textClass}`}>{avatarInitial}</span>
+      )}
+    </span>
+  );
+
+  const renderNotificationItems = (compact: boolean) =>
+    notifications.map((n, idx) => {
+      const { label, style, clean } = classifyNotification(n);
+      return compact ? (
+        <div key={n.id}>
+          <div className={`p-2.5 rounded-lg text-sm transition-colors ${!n.read ? "bg-accent-primary-dim" : "bg-transparent hover:bg-bg-shadow/50"}`}>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${style}`}>{label}</span>
+              <span className="text-[10px] font-mono text-text-muted">{new Date(n.createdAt).toLocaleDateString()}</span>
+            </div>
+            <div className="text-text-primary text-xs leading-relaxed">
+              <Suspense fallback={<span>{clean}</span>}>
+                <MarkdownRenderer content={clean} compact />
+              </Suspense>
+            </div>
+          </div>
+          {idx < notifications.length - 1 && <hr className="border-border-subtle my-1 mx-1" />}
+        </div>
+      ) : (
+        <div
+          key={n.id}
+          className={`p-3 rounded-xl border transition-colors ${
+            !n.read ? "bg-accent-primary-dim/20 border-accent-primary-mid/40 shadow-sm" : "bg-bg-abyss/70 border-border-subtle"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${style}`}>{label}</span>
+            <span className="text-[10px] font-mono text-text-muted">{new Date(n.createdAt).toLocaleDateString()}</span>
+          </div>
+          <div className="text-text-primary text-xs leading-relaxed">
+            <Suspense fallback={<span>{clean}</span>}>
+              <MarkdownRenderer content={clean} compact />
+            </Suspense>
+          </div>
+        </div>
+      );
+    });
+
+  const footButton = (active: boolean) =>
+    `w-11 h-11 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+      active
+        ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]"
+        : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)] hover:text-[var(--accent-text,var(--accent-primary))]"
+    }`;
+
   // Reusable notification button & dropdown renderer
   const renderNotificationButton = () => (
     <div className={`relative pointer-events-auto ${showNotifications ? "z-50" : "z-10"} group`} ref={notifRef}>
       <button
-        className={`w-10 h-10 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
-          showNotifications
-            ? "border-2 border-accent-primary text-[var(--accent-text,var(--accent-primary))] bg-accent-primary/20 shadow-[0_0_16px_var(--accent-primary-dim)]"
-            : "border-[var(--border-subtle)] bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:border-accent-primary/50 hover:shadow-[0_0_12px_var(--accent-primary-dim)]"
-        }`}
+        className={
+          mobile
+            ? `w-10 h-10 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
+                showNotifications
+                  ? "border-2 border-accent-primary text-[var(--accent-text,var(--accent-primary))] bg-accent-primary/20"
+                  : "border-[var(--border-subtle)] bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:border-accent-primary/50"
+              }`
+            : footButton(showNotifications)
+        }
         onClick={handleOpenNotifications}
         aria-label="Notifications"
+        aria-expanded={showNotifications}
       >
-        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-        </svg>
+        <Bell className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
         )}
       </button>
 
-      {/* Tooltip when collapsed */}
-      {isCollapsed && !showNotifications && (
-        <div 
-          role="tooltip"
-          className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-text-primary uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-[var(--border-subtle)]"
-        >
-          Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
-        </div>
-      )}
+      {!mobile && !showNotifications && <RailTooltip>Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}</RailTooltip>}
 
       {/* ─── Notifications Dropdown (Desktop Only) ────────── */}
       <AnimatePresence>
         {!mobile && showNotifications && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -6 }}
+            initial={{ opacity: 0, scale: 0.95, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -6 }}
+            exit={{ opacity: 0, scale: 0.95, y: 6 }}
             transition={MOTION_SPRING.popover}
-            className={`absolute ${
-              isCollapsed
-                ? "top-0 left-14 liquid-glass-sidebar border border-[var(--border-subtle)] shadow-[0_25px_50px_-12px_rgba(0,0,0,0.8)]"
-                : "top-12 left-0 bg-[var(--surface-1)] border border-[var(--border-subtle)] shadow-2xl"
-            } w-80 max-h-96 overflow-y-auto rounded-[24px] p-4 custom-scrollbar z-[100]`}
-            style={
-              !isCollapsed
-                ? {
-                    backgroundColor: "var(--surface-1)",
-                    backdropFilter: "none",
-                    WebkitBackdropFilter: "none",
-                    boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border-subtle)",
-                  }
-                : undefined
-            }
+            className="absolute bottom-0 left-full ml-3 w-80 max-h-96 overflow-y-auto rounded-[24px] p-4 custom-scrollbar z-[100] border border-[var(--border-subtle)]"
+            style={{
+              transformOrigin: "bottom left",
+              backgroundColor: "var(--surface-1)",
+              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border-subtle)",
+            }}
           >
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle">
-              <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">
-                SYSTEM NOTIFICATIONS
-              </h3>
+              <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">SYSTEM NOTIFICATIONS</h3>
               {notifications.length > 0 && (
-                <button 
+                <button
                   onClick={handleClearNotifications}
                   className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-['Rajdhani']"
                 >
@@ -437,65 +637,7 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
             {notifications.length === 0 ? (
               <p className="text-xs text-text-muted p-4 text-center">No recent messages.</p>
             ) : (
-              <div className="flex flex-col gap-1.5">
-                {notifications.map((n, idx) => {
-                  const content = n.content || "";
-                  let badgeLabel = n.type || "SYSTEM";
-                  let badgeStyle = "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
-
-                  if (content.includes("[FRIEND_REQUEST]") || content.toLowerCase().includes("friend request")) {
-                    badgeLabel = "FRIEND REQUEST";
-                    badgeStyle = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
-                  } else if (content.includes("[GROUP_ADDED]") || content.toLowerCase().includes("added you to the group")) {
-                    badgeLabel = "GROUP";
-                    badgeStyle = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-                  } else if (content.includes("[DIRECT_MESSAGE]") || content.toLowerCase().includes("direct message")) {
-                    badgeLabel = "DIRECT MESSAGE";
-                    badgeStyle = "bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30";
-                  } else if (content.includes("[GROUP_CHAT]") || content.toLowerCase().includes("group chat")) {
-                    badgeLabel = "GROUP CHAT";
-                    badgeStyle = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-                  } else if (content.includes("[ACHIEVEMENT]") || n.type === "REWARD") {
-                    badgeLabel = "ACHIEVEMENT";
-                    badgeStyle = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-                  } else if (n.type === "LEVEL_UP" || content.toLowerCase().includes("level up")) {
-                    badgeLabel = "LEVEL UP";
-                    badgeStyle = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-                  } else if (n.type === "STREAK" || content.toLowerCase().includes("streak")) {
-                    badgeLabel = "STREAK";
-                    badgeStyle = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-                  } else if (n.type === "QUEST" || content.toLowerCase().includes("quest")) {
-                    badgeLabel = "QUEST";
-                    badgeStyle = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-                  } else if (n.type === "WARNING") {
-                    badgeLabel = "ALERT";
-                    badgeStyle = "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30";
-                  }
-
-                  const cleanContent = content.replace(/^\[[A-Z_]+\]\s*/, "");
-
-                  return (
-                    <div key={n.id}>
-                      <div className={`p-2.5 rounded-lg text-sm transition-colors ${!n.read ? "bg-accent-primary-dim" : "bg-transparent hover:bg-bg-shadow/50"}`}>
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${badgeStyle}`}>
-                            {badgeLabel}
-                          </span>
-                          <span className="text-[10px] font-mono text-text-muted">{new Date(n.createdAt).toLocaleDateString()}</span>
-                        </div>
-                        <div className="text-text-primary text-xs leading-relaxed">
-                          <Suspense fallback={<span>{cleanContent}</span>}>
-                            <MarkdownRenderer content={cleanContent} compact />
-                          </Suspense>
-                        </div>
-                      </div>
-                      {idx < notifications.length - 1 && (
-                        <hr className="border-border-subtle my-1 mx-1" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              <div className="flex flex-col gap-1.5">{renderNotificationItems(true)}</div>
             )}
           </motion.div>
         )}
@@ -503,512 +645,174 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
     </div>
   );
 
-  return (
-    <aside
-      className={`flex flex-col ${
-        mobile
-          ? "relative h-full w-full overflow-y-auto liquid-glass-sidebar border border-[var(--sidebar-border,var(--border-subtle))] shadow-2xl rounded-[28px] py-5 px-2.5"
-          : "fixed left-0 top-0 bottom-0 z-50 overflow-visible hidden md:flex border-r border-[var(--sidebar-border,var(--border-subtle))] border-t-0 border-b-0 border-l-0 liquid-glass-sidebar py-3.5 px-1.5"
-      }`}
-      style={
-        mobile
-          ? undefined
-          : {
-              width: isCollapsed ? "var(--sidebar-collapsed-width)" : "var(--sidebar-width)",
-              height: "100vh",
-              transition: "width 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-              borderTop: "none",
-              borderBottom: "none",
-              borderLeft: "none",
-              borderRadius: "0px",
-            }
-      }
-    >
-      {/* Specular Liquid Glass Top Rim Highlight (mobile floating drawer only) */}
-      {mobile && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-white/12 via-white/5 to-transparent"
-        />
-      )}
+  const companionLabel = companionVisible ? "Hide companion" : "Show companion";
 
-      {/* Top: Controls + Scholar Profile */}
-      {mobile ? (
-        /* ─── Mobile Drawer Header (Static Full-Width) ─── */
-        <div className={`relative ${showNotifications ? "z-50" : "z-20"} pl-[3px] pr-2`}>
-          <div className={`flex items-center justify-between mb-3 relative ${showNotifications ? "z-30" : "z-10"}`}>
-            <div className="flex items-center gap-2">
-              <button
-                className="pointer-events-auto w-10 h-10 flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 rounded-2xl text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:shadow-[0_0_16px_var(--accent-primary-dim)] active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
-                onClick={openSettings}
-                aria-label="Open System Hub"
-                title="System Hub"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
+  if (mobile) {
+    const viewedDestinations = destinationsFor(viewed.space, { isAdmin });
+    const viewedIndex = SPACE_ORDER.indexOf(viewed.space);
+    const selectViewed = (space: SpaceId) => {
+      if (space === viewed.space) return;
+      setViewed({ space, direction: transitionDirection(viewed.space, space) });
+    };
+    return (
+      <aside
+        data-spaces-drawer
+        className="relative flex h-full w-full flex-col overflow-y-auto liquid-glass-sidebar border border-[var(--sidebar-border,var(--border-subtle))] shadow-2xl rounded-[28px] py-5 px-3"
+      >
+        {/* Specular Liquid Glass Top Rim Highlight */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-white/12 via-white/5 to-transparent" />
 
-              {renderNotificationButton()}
-            </div>
-          </div>
-
-          {/* Scholar Profile Card */}
-          <button
-            type="button"
-            onClick={handleOpenProfile}
-            className="w-full text-left transition-all duration-300 cursor-pointer rounded-2xl select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group relative z-0 overflow-hidden bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 hover:shadow-[0_0_18px_var(--accent-primary-dim)] active:scale-[0.98] p-3 block"
-            title="View Profile Card"
-            aria-label="View Profile Card"
-          >
-            <div className="flex items-center gap-3 overflow-hidden">
-              <div className="w-10 h-10 rounded-xl overflow-hidden border border-[var(--border-subtle)] group-hover:border-[var(--accent-primary)] bg-[var(--surface-1)] flex items-center justify-center shrink-0 shadow-sm group-hover:shadow-[0_0_12px_var(--accent-primary-dim)] transition-all duration-200">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name || user.username || "Scholar"}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-sm font-bold font-['Rajdhani'] text-emerald-400 group-hover:text-accent-primary-light transition-colors">
-                    {(user.name || user.username || "S").charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="font-bold text-sm truncate group-hover:text-accent-primary-light transition-colors text-text-primary">
-                  {user.name || "Scholar"}
-                </p>
-                <p className="text-xs truncate text-text-secondary">
-                  {user.hunterRank}-Rank • Lv. {user.level}
-                </p>
-              </div>
-            </div>
-          </button>
-        </div>
-      ) : (
-        /* ─── Desktop Top Section (Seamless Sliding Layout) ─── */
-        <div 
-          className={`relative ${showNotifications ? "z-50" : "z-20"} px-[3px]`}
-          style={{
-            height: isCollapsed ? 190 : 112,
-            transition: "height 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-          }}
-        >
-          {/* 1. Toggle Button (anchored at top-left x=0, y=0) */}
-          <div 
-            className="absolute top-0 left-0 w-10 h-10 group"
-            style={{
-              left: isCollapsed ? "3px" : "0px",
-              transition: "left 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-            }}
-          >
+        {/* ─── Drawer Header: System Hub, notifications and the profile card ─── */}
+        <div className={`relative ${showNotifications ? "z-50" : "z-20"}`}>
+          <div className="flex items-center gap-2 mb-3">
             <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              className="w-10 h-10 flex items-center justify-center rounded-2xl bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:shadow-[0_0_14px_var(--accent-primary-dim)] shadow-sm active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
-              aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={isCollapsed ? undefined : "Collapse sidebar"}
-            >
-              <PanelLeft className="w-5 h-5" />
-            </button>
-            {isCollapsed && (
-              <div 
-                role="tooltip"
-                className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-text-primary uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-[var(--border-subtle)]"
-              >
-                Expand Sidebar
-              </div>
-            )}
-          </div>
-
-          {/* 2. System Hub Button (slides between (48px, 0px) and (0px, 50px)) */}
-          <div 
-            className="absolute top-0 left-0 w-10 h-10 group"
-            style={{
-              left: isCollapsed ? "3px" : "0px",
-              transform: isCollapsed ? "translate3d(0px, 50px, 0)" : "translate3d(48px, 0px, 0)",
-              transition: "left 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-            }}
-          >
-            <button
-              className="w-10 h-10 flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 rounded-2xl text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:shadow-[0_0_14px_var(--accent-primary-dim)] shadow-sm active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+              className="pointer-events-auto w-10 h-10 flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 rounded-2xl text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
               onClick={openSettings}
               aria-label="Open System Hub"
-              title={isCollapsed ? undefined : "System Hub"}
+              title="System Hub"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
+              <SpaceGlyph name="settings" size={20} />
             </button>
-            {isCollapsed && (
-              <div 
-                role="tooltip"
-                className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-text-primary uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-[var(--border-subtle)]"
-              >
-                System Hub
-              </div>
-            )}
-          </div>
-
-          {/* 3. Notifications Bell (slides between (96px, 0px) and (0px, 100px)) */}
-          <div 
-            className="absolute top-0 left-0 w-10 h-10"
-            style={{
-              left: isCollapsed ? "3px" : "0px",
-              transform: isCollapsed ? "translate3d(0px, 100px, 0)" : "translate3d(96px, 0px, 0)",
-              transition: "left 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-              zIndex: showNotifications ? 50 : 20,
-            }}
-          >
             {renderNotificationButton()}
           </div>
 
-          {/* 4. Scholar Profile / Avatar Button (slides between (0px, 50px) and (0px, 150px)) */}
-          <div 
-            className="absolute top-0 left-0 group"
-            style={{
-              left: isCollapsed ? "3px" : "0px",
-              transform: isCollapsed ? "translate3d(0px, 150px, 0)" : "translate3d(0px, 50px, 0)",
-              width: isCollapsed ? "40px" : "100%",
-              height: isCollapsed ? "40px" : "58px",
-              transition: "left 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), width 0.3s cubic-bezier(0.16, 1, 0.3, 1), height 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-            }}
+          <button
+            type="button"
+            onClick={handleOpenProfile}
+            className="w-full text-left transition-all duration-300 cursor-pointer rounded-2xl select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group relative z-0 overflow-hidden bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 active:scale-[0.98] p-3 block"
+            title="View Profile Card"
+            aria-label="View Profile Card"
           >
-            <button
-              type="button"
-              onClick={handleOpenProfile}
-              className={`w-full h-full text-left transition-all duration-300 cursor-pointer rounded-2xl select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary relative z-0 overflow-hidden flex items-center active:scale-[0.98] ${
-                isCollapsed
-                  ? "p-0 justify-center border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] bg-[var(--surface-2)] shadow-sm hover:shadow-[0_0_14px_var(--accent-primary-dim)]"
-                  : "p-2 gap-3 bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 hover:shadow-[0_0_18px_var(--accent-primary-dim)] shadow-sm"
-              }`}
-              title={isCollapsed ? undefined : "View Profile Card"}
-              aria-label="View Profile Card"
+            <span className="flex items-center gap-3 overflow-hidden">
+              {renderAvatar("w-10 h-10 rounded-xl border border-[var(--border-subtle)]", "text-sm")}
+              <span className="min-w-0 flex-1">
+                <span className="block font-bold text-sm truncate text-text-primary">{user.name || "Scholar"}</span>
+                <span className="block text-xs truncate text-text-secondary">{rankLine}</span>
+              </span>
+            </span>
+          </button>
+        </div>
+
+        {/* ─── Spaces: a tab per Space; its pages appear below ─── */}
+        <div
+          role="tablist"
+          aria-label="Spaces"
+          onKeyDown={rovingKeyDown("horizontal")}
+          className="relative mt-4 grid grid-cols-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-2)] p-1"
+        >
+          {SPACE_ORDER.map((id) => {
+            const selected = id === viewed.space;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                data-roving
+                id={`drawer-space-tab-${id}`}
+                aria-selected={selected}
+                aria-controls="drawer-space-panel"
+                tabIndex={selected ? 0 : -1}
+                onClick={() => selectViewed(id)}
+                className={`relative z-10 flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                  selected ? "bg-[var(--surface-raised)] text-[var(--text-primary)]" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <SpaceGlyph name={SPACE_GLYPH[id]} size={18} active={id === spaces.space} />
+                <span className="font-['Rajdhani'] text-xs font-bold tracking-wide">{SPACE_LABELS[id]}</span>
+                {id === spaces.space ? <span className="sr-only"> (current)</span> : null}
+              </button>
+            );
+          })}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 bottom-1.5 z-20 h-[3px]">
+            <motion.div
+              className="flex h-full w-1/3 justify-center"
+              initial={false}
+              animate={{ x: `${viewedIndex * 100}%` }}
+              transition={reduced ? { duration: 0.12 } : MOTION_SPRING.pill}
             >
-              {/* Avatar: Fixed 40x40 container */}
-              <div className={`overflow-hidden bg-[var(--surface-1)] flex items-center justify-center shrink-0 shadow-sm transition-all duration-200 ${
-                isCollapsed
-                  ? "w-full h-full rounded-2xl border-0"
-                  : "w-10 h-10 rounded-2xl border border-[var(--border-subtle)] group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_12px_var(--accent-primary-dim)]"
-              }`}>
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.name || user.username || "Scholar"}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-xs font-bold font-['Rajdhani'] text-emerald-400 group-hover:text-accent-primary-light transition-colors">
-                    {(user.name || user.username || "S").charAt(0).toUpperCase()}
-                  </span>
-                )}
-              </div>
-
-              {/* Scholar details: Smooth cross-fade and glide */}
-              <div 
-                className="min-w-0 flex-1 overflow-hidden"
-                style={{
-                  opacity: isCollapsed ? 0 : 1,
-                  transform: isCollapsed ? "translateX(-8px)" : "translateX(0)",
-                  transition: isCollapsed
-                    ? "opacity 0.15s ease-out, transform 0.15s ease-out"
-                    : "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s",
-                  whiteSpace: "nowrap",
-                  pointerEvents: isCollapsed ? "none" : "auto",
-                }}
-              >
-                <p className="font-bold text-sm truncate group-hover:text-accent-primary-light transition-colors text-text-primary">
-                  {user.name || "Scholar"}
-                </p>
-                <p className="text-xs truncate text-text-secondary">
-                  {user.hunterRank}-Rank • Lv. {user.level}
-                </p>
-              </div>
-            </button>
-
-            {/* Collapsed Tooltip */}
-            {isCollapsed && (
-              <div 
-                role="tooltip"
-                className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-text-primary uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-border-subtle dark:border-white/15 flex items-center gap-1.5"
-              >
-                <span>{user.name || "Scholar Profile"}</span>
-                <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-accent-primary/25 text-accent-primary-light border border-accent-primary/40">
-                  Lv.{user.level}
-                </span>
-              </div>
-            )}
+              <span className="block h-full w-8 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]" />
+            </motion.div>
           </div>
         </div>
-      )}
 
-      {/* ─── Navigation ────────── */}
-      <nav 
-        className={`flex-1 flex flex-col justify-start mt-2 gap-1.5 px-0.5 py-1 relative z-10 ${
-          isCollapsed && !mobile ? "overflow-visible" : "overflow-y-auto sidebar-scroll"
-        }`}
-        aria-label="Main Navigation"
-      >
-        {NAV_ITEMS.map((item) => {
-          const isActive = pathname === item.href || (item.href === "/goals" && pathname === "/quests");
-
-          return (
-            <div 
-              key={item.href} 
-              className="relative group"
-            >
-              {/* Active Indicator Line on the sidebar wall edge (zero overlap with icon) */}
-              {isActive && (
-                <span 
-                  aria-hidden="true" 
-                  className={`absolute top-1/2 -translate-y-1/2 bg-accent-primary shadow-[0_0_8px_var(--accent-primary)] z-20 pointer-events-none transition-all duration-200 ${
-                    mobile
-                      ? "left-0 w-1 h-5 rounded-full"
-                      : "-left-2 w-1 h-5 rounded-r-full"
-                  }`}
-                />
-              )}
-
-              <Link
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                onMouseEnter={() => prefetchRouteData(item.href, user?.id)}
-                onFocus={() => prefetchRouteData(item.href, user?.id)}
-                className={`relative flex items-center rounded-2xl active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-                  isCollapsed ? "justify-center" : ""
-                } ${
-                  isActive
-                    ? isCollapsed
-                      ? "bg-accent-primary/20 border-2 border-accent-primary text-[var(--accent-text,var(--accent-primary))] shadow-[0_0_12px_var(--accent-primary-dim)] font-semibold"
-                      : "bg-accent-primary/20 border border-accent-primary/40 text-[var(--accent-text,var(--accent-primary))] shadow-[0_0_12px_var(--accent-primary-dim)] font-semibold"
-                    : isCollapsed
-                      ? "bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:border-accent-primary/50 hover:shadow-[0_0_12px_var(--accent-primary-dim)]"
-                      : "text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)] hover:shadow-[0_0_12px_var(--accent-primary-dim)] border border-transparent"
-                }`}
-                style={{
-                  width: isCollapsed ? "40px" : "100%",
-                  height: "40px",
-                  margin: isCollapsed ? "0 auto" : "0",
-                  transition: "width 0.3s cubic-bezier(0.16, 1, 0.3, 1), margin 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, box-shadow 0.2s",
-                }}
-              >
-                {/* Fixed icon centering wrapper */}
-                <div 
-                  className={`flex items-center justify-center transition-colors duration-200 ${
-                    isCollapsed ? "w-full h-full" : "w-10 h-10 shrink-0"
-                  } ${
-                    isActive ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))] group-hover:text-[var(--accent-text,var(--accent-primary))]"
+        <div id="drawer-space-panel" role="tabpanel" aria-labelledby={`drawer-space-tab-${viewed.space}`} className="mt-3 flex-1">
+          <nav aria-label={`${SPACE_LABELS[viewed.space]} pages`}>
+          <motion.div
+            key={viewed.space}
+            className="flex flex-col gap-1"
+            initial={reduced || viewed.direction === 0 ? { opacity: 0 } : { opacity: 0, x: viewed.direction * 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={reduced ? { duration: 0.12 } : { opacity: { duration: 0.18 }, x: { type: "spring", stiffness: 210, damping: 32, mass: 1 } }}
+          >
+            {viewedDestinations.map((destination) => {
+              const selected = destination.id === spaces.destination?.id;
+              return (
+                <Link
+                  key={destination.id}
+                  href={destination.href}
+                  aria-current={selected ? "page" : undefined}
+                  onClick={() => onCloseMobile?.()}
+                  onFocus={() => prefetchRouteData(destination.href, user?.id)}
+                  className={`relative flex h-12 items-center gap-3 rounded-2xl px-3 transition-colors duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                    selected
+                      ? "bg-[var(--accent-primary-dim)] text-[var(--text-primary)] font-semibold"
+                      : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  {item.icon}
-                </div>
-
-                {/* Label + Badge (smooth fade/glide with no overflow wrap) */}
-                <div
-                  className={`flex items-center overflow-hidden ${
-                    isCollapsed ? "w-0 p-0 m-0 pointer-events-none opacity-0" : "flex-1 min-w-0 pr-2.5 opacity-100"
-                  }`}
-                  style={{
-                    opacity: isCollapsed ? 0 : 1,
-                    width: isCollapsed ? 0 : undefined,
-                    paddingRight: isCollapsed ? 0 : undefined,
-                    transform: isCollapsed ? "translateX(-6px)" : "translateX(0)",
-                    transition: isCollapsed
-                      ? "opacity 0.15s ease-out, transform 0.15s ease-out, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s"
-                      : "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s",
-                    whiteSpace: "nowrap",
-                    pointerEvents: isCollapsed ? "none" : "auto",
-                  }}
-                >
-                  <span className="truncate font-['Rajdhani'] font-semibold tracking-wide text-sm">
-                    {item.label}
+                  {selected ? (
+                    <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]" />
+                  ) : null}
+                  <span className={`flex h-6 w-6 items-center justify-center ${selected ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))]"}`}>
+                    {DESTINATION_ICONS[destination.id]}
                   </span>
-                </div>
-              </Link>
+                  <span className="flex-1 truncate font-['Rajdhani'] text-sm font-semibold tracking-wide">{destination.label}</span>
+                  {destination.adminOnly ? (
+                    <span className="text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/20 text-amber-600 dark:text-amber-300">ADMIN</span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </motion.div>
+          </nav>
+        </div>
 
-              {/* Floating Tooltip when Collapsed */}
-              {isCollapsed && (
-                <div 
-                  role="tooltip"
-                  className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-text-primary uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-[var(--border-subtle)] flex items-center gap-1.5"
-                >
-                  <span>{item.label}</span>
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        <div className="relative group mt-2 pt-2 border-t border-[var(--sidebar-border,var(--border-subtle))]">
+        {/* ─── Foot: companion and logout ─── */}
+        <div className="relative z-10 mt-3 flex flex-col gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
           <button
             type="button"
             onClick={() => {
               toggleCompanion();
-              if (mobile) onCloseMobile?.();
+              onCloseMobile?.();
             }}
-            aria-label={companionVisible ? "Hide companion" : "Show companion"}
+            aria-label={companionLabel}
             aria-pressed={companionVisible}
-            title={companionVisible ? "Hide companion" : "Show companion"}
-            className={`flex items-center h-10 rounded-2xl border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-              isCollapsed ? "w-10 mx-auto justify-center" : "w-full"
-            } ${
+            title={companionLabel}
+            className={`flex h-11 w-full items-center rounded-2xl border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
               companionVisible
                 ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text)]"
                 : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)]"
             }`}
           >
-            <span className="w-10 h-10 shrink-0 flex items-center justify-center">
+            <span className="w-11 h-11 shrink-0 flex items-center justify-center">
               <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
             </span>
-            {!isCollapsed && (
-              <>
-                <span className="truncate font-['Rajdhani'] font-semibold tracking-wide text-sm">
-                  {companionVisible ? "Hide companion" : "Show companion"}
-                </span>
-                <span aria-hidden="true" className={`ml-auto mr-3 h-1.5 w-1.5 shrink-0 rounded-full ${companionVisible ? "bg-[var(--accent-text)]" : "bg-[var(--text-muted)]"}`} />
-              </>
-            )}
+            <span className="truncate font-['Rajdhani'] font-semibold tracking-wide text-sm">{companionLabel}</span>
+            <span aria-hidden="true" className={`ml-auto mr-3 h-1.5 w-1.5 shrink-0 rounded-full ${companionVisible ? "bg-[var(--accent-text)]" : "bg-[var(--text-muted)]"}`} />
           </button>
-        </div>
-
-        {user?.isAdmin && (
-          <div key="/admin/background-studio" className="relative group">
-            {pathname === "/admin/background-studio" && (
-              <span
-                aria-hidden="true"
-                className={`absolute top-1/2 -translate-y-1/2 bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)] z-20 pointer-events-none transition-all duration-200 ${
-                  mobile ? "left-0 w-1 h-5 rounded-full" : "-left-2 w-1 h-5 rounded-r-full"
-                }`}
-              />
-            )}
-            <Link
-              href="/admin/background-studio"
-              aria-current={pathname === "/admin/background-studio" ? "page" : undefined}
-              className={`relative flex items-center rounded-2xl active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
-                isCollapsed ? "justify-center" : ""
-              } ${
-                pathname === "/admin/background-studio"
-                  ? isCollapsed
-                    ? "bg-amber-500/20 border-2 border-amber-500 text-amber-600 dark:text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)] font-semibold"
-                    : "bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)] font-semibold"
-                  : isCollapsed
-                    ? "bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-amber-500 hover:border-amber-500/50"
-                    : "text-[var(--sidebar-fg,var(--text-secondary))] hover:text-amber-500 hover:bg-[var(--surface-raised)] hover:border-amber-500/30 border border-transparent"
-              }`}
-              style={{
-                width: isCollapsed ? "40px" : "100%",
-                height: "40px",
-                margin: isCollapsed ? "0 auto" : "0",
-                transition: "width 0.3s cubic-bezier(0.16, 1, 0.3, 1), margin 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, box-shadow 0.2s",
-              }}
-            >
-              <div 
-                className={`flex items-center justify-center transition-colors duration-200 ${
-                  isCollapsed ? "w-full h-full" : "w-10 h-10 shrink-0"
-                } ${
-                  pathname === "/admin/background-studio" ? "text-amber-500 dark:text-amber-400" : "text-text-secondary group-hover:text-amber-500 dark:group-hover:text-amber-400"
-                }`}
-              >
-                <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-              </div>
-
-              <div
-                className={`flex items-center overflow-hidden ${
-                  isCollapsed ? "w-0 p-0 m-0 pointer-events-none opacity-0" : "flex-1 min-w-0 pr-2.5 opacity-100"
-                }`}
-                style={{
-                  opacity: isCollapsed ? 0 : 1,
-                  width: isCollapsed ? 0 : undefined,
-                  paddingRight: isCollapsed ? 0 : undefined,
-                  transform: isCollapsed ? "translateX(-6px)" : "translateX(0)",
-                  transition: isCollapsed
-                    ? "opacity 0.15s ease-out, transform 0.15s ease-out, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s"
-                    : "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s",
-                  whiteSpace: "nowrap",
-                  pointerEvents: isCollapsed ? "none" : "auto",
-                }}
-              >
-                <span className="truncate font-['Rajdhani'] font-semibold tracking-wide text-sm">
-                  Studio
-                </span>
-                <span className="ml-auto text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/20 text-amber-600 dark:text-amber-300">
-                  ADMIN
-                </span>
-              </div>
-            </Link>
-
-            {isCollapsed && (
-              <div
-                role="tooltip"
-                className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-amber-500 dark:text-amber-300 uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-amber-500/30 flex items-center gap-1.5"
-              >
-                Background Studio
-              </div>
-            )}
-          </div>
-        )}
-      </nav>
-
-      {/* ─── Logout ──────────────────────────────────── */}
-      <div className="px-0.5 pt-2 mt-auto border-t border-[var(--border-subtle)] relative z-10">
-        <div className="relative group">
           <button
-            onClick={() => { void Promise.resolve(logout()).catch(() => { /* AuthProvider displays the durable Notes recovery notice. */ }); }}
-            className={`flex items-center text-sm rounded-2xl bg-[var(--surface-2)] hover:bg-rose-500/15 border border-[var(--border-subtle)] hover:border-rose-500/30 text-[var(--text-muted)] hover:text-rose-500 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50 shadow-sm overflow-hidden ${
-              isCollapsed ? "justify-center" : ""
-            }`}
-            style={{
-              fontFamily: "'Rajdhani', sans-serif",
-              fontWeight: 600,
-              width: isCollapsed ? "40px" : "100%",
-              height: "40px",
-              margin: isCollapsed ? "0 auto" : "0",
-              transition: "width 0.3s cubic-bezier(0.16, 1, 0.3, 1), margin 0.3s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s, border-color 0.2s, box-shadow 0.2s",
-            }}
+            type="button"
+            onClick={handleLogout}
             aria-label="Logout"
-            title={isCollapsed ? undefined : "Logout"}
+            className="flex h-11 w-full items-center rounded-2xl border border-transparent text-sm text-[var(--text-muted)] hover:bg-rose-500/15 hover:border-rose-500/30 hover:text-rose-500 transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50"
           >
-            <div className={`flex items-center justify-center ${isCollapsed ? "w-full h-full" : "w-10 h-10 shrink-0"}`}>
-              <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-              </svg>
-            </div>
-            <span
-              className={`overflow-hidden ${
-                isCollapsed ? "w-0 p-0 m-0 pointer-events-none opacity-0" : "flex-1 min-w-0 pr-2.5 opacity-100"
-              }`}
-              style={{
-                opacity: isCollapsed ? 0 : 1,
-                width: isCollapsed ? 0 : undefined,
-                paddingRight: isCollapsed ? 0 : undefined,
-                transform: isCollapsed ? "translateX(-6px)" : "translateX(0)",
-                transition: isCollapsed
-                  ? "opacity 0.15s ease-out, transform 0.15s ease-out, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s"
-                  : "opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, transform 0.25s cubic-bezier(0.16, 1, 0.3, 1) 0.08s, width 0.3s cubic-bezier(0.16, 1, 0.3, 1), padding 0.3s",
-                whiteSpace: "nowrap",
-                pointerEvents: isCollapsed ? "none" : "auto",
-              }}
-            >
-              Logout
+            <span className="w-11 h-11 shrink-0 flex items-center justify-center">
+              <LogOut size={20} strokeWidth={1.7} aria-hidden="true" />
             </span>
+            <span className="font-['Rajdhani'] font-semibold tracking-wide">Logout</span>
           </button>
-
-          {/* Floating Tooltip when Collapsed */}
-          {isCollapsed && (
-            <div 
-              role="tooltip"
-              className="absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider text-rose-500 dark:text-rose-400 uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-hover:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border border-rose-500/30"
-            >
-              Logout
-            </div>
-          )}
         </div>
-      </div>
 
-      {/* ─── Mobile Drawer Notifications Full-Panel View ───────────── */}
-      {mobile && (
+        {/* ─── Mobile Drawer Notifications Full-Panel View ───────────── */}
         <AnimatePresence>
           {showNotifications && (
             <motion.div
@@ -1018,7 +822,6 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
               transition={MOTION_SPRING.drawer}
               className="absolute inset-0 z-50 bg-bg-panel p-4 flex flex-col h-full overflow-hidden shadow-2xl"
             >
-              {/* Header with Back button */}
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-border-subtle shrink-0">
                 <div className="flex items-center gap-2">
                   <button
@@ -1027,18 +830,15 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
                     className="p-1.5 rounded-lg bg-bg-abyss border border-border-subtle text-text-secondary hover:text-text-primary hover:border-border-active transition-colors flex items-center gap-1.5 text-xs font-bold font-['Rajdhani']"
                     title="Back to Menu"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                     <span>BACK</span>
                   </button>
-                  <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">
-                    NOTIFICATIONS
-                  </h3>
+                  <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">NOTIFICATIONS</h3>
                 </div>
-
                 {notifications.length > 0 && (
-                  <button 
+                  <button
                     onClick={handleClearNotifications}
                     className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-['Rajdhani']"
                   >
@@ -1046,89 +846,155 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
                   </button>
                 )}
               </div>
-
-              {/* Notification List */}
               <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-2.5 pr-1">
                 {notifications.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-6">
                     <div className="w-12 h-12 rounded-xl bg-bg-abyss border border-border-subtle flex items-center justify-center text-xl mb-2 text-text-muted">
                       <Bell className="w-6 h-6 text-text-muted" />
                     </div>
-                    <p className="text-sm font-['Rajdhani'] font-bold text-text-muted uppercase tracking-wider">
-                      No Recent Messages
-                    </p>
-                    <p className="text-xs text-text-muted/70 mt-1">
-                      You&apos;re all caught up!
-                    </p>
+                    <p className="text-sm font-['Rajdhani'] font-bold text-text-muted uppercase tracking-wider">No Recent Messages</p>
+                    <p className="text-xs text-text-muted/70 mt-1">You&apos;re all caught up!</p>
                   </div>
                 ) : (
-                  notifications.map((n) => {
-                    const content = n.content || "";
-                    let badgeLabel = n.type || "SYSTEM";
-                    let badgeStyle = "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
-
-                    if (content.includes("[FRIEND_REQUEST]") || content.toLowerCase().includes("friend request")) {
-                      badgeLabel = "FRIEND REQUEST";
-                      badgeStyle = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
-                    } else if (content.includes("[GROUP_ADDED]") || content.toLowerCase().includes("added you to the group")) {
-                      badgeLabel = "GROUP";
-                      badgeStyle = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-                    } else if (content.includes("[DIRECT_MESSAGE]") || content.toLowerCase().includes("direct message")) {
-                      badgeLabel = "DIRECT MESSAGE";
-                      badgeStyle = "bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30";
-                    } else if (content.includes("[GROUP_CHAT]") || content.toLowerCase().includes("group chat")) {
-                      badgeLabel = "GROUP CHAT";
-                      badgeStyle = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-                    } else if (content.includes("[ACHIEVEMENT]") || n.type === "REWARD") {
-                      badgeLabel = "ACHIEVEMENT";
-                      badgeStyle = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-                    } else if (n.type === "LEVEL_UP" || content.toLowerCase().includes("level up")) {
-                      badgeLabel = "LEVEL UP";
-                      badgeStyle = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-                    } else if (n.type === "STREAK" || content.toLowerCase().includes("streak")) {
-                      badgeLabel = "STREAK";
-                      badgeStyle = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-                    } else if (n.type === "QUEST" || content.toLowerCase().includes("quest")) {
-                      badgeLabel = "QUEST";
-                      badgeStyle = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-                    } else if (n.type === "WARNING") {
-                      badgeLabel = "ALERT";
-                      badgeStyle = "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30";
-                    }
-
-                    const cleanContent = content.replace(/^\[[A-Z_]+\]\s*/, "");
-
-                    return (
-                      <div
-                        key={n.id}
-                        className={`p-3 rounded-xl border transition-colors ${
-                          !n.read
-                            ? "bg-accent-primary-dim/20 border-accent-primary-mid/40 shadow-sm"
-                            : "bg-bg-abyss/70 border-border-subtle"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${badgeStyle}`}>
-                            {badgeLabel}
-                          </span>
-                          <span className="text-[10px] font-mono text-text-muted">
-                            {new Date(n.createdAt).toLocaleDateString()}
-                          </span>
-                        </div>
-                        <div className="text-text-primary text-xs leading-relaxed">
-                          <Suspense fallback={<span>{cleanContent}</span>}>
-                            <MarkdownRenderer content={cleanContent} compact />
-                          </Suspense>
-                        </div>
-                      </div>
-                    );
-                  })
+                  renderNotificationItems(false)
                 )}
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      )}
-    </aside>
+      </aside>
+    );
+  }
+
+  return (
+    <>
+      <aside
+        data-spaces-rail
+        className="fixed left-0 top-0 bottom-0 z-50 hidden md:flex flex-col items-center overflow-visible liquid-glass-sidebar border-r border-[var(--sidebar-border,var(--border-subtle))]"
+        style={{
+          width: "var(--spaces-rail-width)",
+          height: "100vh",
+          paddingLeft: "env(safe-area-inset-left, 0px)",
+          paddingBottom: "max(12px, env(safe-area-inset-bottom, 0px))",
+        }}
+      >
+        {/* Room for the Spaces icon, which sits above the rail in the same column. */}
+        <div aria-hidden="true" className="shrink-0" style={{ height: `calc(${SWITCHER_TOP + SWITCHER_CONTROL + 16}px + env(safe-area-inset-top, 0px))` }} />
+
+        <div className="sidebar-scroll flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden py-2">
+          <SpaceRail
+            key={railStage.space}
+            space={railStage.space}
+            direction={railStage.direction}
+            destinations={destinationsFor(spaces.space, { isAdmin })}
+            active={spaces.destination}
+            userId={user?.id}
+          />
+        </div>
+
+        {/* ─── Foot: companion, notifications, System Hub and the account ─── */}
+        <div className="relative z-10 mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
+          <div className="relative group">
+            <button
+              type="button"
+              onClick={toggleCompanion}
+              aria-label={companionLabel}
+              aria-pressed={companionVisible}
+              className={footButton(companionVisible)}
+            >
+              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+            <RailTooltip>{companionLabel}</RailTooltip>
+          </div>
+
+          {renderNotificationButton()}
+
+          <div className="relative group">
+            <button type="button" onClick={openSettings} aria-label="Open System Hub" className={footButton(false)}>
+              <SpaceGlyph name="settings" size={20} />
+            </button>
+            <RailTooltip>System Hub</RailTooltip>
+          </div>
+
+          <div className="relative group" ref={accountRef}>
+            <button
+              ref={accountButtonRef}
+              type="button"
+              onClick={() => setAccountOpen((open) => !open)}
+              aria-label={`Account: ${displayName}`}
+              aria-haspopup="menu"
+              aria-expanded={accountOpen}
+              className={`w-11 h-11 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                accountOpen ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)]" : "border-transparent hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)]"
+              }`}
+            >
+              {renderAvatar("w-8 h-8 rounded-xl border border-[var(--border-subtle)]", "text-xs")}
+            </button>
+            {!accountOpen && (
+              <RailTooltip>
+                <span className="flex items-center gap-1.5">
+                  <span>{user.name || "Scholar"}</span>
+                  <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-accent-primary/25 text-accent-primary-light border border-accent-primary/40">Lv.{user.level}</span>
+                </span>
+              </RailTooltip>
+            )}
+            <AnimatePresence>
+              {accountOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Account"
+                  onKeyDown={rovingKeyDown("vertical")}
+                  initial={{ opacity: 0, scale: 0.95, y: 6 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 6 }}
+                  transition={MOTION_SPRING.popover}
+                  className="absolute bottom-0 left-full z-[100] ml-3 w-64 rounded-[22px] border border-[var(--border-subtle)] p-2"
+                  style={{
+                    transformOrigin: "bottom left",
+                    backgroundColor: "var(--surface-1)",
+                    boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border-subtle)",
+                  }}
+                >
+                  <div className="flex items-center gap-3 px-2 pb-2.5 pt-1.5">
+                    {renderAvatar("w-10 h-10 rounded-xl border border-[var(--border-subtle)]", "text-sm")}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-text-primary">{user.name || "Scholar"}</p>
+                      <p className="truncate text-xs text-text-secondary">{rankLine}</p>
+                    </div>
+                  </div>
+                  <div className="border-t border-[var(--border-subtle)] pt-1.5 flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-roving
+                      onClick={handleOpenProfile}
+                      className="flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-sm text-text-primary hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:bg-[var(--surface-raised)] focus-visible:ring-2 focus-visible:ring-accent-primary"
+                    >
+                      <UserRound size={18} strokeWidth={1.7} aria-hidden="true" className="text-[var(--text-secondary)]" />
+                      View profile
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-roving
+                      onClick={handleLogout}
+                      className="flex h-10 w-full items-center gap-3 rounded-xl px-2.5 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-500/15 focus-visible:outline-none focus-visible:bg-rose-500/15 focus-visible:ring-2 focus-visible:ring-rose-500/50"
+                    >
+                      <LogOut size={18} strokeWidth={1.7} aria-hidden="true" />
+                      Logout
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* A Space change is announced, as Native's switcher does. */}
+        <span className="sr-only" aria-live="polite">{SPACE_LABELS[spaces.space]}</span>
+      </aside>
+
+      <SpacesSwitcher current={spaces.space} hrefFor={spaces.hrefFor} open={switcherOpen} onOpenChange={setSwitcherOpen} />
+    </>
   );
 }

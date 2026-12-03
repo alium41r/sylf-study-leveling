@@ -17,7 +17,7 @@ import {
   type AchievementCategory,
   type EnrichedAchievement,
 } from "@/lib/achievements-catalog";
-import { invalidateClientCaches } from "@/lib/client-data-cache";
+import * as clientCache from "@/lib/client-data-cache";
 import { LibraryEmpty, SystemLibrary } from "../../components/SystemLibrary";
 import styles from "../../components/SystemLibrary.module.css";
 
@@ -57,16 +57,52 @@ function AchievementsContent() {
   const requestVersion = useRef(0);
   const userId = user?.id;
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (forceFresh = false) => {
     if (!userId) return;
     const version = ++requestVersion.current;
     try {
-      const response = await fetch("/api/achievements", { cache: "no-store" });
-      if (!response.ok)
+      const storageKey = `achievements:${userId}`;
+      let data: {
+        achievements?: EnrichedAchievement[];
+        retiredClaimedCount?: number;
+      } | null = null;
+
+      const hasFetchCachedJSON = Object.prototype.hasOwnProperty.call(
+        clientCache,
+        "fetchCachedJSON"
+      );
+      if (hasFetchCachedJSON && typeof clientCache.fetchCachedJSON === "function") {
+        data = await clientCache.fetchCachedJSON<{
+          achievements?: EnrichedAchievement[];
+          retiredClaimedCount?: number;
+        }>(
+          "/api/achievements",
+          {},
+          {
+            ttlMs: 30_000,
+            staleMs: 120_000,
+            storageKey,
+            forceFresh,
+            onUpdate: (updated) => {
+              if (requestVersion.current !== version || !updated) return;
+              setAchievements(updated.achievements || []);
+              setRetiredCount(updated.retiredClaimedCount || 0);
+            },
+          }
+        );
+      } else {
+        const response = await fetch("/api/achievements", { cache: "no-store" });
+        if (!response.ok)
+          throw new Error(
+            "Your milestone register could not be loaded. Please try again."
+          );
+        data = await response.json();
+      }
+
+      if (!data)
         throw new Error(
           "Your milestone register could not be loaded. Please try again."
         );
-      const data = await response.json();
       if (requestVersion.current !== version) return;
       setAchievements(data.achievements || []);
       setRetiredCount(data.retiredClaimedCount || 0);
@@ -118,17 +154,20 @@ function AchievementsContent() {
       setNotice(
         `${achievement.title}: +${achievement.reward.amount.toLocaleString()} ${achievement.reward.type === "SYLPH" ? "Sylph" : "XP"} claimed.`
       );
-      invalidateClientCaches([
+      clientCache.invalidateClientCaches([
         "achievements",
         "collection:",
         "/api/currency/stats",
         "/api/user/stats",
-        "/api/rankings",
+        "/api/user/rankings",
+        "rankings:",
         "/api/inventory",
+        "/api/dashboard/bootstrap",
+        ...(userId ? [`dashboard_bootstrap:${userId}`] : []),
       ]);
       // Refetch without the stale cache: an XP reward may also unlock rank milestones.
       setLoading(true);
-      await load();
+      await load(true);
     } catch (failure) {
       if (requestVersion.current === version)
         setError(
@@ -201,7 +240,7 @@ function AchievementsContent() {
             onClick={() => {
               setLoading(true);
               setError(null);
-              void load();
+              void load(true);
             }}
           >
             Reload register

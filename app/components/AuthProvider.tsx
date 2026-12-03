@@ -11,7 +11,14 @@ import {
   type ReactNode,
 } from "react";
 import { clearPixelCreations } from "@/lib/pixel-creations-client";
-import { clearClientCache } from "@/lib/client-data-cache";
+import {
+  clearClientCache,
+  getClientCacheOwner,
+  readCachedEntry,
+  readCachedJSON,
+  seedClientCache,
+  setClientCacheOwner,
+} from "@/lib/client-data-cache";
 import { resolveApiUrl, fetchWithTimeout } from "@/lib/api-transport";
 import { invalidateNotesAccess, prepareNotesLogout } from "@/lib/notes/session";
 
@@ -67,6 +74,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   refreshStats: () => Promise<void>;
   mutateUser: (user: Partial<UserStats> | null) => void;
+  seedUser?: (userData: UserStats) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -80,26 +88,72 @@ export function AuthProvider({
   children: ReactNode;
   initialUser?: UserStats | null;
 }) {
-  const [user, setUser] = useState<UserStats | null>(initialUser ?? null);
+  const [user, setUser] = useState<UserStats | null>(() => {
+    if (initialUser?.id) {
+      if (getClientCacheOwner() !== initialUser.id) {
+        void setClientCacheOwner(initialUser.id);
+      }
+      return initialUser;
+    }
+    if (initialUser === null) return null;
+    const cached = readCachedJSON<UserStats>("/api/user/stats", { staleMs: 120_000 });
+    if (cached && typeof cached.id === "number") {
+      if (getClientCacheOwner() !== cached.id) {
+        void setClientCacheOwner(cached.id);
+      }
+      return cached;
+    }
+    return null;
+  });
   const [notesLogoutError,setNotesLogoutError] = useState(false);
   const [logoutError,setLogoutError] = useState(false);
-  const [isLoading, setIsLoading] = useState(initialUser === undefined);
+  const [isLoading, setIsLoading] = useState(
+    () =>
+      initialUser === undefined &&
+      !readCachedJSON<UserStats>("/api/user/stats", { staleMs: 120_000 })
+  );
   const updateEpoch = useRef(0);
   const refreshSequence = useRef(0);
-  const owner = useRef(initialUser?.id ?? null);
+  const owner = useRef(user?.id ?? null);
   const needsRetry = useRef(false);
   const inflightRefresh = useRef<{ epoch: number; sequence: number; promise: Promise<void> } | null>(null);
 
   const mutateUser = useCallback((newUserData: Partial<UserStats> | null) => {
     updateEpoch.current++;
     inflightRefresh.current = null;
-    if (newUserData === null) { clearClientCache(); clearPixelCreations(); owner.current = null; }
+    if (newUserData === null) {
+      clearClientCache();
+      clearPixelCreations();
+      owner.current = null;
+      void setClientCacheOwner(null);
+    }
     // S3: in-memory only — no user profile is persisted to localStorage.
     setUser(previous => {
       if (newUserData === null) return null;
       if (!previous || (newUserData.id !== undefined && newUserData.id !== previous.id)) return previous;
       return { ...previous, ...newUserData };
     });
+  }, []);
+
+  const seedUser = useCallback((userData: UserStats) => {
+    if (!userData || typeof userData.id !== "number") return;
+    updateEpoch.current++;
+    inflightRefresh.current = null;
+    needsRetry.current = false;
+    if (owner.current !== null && owner.current !== userData.id) {
+      clearClientCache();
+      clearPixelCreations();
+    }
+    owner.current = userData.id;
+    void setClientCacheOwner(userData.id);
+    seedClientCache("/api/user/stats", userData, { url: "/api/user/stats" });
+    setUser((previous) => {
+      if (previous && JSON.stringify(previous) === JSON.stringify(userData)) {
+        return previous;
+      }
+      return userData;
+    });
+    setIsLoading(false);
   }, []);
 
   // Fetch fresh stats from the server (httpOnly cookie authenticates; no JWT
@@ -121,6 +175,7 @@ export function AuthProvider({
           needsRetry.current = false;
           if (owner.current !== null && owner.current !== data.id) { clearClientCache(); clearPixelCreations(); }
           owner.current = data.id;
+          void setClientCacheOwner(data.id);
           setUser(previous => {
             if (previous && JSON.stringify(previous) === JSON.stringify(data)) {
               return previous;
@@ -132,6 +187,7 @@ export function AuthProvider({
           needsRetry.current = false;
           updateEpoch.current++; owner.current = null;
           clearClientCache(); clearPixelCreations();
+          void setClientCacheOwner(null);
           setUser(null);
         } else if (epoch === updateEpoch.current && sequence === refreshSequence.current) {
           needsRetry.current = true;
@@ -150,10 +206,19 @@ export function AuthProvider({
     return promise;
   }, []);
 
-  // On mount: validate the cookie session with the server.
+  // On mount: validate session unless freshly seeded from bootstrap cache.
   useEffect(() => {
     let cancelled = false;
-    void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
+    if (initialUser?.id) {
+      void setClientCacheOwner(initialUser.id);
+    }
+    const cachedEntry = readCachedEntry<UserStats>("/api/user/stats", {
+      ttlMs: 15_000,
+      staleMs: 120_000,
+    });
+    if (!cachedEntry || cachedEntry.stale) {
+      void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
+    }
     const retry = () => { if (needsRetry.current) void refreshStats(); };
     const visible = () => { if (document.visibilityState === "visible") retry(); };
     const interval = setInterval(retry, 30_000);
@@ -165,7 +230,7 @@ export function AuthProvider({
       clearInterval(interval); window.removeEventListener("online", retry);
       window.removeEventListener("pageshow", retry); document.removeEventListener("visibilitychange", visible);
     };
-  }, [refreshStats]);
+  }, [refreshStats, initialUser?.id]);
 
   const login = useCallback((userData: UserStats) => {
     setNotesLogoutError(false);
@@ -177,6 +242,7 @@ export function AuthProvider({
     inflightRefresh.current = null;
     if (owner.current !== null && owner.current !== userData.id) { clearClientCache(); clearPixelCreations(); }
     owner.current = userData.id;
+    void setClientCacheOwner(userData.id);
     setUser(userData);
     setIsLoading(false);
   }, []);
@@ -202,13 +268,14 @@ export function AuthProvider({
     // on a shared device cannot replay this session's data.
     clearClientCache();
     clearPixelCreations();
+    void setClientCacheOwner(null);
     setUser(null);
     window.location.href = "/login";
   }, []);
 
   const contextValue = useMemo(
-    () => ({ user, isLoading, login, logout, refreshStats, mutateUser }),
-    [user, isLoading, login, logout, refreshStats, mutateUser]
+    () => ({ user, isLoading, login, logout, refreshStats, mutateUser, seedUser }),
+    [user, isLoading, login, logout, refreshStats, mutateUser, seedUser]
   );
 
   return (

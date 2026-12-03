@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useRouter } from "next/navigation";
 import { CharacterConfig } from "@/lib/character-traits";
-import { fetchCachedJSON, invalidateClientCaches } from "@/lib/client-data-cache";
+import { fetchCachedJSON, invalidateClientKeys } from "@/lib/client-data-cache";
 import {
   CATALOG_ITEMS,
   CatalogItemDefinition,
@@ -101,7 +101,8 @@ const TABS: { id: TabType; label: string; icon: typeof Store }[] = [
 // ═════════════════════════════════════════════════════════════════
 
 export function ShopScreen() {
-  const { user, mutateUser } = useAuth();
+  const { user, isLoading: authLoading, mutateUser } = useAuth();
+  const userId = user?.id;
   const router = useRouter();
 
   // ─── Core State ─────────────────────────────────────────────
@@ -146,6 +147,7 @@ export function ShopScreen() {
   // ─── Data Fetching ──────────────────────────────────────────
 
   const fetchShopData = useCallback(async () => {
+    if (!userId) return;
     try {
       setLoading(true);
       // Stale-while-revalidate: the catalog is static and the inventory
@@ -156,7 +158,7 @@ export function ShopScreen() {
       }>(
         "/api/shop",
         {},
-        { ttlMs: 30_000, staleMs: 300_000, storageKey: `shop:data:${user?.id ?? 0}` }
+        { ttlMs: 30_000, staleMs: 300_000, storageKey: `shop:data:${userId}` }
       );
 
       if (data) {
@@ -187,11 +189,17 @@ export function ShopScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
-    fetchShopData();
-  }, [fetchShopData]);
+    if (authLoading || !userId) {
+      if (!authLoading && !userId) {
+        setLoading(false);
+      }
+      return;
+    }
+    void fetchShopData();
+  }, [authLoading, userId, fetchShopData]);
 
   // ─── Set Bundle Lookup ──────────────────────────────────────
 
@@ -351,7 +359,14 @@ export function ShopScreen() {
         throw new Error(data.error || "Purchase failed");
       }
 
-      invalidateClientCaches(["/api/shop", "shop:data:", "/api/inventory"]);
+      invalidateClientKeys([
+        "/api/shop",
+        `shop:data:${user.id}`,
+        "/api/inventory",
+        "/api/user/stats",
+        "/api/dashboard/bootstrap",
+        `dashboard_bootstrap:${user.id}`,
+      ]);
 
       // Instant state sync: mutate global user balance
       if (user) {

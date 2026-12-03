@@ -1,10 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cornerToastVariants } from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
+import {
+  fetchCachedJSON,
+  patchClientCache,
+  readCachedEntry,
+  readCachedJSON,
+  subscribeClientCache,
+} from "@/lib/client-data-cache";
 
 interface Invite {
   id: number;
@@ -22,31 +29,83 @@ interface Invite {
 
 export function SessionInviteToast() {
   const router = useRouter();
+  const pathname = usePathname();
   const { user } = useAuth();
+  const userId = user?.id;
   const [invites, setInvites] = useState<Invite[]>([]);
 
   useEffect(() => {
-    if (!user) {
-      setInvites([]);
+    if (!userId) {
       return;
     }
 
-    const fetchInvites = async () => {
+    let cancelled = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearFallbackTimer = () => {
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const applyInvites = (data: Invite[] | null) => {
+      if (cancelled || !Array.isArray(data)) return;
+      clearFallbackTimer();
+      setInvites(data);
+    };
+
+    const fetchInvites = async (forceFresh = false) => {
       try {
-        const res = await fetch("/api/invites");
-        if (res.ok) {
-          const data = await res.json();
-          setInvites(data);
-        }
+        const data = await fetchCachedJSON<Invite[]>(
+          "/api/invites",
+          {},
+          { ttlMs: 15_000, staleMs: 60_000, forceFresh, onUpdate: applyInvites }
+        );
+        applyInvites(data);
       } catch (err) {
         console.error("Failed to fetch invites", err);
       }
     };
 
-    fetchInvites();
-    const interval = setInterval(fetchInvites, 30000); // 30s
-    return () => clearInterval(interval);
-  }, [user]);
+    const unsubscribe = subscribeClientCache<Invite[]>("/api/invites", applyInvites);
+    const warm = readCachedJSON<Invite[]>("/api/invites", { staleMs: 60_000 });
+    if (warm) {
+      applyInvites(warm);
+    }
+
+    const isDashboardRoute =
+      pathname === "/dashboard" || pathname === "/dashboard-design";
+
+    if (isDashboardRoute) {
+      const warmEntry = readCachedEntry<Invite[]>("/api/invites", {
+        ttlMs: 30_000,
+        staleMs: 60_000,
+      });
+      if (!warmEntry) {
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = null;
+          if (!cancelled && !readCachedEntry("/api/invites", { ttlMs: 30_000 })) {
+            void fetchInvites(false);
+          }
+        }, 4000);
+      }
+    } else {
+      void fetchInvites(false);
+    }
+
+    const interval = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void fetchInvites(true);
+      }
+    }, 30000); // 30s
+    return () => {
+      cancelled = true;
+      clearFallbackTimer();
+      unsubscribe();
+      clearInterval(interval);
+    };
+  }, [userId, pathname]);
 
   const handleAction = async (inviteId: number, action: "ACCEPTED" | "DECLINED", subjectId?: number) => {
     try {
@@ -59,6 +118,9 @@ export function SessionInviteToast() {
       });
 
       setInvites(prev => prev.filter(inv => inv.id !== inviteId));
+      patchClientCache<Invite[]>("/api/invites", (prev) =>
+        Array.isArray(prev) ? prev.filter((inv) => inv.id !== inviteId) : []
+      );
 
       if (action === "ACCEPTED") {
         if (subjectId) {
@@ -72,10 +134,12 @@ export function SessionInviteToast() {
     }
   };
 
+  const visibleInvites = userId ? invites : [];
+
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none">
       <AnimatePresence>
-        {invites.map(invite => (
+        {visibleInvites.map(invite => (
           <motion.div
             key={invite.id}
             layout

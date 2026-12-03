@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import MarkdownRenderer from "../../components/LazyMarkdownRenderer";
 import CustomDatePicker from "../../components/CustomDatePicker";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
+import * as clientCache from "@/lib/client-data-cache";
 import {
   GOAL_COLOR_TOKENS,
   GOAL_COLOR_PALETTE,
@@ -105,10 +105,30 @@ export function GoalsTab() {
     return d.toISOString().split("T")[0];
   })();
 
-  const fetchGoals = () => {
+  const invalidateGoalRelatedKeys = () => {
+    if (
+      Object.prototype.hasOwnProperty.call(clientCache, "invalidateClientKeys") &&
+      typeof clientCache.invalidateClientKeys === "function"
+    ) {
+      clientCache.invalidateClientKeys([
+        "/api/goals",
+        "/api/quests",
+        "/api/quests?all=true",
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
+    }
+  };
+
+  const fetchGoals = (forceFresh = false) => {
     if (!user) return;
     // Stale-while-revalidate: repeat visits to /goals paint instantly.
-    fetchCachedJSON<Goal[]>("/api/goals", {}, { ttlMs: 15_000, staleMs: 120_000 })
+    clientCache
+      .fetchCachedJSON<Goal[]>(
+        "/api/goals",
+        {},
+        { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+      )
       .then((data) => {
         setGoals(Array.isArray(data) ? data : []);
         setIsLoading(false);
@@ -137,9 +157,11 @@ export function GoalsTab() {
   const handleDeleteGoal = async (id: number) => {
     if (!confirm("Are you sure you want to abandon this objective? All associated quests will be deleted.")) return;
     try {
-      await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      if (!res.ok) return;
       setGoals(goals.filter(g => g.id !== id));
       setSelectedGoalIds(prev => prev.filter(selectedId => selectedId !== id));
+      invalidateGoalRelatedKeys();
     } catch (err) {
       console.error(err);
     }
@@ -149,14 +171,16 @@ export function GoalsTab() {
     if (selectedGoalIds.length === 0) return;
     if (!confirm(`Are you sure you want to abandon ${selectedGoalIds.length} objectives? All associated quests will be deleted.`)) return;
     try {
-      await fetch(`/api/goals`, {
+      const res = await fetch(`/api/goals`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedGoalIds })
       });
+      if (!res.ok) return;
       setGoals(goals.filter(g => !selectedGoalIds.includes(g.id)));
       setSelectedGoalIds([]);
       setIsSelectMode(false);
+      invalidateGoalRelatedKeys();
     } catch (err) {
       console.error(err);
     }
@@ -164,7 +188,7 @@ export function GoalsTab() {
 
   const handleSaveGoal = async (id: number) => {
     try {
-      await fetch(`/api/goals/${id}`, {
+      const res = await fetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -173,8 +197,10 @@ export function GoalsTab() {
           color: editGoalColor,
         })
       });
+      if (!res.ok) return;
       setEditingGoalId(null);
-      fetchGoals();
+      invalidateGoalRelatedKeys();
+      fetchGoals(true);
     } catch (err) {
       console.error(err);
     }
@@ -184,14 +210,16 @@ export function GoalsTab() {
     if (!newDeadline) return;
     try {
       const derivedWeeks = targetDateToWeeks(newDeadline);
-      await fetch(`/api/goals/${id}`, {
+      const res = await fetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetDate: newDeadline, targetWeeks: derivedWeeks })
       });
+      if (!res.ok) return;
       setEditingDeadlineId(null);
       setNewDeadline("");
-      fetchGoals();
+      invalidateGoalRelatedKeys();
+      fetchGoals(true);
     } catch (err) {
       console.error(err);
     }
@@ -219,7 +247,8 @@ export function GoalsTab() {
         setEffortLevel("NORMAL");
         setGoalColor("EMERALD");
         setIsNewGoalPanelOpen(false);
-        fetchGoals();
+        invalidateGoalRelatedKeys();
+        fetchGoals(true);
       }
     } catch (err) {
       console.error("Failed to create goal", err);

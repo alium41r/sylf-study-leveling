@@ -6,7 +6,18 @@ import {
   preferencesSchema,
   type CalendarPreferences,
 } from "@/lib/calendar/preferences";
-import { getClientSessionEpoch } from "@/lib/client-data-cache";
+import {
+  getClientSessionEpoch,
+  invalidateClientKeys,
+  readCachedJSON,
+  seedClientCache,
+} from "@/lib/client-data-cache";
+import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
+
+interface CalendarPreferencesResponse {
+  revision: number;
+  settings: CalendarPreferences;
+}
 
 export function useCalendarPreferences(owner: number) {
   const [settings, setSettings] = useState(defaultCalendarPreferences);
@@ -14,18 +25,40 @@ export function useCalendarPreferences(owner: number) {
   const [error, setError] = useState("");
   const revision = useRef(0),
     pending = useRef<Partial<CalendarPreferences>>({});
+  const committedSettings = useRef<CalendarPreferences>(
+    defaultCalendarPreferences
+  );
   const saving = useRef(false),
     live = useRef(false);
   const load = useCallback(async () => {
+    const cached = readCachedJSON<CalendarPreferencesResponse>(
+      "/api/calendar/preferences",
+      { staleMs: 60_000 }
+    );
+    if (cached && typeof cached.revision === "number" && cached.settings && live.current) {
+      const parsed = preferencesSchema.parse(cached.settings);
+      revision.current = cached.revision;
+      committedSettings.current = parsed;
+      setSettings({ ...parsed, ...pending.current });
+      setLoaded(true);
+    }
+
     const response = await calendarRequest("/api/calendar/preferences", {
       cache: "no-store",
     });
     if (!response.ok) throw new Error("Calendar settings could not load.");
     const result = await response.json();
     if (!live.current) return;
+    const parsed = preferencesSchema.parse(result.settings);
     revision.current = result.revision;
+    committedSettings.current = parsed;
+    seedClientCache(
+      "/api/calendar/preferences",
+      { revision: result.revision, settings: parsed },
+      { url: "/api/calendar/preferences" }
+    );
     setSettings({
-      ...preferencesSchema.parse(result.settings),
+      ...parsed,
       ...pending.current,
     });
     setLoaded(true);
@@ -55,30 +88,62 @@ export function useCalendarPreferences(owner: number) {
       ) {
         const patch = pending.current;
         pending.current = {};
-        try {
-          const response = await calendarRequest("/api/calendar/preferences", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ revision: revision.current, patch }),
-          });
-          if (!live.current || epoch !== getClientSessionEpoch()) return;
-          if (response.status === 409 && conflicts++ < 2) {
-            pending.current = { ...patch, ...pending.current };
-            await load();
-            continue;
-          }
-          if (!response.ok)
-            throw new Error(
-              "Your display preferences are not synced yet. Retry when connected."
-            );
-          const result = await response.json();
-          revision.current = result.revision;
-          setSettings({ ...result.settings, ...pending.current });
-          setError("");
-        } catch (err) {
+        const outcome = await runOptimisticMutation<
+          CalendarPreferencesResponse,
+          CalendarPreferencesResponse
+        >({
+          kind: "update_preferences",
+          ownerId: owner,
+          cacheKey: "/api/calendar/preferences",
+          patch: (current) => ({
+            revision: current?.revision ?? revision.current,
+            settings: {
+              ...(current?.settings ?? committedSettings.current),
+              ...patch,
+            },
+          }),
+          execute: async () => {
+            while (true) {
+              const response = await calendarRequest("/api/calendar/preferences", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ revision: revision.current, patch }),
+              });
+              if (response.status === 409 && conflicts++ < 2) {
+                await load();
+                continue;
+              }
+              if (!response.ok) {
+                throw new Error(
+                  "Your display preferences are not synced yet. Retry when connected."
+                );
+              }
+              return (await response.json()) as CalendarPreferencesResponse;
+            }
+          },
+        });
+
+        if (!live.current || epoch !== getClientSessionEpoch()) return;
+
+        if (!outcome.ok || !outcome.result) {
           pending.current = { ...patch, ...pending.current };
-          throw err;
+          if (outcome.rolledBack) {
+            setSettings({ ...committedSettings.current });
+          }
+          throw outcome.error instanceof Error
+            ? outcome.error
+            : new Error("Preferences could not sync.");
         }
+
+        const result = outcome.result;
+        revision.current = result.revision;
+        committedSettings.current = result.settings;
+        invalidateClientKeys(["/api/calendar/preferences"]);
+        seedClientCache("/api/calendar/preferences", result, {
+          url: "/api/calendar/preferences",
+        });
+        setSettings({ ...result.settings, ...pending.current });
+        setError("");
       }
     } catch (err) {
       if (live.current)
@@ -88,7 +153,7 @@ export function useCalendarPreferences(owner: number) {
     } finally {
       saving.current = false;
     }
-  }, [load]);
+  }, [load, owner]);
   const retry = useCallback(() => {
     void (loaded ? flush() : load().then(flush)).catch(() =>
       setError("Preferences could not sync. Try again.")

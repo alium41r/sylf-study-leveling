@@ -42,11 +42,16 @@ import {
   weekStart,
 } from "@/lib/calendar/dates";
 import { resolveGoalColor } from "@/lib/goal-theme";
-import { invalidateClientCaches } from "@/lib/client-data-cache";
+import {
+  invalidateClientCaches,
+  invalidateClientKeys,
+} from "@/lib/client-data-cache";
+import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
 import {
   validDateKey,
   type CalendarEvent,
   type EventInput,
+  type PersonalCalendarData,
 } from "@/lib/calendar/contracts";
 import type { FloatingRestDayStatus } from "@/lib/study-schedule-types";
 import StudyScheduleModal from "./StudyScheduleModal";
@@ -339,12 +344,14 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           result.error || result.message || "Could not update rest day."
         );
       }
-      invalidateClientCaches([
-        "/api/calendar",
+      invalidateClientCaches(["/api/calendar", "/api/planner"]);
+      invalidateClientKeys([
         "/api/quests",
+        "/api/quests?all=true",
         "/api/goals",
-        "/api/planner",
         "/api/user/stats",
+        "/api/dashboard/bootstrap",
+        `dashboard_bootstrap:${userId}`,
       ]);
       reload();
       void refreshStats();
@@ -427,7 +434,34 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
       event.title
     );
     try {
-      await runEventOperation(operation);
+      const outcome = await runOptimisticMutation<
+        PersonalCalendarData,
+        Awaited<ReturnType<typeof runEventOperation>>
+      >({
+        kind: "update_calendar_event",
+        ownerId: userId,
+        cacheKey: "/api/calendar/personal",
+        patch: (current) => ({
+          events: (current?.events ?? calendarData).map((item) =>
+            item.id === event.id && item.occurrenceDate === event.occurrenceDate
+              ? { ...item, ...data, recurrence: event.recurrence }
+              : item
+          ),
+          notes: current?.notes ?? [],
+        }),
+        execute: () => runEventOperation(operation),
+      });
+      if (!outcome.ok) {
+        throw outcome.error instanceof Error
+          ? outcome.error
+          : new Error("Could not save. The change is kept for retry.");
+      }
+      invalidateClientKeys([
+        "/api/calendar/personal",
+        "/api/calendar/month",
+        "/api/dashboard/bootstrap",
+        `dashboard_bootstrap:${userId}`,
+      ]);
       select(
         data.allDay
           ? data.startDate
@@ -1553,6 +1587,12 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           timezone={timezone}
           onClose={() => setEditor(null)}
           onSaved={() => {
+            invalidateClientKeys([
+              "/api/calendar/personal",
+              "/api/calendar/month",
+              "/api/dashboard/bootstrap",
+              `dashboard_bootstrap:${userId}`,
+            ]);
             setNotice("Your calendar is saved.");
             requestAnimationFrame(() =>
               workspace.current?.focus({ preventScroll: true })
@@ -1608,10 +1648,14 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           initialRestDays={month.restDays}
           initialEnableHpPenalty={month.enableHpPenalty}
           onSaveSuccess={() => {
-            invalidateClientCaches([
-              "/api/calendar",
+            invalidateClientCaches(["/api/calendar", "/api/planner"]);
+            invalidateClientKeys([
               "/api/quests",
+              "/api/quests?all=true",
+              "/api/goals",
               "/api/user/stats",
+              "/api/dashboard/bootstrap",
+              `dashboard_bootstrap:${userId}`,
             ]);
             reload();
             void refreshStats();

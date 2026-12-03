@@ -10,6 +10,8 @@ import {
   markLocalAppearanceWrite,
 } from "@/app/components/GlobalSystemWrapper";
 import { useAuth } from "@/app/components/AuthProvider";
+import { invalidateClientKeys } from "@/lib/client-data-cache";
+import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
 import {
   resolveLegacyTheme,
   resolveLegacyBackground,
@@ -268,27 +270,52 @@ export function AppearanceSettingsScreen() {
       } catch {
         /* Recents are optional; the appearance itself is already saved. */
       }
-      const responses = await Promise.all([
-        fetch("/api/cosmetics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ category: "THEME", itemKey: next.accent }),
-        }),
-        fetch("/api/cosmetics", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            category: "BACKGROUND",
-            itemKey: next.background,
-          }),
-        }),
-      ]);
-      if (responses.some((response) => !response.ok))
-        throw new Error("Account sync failed");
+      const outcome = await runOptimisticMutation<
+        Record<string, unknown> | undefined,
+        boolean
+      >({
+        kind: "update_preferences",
+        ownerId: user?.id ?? null,
+        cacheKey: "/api/user/stats",
+        patch: (current) =>
+          current
+            ? {
+                ...current,
+                activeTheme: next.accent,
+                activeBackground: next.background,
+              }
+            : undefined,
+        execute: async () => {
+          const responses = await Promise.all([
+            fetch("/api/cosmetics", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ category: "THEME", itemKey: next.accent }),
+            }),
+            fetch("/api/cosmetics", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                category: "BACKGROUND",
+                itemKey: next.background,
+              }),
+            }),
+          ]);
+          if (responses.some((response) => !response.ok))
+            throw new Error("Account sync failed");
+          return true;
+        },
+      });
+      if (!outcome.ok) throw new Error("Account sync failed");
       mutateUser({
         activeTheme: next.accent,
         activeBackground: next.background,
       });
+      invalidateClientKeys([
+        "/api/user/stats",
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
       setSyncFailed(false);
       setStatus("Appearance saved");
     } catch {

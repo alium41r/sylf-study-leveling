@@ -11,23 +11,17 @@ import { useProfileModal } from "./ProfileModalContext";
 import { motion, AnimatePresence } from "framer-motion";
 import { MOTION_SPRING } from "@/lib/motion";
 import { useSystemAI } from "./system/SystemAIProvider";
+import {
+  fetchCachedJSON,
+  invalidateClientKeys,
+  patchClientCache,
+  readCachedEntry,
+  readCachedJSON,
+  subscribeClientCache,
+} from "@/lib/client-data-cache";
+import { prefetchRouteData } from "@/lib/client-prefetch";
 
 const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
-
-let inflightNotificationsFetch: Promise<SystemMessage[] | null> | null = null;
-function fetchNotificationsSingleFlight(): Promise<SystemMessage[] | null> {
-  if (inflightNotificationsFetch) return inflightNotificationsFetch;
-  inflightNotificationsFetch = fetch("/api/notifications", { credentials: "include" })
-    .then(async (res) => (res.ok ? ((await res.json()) as SystemMessage[]) : null))
-    .catch((e) => {
-      console.error("Failed to fetch notifications", e);
-      return null;
-    })
-    .finally(() => {
-      inflightNotificationsFetch = null;
-    });
-  return inflightNotificationsFetch;
-}
 
 interface SystemMessage {
   id: number;
@@ -168,10 +162,18 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
     }
 
     let cancelled = false;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const fetchNotifications = async () => {
-      const data = await fetchNotificationsSingleFlight();
+    const clearFallbackTimer = () => {
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+    };
+
+    const applyNotifications = (data: SystemMessage[] | null) => {
       if (cancelled || !Array.isArray(data)) return;
+      clearFallbackTimer();
       setNotifications((prev) => {
         const isSubsequentLoad = hasLoadedInitialNotificationsRef.current;
         hasLoadedInitialNotificationsRef.current = true;
@@ -190,23 +192,65 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
       });
     };
 
-    void fetchNotifications();
+    const fetchNotifications = async (forceFresh = false) => {
+      const data = await fetchCachedJSON<SystemMessage[]>(
+        "/api/notifications",
+        {},
+        { ttlMs: 15_000, staleMs: 60_000, forceFresh, onUpdate: applyNotifications }
+      );
+      applyNotifications(data);
+    };
+
+    const unsubscribe = subscribeClientCache<SystemMessage[]>(
+      "/api/notifications",
+      applyNotifications
+    );
+
+    const warm = readCachedJSON<SystemMessage[]>("/api/notifications", {
+      staleMs: 60_000,
+    });
+    if (warm) {
+      applyNotifications(warm);
+    }
+
+    const isDashboardRoute =
+      pathname === "/dashboard" || pathname === "/dashboard-design";
+
+    if (isDashboardRoute) {
+      // On /dashboard, /api/dashboard/bootstrap seeds /api/notifications via
+      // seedClientCache; defer independent GET unless cache stays empty.
+      const warmEntry = readCachedEntry<SystemMessage[]>("/api/notifications", {
+        ttlMs: 30_000,
+        staleMs: 60_000,
+      });
+      if (!warmEntry) {
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = null;
+          if (!cancelled && !readCachedEntry("/api/notifications", { ttlMs: 30_000 })) {
+            void fetchNotifications(false);
+          }
+        }, 4000);
+      }
+    } else {
+      void fetchNotifications(false);
+    }
+
     // Only the primary rail runs the 30s background timer; mobile drawer shares single-flight & events
     const interval = mobile
       ? null
       : setInterval(() => {
           if (typeof document === "undefined" || document.visibilityState === "visible") {
-            void fetchNotifications();
+            void fetchNotifications(true);
           }
         }, 30000);
 
     const handleUpdate = () => {
-      void fetchNotifications();
+      void fetchNotifications(true);
     };
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        void fetchNotifications();
+        void fetchNotifications(true);
       }
     };
 
@@ -217,13 +261,15 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
 
     return () => {
       cancelled = true;
+      clearFallbackTimer();
+      unsubscribe();
       if (interval) clearInterval(interval);
       window.removeEventListener("notification-preferences-updated", handleUpdate);
       window.removeEventListener("notifications-updated", handleUpdate);
       window.removeEventListener("focus", handleUpdate);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [userId, mobile]);
+  }, [userId, mobile, pathname]);
 
   if (!user) return null;
 
@@ -235,9 +281,12 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
     if (willOpen) {
       // Immediately refresh notifications on open
       try {
-        fetch("/api/notifications", { credentials: "include" })
-          .then(r => r.ok ? r.json() : [])
-          .then(data => Array.isArray(data) && setNotifications(data))
+        void fetchCachedJSON<SystemMessage[]>(
+          "/api/notifications",
+          {},
+          { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
+        )
+          .then((data) => Array.isArray(data) && setNotifications(data))
           .catch(() => null);
 
         if (unreadCount > 0) {
@@ -246,6 +295,13 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
             credentials: "include",
           });
           setNotifications(notifications.map(n => ({ ...n, read: true })));
+          patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+            Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
+          );
+          invalidateClientKeys([
+            "/api/dashboard/bootstrap",
+            ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+          ]);
         }
       } catch (e) {
         console.error(e);
@@ -260,6 +316,11 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
         credentials: "include",
       });
       setNotifications([]);
+      patchClientCache<SystemMessage[]>("/api/notifications", () => []);
+      invalidateClientKeys([
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
     } catch (e) {
       console.error(e);
     }
@@ -670,6 +731,8 @@ export default function Sidebar({ isCollapsed, setIsCollapsed, mobile = false, o
               <Link
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
+                onMouseEnter={() => prefetchRouteData(item.href, user?.id)}
+                onFocus={() => prefetchRouteData(item.href, user?.id)}
                 className={`relative flex items-center rounded-2xl active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
                   isCollapsed ? "justify-center" : ""
                 } ${

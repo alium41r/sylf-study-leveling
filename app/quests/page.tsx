@@ -1,1 +1,5 @@
-export { default } from "./components/QuestsScreen";
+import { redirect } from "next/navigation";
+
+export default function QuestsPage() {
+  redirect("/goals?tab=quests");
+}

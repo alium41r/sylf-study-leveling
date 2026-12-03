@@ -49,7 +49,7 @@ export function AiPlannerModal({
             initial="initial"
             animate="animate"
             exit="exit"
-            className="absolute inset-0 bg-black/70 backdrop-blur-md"
+            className="absolute inset-0 bg-bg-overlay backdrop-blur-md"
             onClick={onClose}
           />
 

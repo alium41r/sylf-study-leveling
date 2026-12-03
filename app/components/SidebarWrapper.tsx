@@ -34,13 +34,12 @@ export default function SidebarWrapper() {
   const isChatPage = pathname.startsWith("/social/chat");
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  // Close the mobile drawer after in-drawer navigation (during render)
-  if (prevPathname !== pathname) {
-    setPrevPathname(pathname);
+  // Close the mobile drawer after in-drawer navigation
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsMobileMenuOpen(false);
-  }
+  }, [pathname]);
 
   // Close the mobile drawer when the settings panel or profile modal opens on top of it
   const { isOpen: isSettingsOpen } = useSettings();
@@ -95,7 +94,7 @@ export default function SidebarWrapper() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.22, ease: "easeOut" }}
-                className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm md:hidden"
+                className="fixed inset-0 z-40 bg-bg-overlay backdrop-blur-sm md:hidden"
                 aria-hidden="true"
                 onClick={() => setIsMobileMenuOpen(false)}
               />

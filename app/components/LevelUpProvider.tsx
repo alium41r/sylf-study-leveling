@@ -10,9 +10,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import dynamic from "next/dynamic";
 import { rankForLevel } from "@/lib/game-engine";
 import { useAuth } from "./AuthProvider";
-import LevelUpOverlay from "./LevelUpOverlay";
+
+const LevelUpOverlay = dynamic(() => import("./LevelUpOverlay"), {
+  ssr: false,
+});
 
 /* ============================================================================
    LEVEL UP PROVIDER — the single owner of the celebration surface.
@@ -177,17 +181,19 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
   return (
     <LevelUpContext.Provider value={value}>
       {children}
-      <LevelUpOverlay
-        show={pending !== null}
-        newLevel={pending?.newLevel ?? user?.level ?? 1}
-        newRank={pending?.newRank}
-        previousLevel={pending?.previousLevel}
-        previousRank={pending?.previousRank}
-        didRankUp={pending?.didRankUp}
-        xpGained={pending?.xpGained}
-        runId={pending?.runId ?? 0}
-        onClose={closeLevelUp}
-      />
+      {pending !== null && (
+        <LevelUpOverlay
+          show
+          newLevel={pending.newLevel}
+          newRank={pending.newRank}
+          previousLevel={pending.previousLevel}
+          previousRank={pending.previousRank}
+          didRankUp={pending.didRankUp}
+          xpGained={pending.xpGained}
+          runId={pending.runId}
+          onClose={closeLevelUp}
+        />
+      )}
     </LevelUpContext.Provider>
   );
 }

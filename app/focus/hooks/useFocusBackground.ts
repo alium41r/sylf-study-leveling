@@ -11,6 +11,11 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/app/components/AuthProvider";
 import {
+  readCachedEntry,
+  seedClientCache,
+  shareClientRead,
+} from "@/lib/client-data-cache";
+import {
   FocusBackgroundCatalog,
   FocusBackgroundCategoryClient,
   FocusBackgroundClient,
@@ -229,66 +234,100 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
 
     async function initCatalogAndPreference() {
       try {
-        const cat = await fetchFocusBackgroundCatalog();
+        const loadCatalog = async (): Promise<FocusBackgroundCatalog> => {
+          const cached = readCachedEntry<FocusBackgroundCatalog>("/api/focus-backgrounds", {
+            ttlMs: 60_000,
+            staleMs: 300_000,
+          });
+          if (cached) {
+            if (cached.stale) {
+              void shareClientRead("focus-backgrounds:catalog", fetchFocusBackgroundCatalog).then(
+                (fresh) => {
+                  if (fresh.categories.length > 1 || fresh.categories[0]?.id !== 0) {
+                    seedClientCache("/api/focus-backgrounds", fresh, {
+                      url: "/api/focus-backgrounds",
+                    });
+                  }
+                  if (isMounted) setCatalog(fresh);
+                }
+              );
+            }
+            return cached.data;
+          }
+          const fresh = await shareClientRead(
+            "focus-backgrounds:catalog",
+            fetchFocusBackgroundCatalog
+          );
+          if (fresh.categories.length > 1 || fresh.categories[0]?.id !== 0) {
+            seedClientCache("/api/focus-backgrounds", fresh, {
+              url: "/api/focus-backgrounds",
+            });
+          }
+          return fresh;
+        };
+
+        // Fetch catalog, user custom backdrops, and server preference in parallel
+        const [cat, serverPref] = await Promise.all([
+          loadCatalog(),
+          user ? fetchServerPreference() : Promise.resolve(null),
+          user ? fetchCustomBackgroundsList() : Promise.resolve(),
+        ]);
         if (!isMounted) return;
 
         setCatalog(cat);
 
-        // Fetch user custom library if authenticated
-        if (user) {
-          fetchCustomBackgroundsList();
-        }
-
-        // Step A: Fast initial paint from local preference
+        // Step A: Fast initial paint from local preference when not already superseded by server preference
         const localStored = loadStoredPreference();
+        const hasAuthoritativeServerPref = Boolean(user && serverPref && serverPref.version !== 0);
 
-        if (localStored.source === "custom") {
-          // Custom Startup (Correction #6):
-          // Cached custom preference cannot immediately render private image before server resolution.
-          // Keep Classic visual temporarily (zero broken image requests).
-          setActiveSource("classic");
-          setActiveCategory(SYNTHETIC_CLASSIC_CATEGORY);
-          setActiveBackground(null);
-          setActiveCustomBackground(null);
-          setIsClassic(true);
-        } else {
-          // Official or Classic
-          const resolved = resolveActiveBackground(localStored, cat);
-          if (resolved.isClassic || !resolved.background) {
+        if (!hasAuthoritativeServerPref) {
+          if (localStored.source === "custom") {
+            // Custom Startup (Correction #6):
+            // Cached custom preference cannot immediately render private image before server resolution.
+            // Keep Classic visual temporarily (zero broken image requests).
             setActiveSource("classic");
-            setActiveCategory(resolved.category);
+            setActiveCategory(SYNTHETIC_CLASSIC_CATEGORY);
             setActiveBackground(null);
             setActiveCustomBackground(null);
             setIsClassic(true);
           } else {
-            setIsPreloadingImage(true);
-            const ok = await preloadImage(resolved.background.publicUrl);
-            if (!isMounted) return;
-            setIsPreloadingImage(false);
-
-            if (ok) {
-              setActiveSource("official");
-              setActiveCategory(resolved.category);
-              setActiveBackground(resolved.background);
-              setActiveCustomBackground(null);
-              setIsClassic(false);
-            } else {
-              clearStoredPreference();
-              const classic =
-                cat.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
-                SYNTHETIC_CLASSIC_CATEGORY;
+            // Official or Classic
+            const resolved = resolveActiveBackground(localStored, cat);
+            if (resolved.isClassic || !resolved.background) {
               setActiveSource("classic");
-              setActiveCategory(classic);
+              setActiveCategory(resolved.category);
               setActiveBackground(null);
               setActiveCustomBackground(null);
               setIsClassic(true);
+            } else {
+              setIsPreloadingImage(true);
+              const ok = await preloadImage(resolved.background.publicUrl);
+              if (!isMounted) return;
+              setIsPreloadingImage(false);
+
+              if (ok) {
+                setActiveSource("official");
+                setActiveCategory(resolved.category);
+                setActiveBackground(resolved.background);
+                setActiveCustomBackground(null);
+                setIsClassic(false);
+              } else {
+                clearStoredPreference();
+                const classic =
+                  cat.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
+                  SYNTHETIC_CLASSIC_CATEGORY;
+                setActiveSource("classic");
+                setActiveCategory(classic);
+                setActiveBackground(null);
+                setActiveCustomBackground(null);
+                setIsClassic(true);
+              }
             }
           }
         }
 
         // Step B: Authenticated Server Preference Reconciliation
         if (user) {
-          const serverPref = await fetchServerPreference();
           if (!isMounted || !serverPref) return;
 
           if (serverPref.version === 0) {

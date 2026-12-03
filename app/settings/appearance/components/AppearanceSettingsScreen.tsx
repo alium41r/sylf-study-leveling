@@ -101,57 +101,49 @@ function readRecent(key: string): string[] {
 export function AppearanceSettingsScreen() {
   const { user, mutateUser } = useAuth();
   const ready = useSyncExternalStore(subscribe, clientReady, serverReady);
-  const source = `${user?.id}:${user?.activeTheme}:${user?.activeBackground}`;
-  const [state, setState] = useState(() => {
-    const preference = readPreference(
-      user?.activeTheme,
-      user?.activeBackground
-    );
-    return {
-      source,
-      userId: user?.id,
-      applied: preference,
-      draft: preference,
-      userEdited: false,
-      locallySaved: false,
+  const serverPreference = readPreference(
+    user?.activeTheme,
+    user?.activeBackground
+  );
+  const [savedOverride, setSavedOverride] = useState<{
+    userId: number | undefined;
+    value: Preference;
+  } | null>(null);
+  const [draftOverride, setDraftOverride] = useState<{
+    userId: number | undefined;
+    value: Preference;
+  } | null>(null);
+
+  const isOwnedByCurrentUser = (ownerId: number | undefined) =>
+    ownerId === undefined || ownerId === user?.id;
+
+  const activeSaved =
+    savedOverride &&
+    isOwnedByCurrentUser(savedOverride.userId) &&
+    !(
+      serverPreference.mode === savedOverride.value.mode &&
+      serverPreference.accent === savedOverride.value.accent &&
+      serverPreference.background === savedOverride.value.background
+    )
+      ? savedOverride.value
+      : null;
+
+  const applied = activeSaved ?? serverPreference;
+  const draft =
+    draftOverride && isOwnedByCurrentUser(draftOverride.userId)
+      ? draftOverride.value
+      : applied;
+
+  useEffect(() => {
+    const activeUserId = user?.id;
+    return () => {
+      if (activeUserId !== undefined) {
+        setSavedOverride(null);
+        setDraftOverride(null);
+      }
     };
-  });
-  if (state.source !== source) {
-    const preference = readPreference(
-      user?.activeTheme,
-      user?.activeBackground
-    );
-    const isAccountSwitch =
-      state.userId !== undefined && user?.id !== state.userId;
-    if (state.locallySaved && !isAccountSwitch) {
-      const serverCaughtUp =
-        preference.accent === state.applied.accent &&
-        preference.background === state.applied.background;
-      setState({
-        ...state,
-        source,
-        userId: user?.id,
-        locallySaved: !serverCaughtUp,
-      });
-    } else if (state.userEdited && !isAccountSwitch) {
-      setState({
-        ...state,
-        source,
-        userId: user?.id,
-        applied: preference,
-      });
-    } else {
-      setState({
-        source,
-        userId: user?.id,
-        applied: preference,
-        draft: preference,
-        userEdited: false,
-        locallySaved: false,
-      });
-    }
-  }
-  const { draft, applied } = state;
+  }, [user?.id]);
+
   const [recentAccents, setRecentAccents] = useState(() =>
     readRecent("sylf_recent_accents")
   );
@@ -168,8 +160,14 @@ export function AppearanceSettingsScreen() {
         !["app_mode", "app_theme", "app_background"].includes(event.key || "")
       )
         return;
-      setState((current) => {
-        const next = { ...current.applied };
+      setSavedOverride((currentSaved) => {
+        const base =
+          currentSaved &&
+          (currentSaved.userId === undefined ||
+            currentSaved.userId === user?.id)
+            ? currentSaved.value
+            : readPreference(user?.activeTheme, user?.activeBackground);
+        const next = { ...base };
         if (
           event.key === "app_mode" &&
           (event.newValue === "light" || event.newValue === "dark")
@@ -179,29 +177,30 @@ export function AppearanceSettingsScreen() {
           next.accent = resolveLegacyTheme(event.newValue);
         if (event.key === "app_background")
           next.background = resolveLegacyBackground(event.newValue, next.mode);
-        return {
-          ...current,
-          applied: next,
-          draft: next,
-          userEdited: false,
-        };
+        return { userId: user?.id, value: next };
       });
+      setDraftOverride(null);
       setSyncFailed(false);
       setStatus("");
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, []);
+  }, [user?.id, user?.activeTheme, user?.activeBackground]);
   const hasChanges =
     draft.mode !== applied.mode ||
     draft.accent.toLowerCase() !== applied.accent.toLowerCase() ||
     draft.background.toLowerCase() !== applied.background.toLowerCase();
   const edit = (patch: Partial<Preference>) => {
-    setState((current) => ({
-      ...current,
-      draft: { ...current.draft, ...patch },
-      userEdited: true,
-    }));
+    setDraftOverride((current) => {
+      const base =
+        current && isOwnedByCurrentUser(current.userId)
+          ? current.value
+          : applied;
+      return {
+        userId: user?.id,
+        value: { ...base, ...patch },
+      };
+    });
     setStatus("");
   };
   const changeMode = (mode: Preference["mode"]) => {
@@ -242,13 +241,8 @@ export function AppearanceSettingsScreen() {
         "theme-updated",
       ])
         window.dispatchEvent(new Event(name));
-      setState((current) => ({
-        ...current,
-        applied: next,
-        draft: next,
-        userEdited: false,
-        locallySaved: true,
-      }));
+      setSavedOverride({ userId: user?.id, value: next });
+      setDraftOverride(null);
       locallyApplied = true;
       const accents = [
         next.accent,
@@ -450,11 +444,7 @@ export function AppearanceSettingsScreen() {
                   className={hub.secondaryButton}
                   disabled={isSaving}
                   onClick={() => {
-                    setState((current) => ({
-                      ...current,
-                      draft: current.applied,
-                      userEdited: false,
-                    }));
+                    setDraftOverride(null);
                     setStatus("");
                   }}
                 >

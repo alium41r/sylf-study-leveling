@@ -1,6 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 import { useAuth } from "../../components/AuthProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
@@ -87,11 +91,20 @@ export function GoalsTab() {
 
   const [isNewGoalPanelOpen, setIsNewGoalPanelOpen] = useState(false);
 
-  // User-local "today" for date inputs
-  const todayStr = (() => {
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrated,
+    getServerHydrated
+  );
+
+  const userTimezone = user?.timezone || "UTC";
+
+  // User-local "today" for date inputs (computed post-hydration to avoid SSR mismatch)
+  const todayStr = useMemo(() => {
+    if (!isHydrated) return "";
     try {
       return new Intl.DateTimeFormat("en-CA", {
-        timeZone: user?.timezone || "UTC",
+        timeZone: userTimezone,
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -99,14 +112,15 @@ export function GoalsTab() {
     } catch {
       return new Date().toISOString().split("T")[0];
     }
-  })();
+  }, [isHydrated, userTimezone]);
 
   /** Target date derived from the timeline slider (today + N weeks). */
-  const sliderTargetDate = (() => {
+  const sliderTargetDate = useMemo(() => {
+    if (!todayStr) return "";
     const d = new Date(todayStr + "T00:00:00Z");
     d.setUTCDate(d.getUTCDate() + targetWeeks * 7);
     return d.toISOString().split("T")[0];
-  })();
+  }, [todayStr, targetWeeks]);
 
   const invalidateGoalRelatedKeys = () => {
     if (

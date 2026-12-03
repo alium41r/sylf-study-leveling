@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap');
-@import "katex/dist/katex.min.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where([data-surface-polarity="dark"], [data-surface-polarity="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"], html:not([data-surface-polarity="light"]).dark *, html:not([data-surface-polarity="light"]).dark));

@@ -2,7 +2,11 @@
 "use client";
 
 import { useAuth } from "@/app/components/AuthProvider";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
 import { calculateWeeklyQuestReward } from "@/lib/game-engine";
 import {
   fetchCachedJSON,
@@ -334,17 +338,25 @@ export function useDashboardData(): DashboardData {
     }
   }
 
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    getClientHydrated,
+    getServerHydrated
+  );
+  const fallbackDaysRemaining = useMemo(() => {
+    if (!isHydrated) return 1;
+    const now = new Date();
+    const day = now.getDay();
+    return day === 0 ? 1 : 7 - day + 1;
+  }, [isHydrated]);
+
   const fallbackRewards = calculateWeeklyQuestReward(user?.level || 1);
   const activeWeeklyQuest: ActiveWeeklyQuest = weeklyQuest || {
     progressMinutes: 0,
     progressSeconds: 0,
     percentComplete: 0,
     isCompleted: false,
-    daysRemaining: (() => {
-      const now = new Date();
-      const day = now.getDay();
-      return day === 0 ? 1 : 7 - day + 1;
-    })(),
+    daysRemaining: fallbackDaysRemaining,
     xpReward: fallbackRewards.xpReward,
     sylphReward: fallbackRewards.sylphReward,
   };

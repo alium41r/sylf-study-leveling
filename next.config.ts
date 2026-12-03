@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
   experimental: {
     // Four images share a 12 MiB application cap, plus multipart framing.
     proxyClientMaxBodySize: "13mb",
-    optimizePackageImports: ["lucide-react"],
+    optimizePackageImports: ["lucide-react", "framer-motion"],
   },
   async rewrites() {
     return { beforeFiles: [{ source: "/uploads/:filename", destination: "/api/system-messages/legacy-images/:filename" }] };

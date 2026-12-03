@@ -19,7 +19,7 @@ export default function StudentPlannerScreen({
 }: {
   initialPlanId?: string;
 }) {
-  const { user } = useAuth(),
+  const { user, isLoading: authLoading } = useAuth(),
     router = useRouter(),
     pathname = usePathname();
   const [reload, setReload] = useState(0);
@@ -30,13 +30,9 @@ export default function StudentPlannerScreen({
   } | null>(null);
   const ownerId = user?.id;
   useEffect(() => {
-    const controller = new AbortController();
+    if (authLoading) return;
     let active = true;
-    void workspaceRequest<PlannerCapabilities>(
-      "/capabilities",
-      undefined,
-      controller.signal
-    )
+    void workspaceRequest<PlannerCapabilities>("/capabilities")
       .then((capabilities) => {
         if (active) setResult({ ownerId, capabilities, error: null });
       })
@@ -46,10 +42,9 @@ export default function StudentPlannerScreen({
       });
     return () => {
       active = false;
-      controller.abort();
     };
-  }, [ownerId, reload]);
-  const current = result?.ownerId === ownerId ? result : null;
+  }, [authLoading, ownerId, reload]);
+  const current = !authLoading && result?.ownerId === ownerId ? result : null;
   const deferred = useDeferredLoading(!current, {
     stickyReady: true,
     resetKey: ownerId ?? "guest",

@@ -17,6 +17,43 @@ import { getClientSessionEpoch } from "@/lib/client-data-cache";
 import { calendarRequest } from "./useCalendarWorkspace";
 import styles from "../Notebook.module.css";
 type Review = RecognitionResult & { saved: boolean };
+
+function readStoredReviewDraft(
+  key: string,
+  noteId: string,
+  noteRevision: number
+): Review | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    const parsed = recognitionWriteSchema.safeParse({
+      id: v.id,
+      revision: v.revision,
+      noteId: v.noteId,
+      strokeIds: v.strokeIds,
+      sourceHash: v.sourceHash,
+      text: v.text,
+      engine: v.engine,
+      noteRevision,
+    });
+    if (!parsed.success || parsed.data.noteId !== noteId) return null;
+    return {
+      id: v.id,
+      revision: v.revision,
+      noteId: v.noteId,
+      strokeIds: v.strokeIds,
+      sourceHash: v.sourceHash,
+      text: v.text,
+      engine: v.engine,
+      saved: false,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default function NotebookRecognition({
   job,
   selected,
@@ -38,37 +75,7 @@ export default function NotebookRecognition({
     [recognizing, setRecognizing] = useState(false),
     [status, setStatus] = useState(""),
     [records, setRecords] = useState<RecognitionResult[]>([]),
-    [review, setReview] = useState<Review | null>(() => {
-      if (typeof window === "undefined") return null;
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return null;
-        const v = JSON.parse(raw);
-        const parsed = recognitionWriteSchema.safeParse({
-          id: v.id,
-          revision: v.revision,
-          noteId: v.noteId,
-          strokeIds: v.strokeIds,
-          sourceHash: v.sourceHash,
-          text: v.text,
-          engine: v.engine,
-          noteRevision: job.record.revision,
-        });
-        if (!parsed.success || parsed.data.noteId !== noteId) return null;
-        return {
-          id: v.id,
-          revision: v.revision,
-          noteId: v.noteId,
-          strokeIds: v.strokeIds,
-          sourceHash: v.sourceHash,
-          text: v.text,
-          engine: v.engine,
-          saved: false,
-        };
-      } catch {
-        return null;
-      }
-    }),
+    [review, setReview] = useState<Review | null>(null),
     [durable, setDurable] = useState(true);
   const run = useRef<RecognitionRun | null>(null),
     live = useRef(true),
@@ -77,6 +84,17 @@ export default function NotebookRecognition({
     existing = records.filter((r) =>
       r.strokeIds.every((id) => doc.ink.strokes.some((s) => s.id === id))
     );
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) {
+        setReview(readStoredReviewDraft(key, noteId, job.record.revision));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [key, noteId, job.record.revision]);
   useEffect(() => {
     live.current = true;
     return () => {

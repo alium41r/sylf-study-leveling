@@ -63,7 +63,7 @@ const SLOT_TO_CONFIG_KEY: Record<string, keyof CharacterConfig> = {
 
 const RARITY_CARD_GLOW: Record<ItemRarity, string> = {
   COMMON:
-    "border-zinc-700/60 hover:border-zinc-600",
+    "border-[var(--subtle-line)] hover:border-[var(--line)]",
   RARE:
     "border-blue-500/40 hover:border-blue-400/70 shadow-[0_0_15px_rgba(59,130,246,0.15)] hover:shadow-[0_0_22px_rgba(59,130,246,0.3)]",
   EPIC:
@@ -75,19 +75,19 @@ const RARITY_CARD_GLOW: Record<ItemRarity, string> = {
 };
 
 const RARITY_BADGE_STYLE: Record<ItemRarity, string> = {
-  COMMON: "border-zinc-700 bg-zinc-800 text-zinc-300",
-  RARE: "border-blue-500/50 bg-blue-500/20 text-blue-400",
-  EPIC: "border-purple-500/50 bg-purple-500/20 text-purple-400",
-  LEGENDARY: "border-amber-500/50 bg-amber-500/20 text-amber-400",
-  MYTHIC: "border-rose-500/60 bg-rose-500/20 text-rose-400",
+  COMMON: "border-[var(--line)] bg-[var(--elevated)] text-[var(--ink)]",
+  RARE: "border-blue-600/35 bg-blue-500/12 text-blue-700 dark:border-blue-400/45 dark:bg-blue-500/20 dark:text-blue-300",
+  EPIC: "border-purple-600/35 bg-purple-500/12 text-purple-700 dark:border-purple-400/45 dark:bg-purple-500/20 dark:text-purple-300",
+  LEGENDARY: "border-amber-600/40 bg-amber-500/12 text-amber-800 dark:border-amber-400/45 dark:bg-amber-500/20 dark:text-amber-300",
+  MYTHIC: "border-rose-600/40 bg-rose-500/12 text-rose-700 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-300",
 };
 
 const RARITY_LOCK_BADGE: Record<ItemRarity, string> = {
-  COMMON: "bg-zinc-900/80 border-zinc-700/60 text-zinc-400",
-  RARE: "bg-blue-950/60 border-blue-500/30 text-blue-400",
-  EPIC: "bg-purple-950/60 border-purple-500/30 text-purple-400",
-  LEGENDARY: "bg-amber-950/60 border-amber-500/30 text-amber-400",
-  MYTHIC: "bg-rose-950/60 border-rose-500/30 text-rose-400",
+  COMMON: "bg-[var(--elevated)] border-[var(--line)] text-[var(--muted)]",
+  RARE: "bg-blue-500/10 border-blue-600/30 text-blue-700 dark:bg-blue-950/70 dark:border-blue-400/35 dark:text-blue-300",
+  EPIC: "bg-purple-500/10 border-purple-600/30 text-purple-700 dark:bg-purple-950/70 dark:border-purple-400/35 dark:text-purple-300",
+  LEGENDARY: "bg-amber-500/10 border-amber-600/35 text-amber-800 dark:bg-amber-950/70 dark:border-amber-400/35 dark:text-amber-300",
+  MYTHIC: "bg-rose-500/10 border-rose-600/35 text-rose-700 dark:bg-rose-950/70 dark:border-rose-400/35 dark:text-rose-300",
 };
 
 // ─── Tab Configuration ──────────────────────────────────────────
@@ -761,7 +761,7 @@ export function ShopScreen() {
                           {/* Right: Slot / Bundle / Owned Badges */}
                           <div className="flex items-center gap-1.5">
                             {isBundle ? (
-                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/12 text-amber-800 border border-amber-600/35 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/35 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
                                 4-PIECE SET
                               </span>
                             ) : (
@@ -771,7 +771,7 @@ export function ShopScreen() {
                             )}
 
                             {isConsumable && ownedQty > 0 && (
-                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold font-['Rajdhani']">
+                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/35 text-[10px] font-bold font-['Rajdhani']">
                                 Owned: x{ownedQty}
                               </span>
                             )}
@@ -851,7 +851,7 @@ export function ShopScreen() {
                               Sylph
                             </span>
                             {isBundle && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold font-['Rajdhani'] uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 border border-amber-600/30 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/30 text-[9px] font-bold font-['Rajdhani'] uppercase">
                                 -15%
                               </span>
                             )}
@@ -863,7 +863,7 @@ export function ShopScreen() {
                           /* OWNED state */
                           <button
                             disabled
-                            className="px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-400 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
+                            className="px-4 py-2 rounded-xl bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
                           >
                             <Check className="w-4 h-4" />
                             <span>Owned</span>

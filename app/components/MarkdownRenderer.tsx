@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { normalizeMathMarkdown, remarkRecoverMath } from "@/lib/markdown-math";
+import "katex/dist/katex.min.css";
 import styles from "./MarkdownRenderer.module.css";
 
 const remarkPlugins = [remarkGfm, remarkMath, remarkRecoverMath];

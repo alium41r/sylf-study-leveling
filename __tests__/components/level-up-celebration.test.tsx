@@ -77,7 +77,7 @@ describe("LevelUpProvider — real level-up detection", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("celebrates when the scholar's level increases", () => {
+  it("celebrates when the scholar's level increases", async () => {
     currentUser = makeUser({ level: 4, hunterRank: "E" });
     const { rerender } = render(
       <LevelUpProvider>
@@ -95,14 +95,14 @@ describe("LevelUpProvider — real level-up detection", () => {
     });
 
     // The new level is announced up front; the odometer then rolls to it.
-    expect(screen.getByRole("dialog")).toHaveAttribute(
+    expect(await screen.findByRole("dialog")).toHaveAttribute(
       "aria-label",
       "Level up. Level 5."
     );
     expect(screen.getByText("LV. 4")).toBeInTheDocument();
   });
 
-  it("derives a rank promotion from the canonical ladder when the rank tier changes", () => {
+  it("derives a rank promotion from the canonical ladder when the rank tier changes", async () => {
     currentUser = makeUser({ level: 9, hunterRank: "E" });
     const { rerender } = render(
       <LevelUpProvider>
@@ -119,11 +119,11 @@ describe("LevelUpProvider — real level-up detection", () => {
       );
     });
 
-    expect(screen.getByText("Rank Promoted")).toBeInTheDocument();
+    expect(await screen.findByText("Rank Promoted")).toBeInTheDocument();
     expect(screen.getByText("E-Rank → D-Rank")).toBeInTheDocument();
   });
 
-  it("does not celebrate a downgrade or an account switch", () => {
+  it("does not celebrate a downgrade or an account switch", async () => {
     currentUser = makeUser({ id: 1, level: 20 });
     const { rerender } = render(
       <LevelUpProvider>
@@ -162,12 +162,12 @@ describe("LevelUpProvider — real level-up detection", () => {
         </LevelUpProvider>
       );
     });
-    expect(dialog()).not.toBeNull();
+    expect(await screen.findByRole("dialog")).not.toBeNull();
   });
 });
 
 describe("LevelUpProvider — presentation only", () => {
-  it("triggers without issuing any network request", () => {
+  it("triggers without issuing any network request", async () => {
     currentUser = makeUser({ level: 7 });
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
@@ -182,7 +182,7 @@ describe("LevelUpProvider — presentation only", () => {
       screen.getByRole("button", { name: "probe" }).click();
     });
 
-    expect(dialog()).not.toBeNull();
+    expect(await screen.findByRole("dialog")).not.toBeNull();
     expect(screen.getByText("+240 XP")).toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });

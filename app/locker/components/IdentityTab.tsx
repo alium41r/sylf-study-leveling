@@ -8,14 +8,19 @@ import {
   getDefaultCharacterConfig,
 } from "@/lib/character-traits";
 import { motion, AnimatePresence } from "framer-motion";
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/api-transport";
 import { Check, X } from "lucide-react";
 import { StudioHubView } from "./identity/StudioHubView";
 import { PixelCustomizer } from "./identity/PixelCustomizer";
-import { PixelStudio } from "./studio/PixelStudio";
 import { drawsTheSameCompanion } from "./identity/pixel-customizer-options";
 import { ProfileStudioView } from "./identity/ProfileStudioView";
+
+const PixelStudio = dynamic(
+  () => import("./studio/PixelStudio").then((m) => m.PixelStudio),
+  { ssr: false }
+);
 
 export type IdentityViewMode =
   | "hub"

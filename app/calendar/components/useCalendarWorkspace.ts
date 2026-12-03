@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
-import { getClientSessionEpoch } from "@/lib/client-data-cache";
+import {
+  fetchCachedJSON,
+  getClientSessionEpoch,
+} from "@/lib/client-data-cache";
 import type {
   MonthCalendarData,
   DayStudySummary,
@@ -31,6 +34,29 @@ export interface CalendarWorkspaceData {
   floating: Set<string>;
   reload: () => void;
 }
+export function resolveVisibleCalendarMonths(dates: string[]): string[] {
+  if (!dates.length) return [];
+  const counts = new Map<string, number>();
+  for (const day of dates) {
+    const month = day.slice(0, 7);
+    counts.set(month, (counts.get(month) ?? 0) + 1);
+  }
+  // A full month grid (28–42 days) includes leading/trailing outside-month padding cells.
+  // Fetch only the active month so mounting /calendar does not burst 3x /api/calendar/month calls.
+  if (dates.length > 14) {
+    let primary = dates[0].slice(0, 7);
+    let maxCount = 0;
+    for (const [month, count] of counts) {
+      if (count > maxCount) {
+        maxCount = count;
+        primary = month;
+      }
+    }
+    return [primary];
+  }
+  return [...counts.keys()];
+}
+
 export function useCalendarWorkspace(
   userId: number,
   dates: string[]
@@ -39,6 +65,8 @@ export function useCalendarWorkspace(
     end = addDays(dates[dates.length - 1], 1);
   const [revision, setRevision] = useState(0);
   const [personalRevision, setPersonalRevision] = useState(0);
+  const lastStudyRevisionRef = useRef(0);
+  const lastPersonalRevisionRef = useRef(0);
   const reload = useCallback(() => {
     setRevision((value) => value + 1);
     setPersonalRevision((value) => value + 1);
@@ -60,21 +88,30 @@ export function useCalendarWorkspace(
     data: PersonalCalendarData;
     error: string;
   }>({ key: "", revision: -1, data: { events: [], notes: [] }, error: "" });
+  const visibleMonthsKey = resolveVisibleCalendarMonths(dates).join(",");
   useEffect(() => {
     const controller = new AbortController(),
       epoch = getClientSessionEpoch();
-    const months = new Set<string>();
-    for (let day = start; day < end; day = addDays(day, 1))
-      months.add(day.slice(0, 7));
+    const forceFresh = revision !== lastStudyRevisionRef.current;
+    lastStudyRevisionRef.current = revision;
+    const months = visibleMonthsKey ? visibleMonthsKey.split(",") : [];
     void Promise.all(
-      [...months].map(async (month) => {
-        const response = await calendarRequest(
-          `/api/calendar/month?year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5)) - 1}`,
-          { signal: controller.signal, cache: "no-store" }
+      months.map(async (month) => {
+        const url = `/api/calendar/month?year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5)) - 1}`;
+        const data = await fetchCachedJSON<MonthCalendarData>(
+          url,
+          { signal: controller.signal },
+          {
+            ttlMs: 15_000,
+            staleMs: 60_000,
+            storageKey: `calendar_month:${userId}:${month}`,
+            forceFresh,
+          }
         );
-        if (!response.ok)
+        if (!data) {
           throw new Error("Study schedule could not be refreshed.");
-        return response.json() as Promise<MonthCalendarData>;
+        }
+        return data;
       })
     )
       .then((data) => {
@@ -91,18 +128,26 @@ export function useCalendarWorkspace(
           }));
       });
     return () => controller.abort();
-  }, [key, start, end, revision]);
+  }, [key, userId, visibleMonthsKey, revision]);
   useEffect(() => {
     const controller = new AbortController(),
       epoch = getClientSessionEpoch();
-    void calendarRequest(`/api/calendar/personal?start=${start}&end=${end}`, {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok)
+    const forceFresh = personalRevision !== lastPersonalRevisionRef.current;
+    lastPersonalRevisionRef.current = personalRevision;
+    void fetchCachedJSON<PersonalCalendarData>(
+      `/api/calendar/personal?start=${start}&end=${end}`,
+      { signal: controller.signal },
+      {
+        ttlMs: 15_000,
+        staleMs: 60_000,
+        storageKey: `calendar_personal:${userId}:${start}:${end}`,
+        forceFresh,
+      }
+    )
+      .then((data) => {
+        if (!data) {
           throw new Error("Events and notes could not be refreshed.");
-        const data = (await response.json()) as PersonalCalendarData;
+        }
         if (!controller.signal.aborted && epoch === getClientSessionEpoch())
           setPersonalState({
             key,
@@ -122,7 +167,7 @@ export function useCalendarWorkspace(
           }));
       });
     return () => controller.abort();
-  }, [key, start, end, personalRevision]);
+  }, [key, userId, start, end, personalRevision]);
   useEffect(() => {
     let lastFocus = Date.now();
     const onVisible = () => {

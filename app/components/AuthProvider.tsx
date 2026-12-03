@@ -20,7 +20,6 @@ import {
   setClientCacheOwner,
 } from "@/lib/client-data-cache";
 import { resolveApiUrl, fetchWithTimeout } from "@/lib/api-transport";
-import { invalidateNotesAccess, prepareNotesLogout } from "@/lib/notes/session";
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -324,7 +323,9 @@ export function AuthProvider({
     setNotesLogoutError(false);
     setLogoutError(false);
     // A login in a previously anonymous tab can replace another tab's cookie owner.
-    invalidateNotesAccess();
+    void import("@/lib/notes/session").then(({ invalidateNotesAccess }) => {
+      invalidateNotesAccess();
+    });
     needsRetry.current = false;
     clearRetryTimer();
     updateEpoch.current++;
@@ -340,6 +341,7 @@ export function AuthProvider({
     setLogoutError(false);
     // Do not navigate away from unacknowledged Notes work on an explicit logout.
     // Storage failure rejects logout; the Notes consumer retains its recovery bytes.
+    const { prepareNotesLogout, invalidateNotesAccess } = await import("@/lib/notes/session");
     try { await prepareNotesLogout(owner.current === null ? null : String(owner.current)); setNotesLogoutError(false); }
     catch(error) { setNotesLogoutError(true); throw error; }
     invalidateNotesAccess();

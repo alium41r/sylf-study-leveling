@@ -102,16 +102,54 @@ export default function CalendarReminderAgent() {
         busy = false;
       }
     };
-    void check();
-    const timer = window.setInterval(() => void check(), 60000);
-    const wake = () => void check();
-    window.addEventListener("online", wake);
-    document.addEventListener("visibilitychange", wake);
+    let timer: number | null = null;
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+
+    const stopTimer = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startTimer = () => {
+      if (timer !== null || isHidden()) return;
+      timer = window.setInterval(() => {
+        if (isHidden()) {
+          stopTimer();
+          return;
+        }
+        void check();
+      }, 60000);
+    };
+
+    const handleOnline = () => {
+      if (!isHidden()) void check();
+    };
+
+    const handleVisibility = () => {
+      if (isHidden()) {
+        stopTimer();
+        return;
+      }
+      void check();
+      startTimer();
+    };
+
+    if (!isHidden()) {
+      void check();
+      startTimer();
+    }
+
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       controller.abort();
-      window.clearInterval(timer);
-      window.removeEventListener("online", wake);
-      document.removeEventListener("visibilitychange", wake);
+      stopTimer();
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [user?.id]);
   const visible = alert?.owner === user?.id ? alert : null;

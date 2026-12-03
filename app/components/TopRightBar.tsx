@@ -28,9 +28,19 @@ export default function TopRightBar() {
   const [justExtendedStreak, setJustExtendedStreak] = useState(false);
   const [testAnimation, setTestAnimation] = useState(false);
   const prevStreakRef = useRef<number | null>(null);
+  const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPixelStudioView, setIsPixelStudioView] = useState(false);
   const pathname = usePathname();
   const userStreakDays = user?.streakDays ?? null;
+
+  useEffect(() => {
+    return () => {
+      if (testTimerRef.current) {
+        clearTimeout(testTimerRef.current);
+        testTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Check for streak extension animation
   useEffect(() => {
@@ -54,14 +64,27 @@ export default function TopRightBar() {
         document.documentElement.getAttribute("data-pixel-studio") === "true"
       );
     };
+    const syncTabHiddenAttr = () => {
+      if (document.hidden || document.visibilityState === "hidden") {
+        document.documentElement.setAttribute("data-tab-hidden", "true");
+      } else {
+        document.documentElement.removeAttribute("data-tab-hidden");
+      }
+    };
     syncStudioAttr();
+    syncTabHiddenAttr();
     const observer = new MutationObserver(syncStudioAttr);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["data-pixel-studio"],
     });
-    return () => observer.disconnect();
-  }, [pathname]);
+    document.addEventListener("visibilitychange", syncTabHiddenAttr);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncTabHiddenAttr);
+      document.documentElement.removeAttribute("data-tab-hidden");
+    };
+  }, []);
 
   if (!user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
     return null;
@@ -74,13 +97,17 @@ export default function TopRightBar() {
     return null;
   }
 
-  const isDashboardOrHome = pathname === "/dashboard" || pathname === "/home";
+  const isDashboard = pathname === "/dashboard";
   const isSettingsRoute =
     pathname === "/settings" || pathname.startsWith("/settings/");
 
   const handleTestAnimation = () => {
     setTestAnimation(true);
-    setTimeout(() => setTestAnimation(false), 2000);
+    if (testTimerRef.current) clearTimeout(testTimerRef.current);
+    testTimerRef.current = setTimeout(() => {
+      testTimerRef.current = null;
+      setTestAnimation(false);
+    }, 2000);
   };
 
   const isAnimating = justExtendedStreak || testAnimation;
@@ -95,7 +122,7 @@ export default function TopRightBar() {
         right: "max(1.25rem, env(safe-area-inset-right, 0px))",
       }}
     >
-      {isDashboardOrHome && (
+      {isDashboard && (
         <>
           {/* ─── Sylph Badge ───────────────────────────────────── */}
           <div
@@ -104,8 +131,11 @@ export default function TopRightBar() {
           >
             <div className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
               <img
-                src="/sylph-logo.jpg"
+                src="/sylph-badge.webp"
                 alt="Sylph"
+                width={28}
+                height={28}
+                decoding="async"
                 className="w-full h-full object-cover scale-[1.35]"
               />
             </div>

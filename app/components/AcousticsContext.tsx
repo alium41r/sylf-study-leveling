@@ -1,7 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { audioEngine, LayerGainMap } from "@/lib/acoustics/audio-engine";
+import * as clientCache from "@/lib/client-data-cache";
 
 export interface AcousticTrack {
   id: number;
@@ -66,24 +68,59 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
   });
   const [selectedChime, setSelectedChime] = useState<string>("system-ping");
 
+  const pathname = usePathname();
+  const isPublicAuthRoute =
+    pathname === "/" || pathname === "/login" || pathname === "/register";
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const isPlayingRef = useRef<boolean>(false);
   const frequencyRef = useRef<number[]>(DEFAULT_FREQUENCY_DATA);
   const frequencySubscribersRef = useRef<Set<(bars: number[]) => void>>(new Set());
+  const mountedRef = useRef<boolean>(true);
+  const hasFetchedTracksRef = useRef<boolean>(false);
+  const tracksFetchPromiseRef = useRef<Promise<AcousticTrack[]> | null>(null);
 
-  // Fetch tracks from API
-  useEffect(() => {
-    fetch("/api/acoustics")
+  const ensureTracksLoaded = useCallback(async (): Promise<AcousticTrack[]> => {
+    if (tracksFetchPromiseRef.current) {
+      return tracksFetchPromiseRef.current;
+    }
+    hasFetchedTracksRef.current = true;
+    const promise = fetch("/api/acoustics")
       .then(async (res) => (res.ok ? res.json().catch(() => null) : null))
       .then((data) => {
-        if (data?.tracks && data.tracks.length > 0) {
-          setTracks(data.tracks);
-          setActiveTrack((prev) => prev ?? data.tracks[0]);
+        const fetched: AcousticTrack[] = Array.isArray(data?.tracks) ? data.tracks : [];
+        if (mountedRef.current && fetched.length > 0) {
+          setTracks(fetched);
+          setActiveTrack((prev) => prev ?? fetched[0]);
         }
+        return fetched;
       })
-      .catch(console.error);
+      .catch((err) => {
+        console.error(err);
+        return [] as AcousticTrack[];
+      })
+      .finally(() => {
+        tracksFetchPromiseRef.current = null;
+      });
+    tracksFetchPromiseRef.current = promise;
+    return promise;
   }, []);
+
+  // Fetch tracks lazily: skip eager /api/acoustics fetch on unauthenticated `/` & `/login`
+  // unless audio starts or user is signed in / navigates to an app route.
+  useEffect(() => {
+    mountedRef.current = true;
+    const ownerId =
+      typeof clientCache.getClientCacheOwner === "function"
+        ? clientCache.getClientCacheOwner()
+        : null;
+    if (!hasFetchedTracksRef.current && (!isPublicAuthRoute || ownerId !== null)) {
+      void ensureTracksLoaded();
+    }
+    return () => {
+      mountedRef.current = false;
+    };
+  }, [isPublicAuthRoute, ensureTracksLoaded]);
 
   const stopFrequencyLoop = useCallback(() => {
     if (animationFrameRef.current !== null) {
@@ -95,6 +132,9 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
   const startFrequencyLoop = useCallback(() => {
     if (animationFrameRef.current !== null) return;
     if (!isPlayingRef.current || frequencySubscribersRef.current.size === 0) return;
+    if (typeof document !== "undefined" && (document.hidden || document.visibilityState === "hidden")) {
+      return;
+    }
 
     const updateFrequency = () => {
       animationFrameRef.current = null;
@@ -102,25 +142,28 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
         frequencyRef.current = DEFAULT_FREQUENCY_DATA;
         return;
       }
-      if (typeof document === "undefined" || document.visibilityState !== "hidden") {
-        const rawData = audioEngine.getFrequencyData();
-        const bars: number[] = [];
-        const step = Math.max(1, Math.floor(rawData.length / 15));
-        let changed = false;
-        const prev = frequencyRef.current;
-        for (let i = 0; i < 15; i++) {
-          const val = rawData[i * step] || 0;
-          const normalized = Math.max(15, Math.min(100, Math.round((val / 255) * 100)));
-          bars.push(normalized);
-          if (prev[i] !== normalized) changed = true;
-        }
-        if (changed) {
-          frequencyRef.current = bars;
-          for (const listener of frequencySubscribersRef.current) {
-            listener(bars);
-          }
+      if (typeof document !== "undefined" && (document.hidden || document.visibilityState === "hidden")) {
+        return;
+      }
+
+      const rawData = audioEngine.getFrequencyData();
+      const bars: number[] = [];
+      const step = Math.max(1, Math.floor(rawData.length / 15));
+      let changed = false;
+      const prev = frequencyRef.current;
+      for (let i = 0; i < 15; i++) {
+        const val = rawData[i * step] || 0;
+        const normalized = Math.max(15, Math.min(100, Math.round((val / 255) * 100)));
+        bars.push(normalized);
+        if (prev[i] !== normalized) changed = true;
+      }
+      if (changed) {
+        frequencyRef.current = bars;
+        for (const listener of frequencySubscribersRef.current) {
+          listener(bars);
         }
       }
+
       if (isPlayingRef.current && frequencySubscribersRef.current.size > 0) {
         animationFrameRef.current = requestAnimationFrame(updateFrequency);
       }
@@ -128,6 +171,34 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
 
     animationFrameRef.current = requestAnimationFrame(updateFrequency);
   }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibilityChange = () => {
+      if (document.hidden || document.visibilityState === "hidden") {
+        stopFrequencyLoop();
+      } else if (isPlayingRef.current && frequencySubscribersRef.current.size > 0) {
+        startFrequencyLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [startFrequencyLoop, stopFrequencyLoop]);
+
+  useEffect(() => {
+    const subscribers = frequencySubscribersRef.current;
+    const silentEl = silentAudioRef.current;
+    return () => {
+      isPlayingRef.current = false;
+      stopFrequencyLoop();
+      subscribers.clear();
+      if (silentEl) {
+        silentEl.pause();
+      }
+    };
+  }, [stopFrequencyLoop]);
 
   const subscribeToFrequency = useCallback(
     (listener: (bars: number[]) => void) => {
@@ -184,6 +255,14 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resume = useCallback(() => {
+    if (!activeTrack && tracks.length === 0) {
+      void ensureTracksLoaded().then((fetched) => {
+        if (fetched.length > 0 && mountedRef.current) {
+          playTrack(fetched[0]);
+        }
+      });
+      return;
+    }
     if (!activeTrack && tracks.length > 0) {
       playTrack(tracks[0]);
       return;
@@ -200,7 +279,7 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
         silentAudioRef.current.play().catch(() => {});
       }
     }
-  }, [activeTrack, tracks, playTrack]);
+  }, [activeTrack, tracks, playTrack, ensureTracksLoaded]);
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
@@ -210,9 +289,15 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
         resume();
       } else if (tracks.length > 0) {
         playTrack(tracks[0]);
+      } else {
+        void ensureTracksLoaded().then((fetched) => {
+          if (fetched.length > 0 && mountedRef.current) {
+            playTrack(fetched[0]);
+          }
+        });
       }
     }
-  }, [isPlaying, activeTrack, tracks, pause, resume, playTrack]);
+  }, [isPlaying, activeTrack, tracks, pause, resume, playTrack, ensureTracksLoaded]);
 
   const setMasterVolume = useCallback((vol: number) => {
     setMasterVolumeState(vol);
@@ -255,8 +340,8 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
         artist: `Sylf • ${activeTrack.frequency || activeTrack.category}`,
         album: "Neural Study Entrainment",
         artwork: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
+          { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
         ],
       });
     }
@@ -271,6 +356,17 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore unsupported mediaSession actions
     }
+
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler("play", null);
+        navigator.mediaSession.setActionHandler("pause", null);
+        navigator.mediaSession.setActionHandler("nexttrack", null);
+        navigator.mediaSession.setActionHandler("previoustrack", null);
+      } catch {
+        // ignore unsupported mediaSession actions
+      }
+    };
   }, [activeTrack, isPlaying, tracks, resume, pause, playNextTrack, playPreviousTrack]);
 
   const contextValue = useMemo<AcousticsContextType>(

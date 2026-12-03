@@ -9,6 +9,7 @@ import CustomDatePicker from "../../components/CustomDatePicker";
 import * as clientCache from "@/lib/client-data-cache";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
+import { VirtualList } from "@/app/components/ui/VirtualList";
 import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import styles from "../Goals.module.css";
@@ -548,47 +549,11 @@ export function QuestsTab() {
               <span>Dispatch First Quest</span>
             </button>
           </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <AnimatePresence mode="popLayout">
-              {quests.map((quest) => {
-                // Color inheritance: linked quests carry their parent objective's
-                // accent (border, badge, XP chip). Unlinked quests fall back to
-                // the default difficulty/system accent.
-                const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
-                const statusColor = quest.status === "COMPLETED"
-                  ? "var(--accent-green)"
-                  : quest.status === "FAILED"
-                  ? "var(--accent-red)"
-                  : goalTheme
-                  ? goalTheme.base
-                  : "var(--accent-primary)";
-
-                return (
-                <motion.div 
-                  key={quest.id} 
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                  className={`${styles.card} flex flex-col md:flex-row md:items-center justify-between p-4 sm:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
-                    isSelectMode && selectedQuestIds.includes(quest.id)
-                      ? "!bg-red-900/20 !border-red-500/50"
-                      : ""
-                  }`}
-                  style={{
-                    borderLeft: `4px solid ${statusColor}`,
-                    ...(goalTheme ? { boxShadow: `inset 0 0 0 1px ${goalTheme.dim}` } : {}),
-                  }}
-                  onClick={() => {
-                    if (isSelectMode) {
-                      setSelectedQuestIds(prev => 
-                        prev.includes(quest.id) ? prev.filter(id => id !== quest.id) : [...prev, quest.id]
-                      );
-                    }
-                  }}
-                >
+        ) : (() => {
+          const renderQuestCardBody = (quest: Quest) => {
+            const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
+            return (
+              <>
                   <div className="flex-1 min-w-0 mr-0 md:mr-4 flex items-start gap-3 md:gap-4">
                     {isSelectMode && (
                       <div className={`mt-1.5 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedQuestIds.includes(quest.id) ? 'bg-red-500 border-red-500' : 'border-border-subtle'}`}>
@@ -734,12 +699,78 @@ export function QuestsTab() {
                       )}
                     </div>
                   </div>
+              </>
+            );
+          };
+
+          const getCardAttrs = (quest: Quest) => {
+            const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
+            const statusColor = quest.status === "COMPLETED"
+              ? "var(--accent-green)"
+              : quest.status === "FAILED"
+              ? "var(--accent-red)"
+              : goalTheme
+              ? goalTheme.base
+              : "var(--accent-primary)";
+            return {
+              className: `${styles.card} flex flex-col md:flex-row md:items-center justify-between p-4 sm:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
+                isSelectMode && selectedQuestIds.includes(quest.id)
+                  ? "!bg-red-900/20 !border-red-500/50"
+                  : ""
+              }`,
+              style: {
+                borderLeft: `4px solid ${statusColor}`,
+                ...(goalTheme ? { boxShadow: `inset 0 0 0 1px ${goalTheme.dim}` } : {}),
+              },
+              onClick: () => {
+                if (isSelectMode) {
+                  setSelectedQuestIds(prev => 
+                    prev.includes(quest.id) ? prev.filter(id => id !== quest.id) : [...prev, quest.id]
+                  );
+                }
+              },
+            };
+          };
+
+          if (quests.length > 40) {
+            return (
+              <VirtualList
+                items={quests}
+                threshold={40}
+                windowScroll
+                estimateItemHeight={136}
+                gap={16}
+                className="flex flex-col gap-4"
+                getKey={(quest) => quest.id}
+                renderItem={(quest) => (
+                  <div key={quest.id} {...getCardAttrs(quest)}>
+                    {renderQuestCardBody(quest)}
+                  </div>
+                )}
+              />
+            );
+          }
+
+          return (
+          <div className="flex flex-col gap-4">
+            <AnimatePresence mode="popLayout">
+              {quests.map((quest) => (
+                <motion.div 
+                  key={quest.id} 
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
+                  {...getCardAttrs(quest)}
+                >
+                  {renderQuestCardBody(quest)}
                 </motion.div>
-                );
-              })}
+              ))}
             </AnimatePresence>
           </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Manual Quest Creation: mobile bottom sheet → centered modal on sm+ */}

@@ -12,15 +12,209 @@
 "use client";
 
 import React, { memo } from "react";
-import { Play, Pause, Square, Coffee, FastForward, CheckCircle2 } from "lucide-react";
+import { Play, Pause, Square, Coffee, FastForward, CheckCircle2, Loader2 } from "lucide-react";
 import { FocusTimerLayoutProps } from "../FocusTimerLayoutProps";
 import {
   resolveEffectiveTimerPosition,
   getFocusTimerDockClasses,
 } from "@/lib/focus-background-types";
-
+import {
+  useFocusClockLive,
+  formatClockSeconds,
+  type FocusClockSnapshot,
+} from "../FocusClockContext";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
-import { Loader2 } from "lucide-react";
+
+interface LandscapeClockExtras {
+  hasScenicBackdrop?: boolean;
+  clockFallback?: FocusClockSnapshot;
+  initialTotalSeconds?: number;
+  isBreak?: boolean;
+  formatTime?: (seconds: number) => string;
+}
+
+const LandscapeClockDigits = memo(function LandscapeClockDigits({
+  fallbackDisplayTime,
+  density,
+  phaseColor,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackDisplayTime: string;
+  density: "default" | "compact";
+  phaseColor: string;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const formatted =
+    live && formatTime
+      ? formatTime(live.remainingSeconds !== null ? live.remainingSeconds : live.elapsedSeconds)
+      : fallbackDisplayTime;
+
+  return (
+    <div
+      data-testid="my-live-timer"
+      className={`${
+        density === "compact"
+          ? "text-5xl xs:text-6xl sm:text-7xl"
+          : "text-5xl xs:text-6xl sm:text-7xl md:text-8xl"
+      } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none ${
+        hasScenicBackdrop ? "text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]" : "text-[var(--text-primary)]"
+      } text-center`}
+      style={{
+        fontVariantNumeric: "tabular-nums",
+        textShadow: hasScenicBackdrop
+          ? `0 0 24px rgba(0,0,0,0.85), 0 0 16px ${phaseColor}40`
+          : `0 0 18px ${phaseColor}26`,
+      }}
+    >
+      {formatted}
+    </div>
+  );
+});
+
+const LandscapeTelemetryRow = memo(function LandscapeTelemetryRow({
+  isPaused,
+  pauseReason,
+  isBreak,
+  initialTotalSeconds,
+  elapsedFormatted,
+  breakFormatted,
+  dailyTotalFormatted,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  isPaused: boolean;
+  pauseReason?: string;
+  isBreak: boolean;
+  initialTotalSeconds?: number;
+  elapsedFormatted?: string | null;
+  breakFormatted?: string | null;
+  dailyTotalFormatted?: string | null;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const liveElapsed = live && formatTime ? formatTime(live.elapsedSeconds) : elapsedFormatted;
+  const liveBreak =
+    live && formatTime
+      ? live.breakSeconds > 0 && isBreak
+        ? formatTime(live.breakSeconds)
+        : null
+      : breakFormatted;
+  const liveDaily =
+    live && formatTime && initialTotalSeconds !== undefined
+      ? formatTime(initialTotalSeconds + live.todayElapsedSeconds)
+      : dailyTotalFormatted;
+
+  if (!liveElapsed && !isPaused && !liveDaily && !liveBreak) return null;
+
+  return (
+    <div
+      className={`flex items-center justify-between w-full text-[11px] font-mono ${
+        hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
+      } mt-1 px-1`}
+    >
+      <div>
+        {isPaused ? (
+          <span className="text-amber-400 font-bold font-['Rajdhani'] tracking-widest uppercase text-xs animate-pulse">
+            {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
+          </span>
+        ) : liveElapsed ? (
+          <span className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+            Elapsed{" "}
+            <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+              {liveElapsed}
+            </strong>
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex items-center gap-2">
+        {liveDaily && (
+          <span className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+            Daily Total{" "}
+            <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+              {liveDaily}
+            </strong>
+          </span>
+        )}
+        {liveBreak && (
+          <span className="text-emerald-400">
+            Break <strong className="font-medium tabular-nums">{liveBreak}</strong>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});
+
+const LandscapeProgressLine = memo(function LandscapeProgressLine({
+  fallbackProgressPercent,
+  phaseColor,
+  hasScenicBackdrop,
+  hasLiveFormatter,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackProgressPercent: number;
+  phaseColor: string;
+  hasScenicBackdrop: boolean;
+  hasLiveFormatter: boolean;
+}) {
+  const live = useFocusClockLive();
+  const progressPercent =
+    live && hasLiveFormatter && live.remainingSeconds !== null
+      ? Math.max(
+          0,
+          Math.min(100, (live.elapsedSeconds / (live.elapsedSeconds + live.remainingSeconds || 1)) * 100)
+        )
+      : fallbackProgressPercent;
+
+  return (
+    <div
+      className={`w-full h-[2.5px] rounded-full ${
+        hasScenicBackdrop ? "bg-white/15" : "bg-[var(--track-bg)]"
+      } overflow-hidden my-2`}
+    >
+      <div
+        className="h-full w-full origin-left rounded-full transition-transform duration-300"
+        style={{
+          transform: `scaleX(${Math.max(0, Math.min(1, progressPercent / 100))})`,
+          background: `linear-gradient(90deg, ${phaseColor}cc, ${phaseColor})`,
+          boxShadow: `0 0 8px ${phaseColor}`,
+        }}
+      />
+    </div>
+  );
+});
+
+const LandscapeStretchNudgeButton = memo(function LandscapeStretchNudgeButton({
+  stretchNudge,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  stretchNudge: NonNullable<FocusTimerDockProps["stretchNudge"]>;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const message =
+    live && formatTime
+      ? `Stretch break (${formatTime(live.elapsedSeconds)})?`
+      : stretchNudge.message;
+
+  return (
+    <button
+      onClick={stretchNudge.onAction}
+      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+    >
+      <Coffee className="w-3.5 h-3.5" />
+      <span>{message}</span>
+    </button>
+  );
+});
 
 // ── Reusable Presentational Landscape Dock ───────────────────────────────────
 export const LandscapeTimerDock = memo(function LandscapeTimerDock({
@@ -30,7 +224,6 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
   isPaused = false,
   pauseReason,
   isFocusing = false,
-  isNotStarted = false,
   title,
   subtitle,
   elapsedFormatted,
@@ -45,7 +238,20 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
   density = "default",
   context = "solo",
   testId = "party-timer-dock-landscape",
-}: FocusTimerDockProps) {
+  hasScenicBackdrop = true,
+  clockFallback,
+  initialTotalSeconds,
+  isBreak = false,
+  formatTime,
+}: FocusTimerDockProps & LandscapeClockExtras) {
+  const fallbackClock: FocusClockSnapshot = clockFallback ?? {
+    elapsedSeconds: 0,
+    breakSeconds: 0,
+    remainingSeconds: isCountdown ? 1 : null,
+    todayElapsedSeconds: 0,
+  };
+  const liveFormatTime = clockFallback ? formatTime : undefined;
+
   return (
     <div
       data-testid={testId}
@@ -53,15 +259,23 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
         density === "compact"
           ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[400px]"
           : "px-5 py-3.5 sm:px-7 sm:py-5 max-w-[390px] xs:max-w-[430px] sm:max-w-[480px] md:max-w-[500px]"
-      } rounded-2xl sm:rounded-3xl bg-black/30 backdrop-blur-[6px] backdrop-saturate-[160%] border border-white/[0.12] transition-all w-full select-none overflow-hidden`}
-      style={{
-        boxShadow: `
-          inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25),
-          inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
-          0 16px 36px -8px rgba(0, 0, 0, 0.65),
-          0 0 20px -2px ${phaseColor}15
-        `,
-      }}
+      } rounded-2xl sm:rounded-3xl ${
+        hasScenicBackdrop
+          ? "bg-black/30 backdrop-blur-[6px] backdrop-saturate-[160%] border border-white/[0.12] text-white"
+          : "bg-[var(--surface-1)]/90 backdrop-blur-md border border-[var(--border-subtle)] text-[var(--text-primary)] shadow-[var(--card-shadow)]"
+      } transition-all w-full select-none overflow-hidden`}
+      style={
+        hasScenicBackdrop
+          ? {
+              boxShadow: `
+                inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25),
+                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
+                0 16px 36px -8px rgba(0, 0, 0, 0.65),
+                0 0 20px -2px ${phaseColor}15
+              `,
+            }
+          : undefined
+      }
     >
       {/* Top Specular Sheen */}
       <div
@@ -89,7 +303,11 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
                 className="w-1.5 h-1.5 rounded-full shrink-0"
                 style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
               />
-              <span className="text-xs font-medium text-white/90 truncate max-w-[240px] tracking-wide">
+              <span
+                className={`text-xs font-medium ${
+                  hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
+                } truncate max-w-[240px] tracking-wide`}
+              >
                 {title || subtitle}
               </span>
             </div>
@@ -99,7 +317,11 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
                 className="w-1.5 h-1.5 rounded-full shrink-0"
                 style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
               />
-              <span className="text-xs font-medium text-white/70 tracking-wide uppercase font-['Rajdhani']">
+              <span
+                className={`text-xs font-medium ${
+                  hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
+                } tracking-wide uppercase font-['Rajdhani']`}
+              >
                 {phaseLabel}
               </span>
             </div>
@@ -118,7 +340,11 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
                 className="w-1.5 h-1.5 rounded-full transition-all"
                 style={{
                   backgroundColor:
-                    i + 1 <= sessionDots.current ? phaseColor : "rgba(255, 255, 255, 0.25)",
+                    i + 1 <= sessionDots.current
+                      ? phaseColor
+                      : hasScenicBackdrop
+                      ? "rgba(255, 255, 255, 0.25)"
+                      : "var(--border-subtle)",
                   boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
                 }}
               />
@@ -127,82 +353,57 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
         )}
       </div>
 
-      {/* Large Cinematic Digits (Dominant, tabular-nums, clean sans, calm) */}
-      <div
-        data-testid="my-live-timer"
-        className={`${
-          density === "compact"
-            ? "text-5xl xs:text-6xl sm:text-7xl"
-            : "text-5xl xs:text-6xl sm:text-7xl md:text-8xl"
-        } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none text-white text-center drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]`}
-        style={{
-          fontVariantNumeric: "tabular-nums",
-          textShadow: `0 0 24px rgba(0,0,0,0.85), 0 0 16px ${phaseColor}40`,
-        }}
-      >
-        {formattedDisplayTime}
-      </div>
+      {/* Large Cinematic Digits (1 Hz isolated leaf) */}
+      <LandscapeClockDigits
+        fallbackClock={fallbackClock}
+        fallbackDisplayTime={formattedDisplayTime}
+        density={density}
+        phaseColor={phaseColor}
+        hasScenicBackdrop={hasScenicBackdrop}
+        formatTime={liveFormatTime}
+      />
 
-      {/* Telemetry Row: Elapsed on left, Daily total on right */}
-      {(elapsedFormatted || isPaused || dailyTotalFormatted || breakFormatted) && (
-        <div className="flex items-center justify-between w-full text-[11px] font-mono text-white/70 mt-1 px-1">
-          {/* Left: Pause state or elapsed */}
-          <div>
-            {isPaused ? (
-              <span className="text-amber-300 font-bold font-['Rajdhani'] tracking-widest uppercase text-xs animate-pulse">
-                {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
-              </span>
-            ) : elapsedFormatted ? (
-              <span className="text-white/60">
-                Elapsed <strong className="text-white/95 font-medium tabular-nums">{elapsedFormatted}</strong>
-              </span>
-            ) : null}
-          </div>
+      {/* Telemetry Row (1 Hz isolated leaf) */}
+      <LandscapeTelemetryRow
+        fallbackClock={fallbackClock}
+        isPaused={isPaused}
+        pauseReason={pauseReason}
+        isBreak={isBreak}
+        initialTotalSeconds={initialTotalSeconds}
+        elapsedFormatted={elapsedFormatted}
+        breakFormatted={breakFormatted}
+        dailyTotalFormatted={dailyTotalFormatted}
+        hasScenicBackdrop={hasScenicBackdrop}
+        formatTime={liveFormatTime}
+      />
 
-          {/* Right: Daily cumulative total or break timer */}
-          <div className="flex items-center gap-2">
-            {dailyTotalFormatted && (
-              <span className="text-white/60">
-                Daily Total <strong className="text-white/95 font-medium tabular-nums">{dailyTotalFormatted}</strong>
-              </span>
-            )}
-            {breakFormatted && (
-              <span className="text-emerald-300">
-                Break <strong className="font-medium tabular-nums">{breakFormatted}</strong>
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Minimalist Progress Line */}
+      {/* Minimalist Progress Line (1 Hz isolated leaf) */}
       {isCountdown && (
-        <div className="w-full h-[2.5px] rounded-full bg-white/15 overflow-hidden my-2">
-          <div
-            className="h-full rounded-full transition-all duration-300"
-            style={{
-              width: `${progressPercent}%`,
-              background: `linear-gradient(90deg, ${phaseColor}cc, ${phaseColor})`,
-              boxShadow: `0 0 8px ${phaseColor}`,
-            }}
-          />
-        </div>
+        <LandscapeProgressLine
+          fallbackClock={fallbackClock}
+          fallbackProgressPercent={progressPercent}
+          phaseColor={phaseColor}
+          hasScenicBackdrop={hasScenicBackdrop}
+          hasLiveFormatter={Boolean(liveFormatTime)}
+        />
       )}
 
       {/* Flowtime stretch-break nudge */}
       {stretchNudge && (
-        <button
-          onClick={stretchNudge.onAction}
-          className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-300 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
-        >
-          <Coffee className="w-3.5 h-3.5" />
-          <span>{stretchNudge.message}</span>
-        </button>
+        <LandscapeStretchNudgeButton
+          fallbackClock={fallbackClock}
+          stretchNudge={stretchNudge}
+          formatTime={liveFormatTime}
+        />
       )}
 
       {/* ─── State-Aware Cinematic Controls Strip ──────────────────── */}
       {(primaryAction || (secondaryActions && secondaryActions.length > 0)) && (
-        <div className="mt-2.5 pt-2.5 border-t border-white/10 w-full flex flex-wrap items-center justify-center gap-2.5">
+        <div
+          className={`mt-2.5 pt-2.5 border-t ${
+            hasScenicBackdrop ? "border-white/10" : "border-[var(--border-subtle)]"
+          } w-full flex flex-wrap items-center justify-center gap-2.5`}
+        >
           {primaryAction && (
             <button
               type="button"
@@ -214,23 +415,29 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               disabled={primaryAction.disabled || primaryAction.isLoading}
               className={`flex items-center gap-2 px-5 py-2 rounded-full active:scale-95 border text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all shadow-md cursor-pointer disabled:opacity-50 ${
                 isPaused
-                  ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-200"
-                  : "bg-white/[0.14] hover:bg-white/[0.24] border-white/25 text-white"
+                  ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-300"
+                  : hasScenicBackdrop
+                  ? "bg-white/[0.14] hover:bg-white/[0.24] border-white/25 text-white"
+                  : "bg-[var(--surface-2)] hover:bg-[var(--chip-bg)] border-[var(--border-subtle)] text-[var(--text-primary)]"
               }`}
-              style={{
-                boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(0, 0, 0, 0.35)",
-              }}
+              style={
+                hasScenicBackdrop
+                  ? {
+                      boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.25), 0 4px 14px rgba(0, 0, 0, 0.35)",
+                    }
+                  : undefined
+              }
             >
               {primaryAction.isLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : primaryAction.icon === "play" ? (
                 <>
-                  <Play className="w-3.5 h-3.5 text-amber-300 fill-current" />
+                  <Play className="w-3.5 h-3.5 text-amber-400 fill-current" />
                   <span>{primaryAction.label}</span>
                 </>
               ) : (
                 <>
-                  <Pause className="w-3.5 h-3.5 text-white fill-current" />
+                  <Pause className={`w-3.5 h-3.5 ${hasScenicBackdrop ? "text-white" : "text-[var(--text-primary)]"} fill-current`} />
                   <span>{primaryAction.label}</span>
                 </>
               )}
@@ -246,16 +453,27 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               disabled={sec.disabled || sec.isLoading}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer disabled:opacity-50 ${
                 sec.variant === "end"
-                  ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
+                  ? hasScenicBackdrop
+                    ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
+                    : "bg-[var(--surface-2)] hover:bg-red-500/15 active:scale-95 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
                   : sec.variant === "complete"
                   ? "w-full mt-1 flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 active:scale-95 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
                   : sec.variant === "break"
-                  ? "bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200"
-                  : "bg-white/10 hover:bg-white/20 border border-white/20 text-white/90"
+                  ? "bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-400"
+                  : hasScenicBackdrop
+                  ? "bg-white/10 hover:bg-white/20 border border-white/20 text-white/90"
+                  : "bg-[var(--surface-2)] hover:bg-[var(--chip-bg)] border border-[var(--border-subtle)] text-[var(--text-primary)]"
               }`}
-              style={{
-                boxShadow: sec.variant === "end" ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)" : "inset 0 1px 1px rgba(255, 255, 255, 0.15)",
-              }}
+              style={
+                hasScenicBackdrop
+                  ? {
+                      boxShadow:
+                        sec.variant === "end"
+                          ? "inset 0 1px 1px rgba(255, 255, 255, 0.08)"
+                          : "inset 0 1px 1px rgba(255, 255, 255, 0.15)",
+                    }
+                  : undefined
+              }
             >
               {sec.icon === "square" && <Square className="w-2.5 h-2.5 fill-current" />}
               {sec.icon === "coffee" && <Coffee className="w-3.5 h-3.5" />}
@@ -314,6 +532,13 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
     isCountdown && remainingSeconds !== null
       ? Math.max(0, Math.min(100, (elapsedSeconds / (elapsedSeconds + remainingSeconds || 1)) * 100))
       : 100;
+  const safeFormatTime = formatTime ?? formatClockSeconds;
+  const fallbackClock: FocusClockSnapshot = {
+    elapsedSeconds,
+    breakSeconds,
+    remainingSeconds,
+    todayElapsedSeconds,
+  };
 
   // Map Solo actions to contract
   const primaryAction =
@@ -373,16 +598,16 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
           isFocusing={phase === "focus"}
           isNotStarted={false}
           title={questData ? questData.title : subjectName}
-          elapsedFormatted={formatTime(elapsedSeconds)}
-          dailyTotalFormatted={formatTime(initialTotalSeconds + todayElapsedSeconds)}
-          breakFormatted={breakSeconds > 0 && isBreak ? formatTime(breakSeconds) : null}
+          elapsedFormatted={safeFormatTime(elapsedSeconds)}
+          dailyTotalFormatted={safeFormatTime(initialTotalSeconds + todayElapsedSeconds)}
+          breakFormatted={breakSeconds > 0 && isBreak ? safeFormatTime(breakSeconds) : null}
           progressPercent={progressPercent}
           isCountdown={isCountdown}
           sessionDots={showSessionDots ? { current: currentSession, total: totalSessions } : null}
           stretchNudge={
             flowNudge && onTakeFlowBreak
               ? {
-                  message: `Stretch break (${formatTime(elapsedSeconds)})?`,
+                  message: `Stretch break (${safeFormatTime(elapsedSeconds)})?`,
                   onAction: onTakeFlowBreak,
                 }
               : null
@@ -392,6 +617,11 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
           density="default"
           context="solo"
           testId="solo-timer-dock-landscape"
+          hasScenicBackdrop={Boolean(background)}
+          clockFallback={fallbackClock}
+          initialTotalSeconds={initialTotalSeconds}
+          isBreak={isBreak}
+          formatTime={safeFormatTime}
         />
       </div>
     </div>

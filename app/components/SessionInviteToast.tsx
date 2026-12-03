@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cornerToastVariants } from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import {
   fetchCachedJSON,
   patchClientCache,
@@ -41,11 +42,24 @@ export function SessionInviteToast() {
 
     let cancelled = false;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let pollInterval: ReturnType<typeof setInterval> | null = null;
+    let lastFetchAt = -Infinity;
+
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
 
     const clearFallbackTimer = () => {
       if (fallbackTimer !== null) {
         clearTimeout(fallbackTimer);
         fallbackTimer = null;
+      }
+    };
+
+    const stopPolling = () => {
+      if (pollInterval !== null) {
+        clearInterval(pollInterval);
+        pollInterval = null;
       }
     };
 
@@ -56,6 +70,7 @@ export function SessionInviteToast() {
     };
 
     const fetchInvites = async (forceFresh = false) => {
+      lastFetchAt = Date.now();
       try {
         const data = await fetchCachedJSON<Invite[]>(
           "/api/invites",
@@ -68,49 +83,87 @@ export function SessionInviteToast() {
       }
     };
 
+    const startPolling = () => {
+      if (pollInterval !== null || isHidden()) return;
+      pollInterval = setInterval(() => {
+        if (isHidden()) {
+          stopPolling();
+          return;
+        }
+        void fetchInvites(true);
+      }, 30_000);
+    };
+
+    const scheduleInitialFetch = () => {
+      if (isHidden()) return;
+      const isDashboardRoute =
+        pathname === "/dashboard" || pathname === "/dashboard-design";
+
+      if (isDashboardRoute) {
+        const warmEntry = readCachedEntry<Invite[]>("/api/invites", {
+          ttlMs: 30_000,
+          staleMs: 60_000,
+        });
+        if (!warmEntry && fallbackTimer === null) {
+          fallbackTimer = setTimeout(() => {
+            fallbackTimer = null;
+            if (!cancelled && !isHidden() && !readCachedEntry("/api/invites", { ttlMs: 30_000 })) {
+              void fetchInvites(false);
+            }
+          }, 4000);
+        }
+      } else {
+        void fetchInvites(false);
+      }
+    };
+
     const unsubscribe = subscribeClientCache<Invite[]>("/api/invites", applyInvites);
     const warm = readCachedJSON<Invite[]>("/api/invites", { staleMs: 60_000 });
     if (warm) {
       applyInvites(warm);
     }
 
-    const isDashboardRoute =
-      pathname === "/dashboard" || pathname === "/dashboard-design";
-
-    if (isDashboardRoute) {
-      const warmEntry = readCachedEntry<Invite[]>("/api/invites", {
-        ttlMs: 30_000,
-        staleMs: 60_000,
-      });
-      if (!warmEntry) {
-        fallbackTimer = setTimeout(() => {
-          fallbackTimer = null;
-          if (!cancelled && !readCachedEntry("/api/invites", { ttlMs: 30_000 })) {
-            void fetchInvites(false);
-          }
-        }, 4000);
-      }
-    } else {
-      void fetchInvites(false);
+    if (!isHidden()) {
+      scheduleInitialFetch();
+      startPolling();
     }
 
-    const interval = setInterval(() => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") {
-        void fetchInvites(true);
+    const handleVisibilityChange = () => {
+      if (isHidden()) {
+        stopPolling();
+        clearFallbackTimer();
+        return;
       }
-    }, 30000); // 30s
+      if (Date.now() - lastFetchAt >= 30_000) {
+        const warmEntry = readCachedEntry<Invite[]>("/api/invites", {
+          ttlMs: 15_000,
+          staleMs: 60_000,
+        });
+        if (!warmEntry) {
+          scheduleInitialFetch();
+        } else if (warmEntry.stale) {
+          void fetchInvites(true);
+        }
+      }
+      startPolling();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
       cancelled = true;
       clearFallbackTimer();
+      stopPolling();
       unsubscribe();
-      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [userId, pathname]);
 
   const handleAction = async (inviteId: number, action: "ACCEPTED" | "DECLINED", subjectId?: number) => {
     try {
-      await fetch(`/api/invites/${inviteId}`, {
+      await apiFetch(`/api/invites/${inviteId}`, {
         method: "PATCH",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json"
         },
@@ -155,7 +208,7 @@ export function SessionInviteToast() {
                 SESSION INVITE
               </h3>
               <p className="text-sm mt-1">
-                <span className="font-medium text-white">{invite.sender.name || invite.sender.username}</span> invited you to study 
+                <span className="font-medium text-text-primary">{invite.sender.name || invite.sender.username}</span> invited you to study 
                 {invite.subject ? (
                   <span className="font-medium text-accent-light"> {invite.subject.title}</span>
                 ) : " together"}.
@@ -171,7 +224,7 @@ export function SessionInviteToast() {
               </button>
               <button 
                 onClick={() => handleAction(invite.id, "DECLINED")}
-                className="text-xs px-3 py-2 rounded text-gray-400 hover:bg-white/5 transition-colors"
+                className="text-xs px-3 py-2 rounded text-text-muted hover:bg-surface-hover transition-colors"
               >
                 Decline
               </button>

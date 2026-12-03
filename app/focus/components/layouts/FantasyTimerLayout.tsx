@@ -29,6 +29,11 @@ import { Play, Pause, Square, Coffee, FastForward, CheckCircle2, Loader2 } from 
 import { FocusTimerLayoutProps } from "../FocusTimerLayoutProps";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
 import {
+  useFocusClockLive,
+  formatClockSeconds,
+  type FocusClockSnapshot,
+} from "../FocusClockContext";
+import {
   resolveEffectiveTimerPosition,
   getFocusTimerDockClasses,
 } from "@/lib/focus-background-types";
@@ -41,141 +46,137 @@ const PROGRESS_RADIUS = 140;
 const CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS; // ~879.646
 
 // ────────────────────────────────────────────────────────────────────────────
-// Subcomponent: Functional Precision Tick Ring
+// Subcomponent: Static 60 Precision Instrument Ticks (NEVER re-renders at 1 Hz)
 // ────────────────────────────────────────────────────────────────────────────
-interface FantasyTickRingProps {
-  activeSecond: number;
-  isPaused: boolean;
-  isNotStarted: boolean;
-  accentColor: string;
-}
+const FANTASY_TICK_INDICES = Array.from({ length: 60 }, (_, i) => i);
 
-function FantasyTickRing({
-  activeSecond,
-  isPaused,
-  isNotStarted,
+const FantasyStaticTicks = memo(function FantasyStaticTicks({
   accentColor,
-}: FantasyTickRingProps) {
-  // Angle for second sweep marker: 0deg at 12 o'clock
-  const sweepAngle = isNotStarted ? 0 : (activeSecond / 60) * 360;
-
+  hasScenicBackdrop = true,
+}: {
+  accentColor: string;
+  hasScenicBackdrop?: boolean;
+}) {
   return (
     <g className="transition-opacity duration-500">
-      {/* 60 Precision Instrument Ticks */}
-      {Array.from({ length: 60 }).map((_, i) => {
+      {FANTASY_TICK_INDICES.map((i) => {
         const deg = i * 6;
         const isHourTick = i % 5 === 0;
         const isCardinal = i % 15 === 0;
         const isNorthStar = i === 0;
-        const isPassed = !isNotStarted && i <= activeSecond;
-        const isCurrent = !isNotStarted && i === activeSecond;
 
-        // Radial lengths for tick lines
         const y1 = isNorthStar ? 6 : isCardinal ? 6 : isHourTick ? 8 : 10;
         const y2 = 13;
         const strokeWidth = isNorthStar ? 2 : isCardinal ? 1.5 : isHourTick ? 1.25 : 0.75;
-
-        // Color and opacity: active passed ticks glow softly, future ticks are subdued
-        const strokeColor = isCurrent
+        const strokeColor = isNorthStar
           ? accentColor
-          : isPassed
-          ? isPaused
-            ? "rgba(245, 158, 11, 0.45)"
-            : "rgba(255, 255, 255, 0.45)"
-          : "rgba(255, 255, 255, 0.15)";
+          : hasScenicBackdrop
+          ? isHourTick
+            ? "rgba(255, 255, 255, 0.32)"
+            : "rgba(255, 255, 255, 0.15)"
+          : "currentColor";
 
         return (
           <g key={i} transform={`rotate(${deg} ${CENTER} ${CENTER})`}>
-            {/* North Star Cardinal Glyph at 12 o'clock */}
-            {isNorthStar ? (
-              <>
-                <line
-                  x1={CENTER}
-                  y1={y1}
-                  x2={CENTER}
-                  y2={y2}
-                  stroke={strokeColor}
-                  strokeWidth={strokeWidth}
-                  strokeLinecap="round"
-                />
-                <circle
-                  cx={CENTER}
-                  cy="4"
-                  r="2"
-                  fill={accentColor}
-                  style={{
-                    filter: `drop-shadow(0 0 5px ${accentColor})`,
-                  }}
-                />
-              </>
-            ) : (
-              <line
-                x1={CENTER}
-                y1={y1}
-                x2={CENTER}
-                y2={y2}
-                stroke={strokeColor}
-                strokeWidth={strokeWidth}
-                strokeLinecap="round"
-              />
+            <line
+              x1={CENTER}
+              y1={y1}
+              x2={CENTER}
+              y2={y2}
+              stroke={strokeColor}
+              strokeOpacity={!hasScenicBackdrop && !isNorthStar ? (isHourTick ? 0.35 : 0.18) : undefined}
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+            />
+            {isNorthStar && (
+              <circle cx={CENTER} cy="4" r="2" fill={accentColor} />
             )}
           </g>
         );
       })}
-
-      {/* Sweeping Precision Marker / Orb: traverses the 60 ticks */}
-      {!isNotStarted && (
-        <g
-          transform={`rotate(${sweepAngle} ${CENTER} ${CENTER})`}
-          style={{
-            transition: isPaused
-              ? "none"
-              : "transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)",
-          }}
-        >
-          {/* Glowing orbital diamond marker */}
-          <circle
-            cx={CENTER}
-            cy={CENTER - TICK_RADIUS}
-            r="3.5"
-            fill="#ffffff"
-            style={{
-              filter: `drop-shadow(0 0 6px ${isPaused ? "#f59e0b" : accentColor})`,
-            }}
-          />
-          <circle
-            cx={CENTER}
-            cy={CENTER - TICK_RADIUS}
-            r="1.75"
-            fill={isPaused ? "#f59e0b" : accentColor}
-          />
-        </g>
-      )}
     </g>
   );
-}
+});
+
+const FantasySweepingMarker = memo(function FantasySweepingMarker({
+  fallbackActiveSecond,
+  isPaused,
+  isNotStarted,
+  accentColor,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackActiveSecond: number;
+  isPaused: boolean;
+  isNotStarted: boolean;
+  accentColor: string;
+}) {
+  const live = useFocusClockLive();
+  const activeSecond = live ? live.elapsedSeconds % 60 : fallbackActiveSecond;
+  const effectiveNotStarted = live ? live.elapsedSeconds === 0 && isNotStarted : isNotStarted;
+  if (effectiveNotStarted) return null;
+
+  const sweepAngle = (activeSecond / 60) * 360;
+
+  return (
+    <g
+      transform={`rotate(${sweepAngle} ${CENTER} ${CENTER})`}
+      style={{
+        transition: isPaused
+          ? "none"
+          : "transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)",
+      }}
+    >
+      <circle
+        cx={CENTER}
+        cy={CENTER - TICK_RADIUS}
+        r="3.5"
+        fill="#ffffff"
+      />
+      <circle
+        cx={CENTER}
+        cy={CENTER - TICK_RADIUS}
+        r="1.75"
+        fill={isPaused ? "#f59e0b" : accentColor}
+      />
+    </g>
+  );
+});
 
 // ────────────────────────────────────────────────────────────────────────────
-// Subcomponent: Functional Active Progress Ring
+// Subcomponent: Functional Active Progress Ring (1 Hz leaf)
 // ────────────────────────────────────────────────────────────────────────────
 interface FantasyProgressRingProps {
-  progressPercent: number;
-  strokeDashoffset: number;
-  accentColor: string;
-  isNotStarted: boolean;
+  fallbackClock?: FocusClockSnapshot;
+  fallbackProgressPercent: number;
   isPaused: boolean;
   isCountdown: boolean;
+  isBreak: boolean;
+  hasScenicBackdrop?: boolean;
 }
 
-function FantasyProgressRing({
-  progressPercent,
-  strokeDashoffset,
-  accentColor,
-  isNotStarted,
+const FantasyProgressRing = memo(function FantasyProgressRing({
+  fallbackProgressPercent,
   isPaused,
   isCountdown,
+  isBreak,
+  hasScenicBackdrop = true,
 }: FantasyProgressRingProps) {
-  // Angular position of the progress star bead
+  const live = useFocusClockLive();
+  const effectiveNotStarted = live ? live.elapsedSeconds === 0 && !isPaused && !isBreak : false;
+
+  let progressPercent = fallbackProgressPercent;
+  if (live) {
+    if (isCountdown && live.remainingSeconds !== null) {
+      const total = live.elapsedSeconds + live.remainingSeconds;
+      progressPercent = total > 0 ? Math.max(0, Math.min(100, (live.elapsedSeconds / total) * 100)) : 0;
+    } else if (!effectiveNotStarted) {
+      progressPercent = ((live.elapsedSeconds % 60) / 60) * 100;
+    } else {
+      progressPercent = 0;
+    }
+  }
+
+  const strokeDashoffset = CIRCUMFERENCE * (1 - progressPercent / 100);
   const progressAngle = (progressPercent / 100) * 360;
 
   return (
@@ -193,7 +194,8 @@ function FantasyProgressRing({
         cy={CENTER}
         r="154"
         fill="none"
-        stroke="rgba(255, 255, 255, 0.08)"
+        stroke={hasScenicBackdrop ? "rgba(255, 255, 255, 0.08)" : "currentColor"}
+        strokeOpacity={hasScenicBackdrop ? undefined : 0.1}
         strokeWidth="1"
       />
 
@@ -203,7 +205,8 @@ function FantasyProgressRing({
         cy={CENTER}
         r={PROGRESS_RADIUS}
         fill="none"
-        stroke="rgba(255, 255, 255, 0.07)"
+        stroke={hasScenicBackdrop ? "rgba(255, 255, 255, 0.07)" : "currentColor"}
+        strokeOpacity={hasScenicBackdrop ? undefined : 0.1}
         strokeWidth="2.5"
       />
 
@@ -213,7 +216,8 @@ function FantasyProgressRing({
         cy={CENTER}
         r="125"
         fill="none"
-        stroke="rgba(255, 255, 255, 0.05)"
+        stroke={hasScenicBackdrop ? "rgba(255, 255, 255, 0.05)" : "currentColor"}
+        strokeOpacity={hasScenicBackdrop ? undefined : 0.08}
         strokeWidth="1"
         strokeDasharray="2 5"
       />
@@ -228,18 +232,17 @@ function FantasyProgressRing({
         strokeWidth="3"
         strokeLinecap="round"
         strokeDasharray={CIRCUMFERENCE}
-        strokeDashoffset={isNotStarted ? CIRCUMFERENCE : strokeDashoffset}
+        strokeDashoffset={effectiveNotStarted ? CIRCUMFERENCE : strokeDashoffset}
         transform={`rotate(-90 ${CENTER} ${CENTER})`}
         style={{
           transition: isPaused
             ? "stroke 0.5s ease"
             : "stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.5s ease",
-          filter: `drop-shadow(0 0 6px ${isPaused ? "rgba(245, 158, 11, 0.6)" : "rgba(168, 85, 247, 0.45)"})`,
         }}
       />
 
       {/* Celestial Orbit Star Bead at tip of active progress arc */}
-      {!isNotStarted && progressPercent > 0 && (
+      {!effectiveNotStarted && progressPercent > 0 && (
         <g
           transform={`rotate(${progressAngle} ${CENTER} ${CENTER})`}
           style={{
@@ -253,9 +256,6 @@ function FantasyProgressRing({
             cy={CENTER - PROGRESS_RADIUS}
             r="3.5"
             fill="#ffffff"
-            style={{
-              filter: `drop-shadow(0 0 6px ${isPaused ? "#f59e0b" : "#06b6d4"})`,
-            }}
           />
           <circle
             cx={CENTER}
@@ -267,7 +267,7 @@ function FantasyProgressRing({
       )}
     </g>
   );
-}
+});
 
 // ────────────────────────────────────────────────────────────────────────────
 // Subcomponent: Desktop Ethereal Astrolabe Halo
@@ -317,6 +317,174 @@ function FantasyAstrolabeHalo({ isPaused }: FantasyAstrolabeHaloProps) {
   );
 }
 
+interface FantasyClockExtras {
+  className?: string;
+  hasScenicBackdrop?: boolean;
+  clockFallback?: FocusClockSnapshot;
+  initialTotalSeconds?: number;
+  isBreak?: boolean;
+  formatTime?: (seconds: number) => string;
+}
+
+const FantasyClockDigits = memo(function FantasyClockDigits({
+  fallbackDisplayTime,
+  density,
+  activeAccentColor,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  fallbackDisplayTime: string;
+  density: "default" | "compact";
+  activeAccentColor: string;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const formatted =
+    live && formatTime
+      ? formatTime(live.remainingSeconds !== null ? live.remainingSeconds : live.elapsedSeconds)
+      : fallbackDisplayTime;
+
+  return (
+    <div
+      data-testid="my-live-timer"
+      className={`font-medium font-sans tracking-tight tabular-nums leading-none my-0.5 sm:my-1 select-none text-center whitespace-nowrap ${
+        density === "compact"
+          ? formatted.length > 5
+            ? "text-2xl xs:text-3xl sm:text-[34px] md:text-[36px]"
+            : "text-3xl xs:text-4xl sm:text-5xl"
+          : formatted.length > 5
+          ? "text-[36px] xs:text-[42px] sm:text-[48px] md:text-[54px] tracking-tight"
+          : "text-5xl xs:text-6xl sm:text-[66px] md:text-[72px]"
+      }`}
+      style={{
+        color: activeAccentColor,
+        fontVariantNumeric: "tabular-nums",
+        textShadow: hasScenicBackdrop
+          ? `0 2px 14px rgba(0, 0, 0, 0.95), 0 0 20px ${activeAccentColor}30`
+          : `0 0 18px ${activeAccentColor}24`,
+        transition: "color 0.5s ease",
+      }}
+    >
+      {formatted}
+    </div>
+  );
+});
+
+const FantasyTelemetryReadout = memo(function FantasyTelemetryReadout({
+  isPaused,
+  pauseReason,
+  isCountdown,
+  isBreak,
+  isNotStarted,
+  initialTotalSeconds,
+  elapsedFormatted,
+  breakFormatted,
+  dailyTotalFormatted,
+  hasScenicBackdrop,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  isPaused: boolean;
+  pauseReason?: string;
+  isCountdown: boolean;
+  isBreak: boolean;
+  isNotStarted: boolean;
+  initialTotalSeconds?: number;
+  elapsedFormatted?: string | null;
+  breakFormatted?: string | null;
+  dailyTotalFormatted?: string | null;
+  hasScenicBackdrop: boolean;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const liveNotStarted = live ? live.elapsedSeconds === 0 && !isPaused && !isBreak : isNotStarted;
+  const liveElapsed =
+    live && formatTime
+      ? isCountdown
+        ? formatTime(live.elapsedSeconds)
+        : !liveNotStarted
+        ? formatTime(live.elapsedSeconds)
+        : null
+      : elapsedFormatted;
+  const liveBreak =
+    live && formatTime
+      ? live.breakSeconds > 0 && isBreak
+        ? formatTime(live.breakSeconds)
+        : null
+      : breakFormatted;
+  const liveDaily =
+    live && formatTime && initialTotalSeconds !== undefined
+      ? formatTime(initialTotalSeconds + live.todayElapsedSeconds)
+      : dailyTotalFormatted;
+
+  if (!liveElapsed && !isPaused && !liveBreak && !liveDaily) return null;
+
+  return (
+    <div
+      className={`text-center font-mono text-xs ${
+        hasScenicBackdrop ? "text-white/75" : "text-[var(--text-secondary)]"
+      } min-h-[18px] flex flex-col justify-center mt-0.5 space-y-0.5`}
+    >
+      {isPaused ? (
+        <p className="text-amber-400 font-bold font-['Rajdhani'] uppercase tracking-wider text-[11px] sm:text-xs animate-pulse">
+          {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
+        </p>
+      ) : (
+        <>
+          {liveElapsed && (
+            <p className={`${hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"} text-[11px] tracking-wide`}>
+              Elapsed{" "}
+              <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+                {liveElapsed}
+              </strong>
+            </p>
+          )}
+          {liveBreak && (
+            <p className="text-emerald-400 text-[11px]">
+              Break <strong className="font-medium tabular-nums">{liveBreak}</strong>
+            </p>
+          )}
+          {liveDaily && (
+            <p className={`${hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"} text-[10px] tracking-wider`}>
+              Daily{" "}
+              <strong className={`${hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+                {liveDaily}
+              </strong>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+});
+
+const FantasyStretchNudgeButton = memo(function FantasyStretchNudgeButton({
+  stretchNudge,
+  formatTime,
+}: {
+  fallbackClock?: FocusClockSnapshot;
+  stretchNudge: NonNullable<FocusTimerDockProps["stretchNudge"]>;
+  formatTime?: (seconds: number) => string;
+}) {
+  const live = useFocusClockLive();
+  const message =
+    live && formatTime
+      ? `Stretch (${formatTime(live.elapsedSeconds)})?`
+      : stretchNudge.message;
+
+  return (
+    <button
+      onClick={stretchNudge.onAction}
+      className="mt-2 py-1 px-3 rounded-full border border-amber-400/40 bg-amber-500/20 text-amber-200 text-[10px] sm:text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm animate-pulse"
+    >
+      <Coffee className="w-3 h-3" />
+      <span>{message}</span>
+    </button>
+  );
+});
+
 // ── Reusable Presentational Fantasy Celestial Dock ───────────────────────────
 export const FantasyTimerDock = memo(function FantasyTimerDock({
   formattedDisplayTime,
@@ -342,9 +510,20 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
   context = "solo",
   testId = "party-timer-dock-fantasy",
   className = "",
-}: FocusTimerDockProps & { className?: string }) {
+  hasScenicBackdrop = true,
+  clockFallback,
+  initialTotalSeconds,
+  isBreak = false,
+  formatTime,
+}: FocusTimerDockProps & FantasyClockExtras) {
   const activeAccentColor = isPaused ? "#f59e0b" : phaseColor;
-  const strokeDashoffset = CIRCUMFERENCE * (1 - progressPercent / 100);
+  const fallbackClock: FocusClockSnapshot = clockFallback ?? {
+    elapsedSeconds: activeSecond,
+    breakSeconds: 0,
+    remainingSeconds: isCountdown ? 1 : null,
+    todayElapsedSeconds: activeSecond,
+  };
+  const liveFormatTime = clockFallback ? formatTime : undefined;
 
   return (
     <div
@@ -356,6 +535,7 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
         className={`hidden sm:block absolute ${
           density === "compact" ? "-inset-4" : "-inset-6 sm:-inset-8"
         } pointer-events-none fantasy-glow-breathe text-[var(--accent-primary-light)]`}
+        style={{ animationPlayState: isPaused ? "paused" : "running" }}
         aria-hidden="true"
       >
         <svg viewBox="0 0 400 400" className="w-full h-full stroke-current fill-none">
@@ -390,24 +570,35 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
           density === "compact"
             ? "w-[205px] h-[205px] xs:w-[220px] xs:h-[220px] sm:w-[235px] sm:h-[235px] md:w-[250px] md:h-[250px] p-3"
             : "w-[265px] h-[265px] xs:w-[285px] xs:h-[285px] sm:w-[310px] sm:h-[310px] md:w-[335px] md:h-[335px] p-4 sm:p-5"
-        } rounded-full flex flex-col items-center justify-center text-center backdrop-blur-xl transition-all z-10`}
-        style={{
-          WebkitMaskImage:
-            "radial-gradient(circle at center, black calc(100% - 0.5px), transparent 100%)",
-          maskImage:
-            "radial-gradient(circle at center, black calc(100% - 0.5px), transparent 100%)",
-          clipPath: "circle(50% at 50% 50%)",
-          background:
-            "radial-gradient(135% 135% at 50% 12%, rgba(255, 255, 255, 0.12) 0%, rgba(20, 30, 50, 0.28) 45%, rgba(10, 16, 30, 0.46) 80%, rgba(6, 10, 20, 0.58) 100%)",
-          boxShadow: `
-            inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
-            inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
-            inset 0 0 25px 0 rgba(255, 255, 255, 0.02),
-            0 0 30px ${isPaused ? "rgba(245, 158, 11, 0.16)" : "rgba(168, 85, 247, 0.20)"},
-            0 20px 50px rgba(0, 0, 0, 0.65)
-          `,
-          border: "1px solid rgba(255, 255, 255, 0.14)",
-        }}
+        } rounded-full flex flex-col items-center justify-center text-center backdrop-blur-xl transition-all z-10 ${
+          hasScenicBackdrop
+            ? "text-white"
+            : "bg-[var(--surface-1)]/90 text-[var(--text-primary)] border border-[var(--border-subtle)]"
+        }`}
+        style={
+          hasScenicBackdrop
+            ? {
+                WebkitMaskImage:
+                  "radial-gradient(circle at center, black calc(100% - 0.5px), transparent 100%)",
+                maskImage:
+                  "radial-gradient(circle at center, black calc(100% - 0.5px), transparent 100%)",
+                clipPath: "circle(50% at 50% 50%)",
+                background:
+                  "radial-gradient(135% 135% at 50% 12%, rgba(255, 255, 255, 0.12) 0%, rgba(20, 30, 50, 0.28) 45%, rgba(10, 16, 30, 0.46) 80%, rgba(6, 10, 20, 0.58) 100%)",
+                boxShadow: `
+                  inset 0 1.5px 1.5px 0 rgba(255, 255, 255, 0.35),
+                  inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
+                  inset 0 0 25px 0 rgba(255, 255, 255, 0.02),
+                  0 0 30px ${isPaused ? "rgba(245, 158, 11, 0.16)" : "rgba(168, 85, 247, 0.20)"},
+                  0 20px 50px rgba(0, 0, 0, 0.65)
+                `,
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+              }
+            : {
+                clipPath: "circle(50% at 50% 50%)",
+                boxShadow: "var(--card-shadow)",
+              }
+        }
       >
         {/* Top Specular Crescent Reflection */}
         <div
@@ -436,19 +627,24 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
           className="absolute inset-0 w-full h-full pointer-events-none"
           aria-hidden="true"
         >
-          <FantasyTickRing
-            activeSecond={activeSecond}
+          <FantasyStaticTicks
+            accentColor={activeAccentColor}
+            hasScenicBackdrop={hasScenicBackdrop}
+          />
+          <FantasySweepingMarker
+            fallbackClock={fallbackClock}
+            fallbackActiveSecond={activeSecond}
             isPaused={isPaused}
             isNotStarted={isNotStarted}
             accentColor={activeAccentColor}
           />
           <FantasyProgressRing
-            progressPercent={progressPercent}
-            strokeDashoffset={strokeDashoffset}
-            accentColor={phaseColor}
-            isNotStarted={isNotStarted}
+            fallbackClock={fallbackClock}
+            fallbackProgressPercent={progressPercent}
             isPaused={isPaused}
             isCountdown={isCountdown}
+            isBreak={isBreak}
+            hasScenicBackdrop={hasScenicBackdrop}
           />
         </svg>
 
@@ -462,7 +658,13 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
         >
           {/* Top Chip: Subject / Quest Capsule / Mode */}
           {(title || subtitle || context === "party") && (
-            <div className="flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/[0.08] border border-white/15 backdrop-blur-md max-w-full mb-1 shadow-sm">
+            <div
+              className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full backdrop-blur-md max-w-full mb-1 shadow-sm ${
+                hasScenicBackdrop
+                  ? "bg-white/[0.08] border border-white/15"
+                  : "bg-[var(--chip-bg)] border border-[var(--chip-border)]"
+              }`}
+            >
               <span
                 className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse"
                 style={{
@@ -472,7 +674,9 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
               />
               <span
                 data-testid="my-timer-badge"
-                className="text-[10px] font-bold uppercase tracking-wider text-white/90 truncate font-['Rajdhani'] max-w-[140px]"
+                className={`text-[10px] font-bold uppercase tracking-wider truncate font-['Rajdhani'] max-w-[140px] ${
+                  hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
+                }`}
                 title={title || subtitle || phaseLabel}
               >
                 {title || subtitle || phaseLabel}
@@ -480,56 +684,31 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
             </div>
           )}
 
-          {/* Clean Dominant Digits (Tabular, calm, high contrast) */}
-          <div
-            data-testid="my-live-timer"
-            className={`font-medium font-sans tracking-tight tabular-nums leading-none my-0.5 sm:my-1 select-none text-center whitespace-nowrap ${
-              density === "compact"
-                ? formattedDisplayTime.length > 5
-                  ? "text-2xl xs:text-3xl sm:text-[34px] md:text-[36px]"
-                  : "text-3xl xs:text-4xl sm:text-5xl"
-                : formattedDisplayTime.length > 5
-                ? "text-[36px] xs:text-[42px] sm:text-[48px] md:text-[54px] tracking-tight"
-                : "text-5xl xs:text-6xl sm:text-[66px] md:text-[72px]"
-            }`}
-            style={{
-              color: activeAccentColor,
-              fontVariantNumeric: "tabular-nums",
-              textShadow: `0 2px 14px rgba(0, 0, 0, 0.95), 0 0 20px ${activeAccentColor}30`,
-              transition: "color 0.5s ease",
-            }}
-          >
-            {formattedDisplayTime}
-          </div>
+          {/* Clean Dominant Digits (1 Hz isolated leaf) */}
+          <FantasyClockDigits
+            fallbackClock={fallbackClock}
+            fallbackDisplayTime={formattedDisplayTime}
+            density={density}
+            activeAccentColor={activeAccentColor}
+            hasScenicBackdrop={hasScenicBackdrop}
+            formatTime={liveFormatTime}
+          />
 
-          {/* Central Telemetry (Elapsed / Paused / Daily) */}
-          {(elapsedFormatted || isPaused || breakFormatted || dailyTotalFormatted) && (
-            <div className="text-center font-mono text-xs text-white/75 min-h-[18px] flex flex-col justify-center mt-0.5 space-y-0.5">
-              {isPaused ? (
-                <p className="text-amber-400 font-bold font-['Rajdhani'] uppercase tracking-wider text-[11px] sm:text-xs animate-pulse">
-                  {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
-                </p>
-              ) : (
-                <>
-                  {elapsedFormatted && (
-                    <p className="text-white/70 text-[11px] tracking-wide">
-                      Elapsed <strong className="text-white/95 font-medium tabular-nums">{elapsedFormatted}</strong>
-                    </p>
-                  )}
-                  {breakFormatted && (
-                    <p className="text-emerald-300 text-[11px]">
-                      Break <strong className="font-medium tabular-nums">{breakFormatted}</strong>
-                    </p>
-                  )}
-                  {dailyTotalFormatted && (
-                    <p className="text-white/60 text-[10px] tracking-wider">
-                      Daily <strong className="text-white/90 font-medium tabular-nums">{dailyTotalFormatted}</strong>
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {/* Central Telemetry (1 Hz isolated leaf) */}
+          <FantasyTelemetryReadout
+            fallbackClock={fallbackClock}
+            isPaused={isPaused}
+            pauseReason={pauseReason}
+            isCountdown={isCountdown}
+            isBreak={isBreak}
+            isNotStarted={isNotStarted}
+            initialTotalSeconds={initialTotalSeconds}
+            elapsedFormatted={elapsedFormatted}
+            breakFormatted={breakFormatted}
+            dailyTotalFormatted={dailyTotalFormatted}
+            hasScenicBackdrop={hasScenicBackdrop}
+            formatTime={liveFormatTime}
+          />
 
           {/* Session Stars (Solo Only) */}
           {sessionDots && (
@@ -548,7 +727,9 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
                     backgroundColor:
                       i + 1 <= sessionDots.current
                         ? activeAccentColor
-                        : "rgba(255, 255, 255, 0.2)",
+                        : hasScenicBackdrop
+                        ? "rgba(255, 255, 255, 0.2)"
+                        : "var(--border-subtle)",
                     boxShadow:
                       i + 1 === sessionDots.current ? `0 0 8px ${activeAccentColor}` : "none",
                   }}
@@ -559,13 +740,11 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
 
           {/* Stretch Nudge */}
           {stretchNudge && (
-            <button
-              onClick={stretchNudge.onAction}
-              className="mt-2 py-1 px-3 rounded-full border border-amber-400/40 bg-amber-500/20 text-amber-200 text-[10px] sm:text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm animate-pulse"
-            >
-              <Coffee className="w-3 h-3" />
-              <span>{stretchNudge.message}</span>
-            </button>
+            <FantasyStretchNudgeButton
+              fallbackClock={fallbackClock}
+              stretchNudge={stretchNudge}
+              formatTime={liveFormatTime}
+            />
           )}
         </div>
       </div>
@@ -589,24 +768,34 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
               className={`flex items-center justify-center gap-2 px-6 py-2 rounded-full backdrop-blur-xl text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all shadow-lg active:scale-95 cursor-pointer group disabled:opacity-50 ${
                 isPaused
                   ? "bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200"
-                  : "bg-white/[0.12] hover:bg-white/[0.22] border border-white/25 hover:border-[var(--accent-primary-light)] text-white"
+                  : hasScenicBackdrop
+                  ? "bg-white/[0.12] hover:bg-white/[0.22] border border-white/25 hover:border-[var(--accent-primary-light)] text-white"
+                  : "bg-[var(--surface-1)] hover:bg-[var(--surface-2)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] text-[var(--text-primary)]"
               }`}
-              style={{
-                boxShadow: isPaused
-                  ? "inset 0 1px 1px rgba(255,255,255,0.2), 0 4px 16px rgba(245,158,11,0.25)"
-                  : "inset 0 1px 1px rgba(255,255,255,0.25), 0 4px 16px rgba(0,0,0,0.4)",
-              }}
+              style={
+                hasScenicBackdrop
+                  ? {
+                      boxShadow: isPaused
+                        ? "inset 0 1px 1px rgba(255,255,255,0.2), 0 4px 16px rgba(245,158,11,0.25)"
+                        : "inset 0 1px 1px rgba(255,255,255,0.25), 0 4px 16px rgba(0,0,0,0.4)",
+                    }
+                  : undefined
+              }
             >
               {primaryAction.isLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : primaryAction.icon === "play" ? (
                 <>
-                  <Play className="w-3.5 h-3.5 text-amber-300 fill-current group-hover:scale-110 transition-transform" />
+                  <Play className="w-3.5 h-3.5 text-amber-400 fill-current group-hover:scale-110 transition-transform" />
                   <span>{primaryAction.label}</span>
                 </>
               ) : (
                 <>
-                  <Pause className="w-3.5 h-3.5 text-white fill-current group-hover:scale-110 transition-transform" />
+                  <Pause
+                    className={`w-3.5 h-3.5 ${
+                      hasScenicBackdrop ? "text-white" : "text-[var(--text-primary)]"
+                    } fill-current group-hover:scale-110 transition-transform`}
+                  />
                   <span>{primaryAction.label}</span>
                 </>
               )}
@@ -622,12 +811,16 @@ export const FantasyTimerDock = memo(function FantasyTimerDock({
               disabled={sec.disabled || sec.isLoading}
               className={`flex items-center justify-center gap-1.5 px-4 py-2 rounded-full backdrop-blur-xl text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer shadow-md disabled:opacity-50 ${
                 sec.variant === "end"
-                  ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/60 hover:text-red-300"
+                  ? hasScenicBackdrop
+                    ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/60 hover:text-red-300"
+                    : "bg-[var(--surface-1)] hover:bg-red-500/15 active:scale-95 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
                   : sec.variant === "complete"
                   ? "w-full py-2 px-4 rounded-full bg-emerald-600/85 hover:bg-emerald-500 active:scale-95 border border-emerald-400/40 text-white shadow-lg shadow-emerald-950/40 mt-1"
                   : sec.variant === "break"
-                  ? "bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 border border-amber-500/35 text-amber-200"
-                  : "bg-white/[0.10] hover:bg-white/[0.18] active:scale-95 border border-white/20 text-white"
+                  ? "bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 border border-amber-500/35 text-amber-400"
+                  : hasScenicBackdrop
+                  ? "bg-white/[0.10] hover:bg-white/[0.18] active:scale-95 border border-white/20 text-white"
+                  : "bg-[var(--surface-1)] hover:bg-[var(--surface-2)] active:scale-95 border border-[var(--border-subtle)] text-[var(--text-primary)]"
               }`}
             >
               {sec.icon === "square" && <Square className="w-3 h-3 fill-current" />}
@@ -696,6 +889,14 @@ export const FantasyTimerLayout = memo(function FantasyTimerLayout({
   }
 
   // Map Solo actions to contract
+  const fallbackClock: FocusClockSnapshot = {
+    elapsedSeconds,
+    breakSeconds,
+    remainingSeconds,
+    todayElapsedSeconds,
+  };
+  const safeFormatTime = formatTime ?? formatClockSeconds;
+
   const primaryAction =
     phase !== "done"
       ? {
@@ -778,6 +979,11 @@ export const FantasyTimerLayout = memo(function FantasyTimerLayout({
         context="solo"
         testId="solo-timer-dock-fantasy"
         className={`w-full my-auto py-2 ${dockClasses.dockAlignment} ${dockClasses.margin}`}
+        hasScenicBackdrop={Boolean(background)}
+        clockFallback={fallbackClock}
+        initialTotalSeconds={initialTotalSeconds}
+        isBreak={isBreak}
+        formatTime={safeFormatTime}
       />
 
       {/* ─── Bottom Spacer ───────────────────────────────────────────── */}

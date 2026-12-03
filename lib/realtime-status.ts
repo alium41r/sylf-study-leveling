@@ -35,5 +35,7 @@ export function setRealtimeStatus(next: Partial<RealtimeStatus>) {
 
 export function subscribeRealtimeStatus(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

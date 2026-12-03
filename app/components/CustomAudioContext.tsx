@@ -26,8 +26,10 @@ import React, {
   useEffect,
   useMemo,
 } from "react";
+import { usePathname } from "next/navigation";
 import type { CustomAudioEntry } from "@/lib/acoustics/custom-audio-store";
 import { audioEngine } from "@/lib/acoustics/audio-engine";
+import * as clientCache from "@/lib/client-data-cache";
 
 // ─── Types ──────────────────────────────────────────────────────
 
@@ -112,10 +114,17 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
   });
 
   // Refs for the audio element and time subscribers
+  const pathname = usePathname();
+  const isPublicAuthRoute =
+    pathname === "/" || pathname === "/login" || pathname === "/register";
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const activeUrlRef = useRef<string | null>(null);
+  const activeTrackIdRef = useRef<string | null>(null);
+  const isPlayingRef = useRef<boolean>(false);
   const timeSubscribersRef = useRef<Set<(time: number) => void>>(new Set());
   const rafRef = useRef<number | null>(null);
+  const hasLoadedLibraryRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(true);
 
   // Lazily import the store to avoid SSR issues
   const storeRef = useRef<typeof import("@/lib/acoustics/custom-audio-store") | null>(null);
@@ -129,20 +138,6 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
 
   // ─── Time update loop ───────────────────────────────────────
 
-  const startTimeUpdates = useCallback(() => {
-    const tick = () => {
-      const audio = audioRef.current;
-      if (audio && timeSubscribersRef.current.size > 0) {
-        const time = audio.currentTime;
-        timeSubscribersRef.current.forEach((cb) => cb(time));
-      }
-      rafRef.current = requestAnimationFrame(tick);
-    };
-    if (rafRef.current === null) {
-      rafRef.current = requestAnimationFrame(tick);
-    }
-  }, []);
-
   const stopTimeUpdates = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -150,58 +145,127 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
     }
   }, []);
 
+  const startTimeUpdates = useCallback(() => {
+    if (rafRef.current !== null) return;
+    if (!isPlayingRef.current || timeSubscribersRef.current.size === 0) return;
+    if (typeof document !== "undefined" && document.hidden) return;
+
+    const tick = () => {
+      rafRef.current = null;
+      if (!isPlayingRef.current || timeSubscribersRef.current.size === 0) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      const audio = audioRef.current;
+      if (audio) {
+        const time = audio.currentTime;
+        timeSubscribersRef.current.forEach((cb) => cb(time));
+      }
+      if (
+        isPlayingRef.current &&
+        timeSubscribersRef.current.size > 0 &&
+        (typeof document === "undefined" || !document.hidden)
+      ) {
+        rafRef.current = requestAnimationFrame(tick);
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, []);
+
   // ─── Library operations ─────────────────────────────────────
 
   const refreshLibrary = useCallback(async () => {
+    hasLoadedLibraryRef.current = true;
     try {
       const store = await getStore();
       const entries = await store.listAudio();
-      setLibrary(entries);
+      if (mountedRef.current) {
+        setLibrary(entries);
+      }
     } catch {
-      setLibrary([]);
+      if (mountedRef.current) {
+        setLibrary([]);
+      }
     }
   }, [getStore]);
 
   // ─── Initialize ─────────────────────────────────────────────
 
   useEffect(() => {
-    // Create the shared audio element once
+    mountedRef.current = true;
+    // Create the shared audio element lazily when provider mounts
     if (!audioRef.current) {
       const audio = new Audio();
       audio.preload = "auto";
       audioRef.current = audio;
     }
 
-    // Load library on mount
-    refreshLibrary();
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopTimeUpdates();
+      } else if (isPlayingRef.current && timeSubscribersRef.current.size > 0) {
+        const audio = audioRef.current;
+        if (audio) {
+          const time = audio.currentTime;
+          timeSubscribersRef.current.forEach((cb) => cb(time));
+        }
+        startTimeUpdates();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const subscribers = timeSubscribersRef.current;
 
     return () => {
-      // Cleanup on unmount
+      mountedRef.current = false;
+      isPlayingRef.current = false;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       stopTimeUpdates();
+      subscribers.clear();
       if (audioRef.current) {
+        audioRef.current.onplay = null;
+        audioRef.current.onpause = null;
+        audioRef.current.onended = null;
+        audioRef.current.onloadedmetadata = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current.src = "";
       }
-      // Revoke all object URLs
-      getStore().then((store) => store.revokeAllPlaybackUrls());
+      // Revoke object URLs only if store was actually loaded
+      if (storeRef.current) {
+        storeRef.current.revokeAllPlaybackUrls();
+      }
     };
-  }, [getStore, refreshLibrary, stopTimeUpdates]);
+  }, [startTimeUpdates, stopTimeUpdates]);
+
+  // Skip opening IndexedDB `custom-audio` eagerly on unauthenticated `/` and `/login`.
+  // Load lazily when signed in, navigating to an app route, or when user interacts.
+  useEffect(() => {
+    const ownerId =
+      typeof clientCache.getClientCacheOwner === "function"
+        ? clientCache.getClientCacheOwner()
+        : null;
+    if (!hasLoadedLibraryRef.current && (!isPublicAuthRoute || ownerId !== null)) {
+      void refreshLibrary();
+    }
+  }, [isPublicAuthRoute, refreshLibrary]);
 
   // ─── Audio event handlers ───────────────────────────────────
 
   const setupAudioListeners = useCallback(
     (audio: HTMLAudioElement) => {
       audio.onplay = () => {
+        isPlayingRef.current = true;
         setState((prev) => ({ ...prev, isPlaying: true, error: null }));
         startTimeUpdates();
       };
 
       audio.onpause = () => {
+        isPlayingRef.current = false;
         setState((prev) => ({ ...prev, isPlaying: false }));
         stopTimeUpdates();
       };
 
       audio.onended = () => {
+        isPlayingRef.current = false;
         setState((prev) => ({ ...prev, isPlaying: false }));
         stopTimeUpdates();
         // Notify time subscribers of reset to 0 if not looping
@@ -219,6 +283,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
       };
 
       audio.onerror = () => {
+        isPlayingRef.current = false;
         setState((prev) => ({
           ...prev,
           isPlaying: false,
@@ -286,7 +351,12 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
 
         // Revoke previous URL if different track
         if (activeUrlRef.current) {
-          store.revokePlaybackUrl(state.activeTrackId || "");
+          store.revokePlaybackUrl(activeTrackIdRef.current || state.activeTrackId || "");
+        }
+        activeTrackIdRef.current = id;
+
+        if (!hasLoadedLibraryRef.current) {
+          void refreshLibrary();
         }
 
         const url = await store.getPlaybackUrl(id);
@@ -306,6 +376,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
         audio.loop = state.loop;
         await audio.play();
       } catch {
+        isPlayingRef.current = false;
         setState((prev) => ({
           ...prev,
           isLoading: false,
@@ -314,7 +385,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
         }));
       }
     },
-    [getStore, setupAudioListeners, state.activeTrackId, state.volume, state.loop]
+    [getStore, refreshLibrary, setupAudioListeners, state.activeTrackId, state.volume, state.loop]
   );
 
   const pause = useCallback(() => {
@@ -427,6 +498,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
 
       // If removing the currently active track, stop playback
       if (state.activeTrackId === id) {
+        isPlayingRef.current = false;
         if (audioRef.current) {
           audioRef.current.pause();
           audioRef.current.src = "";
@@ -452,8 +524,8 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
   const subscribeToTime = useCallback(
     (callback: (currentTime: number) => void): (() => void) => {
       timeSubscribersRef.current.add(callback);
-      // Start updates if we have subscribers and audio is playing
-      if (state.isPlaying) {
+      // Start updates if we have subscribers, audio is playing, and tab is visible
+      if (isPlayingRef.current) {
         startTimeUpdates();
       }
       return () => {
@@ -463,7 +535,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
         }
       };
     },
-    [state.isPlaying, startTimeUpdates, stopTimeUpdates]
+    [startTimeUpdates, stopTimeUpdates]
   );
 
   const getCurrentTime = useCallback((): number => {
@@ -477,29 +549,54 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
     [library, state.activeTrackId]
   );
 
-  const contextValue: CustomAudioContextType = {
-    ...state,
-    library,
-    activeEntry,
-    setActiveTrackId,
-    refreshLibrary,
-    importFile,
-    playTrack,
-    pause,
-    resume,
-    togglePlay,
-    playNextTrack,
-    playPreviousTrack,
-    seek,
-    restart,
-    setVolume,
-    toggleMute,
-    toggleLoop,
-    renameTrack,
-    removeTrack,
-    subscribeToTime,
-    getCurrentTime,
-  };
+  const contextValue = useMemo<CustomAudioContextType>(
+    () => ({
+      ...state,
+      library,
+      activeEntry,
+      setActiveTrackId,
+      refreshLibrary,
+      importFile,
+      playTrack,
+      pause,
+      resume,
+      togglePlay,
+      playNextTrack,
+      playPreviousTrack,
+      seek,
+      restart,
+      setVolume,
+      toggleMute,
+      toggleLoop,
+      renameTrack,
+      removeTrack,
+      subscribeToTime,
+      getCurrentTime,
+    }),
+    [
+      state,
+      library,
+      activeEntry,
+      setActiveTrackId,
+      refreshLibrary,
+      importFile,
+      playTrack,
+      pause,
+      resume,
+      togglePlay,
+      playNextTrack,
+      playPreviousTrack,
+      seek,
+      restart,
+      setVolume,
+      toggleMute,
+      toggleLoop,
+      renameTrack,
+      removeTrack,
+      subscribeToTime,
+      getCurrentTime,
+    ]
+  );
 
   return (
     <CustomAudioContext.Provider value={contextValue}>

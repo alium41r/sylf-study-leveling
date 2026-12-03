@@ -17,7 +17,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { attachRealtimeAuth, isRealtimeConfigured } from "@/lib/supabase-browser";
+import { attachRealtimeAuth, getSupabaseBrowser, isRealtimeConfigured } from "@/lib/supabase-browser";
 import { fetchWithTimeout } from "@/lib/api-transport";
 import {
   deriveMemberTimer,
@@ -267,8 +267,45 @@ export function useFocusPartyRealtime(
     // If nobody is currently FOCUSING, don't run any interval at all!
     if (!hasFocusingMember) return;
 
-    const intervalId = setInterval(computeTimers, 1000);
-    return () => clearInterval(intervalId);
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+
+    const stopTick = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const startTick = () => {
+      if (intervalId !== null || isHidden()) return;
+      intervalId = setInterval(() => {
+        if (isHidden()) {
+          stopTick();
+          return;
+        }
+        computeTimers();
+      }, 1000);
+    };
+
+    const handleVisibilityChange = () => {
+      if (isHidden()) {
+        stopTick();
+        return;
+      }
+      computeTimers();
+      startTick();
+    };
+
+    startTick();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      stopTick();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
   }, [session]);
 
   // ──────────────────────────────────────────────────────────────────────────
@@ -276,125 +313,168 @@ export function useFocusPartyRealtime(
   // ──────────────────────────────────────────────────────────────────────────
   const isAuthorizedMember = Boolean(party && party.party.id === partyId && currentUserId && party.members.some((m) => m.userId === currentUserId));
   useEffect(() => {
+    let isDisposed = false;
+    let connectEpoch = 0;
 
-    let isCancelled = false;
     if (!partyId || !enabled || !isRealtimeConfigured() || !isAuthorizedMember) {
-      queueMicrotask(() => { if (!isCancelled) setConnectionState("disconnected"); });
-      return () => { isCancelled = true; };
+      queueMicrotask(() => { if (!isDisposed) setConnectionState("disconnected"); });
+      return () => { isDisposed = true; };
     }
 
-    queueMicrotask(() => { if (!isCancelled) setConnectionState("connecting"); });
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
 
-    (async () => {
-      const sb = await attachRealtimeAuth();
-      if (!sb || isCancelled) {
-        if (!isCancelled) setConnectionState("disconnected");
-        return;
+    const disconnect = () => {
+      connectEpoch++;
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
       }
-
-      // Unique channel identifier for this party room
-      const channelName = `focus-party:${partyId}`;
-      const channel = sb.channel(channelName);
-      channelRef.current = channel;
-
-      // Listen for database changes on FocusParty
-      channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "FocusParty",
-          filter: `id=eq.${partyId}`,
-        },
-        () => {
-          if (!isCancelled) debouncedRefresh();
-        }
-      );
-
-      // Listen for membership changes (joins, leaves, kicks)
-      channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "FocusPartyMember",
-          filter: `partyId=eq.${partyId}`,
-        },
-        () => {
-          if (!isCancelled) debouncedRefresh();
-        }
-      );
-
-      // Listen for session changes
-      channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "FocusSession",
-          filter: `partyId=eq.${partyId}`,
-        },
-        () => {
-          if (!isCancelled) debouncedRefresh();
-        }
-      );
-
-      // Listen for participant timer state changes
-      channel.on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "FocusSessionMember",
-        },
-        () => {
-          if (!isCancelled) debouncedRefresh();
-        }
-      );
-
-      // Listen for ephemeral broadcast events (instant room notifications)
-      channel.on(
-        "broadcast",
-        { event: "party_event" },
-        (msg) => {
-          const event = msg.payload as FocusPartyRealtimeEvent | undefined;
-          if (isCancelled || !event) return;
-          // Validate payload matches current room
-          if (event.partyId !== partyId) return;
-          onEventRef.current?.(event);
-          debouncedRefresh();
-        }
-      );
-
-      // Subscribe and track connection lifecycle
-      channel.subscribe((status) => {
-        if (isCancelled) return;
-        if (status === "SUBSCRIBED") {
-          setConnectionState("connected");
-          // Always re-sync on fresh subscription
-          refresh();
-        } else if (status === "CLOSED" || status === "CHANNEL_ERROR") {
-          setConnectionState("reconnecting");
-        } else if (status === "TIMED_OUT") {
-          setConnectionState("disconnected");
-        }
-      });
-    })().catch(() => {
-      if (!isCancelled) setConnectionState("disconnected");
-    });
-
-    return () => {
-      isCancelled = true;
-
-      if (channelRef.current) {
+      const activeChannel = channelRef.current;
+      channelRef.current = null;
+      if (activeChannel) {
         try {
-          channelRef.current.unsubscribe();
+          const sb = getSupabaseBrowser();
+          if (sb && typeof sb.removeChannel === "function") {
+            void sb.removeChannel(activeChannel);
+          } else {
+            void activeChannel.unsubscribe();
+          }
         } catch {
           // ignore
         }
-        channelRef.current = null;
       }
-      setConnectionState("disconnected");
+      if (!isDisposed) setConnectionState("disconnected");
+    };
+
+    const connect = () => {
+      if (isDisposed || isHidden() || channelRef.current) return;
+      const epoch = ++connectEpoch;
+      queueMicrotask(() => {
+        if (!isDisposed && epoch === connectEpoch && !isHidden()) {
+          setConnectionState("connecting");
+        }
+      });
+
+      (async () => {
+        const sb = await attachRealtimeAuth();
+        if (!sb || isDisposed || epoch !== connectEpoch || isHidden()) {
+          if (!isDisposed && epoch === connectEpoch) setConnectionState("disconnected");
+          return;
+        }
+
+        // Unique channel identifier for this party room
+        const channelName = `focus-party:${partyId}`;
+        const channel = sb.channel(channelName);
+        channelRef.current = channel;
+
+        // Listen for database changes on FocusParty
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "FocusParty",
+            filter: `id=eq.${partyId}`,
+          },
+          () => {
+            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
+          }
+        );
+
+        // Listen for membership changes (joins, leaves, kicks)
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "FocusPartyMember",
+            filter: `partyId=eq.${partyId}`,
+          },
+          () => {
+            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
+          }
+        );
+
+        // Listen for session changes
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "FocusSession",
+            filter: `partyId=eq.${partyId}`,
+          },
+          () => {
+            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
+          }
+        );
+
+        // Listen for participant timer state changes
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "FocusSessionMember",
+          },
+          () => {
+            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
+          }
+        );
+
+        // Listen for ephemeral broadcast events (instant room notifications)
+        channel.on(
+          "broadcast",
+          { event: "party_event" },
+          (msg) => {
+            const event = msg.payload as FocusPartyRealtimeEvent | undefined;
+            if (isDisposed || epoch !== connectEpoch || !event) return;
+            // Validate payload matches current room
+            if (event.partyId !== partyId) return;
+            onEventRef.current?.(event);
+            debouncedRefresh();
+          }
+        );
+
+        // Subscribe and track connection lifecycle
+        channel.subscribe((status) => {
+          if (isDisposed || epoch !== connectEpoch || channelRef.current !== channel) return;
+          if (status === "SUBSCRIBED") {
+            setConnectionState("connected");
+            // Always re-sync on fresh subscription
+            refresh();
+          } else if (status === "CLOSED" || status === "CHANNEL_ERROR") {
+            setConnectionState("reconnecting");
+          } else if (status === "TIMED_OUT") {
+            setConnectionState("disconnected");
+          }
+        });
+      })().catch(() => {
+        if (!isDisposed && epoch === connectEpoch) setConnectionState("disconnected");
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (isHidden()) {
+        disconnect();
+      } else {
+        connect();
+      }
+    };
+
+    if (!isHidden()) {
+      connect();
+    } else {
+      queueMicrotask(() => { if (!isDisposed) setConnectionState("disconnected"); });
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      isDisposed = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      disconnect();
     };
   }, [partyId, enabled, isAuthorizedMember, refresh, debouncedRefresh]);
 

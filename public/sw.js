@@ -12,8 +12,9 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") return;
   const url = new URL(event.request.url);
-  if (event.request.mode === "navigate" && url.origin === self.location.origin && url.pathname === "/notes") {
+  if (url.origin === self.location.origin && url.pathname === "/notes") {
     event.respondWith(fetch(event.request).catch(async () => (await caches.open("sylf-notes-public-shell-v1")).match("/notes-offline.html").then(response => response || new Response("Reconnect to Sylf to unlock Notes.", { status: 503, headers: { "Content-Type": "text/plain" } }))));
   }
   // Network-native pass-through to preserve real-time study sessions, SSE, and auth state.
@@ -23,7 +24,7 @@ self.addEventListener("fetch", (event) => {
 // scheduling is promised, and no personal calendar content is cached here.
 self.addEventListener("notificationclick", (event) => {
   const date = event.notification.data?.calendarDate;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
   event.notification.close();
   event.waitUntil((async () => {
     const url = new URL(`/calendar?date=${date}`, self.location.origin).href;

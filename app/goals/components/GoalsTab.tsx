@@ -9,6 +9,7 @@ import CustomDatePicker from "../../components/CustomDatePicker";
 import * as clientCache from "@/lib/client-data-cache";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
+import { VirtualList } from "@/app/components/ui/VirtualList";
 import {
   GOAL_COLOR_TOKENS,
   GOAL_COLOR_PALETTE,
@@ -337,41 +338,14 @@ export function GoalsTab() {
               <span>Create First Objective</span>
             </button>
           </div>
-        ) : (
-          <AnimatePresence mode="popLayout">
-            {goals.map((goal) => {
-              const goalTheme = resolveGoalColor(goal.color);
-              const isOverdue = goal.targetDate ? daysUntil(goal.targetDate) < 0 : false;
-              const completedQuests = goal.quests.filter(q => q.status === "COMPLETED").length;
-              const totalQuests = goal.quests.length;
-
-              return (
-                <motion.div 
-                  key={goal.id} 
-                  layout
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
-                  className={`${styles.card} p-5 sm:p-6 w-full group ${
-                    isSelectMode ? 'cursor-pointer' : ''
-                  } ${
-                    isSelectMode && selectedGoalIds.includes(goal.id)
-                      ? "!bg-red-950/20 !border-red-500/50"
-                      : ""
-                  }`}
-                  style={{
-                    overflow: editingDeadlineId === goal.id ? "visible" : "hidden",
-                    zIndex: editingDeadlineId === goal.id ? 40 : 1,
-                  }}
-                  onClick={() => {
-                    if (isSelectMode) {
-                      setSelectedGoalIds(prev => 
-                        prev.includes(goal.id) ? prev.filter(id => id !== goal.id) : [...prev, goal.id]
-                      );
-                    }
-                  }}
-                >
+        ) : (() => {
+          const renderGoalCardBody = (goal: Goal) => {
+            const goalTheme = resolveGoalColor(goal.color);
+            const isOverdue = goal.targetDate ? daysUntil(goal.targetDate) < 0 : false;
+            const completedQuests = goal.quests.filter(q => q.status === "COMPLETED").length;
+            const totalQuests = goal.quests.length;
+            return (
+              <>
                   {/* Signature Specular Top Highlight Line */}
                   <div
                     className={styles.topHighlight}
@@ -603,11 +577,68 @@ export function GoalsTab() {
                       </button>
                     )}
                   </div>
+              </>
+            );
+          };
+
+          const getGoalCardAttrs = (goal: Goal) => ({
+            className: `${styles.card} p-5 sm:p-6 w-full group ${
+              isSelectMode ? 'cursor-pointer' : ''
+            } ${
+              isSelectMode && selectedGoalIds.includes(goal.id)
+                ? "!bg-red-950/20 !border-red-500/50"
+                : ""
+            }`,
+            style: {
+              overflow: editingDeadlineId === goal.id ? "visible" : "hidden",
+              zIndex: editingDeadlineId === goal.id ? 40 : 1,
+            },
+            onClick: () => {
+              if (isSelectMode) {
+                setSelectedGoalIds(prev => 
+                  prev.includes(goal.id) ? prev.filter(id => id !== goal.id) : [...prev, goal.id]
+                );
+              }
+            },
+          });
+
+          if (goals.length > 40) {
+            return (
+              <VirtualList
+                items={goals}
+                threshold={40}
+                windowScroll
+                estimateItemHeight={216}
+                gap={16}
+                className="flex flex-col gap-4"
+                getKey={(goal) => goal.id}
+                renderItem={(goal) => (
+                  <div key={goal.id} {...getGoalCardAttrs(goal)}>
+                    {renderGoalCardBody(goal)}
+                  </div>
+                )}
+              />
+            );
+          }
+
+          return (
+          <AnimatePresence mode="popLayout">
+            {goals.map((goal) => (
+                <motion.div 
+                  key={goal.id} 
+                  layout
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                  transition={{ type: "spring", damping: 25, stiffness: 350 }}
+                  {...getGoalCardAttrs(goal)}
+                >
+                  {renderGoalCardBody(goal)}
                 </motion.div>
-              );
-            })}
+            ))}
           </AnimatePresence>
-        )}
+          );
+        })()}
       </div>
 
       {/* ─── Manual Objective Modal ──────────────────────── */}

@@ -255,7 +255,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
   // 2. Party Timer Dock Layout Selection via FocusPartyTimerLayoutRouter
   // ──────────────────────────────────────────────────────────────────────────
   describe("2. FocusPartyTimerLayoutRouter & Authentic Docks", () => {
-    it("routes 'classic' to authentic ClassicTimerDock with compact density", () => {
+    it("routes 'classic' to authentic ClassicTimerDock with full Solo density", () => {
       render(
         <FocusPartyTimerLayoutRouter
           myTimerState="FOCUSING"
@@ -271,7 +271,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(screen.getByTestId("pause-timer-btn")).toBeInTheDocument();
     });
 
-    it("routes 'anime' to authentic AnimeTimerDock with compact density", () => {
+    it("routes 'anime' to authentic AnimeTimerDock with full Solo density", () => {
       render(
         <FocusPartyTimerLayoutRouter
           myTimerState="FOCUSING"
@@ -287,7 +287,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(screen.getByTestId("pause-timer-btn")).toBeInTheDocument();
     });
 
-    it("routes 'landscape' to authentic LandscapeTimerDock with compact density", () => {
+    it("routes 'landscape' to authentic LandscapeTimerDock with full Solo density", () => {
       render(
         <FocusPartyTimerLayoutRouter
           myTimerState="PAUSED"
@@ -303,7 +303,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(screen.getByTestId("resume-timer-btn")).toBeInTheDocument();
     });
 
-    it("routes 'fantasy' to authentic FantasyTimerDock with compact celestial dial", () => {
+    it("routes 'fantasy' to authentic FantasyTimerDock with full Solo celestial dial", () => {
       render(
         <FocusPartyTimerLayoutRouter
           myTimerState="FOCUSING"
@@ -439,24 +439,25 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
 
       // Both live in the room body as separate regions; neither nests the other
       const roomBody = screen.getByTestId("focus-party-room-body");
-      expect(memberStage.parentElement).toBe(roomBody);
+      expect(roomBody.contains(memberStage)).toBe(true);
       expect(roomBody.contains(timerRouter)).toBe(true);
       expect(memberStage.contains(timerRouter)).toBe(false);
       expect(timerRouter.contains(memberStage)).toBe(false);
     });
 
-    it("Party safe-zone position resolver aligns correctly across focal points", () => {
-      // Classic and Landscape are always center
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
+    it("Party timer position matches Solo Focus for every layout", () => {
+      // Explicit backdrop position wins for every layout
+      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
+      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
+      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
+      expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
 
-      // Anime and Fantasy safely move to negative space on desktop
+      // Auto moves to negative space opposite the focal point
       expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("left");
       expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("right");
       expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("left");
       expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("right");
-      expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.5, "classic")).toBe("center");
     });
   });
 

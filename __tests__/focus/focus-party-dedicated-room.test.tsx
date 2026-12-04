@@ -569,15 +569,15 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
   // 3. Safe-Zone Docking & Collision Prevention
   // ──────────────────────────────────────────────────────────────────────────
   describe("Party Safe-Zone Docking & Collision Prevention", () => {
-    it("resolves Classic to center dock regardless of focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("center");
+    it("resolves Classic like Solo Focus: explicit position, else opposite the focal point", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
+      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
+      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("left");
     });
 
-    it("resolves Landscape to center dock regardless of focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("center");
+    it("resolves Landscape like Solo Focus", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
+      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("right");
     });
 
     it("resolves Anime to negative space docking (left/right) when appropriate", () => {

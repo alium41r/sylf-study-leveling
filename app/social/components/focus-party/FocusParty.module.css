@@ -1448,7 +1448,7 @@
   position: relative;
   z-index: 30;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr;
   align-items: start;
   gap: 10px;
   padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 0 max(14px, env(safe-area-inset-left, 0px));
@@ -1511,10 +1511,85 @@
   z-index: 10;
   flex: 1;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 280px;
+  grid-template-columns: 300px minmax(0, 1fr);
   gap: 16px;
-  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
   min-height: 0;
+}
+
+/* Left side panel: party header, squad and target in one glass card */
+.roomSide {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--fp-line);
+  background: var(--fp-glass-strong);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.sideHead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid var(--fp-line);
+}
+
+.roomSide .squad {
+  align-self: stretch;
+}
+
+.roomSide .hudStats {
+  justify-content: flex-start;
+}
+
+.roomSide .squadRow {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.roomSide .targetCard {
+  width: 100%;
+  margin: 2px 0 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-style: solid;
+}
+
+/* Stage: the timer dock, placed like Solo Focus places it */
+.roomStage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(100dvh - 90px);
+}
+
+/* Auto-hide: everything but the timer fades when idle */
+.hudFade {
+  transition: opacity 420ms ease, visibility 0s linear 0s;
+}
+
+.hudHidden .hudFade {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 600ms ease, visibility 0s linear 600ms;
+}
+
+.hudHidden {
+  cursor: none;
+}
+
+.btnGhostOn {
+  border-color: var(--border-active);
+  color: var(--accent-text-light);
+  background: var(--accent-primary-dim);
 }
 
 .roomCenter {
@@ -1655,11 +1730,11 @@
 
 .squadVacant {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  padding: 7px 10px 7px 7px;
-  border-radius: 14px;
+  padding: 4px 10px 4px 7px;
+  border-radius: 12px;
   border: 1px dashed var(--fp-line);
   background: color-mix(in oklab, var(--bg-panel) 45%, transparent);
   color: var(--text-muted);
@@ -1671,9 +1746,9 @@
 
 
 .squadVacantIcon {
-  width: 54px;
-  height: 54px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   border: 1px dashed var(--fp-line);
   display: flex;
   align-items: center;
@@ -1682,11 +1757,15 @@
 
 /* Feed toasts (top-right, like a match feed) */
 .toasts {
+  position: absolute;
+  top: 14px;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  max-width: min(320px, 60%);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-  align-self: start;
+  pointer-events: none;
 }
 
 .toast {
@@ -1816,7 +1895,7 @@
 
 @media (max-width: 1180px) {
   .roomBody {
-    grid-template-columns: 250px minmax(0, 1fr) 220px;
+    grid-template-columns: 260px minmax(0, 1fr);
   }
 }
 
@@ -1832,6 +1911,11 @@
   .roomBody {
     grid-template-columns: minmax(0, 1fr);
     padding-top: 12px;
+  }
+
+  .roomStage {
+    min-height: 0;
+    flex: 1;
   }
 
   .squad {

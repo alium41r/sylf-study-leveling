@@ -3,24 +3,30 @@
 // ============================================================================
 // FocusPartyRoom — the in-session HUD
 // ============================================================================
-// Layered like a match HUD over the member's own focus background:
-//   • Top bar — back to lobby, party + squad stats + campfire, environment,
-//     immersive mode and Leave Focus.
-//   • Squad panel — teammates with live timers and focus bars (left / strip).
-//   • Centre — your personal target card above the timer dock. The dock still
-//     comes from the Solo Focus layouts (Classic, Anime, Landscape, Fantasy)
-//     through FocusPartyTimerLayoutRouter, so a member's chosen look carries
-//     over into parties.
+// A light HUD over the member's own focus background:
+//   • Top bar — back to lobby; environment, Hide, immersive mode, Leave Focus.
+//   • Side panel (left) — party name, studying count and campfire, the squad
+//     with live timers, and your personal target.
+//   • Stage — the timer dock from the Solo Focus layouts (Classic, Anime,
+//     Landscape, Fantasy) via FocusPartyTimerLayoutRouter, sized and placed
+//     as Solo Focus places it for the member's backdrop.
 //   • Feed toasts — squadmates' drop-ins, pauses and campfire tiers.
+// "Hide" fades everything but the timer after a few idle seconds.
 // Arriving through the lobby's Drop In starts the member's timer once.
 // Background preference stays personal and never syncs to the party.
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, Target } from "lucide-react";
+import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, Target, EyeOff } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import { useFocusParty } from "./FocusPartyContext";
-import { consumePartyAutostart, formatFocusTime, getCampfireProgress, readPartyTarget } from "./focus-party-utils";
+import {
+  consumePartyAutostart,
+  formatFocusTime,
+  getCampfireProgress,
+  readPartyTarget,
+  type PartyFocusTarget,
+} from "./focus-party-utils";
 import type { MemberTimerView, FocusPartyMemberView } from "@/lib/focus-party-types";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
 import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundRenderer";
@@ -31,6 +37,7 @@ import styles from "./FocusParty.module.css";
 import { FeedLine, cx } from "./PartyVisuals";
 import { usePartyFeed } from "./usePartyFeed";
 import { useSafeRouter, useSafeUserId } from "./FocusPartyLobby";
+import { useIdleHide } from "./useIdleHide";
 
 const TOAST_MS = 6000;
 
@@ -59,9 +66,14 @@ export function FocusPartyRoom() {
 
   const focusBg = useFocusBackground();
   const [sessionEndingMessage, setSessionEndingMessage] = useState<string | null>(null);
-  const [target] = useState(() => readPartyTarget(currentUserId));
+  // Read after mount: the target is device-local, so the server cannot render it.
+  const [target, setTarget] = useState<PartyFocusTarget>({ minutes: null, label: "" });
+  useEffect(() => {
+    queueMicrotask(() => setTarget(readPartyTarget(currentUserId)));
+  }, [currentUserId]);
   const [toastFloor, setToastFloor] = useState(() => Date.now());
   const autostartTriedRef = useRef(false);
+  const autoHide = useIdleHide();
 
   const feed = usePartyFeed(party, session, collectiveSeconds, currentUserId);
 
@@ -164,7 +176,7 @@ export function FocusPartyRoom() {
   const bannerError = error || focusBg.loadError || focusBg.syncError;
 
   return (
-    <div className={cx(styles.root, styles.room)}>
+    <div className={cx(styles.root, styles.room, autoHide.hidden && styles.hudHidden)} data-hud-hidden={autoHide.hidden || undefined}>
       <FocusBackgroundRenderer
         activeBackground={focusBg.activeBackground}
         isClassic={focusBg.isClassic}
@@ -173,7 +185,7 @@ export function FocusPartyRoom() {
         onImageError={focusBg.onImageDeliveryError}
       />
 
-      <header className={styles.hudTop}>
+      <header className={cx(styles.hudTop, styles.hudFade)}>
         <div className={styles.hudLeft}>
           <button
             type="button"
@@ -188,24 +200,6 @@ export function FocusPartyRoom() {
           </button>
         </div>
 
-        <div className={styles.hudCenter}>
-          <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
-          <span className="sr-only">ACTIVE FOCUS ROOM</span>
-          <div className={styles.hudStats}>
-            <span className={cx(styles.pill, connectionState === "connected" && styles.pillLive)}>
-              {connectionState === "connected" && <span className={cx(styles.dot, styles.dotPulse)} />}
-              <span>{`${activeParticipants.length} STUDYING`}</span>
-            </span>
-            <span className={styles.pill} title="Collective focus this session">
-              <Flame size={12} style={{ color: "var(--status-gold)" }} />
-              <span style={{ letterSpacing: "0.08em" }}>{collectiveSeconds > 0 ? campfire.tier.label : "Campfire"}</span>
-              <span data-testid="collective-focus-timer" className={styles.hudCollective}>
-                {formatFocusTime(collectiveSeconds)}
-              </span>
-            </span>
-          </div>
-        </div>
-
         <div className={styles.hudRight}>
           <button
             type="button"
@@ -217,6 +211,17 @@ export function FocusPartyRoom() {
           >
             <Compass size={16} />
             <span className="hidden lg:inline">{activeEnvName}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="auto-hide-btn"
+            aria-pressed={autoHide.enabled}
+            onClick={() => autoHide.setEnabled(!autoHide.enabled)}
+            className={cx(styles.btnGhost, autoHide.enabled && styles.btnGhostOn)}
+            title={autoHide.enabled ? "Auto-hide is on" : "Hide controls when idle"}
+          >
+            <EyeOff size={16} />
+            <span className="hidden sm:inline">Hide</span>
           </button>
           <ImmersiveModeButton variant="focus-party" />
           <button
@@ -235,7 +240,7 @@ export function FocusPartyRoom() {
       </header>
 
       {bannerError && (
-        <div className={styles.roomError}>
+        <div className={cx(styles.roomError, styles.hudFade)}>
           <div className={styles.errorBanner} role="alert" style={{ margin: 0 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <AlertCircle size={16} />
@@ -258,23 +263,39 @@ export function FocusPartyRoom() {
       )}
 
       <div className={styles.roomBody} data-testid="focus-party-room-body">
-        <FocusPartyMemberStage participants={participants} maxCapacity={4} />
+        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="Party">
+          <div className={styles.sideHead}>
+            <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
+            <span className="sr-only">ACTIVE FOCUS ROOM</span>
+            <div className={styles.hudStats}>
+              <span className={cx(styles.pill, connectionState === "connected" && styles.pillLive)}>
+                {connectionState === "connected" && <span className={cx(styles.dot, styles.dotPulse)} />}
+                <span>{`${activeParticipants.length} STUDYING`}</span>
+              </span>
+              <span className={styles.pill} title="Collective focus this session">
+                <Flame size={12} style={{ color: "var(--status-gold)" }} />
+                <span>{collectiveSeconds > 0 ? campfire.tier.label : "Campfire"}</span>
+                <span data-testid="collective-focus-timer" className={styles.hudCollective}>
+                  {formatFocusTime(collectiveSeconds)}
+                </span>
+              </span>
+            </div>
+          </div>
 
-        <div className={styles.roomCenter}>
+          <FocusPartyMemberStage participants={participants} maxCapacity={4} />
+
           {(target.minutes || target.label) && (
             <div className={styles.targetCard} data-testid="party-target-card">
               <div className={styles.targetCardRow}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                   <Target size={14} />
-                  {targetDone ? <span className={styles.targetDone}>Target cleared</span> : "Your target"}
+                  {targetDone ? <span className={styles.targetDone}>Target cleared</span> : "Target"}
                 </span>
                 {target.minutes ? (
                   <span style={{ fontFamily: "var(--font-geist-mono), monospace", letterSpacing: 0 }}>
                     {Math.floor(myLiveSeconds / 60)}/{target.minutes} min
                   </span>
-                ) : (
-                  <span>Open session</span>
-                )}
+                ) : null}
               </div>
               {target.label && <div className={cx(styles.targetCardRow, styles.targetCardLabel)}>{target.label}</div>}
               {target.minutes ? (
@@ -284,7 +305,9 @@ export function FocusPartyRoom() {
               ) : null}
             </div>
           )}
+        </aside>
 
+        <div className={styles.roomStage}>
           <FocusPartyTimerLayoutRouter
             myTimerState={myTimerState}
             myLiveSeconds={myLiveSeconds}
@@ -299,7 +322,7 @@ export function FocusPartyRoom() {
           />
         </div>
 
-        <div className={styles.toasts} aria-live="polite">
+        <div className={cx(styles.toasts, styles.hudFade)} aria-live="polite">
           {toasts.map((item) => (
             <div key={item.id} className={styles.toast}>
               <span>

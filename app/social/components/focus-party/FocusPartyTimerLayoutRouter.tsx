@@ -6,8 +6,10 @@
 // Clean separation of concerns:
 //   1. TimerDock: Pure visual appearance & materials from Solo layouts
 //   2. FocusPartyTimerPresentationAdapter: Party state -> FocusTimerDockProps
-//   3. FocusPartyTimerLayoutRouter: Selects authentic dock layout
-//   4. Party safe-zone wrapper: Responsive, collision-free lower dock placement
+//   3. FocusPartyTimerLayoutRouter: Selects the member's dock layout and places
+//      it the way Solo Focus does for the same backdrop: full-size dock, the
+//      backdrop's timer position (left / right / centre, or auto from the
+//      focal point) on md+, Landscape docked low and the others centred.
 // ============================================================================
 
 import React, { memo } from "react";
@@ -15,6 +17,7 @@ import { formatFocusTime } from "./focus-party-utils";
 import {
   FocusTimerPosition,
   FocusTimerLayoutKey,
+  getFocusTimerDockClasses,
   normalizeLayoutKey,
   resolveEffectiveTimerPosition,
 } from "@/lib/focus-background-types";
@@ -39,23 +42,19 @@ export interface FocusPartyTimerLayoutProps {
 }
 
 /**
- * Resolves the concrete docking position for Focus Party timer layouts.
- *
- * Constrains requested positions to the lower Party safe zone:
- * - 'classic' & 'landscape' always resolve to lower-center.
- * - 'anime' & 'fantasy' can leverage lower-left or lower-right margins on
- *   desktop (md+) to use negative space opposite the artwork focal point.
- * - Viewports < md always dock to lower-center to prevent collision with
- *   the 2-column or 4-column member cards.
+ * Resolves the docking position for the Focus Party timer exactly as Solo
+ * Focus does: an explicit backdrop position wins, otherwise "auto" docks
+ * opposite the artwork's focal point. Every layout honours it on md+; below md
+ * the dock is centred (the alignment classes are md-prefixed). The squad lives
+ * in its own column, so the timer area never collides with member cards.
  */
 export function resolvePartySafeTimerPosition(
   requestedPosition: FocusTimerPosition | string | null | undefined,
   focalX: number | null | undefined,
-  layoutKey: FocusTimerLayoutKey
+  // Kept for call-site compatibility; placement no longer depends on layout.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _layoutKey?: FocusTimerLayoutKey
 ): "left" | "right" | "center" {
-  if (layoutKey === "classic" || layoutKey === "landscape") {
-    return "center";
-  }
   return resolveEffectiveTimerPosition(requestedPosition, focalX);
 }
 
@@ -110,7 +109,7 @@ export const FocusPartyTimerPresentationAdapter = memo(function FocusPartyTimerP
     activeSecond,
     isCountdown: false,
     primaryAction,
-    density: "compact",
+    density: "default",
     context: "party",
     testId: `party-timer-dock-${layoutKey}`,
   };
@@ -131,17 +130,16 @@ export const FocusPartyTimerLayoutRouter = memo(function FocusPartyTimerLayoutRo
     normKey
   );
 
-  const alignmentClass =
-    safePosition === "left"
-      ? "md:self-start md:ml-8 lg:md:ml-16"
-      : safePosition === "right"
-      ? "md:self-end md:mr-8 lg:md:mr-16"
-      : "self-center";
+  const dock = getFocusTimerDockClasses(safePosition);
+  // Landscape docks low over the horizon in Solo; the others float mid-scene.
+  const vertical = normKey === "landscape" ? "mt-auto mb-3 sm:mb-6 md:mb-8" : "my-auto py-2";
 
   return (
     <div
       data-testid="focus-party-timer-router"
-      className={`w-full mt-auto pb-3 sm:pb-5 px-4 flex flex-col items-center z-20 pointer-events-auto transition-all duration-300 ${alignmentClass}`}
+      data-timer-position={safePosition}
+      data-layout-key={normKey}
+      className={`w-full max-w-2xl px-4 flex flex-col items-center self-center z-20 pointer-events-auto transition-all duration-300 ${vertical} ${dock.dockAlignment} ${dock.margin}`}
     >
       <FocusPartyTimerPresentationAdapter {...props} layoutKey={normKey}>
         {(dockProps) => {

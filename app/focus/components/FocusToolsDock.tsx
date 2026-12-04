@@ -20,7 +20,9 @@ import {
   Eye,
   EyeOff,
   Layers,
+  BatteryLow,
 } from "lucide-react";
+import { setFocusLowPower, useFocusLowPowerPreference } from "@/lib/focus-low-power";
 
 interface DockItem {
   id: NonNullable<ToolType>;
@@ -299,6 +301,18 @@ export default function FocusToolsDock({
     dimControl?.onToggleDim();
   };
 
+  const lowPower = useFocusLowPowerPreference();
+  const handleLowPowerClick = (e: React.MouseEvent) => {
+    if (hasMovedRef.current || isDragging) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    setFocusLowPower(!lowPower);
+  };
+
   const handleWakeClick = (e: React.MouseEvent) => {
     if (hasMovedRef.current || isDragging) {
       e.preventDefault();
@@ -563,7 +577,7 @@ export default function FocusToolsDock({
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
                       {/* Dim Screen Toggle (Light Mode only) */}
                       {dimControl && (
                         <button
@@ -646,6 +660,26 @@ export default function FocusToolsDock({
                         <Layers className={`w-3.5 h-3.5 ${isMultiToolMode ? "text-purple-300" : "opacity-70"}`} />
                         <span className="truncate">
                           {isMultiToolMode ? "MULTI: ON" : "MULTI: OFF"}
+                        </span>
+                      </button>
+
+                      {/* Low Power Toggle */}
+                      <button
+                        onClick={handleLowPowerClick}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        data-testid="focus-low-power-toggle"
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider ${
+                          lowPower
+                            ? "bg-accent-primary-dim/30 text-text-primary border-accent-primary-mid shadow-sm"
+                            : "liquid-glass-dock-btn hover:text-text-primary"
+                        }`}
+                        title={`Low Power: ${lowPower ? "ON" : "OFF"} (Only the timer moves: looping animations and live visualizers rest to save battery)`}
+                        aria-label="Low power"
+                        aria-pressed={lowPower}
+                      >
+                        <BatteryLow className={`w-3.5 h-3.5 ${lowPower ? "text-accent-primary-light" : "opacity-70"}`} />
+                        <span className="truncate">
+                          {lowPower ? "SAVER: ON" : "SAVER: OFF"}
                         </span>
                       </button>
                     </div>
@@ -933,6 +967,28 @@ export default function FocusToolsDock({
                       </button>
                     </div>
                   )}
+
+                  {/* Low Power Option */}
+                  <div className="flex items-center justify-between py-1">
+                    <div className="flex items-center gap-2">
+                      <BatteryLow className="w-4 h-4 text-accent-primary-light" />
+                      <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                        Low Power
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFocusLowPower(!lowPower)}
+                      aria-pressed={lowPower}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border transition-all ${
+                        lowPower
+                          ? "bg-accent-primary-dim/30 text-text-primary border-accent-primary-mid"
+                          : "bg-bg-abyss text-text-muted border-border-subtle"
+                      }`}
+                    >
+                      {lowPower ? "ACTIVE" : "TURN ON"}
+                    </button>
+                  </div>
 
                   {/* Multi-Tool Mode Option */}
                   <div className="flex items-center justify-between py-1">

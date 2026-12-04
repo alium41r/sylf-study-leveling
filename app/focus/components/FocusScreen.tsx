@@ -11,6 +11,7 @@ import FocusToolWindow from "./FocusToolWindow";
 import { useFocusEyeComfort } from "../hooks/useFocusEyeComfort";
 import { isStudyModeId, modeNext, modeStart, onDemandBreak, takesBreaksOnDemand, type ModeSettings, type StudyModeId } from "@/lib/timer-modes";
 import { useScreenWakeLock } from "../hooks/useScreenWakeLock";
+import { applyFocusLowPowerAttribute, useFocusLowPower } from "@/lib/focus-low-power";
 import { useTimerLeadership } from "../hooks/useTimerLeadership";
 import { SESSION_ENDED_EVENT, SESSION_SUMMARY_KEY } from "@/app/components/SessionEndToast";
 import { useFocusBackground } from "../hooks/useFocusBackground";
@@ -81,6 +82,10 @@ function FocusContent() {
 
   // Keep the screen awake during the study session (Web Screen Wake Lock)
   const keepAwake = useScreenWakeLock();
+  // Low power: while this page is open, decorative loops stop (see `[data-focus-low-power]` in globals.css) and the
+  // sound visualizers stop sampling every frame, so between the clock's ticks the page can idle.
+  const lowPower = useFocusLowPower();
+  useEffect(() => applyFocusLowPowerAttribute(lowPower), [lowPower]);
 
   // Focus Background Atmosphere Engine (Phase 2)
   const focusBg = useFocusBackground();

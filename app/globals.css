@@ -1272,6 +1272,23 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   animation: exp-shimmer 3s infinite;
 }
 
+/* ─── Focus low power (lib/focus-low-power.ts) ────────────────────
+   On the Focus page with low power on, decorative animations that loop forever stop, so the compositor can rest
+   between the clock's ticks. Loading spinners keep turning: they are brief and say something is happening. */
+[data-focus-low-power="true"] .animate-pulse,
+[data-focus-low-power="true"] .animate-ping,
+[data-focus-low-power="true"] .progress-bar-fill::after,
+[data-focus-low-power="true"] .hp-fill.hp-low,
+[data-focus-low-power="true"] .animate-edge-flow,
+[data-focus-low-power="true"] .fantasy-glow-breathe,
+[data-focus-low-power="true"] .classic-orbiting-bar,
+[data-focus-low-power="true"] .animate-float,
+[data-focus-low-power="true"] .animate-glow,
+[data-focus-low-power="true"] .animate-exp-glow,
+[data-focus-low-power="true"] .animate-exp-shimmer {
+  animation: none !important;
+}
+
 /* ─── Accessibility: Reduced Motion & Hidden Tab Pause ─────────── */
 [data-tab-hidden="true"] .progress-bar-fill::after,
 [data-tab-hidden="true"] .hp-fill.hp-low,

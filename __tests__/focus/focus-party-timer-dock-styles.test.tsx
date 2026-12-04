@@ -357,7 +357,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
   // 3. Separate DOM Regions & Safe Zone
   // ──────────────────────────────────────────────────────────────────────────
   describe("3. DOM Structure & Safe Zone Decoupling", () => {
-    it("member stage and timer zone remain distinct siblings inside <main>", async () => {
+    it("member stage and timer zone remain distinct regions of the room body", async () => {
       const mockParty = {
         party: {
           id: "party-123",
@@ -437,8 +437,10 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(memberStage).toBeInTheDocument();
       expect(timerRouter).toBeInTheDocument();
 
-      // They are sibling DOM elements inside main
-      expect(memberStage.parentElement).toBe(timerRouter.parentElement);
+      // Both live in the room body as separate regions; neither nests the other
+      const roomBody = screen.getByTestId("focus-party-room-body");
+      expect(memberStage.parentElement).toBe(roomBody);
+      expect(roomBody.contains(timerRouter)).toBe(true);
       expect(memberStage.contains(timerRouter)).toBe(false);
       expect(timerRouter.contains(memberStage)).toBe(false);
     });

@@ -256,8 +256,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--subtle-line);
-  padding-bottom: 2px;
   margin-bottom: 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
@@ -267,54 +265,82 @@
   display: none;
 }
 
+/* Game-menu nav: italic slabs, the active one filled with the accent */
 .tabsList {
   display: flex;
-  gap: 0.75rem;
-}
-
-@media (min-width: 640px) {
-  .tabsList {
-    gap: 1.75rem;
-  }
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--subtle-line);
+  background: var(--surface);
 }
 
 .tabBtn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  font-family: "Rajdhani", sans-serif;
-  font-size: 13px;
-  font-weight: 700;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  font-family: var(--font-rajdhani), "Rajdhani", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  font-style: italic;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 9px;
   color: var(--muted);
   cursor: pointer;
-  transition: all 150ms ease;
+  transform: skewX(-8deg);
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
   white-space: nowrap;
+}
+
+.tabBtn > * {
+  transform: skewX(8deg);
 }
 
 .tabBtn:hover {
   color: var(--ink);
+  background: var(--accent-dim);
 }
 
-.tabBtnActive {
-  color: var(--ink);
-  border-bottom-color: var(--accent-strong);
+.tabBtn:focus-visible {
+  outline: 3px solid var(--focus-ring, var(--accent-mid));
+  outline-offset: 2px;
+}
+
+.tabBtnActive,
+.tabBtnActive:hover {
+  color: var(--accent-foreground, #fff);
+  background: var(--accent-strong);
+  box-shadow: 0 3px 0 var(--accent-primary-dark, rgba(0, 0, 0, 0.35));
+}
+
+.tabBtnActive :global(svg) {
+  color: currentColor !important;
 }
 
 .tabBadge {
-  font-family: "Rajdhani", monospace;
+  font-family: var(--font-rajdhani), "Rajdhani", monospace;
   font-size: 10px;
-  font-weight: 700;
+  font-style: normal;
+  font-weight: 800;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: 5px;
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   color: var(--accent);
+}
+
+.tabBtnActive .tabBadge {
+  background: color-mix(in oklab, var(--accent-foreground, #fff) 22%, transparent);
+  border-color: transparent;
+  color: inherit;
 }
 
 .tabBadgeLive {

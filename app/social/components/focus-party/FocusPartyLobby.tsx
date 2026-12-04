@@ -1,51 +1,97 @@
 "use client";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
-import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
-
 
 // ============================================================================
-// FocusPartyLobby — Squad Gathering Dais & Multiplayer Study Lobby
+// FocusPartyLobby — the party lobby
 // ============================================================================
-// Visual & UX Implementation (Phase 4A)
-// Inspired by party gathering concepts: friends gather on an atmospheric stage,
-// chibis are prominently featured on holographic pedestals, and any scholar
-// can enter focus whenever ready without arbitrary wait-for-everyone locks.
+// A game-lobby take on a study party: squadmates' companions stand on voxel
+// pedestals under a sky in your accent colour, with a launch bar beneath:
+//   • Campfire — the squad's collective focus, growing through tiers
+//   • Your target — a personal, device-local session length and topic
+//   • Drop In — enters the shared session, plays a short countdown and opens
+//     the focus room with your timer already running
+// Below sit the Squad Feed (live activity) and quick invites for friends.
+// Members still study on independent timers; there is no ready check.
 // ============================================================================
 
-import React, { useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Crown,
-  Users,
-  UserPlus,
-  Play,
-  LogOut,
-  Trash2,
-  ArrowRight,
-  Loader2,
-  AlertCircle,
-  X,
-} from "lucide-react";
-import { StreakFlameIcon } from "@/app/components/icons";
-import { useFocusParty } from "./FocusPartyContext";
-import { getRankBadgeStyles, formatFocusTime } from "./focus-party-utils";
+import { AlertCircle, LogOut, Radio, Users, UserPlus, X, Play, Loader2, Check } from "lucide-react";
+import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
+import { useAuth } from "@/app/components/AuthProvider";
 import type { FocusPartyMemberView, MemberTimerView } from "@/lib/focus-party-types";
+import { useFocusParty } from "./FocusPartyContext";
+import styles from "./FocusParty.module.css";
+import { PartyStage, type StageMember, type StageMemberState } from "./PartyStage";
+import { CampfireMeter, DropCountdown, PartyCharacter, PartyFeedList, StageSky, TargetPicker, cx } from "./PartyVisuals";
+import { usePartyFeed } from "./usePartyFeed";
+import { markPartyAutostart, readPartyTarget, writePartyTarget, type PartyFocusTarget } from "./focus-party-utils";
+
+export interface LobbyFriend {
+  id: number;
+  name: string | null;
+  username: string;
+  hunterRank?: string;
+  level?: number;
+  companion?: SelectedPixelCompanion;
+  avatarUrl?: string | null;
+  isOnline?: boolean;
+  isStudying?: boolean;
+}
 
 interface FocusPartyLobbyProps {
   onOpenInvite: () => void;
+  friends?: LobbyFriend[];
 }
 
-export function FocusPartyLobby({ onOpenInvite }: FocusPartyLobbyProps) {
-  let router: any = null;
+const MAX_CAPACITY = 4;
+
+/** Router access that tolerates rendering outside the App Router (unit tests). */
+export function useSafeRouter() {
   try {
-    router = useRouter();
+    return useRouter();
   } catch {
-    router = { push: () => {}, replace: () => {} };
+    return null;
   }
+}
+
+export function useSafeUserId(): number | null {
+  try {
+    return useAuth()?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function stateFor(timer: MemberTimerView | undefined): StageMemberState {
+  if (!timer) return "LOBBY";
+  switch (timer.timerState) {
+    case "FOCUSING":
+      return "FOCUSING";
+    case "PAUSED":
+      return "PAUSED";
+    case "NOT_STARTED":
+      return "READY";
+    default:
+      return "LOBBY";
+  }
+}
+
+export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyProps) {
+  const router = useSafeRouter();
+  const currentUserId = useSafeUserId();
 
   const {
     party,
     session,
+    timerViews,
     connectionState,
     isLeader,
     isInFocus,
@@ -53,407 +99,340 @@ export function FocusPartyLobby({ onOpenInvite }: FocusPartyLobbyProps) {
     enterFocus,
     leaveParty,
     kickMember,
+    inviteFriend,
     setViewMode,
     isActionLoading,
     error,
     clearError,
   } = useFocusParty();
 
-  const [confirmKickId, setConfirmKickId] = useState<number | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [target, setTarget] = useState<PartyFocusTarget>(() => readPartyTarget(currentUserId));
+  const [dropping, setDropping] = useState(false);
+  const [invitedIds, setInvitedIds] = useState<Set<number>>(() => new Set());
+  const [invitingId, setInvitingId] = useState<number | null>(null);
+  const enteredRef = useRef(false);
+  const countdownDoneRef = useRef(false);
+
+  const feed = usePartyFeed(party, session, collectiveSeconds, currentUserId);
+
+  const partyId = party?.party?.id ?? null;
+  const roomHref = partyId ? `/focus-party/${partyId}/focus` : null;
+
+  const goToRoom = useCallback(() => {
+    setViewMode("room");
+    if (roomHref) router?.push(roomHref);
+  }, [roomHref, router, setViewMode]);
+
+  const handleCountdownDone = useCallback(() => {
+    countdownDoneRef.current = true;
+    if (enteredRef.current) goToRoom();
+  }, [goToRoom]);
+
+  const members = useMemo(() => party?.members ?? [], [party]);
+
+  const timerByUser = useMemo(() => {
+    const map = new Map<number, MemberTimerView>();
+    for (const m of session?.members ?? []) map.set(m.userId, timerViews?.[m.userId] ?? m);
+    return map;
+  }, [session, timerViews]);
+
+  const seats = useMemo<Array<StageMember | null>>(() => {
+    if (!party) return [];
+    const toStage = (m: FocusPartyMemberView): StageMember => {
+      const timer = timerByUser.get(m.userId);
+      return {
+        userId: m.userId,
+        name: m.name || m.username,
+        username: m.username,
+        hunterRank: m.hunterRank,
+        isSelf: m.userId === currentUserId,
+        isLeader: m.isLeader || m.userId === party.party.leaderId,
+        state: stateFor(timer),
+        liveSeconds: timer?.liveSeconds ?? timer?.accumulatedSeconds ?? 0,
+        character: (
+          <PartyCharacter
+            companion={m.companion}
+            name={m.name || m.username}
+            size={m.userId === currentUserId ? 156 : 132}
+            label={`${m.username} companion`}
+          />
+        ),
+      };
+    };
+    const self = members.find((m) => m.userId === currentUserId);
+    const others = members.filter((m) => m.userId !== currentUserId);
+    const ordered: Array<FocusPartyMemberView | null> = self
+      ? [others[0] ?? null, self, others[1] ?? null, others[2] ?? null]
+      : [...members, ...Array<null>(Math.max(0, MAX_CAPACITY - members.length)).fill(null)];
+    return ordered.slice(0, MAX_CAPACITY).map((m) => (m ? toStage(m) : null));
+  }, [party, members, timerByUser, currentUserId]);
 
   if (!party) return null;
 
-  const members = party.members || [];
   const memberCount = members.length;
-  const maxCapacity = 4;
-  const emptySlotsCount = Math.max(0, maxCapacity - memberCount);
+  const focusingOthers = (session?.members ?? []).filter(
+    (m) => m.userId !== currentUserId && (m.timerState === "FOCUSING" || m.timerState === "PAUSED")
+  ).length;
 
-  // Map of member timer views in current session
-  const sessionMemberMap = new Map<number, MemberTimerView>(
-    (session?.members || []).map((m: MemberTimerView) => [m.userId, m])
-  );
+  const updateTarget = (next: PartyFocusTarget) => {
+    setTarget(next);
+    writePartyTarget(currentUserId, next);
+  };
 
-  // Set of userIds currently participating in active focus session
-  const activeParticipantIds = new Set(
-    (session?.members || [])
-      .filter((p: MemberTimerView) => p.timerState !== "LEFT")
-      .map((p: MemberTimerView) => p.userId)
-  );
-
-  const handleEnterFocus = async () => {
+  const handleDropIn = async () => {
     if (isInFocus) {
-      setViewMode("room");
-      if (router?.push) {
-        router.push(`/focus-party/${party.party.id}/focus`);
-      }
-    } else {
-      const res = await enterFocus();
-      if (res?.success) {
-        if (router?.push) {
-          router.push(`/focus-party/${party.party.id}/focus`);
-        }
-      }
+      goToRoom();
+      return;
+    }
+    writePartyTarget(currentUserId, target);
+    enteredRef.current = false;
+    countdownDoneRef.current = false;
+    const animate = !prefersReducedMotion();
+    if (animate) setDropping(true);
+    const res = await enterFocus();
+    if (!res?.success) {
+      setDropping(false);
+      return;
+    }
+    markPartyAutostart(party.party.id);
+    enteredRef.current = true;
+    if (!animate || countdownDoneRef.current) goToRoom();
+  };
+
+  const handleQuickInvite = async (friendId: number) => {
+    setInvitingId(friendId);
+    try {
+      const res = await inviteFriend(friendId);
+      if (res.success) setInvitedIds((prev) => new Set(prev).add(friendId));
+    } finally {
+      setInvitingId(null);
     }
   };
 
-  const handleKickConfirm = async (memberId: number) => {
-    await kickMember(memberId);
-    setConfirmKickId(null);
-  };
+  const memberIds = new Set(members.map((m) => m.userId));
+  const quickFriends = [...friends]
+    .filter((f) => !memberIds.has(f.id))
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.isStudying)) - Number(Boolean(a.isStudying)) ||
+        Number(Boolean(b.isOnline)) - Number(Boolean(a.isOnline))
+    )
+    .slice(0, 6);
 
-  const handleLeaveConfirm = async () => {
-    await leaveParty();
-    setConfirmLeave(false);
-  };
+  const playLabel = isInFocus ? "Return to room" : "Drop in";
+  const playSub = isInFocus
+    ? "Your seat is saved"
+    : focusingOthers > 0
+      ? `Join ${focusingOthers} focusing`
+      : "Starts your timer";
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-6 py-2 sm:py-4 font-['Rajdhani'] select-none">
-      {/* ─── The Squad Gathering Dais (Multiplayer Stage) ───────────── */}
-      <div className="relative rounded-3xl p-5 sm:p-8 bg-white dark:bg-bg-panel border border-border-subtle shadow-card dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)] overflow-hidden backdrop-blur-2xl">
-        {/* Stage Atmosphere: Upper Specular Light Beam */}
-        <div className="absolute top-0 inset-x-12 h-px bg-gradient-to-r from-transparent via-accent-primary/60 to-transparent pointer-events-none" />
+    <div className={styles.root} data-testid="focus-party-lobby">
+      <section className={styles.stage} aria-label={`${party.party.name} lobby`}>
+        <StageSky />
 
-        {/* Ambient Stage Glow Behind Characters */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-3/4 h-3/4 bg-accent-primary/10 blur-[100px] pointer-events-none rounded-full" />
-
-        {/* ─── Integrated Dais Header ──────────────────────────────────── */}
-        <div className="relative z-20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-6 border-b border-border-subtle">
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <div className="w-11 h-11 rounded-2xl bg-accent-primary/10 dark:bg-accent-primary/20 border border-accent-primary/30 flex items-center justify-center text-accent-text-light shadow-inner flex-shrink-0">
-              <StreakFlameIcon size={24} className="animate-pulse text-accent-primary-light" />
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-0.5">
-                <span className="text-[11px] font-bold tracking-widest text-accent-text-light uppercase">
-                  FOCUS PARTY LOBBY
+        <header className={styles.stageHeader}>
+          <div className={styles.partyTitleBlock}>
+            <span className={styles.eyebrow}>Focus Party</span>
+            <h2 className={cx(styles.display, styles.partyTitle)}>{party.party.name}</h2>
+            <div className={styles.partyMetaRow}>
+              <span className={styles.pill}>
+                <span className={styles.pips} aria-hidden="true">
+                  {Array.from({ length: MAX_CAPACITY }).map((_, i) => (
+                    <span key={i} className={cx(styles.pip, i < memberCount && styles.pipFilled)} />
+                  ))}
                 </span>
-                {connectionState === "connected" && (
-                  <>
-                    <span className="text-text-muted">•</span>
-                    <span className="text-[11px] font-mono uppercase text-emerald-600 dark:text-emerald-400 font-bold">
-                      Live Sync
-                    </span>
-                  </>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3 flex-wrap">
-                <h2 className="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-text-primary drop-shadow-sm">
-                  {party.party.name}
-                </h2>
-                <span className="text-xs font-mono font-bold px-3 py-0.5 rounded-full bg-accent-primary/15 border border-accent-primary/30 text-accent-text-light">
-                  {memberCount} / {maxCapacity}
+                <span>{`${memberCount} / ${MAX_CAPACITY}`}</span>
+              </span>
+              {connectionState === "connected" ? (
+                <span className={cx(styles.pill, styles.pillLive)}>
+                  <Radio size={12} strokeWidth={2.6} />
+                  <span>Live Sync</span>
                 </span>
-              </div>
+              ) : connectionState === "reconnecting" || connectionState === "connecting" ? (
+                <span className={cx(styles.pill, styles.pillWarn)}>
+                  <span className={cx(styles.dot, styles.dotPulse)} />
+                  <span>Reconnecting</span>
+                </span>
+              ) : null}
+              {session && (
+                <span className={cx(styles.pill, styles.pillLive)}>
+                  <span className={cx(styles.dot, styles.dotPulse)} />
+                  <span>Session live</span>
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Secondary Lobby Controls */}
-          <div className="flex items-center gap-2 sm:gap-3 self-end sm:self-center">
-            {/* Invite Friend Trigger */}
-            {memberCount < maxCapacity && (
-              <button
-                type="button"
-                data-testid="lobby-invite-btn"
-                onClick={onOpenInvite}
-                className="py-2.5 px-4 rounded-xl border border-border-subtle hover:border-accent-primary/50 bg-white hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] text-text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-sm transition-all duration-200 active:scale-[0.98] cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4 text-accent-text-light" />
+          <div className={styles.stageActions}>
+            {memberCount < MAX_CAPACITY && (
+              <button type="button" data-testid="lobby-invite-btn" onClick={onOpenInvite} className={styles.btnGhost}>
+                <UserPlus size={16} />
                 <span>Invite</span>
               </button>
             )}
-
-            {/* Leave Party Trigger */}
             {!confirmLeave ? (
               <button
                 type="button"
                 data-testid="leave-party-btn"
                 onClick={() => setConfirmLeave(true)}
-                className="py-2.5 px-3 rounded-xl border border-border-subtle bg-white hover:bg-rose-500/10 dark:bg-white/[0.02] text-text-muted hover:text-rose-500 dark:hover:text-rose-400 hover:border-rose-500/30 transition-all duration-200 cursor-pointer shadow-sm"
-                title="Leave Party"
+                className={cx(styles.btnGhost, styles.btnDanger)}
+                aria-label="Leave party"
+                title="Leave party"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut size={16} />
+                <span>Leave</span>
               </button>
             ) : (
-              <div className="flex items-center gap-1.5 p-1 bg-rose-500/10 border border-rose-500/30 rounded-xl">
-                <span className="text-[11px] font-bold text-rose-300 px-2">Leave party?</span>
+              <span className={styles.confirmBar}>
+                <span>Leave party?</span>
                 <button
                   type="button"
                   data-testid="confirm-leave-party-btn"
-                  onClick={handleLeaveConfirm}
                   disabled={isActionLoading}
-                  className="py-1 px-2.5 rounded-lg bg-rose-500 text-white text-xs font-bold uppercase tracking-wider hover:bg-rose-600 transition-colors cursor-pointer"
+                  onClick={async () => {
+                    await leaveParty();
+                    setConfirmLeave(false);
+                  }}
+                  className={cx(styles.btnGhost, styles.btnSolidDanger)}
+                  style={{ minHeight: 30, padding: "0 12px" }}
                 >
                   Yes
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmLeave(false)}
-                  className="py-1 px-2 rounded-lg bg-slate-200 dark:bg-slate-800 text-text-secondary hover:text-text-primary cursor-pointer flex items-center justify-center transition-colors"
+                  className={styles.iconBtn}
                   aria-label="Cancel leaving party"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X size={14} />
                 </button>
-              </div>
+              </span>
             )}
           </div>
-        </div>
+        </header>
 
-        {/* ─── Error Alert Banner ────────────────────────────────────── */}
         {error && (
-          <div className="system-message msg-warning relative z-20 mb-6 py-2.5 px-4 rounded-xl text-xs font-mono flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+          <div className={styles.errorBanner} role="alert">
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <AlertCircle size={16} />
               <span>{error}</span>
-            </div>
-            <button onClick={clearError} className="text-text-muted hover:text-text-primary ml-2 cursor-pointer">
-              <X className="w-4 h-4" />
+            </span>
+            <button type="button" onClick={clearError} className={styles.iconBtn} aria-label="Dismiss error">
+              <X size={14} />
             </button>
           </div>
         )}
 
-        {/* ─── Active Study Session Telemetry Banner ──────────────────── */}
-        {session && (
-          <div className="relative z-20 mb-6 overflow-hidden p-4 sm:p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] dark:bg-emerald-950/40 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
-            <div className="flex items-center gap-3.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]">
-                <StreakFlameIcon size={20} className="animate-pulse" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h4 className="text-sm sm:text-base font-bold uppercase tracking-wider text-text-primary">
-                    Study Session In Progress
-                  </h4>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold tracking-wider animate-pulse">
-                    {session.members.filter((m: MemberTimerView) => m.timerState !== "LEFT").length} ACTIVE
-                  </span>
-                </div>
-                <p className="text-xs text-text-muted font-mono mt-0.5">
-                  Collective Focus:{" "}
-                  <span className="text-emerald-400 font-bold tracking-wider">
-                    {formatFocusTime(collectiveSeconds)}
-                  </span>
-                </p>
-              </div>
-            </div>
+        <PartyStage
+          seats={seats}
+          canKick={isLeader}
+          onKick={kickMember}
+          onInvite={onOpenInvite}
+          isActionLoading={isActionLoading}
+        />
+      </section>
 
-            <button
-              type="button"
-              onClick={handleEnterFocus}
-              className="w-full sm:w-auto py-2.5 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-[0_0_15px_rgba(16,185,129,0.3)] cursor-pointer active:scale-[0.98]"
-            >
-              <span>{isInFocus ? "View Room" : "Join Session"}</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* 4 Podiums Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 relative z-10">
-          {/* Render Occupied Member Podiums */}
-          {members.map((member: FocusPartyMemberView) => {
-            const isUserInFocus = activeParticipantIds.has(member.userId);
-            const isPartyLeader = member.isLeader || member.userId === party.party.leaderId;
-            const isCurrentTargetKick = confirmKickId === member.userId;
-            const timerView = sessionMemberMap.get(member.userId);
-
-            return (
-              <div
-                key={member.userId}
-                data-testid={`lobby-member-${member.userId}`}
-                className={`group relative flex flex-col items-center justify-between p-5 sm:p-6 rounded-2xl border transition-all duration-300 text-center overflow-hidden min-h-[380px] ${
-                  isUserInFocus
-                    ? "border-emerald-500/40 bg-gradient-to-b from-emerald-500/[0.08] via-emerald-500/[0.02] to-transparent shadow-[0_0_25px_rgba(16,185,129,0.14)]"
-                    : "border-border-subtle bg-slate-900/[0.02] dark:bg-white/[0.02] hover:border-accent-primary/40 shadow-sm hover:shadow-md"
-                }`}
-              >
-                {/* Top Status & Role Badges */}
-                <div className="w-full flex items-center justify-between gap-2 z-20">
-                  {/* Leader Badge */}
-                  {isPartyLeader ? (
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider shadow-sm">
-                      <Crown className="w-3 h-3 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
-                      <span>Leader</span>
-                    </div>
-                  ) : (
-                    <div className="w-2 h-2" />
-                  )}
-
-                  {/* Activity State Badge */}
-                  {isUserInFocus ? (
-                    <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider shadow-[0_0_10px_rgba(16,185,129,0.2)]">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
-                      <span>In Focus</span>
-                    </div>
-                  ) : (
-                    <div className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700/40 text-text-muted text-[10px] font-bold uppercase tracking-wider">
-                      <span>In Lobby</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Chibi Character Stage on Dais Platform */}
-                <div className="my-2 relative flex flex-col items-center justify-center min-h-[190px] w-full">
-                  {/* Floating idle breath animation container */}
-                  <div className="relative flex items-center justify-center transition-transform duration-300 group-hover:scale-105">
-                    <TargetPixelCompanion companion={member.companion} size={140} label={`${member.username} companion`} />
-                  </div>
-
-                  {/* Holographic energy ring / Dais grounding disk directly under pedestal */}
-                  <div
-                    className={`w-32 h-6 rounded-[100%] blur-sm pointer-events-none -mt-4 transition-all duration-500 ${
-                      isUserInFocus
-                        ? "bg-emerald-500/30 shadow-[0_0_20px_rgba(16,185,129,0.5)]"
-                        : "bg-accent-primary/20 group-hover:bg-accent-primary/35 shadow-[0_0_15px_var(--accent-primary-dim)]"
-                    }`}
-                  />
-                </div>
-
-                {/* Player Nameplate & Details */}
-                <div className="w-full flex flex-col items-center z-10">
-                  <div className="flex items-center justify-center gap-2 max-w-full">
-                    <h3 className="text-base sm:text-lg font-bold text-text-primary truncate tracking-wider">
-                      {member.name || member.username}
-                    </h3>
-                    {member.hunterRank && (
-                      <span
-                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${getRankBadgeStyles(
-                          member.hunterRank
-                        )}`}
-                      >
-                        {member.hunterRank}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-text-muted font-mono truncate mt-0.5">
-                    @{member.username}
-                  </p>
-
-                  {/* Timer preview if currently focusing */}
-                  {isUserInFocus && timerView && (
-                    <div className="mt-2 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-[11px] font-mono font-bold flex items-center gap-1">
-                      <StreakFlameIcon size={12} className="text-current" />
-                      <span>{formatFocusTime(timerView.accumulatedSeconds)}</span>
-                    </div>
-                  )}
-
-                  {/* Leader Removal Action */}
-                  {isLeader && !isPartyLeader && (
-                    <div className="mt-3 w-full pt-2 border-t border-border-subtle dark:border-white/[0.08] flex justify-center">
-                      {!isCurrentTargetKick ? (
-                        <button
-                          type="button"
-                          data-testid={`kick-member-${member.userId}`}
-                          onClick={() => setConfirmKickId(member.userId)}
-                          className="text-[11px] text-text-muted hover:text-rose-500 dark:hover:text-rose-400 flex items-center gap-1.5 transition-colors uppercase font-bold tracking-wider cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Remove</span>
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleKickConfirm(member.userId)}
-                            className="px-2.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold uppercase hover:bg-rose-600 transition-colors cursor-pointer"
-                          >
-                            Confirm
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmKickId(null)}
-                            className="text-[10px] text-text-muted hover:text-text-primary cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Render Empty Dais Slots ("Holographic Stations") */}
-          {Array.from({ length: emptySlotsCount }).map((_, idx) => (
-            <div
-              key={`empty-slot-${idx}`}
-              data-testid={`empty-lobby-slot-${idx}`}
-              onClick={onOpenInvite}
-              className="group relative p-5 sm:p-6 rounded-2xl border-2 border-dashed border-border-subtle hover:border-accent-primary/50 bg-slate-900/[0.01] hover:bg-slate-900/[0.03] dark:bg-white/[0.01] dark:hover:bg-white/[0.03] transition-all duration-300 flex flex-col items-center justify-between min-h-[380px] text-center cursor-pointer"
-            >
-              {/* Header Label */}
-              <div className="w-full flex items-center justify-center">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-text-muted/80 group-hover:text-accent-primary-light transition-colors">
-                  OPEN DAIS • Slot {memberCount + idx + 1} of {maxCapacity}
-                </span>
-              </div>
-
-              {/* Holographic Projection Platform */}
-              <div className="my-auto flex flex-col items-center justify-center gap-3">
-                <div className="w-16 h-16 rounded-2xl bg-white dark:bg-white/[0.04] border border-border-subtle group-hover:border-accent-primary/40 group-hover:bg-accent-primary/10 group-hover:scale-110 flex items-center justify-center text-text-muted group-hover:text-accent-primary-light transition-all duration-300 shadow-sm">
-                  <UserPlus className="w-7 h-7" />
-                </div>
-
-                {/* Holographic Ground Dais Ring */}
-                <div className="w-28 h-5 rounded-[100%] border border-dashed border-border-subtle group-hover:border-accent-primary/40 transition-colors duration-300" />
-
-                <div className="mt-1">
-                  <p className="text-xs font-bold uppercase tracking-wider text-text-muted group-hover:text-text-primary transition-colors">
-                    Empty Slot
-                  </p>
-                  <p className="text-[11px] text-text-muted/70 font-mono">
-                    Click to invite friend
-                  </p>
-                </div>
-              </div>
-
-              {/* Direct Invite Action Button */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenInvite();
-                }}
-                className="py-2 px-3.5 rounded-xl border border-border-subtle group-hover:border-accent-primary/40 bg-white hover:bg-slate-100 dark:bg-white/[0.03] group-hover:bg-accent-primary/10 text-xs font-bold uppercase tracking-wider text-text-secondary hover:text-text-primary flex items-center gap-2 transition-all cursor-pointer shadow-sm"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-accent-text-light" />
-                <span>Invite Friend</span>
-              </button>
-            </div>
-          ))}
-        </div>
-
-        {/* ─── 5. The Grand Launchpad ("ENTER FOCUS") ──────────────────── */}
-        <div className="mt-8 pt-6 border-t border-border-subtle flex flex-col items-center justify-center gap-2.5">
+      <div className={styles.launchBar}>
+        <CampfireMeter collectiveSeconds={collectiveSeconds} active={Boolean(session)} />
+        <TargetPicker value={target} onChange={updateTarget} disabled={dropping} />
+        <div className={styles.playWrap}>
           <button
             type="button"
             data-testid="enter-focus-btn"
-            onClick={handleEnterFocus}
-            disabled={isActionLoading}
-            className="w-full sm:w-auto py-4 px-10 sm:px-14 rounded-2xl text-sm sm:text-base font-bold uppercase tracking-widest flex items-center justify-center gap-3 shadow-[0_4px_25px_var(--accent-primary-dim)] hover:shadow-[0_6px_36px_var(--accent-primary-mid)] transition-all duration-300 active:scale-[0.98] cursor-pointer"
-            style={{
-              background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
-              color: "#ffffff",
-            }}
+            onClick={handleDropIn}
+            disabled={isActionLoading || dropping}
+            className={styles.btnPlay}
           >
-            {isActionLoading ? (
-              <Loader2 className="w-5 h-5 animate-spin text-white" />
-            ) : (
-              <Play className="w-5 h-5 fill-current text-white" />
-            )}
-            <span className="text-white">{isInFocus ? "Return to Room" : "Enter Focus"}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+              {isActionLoading ? <Loader2 size={24} className="animate-spin" /> : <Play size={24} fill="currentColor" />}
+              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1 }}>
+                <span>{playLabel}</span>
+                <span className={styles.playSub}>{playSub}</span>
+              </span>
+            </span>
           </button>
-
-          <p className="text-[11px] text-text-secondary dark:text-text-muted font-mono tracking-wide text-center">
-            Individual timers • Study at your own pace • No ready check required
-          </p>
+          <span className={styles.playNote}>Own timer · own pace · no ready check</span>
         </div>
       </div>
+
+      <div className={styles.panels}>
+        <section className={styles.panel} aria-label="Squad feed">
+          <div className={styles.panelHead}>
+            <h3 className={cx(styles.display, styles.panelTitle)}>
+              <Radio size={18} />
+              Squad feed
+            </h3>
+          </div>
+          <PartyFeedList items={feed} />
+        </section>
+
+        <section className={styles.panel} aria-label="Invite friends">
+          <div className={styles.panelHead}>
+            <h3 className={cx(styles.display, styles.panelTitle)}>
+              <Users size={18} />
+              Squad up
+            </h3>
+            {friends.length > 0 && memberCount < MAX_CAPACITY && (
+              <button type="button" className={styles.btnGhost} style={{ minHeight: 32 }} onClick={onOpenInvite}>
+                All friends
+              </button>
+            )}
+          </div>
+          {memberCount >= MAX_CAPACITY ? (
+            <p className={styles.emptyNote}>The party is full: four seats, four companions.</p>
+          ) : quickFriends.length === 0 ? (
+            <p className={styles.emptyNote}>
+              {friends.length === 0
+                ? "Add friends from the Friends tab, then invite them here."
+                : "Every friend is already in this party."}
+            </p>
+          ) : (
+            <ul>
+              {quickFriends.map((friend) => {
+                const invited = invitedIds.has(friend.id);
+                return (
+                  <li key={friend.id} className={styles.friendRow} data-testid={`quick-invite-row-${friend.id}`}>
+                    <span className={styles.friendAvatar}>
+                      <PartyCharacter companion={friend.companion} name={friend.name || friend.username} size={38} label={`${friend.username} companion`} />
+                    </span>
+                    <span style={{ minWidth: 0 }}>
+                      <span className={styles.friendName}>{friend.name || friend.username}</span>
+                      <span
+                        className={cx(
+                          styles.friendStatus,
+                          friend.isStudying ? styles.statusFocus : friend.isOnline ? styles.statusOnline : undefined
+                        )}
+                      >
+                        <span className={styles.dot} />
+                        {friend.isStudying ? "Studying" : friend.isOnline ? "Online" : "Offline"}
+                      </span>
+                    </span>
+                    {invited ? (
+                      <span className={styles.smallTag}>
+                        <Check size={12} /> Sent
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.smallBtn}
+                        disabled={invitingId === friend.id || isActionLoading}
+                        onClick={() => handleQuickInvite(friend.id)}
+                      >
+                        {invitingId === friend.id ? <Loader2 size={12} className="animate-spin" /> : <UserPlus size={12} />}
+                        Invite
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {dropping && <DropCountdown partyName={party.party.name} onDone={handleCountdownDone} />}
     </div>
   );
 }
-

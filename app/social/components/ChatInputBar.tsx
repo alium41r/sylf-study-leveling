@@ -84,7 +84,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
   };
 
   return (
-    <div className="p-2.5 sm:p-3.5 border-t border-border-subtle shrink-0 relative bg-bg-panel/80 backdrop-blur-2xl">
+    <div className="p-2.5 sm:p-3.5 border-t border-border-subtle shrink-0 relative bg-surface-1">
       {/* ─── Categorized Emoji Picker Drawer ─────────────────── */}
       <AnimatePresence>
         {showEmojiPicker && (
@@ -118,7 +118,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
                   onClick={() => setActiveCategory(cat.name)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
                     activeCategory === cat.name
-                      ? "bg-accent-primary text-white shadow-sm"
+                      ? "bg-accent-primary text-accent-foreground shadow-sm"
                       : "bg-slate-900/5 dark:bg-white/5 text-text-muted hover:text-text-primary"
                   }`}
                 >
@@ -145,7 +145,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
       </AnimatePresence>
 
       {/* ─── Docked Capsule Input Row ─────────────────────────── */}
-      <div className="flex items-end gap-1.5 sm:gap-2 bg-bg-abyss/85 border border-border-subtle rounded-2xl p-1.5 sm:p-2 focus-within:border-accent-primary/60 focus-within:shadow-[0_0_20px_var(--accent-primary-dim)] transition-all">
+      <div className="flex items-end gap-1.5 sm:gap-2 bg-surface-2 border border-border-subtle rounded-2xl p-1.5 sm:p-2 focus-within:border-accent-primary focus-within:shadow-[0_0_0_3px_var(--accent-primary-dim)] transition-all">
         {/* Emoji Button */}
         <button
           type="button"
@@ -153,7 +153,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
           className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl transition-all shrink-0 flex items-center justify-center cursor-pointer ${
             showEmojiPicker
               ? "bg-accent-primary-dim text-accent-text-light border border-accent-primary/40"
-              : "text-text-muted hover:text-white hover:bg-white/5"
+              : "text-text-muted hover:text-text-primary hover:bg-accent-primary-dim"
           }`}
           title="Add emoji"
         >
@@ -178,10 +178,13 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
           type="button"
           onClick={handleSend}
           disabled={!content.trim() || isSending || disabled}
-          className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white disabled:opacity-30 disabled:hover:brightness-100 disabled:active:scale-100 transition-all shrink-0 shadow-[0_2px_12px_var(--accent-primary-dim)] flex items-center justify-center cursor-pointer"
+          className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-accent-primary hover:brightness-110 active:translate-y-0.5 text-accent-foreground disabled:opacity-30 disabled:hover:brightness-100 transition-all shrink-0 shadow-[0_3px_0_var(--accent-primary-dark)] active:shadow-[0_1px_0_var(--accent-primary-dark)] flex items-center justify-center gap-1.5 cursor-pointer -skew-x-6 font-['Rajdhani'] font-extrabold italic uppercase text-sm tracking-wide"
           title="Send message (Enter)"
         >
-          <Send className="w-4 h-4" />
+          <span className="skew-x-6 flex items-center gap-1.5">
+            <Send className="w-4 h-4" />
+            <span className="hidden sm:inline">Send</span>
+          </span>
         </button>
       </div>
     </div>

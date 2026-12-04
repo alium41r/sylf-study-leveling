@@ -1,95 +1,54 @@
 "use client";
 
 // ============================================================================
-// FocusPartySection — Main Orchestrator for Focus Party on Social Page
+// FocusPartySection — Focus Party on the Social page
 // ============================================================================
-// Coordinates the major Focus Party states:
-//   A. No active party (FocusPartyEmptyState)
-//   B. Party lobby (FocusPartyLobby)
-//   C. Party lobby with active session
-//   D. User inside Focus room (FocusPartyRoom)
-//   E. Loading & Reconnecting states
-//   F. Error states with safe retry
+// Chooses between the Party Hub (no party yet) and the party lobby, and owns
+// the full invite dialog. Navigation into the focus room is explicit: the
+// lobby's Drop In / Return to room actions open /focus-party/[id]/focus after
+// their own transition, so this section never redirects on its own.
 // ============================================================================
 
-import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import { useFocusParty } from "./FocusPartyContext";
 import { FocusPartyEmptyState } from "./FocusPartyEmptyState";
-import { FocusPartyLobby } from "./FocusPartyLobby";
+import { FocusPartyLobby, type LobbyFriend } from "./FocusPartyLobby";
 import { FocusPartyInviteModal } from "./FocusPartyInviteModal";
-import { Loader2 } from "lucide-react";
-
-interface FriendItem {
-  id: number;
-  name: string | null;
-  username: string;
-  hunterRank?: string;
-  level?: number;
-  characterConfig?: any;
-  avatarUrl?: string | null;
-}
+import styles from "./FocusParty.module.css";
+import { cx } from "./PartyVisuals";
 
 interface FocusPartySectionProps {
-  friends?: FriendItem[];
+  friends?: LobbyFriend[];
 }
 
 export function FocusPartySection({ friends = [] }: FocusPartySectionProps) {
-  let router: any = null;
-  try {
-    router = useRouter();
-  } catch {
-    router = { push: () => {}, replace: () => {} };
-  }
-
-  const {
-    party,
-    hasActiveParty,
-    viewMode,
-    isLoading,
-  } = useFocusParty();
-
+  const { hasActiveParty, isLoading } = useFocusParty();
   const [showInviteModal, setShowInviteModal] = useState(false);
 
-  // If user enters focus or viewMode becomes "room", forward them to the dedicated focus room
-  useEffect(() => {
-    if (viewMode === "room" && party?.party?.id && router?.push) {
-      router.push(`/focus-party/${party.party.id}/focus`);
-    }
-  }, [viewMode, party, router]);
-
-  // ─── 1. Loading State ─────────────────────────────────────────────
   if (isLoading) {
     return (
-      <div
-        data-testid="focus-party-loading"
-        className="flex flex-col items-center justify-center min-h-[360px] p-8 text-center font-['Rajdhani']"
-      >
-        <Loader2 className="w-8 h-8 text-accent-text-light animate-spin mb-3" />
-        <p className="text-xs uppercase tracking-widest text-text-muted font-bold">
-          Synchronizing Focus Party...
-        </p>
+      <div data-testid="focus-party-loading" className={cx(styles.root, styles.gate)} style={{ minHeight: 420, borderRadius: 26 }}>
+        <span className={styles.loaderBlocks} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <p className={styles.eyebrow}>Loading the lobby…</p>
       </div>
     );
   }
 
   return (
     <div data-testid="focus-party-section" className="w-full flex flex-col min-h-[400px]">
-      {/* ─── State Orchestration ────────────────────────────────────── */}
       {!hasActiveParty ? (
         <FocusPartyEmptyState />
       ) : (
-        <FocusPartyLobby onOpenInvite={() => setShowInviteModal(true)} />
+        <FocusPartyLobby friends={friends} onOpenInvite={() => setShowInviteModal(true)} />
       )}
 
-      {/* ─── Invite Modal ───────────────────────────────────────────── */}
       {showInviteModal && (
-        <FocusPartyInviteModal
-          friends={friends}
-          onClose={() => setShowInviteModal(false)}
-        />
+        <FocusPartyInviteModal friends={friends} onClose={() => setShowInviteModal(false)} />
       )}
     </div>
   );
 }
-

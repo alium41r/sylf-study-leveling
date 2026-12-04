@@ -82,7 +82,14 @@ export function ChatHeader({
   const rankStyle = getRankColorStyles(otherParticipant?.hunterRank || "E");
 
   return (
-    <div className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-bg-panel/85 border border-border-subtle shadow-xl backdrop-blur-2xl flex flex-col gap-2 relative z-30 shrink-0">
+    <div
+      className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border border-border-subtle shadow-card backdrop-blur-2xl flex flex-col gap-2 relative z-30 shrink-0 overflow-hidden"
+      style={{
+        background:
+          "linear-gradient(180deg, color-mix(in oklab, var(--accent-primary) 18%, var(--surface-1)), var(--surface-1))",
+        borderBottom: "4px solid color-mix(in oklab, var(--accent-primary-dark) 72%, #000)",
+      }}
+    >
       <div className="flex items-center justify-between gap-3">
         {/* Left: Back Link & Identity Info */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -144,12 +151,12 @@ export function ChatHeader({
             {/* Name and Presence text */}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-bold text-sm sm:text-base font-['Rajdhani'] text-text-primary truncate group-hover:text-accent-text-light transition-colors">
+                <h1 className="font-extrabold italic uppercase text-lg sm:text-xl leading-none font-['Rajdhani'] text-text-primary truncate group-hover:text-accent-text-light transition-colors">
                   {displayName}
                 </h1>
                 {!conversation.isGroup && otherParticipant?.hunterRank && (
                   <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
-                    Rank {otherParticipant.hunterRank}
+                    {otherParticipant.hunterRank}
                   </span>
                 )}
                 {!conversation.isGroup && otherParticipant?.level && (
@@ -159,15 +166,15 @@ export function ChatHeader({
                 )}
               </div>
 
-              <div className="text-[11px] font-['Rajdhani'] text-text-muted truncate flex items-center gap-1.5 mt-0.5">
+              <div className="text-[11px] font-bold font-['Rajdhani'] text-text-muted truncate flex items-center gap-1.5 mt-1">
                 {conversation.isGroup ? (
                   <span>
                     {conversation.participants.length} members ·{" "}
-                    <span className="text-emerald-400 font-semibold">{onlineCount} online</span>
+                    <span className="text-[color:var(--status-green)] font-semibold">{onlineCount} online</span>
                   </span>
                 ) : isOtherOnline ? (
-                  <span className="text-emerald-400 flex items-center gap-1 font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
+                  <span className="text-[color:var(--status-green)] flex items-center gap-1 font-semibold uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-[2px] bg-[color:var(--status-green)] inline-block" />
                     Active now
                   </span>
                 ) : (

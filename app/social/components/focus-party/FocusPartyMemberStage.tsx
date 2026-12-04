@@ -1,24 +1,21 @@
 "use client";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
-import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
-
 
 // ============================================================================
-// FocusPartyMemberStage — Multiplayer Member Cards Reserved UI Zone
+// FocusPartyMemberStage — the squad HUD in the focus room
 // ============================================================================
-// Mechanically extracts the exact Focus Party member card UI 1:1:
-//   - Preserves card dimensions (min-h-[220px] sm:min-h-[260px])
-//   - Chibi character placement with active focusing aura
-//   - State beacon (FOCUSING / PAUSED / NOT STARTED) and Hunter Rank badge
-//   - Scholar name with (YOU) indicator and live individual timer
-//   - Vacant carrel slot appearance with dashed icon and slot label
-//   - ZERO dependency on background data: the stage remains stationary
-//     and visually dominant in the center/upper viewport.
+// A teammates panel: one row per member with their companion portrait, state,
+// live timer and a focus bar scaled against the squad's longest run, so you
+// can see at a glance who is deep in it. Open seats stay visible as dashed
+// rows. The panel sits beside the timer on wide screens and becomes a
+// horizontal strip on narrow ones; it never overlaps the timer dock.
 // ============================================================================
 
 import React, { memo } from "react";
-import { BookMarked } from "lucide-react";
-import { formatFocusTime, getRankBadgeStyles } from "./focus-party-utils";
+import { Armchair } from "lucide-react";
+import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
+import { formatFocusTime } from "./focus-party-utils";
+import styles from "./FocusParty.module.css";
+import { PartyCharacter, cx } from "./PartyVisuals";
 
 export interface FocusPartyStageParticipant {
   userId: number;
@@ -38,139 +35,97 @@ interface FocusPartyMemberStageProps {
   maxCapacity?: number;
 }
 
+function stateLabel(state: FocusPartyStageParticipant["timerState"]): string {
+  switch (state) {
+    case "FOCUSING":
+      return "Focusing";
+    case "PAUSED":
+      return "Paused";
+    case "LEFT":
+      return "Left";
+    default:
+      return "Ready";
+  }
+}
+
 export const FocusPartyMemberStage = memo(function FocusPartyMemberStage({
   participants,
   maxCapacity = 4,
 }: FocusPartyMemberStageProps) {
-  const stations: (FocusPartyStageParticipant | null)[] = Array.from(
+  const ordered = [...participants].sort((a, b) => Number(b.isCurrentUser) - Number(a.isCurrentUser));
+  const seats: (FocusPartyStageParticipant | null)[] = Array.from(
     { length: maxCapacity },
-    (_, idx) => participants[idx] || null
+    (_, idx) => ordered[idx] || null
   );
+  const longest = Math.max(60, ...participants.map((p) => p.liveSeconds || 0));
+  const focusing = participants.filter((p) => p.timerState === "FOCUSING").length;
 
   return (
     <section
       data-testid="focus-party-member-stage"
-      aria-label="Party Study Stations"
-      className="w-full max-w-6xl mx-auto px-2 sm:px-4 my-auto py-2 z-10 select-none"
+      aria-label="Party study stations"
+      className={styles.squad}
     >
-      <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
-        {stations.map((participant, index) => {
-          if (!participant) {
+      <div className={styles.squadLabel}>
+        <span className={styles.eyebrow}>Squad</span>
+        <span className={styles.muted} style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em" }}>
+          {focusing}/{participants.length} IN FOCUS
+        </span>
+      </div>
+      <ul role="list" style={{ display: "contents" }}>
+        {seats.map((p, index) => {
+          if (!p) {
             return (
-              <div
-                key={`party-vacant-${index}`}
-                role="listitem"
-                aria-label="Unoccupied study chair"
-                className="relative group rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-end min-h-[220px] sm:min-h-[260px] border border-amber-900/20 bg-gradient-to-b from-[#0b0c1c]/60 via-[#121024]/70 to-[#19110a]/80 backdrop-blur-md shadow-[0_8px_25px_rgba(0,0,0,0.5)] transition-all duration-300"
-              >
-                <div className="my-auto flex flex-col items-center justify-center opacity-40 group-hover:opacity-60 transition-opacity">
-                  <div className="w-14 h-14 rounded-full border border-dashed border-amber-500/30 bg-amber-500/5 flex items-center justify-center text-amber-200/70 mb-2 shadow-[0_0_15px_rgba(245,158,11,0.05)]">
-                    <BookMarked className="w-6 h-6 stroke-[1.5]" />
-                  </div>
-                  <span className="text-[10px] font-mono tracking-widest text-amber-100/70 uppercase">
-                    VACANT CARREL
-                  </span>
-                </div>
-
-                <div className="w-full pt-3 border-t border-amber-900/40 flex items-center justify-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-amber-500/30" />
-                  <span className="text-[10px] font-mono tracking-wider text-amber-200/50 uppercase font-bold">
-                    Carrel {index + 1}
-                  </span>
-                </div>
-              </div>
+              <li key={`vacant-${index}`} role="listitem" aria-label="Open seat" className={styles.squadVacant}>
+                <span className={styles.squadVacantIcon}>
+                  <Armchair size={20} strokeWidth={1.8} />
+                </span>
+                <span>{`Seat ${index + 1}`}</span>
+              </li>
             );
           }
-
-          const isFocusing = participant.timerState === "FOCUSING";
-          const isPaused = participant.timerState === "PAUSED";
-          const rankStyles = getRankBadgeStyles(participant.hunterRank);
-
+          const isFocusing = p.timerState === "FOCUSING";
+          const isPaused = p.timerState === "PAUSED";
+          const pct = Math.min(100, Math.round(((p.liveSeconds || 0) / longest) * 100));
           return (
-            <div
-              key={`participant-station-${participant.userId}`}
-              data-testid={`room-participant-${participant.userId}`}
+            <li
+              key={p.userId}
               role="listitem"
-              aria-label={`${participant.name}${participant.isCurrentUser ? ", you" : ""}, ${
-                isFocusing ? "Focusing" : isPaused ? "Paused" : "Not started"
-              }`}
-              className={`relative rounded-3xl p-3.5 sm:p-5 flex flex-col items-center justify-between min-h-[220px] sm:min-h-[260px] border transition-all duration-500 backdrop-blur-md shadow-[0_12px_36px_rgba(0,0,0,0.6)] ${
-                isFocusing
-                  ? "border-emerald-500/40 bg-gradient-to-b from-[#0a1524]/85 via-[#0e1c34]/90 to-[#20150d]/95 shadow-[0_12px_40px_rgba(16,185,129,0.15)]"
-                  : isPaused
-                  ? "border-amber-500/30 bg-gradient-to-b from-[#141022]/85 via-[#1a132a]/90 to-[#22120a]/95"
-                  : "border-white/[0.12] bg-gradient-to-b from-[#0c0d1e]/80 via-[#12142e]/85 to-[#1a100a]/90"
-              }`}
+              data-testid={`room-participant-${p.userId}`}
+              aria-label={`${p.name}${p.isCurrentUser ? ", you" : ""}, ${stateLabel(p.timerState)}`}
+              className={cx(styles.squadRow, p.isCurrentUser && styles.squadRowSelf, isFocusing && styles.squadRowFocus)}
             >
-              {/* Desk Ambient Glow */}
-              {isFocusing && (
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 rounded-full bg-amber-500/15 blur-[45px] pointer-events-none" />
-              )}
-
-              {/* Top: State Beacon & Rank */}
-              <div className="w-full flex items-center justify-between gap-1.5 relative z-10">
-                <span
-                  className={`inline-flex items-center gap-1.5 text-[9px] sm:text-[10px] font-mono font-bold tracking-wider px-2.5 py-0.5 rounded-full border ${
-                    isFocusing
-                      ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
-                      : isPaused
-                      ? "bg-amber-500/20 border-amber-500/45 text-amber-300"
-                      : "bg-white/5 border-white/10 text-text-muted"
-                  }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isFocusing
-                        ? "bg-emerald-400 animate-pulse shadow-[0_0_6px_rgba(16,185,129,0.8)]"
-                        : isPaused
-                        ? "bg-amber-400"
-                        : "bg-slate-500"
-                    }`}
-                  />
-                  {isFocusing ? "FOCUSING" : isPaused ? "PAUSED" : "NOT STARTED"}
+              <span className={styles.squadPortrait}>
+                <PartyCharacter companion={p.companion} name={p.name} size={52} label={`${p.username} companion`} />
+              </span>
+              <span className={styles.squadInfo}>
+                <span className={styles.squadNameRow}>
+                  <span className={styles.squadName}>{p.name}</span>
+                  {p.isCurrentUser && <span className={styles.youTag}>YOU</span>}
+                  {p.hunterRank && <span className={styles.rank}>{p.hunterRank}</span>}
                 </span>
-
-                {participant.hunterRank && (
-                  <span
-                    className={`px-2 py-0.5 rounded-md text-[9px] font-bold border font-['Rajdhani'] ${rankStyles}`}
-                  >
-                    {participant.hunterRank}
+                <span className={styles.squadStateRow}>
+                  <span className={isFocusing ? styles.stateFocus : isPaused ? styles.statePaused : undefined}>
+                    {stateLabel(p.timerState)}
                   </span>
-                )}
-              </div>
-
-              {/* Center: Chibi Character Studying at Station */}
-              <div className="relative my-auto flex flex-col items-center justify-center py-2 sm:py-3">
-                <div className="relative z-10 transform sm:scale-105 transition-transform">
-                  <TargetPixelCompanion companion={participant.companion} size={100} label={`${participant.username} companion`} />
-                </div>
-
-                {/* Dark Oak Desk Surface Under Chibi */}
-                <div className="w-24 sm:w-32 h-2 rounded-full bg-gradient-to-r from-amber-950/20 via-[#422212] to-amber-950/20 -mt-1 border-b border-amber-500/30 shadow-[0_3px_12px_rgba(245,158,11,0.25)]" />
-              </div>
-
-              {/* Bottom: Scholar Name & Timer */}
-              <div className="w-full text-center pt-2.5 border-t border-amber-900/30 relative z-10">
-                <div className="text-xs sm:text-sm font-bold text-text-primary uppercase tracking-wide truncate max-w-[130px] mx-auto flex items-center justify-center gap-1">
-                  <span>{participant.name}</span>
-                  {participant.isCurrentUser && (
-                    <span className="text-[9px] text-amber-400 font-mono font-bold">(YOU)</span>
-                  )}
-                </div>
-
-                <div
-                  data-testid={`participant-timer-${participant.userId}`}
-                  className={`font-mono text-xs sm:text-sm font-bold mt-0.5 tracking-wider ${
-                    isFocusing ? "text-emerald-400" : isPaused ? "text-amber-300" : "text-text-muted"
-                  }`}
-                >
-                  {formatFocusTime(participant.liveSeconds)}
-                </div>
-              </div>
-            </div>
+                  <span
+                    data-testid={`participant-timer-${p.userId}`}
+                    className={cx(styles.squadTimer, isFocusing ? styles.stateFocus : isPaused ? styles.statePaused : undefined)}
+                  >
+                    {formatFocusTime(p.liveSeconds)}
+                  </span>
+                </span>
+                <span className={styles.focusBar} aria-hidden="true">
+                  <span
+                    className={cx(styles.focusBarFill, isPaused && styles.focusBarPaused, !isFocusing && !isPaused && styles.focusBarIdle)}
+                    style={{ width: `${pct}%` }}
+                  />
+                </span>
+              </span>
+            </li>
           );
         })}
-      </div>
+      </ul>
     </section>
   );
 });

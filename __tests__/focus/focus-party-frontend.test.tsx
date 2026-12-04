@@ -122,17 +122,25 @@ describe("Focus Party: Empty State & Invitations", () => {
     expect(screen.getByTestId("create-party-btn")).toBeInTheDocument();
   });
 
-  it("renders inline name input and dispatches createParty", async () => {
+  it("renders the party name input and dispatches createParty", async () => {
     setupEmptyContext();
     render(<FocusPartyEmptyState />);
-
-    fireEvent.click(screen.getByTestId("create-party-btn"));
 
     const input = screen.getByPlaceholderText(/Party name/i);
     fireEvent.change(input, { target: { value: "Midnight Scholar" } });
 
-    fireEvent.click(screen.getByTestId("submit-create-party"));
+    fireEvent.click(screen.getByTestId("create-party-btn"));
     expect(mockCreateParty).toHaveBeenCalledWith("Midnight Scholar");
+  });
+
+  it("rolls a party name with the dice button", async () => {
+    setupEmptyContext();
+    render(<FocusPartyEmptyState />);
+
+    const input = screen.getByPlaceholderText(/Party name/i) as HTMLInputElement;
+    expect(input.value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: /random party name/i }));
+    expect(input.value.length).toBeGreaterThan(0);
   });
 
   it("renders pending invitations and allows accepting / declining", async () => {

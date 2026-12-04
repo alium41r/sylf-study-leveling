@@ -16,8 +16,11 @@ import { fetchCachedJSON } from "@/lib/client-data-cache";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { backdropVariants, modalDialogVariants, tabContentVariants } from "@/lib/motion";
+import { tabContentVariants } from "@/lib/motion";
 import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
+import { MessagesHub } from "./comms/MessagesHub";
+import { GroupsHub } from "./comms/GroupsHub";
+import { CreateGroupModal, type CreateGroupInput } from "./comms/CreateGroupModal";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import {
   CardGridSkeleton,
@@ -31,37 +34,13 @@ import {
   UserPlus,
   UserCheck,
   Search,
-  X,
   User,
   Play,
   ArrowUpDown,
   Shield,
-  MessageCircle,
-  Upload,
-  Link2,
-  Trash2,
-  ChevronRight,
-  Plus,
 } from "lucide-react";
 import { StreakFlameIcon } from "@/app/components/icons";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
-
-const getRankColorStyles = (rank: string) => {
-  switch (rank?.toUpperCase()) {
-    case "S":
-      return "border-rose-500/50 text-rose-700 dark:text-rose-400 bg-rose-500/10 shadow-[0_0_8px_rgba(244,63,94,0.25)]";
-    case "A":
-      return "border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-500/10 shadow-[0_0_8px_rgba(245,158,11,0.2)]";
-    case "B":
-      return "border-purple-500/50 text-purple-700 dark:text-purple-300 bg-purple-500/10";
-    case "C":
-      return "border-sky-500/50 text-sky-700 dark:text-sky-300 bg-sky-500/10";
-    case "D":
-      return "border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10";
-    default:
-      return "border-slate-500/40 text-slate-700 dark:text-slate-300 bg-slate-500/10";
-  }
-};
 
 type Tab = "friends" | "messages" | "groups" | "party";
 
@@ -316,55 +295,8 @@ function SocialContent() {
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [messagesSearchQuery, setMessagesSearchQuery] = useState("");
-  const [groupsSearchQuery, setGroupsSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "STUDYING" | "ONLINE">("ALL");
   const [sortBy, setSortBy] = useState<"STUDY_TIME" | "ACTIVE" | "LEVEL" | "NAME">("STUDY_TIME");
-
-  // Group creation states
-  const [groupName, setGroupName] = useState("");
-  const [selectedFriends, setSelectedFriends] = useState<number[]>([]);
-  const [groupAvatarUrl, setGroupAvatarUrl] = useState("");
-  const [groupAvatarMode, setGroupAvatarMode] = useState<"UPLOAD" | "URL">("UPLOAD");
-  const createGroupFileInputRef = useRef<HTMLInputElement | null>(null);
-
-  // Client-side image compression for group avatar creation
-  const processImageFile = (file: File, callback: (dataUrl: string) => void, maxDim: number = 400) => {
-    if (!file || !file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const rawUrl = e.target?.result as string;
-      if (!rawUrl) return;
-
-      const img = new Image();
-      img.onload = () => {
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL("image/webp", 0.85);
-          callback(compressed);
-        } else {
-          callback(rawUrl);
-        }
-      };
-      img.onerror = () => callback(rawUrl);
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
-  };
 
   // ─── Data Loaders (stale-while-revalidate + storage-backed) ──
   // Repeat visits paint instantly; background refresh keeps data current.
@@ -611,8 +543,8 @@ function SocialContent() {
     }
   };
 
-  const handleCreateGroup = async () => {
-    if (!groupName.trim() || selectedFriends.length === 0) return;
+  const handleCreateGroup = async (input: CreateGroupInput): Promise<boolean> => {
+    if (!input.name.trim() || input.memberIds.length === 0) return false;
     try {
       const res = await fetch("/api/conversations", {
         method: "POST",
@@ -620,23 +552,22 @@ function SocialContent() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          participantIds: selectedFriends,
-          name: groupName.trim(),
-          avatarUrl: groupAvatarUrl.trim() || null,
+          participantIds: input.memberIds,
+          name: input.name.trim(),
+          avatarUrl: input.avatarUrl,
           isGroup: true,
         }),
       });
       if (res.ok) {
         const data = await res.json();
         setShowCreateGroup(false);
-        setGroupName("");
-        setGroupAvatarUrl("");
-        setSelectedFriends([]);
         router.push(`/social/chat/${data.id}`);
+        return true;
       }
     } catch (err) {
       console.error("Failed to create group", err);
     }
+    return false;
   };
 
   // ─── Filtered & Sorted Friends Roster ────────────────────
@@ -709,27 +640,6 @@ function SocialContent() {
 
   const dms = conversationsLive.filter((c) => !c.isGroup);
   const groups = conversationsLive.filter((c) => c.isGroup);
-
-  const filteredDms = useMemo(() => {
-    if (!messagesSearchQuery.trim()) return dms;
-    const q = messagesSearchQuery.toLowerCase();
-    return dms.filter((dm) => {
-      const other = dm.participants.find((p) => p.id !== user?.id) || dm.participants[0];
-      const nameMatch = (dm.name || other?.name || other?.username || "").toLowerCase().includes(q);
-      const lastMsgMatch = (dm.lastMessage?.content || "").toLowerCase().includes(q);
-      return nameMatch || lastMsgMatch;
-    });
-  }, [dms, messagesSearchQuery, user?.id]);
-
-  const filteredGroups = useMemo(() => {
-    if (!groupsSearchQuery.trim()) return groups;
-    const q = groupsSearchQuery.toLowerCase();
-    return groups.filter((g) => {
-      const nameMatch = (g.name || "").toLowerCase().includes(q);
-      const lastMsgMatch = (g.lastMessage?.content || "").toLowerCase().includes(q);
-      return nameMatch || lastMsgMatch;
-    });
-  }, [groups, groupsSearchQuery]);
 
   const reducedMotion = usePrefersReducedMotion();
   const loadingAuth = isLoading && !user;
@@ -1209,375 +1119,24 @@ function SocialContent() {
 
       {/* ─── TAB 3: DIRECT MESSAGES ──────────────────────────── */}
       {activeTab === "messages" && (
-        <div className="rounded-2xl bg-bg-panel/75 border border-border-subtle shadow-2xl backdrop-blur-2xl p-4 sm:p-6 relative overflow-hidden flex flex-col gap-5">
-          {/* Ambient soft glow */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-accent-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Header Bar & Search Controls */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border-subtle pb-4 relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent-primary-dim border border-accent-primary-mid/40 flex items-center justify-center text-accent-primary-light shadow-sm">
-                <MessageSquare className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
-                  Direct Messages
-                </h2>
-                <p className="text-[11px] font-['Rajdhani'] text-text-muted">
-                  {dms.length} {dms.length === 1 ? "Conversation" : "Conversations"}
-                </p>
-              </div>
-            </div>
-
-            {/* In-tab real-time search */}
-            {dms.length > 0 && (
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                <input
-                  type="text"
-                  placeholder="Search conversations..."
-                  value={messagesSearchQuery}
-                  onChange={(e) => setMessagesSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
-                />
-                {messagesSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setMessagesSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-0.5 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Direct Messages List */}
-          {dms.length === 0 ? (
-            <div className="text-center py-14 px-4 flex flex-col items-center select-none relative z-10">
-              <div className="relative mb-3">
-                <div className="absolute -inset-3 rounded-full bg-accent-primary/20 blur-xl opacity-70 pointer-events-none" />
-                <div className="w-14 h-14 rounded-2xl bg-accent-primary/10 border border-accent-primary/30 flex items-center justify-center text-accent-primary-light shadow-md relative z-10">
-                  <MessageCircle className="w-7 h-7" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1">
-                No Direct Messages Yet
-              </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] max-w-sm mb-4">
-                Open a scholar&apos;s profile from your friends list to establish an encrypted frequency.
-              </p>
-              <button
-                type="button"
-                onClick={() => handleTabChange("friends")}
-                className="px-4 py-2 rounded-xl bg-accent-primary hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
-              >
-                Browse Friends
-              </button>
-            </div>
-          ) : filteredDms.length === 0 ? (
-            <div className="text-center py-12 text-xs font-['Rajdhani'] text-text-muted relative z-10">
-              No conversations found matching &ldquo;{messagesSearchQuery}&rdquo;.
-            </div>
-          ) : (
-            <div className="space-y-2.5 relative z-10">
-              {filteredDms.map((dm) => {
-                const other = dm.participants.find((p) => p.id !== user?.id) || dm.participants[0];
-                return (
-                  <Link
-                    href={`/social/chat/${dm.id}`}
-                    key={dm.id}
-                    className="block group"
-                    onMouseEnter={() => router.prefetch(`/social/chat/${dm.id}`)}
-                  >
-                    <div
-                      className={`flex items-center justify-between p-3.5 sm:p-4 rounded-2xl transition-all duration-200 border group relative gap-3 sm:gap-4 overflow-hidden ${
-                        dm.hasUnread
-                          ? "bg-accent-primary-dim/20 border-accent-primary/40 hover:border-accent-primary/70 shadow-[0_4px_20px_var(--accent-primary-dim)]"
-                          : "bg-bg-abyss/60 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] border-border-subtle hover:border-accent-primary/40 shadow-sm hover:shadow-[0_4px_16px_rgba(0,0,0,0.15)]"
-                      }`}
-                    >
-                      {/* Unread Left Glow Accent */}
-                      {dm.hasUnread && (
-                        <div className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-accent-primary shadow-[0_0_10px_var(--accent-primary)]" />
-                      )}
-
-                      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                        {/* Dynamic Participant Profile Picture */}
-                        <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl shrink-0 overflow-hidden bg-bg-abyss border border-border-subtle flex items-center justify-center shadow-md">
-                          {other?.avatarUrl ? (
-                            <img
-                              src={other.avatarUrl}
-                              alt={other.username}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          ) : (
-                            <span className="text-base font-bold font-['Rajdhani'] text-accent-primary-light">
-                              {(other?.name || other?.username || "S").charAt(0).toUpperCase()}
-                            </span>
-                          )}
-                          {other?.isOnline && (
-                            <span className="absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-bg-abyss shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                            <p className="font-bold font-['Rajdhani'] text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
-                              {other?.name || other?.username || dm.name}
-                            </p>
-                            {other?.hunterRank && (
-                              <span
-                                className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${getRankColorStyles(
-                                  other.hunterRank
-                                )}`}
-                              >
-                                Rank {other.hunterRank}
-                              </span>
-                            )}
-                            {other?.level && (
-                              <span className="text-[10px] font-mono text-text-muted hidden sm:inline">
-                                Lv. {other.level}
-                              </span>
-                            )}
-                          </div>
-
-                          <p
-                            className={`text-xs truncate w-full flex items-center gap-1 ${
-                              dm.hasUnread
-                                ? "text-accent-text-light font-semibold"
-                                : "text-text-muted group-hover:text-text-secondary transition-colors"
-                            }`}
-                          >
-                            {dm.lastMessage ? (
-                              <>
-                                {dm.lastMessage.senderId === user?.id && (
-                                  <span className="text-text-muted font-medium shrink-0">You:</span>
-                                )}
-                                <span className="truncate">{dm.lastMessage.content}</span>
-                              </>
-                            ) : (
-                              <span className="italic text-text-muted/70">No messages yet</span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
-                          {dm.lastMessage && (
-                            <p className="text-[10px] text-text-muted font-mono mb-1">
-                              {new Date(dm.lastMessage.createdAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </p>
-                          )}
-                          {dm.hasUnread && (
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm ${allowLiveAnimations ? "animate-pulse" : ""}`}>
-                              NEW
-                            </span>
-                          )}
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-text-muted group-hover:text-accent-primary-light group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 hidden sm:block" />
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <MessagesHub
+          conversations={dms}
+          friends={friendsLive}
+          currentUserId={user?.id ?? null}
+          onMessageFriend={handleMessageFriend}
+          onBrowseFriends={() => handleTabChange("friends")}
+          onPrefetch={(href) => router.prefetch(href)}
+        />
       )}
 
       {/* ─── TAB 4: STUDY GROUPS ─────────────────────────────── */}
       {activeTab === "groups" && (
-        <div className="rounded-2xl bg-bg-panel/75 border border-border-subtle shadow-2xl backdrop-blur-2xl p-4 sm:p-6 relative overflow-hidden flex flex-col gap-5">
-          {/* Ambient soft glow */}
-          <div className="absolute -top-24 -right-24 w-96 h-96 bg-accent-primary/10 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Header Bar & Actions */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border-subtle pb-4 relative z-10">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-accent-primary-dim border border-accent-primary-mid/40 flex items-center justify-center text-accent-primary-light shadow-sm">
-                <Shield className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
-                  Study Groups
-                </h2>
-                <p className="text-[11px] font-['Rajdhani'] text-text-muted">
-                  {groups.length} {groups.length === 1 ? "Squad Joined" : "Squads Joined"}
-                </p>
-              </div>
-            </div>
-
-            {/* In-tab search & Create Group Button */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              {groups.length > 0 && (
-                <div className="relative flex-1 sm:w-56">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search groups..."
-                    value={groupsSearchQuery}
-                    onChange={(e) => setGroupsSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
-                  />
-                  {groupsSearchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setGroupsSearchQuery("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-white p-0.5 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setShowCreateGroup(true)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all shrink-0 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create Group</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Study Groups List */}
-          {groups.length === 0 ? (
-            <div className="text-center py-14 px-4 flex flex-col items-center select-none relative z-10">
-              <div className="relative mb-3">
-                <div className="absolute -inset-3 rounded-full bg-accent-primary/20 blur-xl opacity-70 pointer-events-none" />
-                <div className="w-14 h-14 rounded-2xl bg-accent-primary/10 border border-accent-primary/30 flex items-center justify-center text-accent-primary-light shadow-md relative z-10">
-                  <Shield className="w-7 h-7" />
-                </div>
-              </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1">
-                No Study Groups Joined Yet
-              </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] max-w-sm mb-4">
-                Form a study squad with your fellow scholars to coordinate focus sessions and conquer quests together.
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowCreateGroup(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Form Study Group</span>
-              </button>
-            </div>
-          ) : filteredGroups.length === 0 ? (
-            <div className="text-center py-12 text-xs font-['Rajdhani'] text-text-muted relative z-10">
-              No study groups found matching &ldquo;{groupsSearchQuery}&rdquo;.
-            </div>
-          ) : (
-            <div className="space-y-2.5 relative z-10">
-              {filteredGroups.map((group) => {
-                const onlineCount = group.participants.filter((p) => p.isOnline).length;
-                return (
-                  <Link
-                    href={`/social/chat/${group.id}`}
-                    key={group.id}
-                    className="block group"
-                    onMouseEnter={() => router.prefetch(`/social/chat/${group.id}`)}
-                  >
-                    <div
-                      className={`flex items-center justify-between p-3.5 sm:p-4 rounded-2xl transition-all duration-200 border group relative gap-3 sm:gap-4 overflow-hidden ${
-                        group.hasUnread
-                          ? "bg-accent-primary-dim/20 border-accent-primary/40 hover:border-accent-primary/70 shadow-[0_4px_20px_var(--accent-primary-dim)]"
-                          : "bg-bg-abyss/60 hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.05] border-border-subtle hover:border-accent-primary/40 shadow-sm hover:shadow-[0_4px_16px_rgba(0,0,0,0.15)]"
-                      }`}
-                    >
-                      {group.hasUnread && (
-                        <div className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-accent-primary shadow-[0_0_10px_var(--accent-primary)]" />
-                      )}
-
-                      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-                        {/* Squad Emblem */}
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-accent-primary/25 via-accent-primary/10 to-transparent border border-accent-primary/30 flex items-center justify-center text-accent-primary-light shrink-0 shadow-inner overflow-hidden">
-                          {group.avatarUrl ? (
-                            <img
-                              src={group.avatarUrl}
-                              alt={group.name}
-                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                            />
-                          ) : (
-                            <Shield className="w-5 h-5 text-accent-primary-light group-hover:scale-110 transition-transform" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                            <p className="font-bold font-['Rajdhani'] text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
-                              {group.name}
-                            </p>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-900/5 dark:bg-white/5 border border-border-subtle text-text-muted flex items-center gap-1 shrink-0">
-                              <Users className="w-2.5 h-2.5 text-accent-primary-light" />
-                              {group.participants.length} Hunters
-                            </span>
-                            {onlineCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1 shrink-0">
-                                <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${allowLiveAnimations ? "animate-pulse" : ""}`} />
-                                {onlineCount} Online
-                              </span>
-                            )}
-                          </div>
-
-                          <p
-                            className={`text-xs truncate w-full flex items-center gap-1 ${
-                              group.hasUnread
-                                ? "text-accent-text-light font-semibold"
-                                : "text-text-muted group-hover:text-text-secondary transition-colors"
-                            }`}
-                          >
-                            {group.lastMessage ? (
-                              <>
-                                <span className="text-text-muted font-medium shrink-0">
-                                  {group.lastMessage.senderId === user?.id
-                                    ? "You"
-                                    : group.lastMessage.senderName}
-                                  :
-                                </span>
-                                <span className="truncate">{group.lastMessage.content}</span>
-                              </>
-                            ) : (
-                              <span className="italic text-text-muted/70">No group messages yet</span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
-                          {group.lastMessage && (
-                            <p className="text-[10px] text-text-muted font-mono mb-1">
-                              {new Date(group.lastMessage.createdAt).toLocaleTimeString([], {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </p>
-                          )}
-                          {group.hasUnread && (
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold font-mono bg-accent-primary text-white shadow-sm ${allowLiveAnimations ? "animate-pulse" : ""}`}>
-                              NEW
-                            </span>
-                          )}
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-text-muted group-hover:text-accent-primary-light group-hover:translate-x-0.5 transition-all opacity-0 group-hover:opacity-100 hidden sm:block" />
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <GroupsHub
+          groups={groups}
+          currentUserId={user?.id ?? null}
+          onCreate={() => setShowCreateGroup(true)}
+          onPrefetch={(href) => router.prefetch(href)}
+        />
       )}
 
       {/* ─── TAB 4: FOCUS PARTY ──────────────────────────────── */}
@@ -1609,199 +1168,14 @@ function SocialContent() {
 
       <AnimatePresence>
         {showCreateGroup && (
-          <motion.div
-            key="create-group-modal-backdrop"
-            variants={backdropVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          >
-            <div
-              className="absolute inset-0 bg-black/70 backdrop-blur-md"
-              onClick={() => setShowCreateGroup(false)}
-            />
-            <motion.div
-              key="create-group-modal-content"
-              variants={modalDialogVariants}
-              initial="closed"
-              animate="open"
-              exit="closed"
-              className="relative w-full max-w-md p-6 z-10 flex flex-col max-h-[85vh] shadow-2xl rounded-2xl bg-bg-panel border border-border-subtle backdrop-blur-2xl overflow-hidden"
-            >
-              <button
-                type="button"
-                onClick={() => setShowCreateGroup(false)}
-                className="absolute top-4 right-4 p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                title="Close modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <h2 className="text-xl font-bold mb-4 text-accent-text-light font-['Rajdhani'] uppercase tracking-wider">
-                Create Study Group
-              </h2>
-
-              <input
-                type="text"
-                placeholder="Group Name"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                className="input-field mb-3 w-full text-xs font-['Rajdhani']"
-              />
-
-              {/* Group Image Section */}
-              <div className="mb-4 p-3 rounded-xl bg-bg-abyss/60 border border-border-subtle flex flex-col gap-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
-                    Group Image (Optional)
-                  </span>
-                  <div className="flex items-center bg-bg-panel p-0.5 rounded-lg border border-border-subtle">
-                    <button
-                      type="button"
-                      onClick={() => setGroupAvatarMode("UPLOAD")}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
-                        groupAvatarMode === "UPLOAD"
-                          ? "bg-accent-primary text-white shadow-sm"
-                          : "text-text-muted hover:text-text-primary"
-                      }`}
-                    >
-                      <Upload className="w-2.5 h-2.5" />
-                      <span>Upload</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setGroupAvatarMode("URL")}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
-                        groupAvatarMode === "URL"
-                          ? "bg-accent-primary text-white shadow-sm"
-                          : "text-text-muted hover:text-text-primary"
-                      }`}
-                    >
-                      <Link2 className="w-2.5 h-2.5" />
-                      <span>URL</span>
-                    </button>
-                  </div>
-                </div>
-
-              {/* Hidden file input for create group */}
-              <input
-                ref={createGroupFileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    processImageFile(file, (compressed) => setGroupAvatarUrl(compressed), 400);
-                  }
-                  e.target.value = "";
-                }}
-              />
-
-              {groupAvatarMode === "UPLOAD" ? (
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-bg-panel border border-border-subtle flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
-                    {groupAvatarUrl ? (
-                      <img src={groupAvatarUrl} alt="Group Preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <Users className="w-5 h-5 text-text-muted" />
-                    )}
-                  </div>
-                  <div className="flex-1 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => createGroupFileInputRef.current?.click()}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-bg-panel hover:bg-bg-shadow border border-border-subtle hover:border-accent-primary/60 text-xs font-['Rajdhani'] font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
-                    >
-                      <Upload className="w-3 h-3 text-accent-primary" />
-                      <span>{groupAvatarUrl ? "Replace Group Image" : "Upload Group Image"}</span>
-                    </button>
-                    {groupAvatarUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setGroupAvatarUrl("")}
-                        className="p-1.5 rounded-lg bg-bg-panel hover:bg-rose-500/20 border border-border-subtle hover:border-rose-500/40 text-text-muted hover:text-rose-400 transition-all"
-                        title="Clear chosen file"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="url"
-                    value={groupAvatarUrl}
-                    onChange={(e) => setGroupAvatarUrl(e.target.value)}
-                    placeholder="https://example.com/avatar.jpg"
-                    className="flex-1 rounded-lg px-3 py-1.5 bg-bg-panel border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
-                  />
-                  {groupAvatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setGroupAvatarUrl("")}
-                      className="p-1.5 rounded-lg bg-bg-panel hover:bg-rose-500/20 border border-border-subtle hover:border-rose-500/40 text-text-muted hover:text-rose-400 transition-all"
-                      title="Clear URL"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <p className="text-xs text-text-muted mb-2 uppercase font-bold font-['Rajdhani'] tracking-wider">
-              Select Friends
-            </p>
-            <div className="flex-1 overflow-y-auto space-y-2 mb-4 border border-border-subtle p-2 rounded-xl max-h-48 custom-scrollbar bg-bg-abyss/40">
-              {friendsLive.map((friend) => (
-                <label
-                  key={friend.id}
-                  className="flex items-center gap-3 p-2 hover:bg-white/[0.04] rounded-lg cursor-pointer transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedFriends.includes(friend.id)}
-                    onChange={(e) => {
-                      if (e.target.checked)
-                        setSelectedFriends((prev) => [...prev, friend.id]);
-                      else
-                        setSelectedFriends((prev) =>
-                          prev.filter((id) => id !== friend.id)
-                        );
-                    }}
-                    className="accent-primary w-4 h-4"
-                  />
-                  <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.2 rounded bg-accent-primary-dim/30 text-[9px] font-mono font-bold text-accent-text-light border border-accent-primary-mid/30">
-                      Rank {friend.hunterRank}
-                    </span>
-                    <span className="text-xs font-medium font-['Rajdhani'] text-text-primary">
-                      {friend.name || friend.username}
-                    </span>
-                  </div>
-                </label>
-              ))}
-              {friendsLive.length === 0 && (
-                <p className="text-xs text-text-muted text-center py-6 font-['Rajdhani']">
-                  No friends added yet.
-                </p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCreateGroup}
-              disabled={!groupName || selectedFriends.length === 0}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white disabled:opacity-40 font-['Rajdhani'] font-bold uppercase tracking-wider text-xs shadow-md transition-all cursor-pointer"
-            >
-              Create Group
-            </button>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <CreateGroupModal
+            key="create-group-modal"
+            friends={friendsLive}
+            onClose={() => setShowCreateGroup(false)}
+            onCreate={handleCreateGroup}
+          />
+        )}
+      </AnimatePresence>
       </div>
     </div>
     </StudyTickerContext.Provider>

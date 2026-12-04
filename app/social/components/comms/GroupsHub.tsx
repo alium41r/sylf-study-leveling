@@ -37,9 +37,6 @@ export function GroupsHub({ groups, currentUserId, onCreate, onPrefetch }: Group
     <div className={styles.root} data-testid="groups-hub">
       <div className={styles.head}>
         <div className={styles.headTitle}>
-          <span className={styles.eyebrow}>
-            {groups.length} {groups.length === 1 ? "group" : "groups"}
-          </span>
           <h2 className={cx(styles.display, styles.title)}>Groups</h2>
         </div>
         <div className={styles.headTools}>
@@ -74,9 +71,6 @@ export function GroupsHub({ groups, currentUserId, onCreate, onPrefetch }: Group
         <div className={styles.empty}>
           <PixelBubble />
           <h3 className={cx(styles.display, styles.emptyTitle)}>No groups yet</h3>
-          <p className={styles.emptyText}>
-            Form a group with friends to plan sessions, share progress and keep each other going.
-          </p>
           <button type="button" className={styles.btnPrimary} onClick={onCreate}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <Plus size={16} strokeWidth={3} />
@@ -95,7 +89,6 @@ export function GroupsHub({ groups, currentUserId, onCreate, onPrefetch }: Group
                   <Plus size={28} strokeWidth={3} />
                 </span>
                 <span className={cx(styles.display, styles.createTitle)}>New group</span>
-                <span className={styles.createHint}>Pick friends, give it a name, get a crest.</span>
               </button>
             </li>
           )}
@@ -163,7 +156,7 @@ export function GroupsHub({ groups, currentUserId, onCreate, onPrefetch }: Group
                           {group.lastMessage.content}
                         </>
                       ) : (
-                        <em>No messages yet. Break the ice.</em>
+                        <span className={styles.muted}>No messages yet</span>
                       )}
                     </span>
                     <span className={styles.squadFoot}>

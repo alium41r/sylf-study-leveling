@@ -118,7 +118,9 @@ describe("Focus Party: Empty State & Invitations", () => {
     render(<FocusPartyEmptyState />);
 
     expect(screen.getByText("Focus Party")).toBeInTheDocument();
-    expect(screen.getByText("MULTIPLAYER STUDY SESSIONS")).toBeInTheDocument();
+    // The hub keeps copy to titles and buttons
+    expect(screen.queryByText(/MULTIPLAYER STUDY SESSIONS/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/How it plays/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("create-party-btn")).toBeInTheDocument();
   });
 

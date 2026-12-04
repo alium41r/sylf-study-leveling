@@ -84,8 +84,7 @@ export function PartyStage({ seats, solo, canKick, onKick, onInvite, isActionLoa
                 </span>
                 <span className={styles.ghostPedestal} />
                 <span className={styles.ghostLabel}>
-                  {solo ? "Open seat" : "Invite"}
-                  <small>{solo ? "Squad up" : "Seat open"}</small>
+                  {solo ? "Open" : "Invite"}
                 </span>
               </button>
             </li>

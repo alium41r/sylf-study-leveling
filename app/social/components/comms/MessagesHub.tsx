@@ -94,7 +94,6 @@ export function MessagesHub({
     <div className={styles.root} data-testid="messages-hub">
       <div className={styles.head}>
         <div className={styles.headTitle}>
-          <span className={styles.eyebrow}>Direct messages</span>
           <h2 className={cx(styles.display, styles.title)}>Messages</h2>
         </div>
         {conversations.length > 0 && (
@@ -142,10 +141,7 @@ export function MessagesHub({
       {dock.length > 0 && (
         <section className={styles.dock} aria-label="Friends online now">
           <div className={styles.dockHead}>
-            <span className={styles.eyebrow}>Online now · {dock.length}</span>
-            <span className={styles.muted} style={{ fontSize: 12, fontWeight: 700 }}>
-              Tap to message
-            </span>
+            <span className={styles.eyebrow}>Online · {dock.length}</span>
           </div>
           <div className={styles.dockList}>
             {dock.map((f) => (
@@ -174,7 +170,6 @@ export function MessagesHub({
         <div className={styles.empty}>
           <PixelBubble />
           <h3 className={cx(styles.display, styles.emptyTitle)}>No messages yet</h3>
-          <p className={styles.emptyText}>Open a chat from a friend&apos;s card, or tap someone in the online dock.</p>
           <button type="button" className={styles.btnPrimary} onClick={onBrowseFriends}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <MessageSquarePlus size={16} />
@@ -220,7 +215,7 @@ export function MessagesHub({
                           {dm.lastMessage.content}
                         </>
                       ) : (
-                        <em>Say hi. No messages yet.</em>
+                        <span className={styles.muted}>No messages yet</span>
                       )}
                     </span>
                   </span>

@@ -58,7 +58,6 @@ export const FocusPartyMemberStage = memo(function FocusPartyMemberStage({
     (_, idx) => ordered[idx] || null
   );
   const longest = Math.max(60, ...participants.map((p) => p.liveSeconds || 0));
-  const focusing = participants.filter((p) => p.timerState === "FOCUSING").length;
 
   return (
     <section
@@ -66,12 +65,6 @@ export const FocusPartyMemberStage = memo(function FocusPartyMemberStage({
       aria-label="Party study stations"
       className={styles.squad}
     >
-      <div className={styles.squadLabel}>
-        <span className={styles.eyebrow}>Squad</span>
-        <span className={styles.muted} style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em" }}>
-          {focusing}/{participants.length} IN FOCUS
-        </span>
-      </div>
       <ul role="list" style={{ display: "contents" }}>
         {seats.map((p, index) => {
           if (!p) {

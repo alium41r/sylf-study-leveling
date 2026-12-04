@@ -43,7 +43,7 @@ export function FocusPartySection({ friends = [] }: FocusPartySectionProps) {
       {!hasActiveParty ? (
         <FocusPartyEmptyState />
       ) : (
-        <FocusPartyLobby friends={friends} onOpenInvite={() => setShowInviteModal(true)} />
+        <FocusPartyLobby onOpenInvite={() => setShowInviteModal(true)} />
       )}
 
       {showInviteModal && (

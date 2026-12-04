@@ -9,8 +9,8 @@ State has a single owner, `FocusPartyContext` (`useFocusParty`). The screens bel
 | Screen | Component | What it shows |
 | --- | --- | --- |
 | Party hub (no party) | `FocusPartyEmptyState` | A solo stage with your character and two open seats, a party-name field with a name dice (`rollPartyName`), **Create party**, and pending invitations with Join/Decline. |
-| Lobby | `FocusPartyLobby` + `PartyStage` | Up to four members on pedestals (you in the centre, the leader crowned) with a state ribbon (In lobby, In focus room, Focusing, Paused). Then a launch bar: the campfire meter, your target picker and **Drop in**. Below sit the squad feed and quick invites, each shown only when it has entries. |
-| Focus room | `FocusPartyRoom` at `/focus-party/[id]/focus` | A HUD over your own focus background: the squad list with live timers and focus bars, your target card, the unchanged `FocusPartyTimerLayoutRouter`, and short-lived feed toasts. |
+| Lobby | `FocusPartyLobby` + `PartyStage` | Up to four members on pedestals (you in the centre, the leader crowned) with a state ribbon (In lobby, In focus room, Focusing, Paused). Then a launch bar: the campfire meter, your target picker and **Drop in**. Below sits the squad feed, shown only when it has entries. Friends are invited by clicking an open seat. |
+| Focus room | `FocusPartyRoom` at `/focus-party/[id]/focus` | A light HUD over your own focus background. A left panel holds the party name, studying count and campfire, the squad with live timers, and your target. The rest of the screen is the timer. Feed toasts appear briefly at the top right. |
 
 Members without pixel companion art appear as a block character with their initial (`PartyCharacter` / `BlockBuddy` in `PartyVisuals.tsx`).
 
@@ -21,6 +21,12 @@ Members without pixel companion art appear as a block character with their initi
 3. In the room, `consumePartyAutostart` starts your timer once. Without the mark (a reload, a direct link, or arriving via **Return to room**) you press Start as before.
 
 Leaving the room (**Lobby**) keeps your timer state. **Leave focus** calls `leaveFocus()`. Timer time is still derived from epoch snapshots by the context, and none of these screens record time themselves.
+
+### Room timer and auto-hide
+
+`FocusPartyTimerLayoutRouter` shows the same dock as Solo Focus for the member's backdrop: the full-size dock of the backdrop's layout (Classic, Anime, Landscape, Fantasy), placed by the backdrop's timer position. An explicit left, right or centre setting wins; `auto` docks opposite the focal point. Placement applies from `md` up, and below that the dock is centred. Landscape docks low, as in Solo Focus, and the other layouts are centred vertically. Backdrop, layout and position come from the existing focus background preference (System Hub > Backdrops).
+
+**Hide** (`useIdleHide`) is a device-local toggle (`sylf:party-room-autohide`). When it is on, everything except the timer, including the cursor, fades after 4 seconds without input and returns on any pointer, touch, wheel or key input.
 
 ### Campfire, target and feed
 
@@ -46,4 +52,4 @@ Styles live in `FocusParty.module.css` and `Comms.module.css` and use the semant
 
 ## Tests
 
-`__tests__/focus/focus-party-*.test.tsx` cover the screens and flows. `__tests__/focus/focus-party-lobby-helpers.test.ts` covers the campfire tiers, feed diffing, target storage, the auto-start hand-off and the formatters.
+`__tests__/focus/focus-party-*.test.tsx` cover the screens and flows. `__tests__/focus/focus-party-lobby-helpers.test.ts` covers the campfire tiers, feed diffing, target storage, the auto-start hand-off, room auto-hide and the formatters.

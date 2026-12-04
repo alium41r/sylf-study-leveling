@@ -167,3 +167,35 @@ describe("small formatters", () => {
     expect(shortStamp("2026-12-04T09:00:00Z", now)).toBe("3h");
   });
 });
+
+describe("room auto-hide", () => {
+  it("hides after the idle delay only when enabled, and wakes on input", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    const { useIdleHide } = await import("@/app/social/components/focus-party/useIdleHide");
+    vi.useFakeTimers();
+    window.localStorage.clear();
+    const { result } = renderHook(() => useIdleHide(4000));
+    expect(result.current.hidden).toBe(false);
+
+    act(() => vi.advanceTimersByTime(5000));
+    expect(result.current.hidden).toBe(false);
+
+    act(() => result.current.setEnabled(true));
+    expect(window.localStorage.getItem("sylf:party-room-autohide")).toBe("1");
+    act(() => vi.advanceTimersByTime(3900));
+    expect(result.current.hidden).toBe(false);
+    act(() => vi.advanceTimersByTime(200));
+    expect(result.current.hidden).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(new Event("pointermove"));
+    });
+    expect(result.current.hidden).toBe(false);
+
+    act(() => result.current.setEnabled(false));
+    act(() => vi.advanceTimersByTime(10000));
+    expect(result.current.hidden).toBe(false);
+    expect(window.localStorage.getItem("sylf:party-room-autohide")).toBeNull();
+    vi.useRealTimers();
+  });
+});

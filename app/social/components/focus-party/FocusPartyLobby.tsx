@@ -9,22 +9,20 @@
 //   • Your target — a personal, device-local session length and topic
 //   • Drop In — enters the shared session, plays a short countdown and opens
 //     the focus room with your timer already running
-// Below sit the Squad Feed (live activity) and quick invites for friends.
+// Below sits the Squad Feed (live activity). Invites go through the open seats.
 // Members still study on independent timers; there is no ready check.
 // ============================================================================
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   LogOut,
   Radio,
-  Users,
   UserPlus,
   X,
   Play,
   Loader2,
-  Check,
 } from "lucide-react";
 import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
 import { useAuth } from "@/app/components/AuthProvider";
@@ -70,7 +68,6 @@ export interface LobbyFriend {
 
 interface FocusPartyLobbyProps {
   onOpenInvite: () => void;
-  friends?: LobbyFriend[];
 }
 
 const MAX_CAPACITY = 4;
@@ -117,10 +114,7 @@ function stateFor(timer: MemberTimerView | undefined): StageMemberState {
   }
 }
 
-export function FocusPartyLobby({
-  onOpenInvite,
-  friends = [],
-}: FocusPartyLobbyProps) {
+export function FocusPartyLobby({ onOpenInvite }: FocusPartyLobbyProps) {
   const router = useSafeRouter();
   const currentUserId = useSafeUserId();
 
@@ -135,7 +129,6 @@ export function FocusPartyLobby({
     enterFocus,
     leaveParty,
     kickMember,
-    inviteFriend,
     setViewMode,
     isActionLoading,
     error,
@@ -143,12 +136,15 @@ export function FocusPartyLobby({
   } = useFocusParty();
 
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [target, setTarget] = useState<PartyFocusTarget>(() =>
-    readPartyTarget(currentUserId)
-  );
+  // Read after mount: the target is device-local, so the server cannot render it.
+  const [target, setTarget] = useState<PartyFocusTarget>({
+    minutes: null,
+    label: "",
+  });
+  useEffect(() => {
+    queueMicrotask(() => setTarget(readPartyTarget(currentUserId)));
+  }, [currentUserId]);
   const [dropping, setDropping] = useState(false);
-  const [invitedIds, setInvitedIds] = useState<Set<number>>(() => new Set());
-  const [invitingId, setInvitingId] = useState<number | null>(null);
   const enteredRef = useRef(false);
   const countdownDoneRef = useRef(false);
 
@@ -239,28 +235,6 @@ export function FocusPartyLobby({
     if (!animate || countdownDoneRef.current) goToRoom();
   };
 
-  const handleQuickInvite = async (friendId: number) => {
-    setInvitingId(friendId);
-    try {
-      const res = await inviteFriend(friendId);
-      if (res.success) setInvitedIds((prev) => new Set(prev).add(friendId));
-    } finally {
-      setInvitingId(null);
-    }
-  };
-
-  const memberIds = new Set(members.map((m) => m.userId));
-  const quickFriends = [...friends]
-    .filter((f) => !memberIds.has(f.id))
-    .sort(
-      (a, b) =>
-        Number(Boolean(b.isStudying)) - Number(Boolean(a.isStudying)) ||
-        Number(Boolean(b.isOnline)) - Number(Boolean(a.isOnline))
-    )
-    .slice(0, 6);
-
-  const showQuickInvites =
-    memberCount < MAX_CAPACITY && quickFriends.length > 0;
   const playLabel = isInFocus ? "Return to room" : "Drop in";
 
   return (
@@ -423,107 +397,16 @@ export function FocusPartyLobby({
         </div>
       </div>
 
-      {(feed.length > 0 || showQuickInvites) && (
-        <div className={styles.panels}>
-          {feed.length > 0 && (
-            <section className={styles.panel} aria-label="Squad feed">
-              <div className={styles.panelHead}>
-                <h3 className={cx(styles.display, styles.panelTitle)}>
-                  <Radio size={18} />
-                  Squad feed
-                </h3>
-              </div>
-              <PartyFeedList items={feed} />
-            </section>
-          )}
-
-          {showQuickInvites && (
-            <section className={styles.panel} aria-label="Invite friends">
-              <div className={styles.panelHead}>
-                <h3 className={cx(styles.display, styles.panelTitle)}>
-                  <Users size={18} />
-                  Squad up
-                </h3>
-                {
-                  <button
-                    type="button"
-                    className={styles.btnGhost}
-                    style={{ minHeight: 32 }}
-                    onClick={onOpenInvite}
-                  >
-                    All friends
-                  </button>
-                }
-              </div>
-              {
-                <ul>
-                  {quickFriends.map((friend) => {
-                    const invited = invitedIds.has(friend.id);
-                    return (
-                      <li
-                        key={friend.id}
-                        className={styles.friendRow}
-                        data-testid={`quick-invite-row-${friend.id}`}
-                      >
-                        <span className={styles.friendAvatar}>
-                          <PartyCharacter
-                            companion={friend.companion}
-                            name={friend.name || friend.username}
-                            size={38}
-                            label={`${friend.username} companion`}
-                          />
-                        </span>
-                        <span style={{ minWidth: 0 }}>
-                          <span className={styles.friendName}>
-                            {friend.name || friend.username}
-                          </span>
-                          <span
-                            className={cx(
-                              styles.friendStatus,
-                              friend.isStudying
-                                ? styles.statusFocus
-                                : friend.isOnline
-                                  ? styles.statusOnline
-                                  : undefined
-                            )}
-                          >
-                            <span className={styles.dot} />
-                            {friend.isStudying
-                              ? "Studying"
-                              : friend.isOnline
-                                ? "Online"
-                                : "Offline"}
-                          </span>
-                        </span>
-                        {invited ? (
-                          <span className={styles.smallTag}>
-                            <Check size={12} /> Sent
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.smallBtn}
-                            disabled={
-                              invitingId === friend.id || isActionLoading
-                            }
-                            onClick={() => handleQuickInvite(friend.id)}
-                          >
-                            {invitingId === friend.id ? (
-                              <Loader2 size={12} className="animate-spin" />
-                            ) : (
-                              <UserPlus size={12} />
-                            )}
-                            Invite
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              }
-            </section>
-          )}
-        </div>
+      {feed.length > 0 && (
+        <section className={styles.panel} aria-label="Squad feed">
+          <div className={styles.panelHead}>
+            <h3 className={cx(styles.display, styles.panelTitle)}>
+              <Radio size={18} />
+              Squad feed
+            </h3>
+          </div>
+          <PartyFeedList items={feed} />
+        </section>
       )}
 
       {dropping && (

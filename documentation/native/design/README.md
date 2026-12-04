@@ -78,7 +78,7 @@ A theme is a point across these axes. Each is independent, so any combination is
 | Material | Aloft, Hairline, Inlay, Extruded, Plush, Paper, Glass | How height is expressed, press depth, and (Glass) transparency and painted light |
 | Selection mark | Mote, Bar, Rune, Voxel, Bead, Rule, Droplet | Marker body, flight and gloss |
 | Density | Compact, Comfortable, Spacious | Control height, row height, spacing |
-| Motion character | Glide, Crisp, Mystic, Stepped, Bounce, Page turn, Fluid | Springs, arrival, press response, liquid deformation |
+| Motion character | Glide, Crisp, Mystic, Snap, Bounce, Page turn, Fluid | Springs, arrival, press response, liquid deformation |
 | Animation intensity | Still, Subtle, Standard, Expressive | How much of that motion plays |
 | Icon drawing | Square, Exact, Fine, Chunky, Round, Pen, Liquid | Stroke weight, caps and joins, glass bodies |
 
@@ -92,7 +92,7 @@ A theme is a point across these axes. Each is independent, so any combination is
 | **Liquid Glass** | Light, bent through water | Instrument Sans throughout | Liquid (capsules), Glass | Droplet that flows and keeps its volume, Fluid | Comfortable |
 | **Studio** | Exact, dense, nothing decorative | IBM Plex Sans / IBM Plex Sans / IBM Plex Mono | Precise, Hairline | Bar that snaps, Crisp | Compact |
 | **Arcane** | Inlaid gold and old light | Cinzel / Alegreya Sans / Alegreya Sans | Sigil, Inlay | Glowing rune that drifts, Mystic | Comfortable |
-| **Voxel** | Everything is a block you can press | Pixelify Sans / Space Grotesk / Jersey 10 | Block, Extruded | Voxel moving in steps, Stepped (12 fps) | Comfortable |
+| **Voxel** | Everything is a block you can press | Pixelify Sans / Space Grotesk / Jersey 10 | Block, Extruded | Voxel, Snap (critically damped, no overshoot) | Comfortable |
 | **Cozy** | Warm, soft, in no hurry | Fraunces / Nunito / Nunito | Pillow, Plush | Bead that hops, Bounce | Spacious |
 | **Student** | Set like a well-kept book | Literata / Literata / IBM Plex Mono | Folio, Paper | Pen rule, Page turn | Comfortable |
 
@@ -185,7 +185,7 @@ Everything moves through `move()` and `fade()` in `src/runtime/motion.ts`. Nothi
 | `lift` | Surfaces arriving, carrying some weight |
 | `glide` | Panels and layout: long and smooth |
 
-Stepped themes quantize to 12 fps, which turns the same animation into a pixel-art gesture. The Fluid character sets `motion.liquid`, which lets moving shapes stretch and thin while keeping their volume, and lets live glass emerge instead of fading ([Liquid Glass](liquid-glass.md#6-motion-water-physics)). **Still** and reduced motion turn all movement into short fades while keeping state changes clear. Animations run on the UI thread and can be interrupted: a marker retargets from wherever it is.
+Snap (Voxel's character, id `stepped`) lands every move square: fast, critically damped springs at full frame rate, with no overshoot, squash or scale. It replaced a 12 fps quantization that read as lag, since a button press got only two frames. The Fluid character sets `motion.liquid`, which lets moving shapes stretch and thin while keeping their volume, and lets live glass emerge instead of fading ([Liquid Glass](liquid-glass.md#6-motion-water-physics)). **Still** and reduced motion turn all movement into short fades while keeping state changes clear. Animations run on the UI thread and can be interrupted: a marker retargets from wherever it is.
 
 ## 11. Interaction
 

@@ -30,10 +30,14 @@ import { Completion } from "./Completion";
 import { focusEnvironment } from "./environment";
 import { FocusClock } from "./FocusClock";
 import { LabeledToggle } from "./LabeledToggle";
-import { focusPreferencesStore, useFocusPreferences, type FocusToolId } from "./preferences";
+import { focusPreferencesStore, useFocusPreferences } from "./preferences";
 import { BUILTIN_SCENE_MAP } from "./scenes/catalog";
+import { ScreenDimmer } from "./ScreenDimmer";
 import { AppearanceStudio } from "./studio/AppearanceStudio";
-import { FocusToolsDock } from "./tools/FocusToolsDock";
+import { FocusToolsDock, type DockArea } from "./tools/FocusToolsDock";
+import { FocusToolsLayer } from "./tools/FocusToolsLayer";
+import { FOCUS_TOOLS, useToolActions } from "./tools/specs";
+import { focusToolWindows, maxOpenWindows, useToolWindows, type ToolBounds } from "./tools/windows";
 import { useFocusBackground } from "./useFocusBackground";
 import { FocusAlertsBanner } from "./distraction/FocusAlertsBanner";
 import { useFocusQuiet } from "./distraction/FocusQuietContext";
@@ -174,9 +178,49 @@ const EnvironmentClockReadout = memo(function EnvironmentClockReadout({
   return <FocusClock live studiedTodaySeconds={studiedTodaySeconds} onScenicBackdrop={onScenicBackdrop} />;
 });
 
+/** The studio panel's width plus its gap, which windows and the dock make room for while it is open. */
+const STUDIO_ROOM = 404;
+/** Tool windows float in wide windows; narrower ones show one tool at a time in a sheet. */
+const FLOATING_MIN_WIDTH = 900;
+
+/** Keeps the screen on while studying in a browser or the desktop app, where expo-keep-awake does not reach. */
+function useWebWakeLock(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || Platform.OS !== "web" || typeof navigator === "undefined") return;
+    const wakeLock = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    if (!wakeLock) return;
+    let sentinel: { release(): Promise<void> } | null = null;
+    let active = true;
+    const acquire = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      void wakeLock
+        .request("screen")
+        .then((lock) => {
+          if (active) sentinel = lock;
+          else void lock.release().catch(() => undefined);
+        })
+        .catch(() => undefined);
+    };
+    acquire();
+    // The browser drops the lock whenever the page is hidden; take it again on return.
+    document.addEventListener("visibilitychange", acquire);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", acquire);
+      void sentinel?.release().catch(() => undefined);
+    };
+  }, [enabled]);
+}
+
 function FocusEnvironmentInner() {
   const { color, space } = useTheme();
-  const { width } = useWindowDimensions();
+  // Once this has painted over the Space, the Space can sleep beneath it (see SpacesShell). An effect, not a layout
+  // effect, so the Space is never hidden before the environment is on screen.
+  useEffect(() => {
+    focusEnvironment.setCovering(true);
+    return () => focusEnvironment.setCovering(false);
+  }, []);
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const session = useStudySession();
   const state = useSessionState();
@@ -189,7 +233,7 @@ function FocusEnvironmentInner() {
   const { quietMode, setQuietMode } = useFocusQuiet();
 
   const [studioOpen, setStudioOpen] = useState(false);
-  const [activeTool, setActiveTool] = useState<FocusToolId | null>(null);
+  const toolWindows = useToolWindows();
   const [manualHide, setManualHide] = useState(false);
   const [zenIdleHidden, setZenIdleHidden] = useState(false);
   const [askingEnd, setAskingEnd] = useState(false);
@@ -205,7 +249,9 @@ function FocusEnvironmentInner() {
     return () => setQuietMode(false);
   }, [prefs.distraction.quietModeDefault, setQuietMode]);
 
-  // Keep screen awake on web/native if enabled.
+  useWebWakeLock(prefs.distraction.keepAwake);
+
+  // Keep screen awake on native if enabled.
   useEffect(() => {
     if (!prefs.distraction.keepAwake || Platform.OS === "web") return;
     let active = true;
@@ -239,7 +285,33 @@ function FocusEnvironmentInner() {
     thresholdSec: prefs.distraction.awayThresholdSec,
   });
 
-  const modalBusy = studioOpen || activeTool !== null || askingEnd || completed !== null;
+  const floating = width >= FLOATING_MIN_WIDTH;
+  const studioRoom = studioOpen && floating ? STUDIO_ROOM : 0;
+  const toolsShowing = toolWindows.windows.some((w) => !w.minimized);
+  const toolBounds = useMemo<ToolBounds>(
+    () => ({
+      left: insets.left + space.lg,
+      top: insets.top + space.lg + 52,
+      right: width - insets.right - space.lg - studioRoom,
+      bottom: height - insets.bottom - space.lg - 60,
+    }),
+    [height, insets.bottom, insets.left, insets.right, insets.top, space.lg, studioRoom, width]
+  );
+  const dockArea = useMemo<DockArea>(
+    () => ({
+      left: insets.left + space.sm,
+      top: insets.top + space.sm,
+      right: width - insets.right - space.sm - studioRoom,
+      bottom: height - insets.bottom - space.sm,
+      // Home is the bottom-right corner; narrow windows lift it clear of the transport bar in the middle.
+      homeInset: { right: space.lg - space.sm, bottom: (width < 720 ? 76 : space.lg) - space.sm },
+    }),
+    [height, insets.bottom, insets.left, insets.right, insets.top, space.lg, space.sm, studioRoom, width]
+  );
+  const windowLimit = maxOpenWindows(width, prefs.toolbar.multiWindow);
+  const toolActions = useToolActions(toolBounds, windowLimit);
+
+  const modalBusy = studioOpen || toolsShowing || askingEnd || completed !== null;
 
   const pokeZen = useCallback(() => {
     setZenIdleHidden(false);
@@ -260,6 +332,16 @@ function FocusEnvironmentInner() {
     };
   }, [pokeZen]);
 
+  // A moving pointer fires up to 120 times a second. Restarting the idle timer once a second is as good and far
+  // cheaper; while the controls are hidden every move still brings them straight back. The event's own time stamp
+  // spaces them, so this keeps no clock.
+  const lastPointerPoke = useRef(Number.NEGATIVE_INFINITY);
+  const pokeZenFromPointer = useCallback((event: { timeStamp: number }) => {
+    if (!zenIdleHidden && event.timeStamp - lastPointerPoke.current < 1000) return;
+    lastPointerPoke.current = event.timeStamp;
+    pokeZen();
+  }, [pokeZen, zenIdleHidden]);
+
   // Keyboard shortcuts on web: Space toggles pause/resume when no input is focused; Escape closes active overlays.
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
@@ -267,9 +349,23 @@ function FocusEnvironmentInner() {
       pokeZen();
       const target = event.target as HTMLElement | null;
       const inInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      if (event.altKey && !event.metaKey && !event.ctrlKey && !completed && !askingEnd) {
+        const tool = FOCUS_TOOLS.find((spec) => event.code === `Digit${spec.key}`);
+        if (tool) {
+          event.preventDefault();
+          toolActions.toggle(tool.id);
+          return;
+        }
+        if (event.code === "KeyD") {
+          event.preventDefault();
+          focusPreferencesStore.setComfort({ dimScreen: !focusPreferencesStore.state().comfort.dimScreen });
+          return;
+        }
+      }
       if (event.key === "Escape") {
         if (askingEnd) { setAskingEnd(false); return; }
-        if (activeTool) { setActiveTool(null); return; }
+        const front = focusToolWindows.state().focused;
+        if (front) { toolActions.close(front); return; }
         if (studioOpen) { setStudioOpen(false); return; }
         if (manualHide || zenIdleHidden) { setManualHide(false); setZenIdleHidden(false); return; }
         if (fullscreen.isFullscreen) { void fullscreen.exit(); return; }
@@ -281,7 +377,7 @@ function FocusEnvironmentInner() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTool, askingEnd, completed, fullscreen, manualHide, pokeZen, session, studioOpen, zenIdleHidden]);
+  }, [askingEnd, completed, fullscreen, manualHide, pokeZen, session, studioOpen, toolActions, zenIdleHidden]);
 
   const controlsHidden = (manualHide || zenIdleHidden) && !modalBusy;
   const chromeVisible = !controlsHidden;
@@ -314,12 +410,12 @@ function FocusEnvironmentInner() {
     }
   };
 
-  const topRightOffset = insets.right + space.lg + (studioOpen && width >= 900 ? 404 : 0);
+  const topRightOffset = insets.right + space.lg + studioRoom;
 
   return (
     <View
       testID="focus-environment"
-      onPointerMove={Platform.OS === "web" ? pokeZen : undefined}
+      onPointerMove={Platform.OS === "web" ? pokeZenFromPointer : undefined}
       onTouchStart={pokeZen}
       style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 40 }}
     >
@@ -400,10 +496,7 @@ function FocusEnvironmentInner() {
                     onHover={tip.onHover}
                     onFocusChange={tip.onFocusChange}
                     onLongPress={tip.onLongPress}
-                    onPress={() => {
-                      setStudioOpen((v) => !v);
-                      setActiveTool(null);
-                    }}
+                    onPress={() => setStudioOpen((v) => !v)}
                   />
                 )}
               </Tooltip>
@@ -420,7 +513,6 @@ function FocusEnvironmentInner() {
                     onLongPress={tip.onLongPress}
                     onPress={() => {
                       setStudioOpen(false);
-                      setActiveTool(null);
                       setManualHide(true);
                     }}
                   />
@@ -478,7 +570,7 @@ function FocusEnvironmentInner() {
             style={{
               position: "absolute",
               left: 0,
-              right: studioOpen && width >= 900 ? 404 : 0,
+              right: studioRoom,
               bottom: insets.bottom + space.lg,
               alignItems: "center",
               zIndex: 24,
@@ -494,14 +586,22 @@ function FocusEnvironmentInner() {
             />
           </View>
 
+          <FocusToolsLayer floating={floating} bounds={toolBounds} actions={toolActions} />
+
           <FocusToolsDock
-            activeTool={activeTool}
-            onSelectTool={(tool) => {
-              setActiveTool(tool);
-              if (tool) setStudioOpen(false);
-            }}
             visible={chromeVisible && prefs.timer.showToolRail}
-            studioOpen={studioOpen}
+            area={dockArea}
+            actions={toolActions}
+            capacity={maxOpenWindows(width, true)}
+            quietMode={quietMode}
+            onQuietModeChange={(quiet) => {
+              setQuietMode(quiet);
+              focusPreferencesStore.setDistraction({ quietModeDefault: quiet });
+            }}
+            onHideControls={() => {
+              setStudioOpen(false);
+              setManualHide(true);
+            }}
           />
         </>
       )}
@@ -533,6 +633,8 @@ function FocusEnvironmentInner() {
           </Stack>
         ) : null}
       </Dialog>
+
+      <ScreenDimmer />
     </View>
   );
 }

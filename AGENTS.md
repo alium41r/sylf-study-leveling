@@ -83,7 +83,10 @@ Check `package.json` and tool configuration when commands change.
 | Lint | `npm run lint` (`eslint .`) for a full audit, or `npx eslint <changed-files>` |
 | Mobile build / bundle checks | `npm run mobile:build` and `npm run mobile:verify` |
 | Planner database integration | `node scripts/test/test-planner-postgres.mjs [path-filter]` (disposable PostgreSQL; Docker required) |
+| Sylf Native, open signed in (from `native/`) | `SYLF_INSPECT_QUERY="space=home&home=focus" npm run desktop:inspect` |
 
 Next.js builds do not run linting.
+
+**Opening Sylf Native.** A browser preview of `native/` (Expo web, port 8081) cannot sign in: it has no backend and stops at the connection screen. Open and verify the native app through Electron instead, with the loopback fixture: `desktop:inspect` to look, a check in `native/apps/desktop/src/checks/` to prove behavior. The steps, flags and app-link queries are in [Opening the app in Electron](native/README.md#opening-the-app-in-electron-for-agents).
 
 For meaningful code changes, run relevant tests, typecheck, and lint; add regression coverage for changed behavior. Build for routing, shared-screen, server/client boundary, configuration, or dependency changes; run mobile checks for shared client changes. Visually verify UI at relevant desktop/mobile sizes, in both modes and with custom colors. Database/provider suites may be opt-in: inspect prerequisites, report skipped coverage/blockers, and distinguish existing failures from regressions. Documentation-only edits need content, reference, and diff checks.

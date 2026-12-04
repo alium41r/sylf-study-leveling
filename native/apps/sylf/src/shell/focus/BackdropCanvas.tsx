@@ -6,13 +6,13 @@ import { useFocusPreferences } from "./preferences";
 
 export function BackdropCanvas({ media }: { media: ResolvedBackdropMedia }) {
   const { color, motion } = useTheme();
-  const { backdrop } = useFocusPreferences();
+  const { backdrop, comfort } = useFocusPreferences();
   const dim = backdrop.dimAmount;
 
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.ground, overflow: "hidden" }]} testID="focus-backdrop-canvas">
       {media.kind === "scene" && media.sceneId ? (
-        <BuiltinSceneCanvas sceneId={media.sceneId} reducedMotion={motion.reduced} />
+        <BuiltinSceneCanvas sceneId={media.sceneId} reducedMotion={motion.reduced || comfort.lowPower} />
       ) : null}
 
       {media.kind === "image" && media.imageUri ? (

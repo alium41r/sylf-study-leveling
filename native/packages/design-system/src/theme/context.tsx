@@ -4,10 +4,11 @@ import { createContext, useContext, useEffect, useMemo, useState, useSyncExterna
 import { AccessibilityInfo, StyleSheet, View, useColorScheme, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { StatusBar } from "expo-status-bar";
-import { applyRootBackground, useSystemContrast } from "../runtime/system";
+import { applyRootBackground, useSystemContrast, useSystemTransparency } from "../runtime/system";
+import { glassSupport } from "../runtime/glass-support";
 import { installInputListeners } from "../runtime/input-listeners";
 import { windowSizeClass, type WindowSizeClass } from "@sylf/platform";
-import type { ThemeAxes } from "./axes";
+import { MATERIALS, type ThemeAxes } from "./axes";
 import { fontsReady, loadFonts } from "./font-loader";
 import { resolveAxes, type AccessPreference } from "./preference";
 import { resolveDesignCached, type DesignTheme } from "./resolve";
@@ -16,7 +17,11 @@ import type { AppearanceSnapshot, AppearanceStore } from "./store";
 const ThemeContext = createContext<DesignTheme | null>(null);
 const StoreContext = createContext<AppearanceStore | null>(null);
 const FormatContext = createContext<"touch" | "pointer">("touch");
-const AccessContext = createContext<{ moreContrast: boolean; reducedMotion: boolean; textScale: number } | null>(null);
+interface ResolvedAccess { moreContrast: boolean; reducedMotion: boolean; reducedTransparency: boolean; textScale: number }
+const AccessContext = createContext<ResolvedAccess | null>(null);
+
+/** Asked only when a glass material is in use, so no other theme pays for the renderer probe. */
+const backdropFor = (axes: ThemeAxes) => (MATERIALS[axes.material].glass ? glassSupport() : "frosted");
 
 export function useTheme() {
   const theme = useContext(ThemeContext);
@@ -55,8 +60,9 @@ function themeFaces(theme: DesignTheme) {
   return [...new Set(Object.values(theme.type).map((style) => style.fontFamily as string))];
 }
 
-function useResolvedAccess(access: AccessPreference) {
+function useResolvedAccess(access: AccessPreference): ResolvedAccess {
   const systemContrast = useSystemContrast();
+  const systemTransparency = useSystemTransparency();
   const [systemReduced, setSystemReduced] = useState(false);
   useEffect(() => {
     let live = true;
@@ -66,8 +72,9 @@ function useResolvedAccess(access: AccessPreference) {
   }, []);
   const moreContrast = access.contrast === "more" || systemContrast;
   const reducedMotion = access.motion === "reduced" || systemReduced;
+  const reducedTransparency = access.transparency === "reduced" || systemTransparency;
   const textScale = access.textScale;
-  return useMemo(() => ({ moreContrast, reducedMotion, textScale }), [moreContrast, reducedMotion, textScale]);
+  return useMemo(() => ({ moreContrast, reducedMotion, reducedTransparency, textScale }), [moreContrast, reducedMotion, reducedTransparency, textScale]);
 }
 
 export interface AppearanceProviderProps {
@@ -82,7 +89,7 @@ export function AppearanceProvider({ store, inputFormat, children }: AppearanceP
   const access = useResolvedAccess(preference.access);
   const mode = preference.mode === "system" ? (scheme === "dark" ? "dark" : "light") : preference.mode;
   const axes = useMemo(() => resolveAxes(preference), [preference]);
-  const next = useMemo(() => resolveDesignCached(axes, { mode, ...access }), [axes, mode, access.moreContrast, access.reducedMotion, access.textScale]);
+  const next = useMemo(() => resolveDesignCached(axes, { mode, ...access, glassBackdrop: backdropFor(axes) }), [axes, mode, access]);
 
   // Web loads faces on demand: the old theme stays up until the new one can render without a flash of fallback text.
   const [theme, setTheme] = useState<DesignTheme | null>(fontsReady() ? next : null);
@@ -115,8 +122,8 @@ export function ThemeScope({ axes, mode, children }: { axes: ThemeAxes; mode?: D
   const parent = useTheme();
   const access = useContext(AccessContext);
   // The system's accessibility settings count as well as the app's own, so a scoped subtree cannot animate past reduced motion.
-  const context = { mode: mode ?? parent.mode, moreContrast: access?.moreContrast, reducedMotion: access?.reducedMotion, textScale: access?.textScale };
-  const theme = useMemo(() => resolveDesignCached(axes, context), [axes, context.mode, context.moreContrast, context.reducedMotion, context.textScale]);
+  const context = { mode: mode ?? parent.mode, moreContrast: access?.moreContrast, reducedMotion: access?.reducedMotion, reducedTransparency: access?.reducedTransparency, textScale: access?.textScale };
+  const theme = useMemo(() => resolveDesignCached(axes, { ...context, glassBackdrop: backdropFor(axes) }), [axes, context.mode, context.moreContrast, context.reducedMotion, context.reducedTransparency, context.textScale]);
   useEffect(() => { void loadFonts(themeFaces(theme)).catch(() => undefined); }, [theme]);
   return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
 }

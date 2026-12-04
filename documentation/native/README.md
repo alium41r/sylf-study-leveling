@@ -24,6 +24,7 @@ Sylf Native is a planned, new tablet-first native application for iPad and Andro
 | [ADR 0003: design system and theme engine](decisions/0003-design-system-and-theme-engine.md) | Aloft philosophy, theme axes, solved colors, typography, preferences, motion and the dependencies added. |
 | [Phase 4 report](reports/phase-4/report.md) | Design system build, Electron and tablet verification (numbers, screenshots), defects found, limitations. |
 | [Design system guide](design/README.md) and [component reference](design/components.md) | The current contract for Sylf Native's visual language, theme engine and components. |
+| [Liquid Glass guide](design/liquid-glass.md) · [ADR 0020](decisions/0020-liquid-glass.md) · [Report](reports/2026-12-04-liquid-glass/README.md) | The seventh theme and the Glass material (4 December 2026, branch `native/liquid-glass`): design language, the legibility solve, the desktop lens, light and water physics, icons, performance rules and Reduce transparency. Verified in Electron; the tablet run is on the [checklist](handoffs/tablet-checklist.md#liquid-glass-4-december-2026-unrun). |
 | [Phase 4 handoff](handoffs/phase-4.md) | Phase 4 state, decisions, and how to use the design system. |
 | [ADR 0004: global Spaces shell](decisions/0004-global-spaces-shell.md) | The switcher, state and unloading decisions, and the Student and Scholar naming note. |
 | [Spaces shell guide](spaces/README.md) | The current contract for global navigation, restoration, World's flow and development tools. |

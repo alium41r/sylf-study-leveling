@@ -83,7 +83,7 @@ describe("palette contrast guarantees", () => {
 
 describe("presets are distinct personalities", () => {
   it("differ on every structural axis, not just color", () => {
-    for (const axis of ["fontVoice", "ramp", "shape", "material", "marker", "motion", "icons"] as const) expect(new Set(PRESET_ORDER.map((id) => THEME_PRESETS[id].axes[axis])).size, axis).toBe(6);
+    for (const axis of ["fontVoice", "ramp", "shape", "material", "marker", "motion", "icons"] as const) expect(new Set(PRESET_ORDER.map((id) => THEME_PRESETS[id].axes[axis])).size, axis).toBe(PRESET_ORDER.length);
   });
   it("use only role-legal fonts", () => {
     for (const id of PRESET_ORDER) {

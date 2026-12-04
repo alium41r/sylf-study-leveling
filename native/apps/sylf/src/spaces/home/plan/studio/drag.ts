@@ -6,7 +6,15 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { usePanGesture } from "react-native-gesture-handler";
 import { scrollTo, useAnimatedStyle, useFrameCallback, useSharedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { move, useInputFormat, useTheme } from "@sylf/design-system";
+import { move, useInputFormat, useTheme, type SurfaceStyle } from "@sylf/design-system";
+
+/**
+ * The outline and shadow a lifted session wears, laid over it while it is dragged. Only the edge: a material's fill,
+ * painted light or backdrop (glass) would cover or blur the session it outlines.
+ */
+export function dragOutline({ borderWidth, borderColor, borderRadius, boxShadow }: SurfaceStyle) {
+  return { borderWidth, borderColor, borderRadius, boxShadow };
+}
 
 /** A grid that scrolls while something is dragged near its edges: its scroll position, where it is on screen and how tall it and its content are. */
 export interface AutoScroll { ref: Parameters<typeof scrollTo>[0]; offset: SharedValue<number>; top: SharedValue<number>; height: SharedValue<number>; content: SharedValue<number> }

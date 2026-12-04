@@ -1,6 +1,6 @@
 # Sylf Native design system
 
-**Phase 4, 30 October 2026.** This is the current contract for Sylf Native's visual language and theme engine. Source wins if anything here disagrees: [`native/packages/design-system`](../../../native/packages/design-system/). Decisions and their reasons are in [ADR 0003](../decisions/0003-design-system-and-theme-engine.md). Verification is in the [Phase 4 report](../reports/phase-4/report.md).
+**Phase 4, 30 October 2026.** This is the current contract for Sylf Native's visual language and theme engine. Source wins if anything here disagrees: [`native/packages/design-system`](../../../native/packages/design-system/). Decisions and their reasons are in [ADR 0003](../decisions/0003-design-system-and-theme-engine.md). Verification is in the [Phase 4 report](../reports/phase-4/report.md). The Liquid Glass theme and its material have their own guide: [Liquid Glass](liquid-glass.md) ([ADR 0020](../decisions/0020-liquid-glass.md)).
 
 Labels: **Confirmed** came from the owner's brief. **Proposed** is a Phase 4 decision the owner can still change.
 
@@ -27,6 +27,8 @@ The test for every screen: *does it feel like a calm instrument someone made for
 
 Cards as the default container, glass and blur, decorative gradients (the only gradients are the color tracks in the picker), pill-shaped everything, oversized shadows, spinners, and fixed palettes. Sylf Native does not borrow the web app's layouts, components or tokens.
 
+**One exception, by the owner's request (December 2026):** the Glass material, used by the Liquid Glass theme, is glass on purpose. It paints light in gradients, gives controls capsule ends, and blurs what is behind floating surfaces on desktop, under rules that keep text solved and the app fast ([Liquid Glass](liquid-glass.md)). Every other material keeps the stance above.
+
 ## 2. Architecture
 
 ```
@@ -51,6 +53,7 @@ primitives → components → compositions (ThemeStudio)
 | Built-in themes, web swatches | `src/theme/presets.ts` |
 | Preference model, web bridge | `src/theme/preference.ts` |
 | Store: persistence, undo, previews, saved themes | `src/theme/store.ts` |
+| Glass: backdrop modes, legibility and light solve | `src/theme/glass.ts` |
 | Composition into tokens | `src/theme/resolve.ts` |
 | Provider, `ThemeScope`, hooks | `src/theme/context.tsx` |
 | Motion, input mode, dismiss stack, focus trap, system signals | `src/runtime/` |
@@ -70,22 +73,23 @@ A theme is a point across these axes. Each is independent, so any combination is
 | Day ground, Night ground | any color each | The base of light and dark mode |
 | Presence | quiet, balanced, vivid | How far the accent spreads |
 | Voice, Interface, Instrument | catalog, filtered by role | Typography |
-| Type scale (ramp) | Editorial, Tight, Ceremonial, Arcade, Friendly, Book | Sizes, line height, case and tracking |
-| Corners (shape) | Soft, Precise, Sigil, Block, Pillow, Folio | Radii, tuck, ornament or pixel corners |
-| Material | Aloft, Hairline, Inlay, Extruded, Plush, Paper | How height is expressed, and press depth |
-| Selection mark | Mote, Bar, Rune, Voxel, Bead, Rule | Marker body and flight |
+| Type scale (ramp) | Editorial, Tight, Ceremonial, Arcade, Friendly, Book, Glass | Sizes, line height, case and tracking |
+| Corners (shape) | Soft, Precise, Sigil, Block, Pillow, Folio, Liquid | Radii, tuck, ornament or pixel corners, capsule controls |
+| Material | Aloft, Hairline, Inlay, Extruded, Plush, Paper, Glass | How height is expressed, press depth, and (Glass) transparency and painted light |
+| Selection mark | Mote, Bar, Rune, Voxel, Bead, Rule, Droplet | Marker body, flight and gloss |
 | Density | Compact, Comfortable, Spacious | Control height, row height, spacing |
-| Motion character | Glide, Crisp, Mystic, Stepped, Bounce, Page turn | Springs, arrival, press response |
+| Motion character | Glide, Crisp, Mystic, Stepped, Bounce, Page turn, Fluid | Springs, arrival, press response, liquid deformation |
 | Animation intensity | Still, Subtle, Standard, Expressive | How much of that motion plays |
-| Icon drawing | Square, Exact, Fine, Chunky, Round, Pen | Stroke weight, caps and joins |
+| Icon drawing | Square, Exact, Fine, Chunky, Round, Pen, Liquid | Stroke weight, caps and joins, glass bodies |
 
-## 4. The six built-in themes
+## 4. The seven built-in themes
 
-**Confirmed list; Proposed definitions.** Each differs on every structural axis, and a unit test enforces that. **Naming:** the sixth theme is `student` / "Student" in code and in the Phase 4 brief. The owner has also called it Scholar. Nothing was renamed, and the difference is recorded in [ADR 0004](../decisions/0004-global-spaces-shell.md#student-and-scholar).
+**Confirmed list (Liquid Glass added at the owner's request, December 2026); Proposed definitions.** Each differs on every structural axis, and a unit test enforces that. **Naming:** the sixth theme is `student` / "Student" in code and in the Phase 4 brief. The owner has also called it Scholar. Nothing was renamed, and the difference is recorded in [ADR 0004](../decisions/0004-global-spaces-shell.md#student-and-scholar).
 
 | Theme | Character | Voice / Interface / Instrument | Shape, material | Marker, motion | Density |
 | --- | --- | --- | --- | --- | --- |
 | **Sylf Signature** (default) | Quiet, held in air | Newsreader / Instrument Sans / Spline Sans Mono | Soft, Aloft | Mote with an arcing flight, Glide | Comfortable |
+| **Liquid Glass** | Light, bent through water | Instrument Sans throughout | Liquid (capsules), Glass | Droplet that flows and keeps its volume, Fluid | Comfortable |
 | **Studio** | Exact, dense, nothing decorative | IBM Plex Sans / IBM Plex Sans / IBM Plex Mono | Precise, Hairline | Bar that snaps, Crisp | Compact |
 | **Arcane** | Inlaid gold and old light | Cinzel / Alegreya Sans / Alegreya Sans | Sigil, Inlay | Glowing rune that drifts, Mystic | Comfortable |
 | **Voxel** | Everything is a block you can press | Pixelify Sans / Space Grotesk / Jersey 10 | Block, Extruded | Voxel moving in steps, Stepped (12 fps) | Comfortable |
@@ -110,6 +114,7 @@ Signature received the most refinement, as the brief asked. Its palette is **Pea
 - **A custom ground decides polarity**, as on the web. A pale ground in the Night slot still gets dark ink.
 - **Mid-tone grounds** leave little contrast to spare, so surface steps compress (down to flat) and washes yield, rather than text losing contrast. The Studio explains this when it happens.
 - **More contrast** raises the targets (ink 15:1, soft 7:1, faint 4.5:1, hairlines 3:1).
+- **Glass** raises them too (soft 8:1, faint and strong lines 5.2:1, accent and signal text 7.8:1), then solves how clear floating glass can be over any backdrop. See [Liquid Glass](liquid-glass.md#the-legibility-solve).
 
 Other surfaces are never asked to contrast with a hairline: `line` is decorative. Control boundaries use `lineStrong`.
 
@@ -135,7 +140,7 @@ Each family carries optical metrics (`size`, `tracking`, `line`), so swapping a 
 | One background shared by both modes | Each theme has a **Day ground and a Night ground**, which is what makes System mode work |
 | Light or Dark | **System**, Day or Night |
 | Draft, preview tile, then Apply | **Changes apply immediately**, with Undo and Redo, and Revert to the theme as built |
-| Colors only | Fifteen axes, plus six themes and **saved themes** |
+| Colors only | Fifteen axes, plus seven themes and **saved themes** |
 | HSV board, hard to use with touch and screen readers | **Hue, Vibrance, Depth** perceptual sliders that work with every input |
 | Contrast handled silently | The Studio shows live ratios and explains any adjustment |
 | Separate draft and preview logic | `ThemeScope`: previews are real components in the real engine |
@@ -144,7 +149,7 @@ Each family carries optical metrics (`size`, `tracking`, `line`), so swapping a 
 
 **Persistence.** The store is created outside React and reads synchronously before the first frame, through `adapters.preferences`: `SharedPreferences` on Android, `UserDefaults` on iOS, `localStorage` on desktop. A corrupt record falls back to defaults, and every value is validated on load.
 
-**Accessibility preferences are not part of a theme.** Text size, more contrast and reduced motion stay when the theme changes. System reduced motion always beats a theme's animation intensity.
+**Accessibility preferences are not part of a theme.** Text size, more contrast, reduced motion and reduce transparency stay when the theme changes. System reduced motion always beats a theme's animation intensity. Reduce transparency (default: follow the system) makes glass solid; it has no effect on other materials.
 
 **Out of scope here.** Focus backdrops stay with the existing focus-background catalog and move to native with Focus (Phase 6 or later). Frames, name colors and auras stay with cosmetics.
 
@@ -168,6 +173,8 @@ Elevation has three levels (`plane`, `raised`, `float`), and `theme.surface(leve
 
 Phase 5 added `home`, `workspace` and `world`, plus `spacesHome` and `spacesWorld`: the Spaces grid with the mark in a different cell, which shows the current Space while the switcher is closed. The icon set covers the planned Spaces and tools (Today, Focus, Circle, Progress, Notes, PDFs, Whiteboard, Planner, Calendar, Timer, Sylvie, Calculator, Audio, Resources), so later phases should not need a new icon language. `SylfMark` is a sprout holding one point of light, reduced from the companion's leaf. The app icon itself is unchanged.
 
+The **Liquid** icon drawing gives the 50 glyphs that enclose a shape a glass body behind the line, softens their geometry, and turns the active mark into a glossy droplet ([Liquid Glass](liquid-glass.md#7-icons)).
+
 ## 10. Motion
 
 Everything moves through `move()` and `fade()` in `src/runtime/motion.ts`. Nothing calls `withSpring` directly, which is why a theme's character, the user's intensity and reduced motion apply everywhere with no extra work.
@@ -178,7 +185,7 @@ Everything moves through `move()` and `fade()` in `src/runtime/motion.ts`. Nothi
 | `lift` | Surfaces arriving, carrying some weight |
 | `glide` | Panels and layout: long and smooth |
 
-Stepped themes quantize to 12 fps, which turns the same animation into a pixel-art gesture. **Still** and reduced motion turn all movement into short fades while keeping state changes clear. Animations run on the UI thread and can be interrupted: a marker retargets from wherever it is.
+Stepped themes quantize to 12 fps, which turns the same animation into a pixel-art gesture. The Fluid character sets `motion.liquid`, which lets moving shapes stretch and thin while keeping their volume, and lets live glass emerge instead of fading ([Liquid Glass](liquid-glass.md#6-motion-water-physics)). **Still** and reduced motion turn all movement into short fades while keeping state changes clear. Animations run on the UI thread and can be interrupted: a marker retargets from wherever it is.
 
 ## 11. Interaction
 

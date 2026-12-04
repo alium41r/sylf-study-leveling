@@ -12,10 +12,11 @@ import { Text } from "../primitives/Text";
 import type { ViewHandle } from "../primitives/Layout";
 import { Corners } from "../primitives/Plane";
 import { Marker } from "../primitives/Marker";
+import { useGlassLens } from "../primitives/GlassLens";
 import { ThemeRelay, useTheme, useWindowClass } from "../theme/context";
 import { useDismiss } from "../runtime/dismiss";
 import { useFocusTrap } from "../runtime/focus-trap";
-import { fade, move } from "../runtime/motion";
+import { emergeScale, fade, move, surfaceOpacity } from "../runtime/motion";
 import { placeFloating, type Placement, type Rect, type Side } from "../logic/geometry";
 import { Button, type ButtonVariant } from "./Button";
 
@@ -72,13 +73,16 @@ function Scrim({ open, onPress, label = "Dismiss", transparent = false }: { open
 export interface PopoverProps { open: boolean; anchor: RefObject<ViewHandle | null>; onClose: () => void; side?: Side; children: ReactNode; label: string; width?: number; matchWidth?: boolean; point?: { x: number; y: number } }
 
 export function Popover({ open, anchor, onClose, side = "bottom", children, label, width, matchWidth, point }: PopoverProps) {
-  const present = usePresence(open, 180);
+  // Live glass shrinks back into its anchor rather than fading, so it stays mounted for the drop to close.
+  const present = usePresence(open, useTheme().glass?.emerge ? 260 : 180);
   return present ? <Portal><PopoverBody open={open} anchor={anchor} onClose={onClose} side={side} label={label} width={width} matchWidth={matchWidth} point={point}>{children}</PopoverBody></Portal> : null;
 }
 
 function PopoverBody({ open, anchor, onClose, side, children, label, width, matchWidth, point }: PopoverProps) {
   const theme = useTheme();
-  const { shape, motion, surface } = theme;
+  const { shape, motion, surface, glass } = theme;
+  const emerge = glass?.emerge ?? null;
+  const lens = useGlassLens(shape.radius.lg);
   const insets = useSafeAreaInsets();
   const windowSize = useWindowDimensions();
   const [rect, setRect] = useState<Rect | null>(point ? { x: point.x, y: point.y, width: 0, height: 0 } : null);
@@ -94,12 +98,17 @@ function PopoverBody({ open, anchor, onClose, side, children, label, width, matc
   }, [anchor, point, windowSize.width, windowSize.height]);
 
   const placement: Placement | null = rect && size ? placeFloating(rect, size, windowSize, insets, side) : null;
-  useEffect(() => { if (placement) progress.value = move(open ? 1 : 0, motion, "lift"); }, [open, !!placement, motion, progress]);
+  useEffect(() => { if (placement) progress.value = move(open ? 1 : 0, motion, open || emerge === null ? "lift" : "settle"); }, [open, !!placement, motion, progress, emerge]);
 
-  const enterTravel = motion.enterTravel * motion.amount;
-  const enterScale = 1 - (1 - motion.enterScale) * motion.amount;
+  const enterTravel = emerge === null ? motion.enterTravel * motion.amount : 0;
   const towardY = placement?.side === "top" ? 1 : placement?.side === "bottom" ? -1 : 0;
-  const animated = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value * 1.6), transform: [{ translateY: (1 - progress.value) * enterTravel * towardY }, { scale: enterScale + (1 - enterScale) * progress.value }] }));
+  // Live glass grows out of its anchor like a drop, drawn out along the way it opens.
+  const axis = placement?.side === "left" || placement?.side === "right" ? "x" : "y";
+  const origin = { top: "bottom", bottom: "top", left: "right", right: "left" }[placement?.side ?? "bottom"];
+  const animated = useAnimatedStyle(() => {
+    const { scaleX, scaleY } = emergeScale(progress.value, motion, emerge, axis);
+    return { opacity: surfaceOpacity(progress.value, emerge !== null), transform: [{ translateY: (1 - progress.value) * enterTravel * towardY }, { scaleX }, { scaleY }] };
+  });
   const tuckStyle = placement && shape.tuck ? { [`border${placement.tuck[0].toUpperCase()}${placement.tuck.slice(1)}Radius`]: 3 } : null;
   const onLayout = (event: LayoutChangeEvent) => { const { width: w, height: h } = event.nativeEvent.layout; setSize((current) => (current?.width === w && current?.height === h ? current : { width: w, height: h })); };
 
@@ -110,12 +119,12 @@ function PopoverBody({ open, anchor, onClose, side, children, label, width, matc
         ref={body as never}
         role="dialog"
         aria-label={label}
-        style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24 }, animated]}
+        style={[{ position: "absolute", left: placement?.left ?? -9999, top: placement?.top ?? 0, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24 }, emerge !== null ? { transformOrigin: origin } : null, animated]}
       >
         {/* Measure on a plain View: Reanimated's Animated.View wrapper can skip initial onLayout on web. */}
         <View
-          onLayout={onLayout}
-          style={[surface("float", "lg"), { flexShrink: 1, width: matchWidth && rect ? Math.max(rect.width, 200) : width, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24, overflow: "hidden" }, tuckStyle]}
+          onLayout={(event) => { onLayout(event); lens.onLayout?.(event); }}
+          style={[surface("float", "lg"), lens.style, { flexShrink: 1, width: matchWidth && rect ? Math.max(rect.width, 200) : width, maxHeight: windowSize.height - insets.top - insets.bottom - 24, maxWidth: windowSize.width - 24, overflow: "hidden" }, tuckStyle]}
         >
           {children}
           <Corners behind={theme.color.ground} />
@@ -235,6 +244,7 @@ export function Sheet(props: SheetProps) {
 function SheetBody({ open, onClose, title, children, footer, width = 420, modal = true, transparentBackdrop = false, headerAccessory }: SheetProps) {
   const theme = useTheme();
   const { space, motion, surface, color } = theme;
+  const whole = theme.glass?.emerge != null;
   const { size, width: windowWidth, height: windowHeight } = useWindowClass();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
@@ -266,7 +276,8 @@ function SheetBody({ open, onClose, title, children, footer, width = 420, modal 
 
   const animated = useAnimatedStyle(() => {
     const value = offset.value + dragging.value;
-    return { opacity: motion.amount === 0 ? 1 - Math.min(1, value / distance) : 1, transform: [motion.amount === 0 ? { translateY: 0 } : compact ? { translateY: value } : { translateX: value }] };
+    const shown = 1 - Math.min(1, value / distance);
+    return { opacity: motion.amount === 0 ? surfaceOpacity(shown, whole, 1) : 1, transform: [motion.amount === 0 ? { translateY: 0 } : compact ? { translateY: value } : { translateX: value }] };
   });
   const placement = compact
     ? { left: 0, right: 0, bottom: 0, maxHeight: windowHeight * 0.92 - keyboard, paddingBottom: insets.bottom }
@@ -307,10 +318,13 @@ function DialogBody({ open, onClose, title, message, actions, children }: { open
   const progress = useSharedValue(0);
   useDismiss(open, onClose);
   useFocusTrap(body, open);
-  useEffect(() => { progress.value = move(open ? 1 : 0, motion, "lift"); }, [open, motion, progress]);
-  const enterTravel = motion.enterTravel * motion.amount;
-  const enterScale = 1 - (1 - motion.enterScale) * motion.amount;
-  const animated = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value * 1.5), transform: [{ translateY: (1 - progress.value) * enterTravel }, { scale: enterScale + (1 - enterScale) * progress.value }] }));
+  const emerge = theme.glass?.emerge ?? null;
+  useEffect(() => { progress.value = move(open ? 1 : 0, motion, open || emerge === null ? "lift" : "settle"); }, [open, motion, progress, emerge]);
+  const enterTravel = emerge === null ? motion.enterTravel * motion.amount : 0;
+  const animated = useAnimatedStyle(() => {
+    const { scaleX, scaleY } = emergeScale(progress.value, motion, emerge, "y");
+    return { opacity: surfaceOpacity(progress.value, emerge !== null, 1.5), transform: [{ translateY: (1 - progress.value) * enterTravel }, { scaleX }, { scaleY }] };
+  });
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center", padding: space.xl }]}>
       <Scrim open={open} onPress={onClose} />
@@ -330,7 +344,7 @@ function DialogBody({ open, onClose, title, message, actions, children }: { open
 /** The command palette's frame: a panel near the top of the screen, over everything, the way a launcher drops in. The caller
  *  supplies the search field and the results; the frame brings the scrim, the motion, Escape and the focus trap. */
 export function Spotlight({ open, onClose, label, width = 640, children }: { open: boolean; onClose: () => void; label: string; width?: number; children: ReactNode }) {
-  const present = usePresence(open, 180);
+  const present = usePresence(open, useTheme().glass?.emerge ? 260 : 180);
   return present ? <Portal><SpotlightBody open={open} onClose={onClose} label={label} width={width}>{children}</SpotlightBody></Portal> : null;
 }
 
@@ -343,15 +357,18 @@ function SpotlightBody({ open, onClose, label, width, children }: { open: boolea
   const progress = useSharedValue(0);
   useDismiss(open, onClose);
   useFocusTrap(body, open);
-  useEffect(() => { progress.value = move(open ? 1 : 0, motion, "lift"); }, [open, motion, progress]);
-  const travel = motion.enterTravel * motion.amount;
-  const enterScale = 1 - (1 - motion.enterScale) * motion.amount;
-  const animated = useAnimatedStyle(() => ({ opacity: Math.min(1, progress.value * 1.5), transform: [{ translateY: (progress.value - 1) * travel }, { scale: enterScale + (1 - enterScale) * progress.value }] }));
+  const emerge = theme.glass?.emerge ?? null;
+  useEffect(() => { progress.value = move(open ? 1 : 0, motion, open || emerge === null ? "lift" : "settle"); }, [open, motion, progress, emerge]);
+  const travel = emerge === null ? motion.enterTravel * motion.amount : 0;
+  const animated = useAnimatedStyle(() => {
+    const { scaleX, scaleY } = emergeScale(progress.value, motion, emerge, "y");
+    return { opacity: surfaceOpacity(progress.value, emerge !== null, 1.5), transform: [{ translateY: (progress.value - 1) * travel }, { scaleX }, { scaleY }] };
+  });
   const top = insets.top + Math.min(110, Math.max(space.lg, height * 0.12));
   return (
     <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { alignItems: "center", paddingTop: top, paddingHorizontal: space.md }]}>
       <Scrim open={open} onPress={onClose} label={`Close ${label}`} />
-      <Animated.View ref={body as never} role="dialog" aria-modal aria-label={label} accessibilityViewIsModal style={[surface("float", "xl"), { width: "100%", maxWidth: width, maxHeight: Math.max(240, height - top - insets.bottom - space.lg), overflow: "hidden" }, animated]}>
+      <Animated.View ref={body as never} role="dialog" aria-modal aria-label={label} accessibilityViewIsModal style={[surface("float", "xl"), { width: "100%", maxWidth: width, maxHeight: Math.max(240, height - top - insets.bottom - space.lg), overflow: "hidden" }, emerge !== null ? { transformOrigin: "top" } : null, animated]}>
         {children}
         <Corners behind={theme.color.scrim} />
       </Animated.View>
@@ -394,7 +411,9 @@ export function NoticeHost({ children }: { children: ReactNode }) {
 
 function NoticeCard({ item, onDismiss }: { item: NoticeRecord; onDismiss: () => void }) {
   const theme = useTheme();
-  const { motion, space, surface, color } = theme;
+  const { motion, space, surface, color, shape } = theme;
+  const emerge = theme.glass?.emerge ?? null;
+  const lens = useGlassLens(shape.radius.md);
   const progress = useSharedValue(0);
   const swipe = useSharedValue(0);
   useEffect(() => { progress.value = move(1, motion, "lift"); }, [motion, progress]);
@@ -404,11 +423,16 @@ function NoticeCard({ item, onDismiss }: { item: NoticeRecord; onDismiss: () => 
     onUpdate: (event) => { "worklet"; swipe.value = event.translationX; },
     onFinalize: () => { "worklet"; if (Math.abs(swipe.value) > 90) scheduleOnRN(gone); else swipe.value = move(0, motion); },
   });
-  const animated = useAnimatedStyle(() => ({ opacity: progress.value * (1 - Math.min(1, Math.abs(swipe.value) / 180)), transform: [{ translateY: (1 - progress.value) * 12 }, { translateX: swipe.value }] }));
+  // Live glass rises out of the edge as a drop and is swiped away whole; everything else fades.
+  const animated = useAnimatedStyle(() => {
+    const { scaleX, scaleY } = emergeScale(progress.value, motion, emerge, "x");
+    const shown = emerge !== null ? surfaceOpacity(progress.value, true) : progress.value * (1 - Math.min(1, Math.abs(swipe.value) / 180));
+    return { opacity: shown, transform: [{ translateY: (1 - progress.value) * 12 }, { translateX: swipe.value }, { scaleX }, { scaleY }] };
+  });
   const mark = { neutral: color.accent.mote, positive: color.positive.mark, caution: color.caution.mark, critical: color.critical.mark }[item.tone];
   return (
     <GestureDetector gesture={pan}>
-      <Animated.View role="alert" style={[surface("float", "md"), { flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.lg, paddingRight: space.sm, minHeight: 44, maxWidth: 520 }, animated]}>
+      <Animated.View role="alert" onLayout={lens.onLayout} style={[surface("float", "md"), lens.style, { flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: space.lg, paddingRight: space.sm, minHeight: 44, maxWidth: 520 }, emerge !== null ? { transformOrigin: "bottom" } : null, animated]}>
         <Marker color={mark} />
         <Text variant="small" style={{ flexShrink: 1, paddingVertical: space.sm }}>{item.message}</Text>
         {item.action ? <Button size="small" variant="ghost" title={item.action.label} onPress={() => { item.action?.onPress(); onDismiss(); }} /> : <View style={{ width: space.sm }} />}

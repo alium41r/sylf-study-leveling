@@ -18,19 +18,25 @@ export interface ButtonProps extends Omit<PressProps, "children" | "label" | "bo
 }
 
 function useButtonColors(variant: ButtonVariant) {
-  const { color, surface } = useTheme();
+  const { color, surface, glass } = useTheme();
+  // Glass lights filled buttons with a sheen their labels have been checked against, and makes the quiet button a pane
+  // of glass with a lit rim.
+  const lit = glass?.sheenOnFill || undefined;
   switch (variant) {
-    case "emphasis": return { background: color.emphasis.fill, foreground: color.emphasis.on, border: "transparent" };
-    case "solid": return { background: color.inverse.fill, foreground: color.inverse.on, border: "transparent" };
-    case "critical": return { background: color.critical.wash, foreground: color.critical.ink, border: "transparent" };
-    case "quiet": return { background: surface("raised").backgroundColor, foreground: color.ink, border: color.line };
-    default: return { background: "transparent", foreground: color.ink, border: "transparent" };
+    case "emphasis": return { background: color.emphasis.fill, foreground: color.emphasis.on, border: "transparent", image: lit };
+    case "solid": return { background: color.inverse.fill, foreground: color.inverse.on, border: "transparent", image: lit };
+    case "critical": return { background: color.critical.wash, foreground: color.critical.ink, border: "transparent", image: undefined };
+    case "quiet": {
+      const pane = surface("raised");
+      return { background: pane.backgroundColor, foreground: color.ink, border: glass ? pane.borderColor : color.line, image: pane.backgroundImage };
+    }
+    default: return { background: "transparent", foreground: color.ink, border: "transparent", image: undefined };
   }
 }
 
 export function Button({ title, variant = "quiet", size = "regular", icon, trailingIcon, fill, busy, style, ...rest }: ButtonProps) {
   const theme = useTheme();
-  const { shape, space, material, type } = theme;
+  const { shape, space, material, type, glass, palette } = theme;
   const base = useControlHeight();
   const height = size === "small" ? Math.round(base * 0.82) : base;
   const colors = useButtonColors(variant);
@@ -44,12 +50,14 @@ export function Button({ title, variant = "quiet", size = "regular", icon, trail
       busy={busy}
       feedback="sink"
       height={height}
-      radius={shape.radius.md}
+      radius={shape.capsule ? height / 2 : shape.radius.md}
       style={[fill ? { alignSelf: "stretch" } : { alignSelf: "flex-start" }, style]}
       bodyStyle={{
         flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm,
         paddingHorizontal: size === "small" ? space.md : space.lg + 2,
         backgroundColor: colors.background, borderColor: blocky ? theme.color.lineStrong : colors.border, borderWidth: border,
+        ...(colors.image ? { backgroundImage: colors.image } : null),
+        ...(glass && variant !== "ghost" && variant !== "critical" ? { boxShadow: [palette.shadow.low, glass.ring].filter(Boolean).join(", ") } : null),
         ...(blocky ? { boxShadow: `0px ${material.pressDepth + 1}px 0px ${theme.color.lineStrong}`, marginBottom: material.pressDepth + 1 } : null),
       }}
     >
@@ -82,7 +90,7 @@ export function IconButton({ icon, label, active, size = "regular", bare, style,
       disabled={disabled}
       selected={active}
       height={side}
-      radius={shape.radius.md}
+      radius={shape.capsule ? side / 2 : shape.radius.md}
       hitSlop={format === "touch" && side < 44 ? (44 - side) / 2 : undefined}
       accessibilityHint={Platform.OS === "web" ? undefined : rest.hint}
       style={[{ alignSelf: "flex-start" }, style]}

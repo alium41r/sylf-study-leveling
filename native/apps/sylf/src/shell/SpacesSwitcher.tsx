@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
-import { Corners, Icon, Press, Text, Tooltip, TravellingMarker, move, useDismiss, useTheme, useWindowClass, type IconName, type ViewHandle } from "@sylf/design-system";
+import { Corners, Icon, Press, Text, Tooltip, TravellingMarker, move, surfaceOpacity, useDismiss, useGlassLens, useTheme, useWindowClass, type IconName, type ViewHandle } from "@sylf/design-system";
 import { SPACE_LABELS, fitSwitcher, spaceForDigit, tabForKey, type SpaceId } from "@sylf/spaces";
 import { useShellMetrics, useSpaces, useSpacesStore } from "./context";
 import { SPACES_SHORTCUT, useSpaceKeys } from "./shell-keys";
@@ -96,11 +96,14 @@ export function SpacesSwitcher({ onReach }: { onReach: (right: number | null) =>
   };
 
   const fading = motion.amount === 0;
+  // Live glass is never faded (an ancestor below full opacity cuts its backdrop off); the lens bends what is behind the bar.
+  const whole = theme.glass?.emerge != null;
+  const lens = useGlassLens(growingSurface.borderRadius, ready ? { width: expanded, height: control } : null);
   // Scaling costs no layout: a changing width commits a new shadow tree on every frame of the animation.
   const start = control / Math.max(expanded, control);
   const plate = useAnimatedStyle(() => ({
     transform: [{ scaleX: fading ? 1 : start + (1 - start) * progress.value }],
-    opacity: fading ? progress.value : Math.min(1, progress.value * 5),
+    opacity: surfaceOpacity(progress.value, whole, fading ? 1 : 5),
   }));
   // The small plate gives way as the bar arrives, or its corners would show through the bar's.
   const restingPlate = useAnimatedStyle(() => ({ opacity: 1 - Math.min(1, progress.value * 5) }));
@@ -123,7 +126,7 @@ export function SpacesSwitcher({ onReach }: { onReach: (right: number | null) =>
       <View pointerEvents="box-none" style={{ position: "absolute", top, left, right: insets.right + edge, height: control }}>
         <Animated.View pointerEvents="none" style={[surface("raised", "md"), { position: "absolute", top: 0, left: 0, width: control, height: control }, restingPlate]}><Corners behind={color.ground} /></Animated.View>
         {ready ? <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, height: control, width: expanded, borderRadius: growingSurface.borderRadius, boxShadow }, barShadow]} /> : null}
-        {ready ? <Animated.View pointerEvents="none" style={[growingSurface, { position: "absolute", top: 0, left: 0, height: control, width: expanded, transformOrigin: "left center" }, plate]}><Corners behind={color.ground} /></Animated.View> : null}
+        {ready ? <Animated.View pointerEvents="none" style={[growingSurface, lens.style, { position: "absolute", top: 0, left: 0, height: control, width: expanded, transformOrigin: "left center" }, plate]}><Corners behind={color.ground} /></Animated.View> : null}
         <View pointerEvents="box-none" style={{ flexDirection: "row", alignItems: "center", height: control }}>
           <Tooltip text="Spaces" shortcut={SPACES_SHORTCUT}>
             {(tooltip) => (

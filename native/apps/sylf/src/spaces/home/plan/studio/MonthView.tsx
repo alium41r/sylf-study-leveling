@@ -8,7 +8,7 @@ import Animated from "react-native-reanimated";
 import { Icon, IconButton, Marker, Press, Text, firstOfMonth, monthOf, monthTitle, shiftDays, shiftMonth, useInputFormat, useTheme, useWindowClass, weekIndex, weekdayNames, withAlpha, type MonthRef } from "@sylf/design-system";
 import { planning } from "@sylf/shared";
 import { blockMinutes, clockLabel, compactLabel, dayLabel, formatMinutes, itemOf, live, subjectColour, titleOf } from "./format";
-import { useDragMove } from "./drag";
+import { dragOutline, useDragMove } from "./drag";
 import { movable } from "./Timeline";
 
 type Block = planning.Block;
@@ -63,7 +63,7 @@ function MonthChip({ block, index, cellWidth, rows, draggable, onLift, onSlot, o
   const drag = useDragMove({ enabled: draggable, x: index, y: 0, slotOf, onLift: lift, onSlot: slot, onDrop: drop });
   const body = (
     <Animated.View style={drag.style}>
-      <Animated.View pointerEvents="none" style={[theme.surface("float", "xs"), { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "transparent" }, drag.shadow]} />
+      <Animated.View pointerEvents="none" style={[dragOutline(theme.surface("float", "xs")), { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, drag.shadow]} />
       {children}
     </Animated.View>
   );

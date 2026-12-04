@@ -9,7 +9,7 @@ const ADB = process.env.ADB ?? path.join(process.env.ANDROID_HOME ?? `${process.
 const PACKAGE = "app.sylf.client";
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? "android-design-check");
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const screenshot = (name) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
@@ -25,7 +25,8 @@ if (!process.argv.includes("--skip-themes")) {
   await sleep(800);
   for (const theme of THEMES) {
     for (const mode of ["light", "dark"]) {
-      for (const chapter of ["studio", "controls"]) {
+      // Liquid Glass also shows its own chapter: frosted glass over vivid content, its controls and icons.
+      for (const chapter of theme === "liquid" ? ["studio", "controls", "glass"] : ["studio", "controls"]) {
         link(`chapter=${chapter}&theme=${theme}&mode=${mode}`);
         await sleep(1100);
         screenshot(`theme-${theme}-${mode}-${chapter}`);

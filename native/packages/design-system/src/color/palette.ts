@@ -13,6 +13,12 @@ export interface PaletteInput {
   accentHex: string;
   presence?: Presence;
   moreContrast?: boolean;
+  /**
+   * Glass paints light inside its surfaces (a white sheen up to `sheen`) and lets what is behind show through when it
+   * floats. Every role is then also solved against the lit surfaces, with vibrancy headroom above the usual targets, so
+   * the engine can keep text legible while the backdrop shifts (theme/glass.ts spends that headroom on transparency).
+   */
+  glass?: { sheen: number };
 }
 
 export interface ToneColors { ink: string; wash: string; mark: string }
@@ -68,6 +74,26 @@ export const contrast = (a: string, b: string) => appearance.getContrastRatio(a,
 const worst = (color: string, surfaces: string[]) => surfaces.reduce((min, surface) => Math.min(min, contrast(color, surface)), Infinity);
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+const channels = (hex: string) => { const v = parseInt(hex.slice(1, 7), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+/**
+ * `top` at `alpha` over `bottom`, composited as displays do: per channel in sRGB. Chromium and Android both blend
+ * gamma-encoded values (measured in Electron 45: 50% black over white is 127).
+ */
+export function composite(top: string, alpha: number, bottom: string): string {
+  const t = channels(top);
+  const b = channels(bottom);
+  return `#${t.map((c, i) => Math.round(Math.min(255, Math.max(0, c * alpha + b[i] * (1 - alpha)))).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Role targets. Glass adds vibrancy headroom: text reads a little firmer on glass, as it does on Apple's. */
+function roleTargets(moreContrast: boolean, glass: boolean) {
+  if (moreContrast) return { ink: 15, soft: 7, faint: 4.5, line: 3, strong: 4.5, accent: 7, mote: 3.2, focus: 3.4, tone: 7, mark: 3 };
+  // Glass shows what is behind it only as far as its inks allow: every role is checked over the brightest and darkest
+  // backdrop the glass can show, so firmer inks buy clearer glass. These roughly double what shows through.
+  if (glass) return { ink: 13, soft: 8, faint: 5.2, line: 1.32, strong: 5.2, accent: 7.8, mote: 5.8, focus: 5.8, tone: 7.8, mark: 5 };
+  return { ink: 13, soft: 5.6, faint: 3.6, line: 1.32, strong: 3, accent: 4.5, mote: 3.2, focus: 3.4, tone: 4.5, mark: 3 };
+}
+
 /** The polarity whose ink reads best on a ground. Mirrors the web rule's intent with the true best-contrast ink. */
 export function groundPolarity(groundHex: string): Polarity {
   return contrast(groundHex, WHITE) >= contrast(groundHex, BLACK) ? "dark" : "light";
@@ -109,9 +135,9 @@ function buildSurfaces(ground: Oklch, groundHex: string, polarity: Polarity, tin
   throw new Error("unreachable");
 }
 
-function tone(hue: number, chroma: number, surfaces: string[], plane: string, polarity: Polarity, inkTarget: number): ToneColors {
+function tone(hue: number, chroma: number, surfaces: string[], plane: string, polarity: Polarity, inkTarget: number, markTarget: number): ToneColors {
   const base = hexToOklch(plane);
-  const mark = solve(hue, chroma * 1.15, surfaces, 3, polarity);
+  const mark = solve(hue, chroma * 1.15, surfaces, markTarget, polarity);
   const wash = oklchToHex({ ...base, c: Math.max(base.c, chroma * 0.26), h: hue });
   const ink = solve(hue, chroma, [...surfaces, wash], inkTarget, polarity);
   // As with the accent wash, a tint that costs the text its contrast is dropped.
@@ -119,24 +145,26 @@ function tone(hue: number, chroma: number, surfaces: string[], plane: string, po
   return { ink: solve(hue, chroma, surfaces, inkTarget, polarity), wash: plane, mark };
 }
 
-export function resolvePalette({ groundHex, accentHex, presence = "balanced", moreContrast = false }: PaletteInput): Palette {
+export function resolvePalette({ groundHex, accentHex, presence = "balanced", moreContrast = false, glass }: PaletteInput): Palette {
   const ground = groundHex.toLowerCase();
   const polarity = groundPolarity(ground);
   const groundOk = hexToOklch(ground);
   const accentOk = hexToOklch(accentHex);
   const surfaces = buildSurfaces(groundOk, ground, polarity, presence === "vivid" ? accentOk : null);
   const { sunken, plane, raised, float, compressed } = surfaces;
-  const all = [ground, sunken, plane, raised, float];
+  const tones = [ground, sunken, plane, raised, float];
+  // On glass every role must also hold where the sheen lights the surface.
+  const all = glass && glass.sheen > 0 ? [...tones, ...tones.map((surface) => composite(WHITE, glass.sheen, surface))] : tones;
   const inkHue = presence === "vivid" ? accentOk.h : groundOk.h;
   const inkChroma = Math.min(0.018, Math.max(groundOk.c * 0.6, 0.006));
 
-  const targets = moreContrast ? { ink: 15, soft: 7, faint: 4.5, line: 3 } : { ink: 13, soft: 5.6, faint: 3.6, line: 1.32 };
+  const targets = roleTargets(moreContrast, !!glass);
   const ink = solve(inkHue, inkChroma, all, targets.ink, polarity);
   const inkSoft = solve(inkHue, inkChroma, all, targets.soft, polarity);
   const inkFaint = solve(inkHue, inkChroma, all, targets.faint, polarity);
   const inkGhost = mixColors(plane, inkFaint, 0.55);
   const line = solve(inkHue, inkChroma, [ground, plane, raised], targets.line, polarity);
-  const lineStrong = solve(inkHue, inkChroma, all, moreContrast ? 4.5 : 3, polarity);
+  const lineStrong = solve(inkHue, inkChroma, all, targets.strong, polarity);
 
   // The fill keeps the user's exact color whenever it is visible against the ground; otherwise it moves only in lightness.
   const fillVisible = worst(accentHex, [ground, plane]) >= 3;
@@ -144,7 +172,7 @@ export function resolvePalette({ groundHex, accentHex, presence = "balanced", mo
   const on = solveOn(fill, accentOk);
   const washMix = { quiet: 0.09, balanced: 0.15, vivid: 0.24 }[presence];
   // On mid-tone grounds a full-strength wash can leave accent text no room, so the wash yields to the text.
-  const inkTarget = moreContrast ? 7 : 4.5;
+  const inkTarget = targets.accent;
   let wash = plane;
   let accentInk = solve(accentOk.h, accentOk.c, all, inkTarget, polarity);
   for (const strength of [1, 0.66, 0.33]) {
@@ -152,7 +180,7 @@ export function resolvePalette({ groundHex, accentHex, presence = "balanced", mo
     const candidateInk = solve(accentOk.h, accentOk.c, [...all, candidate], inkTarget, polarity);
     if (worst(candidateInk, [...all, candidate]) >= Math.min(inkTarget, 4.5)) { wash = candidate; accentInk = candidateInk; break; }
   }
-  const mote = solve(accentOk.h, Math.max(accentOk.c, 0.04), all, 3.2, polarity);
+  const mote = solve(accentOk.h, Math.max(accentOk.c, 0.04), all, targets.mote, polarity);
   const accentLine = mixColors(plane, fill, 0.5);
 
   const inverse = { fill: ink, on: ground };
@@ -172,11 +200,11 @@ export function resolvePalette({ groundHex, accentHex, presence = "balanced", mo
       hover: withAlpha(overlay, hoverAlpha),
       press: withAlpha(overlay, pressAlpha),
       selected: withAlpha(overlay, selectedAlpha),
-      focus: solve(accentOk.h, clamp(accentOk.c, 0.08, 0.3), all, 3.4, polarity),
+      focus: solve(accentOk.h, clamp(accentOk.c, 0.08, 0.3), all, targets.focus, polarity),
       scrim: withAlpha(polarity === "dark" ? BLACK : "#1a1626", polarity === "dark" ? 0.52 : 0.26),
-      positive: tone(160, 0.12, all, plane, polarity, moreContrast ? 7 : 4.5),
-      caution: tone(78, 0.12, all, plane, polarity, moreContrast ? 7 : 4.5),
-      critical: tone(24, 0.16, all, plane, polarity, moreContrast ? 7 : 4.5),
+      positive: tone(160, 0.12, all, plane, polarity, targets.tone, targets.mark),
+      caution: tone(78, 0.12, all, plane, polarity, targets.tone, targets.mark),
+      critical: tone(24, 0.16, all, plane, polarity, targets.tone, targets.mark),
     },
     shadow: {
       low: `0px 1px 2px rgba(${shadowColor}, ${a[0]})`,

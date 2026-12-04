@@ -274,7 +274,9 @@ export const WindowView = memo(function WindowView({ window, title, focused, lif
     else nudge(name === "moveLeft" ? -2 : name === "moveRight" ? 2 : 0, name === "moveUp" ? -2 : name === "moveDown" ? 2 : 0, false);
   };
 
-  const { boxShadow, ...flat } = surface("float", "lg") as ReturnType<typeof surface> & { boxShadow?: string };
+  // Windows stay solid on glass: a live blur under a window would be redrawn on every frame of a drag, and what showed
+  // through would be the canvas's clutter rather than light.
+  const { boxShadow, ...flat } = surface("float", "lg", { backdrop: "none" }) as ReturnType<typeof surface> & { boxShadow?: string };
   const handleSize = format === "touch" ? 28 : 14;
   return (
     <Animated.View

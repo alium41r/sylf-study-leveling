@@ -186,6 +186,7 @@ function AccessSection() {
       <Slider label="Text size" min={TEXT_SCALE_RANGE.min} max={TEXT_SCALE_RANGE.max} step={0.05} ticks value={access.textScale} format={(v) => `${Math.round(v * 100)}%`} onChange={() => undefined} onCommit={(textScale) => store.setAccess({ textScale })} />
       <Row gap="md" justify="space-between"><Stack flex={1}><Text variant="small">More contrast</Text><Text variant="caption" tone="soft">Stronger text and outlines.</Text></Stack><Toggle label="More contrast" value={access.contrast === "more"} onChange={(on) => store.setAccess({ contrast: on ? "more" : "system" })} /></Row>
       <Row gap="md" justify="space-between"><Stack flex={1}><Text variant="small">Reduce motion</Text><Text variant="caption" tone="soft">Replaces movement with short fades.</Text></Stack><Toggle label="Reduce motion" value={access.motion === "reduced"} onChange={(on) => store.setAccess({ motion: on ? "reduced" : "system" })} /></Row>
+      <Row gap="md" justify="space-between"><Stack flex={1}><Text variant="small">Reduce transparency</Text><Text variant="caption" tone="soft">Glass turns solid and stops blurring.</Text></Stack><Toggle label="Reduce transparency" value={access.transparency === "reduced"} onChange={(on) => store.setAccess({ transparency: on ? "reduced" : "system" })} /></Row>
     </Stack>
   );
 }

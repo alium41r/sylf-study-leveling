@@ -9,7 +9,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
 const GROUPS = ["sync", "restart", "finish", "world", "keys", "a11y", "sizes", "themes", "motion", "renders", "frames", "retention"];
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "tablet-landscape", width: 1200, height: 740 }, { name: "tablet-portrait", width: 800, height: 740 }, { name: "medium", width: 700, height: 740 }, { name: "split", width: 600, height: 740 }, { name: "compact", width: 480, height: 740 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }, { name: "tiny", width: 340, height: 400 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));

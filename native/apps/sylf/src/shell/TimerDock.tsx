@@ -9,7 +9,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { modes } from "@sylf/shared";
-import { Button, Corners, Divider, Icon, IconButton, Marker, Press, Segmented, Text, Tooltip, fade, move, useDismiss, useFocusTrap, useTheme, type ViewHandle } from "@sylf/design-system";
+import { Button, Corners, Divider, Icon, IconButton, Marker, Press, Segmented, Text, Tooltip, fade, move, surfaceOpacity, useDismiss, useFocusTrap, useGlassLens, useTheme, type ViewHandle } from "@sylf/design-system";
 import { formatSessionClock, sessionCustomIntervals, sessionLengthLabel, type SessionStatus, type ToolId } from "@sylf/spaces";
 import { useDockMetrics, useHomeNavigation, useSessionReadout, useSessionState, useSpacesStore, useStudySession, useWorkspaceModel } from "./context";
 import { SESSION_STATUS_LABELS, SessionActions, SessionClock, SessionLengths, SessionNote, SessionProgress, SessionSubject, speakReadout } from "./session/SessionParts";
@@ -92,7 +92,7 @@ function DockPanel({ open, onClose, onGo }: { open: boolean; onClose: () => void
 }
 
 export function TimerDock({ barReach, audioOnly = false, onCloseAudio }: { barReach: number | null; audioOnly?: boolean; onCloseAudio?: () => void }) {
-  const { color, motion, space, surface } = useTheme();
+  const { color, motion, space, surface, glass } = useTheme();
   const session = useStudySession();
   const { active } = useSessionState();
   const status = session.status();
@@ -180,9 +180,12 @@ export function TimerDock({ barReach, audioOnly = false, onCloseAudio }: { barRe
   useEffect(() => { away.value = fade(covered ? 1 : 0, motion); }, [covered, motion, away]);
 
   const fading = motion.amount === 0;
+  // Live glass is never faded (an ancestor below full opacity cuts its backdrop off); the lens bends what is behind the panel.
+  const whole = glass?.emerge != null;
+  const lens = useGlassLens(plate.borderRadius, panelHeight ? { width: panelWidth, height: panelHeight } : null);
   const start = restWidth / Math.max(panelWidth, restWidth);
   const grown = useAnimatedStyle(() => ({
-    opacity: fading ? progress.value : Math.min(1, progress.value * 5),
+    opacity: surfaceOpacity(progress.value, whole, fading ? 1 : 5),
     transform: fading ? [] : [{ scale: start + (1 - start) * progress.value }],
   }));
   const content = useAnimatedStyle(() => ({ opacity: fading ? 1 : Math.min(1, Math.max(0, (progress.value - 0.35) / 0.4)) }));
@@ -217,7 +220,7 @@ export function TimerDock({ barReach, audioOnly = false, onCloseAudio }: { barRe
             importantForAccessibility={open ? "auto" : "no-hide-descendants"}
             pointerEvents={open ? "auto" : "none"}
             onLayout={onPanelLayout}
-            style={[plate, { position: "absolute", top, left: panelLeft, width: panelWidth, maxHeight: panelMaxHeight, overflow: "hidden", transformOrigin: `${Math.round(panelOrigin * 100)}% 0%` }, open ? null : hiddenOnWeb, grown]}
+            style={[plate, lens.style, { position: "absolute", top, left: panelLeft, width: panelWidth, maxHeight: panelMaxHeight, overflow: "hidden", transformOrigin: `${Math.round(panelOrigin * 100)}% 0%` }, open ? null : hiddenOnWeb, grown]}
           >
             <Animated.View style={[{ flexShrink: 1, minHeight: 0 }, content]}>
               <GestureDetector gesture={push} touchAction="pan-x">

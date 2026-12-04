@@ -6,12 +6,13 @@ import { Button, IconButton, Row, SafeArea, Segmented, SylfMark, Text, ThemeStud
 import { DocumentsChapter, ColorChapter, IconsChapter, IdentityChapter, PersonalitiesChapter, ShapeChapter, TypeChapter } from "./chapters-foundation";
 import { ControlsChapter, FeedbackChapter, FieldsChapter, InputChapter, LayoutChapter, MotionChapter, OverlaysChapter } from "./chapters-components";
 import { SystemChapter } from "./SystemChapter";
+import { GlassChapter } from "./chapters-glass";
 
 const CHAPTERS = [
   { value: "identity", label: "Identity" }, { value: "studio", label: "Theme Studio" }, { value: "color", label: "Color" }, { value: "type", label: "Type" },
   { value: "shape", label: "Surfaces" }, { value: "icons", label: "Icons" }, { value: "personalities", label: "Themes" }, { value: "controls", label: "Controls" },
   { value: "fields", label: "Fields" }, { value: "overlays", label: "Overlays" }, { value: "feedback", label: "Feedback" }, { value: "layout", label: "Layout" },
-  { value: "motion", label: "Motion" }, { value: "input", label: "Input" }, { value: "documents", label: "Documents" }, { value: "system", label: "System" },
+  { value: "motion", label: "Motion" }, { value: "input", label: "Input" }, { value: "documents", label: "Documents" }, { value: "glass", label: "Glass" }, { value: "system", label: "System" },
 ] as const;
 
 type ChapterId = (typeof CHAPTERS)[number]["value"];
@@ -29,7 +30,7 @@ function StudioChapter() {
 
 const PAGES: Record<ChapterId, () => ReactNode> = {
   identity: IdentityChapter, studio: StudioChapter, color: ColorChapter, type: TypeChapter, shape: ShapeChapter, icons: IconsChapter, personalities: PersonalitiesChapter,
-  controls: ControlsChapter, fields: FieldsChapter, overlays: OverlaysChapter, feedback: FeedbackChapter, layout: LayoutChapter, motion: MotionChapter, input: InputChapter, documents: DocumentsChapter, system: SystemChapter,
+  controls: ControlsChapter, fields: FieldsChapter, overlays: OverlaysChapter, feedback: FeedbackChapter, layout: LayoutChapter, motion: MotionChapter, input: InputChapter, documents: DocumentsChapter, glass: GlassChapter, system: SystemChapter,
 };
 
 export default function Showcase({ chapter: requested, request, onExit }: { chapter: string | null; request: number; onExit: () => void }) {

@@ -176,7 +176,7 @@ export interface MotionCharacter {
   lift: SpringTokens;
   /** Panels and layout: long and smooth. */
   glide: SpringTokens;
-  /** Frames per second when quantized (Voxel), otherwise 0. */
+  /** Frames per second when quantized, otherwise 0. No built-in character quantizes: 12 fps read as lag. */
   steps: number;
   /** Fraction a surface scales from while arriving. */
   enterScale: number;
@@ -195,7 +195,10 @@ export const MOTION_CHARACTERS: Record<MotionId, MotionCharacter> = {
   glide: { label: "Glide", settle: { damping: 30, stiffness: 520, mass: 1 }, lift: { damping: 26, stiffness: 300, mass: 1 }, glide: { damping: 32, stiffness: 210, mass: 1 }, steps: 0, enterScale: 0.975, enterTravel: 8, pressScale: 0.975, liquid: 0 },
   crisp: { label: "Crisp", settle: { damping: 42, stiffness: 900, mass: 1 }, lift: { damping: 40, stiffness: 680, mass: 1 }, glide: { damping: 40, stiffness: 480, mass: 1 }, steps: 0, enterScale: 0.992, enterTravel: 3, pressScale: 0.99, liquid: 0 },
   mystic: { label: "Mystic", settle: { damping: 28, stiffness: 340, mass: 1 }, lift: { damping: 24, stiffness: 150, mass: 1 }, glide: { damping: 30, stiffness: 130, mass: 1 }, steps: 0, enterScale: 0.96, enterTravel: 14, pressScale: 0.98, liquid: 0 },
-  stepped: { label: "Stepped", settle: { damping: 40, stiffness: 800, mass: 1 }, lift: { damping: 36, stiffness: 560, mass: 1 }, glide: { damping: 36, stiffness: 420, mass: 1 }, steps: 12, enterScale: 1, enterTravel: 8, pressScale: 1, liquid: 0 },
+  // Voxel's character. It used to quantize every animation to 12 fps, which read as lag rather than pixel art: a press
+  // got two frames. Blocks now snap: fast, critically damped springs at full frame rate that land square, with no
+  // overshoot, no squash and no scale, so the extruded press and the blocky marker keep the feel without the stutter.
+  stepped: { label: "Snap", settle: { damping: 60, stiffness: 900, mass: 1 }, lift: { damping: 50, stiffness: 620, mass: 1 }, glide: { damping: 43, stiffness: 460, mass: 1 }, steps: 0, enterScale: 1, enterTravel: 6, pressScale: 1, liquid: 0 },
   bounce: { label: "Bounce", settle: { damping: 15, stiffness: 340, mass: 1 }, lift: { damping: 15, stiffness: 210, mass: 1 }, glide: { damping: 20, stiffness: 180, mass: 1 }, steps: 0, enterScale: 0.92, enterTravel: 10, pressScale: 0.95, liquid: 0 },
   turn: { label: "Page turn", settle: { damping: 34, stiffness: 460, mass: 1 }, lift: { damping: 34, stiffness: 240, mass: 1 }, glide: { damping: 36, stiffness: 190, mass: 1 }, steps: 0, enterScale: 1, enterTravel: 5, pressScale: 0.992, liquid: 0 },
   // Water has weight and a little give: controls settle with barely any overshoot (damping ratio 0.79), arriving surfaces

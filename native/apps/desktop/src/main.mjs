@@ -11,6 +11,7 @@ import { runBackendCheck, startBackendStub } from "./checks/backend-check.mjs";
 import { runJourneyCheck } from "./checks/journey-check.mjs";
 import { runStudioCheck } from "./checks/studio-check.mjs";
 import { runDesignCheck } from "./checks/design-check.mjs";
+import { runFocusToolsCheck } from "./checks/focus-tools-check.mjs";
 import { runReviewCapture } from "./checks/review-capture.mjs";
 import { runSelfTest } from "./checks/self-test.mjs";
 import { runSessionCheck } from "./checks/session-check.mjs";
@@ -31,7 +32,11 @@ const WORLD_CHECK = process.argv.includes("--sylf-world-check");
 const SESSION_CHECK = process.argv.includes("--sylf-session-check");
 const REVIEW_CAPTURE = process.argv.includes("--sylf-review-capture");
 const FRONTEND_CHECK = process.argv.includes("--sylf-frontend-check");
-const FIXTURE_CHECK = FRONTEND_CHECK || SPACES_CHECK || HOME_CHECK || WORKSPACE_CHECK || WORLD_CHECK || SESSION_CHECK;
+const FOCUS_TOOLS_CHECK = process.argv.includes("--sylf-focus-tools-check");
+// Opens the packaged app signed in to the loopback fixture and leaves it for a person or an agent to drive. It runs
+// no check. `SYLF_INSPECT_QUERY` (an app link query such as `space=home&home=focus&theme=voxel`) picks the screen.
+const INSPECT = process.argv.includes("--sylf-inspect");
+const FIXTURE_CHECK = FRONTEND_CHECK || SPACES_CHECK || HOME_CHECK || WORKSPACE_CHECK || WORLD_CHECK || SESSION_CHECK || FOCUS_TOOLS_CHECK || INSPECT;
 const BACKEND_CHECK = process.argv.includes("--sylf-backend-check");
 const JOURNEY_CHECK = process.argv.includes("--sylf-journey-check");
 const STUDIO_CHECK = process.argv.includes("--sylf-studio-check");
@@ -81,7 +86,7 @@ function serveWebBuild(backend) {
   });
 }
 
-function createWindow() {
+function createWindow(query = "") {
   const window = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -94,7 +99,8 @@ function createWindow() {
     webPreferences: { ...SECURE_WEB_PREFERENCES, preload: path.join(here, "preload.cjs") },
   });
   window.once("ready-to-show", () => window.show());
-  void window.loadURL(DEV_URL ? DEV_URL.toString() : `${APP_ORIGIN}/`);
+  const search = new URLSearchParams(query).toString();
+  void window.loadURL(DEV_URL ? DEV_URL.toString() : `${APP_ORIGIN}/${search ? `?${search}` : ""}`);
   return window;
 }
 
@@ -160,7 +166,8 @@ app.whenReady().then(async () => {
     if (JOURNEY_CHECK && stub) { void runJourneyCheck(createWindow(), { stub, backend }); return; }
     if (STUDIO_CHECK) { void runStudioCheck(createWindow()); return; }
   }
-  const window = createWindow();
+  const window = createWindow(INSPECT ? process.env.SYLF_INSPECT_QUERY : "");
+  if (INSPECT) console.log(`SYLF_INSPECT signed in to the loopback fixture${process.env.SYLF_INSPECT_QUERY ? ` at ?${process.env.SYLF_INSPECT_QUERY}` : ""}`);
   if (SELF_TEST) runSelfTest(window, { webRoot: WEB_ROOT });
   if (DESIGN_CHECK) void runDesignCheck(window);
   if (SPACES_CHECK) void runSpacesCheck(window);
@@ -168,6 +175,7 @@ app.whenReady().then(async () => {
   if (WORKSPACE_CHECK) void runWorkspaceCheck(window, fixtureHandle);
   if (WORLD_CHECK) void runWorldCheck(window);
   if (SESSION_CHECK) void runSessionCheck(window);
+  if (FOCUS_TOOLS_CHECK) void runFocusToolsCheck(window);
   if (REVIEW_CAPTURE) void runReviewCapture(window);
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

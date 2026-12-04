@@ -51,7 +51,7 @@ import {
   type QuestFilter,
 } from "../focus/focusData";
 import { formatMinutes } from "../format";
-import { HomePage, PageTitle, Section } from "../HomePage";
+import { HomePage, PageTitle, Section, useHomeContentWidth } from "../HomePage";
 
 function useFocusIsShowing() {
   const navigation = useHomeNavigation();
@@ -414,6 +414,34 @@ const SessionLaunchCard = memo(function SessionLaunchCard({ showing }: { showing
   );
 });
 
+/** How many subjects or quests the picker shows before "Show all", so the history beside or below it stays in reach. */
+const PICKER_PREVIEW = 6;
+
+/** The first `limit` items, plus the selected one if it sits further down, so the current choice never hides. */
+function previewOf<T>(items: readonly T[], expanded: boolean, isSelected: (item: T) => boolean, limit = PICKER_PREVIEW): readonly T[] {
+  if (expanded || items.length <= limit) return items;
+  const head = items.slice(0, limit);
+  const picked = items.slice(limit).find(isSelected);
+  return picked ? [...head, picked] : head;
+}
+
+function ShowAll({ total, shown, expanded, noun, onToggle }: { total: number; shown: number; expanded: boolean; noun: string; onToggle: () => void }) {
+  if (total <= PICKER_PREVIEW) return null;
+  return (
+    <View style={{ alignSelf: "flex-start" }}>
+      <Button
+        title={expanded ? "Show fewer" : `Show all ${total} ${noun}`}
+        size="small"
+        variant="ghost"
+        icon={expanded ? "chevronUp" : "chevronDown"}
+        testID={`focus-show-all-${noun}`}
+        aria-label={expanded ? `Show fewer ${noun}` : `Show all ${total} ${noun}, ${total - shown} more`}
+        onPress={onToggle}
+      />
+    </View>
+  );
+}
+
 export function FocusDestination() {
   const { color, shape, space, surface } = useTheme();
   const { width } = useWindowDimensions();
@@ -425,6 +453,9 @@ export function FocusDestination() {
   const result = useHomeResult("focus");
 
   const [questFilter, setQuestFilter] = useState<QuestFilter>("open");
+  const [allSubjectsShown, setAllSubjectsShown] = useState(false);
+  const [allQuestsShown, setAllQuestsShown] = useState(false);
+  const contentWidth = useHomeContentWidth(true);
   const [pendingSwitch, setPendingSwitch] = useState<
     | { kind: "subject"; item: FocusSubjectItem }
     | { kind: "quest"; item: FocusQuestItem }
@@ -470,6 +501,14 @@ export function FocusDestination() {
   const ended = endedSessionsFor(state, userId).filter((item) => !item.saved && item.focusSeconds > 0);
   const focusView = result?.data ?? null;
   const twoCol = width >= 820;
+  // Wide pages put the subject and quest pickers side by side with the history in a third column; narrower two-column
+  // pages stack the pickers beside the history. Either way Recent sessions sits at the top, never under the lists.
+  const threeCol = twoCol && contentWidth >= 1000;
+  const subjectSelected = (subject: FocusSubjectItem) =>
+    state.active ? state.active.subjectId === subject.id && !state.active.questId : state.plan?.subjectId === subject.id && !state.plan?.questId;
+  const questSelected = (quest: FocusQuestItem) => (state.active ? state.active.questId === quest.id : state.plan?.questId === quest.id);
+  const shownSubjects = previewOf(subjects, allSubjectsShown, subjectSelected);
+  const shownQuests = previewOf(visibleQuests, allQuestsShown, questSelected);
 
   const stageSubject = (subject: FocusSubjectItem) => {
     if (state.active) {
@@ -553,201 +592,206 @@ export function FocusDestination() {
         <Divider />
 
         <View style={{ flexDirection: twoCol ? "row" : "column", alignItems: "flex-start", gap: space.xl }}>
-          <Stack flex={1} gap="md" style={{ minWidth: 0, width: "100%" }}>
-            <Text variant="subheading" role="heading" aria-level={2}>
-              Subjects
-            </Text>
-            {subjectsState?.error && !subjects.length ? (
-              <Stack gap="sm">
-                <Text variant="small" tone="soft">
-                  {subjectsState.error.message}
-                </Text>
-                <Button
-                  title="Retry subjects"
-                  size="small"
-                  variant="ghost"
-                  onPress={() => subjectsResource?.refresh()}
-                />
-              </Stack>
-            ) : subjectsState?.status === "loading" && !subjects.length ? (
-              <Activity label="Loading subjects" />
-            ) : subjects.length === 0 ? (
-              <Text variant="small" tone="soft">
-                {backend ? "No active subjects yet." : "Sign in to load your subjects."}
-              </Text>
-            ) : (
-              <Stack gap="xs">
-                {subjects.map((subject) => {
-                  const isActiveSubject = state.active?.subjectId === subject.id;
-                  const selected =
-                    (state.active ? isActiveSubject && !state.active.questId : state.plan?.subjectId === subject.id && !state.plan?.questId);
-                  return (
-                    <Press
-                      key={subject.id}
-                      label={`${subject.name}, ${formatSecondsHuman(subject.todaySeconds)} today`}
-                      selected={selected}
-                      radius={shape.radius.md}
-                      onPress={() => stageSubject(subject)}
-                      bodyStyle={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space.sm,
-                        paddingHorizontal: space.md,
-                        paddingVertical: space.sm,
-                        borderRadius: shape.radius.md,
-                        borderWidth: 1,
-                        borderColor: selected ? color.accent.ink : color.line,
-                        backgroundColor: selected ? color.selected : surface("raised").backgroundColor,
-                      }}
-                    >
-                      <Row gap="sm" align="center" flex={1} style={{ minWidth: 0 }}>
-                        <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: subject.color }} />
-                        <Text variant="small" numberOfLines={1} style={{ flex: 1 }}>
-                          {subject.name}
-                        </Text>
-                      </Row>
-                      <SubjectTimeReadout
-                        todaySeconds={subject.todaySeconds}
-                        totalSeconds={subject.totalSeconds}
-                        isActive={isActiveSubject}
-                        showing={showing}
-                      />
-                    </Press>
-                  );
-                })}
-              </Stack>
-            )}
-          </Stack>
-
-          <Stack flex={1} gap="md" style={{ minWidth: 0, width: "100%" }}>
-            <Row justify="space-between" align="center" wrap gap="sm">
+          <View testID="focus-picker" style={{ flex: threeCol ? 2 : twoCol ? 1.35 : undefined, minWidth: 0, width: twoCol ? undefined : "100%", flexDirection: threeCol ? "row" : "column", alignItems: "flex-start", gap: space.xl }}>
+            <Stack flex={threeCol ? 1 : undefined} gap="md" style={{ minWidth: 0, width: "100%" }}>
               <Text variant="subheading" role="heading" aria-level={2}>
-                Quests
+                Subjects
               </Text>
-              {backend ? (
-                <Segmented<QuestFilter>
-                  label="Quest filter"
-                  value={questFilter}
-                  options={[
-                    { value: "open", label: "Open" },
-                    { value: "today", label: "Today" },
-                    { value: "standalone", label: "Standalone" },
-                  ]}
-                  onChange={setQuestFilter}
-                />
-              ) : null}
-            </Row>
-
-            {questsState?.error && !allQuests.length ? (
-              <Stack gap="sm">
+              {subjectsState?.error && !subjects.length ? (
+                <Stack gap="sm">
+                  <Text variant="small" tone="soft">
+                    {subjectsState.error.message}
+                  </Text>
+                  <Button
+                    title="Retry subjects"
+                    size="small"
+                    variant="ghost"
+                    onPress={() => subjectsResource?.refresh()}
+                  />
+                </Stack>
+              ) : subjectsState?.status === "loading" && !subjects.length ? (
+                <Activity label="Loading subjects" />
+              ) : subjects.length === 0 ? (
                 <Text variant="small" tone="soft">
-                  {questsState.error.message}
+                  {backend ? "No active subjects yet." : "Sign in to load your subjects."}
                 </Text>
-                <Button
-                  title="Retry quests"
-                  size="small"
-                  variant="ghost"
-                  onPress={() => questsResource?.refresh()}
-                />
-              </Stack>
-            ) : questsState?.status === "loading" && !allQuests.length ? (
-              <Activity label="Loading quests" />
-            ) : visibleQuests.length === 0 ? (
-              <Text variant="small" tone="soft">
-                {backend ? "No matching open quests." : "Sign in to pick quests for your session."}
-              </Text>
-            ) : (
-              <Stack gap="xs">
-                {visibleQuests.map((quest) => {
-                  const isActiveQuest = state.active?.questId === quest.id;
-                  const selected = state.active ? isActiveQuest : state.plan?.questId === quest.id;
-                  return (
-                    <Press
-                      key={quest.id}
-                      label={quest.title}
-                      selected={selected}
-                      radius={shape.radius.md}
-                      onPress={() => stageQuest(quest)}
-                      bodyStyle={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: space.sm,
-                        paddingHorizontal: space.md,
-                        paddingVertical: space.sm,
-                        borderRadius: shape.radius.md,
-                        borderWidth: 1,
-                        borderColor: selected ? color.accent.ink : color.line,
-                        backgroundColor: selected ? color.selected : surface("raised").backgroundColor,
-                      }}
-                    >
-                      <Row gap="sm" align="center" flex={1} style={{ minWidth: 0 }}>
-                        <View
-                          style={{
-                            width: 9,
-                            height: 9,
-                            borderRadius: 5,
-                            backgroundColor: quest.subjectColor ?? color.accent.ink,
-                          }}
+              ) : (
+                <Stack gap="xs" testID="focus-subject-list">
+                  {shownSubjects.map((subject) => {
+                    const isActiveSubject = state.active?.subjectId === subject.id;
+                    const selected = subjectSelected(subject);
+                    return (
+                      <Press
+                        key={subject.id}
+                        label={`${subject.name}, ${formatSecondsHuman(subject.todaySeconds)} today`}
+                        selected={selected}
+                        radius={shape.radius.md}
+                        onPress={() => stageSubject(subject)}
+                        bodyStyle={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: space.sm,
+                          paddingHorizontal: space.md,
+                          paddingVertical: space.sm,
+                          borderRadius: shape.radius.md,
+                          borderWidth: 1,
+                          borderColor: selected ? color.accent.ink : color.line,
+                          backgroundColor: selected ? color.selected : surface("raised").backgroundColor,
+                        }}
+                      >
+                        <Row gap="sm" align="center" flex={1} style={{ minWidth: 0 }}>
+                          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: subject.color }} />
+                          <Text variant="small" numberOfLines={1} style={{ flex: 1 }}>
+                            {subject.name}
+                          </Text>
+                        </Row>
+                        <SubjectTimeReadout
+                          todaySeconds={subject.todaySeconds}
+                          totalSeconds={subject.totalSeconds}
+                          isActive={isActiveSubject}
+                          showing={showing}
                         />
-                        <Stack flex={1} gap="hair" style={{ minWidth: 0 }}>
-                          <Text variant="small" numberOfLines={1}>{quest.title}</Text>
-                          <QuestMetaReadout quest={quest} isActive={isActiveQuest} showing={showing} />
-                        </Stack>
-                      </Row>
-                    </Press>
-                  );
-                })}
-              </Stack>
-            )}
+                      </Press>
+                    );
+                  })}
+                  <ShowAll total={subjects.length} shown={shownSubjects.length} expanded={allSubjectsShown} noun="subjects" onToggle={() => setAllSubjectsShown((v) => !v)} />
+                </Stack>
+              )}
+            </Stack>
+
+            <Stack flex={threeCol ? 1 : undefined} gap="md" style={{ minWidth: 0, width: "100%" }}>
+              <Row justify="space-between" align="center" wrap gap="sm">
+                <Text variant="subheading" role="heading" aria-level={2}>
+                  Quests
+                </Text>
+                {backend ? (
+                  <Segmented<QuestFilter>
+                    label="Quest filter"
+                    value={questFilter}
+                    options={[
+                      { value: "open", label: "Open" },
+                      { value: "today", label: "Today" },
+                      { value: "standalone", label: "Standalone" },
+                    ]}
+                    onChange={setQuestFilter}
+                  />
+                ) : null}
+              </Row>
+
+              {questsState?.error && !allQuests.length ? (
+                <Stack gap="sm">
+                  <Text variant="small" tone="soft">
+                    {questsState.error.message}
+                  </Text>
+                  <Button
+                    title="Retry quests"
+                    size="small"
+                    variant="ghost"
+                    onPress={() => questsResource?.refresh()}
+                  />
+                </Stack>
+              ) : questsState?.status === "loading" && !allQuests.length ? (
+                <Activity label="Loading quests" />
+              ) : visibleQuests.length === 0 ? (
+                <Text variant="small" tone="soft">
+                  {backend ? "No matching open quests." : "Sign in to pick quests for your session."}
+                </Text>
+              ) : (
+                <Stack gap="xs" testID="focus-quest-list">
+                  {shownQuests.map((quest) => {
+                    const isActiveQuest = state.active?.questId === quest.id;
+                    const selected = questSelected(quest);
+                    return (
+                      <Press
+                        key={quest.id}
+                        label={quest.title}
+                        selected={selected}
+                        radius={shape.radius.md}
+                        onPress={() => stageQuest(quest)}
+                        bodyStyle={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: space.sm,
+                          paddingHorizontal: space.md,
+                          paddingVertical: space.sm,
+                          borderRadius: shape.radius.md,
+                          borderWidth: 1,
+                          borderColor: selected ? color.accent.ink : color.line,
+                          backgroundColor: selected ? color.selected : surface("raised").backgroundColor,
+                        }}
+                      >
+                        <Row gap="sm" align="center" flex={1} style={{ minWidth: 0 }}>
+                          <View
+                            style={{
+                              width: 9,
+                              height: 9,
+                              borderRadius: 5,
+                              backgroundColor: quest.subjectColor ?? color.accent.ink,
+                            }}
+                          />
+                          <Stack flex={1} gap="hair" style={{ minWidth: 0 }}>
+                            <Text variant="small" numberOfLines={1}>{quest.title}</Text>
+                            <QuestMetaReadout quest={quest} isActive={isActiveQuest} showing={showing} />
+                          </Stack>
+                        </Row>
+                      </Press>
+                    );
+                  })}
+                  <ShowAll total={visibleQuests.length} shown={shownQuests.length} expanded={allQuestsShown} noun="quests" onToggle={() => setAllQuestsShown((v) => !v)} />
+                </Stack>
+              )}
+            </Stack>
+          </View>
+
+          <Stack testID="focus-history" gap="xl" style={{ flex: twoCol ? 1 : undefined, minWidth: 0, width: twoCol ? undefined : "100%" }}>
+            {ended.length ? (
+              <Section title="On this device">
+                <View style={{ alignSelf: "flex-start" }}>
+                  <Badge label="Not saved yet" />
+                </View>
+                <Stack gap="md">
+                  {ended.slice(0, 5).map((item) => (
+                    <LocalRow key={item.clientKey} item={item} />
+                  ))}
+                </Stack>
+              </Section>
+            ) : null}
+
+            <Section title="Recent sessions">
+              <CreditNote />
+              {!focusView && result?.live?.failure ? (
+                <View testID="home-failed">
+                  <Text variant="small" tone="soft">{`Recent sessions didn't load. ${result.live.failure}`}</Text>
+                </View>
+              ) : !focusView || !focusView.recent.length ? (
+                <Text variant="small" tone="soft" testID="focus-no-history">
+                  Sessions you finish appear here, with their time.
+                </Text>
+              ) : (
+                <Stack gap="md">
+                  {focusView.recent.map((item) => (
+                    <View
+                      key={item.id}
+                      accessible
+                      testID="focus-recent-row"
+                      style={{ flexDirection: "row", alignItems: "baseline", gap: space.md }}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text variant="small" numberOfLines={1}>{item.title}</Text>
+                        <Text variant="caption" tone="soft" numberOfLines={1}>{item.detail}</Text>
+                      </View>
+                      <Text variant="value" tone="soft">
+                        {item.seconds < 60 ? `${item.seconds} sec` : formatMinutes(item.minutes)}
+                      </Text>
+                    </View>
+                  ))}
+                </Stack>
+              )}
+            </Section>
           </Stack>
         </View>
-
-        {ended.length ? (
-          <Section title="On this device">
-            <View style={{ alignSelf: "flex-start" }}>
-              <Badge label="Not saved yet" />
-            </View>
-            <Stack gap="md">
-              {ended.slice(0, 5).map((item) => (
-                <LocalRow key={item.clientKey} item={item} />
-              ))}
-            </Stack>
-          </Section>
-        ) : null}
-
-        <Section title="Recent sessions">
-          <CreditNote />
-          {!focusView && result?.live?.failure ? (
-            <View testID="home-failed">
-              <Text variant="small" tone="soft">{`Recent sessions didn't load. ${result.live.failure}`}</Text>
-            </View>
-          ) : !focusView || !focusView.recent.length ? (
-            <Text variant="small" tone="soft" testID="focus-no-history">
-              Sessions you finish appear here, with their time.
-            </Text>
-          ) : (
-            <Stack gap="md">
-              {focusView.recent.map((item) => (
-                <View
-                  key={item.id}
-                  accessible
-                  testID="focus-recent-row"
-                  style={{ flexDirection: "row", alignItems: "baseline", gap: space.md }}
-                >
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text variant="small" numberOfLines={1}>{item.title}</Text>
-                    <Text variant="caption" tone="soft" numberOfLines={1}>{item.detail}</Text>
-                  </View>
-                  <Text variant="value" tone="soft">
-                    {item.seconds < 60 ? `${item.seconds} sec` : formatMinutes(item.minutes)}
-                  </Text>
-                </View>
-              ))}
-            </Stack>
-          )}
-        </Section>
       </Stack>
 
       <Dialog

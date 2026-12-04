@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "checks": {
+    "historyBesidePickersWide": true,
+    "historyBesidePickersMid": true,
+    "historyBelowPickersNarrow": true,
+    "dockShows": true,
+    "soundWindowOpens": true,
+    "sceneBuildsMix": true,
+    "altDigitOpens": true,
+    "threeWindowsOpen": true,
+    "windowsSideBySide": true,
+    "windowDrags": true,
+    "pressBringsForward": true,
+    "minimizes": true,
+    "restoresFromDock": true,
+    "maximizes": true,
+    "dockDrags": true,
+    "islandOpens": true,
+    "dimsInDark": true,
+    "dockTogglesDim": true,
+    "dimsInLight": true,
+    "dimsOverClassic": true,
+    "stageShownBeforeFocus": true,
+    "stageRestsWhileFocusing": true,
+    "lowPowerHoldsStill": true,
+    "stageReturnsAfterFocus": true,
+    "motionMeasureSeesDrift": true,
+    "narrowUsesSheet": true
+  },
+  "results": {
+    "windowMoved": {
+      "dx": -188,
+      "dy": -150
+    },
+    "dockAt": {
+      "x": 331,
+      "y": 177
+    },
+    "voxelFrames": {
+      "p50": 16.7,
+      "p95": 17.6
+    },
+    "lowPowerStyleWrites": 0,
+    "driftStyleWrites": 150
+  },
+  "consoleErrors": []
+}

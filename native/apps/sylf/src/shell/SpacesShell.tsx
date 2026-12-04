@@ -1,6 +1,6 @@
 // The application shell. Each Space owns everything inside it; the shell adds the switcher and the timer dock, and both sit above the
 // Spaces, so neither moves when a Space changes. Both step aside for the game, whose own flow holds the screen.
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import { IconButton, Tooltip, useTheme, type ViewHandle } from "@sylf/design-system";
 import { worldHoldsNavigation } from "@sylf/spaces";
@@ -12,7 +12,7 @@ import { DEV_TOOLS, openShowcase } from "./dev-surface";
 import { SpaceStage } from "./SpaceStage";
 import { SpacesSwitcher } from "./SpacesSwitcher";
 import { TimerDock } from "./TimerDock";
-import { focusEnvironment, useFocusEnvironmentOpen } from "./focus/environment";
+import { focusEnvironment, useFocusEnvironmentCovering, useFocusEnvironmentOpen } from "./focus/environment";
 import { LevelNotice } from "./LevelNotice";
 import { AppearanceSeed } from "./AppearanceSeed";
 import { commandPalette, useCommandPaletteOpen } from "./palette/palette";
@@ -45,6 +45,10 @@ export function SpacesShell() {
   const { world, state } = useSpaces();
   const workspace = useWorkspaceState();
   const focusing = useFocusEnvironmentOpen();
+  // While the Focus environment fills the screen, the Space beneath it sleeps: React keeps its state but takes it off
+  // the screen and stops its effects, so its reads, polls, readouts and animations all rest until the person comes
+  // back, and the device spends its energy on the timer alone. A hidden screen reads nothing (R17).
+  const resting = useFocusEnvironmentCovering() && !worldHoldsNavigation(world);
   const stage = useRef<ViewHandle>(null);
   useLayoutEffect(() => {
     if (Platform.OS !== "web" || !stage.current) return;
@@ -105,7 +109,9 @@ export function SpacesShell() {
         pointerEvents={focusing ? "none" : "auto"}
         importantForAccessibility={focusing ? "no-hide-descendants" : "auto"}
       >
-        <SpaceStage />
+        <Activity mode={resting ? "hidden" : "visible"}>
+          <SpaceStage />
+        </Activity>
       </View>
       <ProfileSheet onMessage={openMessages} />
       <LevelNotice />

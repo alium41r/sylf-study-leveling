@@ -4,6 +4,7 @@ import React, { useState, useMemo, useRef, useEffect, useCallback } from "react"
 import { useAcoustics, AcousticTrack } from "@/app/components/AcousticsContext";
 import { LayerGainMap } from "@/lib/acoustics/audio-engine";
 import { useCustomAudio } from "@/app/components/CustomAudioContext";
+import { useFocusLowPower } from "@/lib/focus-low-power";
 import { formatTime, formatBytes, getFormatChip } from "@/app/locker/components/CustomAudioTab";
 import {
   Volume2,
@@ -275,7 +276,9 @@ function FocusCustomAudioSeeker({
 }
 
 export default function AudioMixerTool() {
-  const acoustics = useAcoustics({ subscribeFrequency: true });
+  // In low power the visualizers hold still: no per-frame sampling of the audio, no rhythmic pulse.
+  const lowPower = useFocusLowPower();
+  const acoustics = useAcoustics({ subscribeFrequency: !lowPower });
   const customAudio = useCustomAudio();
   const [viewMode, setViewMode] = useState<"soundscapes" | "custom" | "layers">("soundscapes");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -286,12 +289,12 @@ export default function AudioMixerTool() {
   // Dynamic rhythmic pulse for custom audio FFT equalizer
   const [customPulse, setCustomPulse] = useState(0);
   useEffect(() => {
-    if (!customAudio.isPlaying) return;
+    if (!customAudio.isPlaying || lowPower) return;
     const interval = setInterval(() => {
       setCustomPulse((prev) => (prev + 1) % 4);
     }, 180);
     return () => clearInterval(interval);
-  }, [customAudio.isPlaying]);
+  }, [customAudio.isPlaying, lowPower]);
 
   const handleFileChange = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {

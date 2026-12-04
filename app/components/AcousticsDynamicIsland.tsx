@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { useAcoustics } from "./AcousticsContext";
 import { useCustomAudio } from "./CustomAudioContext";
+import { useFocusLowPower } from "@/lib/focus-low-power";
 import { useSettings } from "./SettingsContext";
 
 const STORAGE_KEY = "scholar_audio_controller_pos";
@@ -75,11 +76,13 @@ function CustomAudioIslandSeeker({
 }
 
 export function AcousticsDynamicIsland() {
-  const acoustics = useAcoustics({ subscribeFrequency: true });
+  const pathname = usePathname();
+  // On the Focus page with low power on, the island's equalizer holds still instead of sampling every frame.
+  const lowPower = useFocusLowPower(pathname === "/focus" || Boolean(pathname?.startsWith("/focus/")));
+  const acoustics = useAcoustics({ subscribeFrequency: !lowPower });
   const customAudio = useCustomAudio();
 
   const { isOpen: isSettingsOpen } = useSettings();
-  const pathname = usePathname();
   const router = useRouter();
 
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
@@ -278,12 +281,12 @@ export function AcousticsDynamicIsland() {
   // Dynamic rhythmic pulse for custom audio
   const [customPulse, setCustomPulse] = useState(0);
   useEffect(() => {
-    if (!currentIsPlaying || !isCustomActive) return;
+    if (!currentIsPlaying || !isCustomActive || lowPower) return;
     const interval = setInterval(() => {
       setCustomPulse((prev) => (prev + 1) % 4);
     }, 180);
     return () => clearInterval(interval);
-  }, [currentIsPlaying, isCustomActive]);
+  }, [currentIsPlaying, isCustomActive, lowPower]);
 
   // ─── Suppression Rules ─────────────────────────────────────
   const isSettingsRoute = pathname?.startsWith("/settings");

@@ -56,6 +56,31 @@ export interface FocusDistractionPreferences {
   awayThresholdSec: number;
 }
 
+export type ToolbarOrientation = "horizontal" | "vertical";
+
+/** Where the tool dock floats and how its windows behave. Device furniture, so presets and Restore defaults keep it. */
+export interface FocusToolbarPreferences {
+  /** The dock's position as a fraction of the room it can move in: 0 is the left or top edge, 1 the right or bottom. Null is the default corner. */
+  x: number | null;
+  y: number | null;
+  orientation: ToolbarOrientation;
+  /** Several tools open side by side as windows; off, opening one tool closes the others. */
+  multiWindow: boolean;
+}
+
+/** Eye and device comfort: a dimmer laid over the whole Focus Space, every backdrop and both modes alike, and how much
+ *  energy the space may spend. */
+export interface FocusComfortPreferences {
+  dimScreen: boolean;
+  /** How dark the dimmer is, 0.15 to 0.85. */
+  dimLevel: number;
+  /** A warm amber cast over the dimmer, 0 (none) to 1. */
+  warmth: number;
+  /** Low power: nothing in the Focus Space animates without end (scene drift, level meters), so between the clock's
+   *  ticks the screen holds still and the device can idle. On by default. */
+  lowPower: boolean;
+}
+
 export interface FocusVibePreferences {
   themeOverride: FocusThemeOverride;
 }
@@ -96,6 +121,8 @@ export interface FocusPreferences {
   distraction: FocusDistractionPreferences;
   vibe: FocusVibePreferences;
   sylvieSharing: FocusSylvieSharingPreferences;
+  toolbar: FocusToolbarPreferences;
+  comfort: FocusComfortPreferences;
   customPresets: FocusPreset[];
 }
 
@@ -149,6 +176,20 @@ export const DEFAULT_SYLVIE_SHARING: FocusSylvieSharingPreferences = {
   includeScratchpad: false,
 };
 
+export const DEFAULT_TOOLBAR_PREFS: FocusToolbarPreferences = {
+  x: null,
+  y: null,
+  orientation: "horizontal",
+  multiWindow: true,
+};
+
+export const DEFAULT_COMFORT_PREFS: FocusComfortPreferences = {
+  dimScreen: false,
+  dimLevel: 0.45,
+  warmth: 0,
+  lowPower: true,
+};
+
 export const DEFAULT_FOCUS_PREFERENCES: FocusPreferences = {
   version: 1,
   activePresetId: "alpine-dial",
@@ -157,6 +198,8 @@ export const DEFAULT_FOCUS_PREFERENCES: FocusPreferences = {
   distraction: DEFAULT_DISTRACTION_PREFS,
   vibe: DEFAULT_VIBE_PREFS,
   sylvieSharing: DEFAULT_SYLVIE_SHARING,
+  toolbar: DEFAULT_TOOLBAR_PREFS,
+  comfort: DEFAULT_COMFORT_PREFS,
   customPresets: [],
 };
 
@@ -363,6 +406,35 @@ function parseSharing(raw: unknown): FocusSylvieSharingPreferences {
   };
 }
 
+function parseFraction(raw: unknown): number | null {
+  return typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : null;
+}
+
+export function parseToolbar(raw: unknown): FocusToolbarPreferences {
+  if (!raw || typeof raw !== "object") return DEFAULT_TOOLBAR_PREFS;
+  const candidate = raw as Partial<FocusToolbarPreferences>;
+  const x = parseFraction(candidate.x);
+  const y = parseFraction(candidate.y);
+  return {
+    // A position is a pair: half of one means the default corner.
+    x: x !== null && y !== null ? x : null,
+    y: x !== null && y !== null ? y : null,
+    orientation: candidate.orientation === "vertical" ? "vertical" : "horizontal",
+    multiWindow: typeof candidate.multiWindow === "boolean" ? candidate.multiWindow : DEFAULT_TOOLBAR_PREFS.multiWindow,
+  };
+}
+
+export function parseComfort(raw: unknown): FocusComfortPreferences {
+  if (!raw || typeof raw !== "object") return DEFAULT_COMFORT_PREFS;
+  const candidate = raw as Partial<FocusComfortPreferences>;
+  return {
+    dimScreen: typeof candidate.dimScreen === "boolean" ? candidate.dimScreen : DEFAULT_COMFORT_PREFS.dimScreen,
+    dimLevel: clamp(candidate.dimLevel, 0.15, 0.85, DEFAULT_COMFORT_PREFS.dimLevel),
+    warmth: clamp(candidate.warmth, 0, 1, DEFAULT_COMFORT_PREFS.warmth),
+    lowPower: typeof candidate.lowPower === "boolean" ? candidate.lowPower : DEFAULT_COMFORT_PREFS.lowPower,
+  };
+}
+
 function parsePreset(raw: unknown): FocusPreset | null {
   if (!raw || typeof raw !== "object") return null;
   const p = raw as Partial<FocusPreset>;
@@ -421,6 +493,8 @@ export function parseFocusPreferences(raw: unknown): FocusPreferences {
     distraction: parseDistraction(candidate.distraction),
     vibe: parseVibe(candidate.vibe),
     sylvieSharing: parseSharing(candidate.sylvieSharing),
+    toolbar: parseToolbar(candidate.toolbar),
+    comfort: parseComfort(candidate.comfort),
     customPresets,
   };
 }
@@ -508,6 +582,14 @@ export function createFocusPreferencesStore(initialStorage?: StudySessionStorage
       const sylvieSharing = parseSharing({ ...state.sylvieSharing, ...patch });
       commit({ ...state, sylvieSharing });
     },
+    setToolbar(patch: Partial<FocusToolbarPreferences>) {
+      const toolbar = parseToolbar({ ...state.toolbar, ...patch });
+      commit({ ...state, toolbar });
+    },
+    setComfort(patch: Partial<FocusComfortPreferences>) {
+      const comfort = parseComfort({ ...state.comfort, ...patch });
+      commit({ ...state, comfort });
+    },
     applyPreset(id: string): FocusPreset | null {
       const preset = allPresets().find((item) => item.id === id) ?? null;
       if (!preset) return null;
@@ -564,6 +646,8 @@ export function createFocusPreferencesStore(initialStorage?: StudySessionStorage
         ...DEFAULT_FOCUS_PREFERENCES,
         customPresets: state.customPresets,
         sylvieSharing: state.sylvieSharing,
+        toolbar: state.toolbar,
+        comfort: state.comfort,
       });
     },
   };

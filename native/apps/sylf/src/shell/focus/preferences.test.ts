@@ -86,4 +86,29 @@ describe("FocusPreferencesStore", () => {
     expect(parsed.timer.zenDelaySec).toBe(30);
     expect(parsed.sylvieSharing.includeScratchpad).toBe(true);
   });
+
+  it("keeps the dock position, window behavior and screen dimming, clamped, across presets and restore", () => {
+    const store = createFocusPreferencesStore(memStorage());
+    expect(store.state().toolbar).toEqual({ x: null, y: null, orientation: "horizontal", multiWindow: true });
+    expect(store.state().comfort).toEqual({ dimScreen: false, dimLevel: 0.45, warmth: 0, lowPower: true });
+
+    store.setToolbar({ x: 1.6, y: 0.25, orientation: "vertical", multiWindow: false });
+    store.setComfort({ dimScreen: true, dimLevel: 2, warmth: -1 });
+    expect(store.state().toolbar).toEqual({ x: 1, y: 0.25, orientation: "vertical", multiWindow: false });
+    expect(store.state().comfort).toEqual({ dimScreen: true, dimLevel: 0.85, warmth: 0, lowPower: true });
+    store.setComfort({ lowPower: false });
+    expect(store.state().comfort.lowPower).toBe(false);
+
+    store.applyPreset("minimal-digital");
+    store.restoreDefaults();
+    expect(store.state().toolbar.orientation).toBe("vertical");
+    expect(store.state().comfort.dimScreen).toBe(true);
+    expect(store.state().comfort.lowPower).toBe(false);
+
+    // Half a position is no position: the dock goes back to its corner.
+    const parsed = parseFocusPreferences({ version: 1, toolbar: { x: 0.5, y: "top" }, comfort: { dimScreen: "yes" } });
+    expect(parsed.toolbar).toMatchObject({ x: null, y: null });
+    expect(parsed.comfort.dimScreen).toBe(false);
+    expect(parsed.comfort.lowPower).toBe(true);
+  });
 });

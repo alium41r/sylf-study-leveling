@@ -139,19 +139,17 @@ export const CampfireMeter = memo(function CampfireMeter({
           className={styles.meter}
           role="progressbar"
           aria-label="Campfire progress to the next tier"
+          title={
+            active && progress.next
+              ? `${formatShortDuration(progress.secondsToNext)} to ${progress.next.label}`
+              : undefined
+          }
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress.progress * 100)}
         >
           <div className={styles.meterFill} style={{ width: `${Math.round(progress.progress * 100)}%` }} />
         </div>
-        <p className={styles.campfireHint}>
-          {!active
-            ? "Unlit — the squad's focus time feeds it"
-            : progress.next
-              ? `${formatShortDuration(progress.secondsToNext)} of squad focus to ${progress.next.label}`
-              : "Max tier — a beacon everyone can see"}
-        </p>
       </div>
     </div>
   );
@@ -170,10 +168,7 @@ export function TargetPicker({
   return (
     <div className={styles.target}>
       <div className={styles.targetHead}>
-        <span className={styles.eyebrow}>Your target</span>
-        <span className={cx(styles.muted)} style={{ fontSize: 11, fontWeight: 700 }}>
-          Only you see this
-        </span>
+        <span className={styles.eyebrow} title="Only you see this">Target</span>
       </div>
       <div className={styles.targetChips} role="radiogroup" aria-label="Session target in minutes">
         {PARTY_TARGET_PRESETS.map((preset) => {
@@ -190,7 +185,6 @@ export function TargetPicker({
               className={cx(styles.targetChip, active && styles.targetChipActive)}
             >
               <strong>{preset.minutes ? `${preset.label}m` : preset.label}</strong>
-              <span>{preset.hint}</span>
             </button>
           );
         })}
@@ -202,7 +196,7 @@ export function TargetPicker({
         maxLength={60}
         disabled={disabled}
         onChange={(e) => onChange({ ...value, label: e.target.value })}
-        placeholder="What are you working on? (optional)"
+        placeholder="What are you working on?"
         aria-label="What you are working on"
       />
     </div>
@@ -256,13 +250,7 @@ export function PartyFeedList({ items }: { items: PartyFeedItem[] }) {
     return () => clearInterval(t);
   }, [items.length]);
 
-  if (items.length === 0) {
-    return (
-      <p className={styles.emptyNote}>
-        Quiet for now. Joins, drop-ins, pauses and campfire tiers show up here as they happen.
-      </p>
-    );
-  }
+  if (items.length === 0) return null;
   return (
     <ul className={styles.feedList} aria-live="polite">
       {items.map((item) => {

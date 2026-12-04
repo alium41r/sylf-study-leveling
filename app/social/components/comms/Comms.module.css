@@ -1,7 +1,7 @@
 /* ============================================================================
    Comms — Messages and Groups hubs on the Social page
    ============================================================================
-   Shares the Focus Party's game-lobby language (italic display type, voxel
+   Shares the Focus Party's game-lobby language (Rajdhani display type, voxel
    accents, chunky buttons) while staying a calm reading surface. Colours come
    only from the appearance tokens so light/dark and custom accents follow.
    ============================================================================ */
@@ -20,10 +20,9 @@
 
 .display {
   font-family: var(--cm-display);
-  font-weight: 800;
-  font-style: italic;
-  text-transform: uppercase;
-  line-height: 0.95;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
 }
 
 .eyebrow {
@@ -55,7 +54,7 @@
 }
 
 .title {
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: clamp(24px, 2.6vw, 32px);
 }
 
 .headTools {
@@ -138,7 +137,7 @@
   color: var(--text-secondary);
   font-family: var(--cm-display);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -166,12 +165,10 @@
   color: var(--accent-foreground);
   font-family: var(--cm-display);
   font-size: 14px;
-  font-weight: 800;
-  font-style: italic;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
-  transform: skewX(-6deg);
   box-shadow: 0 4px 0 var(--accent-primary-dark);
   transition:
     transform 140ms var(--ease-spring),
@@ -179,18 +176,15 @@
     filter 140ms ease;
 }
 
-.btnPrimary > * {
-  transform: skewX(6deg);
-}
 
 .btnPrimary:hover:not(:disabled) {
   filter: brightness(1.08);
-  transform: skewX(-6deg) translateY(-1px);
+  transform: translateY(-1px);
   box-shadow: 0 5px 0 var(--accent-primary-dark);
 }
 
 .btnPrimary:active:not(:disabled) {
-  transform: skewX(-6deg) translateY(3px);
+  transform: translateY(3px);
   box-shadow: 0 1px 0 var(--accent-primary-dark);
 }
 
@@ -280,7 +274,7 @@
 .dockName {
   max-width: 100%;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -291,7 +285,7 @@
   align-items: center;
   gap: 4px;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-text-light);
@@ -370,8 +364,7 @@
   background: color-mix(in oklab, var(--accent-primary) 14%, var(--surface-2));
   color: var(--accent-text-light);
   font-size: 22px;
-  font-weight: 800;
-  font-style: italic;
+  font-weight: 700;
 }
 
 .avatarInitial {
@@ -408,7 +401,7 @@
 
 .threadName {
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -427,7 +420,7 @@
   color: var(--accent-text-light);
   background: var(--accent-primary-dim);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
@@ -439,7 +432,7 @@
   padding: 0 6px;
   border-radius: 4px;
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   flex-shrink: 0;
@@ -494,11 +487,10 @@
   background: var(--accent-primary);
   color: var(--accent-foreground);
   font-size: 10px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.12em;
   display: inline-flex;
   align-items: center;
-  transform: skewX(-8deg);
 }
 
 /* ─── Squads grid (groups) ──────────────────────────────────────────────── */
@@ -598,7 +590,7 @@
   gap: 8px;
   flex-wrap: wrap;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -625,7 +617,7 @@
   background: color-mix(in oklab, var(--accent-primary) 22%, var(--surface-2));
   color: var(--accent-text-light);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -660,7 +652,7 @@
   justify-content: space-between;
   margin-top: auto;
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--accent-text-light);
@@ -868,7 +860,7 @@
   color: var(--text-primary);
   font-family: var(--cm-display);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -921,7 +913,7 @@
 
 .pickName {
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

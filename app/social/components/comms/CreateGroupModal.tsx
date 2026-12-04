@@ -131,7 +131,6 @@ export function CreateGroupModal({ friends, onClose, onCreate }: CreateGroupModa
             )}
           </span>
           <span style={{ minWidth: 0 }}>
-            <span className={styles.eyebrow}>New study group</span>
             <h2 id="create-group-title" className={cx(styles.display, styles.title)} style={{ fontSize: 30 }}>
               {name.trim() || "Create Group"}
             </h2>
@@ -182,9 +181,6 @@ export function CreateGroupModal({ friends, onClose, onCreate }: CreateGroupModa
                 onChange={(e) => setAvatarUrl(e.target.value)}
               />
             )}
-            <span className={styles.muted} style={{ fontSize: 12, fontWeight: 600 }}>
-              Without an image the group gets its own pixel crest.
-            </span>
             <input
               ref={fileRef}
               type="file"
@@ -249,8 +245,8 @@ export function CreateGroupModal({ friends, onClose, onCreate }: CreateGroupModa
         </div>
 
         <div className={styles.dialogFoot}>
-          <span className={failed ? styles.errorText : styles.muted} style={{ fontSize: 12, fontWeight: 700 }}>
-            {failed ? "Couldn't create the group. Try again." : "You can add or remove members later."}
+          <span className={styles.errorText} style={{ fontSize: 12, fontWeight: 700 }} role={failed ? "alert" : undefined}>
+            {failed ? "Couldn't create the group. Try again." : ""}
           </span>
           <button type="submit" className={styles.btnPrimary} disabled={!canCreate}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>

@@ -135,7 +135,7 @@ export const MessageItem = memo(function MessageItem({
             onClick={() => onOpenProfile(message.sender.username)}
             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer text-left"
           >
-            <span className="text-sm font-extrabold italic uppercase tracking-wide font-['Rajdhani'] text-text-primary">
+            <span className="text-sm font-bold font-['Rajdhani'] text-text-primary">
               {message.sender.name || message.sender.username}
             </span>
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>

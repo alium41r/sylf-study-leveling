@@ -178,10 +178,10 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
           type="button"
           onClick={handleSend}
           disabled={!content.trim() || isSending || disabled}
-          className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-accent-primary hover:brightness-110 active:translate-y-0.5 text-accent-foreground disabled:opacity-30 disabled:hover:brightness-100 transition-all shrink-0 shadow-[0_3px_0_var(--accent-primary-dark)] active:shadow-[0_1px_0_var(--accent-primary-dark)] flex items-center justify-center gap-1.5 cursor-pointer -skew-x-6 font-['Rajdhani'] font-extrabold italic uppercase text-sm tracking-wide"
+          className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-accent-primary hover:brightness-110 active:translate-y-0.5 text-accent-foreground disabled:opacity-30 disabled:hover:brightness-100 transition-all shrink-0 shadow-[0_3px_0_var(--accent-primary-dark)] active:shadow-[0_1px_0_var(--accent-primary-dark)] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
           title="Send message (Enter)"
         >
-          <span className="skew-x-6 flex items-center gap-1.5">
+          <span className="flex items-center gap-1.5">
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">Send</span>
           </span>

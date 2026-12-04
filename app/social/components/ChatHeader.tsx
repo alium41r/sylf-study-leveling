@@ -151,7 +151,7 @@ export function ChatHeader({
             {/* Name and Presence text */}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-extrabold italic uppercase text-lg sm:text-xl leading-none font-['Rajdhani'] text-text-primary truncate group-hover:text-accent-text-light transition-colors">
+                <h1 className="font-bold text-lg sm:text-xl leading-none font-['Rajdhani'] text-text-primary truncate group-hover:text-accent-text-light transition-colors">
                   {displayName}
                 </h1>
                 {!conversation.isGroup && otherParticipant?.hunterRank && (

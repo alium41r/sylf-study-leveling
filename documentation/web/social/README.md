@@ -9,7 +9,7 @@ State has a single owner, `FocusPartyContext` (`useFocusParty`). The screens bel
 | Screen | Component | What it shows |
 | --- | --- | --- |
 | Party hub (no party) | `FocusPartyEmptyState` | A solo stage with your character and two open seats, a party-name field with a name dice (`rollPartyName`), **Create party**, and pending invitations with Join/Decline. |
-| Lobby | `FocusPartyLobby` + `PartyStage` | Up to four members on pedestals (you in the centre, the leader crowned) with a state ribbon (In lobby, In focus room, Focusing, Paused). Then a launch bar: the campfire meter, your target picker and **Drop in**. Below sit the squad feed and quick invites. |
+| Lobby | `FocusPartyLobby` + `PartyStage` | Up to four members on pedestals (you in the centre, the leader crowned) with a state ribbon (In lobby, In focus room, Focusing, Paused). Then a launch bar: the campfire meter, your target picker and **Drop in**. Below sit the squad feed and quick invites, each shown only when it has entries. |
 | Focus room | `FocusPartyRoom` at `/focus-party/[id]/focus` | A HUD over your own focus background: the squad list with live timers and focus bars, your target card, the unchanged `FocusPartyTimerLayoutRouter`, and short-lived feed toasts. |
 
 Members without pixel companion art appear as a block character with their initial (`PartyCharacter` / `BlockBuddy` in `PartyVisuals.tsx`).
@@ -39,6 +39,8 @@ Leaving the room (**Lobby**) keeps your timer state. **Leave focus** calls `leav
 Chat threads (`/social/chat/[id]`) keep their logic; only their header, bubbles and composer were restyled. Own-message bubbles use `--accent-foreground` on the accent fill.
 
 ## Appearance
+
+Type follows the rest of the site: upright Rajdhani headings in title case, with small uppercase labels only on buttons, tabs and status tags. Copy is limited to titles, buttons and status. Explanations live in tooltips or not at all.
 
 Styles live in `FocusParty.module.css` and `Comms.module.css` and use the semantic tokens from `app/globals.css`, so light/dark mode, custom accents and custom backgrounds apply. Filled accent controls use `--accent-foreground`. Animations stop under `prefers-reduced-motion` and `[data-motion="off"]`.
 

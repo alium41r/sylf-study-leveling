@@ -265,7 +265,7 @@
   display: none;
 }
 
-/* Game-menu nav: italic slabs, the active one filled with the accent */
+/* Tab bar: the active tab is filled with the accent */
 .tabsList {
   display: flex;
   gap: 4px;
@@ -282,9 +282,8 @@
   height: 40px;
   padding: 0 16px;
   font-family: var(--font-rajdhani), "Rajdhani", sans-serif;
-  font-size: 15px;
-  font-weight: 800;
-  font-style: italic;
+  font-size: 14px;
+  font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   background: transparent;
@@ -292,7 +291,6 @@
   border-radius: 9px;
   color: var(--muted);
   cursor: pointer;
-  transform: skewX(-8deg);
   transition:
     background 150ms ease,
     color 150ms ease,
@@ -300,9 +298,6 @@
   white-space: nowrap;
 }
 
-.tabBtn > * {
-  transform: skewX(8deg);
-}
 
 .tabBtn:hover {
   color: var(--ink);
@@ -329,7 +324,7 @@
   font-family: var(--font-rajdhani), "Rajdhani", monospace;
   font-size: 10px;
   font-style: normal;
-  font-weight: 800;
+  font-weight: 700;
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--accent-dim);

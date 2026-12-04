@@ -15,16 +15,46 @@
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, LogOut, Radio, Users, UserPlus, X, Play, Loader2, Check } from "lucide-react";
+import {
+  AlertCircle,
+  LogOut,
+  Radio,
+  Users,
+  UserPlus,
+  X,
+  Play,
+  Loader2,
+  Check,
+} from "lucide-react";
 import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
 import { useAuth } from "@/app/components/AuthProvider";
-import type { FocusPartyMemberView, MemberTimerView } from "@/lib/focus-party-types";
+import type {
+  FocusPartyMemberView,
+  MemberTimerView,
+} from "@/lib/focus-party-types";
 import { useFocusParty } from "./FocusPartyContext";
 import styles from "./FocusParty.module.css";
-import { PartyStage, type StageMember, type StageMemberState } from "./PartyStage";
-import { CampfireMeter, DropCountdown, PartyCharacter, PartyFeedList, StageSky, TargetPicker, cx } from "./PartyVisuals";
+import {
+  PartyStage,
+  type StageMember,
+  type StageMemberState,
+} from "./PartyStage";
+import {
+  CampfireMeter,
+  DropCountdown,
+  PartyCharacter,
+  PartyFeedList,
+  StageSky,
+  TargetPicker,
+  cx,
+} from "./PartyVisuals";
 import { usePartyFeed } from "./usePartyFeed";
-import { markPartyAutostart, readPartyTarget, writePartyTarget, type PartyFocusTarget } from "./focus-party-utils";
+import {
+  markPartyAutostart,
+  readPartyTarget,
+  writePartyTarget,
+  type PartyFocusTarget,
+} from "./focus-party-utils";
 
 export interface LobbyFriend {
   id: number;
@@ -64,7 +94,10 @@ export function useSafeUserId(): number | null {
 
 function prefersReducedMotion(): boolean {
   try {
-    return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
   } catch {
     return false;
   }
@@ -84,7 +117,10 @@ function stateFor(timer: MemberTimerView | undefined): StageMemberState {
   }
 }
 
-export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyProps) {
+export function FocusPartyLobby({
+  onOpenInvite,
+  friends = [],
+}: FocusPartyLobbyProps) {
   const router = useSafeRouter();
   const currentUserId = useSafeUserId();
 
@@ -107,7 +143,9 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
   } = useFocusParty();
 
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [target, setTarget] = useState<PartyFocusTarget>(() => readPartyTarget(currentUserId));
+  const [target, setTarget] = useState<PartyFocusTarget>(() =>
+    readPartyTarget(currentUserId)
+  );
   const [dropping, setDropping] = useState(false);
   const [invitedIds, setInvitedIds] = useState<Set<number>>(() => new Set());
   const [invitingId, setInvitingId] = useState<number | null>(null);
@@ -133,7 +171,8 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
 
   const timerByUser = useMemo(() => {
     const map = new Map<number, MemberTimerView>();
-    for (const m of session?.members ?? []) map.set(m.userId, timerViews?.[m.userId] ?? m);
+    for (const m of session?.members ?? [])
+      map.set(m.userId, timerViews?.[m.userId] ?? m);
     return map;
   }, [session, timerViews]);
 
@@ -164,16 +203,16 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
     const others = members.filter((m) => m.userId !== currentUserId);
     const ordered: Array<FocusPartyMemberView | null> = self
       ? [others[0] ?? null, self, others[1] ?? null, others[2] ?? null]
-      : [...members, ...Array<null>(Math.max(0, MAX_CAPACITY - members.length)).fill(null)];
+      : [
+          ...members,
+          ...Array<null>(Math.max(0, MAX_CAPACITY - members.length)).fill(null),
+        ];
     return ordered.slice(0, MAX_CAPACITY).map((m) => (m ? toStage(m) : null));
   }, [party, members, timerByUser, currentUserId]);
 
   if (!party) return null;
 
   const memberCount = members.length;
-  const focusingOthers = (session?.members ?? []).filter(
-    (m) => m.userId !== currentUserId && (m.timerState === "FOCUSING" || m.timerState === "PAUSED")
-  ).length;
 
   const updateTarget = (next: PartyFocusTarget) => {
     setTarget(next);
@@ -220,27 +259,34 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
     )
     .slice(0, 6);
 
+  const showQuickInvites =
+    memberCount < MAX_CAPACITY && quickFriends.length > 0;
   const playLabel = isInFocus ? "Return to room" : "Drop in";
-  const playSub = isInFocus
-    ? "Your seat is saved"
-    : focusingOthers > 0
-      ? `Join ${focusingOthers} focusing`
-      : "Starts your timer";
 
   return (
     <div className={styles.root} data-testid="focus-party-lobby">
-      <section className={styles.stage} aria-label={`${party.party.name} lobby`}>
+      <section
+        className={styles.stage}
+        aria-label={`${party.party.name} lobby`}
+      >
         <StageSky />
 
         <header className={styles.stageHeader}>
           <div className={styles.partyTitleBlock}>
-            <span className={styles.eyebrow}>Focus Party</span>
-            <h2 className={cx(styles.display, styles.partyTitle)}>{party.party.name}</h2>
+            <h2 className={cx(styles.display, styles.partyTitle)}>
+              {party.party.name}
+            </h2>
             <div className={styles.partyMetaRow}>
               <span className={styles.pill}>
                 <span className={styles.pips} aria-hidden="true">
                   {Array.from({ length: MAX_CAPACITY }).map((_, i) => (
-                    <span key={i} className={cx(styles.pip, i < memberCount && styles.pipFilled)} />
+                    <span
+                      key={i}
+                      className={cx(
+                        styles.pip,
+                        i < memberCount && styles.pipFilled
+                      )}
+                    />
                   ))}
                 </span>
                 <span>{`${memberCount} / ${MAX_CAPACITY}`}</span>
@@ -250,7 +296,8 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
                   <Radio size={12} strokeWidth={2.6} />
                   <span>Live Sync</span>
                 </span>
-              ) : connectionState === "reconnecting" || connectionState === "connecting" ? (
+              ) : connectionState === "reconnecting" ||
+                connectionState === "connecting" ? (
                 <span className={cx(styles.pill, styles.pillWarn)}>
                   <span className={cx(styles.dot, styles.dotPulse)} />
                   <span>Reconnecting</span>
@@ -267,7 +314,12 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
 
           <div className={styles.stageActions}>
             {memberCount < MAX_CAPACITY && (
-              <button type="button" data-testid="lobby-invite-btn" onClick={onOpenInvite} className={styles.btnGhost}>
+              <button
+                type="button"
+                data-testid="lobby-invite-btn"
+                onClick={onOpenInvite}
+                className={styles.btnGhost}
+              >
                 <UserPlus size={16} />
                 <span>Invite</span>
               </button>
@@ -319,7 +371,12 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
               <AlertCircle size={16} />
               <span>{error}</span>
             </span>
-            <button type="button" onClick={clearError} className={styles.iconBtn} aria-label="Dismiss error">
+            <button
+              type="button"
+              onClick={clearError}
+              className={styles.iconBtn}
+              aria-label="Dismiss error"
+            >
               <X size={14} />
             </button>
           </div>
@@ -335,8 +392,15 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
       </section>
 
       <div className={styles.launchBar}>
-        <CampfireMeter collectiveSeconds={collectiveSeconds} active={Boolean(session)} />
-        <TargetPicker value={target} onChange={updateTarget} disabled={dropping} />
+        <CampfireMeter
+          collectiveSeconds={collectiveSeconds}
+          active={Boolean(session)}
+        />
+        <TargetPicker
+          value={target}
+          onChange={updateTarget}
+          disabled={dropping}
+        />
         <div className={styles.playWrap}>
           <button
             type="button"
@@ -345,94 +409,129 @@ export function FocusPartyLobby({ onOpenInvite, friends = [] }: FocusPartyLobbyP
             disabled={isActionLoading || dropping}
             className={styles.btnPlay}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-              {isActionLoading ? <Loader2 size={24} className="animate-spin" /> : <Play size={24} fill="currentColor" />}
-              <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1 }}>
-                <span>{playLabel}</span>
-                <span className={styles.playSub}>{playSub}</span>
-              </span>
+            <span
+              style={{ display: "inline-flex", alignItems: "center", gap: 12 }}
+            >
+              {isActionLoading ? (
+                <Loader2 size={24} className="animate-spin" />
+              ) : (
+                <Play size={24} fill="currentColor" />
+              )}
+              <span>{playLabel}</span>
             </span>
           </button>
-          <span className={styles.playNote}>Own timer · own pace · no ready check</span>
         </div>
       </div>
 
-      <div className={styles.panels}>
-        <section className={styles.panel} aria-label="Squad feed">
-          <div className={styles.panelHead}>
-            <h3 className={cx(styles.display, styles.panelTitle)}>
-              <Radio size={18} />
-              Squad feed
-            </h3>
-          </div>
-          <PartyFeedList items={feed} />
-        </section>
-
-        <section className={styles.panel} aria-label="Invite friends">
-          <div className={styles.panelHead}>
-            <h3 className={cx(styles.display, styles.panelTitle)}>
-              <Users size={18} />
-              Squad up
-            </h3>
-            {friends.length > 0 && memberCount < MAX_CAPACITY && (
-              <button type="button" className={styles.btnGhost} style={{ minHeight: 32 }} onClick={onOpenInvite}>
-                All friends
-              </button>
-            )}
-          </div>
-          {memberCount >= MAX_CAPACITY ? (
-            <p className={styles.emptyNote}>The party is full: four seats, four companions.</p>
-          ) : quickFriends.length === 0 ? (
-            <p className={styles.emptyNote}>
-              {friends.length === 0
-                ? "Add friends from the Friends tab, then invite them here."
-                : "Every friend is already in this party."}
-            </p>
-          ) : (
-            <ul>
-              {quickFriends.map((friend) => {
-                const invited = invitedIds.has(friend.id);
-                return (
-                  <li key={friend.id} className={styles.friendRow} data-testid={`quick-invite-row-${friend.id}`}>
-                    <span className={styles.friendAvatar}>
-                      <PartyCharacter companion={friend.companion} name={friend.name || friend.username} size={38} label={`${friend.username} companion`} />
-                    </span>
-                    <span style={{ minWidth: 0 }}>
-                      <span className={styles.friendName}>{friend.name || friend.username}</span>
-                      <span
-                        className={cx(
-                          styles.friendStatus,
-                          friend.isStudying ? styles.statusFocus : friend.isOnline ? styles.statusOnline : undefined
-                        )}
-                      >
-                        <span className={styles.dot} />
-                        {friend.isStudying ? "Studying" : friend.isOnline ? "Online" : "Offline"}
-                      </span>
-                    </span>
-                    {invited ? (
-                      <span className={styles.smallTag}>
-                        <Check size={12} /> Sent
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={styles.smallBtn}
-                        disabled={invitingId === friend.id || isActionLoading}
-                        onClick={() => handleQuickInvite(friend.id)}
-                      >
-                        {invitingId === friend.id ? <Loader2 size={12} className="animate-spin" /> : <UserPlus size={12} />}
-                        Invite
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+      {(feed.length > 0 || showQuickInvites) && (
+        <div className={styles.panels}>
+          {feed.length > 0 && (
+            <section className={styles.panel} aria-label="Squad feed">
+              <div className={styles.panelHead}>
+                <h3 className={cx(styles.display, styles.panelTitle)}>
+                  <Radio size={18} />
+                  Squad feed
+                </h3>
+              </div>
+              <PartyFeedList items={feed} />
+            </section>
           )}
-        </section>
-      </div>
 
-      {dropping && <DropCountdown partyName={party.party.name} onDone={handleCountdownDone} />}
+          {showQuickInvites && (
+            <section className={styles.panel} aria-label="Invite friends">
+              <div className={styles.panelHead}>
+                <h3 className={cx(styles.display, styles.panelTitle)}>
+                  <Users size={18} />
+                  Squad up
+                </h3>
+                {
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    style={{ minHeight: 32 }}
+                    onClick={onOpenInvite}
+                  >
+                    All friends
+                  </button>
+                }
+              </div>
+              {
+                <ul>
+                  {quickFriends.map((friend) => {
+                    const invited = invitedIds.has(friend.id);
+                    return (
+                      <li
+                        key={friend.id}
+                        className={styles.friendRow}
+                        data-testid={`quick-invite-row-${friend.id}`}
+                      >
+                        <span className={styles.friendAvatar}>
+                          <PartyCharacter
+                            companion={friend.companion}
+                            name={friend.name || friend.username}
+                            size={38}
+                            label={`${friend.username} companion`}
+                          />
+                        </span>
+                        <span style={{ minWidth: 0 }}>
+                          <span className={styles.friendName}>
+                            {friend.name || friend.username}
+                          </span>
+                          <span
+                            className={cx(
+                              styles.friendStatus,
+                              friend.isStudying
+                                ? styles.statusFocus
+                                : friend.isOnline
+                                  ? styles.statusOnline
+                                  : undefined
+                            )}
+                          >
+                            <span className={styles.dot} />
+                            {friend.isStudying
+                              ? "Studying"
+                              : friend.isOnline
+                                ? "Online"
+                                : "Offline"}
+                          </span>
+                        </span>
+                        {invited ? (
+                          <span className={styles.smallTag}>
+                            <Check size={12} /> Sent
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.smallBtn}
+                            disabled={
+                              invitingId === friend.id || isActionLoading
+                            }
+                            onClick={() => handleQuickInvite(friend.id)}
+                          >
+                            {invitingId === friend.id ? (
+                              <Loader2 size={12} className="animate-spin" />
+                            ) : (
+                              <UserPlus size={12} />
+                            )}
+                            Invite
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              }
+            </section>
+          )}
+        </div>
+      )}
+
+      {dropping && (
+        <DropCountdown
+          partyName={party.party.name}
+          onDone={handleCountdownDone}
+        />
+      )}
     </div>
   );
 }

@@ -1337,8 +1337,8 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   scroll-margin-top: 96px;
 }
 
-/* The unlocked Notes workspace owns navigation; documents also remove library chrome. */
-[data-sylf-shell]:has([data-notes-workspace]) > :not(main) { display: none; }
+/* Notes keeps the shell's Spaces navigation (rail on desktop, top bar on mobile) like every other Workspace page, so a person
+   can always leave it, a document included. Documents only drop the immersive-mode button from the top bar. */
 body:has([data-notes-document="true"]) [data-testid="immersive-mode-btn-top-bar"] { display: none; }
 
 /* ═══ Aloft: how the theme axes reach the whole app ═══════════

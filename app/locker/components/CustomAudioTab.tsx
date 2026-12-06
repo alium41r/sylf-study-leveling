@@ -10,18 +10,22 @@
  *   - Active track player with interactive scrubber, loop, volume memory, restart
  *   - Safe in-place rename and two-step delete confirmation (prevents accidental loss)
  *   - High-performance RAF time updates (no broad React context churn)
- *   - Keyboard accessibility & touch-friendly controls (min 44px targets)
- *   - All using canonical Sylf theme tokens
+ *   - Keyboard accessibility & touch-friendly controls (larger targets on touch)
+ *   - Shared sound controls (app/components/acoustics) on canonical Sylf theme tokens
  */
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCustomAudio } from "@/app/components/CustomAudioContext";
-import styles from "../Locker.module.css";
+import {
+  LevelBars,
+  PlayPauseIcon,
+  fillPercent,
+  soundStyles as s,
+  useCustomAudioLevels,
+} from "@/app/components/acoustics/SoundControls";
 import {
   Upload,
-  Play,
-  Pause,
   Pencil,
   Trash2,
   AlertCircle,
@@ -30,9 +34,6 @@ import {
   Loader2,
   FileAudio,
   Search,
-  Clock,
-  HardDrive,
-  Sparkles,
 } from "lucide-react";
 
 // ─── Format helpers ────────────────────────────────────────────
@@ -97,7 +98,7 @@ export function PlaybackTimeDisplay({
   return (
     <span
       ref={spanRef}
-      className="text-[11px] font-mono text-text-muted tabular-nums"
+      className={s.numeric}
       aria-live="off"
     >
       {formatTime(getCurrentTime())} / {formatTime(duration)}
@@ -121,18 +122,31 @@ export function SeekBar({
   const inputRef = useRef<HTMLInputElement>(null);
   const isDraggingRef = useRef(false);
 
+  const paint = useCallback(
+    (t: number) => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.style.setProperty("--fill", fillPercent(t, 0, duration || 0));
+      input.setAttribute("aria-valuetext", `${formatTime(t)} of ${formatTime(duration)}`);
+    },
+    [duration]
+  );
+
   useEffect(() => {
     if (inputRef.current && !isDraggingRef.current) {
-      inputRef.current.value = String(getCurrentTime());
+      const t = getCurrentTime();
+      inputRef.current.value = String(t);
+      paint(t);
     }
 
     const unsub = subscribeToTime((t) => {
       if (inputRef.current && !isDraggingRef.current) {
         inputRef.current.value = String(t);
+        paint(t);
       }
     });
     return unsub;
-  }, [subscribeToTime, getCurrentTime, duration]);
+  }, [subscribeToTime, getCurrentTime, duration, paint]);
 
   return (
     <input
@@ -152,17 +166,14 @@ export function SeekBar({
         }
       }}
       onChange={(e) => {
+        paint(Number(e.target.value));
         // Direct click or keyboard arrow seeking
         if (!isDraggingRef.current) {
           onSeek(Number(e.target.value));
         }
       }}
-      className="w-full accent-[var(--accent-primary)] h-1.5 cursor-pointer bg-bg-void rounded-lg focus-visible:ring-2 focus-visible:ring-accent-primary outline-none"
+      className={s.range}
       aria-label="Seek position in track"
-      aria-valuemin={0}
-      aria-valuemax={Math.round(duration || 0)}
-      aria-valuenow={Math.round(getCurrentTime())}
-      aria-valuetext={formatTime(getCurrentTime())}
     />
   );
 }
@@ -278,10 +289,20 @@ export function CustomAudioTab() {
     setConfirmDeleteId(null);
   }, []);
 
+  const playingLevels = useCustomAudioLevels(isPlaying);
+
+  const toggleEntry = (id: string) => {
+    if (id === activeTrackId) {
+      togglePlay();
+    } else {
+      playTrack(id);
+    }
+  };
+
   // ─── Render ───────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col gap-5 w-full min-w-0" role="region" aria-label="Custom Audio Library">
+    <div className="flex flex-col gap-4 w-full min-w-0" role="region" aria-label="My audio">
       {/* Hidden file input supporting Android SAF and Web file picker */}
       <input
         ref={fileInputRef}
@@ -292,189 +313,27 @@ export function CustomAudioTab() {
         aria-label="Choose audio file to import"
       />
 
-      {/* ─── Action Bar & Library Stats ────────────────────────── */}
-      <div className="flex items-center justify-between gap-3 flex-wrap bg-bg-abyss/60 p-3 sm:p-4 rounded-2xl border border-border-subtle">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleImportClick}
-            disabled={isLoading}
-            className={`${styles.btnPrimaryAction} text-xs uppercase tracking-wider`}
-            aria-label="Import audio file from device"
-          >
-            {isLoading ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            ) : (
-              <Upload className="w-4 h-4 shrink-0" />
-            )}
-            <span>{isLoading ? "Reading & Probing..." : "Import Audio"}</span>
-          </button>
-
-          <p className="hidden sm:block text-[11px] text-text-muted font-sans">
-            MP3, M4A, AAC, WAV, OGG, WebM (up to 100MB)
+      {/* ─── Action bar ──────────────────────────────────────────── */}
+      {library.length > 0 ? (
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <p className={s.meta}>
+            <span className={s.numeric}>{library.length}</span> {library.length === 1 ? "track" : "tracks"}
+            <span aria-hidden="true"> · </span>
+            <span className={s.numeric}>{formatBytes(totalSizeBytes)}</span>
           </p>
-        </div>
-
-        {/* Stats footprint */}
-        <div className="flex items-center gap-2 text-xs font-sans font-bold text-text-secondary">
-          <span className="flex items-center gap-1 bg-bg-panel/80 px-2.5 py-1 rounded-lg border border-border-subtle">
-            <Clock className="w-3.5 h-3.5 text-accent-text-light" />
-            <span>{library.length} {library.length === 1 ? "track" : "tracks"}</span>
-          </span>
-          {totalSizeBytes > 0 && (
-            <span className="flex items-center gap-1 bg-bg-panel/80 px-2.5 py-1 rounded-lg border border-border-subtle">
-              <HardDrive className="w-3.5 h-3.5 text-accent-text-light" />
-              <span>{formatBytes(totalSizeBytes)}</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* ─── Error Notification ─────────────────────────────────── */}
-      <AnimatePresence>
-        {(importError || error) && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-sans"
-            role="alert"
-          >
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="font-bold">{importError || error}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setImportError(null)}
-              className="shrink-0 text-red-400 hover:text-red-300 transition-colors p-1"
-              aria-label="Dismiss error"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ─── Recently Added (Fast Access) ───────────────────────── */}
-      {recentlyAdded.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-xs font-sans font-bold uppercase tracking-wider text-text-muted">
-            <Sparkles className="w-3.5 h-3.5 text-accent-primary" />
-            <span>Recently Added</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {recentlyAdded.map((entry) => {
-              const isActive = entry.id === activeTrackId;
-              const isCurrentlyPlaying = isActive && isPlaying;
-
-              return (
-                <div
-                  key={`recent-${entry.id}`}
-                  onClick={() => {
-                    if (isActive) {
-                      togglePlay();
-                    } else {
-                      playTrack(entry.id);
-                    }
-                  }}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2.5 group select-none min-w-0 ${
-                    isCurrentlyPlaying
-                      ? "bg-accent-primary-dim/30 border-accent-primary shadow-sm"
-                      : isActive
-                      ? "bg-bg-panel border-accent-primary/50"
-                      : "bg-bg-abyss/80 border-border-subtle hover:border-accent-primary-dim hover:bg-bg-panel/70"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[9px] font-bold font-sans uppercase tracking-wider text-accent-text-light block truncate">
-                      {getFormatChip(entry.originalFilename, entry.mimeType)}
-                    </span>
-                    <h4
-                      className="text-xs font-bold font-sans text-text-primary truncate"
-                      title={entry.title}
-                    >
-                      {entry.title}
-                    </h4>
-                    <span className="text-[10px] text-text-muted font-mono block">
-                      {formatTime(entry.duration)}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isActive) {
-                        togglePlay();
-                      } else {
-                        playTrack(entry.id);
-                      }
-                    }}
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all ${
-                      isCurrentlyPlaying
-                        ? "bg-accent-primary text-white shadow-sm"
-                        : "bg-bg-panel text-text-secondary group-hover:text-text-primary border border-border-subtle group-hover:border-accent-primary-mid"
-                    }`}
-                    aria-label={isCurrentlyPlaying ? `Pause ${entry.title}` : `Play ${entry.title}`}
-                  >
-                    {isCurrentlyPlaying ? (
-                      <Pause className="w-3 h-3" />
-                    ) : (
-                      <Play className="w-3 h-3 ml-0.5" />
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ─── Full Library ───────────────────────────────────────── */}
-      {library.length === 0 ? (
-        /* Empty State */
-        <div className="flex flex-col items-center justify-center py-12 px-4 gap-3.5 text-center bg-bg-abyss/40 rounded-2xl border border-dashed border-border-subtle">
-          <div className="w-16 h-16 rounded-2xl bg-bg-panel border border-border-subtle flex items-center justify-center text-text-muted/60 shadow-inner">
-            <FileAudio className="w-8 h-8 text-accent-text-light" />
-          </div>
-          <div className="max-w-sm">
-            <h4 className="text-base font-sans font-bold text-text-primary mb-1">
-              Your Custom Audio Library is Empty
-            </h4>
-            <p className="text-xs font-sans text-text-secondary leading-relaxed">
-              Import study playlists, lectures, binaural beats, or ambient recordings from your device.
-              Audio stays stored 100% locally and plays offline during study sessions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleImportClick}
-            className={`${styles.btnPrimaryAction} mt-1 text-xs uppercase tracking-wider`}
-            aria-label="Import your first audio file"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Import Your First Audio File</span>
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          {/* Library Header + Search Filter */}
-          <div className="flex items-center justify-between gap-3 flex-wrap pt-2">
-            <h4 className="text-xs font-sans font-bold uppercase tracking-wider text-text-muted">
-              All Tracks ({filteredLibrary.length})
-            </h4>
-
+          <div className="flex items-center gap-2 flex-wrap">
             {library.length > 4 && (
-              <div className="relative min-w-[180px] sm:min-w-[240px]">
-                <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="relative w-[200px] max-w-full">
+                <Search
+                  className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden
+                />
                 <input
-                  type="text"
+                  type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter tracks..."
-                  className="w-full bg-bg-panel/70 border border-border-subtle rounded-xl pl-8 pr-7 py-1.5 text-xs text-text-primary font-sans placeholder:text-text-muted focus-visible:border-accent-primary outline-none"
+                  placeholder="Filter"
+                  className={`${s.textInput} ${s.textInputSearch}`}
                   aria-label="Filter library tracks"
                 />
                 {searchQuery && (
@@ -484,59 +343,141 @@ export function CustomAudioTab() {
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary p-0.5"
                     aria-label="Clear filter"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="w-3 h-3" aria-hidden />
                   </button>
                 )}
               </div>
             )}
+            <button
+              type="button"
+              onClick={handleImportClick}
+              disabled={isLoading}
+              className={s.primaryBtn}
+              aria-label="Import audio file from device"
+            >
+              {isLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden />
+              ) : (
+                <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              )}
+              <span>{isLoading ? "Importing…" : "Import"}</span>
+            </button>
           </div>
+        </div>
+      ) : null}
 
-          {/* Library Scrollable List */}
-          <div className="flex flex-col gap-2 max-h-[440px] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-border-subtle">
-            {filteredLibrary.map((entry) => {
+      {/* ─── Error Notification ─────────────────────────────────── */}
+      <AnimatePresence>
+        {(importError || error) && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            className={s.alert}
+            role="alert"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-px" aria-hidden />
+            <p className="flex-1 min-w-0">{importError || error}</p>
+            <button
+              type="button"
+              onClick={() => setImportError(null)}
+              className="shrink-0 p-0.5 opacity-80 hover:opacity-100"
+              aria-label="Dismiss error"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ─── Recently Added (Fast Access) ───────────────────────── */}
+      {recentlyAdded.length > 0 && !searchQuery && (
+        <div className="flex flex-col gap-2">
+          <h3 className={`${s.eyebrow} px-1`}>Recently added</h3>
+          <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {recentlyAdded.map((entry) => {
               const isActive = entry.id === activeTrackId;
               const isCurrentlyPlaying = isActive && isPlaying;
-              const isRenaming = renamingId === entry.id;
-              const isConfirmingDelete = confirmDeleteId === entry.id;
 
               return (
-                <div
-                  key={entry.id}
-                  className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 group ${
-                    isCurrentlyPlaying
-                      ? "bg-accent-primary-dim/30 border-accent-primary shadow-sm"
-                      : isActive
-                      ? "bg-bg-panel border-accent-primary/50"
-                      : "bg-bg-abyss/80 border-border-subtle hover:border-accent-primary-dim hover:bg-bg-panel/70"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* Play/pause toggle button */}
+                <li key={`recent-${entry.id}`} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => toggleEntry(entry.id)}
+                    aria-pressed={isCurrentlyPlaying}
+                    aria-label={isCurrentlyPlaying ? `Pause ${entry.title}` : `Play ${entry.title}`}
+                    className={`${s.trackRow} ${s.trackTile} ${isActive ? s.trackRowCurrent : ""}`}
+                  >
+                    <span className={`${s.glyph} ${isCurrentlyPlaying ? s.glyphOn : ""}`} aria-hidden="true">
+                      <PlayPauseIcon playing={isCurrentlyPlaying} className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={s.trackName} title={entry.title}>
+                        {entry.title}
+                      </span>
+                      <span className={s.trackSub}>{formatTime(entry.duration)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {/* ─── Full Library ───────────────────────────────────────── */}
+      {library.length === 0 ? (
+        /* Empty State */
+        <div className={s.empty}>
+          <span className={s.art} aria-hidden="true">
+            <FileAudio className="w-6 h-6" />
+          </span>
+          <h3 className={`${s.title} text-lg`}>No audio yet</h3>
+          <p className={`${s.meta} max-w-xs`}>MP3, M4A, AAC, WAV, OGG or WebM, up to 100 MB.</p>
+          <button
+            type="button"
+            onClick={handleImportClick}
+            disabled={isLoading}
+            className={`${s.primaryBtn} mt-1`}
+            aria-label="Import your first audio file"
+          >
+            {isLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Upload className="w-3.5 h-3.5" aria-hidden />
+            )}
+            <span>{isLoading ? "Importing…" : "Import audio"}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <h3 className={`${s.eyebrow} px-1`}>
+            All tracks <span className={s.chipCount}>{filteredLibrary.length}</span>
+          </h3>
+
+          {filteredLibrary.length === 0 ? (
+            <p className={`${s.meta} px-1 py-4`}>No tracks match “{searchQuery}”.</p>
+          ) : (
+            <ul className={`${s.panel} p-1.5 flex flex-col gap-0.5 max-h-[440px] overflow-y-auto`}>
+              {filteredLibrary.map((entry) => {
+                const isActive = entry.id === activeTrackId;
+                const isCurrentlyPlaying = isActive && isPlaying;
+                const isRenaming = renamingId === entry.id;
+                const isConfirmingDelete = confirmDeleteId === entry.id;
+
+                return (
+                  <li key={entry.id} className={`${s.trackRow} group ${isActive ? s.trackRowCurrent : ""}`}>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (isActive) {
-                          togglePlay();
-                        } else {
-                          playTrack(entry.id);
-                        }
-                      }}
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all focus-visible:ring-2 focus-visible:ring-accent-primary outline-none ${
-                        isCurrentlyPlaying
-                          ? "bg-accent-primary text-white shadow-sm"
-                          : "bg-bg-panel text-text-secondary group-hover:text-text-primary border border-border-subtle group-hover:border-accent-primary-mid"
-                      }`}
-                      aria-label={
-                        isCurrentlyPlaying
-                          ? `Pause ${entry.title}`
-                          : `Play ${entry.title}`
-                      }
+                      onClick={() => toggleEntry(entry.id)}
+                      className={`${s.glyph} ${isCurrentlyPlaying ? s.glyphOn : ""}`}
+                      aria-pressed={isCurrentlyPlaying}
+                      aria-label={isCurrentlyPlaying ? `Pause ${entry.title}` : `Play ${entry.title}`}
                     >
                       {isCurrentlyPlaying ? (
-                        <Pause className="w-4 h-4" />
+                        <LevelBars levels={playingLevels} active count={3} height={12} />
                       ) : (
-                        <Play className="w-4 h-4 ml-0.5" />
+                        <PlayPauseIcon playing={false} className="w-3.5 h-3.5" />
                       )}
                     </button>
 
@@ -553,137 +494,97 @@ export function CustomAudioTab() {
                               if (e.key === "Escape") cancelRename();
                             }}
                             autoFocus
-                            className="flex-1 bg-bg-panel border border-accent-primary rounded-lg px-2.5 py-1 text-xs text-text-primary font-sans font-bold outline-none min-w-0"
+                            className={`${s.textInput} font-semibold`}
                             aria-label="Rename track title"
                           />
                           <button
                             type="button"
                             onClick={confirmRename}
-                            className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center hover:bg-emerald-500/30 transition-colors shrink-0"
+                            className={s.iconBtn}
                             aria-label="Confirm rename"
-                            title="Confirm"
+                            title="Save"
                           >
-                            <Check className="w-3.5 h-3.5" />
+                            <Check className="w-4 h-4" aria-hidden />
                           </button>
                           <button
                             type="button"
                             onClick={cancelRename}
-                            className="w-7 h-7 rounded-lg bg-bg-panel text-text-muted flex items-center justify-center hover:text-text-primary transition-colors shrink-0 border border-border-subtle"
+                            className={s.iconBtn}
                             aria-label="Cancel rename"
                             title="Cancel"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-4 h-4" aria-hidden />
                           </button>
                         </div>
                       ) : (
-                        /* Standard display */
                         <>
-                          <div className="flex items-center gap-2 mb-0.5">
-                            <span
-                              className="font-semibold text-xs sm:text-sm text-text-primary truncate"
-                              title={entry.title}
-                            >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span className={s.trackName} title={entry.title}>
                               {entry.title}
                             </span>
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-bg-panel text-text-muted border border-border-subtle shrink-0">
-                              {getFormatChip(entry.originalFilename, entry.mimeType)}
-                            </span>
-                          </div>
-                          <p
-                            className="text-[10px] text-text-muted truncate"
-                            title={entry.originalFilename}
-                          >
-                            {formatTime(entry.duration)} • {formatBytes(entry.sizeBytes)}
-                            {entry.originalFilename !== entry.title &&
-                              ` • ${entry.originalFilename}`}
-                          </p>
+                            <span className={s.tag}>{getFormatChip(entry.originalFilename, entry.mimeType)}</span>
+                          </span>
+                          <span className={s.trackSub} title={entry.originalFilename}>
+                            {formatTime(entry.duration)} · {formatBytes(entry.sizeBytes)}
+                            {entry.originalFilename !== entry.title && ` · ${entry.originalFilename}`}
+                          </span>
                         </>
                       )}
                     </div>
-                  </div>
 
-                  {/* Actions column */}
-                  {!isRenaming && (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isConfirmingDelete ? (
+                    {/* Actions column */}
+                    {!isRenaming &&
+                      (isConfirmingDelete ? (
                         /* Safe removal confirmation prompt */
-                        <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-xl">
-                          <span className="text-[10px] text-red-400 font-sans font-bold hidden sm:inline">
-                            Remove?
-                          </span>
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              confirmDelete(entry.id);
-                            }}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-sans font-bold bg-red-500 hover:bg-red-600 text-white transition-colors"
+                            onClick={() => confirmDelete(entry.id)}
+                            className={s.dangerBtn}
                             aria-label={`Confirm delete ${entry.title}`}
                           >
                             Delete
                           </button>
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              cancelDelete();
-                            }}
-                            className="px-2 py-1 rounded-lg text-[10px] font-sans text-text-muted hover:text-text-primary transition-colors"
+                            onClick={cancelDelete}
+                            className={s.ghostBtn}
                             aria-label="Cancel deletion"
                           >
                             Cancel
                           </button>
                         </div>
                       ) : (
-                        /* Normal action icons */
-                        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center shrink-0 sm:opacity-60 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              startRename(entry.id, entry.title);
-                            }}
-                            className="w-7 h-7 rounded-lg bg-bg-panel hover:bg-bg-shadow text-text-muted hover:text-text-primary flex items-center justify-center transition-all border border-border-subtle focus-visible:ring-2 focus-visible:ring-accent-primary outline-none"
+                            onClick={() => startRename(entry.id, entry.title)}
+                            className={s.iconBtn}
                             aria-label={`Rename ${entry.title}`}
-                            title="Rename track"
+                            title="Rename"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3.5 h-3.5" aria-hidden />
                           </button>
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              startDelete(entry.id);
-                            }}
-                            className="w-7 h-7 rounded-lg bg-bg-panel hover:bg-red-500/20 text-text-muted hover:text-red-400 flex items-center justify-center transition-all border border-border-subtle hover:border-red-500/30 focus-visible:ring-2 focus-visible:ring-red-400 outline-none"
+                            onClick={() => startDelete(entry.id)}
+                            className={s.iconBtn}
                             aria-label={`Remove ${entry.title}`}
-                            title="Remove from Sylf"
+                            title="Remove"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden />
                           </button>
                         </div>
-                      )}
-
-                      {/* Playing pulse */}
-                      {isCurrentlyPlaying && (
-                        <div className="hidden sm:flex items-center gap-1 text-[10px] text-accent-text-light font-mono font-bold shrink-0 ml-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                      ))}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* ─── Local Privacy Notice ──────────────────────────────── */}
-      <div className="text-[11px] text-text-muted/70 font-sans text-center pt-2 border-t border-border-subtle/50 flex items-center justify-center gap-2">
-        <span className="w-1.5 h-1.5 rounded-full bg-accent-primary/50" />
-        <span>Local-only storage: Your audio never leaves this device or syncs to external servers.</span>
-      </div>
+      <p className="text-[11px] text-center text-text-muted">Stored only on this device.</p>
     </div>
   );
 }

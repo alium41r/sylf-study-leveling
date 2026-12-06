@@ -1,9 +1,20 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useMemo, useState } from "react";
 import { useAcoustics } from "@/app/components/AcousticsContext";
 import { useCustomAudio } from "@/app/components/CustomAudioContext";
+import { FALLBACK_SOUNDSCAPES } from "@/app/components/acoustics/fallback-soundscapes";
+import {
+  AmbientMixer,
+  FilterChips,
+  LevelBars,
+  PlayPauseIcon,
+  SOUND_CATEGORIES,
+  VolumeControl,
+  categoryLabel,
+  soundStyles as s,
+  useCustomAudioLevels,
+} from "@/app/components/acoustics/SoundControls";
 import {
   CustomAudioTab,
   formatBytes,
@@ -12,22 +23,7 @@ import {
   PlaybackTimeDisplay,
   SeekBar,
 } from "./CustomAudioTab";
-import styles from "../Locker.module.css";
-import {
-  Headphones,
-  Play,
-  Pause,
-  Volume2,
-  VolumeX,
-  Sliders,
-  RotateCcw,
-  CloudRain,
-  Coffee,
-  Keyboard,
-  Radio,
-  Repeat,
-  SkipBack,
-} from "lucide-react";
+import { FolderOpen, Repeat, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 
 export function AcousticsTab() {
   const {
@@ -42,12 +38,15 @@ export function AcousticsTab() {
     pause,
     setMasterVolume,
     setLayerVolume,
+    playNextTrack,
+    playPreviousTrack,
   } = useAcoustics({ subscribeFrequency: true });
 
   const customAudio = useCustomAudio();
 
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
-  const [showLayers, setShowLayers] = useState<boolean>(false);
+
+  const allTracks = tracks.length > 0 ? tracks : FALLBACK_SOUNDSCAPES;
 
   // ─── Unified Active Source Determination ──────────────────
   // Show custom audio if custom tab is selected and tracks exist, or if custom audio is playing, or if custom audio has an active track and soundscape is not playing
@@ -61,514 +60,263 @@ export function AcousticsTab() {
     customAudio.activeEntry ||
     (selectedCategory === "CUSTOM" && customAudio.library.length > 0 ? customAudio.library[0] : null);
 
-  // Dynamic rhythmic pulse for custom audio waveform
-  const [customPulse, setCustomPulse] = useState<number>(0);
-  useEffect(() => {
-    if (!customAudio.isPlaying || !isCustomActive) return;
-    const interval = setInterval(() => {
-      setCustomPulse((p) => (p + 1) % 4);
-    }, 160);
-    return () => clearInterval(interval);
-  }, [customAudio.isPlaying, isCustomActive]);
-
-  const customHeights = [35, 75, 90, 50, 85, 40, 95, 65, 80, 55, 70, 90];
+  const showCustom = Boolean(isCustomActive && activeCustomTrack);
+  const customLevels = useCustomAudioLevels(customAudio.isPlaying && showCustom);
+  const deckPlaying = showCustom ? customAudio.isPlaying : isPlaying;
+  const deckTrack = activeTrack ?? allTracks[0] ?? null;
 
   const filteredTracks =
     selectedCategory === "ALL"
-      ? tracks
-      : tracks.filter((t) => t.category.toUpperCase() === selectedCategory.toUpperCase());
+      ? allTracks
+      : allTracks.filter((t) => t.category.toUpperCase() === selectedCategory.toUpperCase());
 
-  // Count active ambient layers (volume > 0)
-  const activeLayersCount = Object.values(layerVolumes).filter((v) => v > 0).length;
+  const categoryOptions = useMemo(
+    () => [
+      ...SOUND_CATEGORIES.map((c) => ({
+        id: c.id,
+        label: c.label,
+        count: c.id === "ALL" ? allTracks.length : allTracks.filter((t) => t.category.toUpperCase() === c.id).length,
+      })),
+      { id: "CUSTOM", label: "My audio", count: customAudio.library.length, icon: FolderOpen },
+    ],
+    [allTracks, customAudio.library.length]
+  );
 
-  const handleResetLayers = () => {
-    setLayerVolume("rain", 0);
-    setLayerVolume("cafe", 0);
-    setLayerVolume("keyboard", 0);
-    setLayerVolume("whitenoise", 0);
+  const handleDeckPlay = () => {
+    if (showCustom && activeCustomTrack) {
+      if (isPlaying) pause();
+      if (customAudio.activeTrackId !== activeCustomTrack.id) {
+        customAudio.playTrack(activeCustomTrack.id);
+      } else {
+        customAudio.togglePlay();
+      }
+      return;
+    }
+    if (customAudio.isPlaying) customAudio.pause();
+    togglePlay();
   };
 
-  const AMBIENT_LAYERS = [
-    { key: "rain" as const, label: "Rain & Thunder", icon: CloudRain, color: "text-sky-400" },
-    { key: "cafe" as const, label: "Cafe Murmur", icon: Coffee, color: "text-amber-400" },
-    { key: "keyboard" as const, label: "Mechanical Typing", icon: Keyboard, color: "text-accent-text-light" },
-    { key: "whitenoise" as const, label: "White Noise", icon: Radio, color: "text-emerald-400" },
-  ];
+  const deckTitle = showCustom && activeCustomTrack ? activeCustomTrack.title : deckTrack?.title ?? "Soundscape";
 
   return (
-    <div className={`${styles.card} p-4 sm:p-6 md:p-8 flex flex-col gap-6 relative overflow-hidden w-full min-w-0`}>
-      {/* Top Specular Highlight */}
-      <div className={styles.topHighlight} aria-hidden="true" />
-      <div className="absolute w-96 h-96 bg-accent-primary-dim/15 rounded-full blur-3xl pointer-events-none -top-20 right-10" />
+    <section aria-labelledby="acoustics-heading" className="flex flex-col gap-5 sm:gap-6 w-full min-w-0">
+      <h2 id="acoustics-heading" className="sr-only">
+        Acoustics
+      </h2>
 
-      {/* ─── Acoustics Header ───────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border-subtle pb-5 w-full min-w-0">
-        <div className="min-w-0">
-          <h2 className={styles.title}>Acoustics</h2>
-        </div>
-
-        {/* Category Filters */}
-        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 max-w-full scrollbar-none shrink-0">
-          {[
-            { id: "ALL", label: "All" },
-            { id: "NATURE", label: "Nature" },
-            { id: "AMBIENT", label: "Ambient" },
-            { id: "NOISE", label: "Noise" },
-            { id: "CUSTOM", label: "Custom Audio" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSelectedCategory(tab.id)}
-              className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-sans font-bold tracking-wider uppercase transition-all shrink-0 border ${
-                selectedCategory === tab.id
-                  ? "bg-accent-primary text-white border-accent-primary shadow-[0_0_12px_var(--accent-primary-dim)]"
-                  : "bg-surface text-text-secondary border-border-subtle hover:text-text-primary hover:border-accent-primary/40"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ─── Sound Controller (Hero Player Deck) ────────────────── */}
-      <div className={`${styles.card} p-4 sm:p-6 relative overflow-hidden flex flex-col gap-4 w-full min-w-0`}>
-        {/* Top Specular Highlight */}
-        <div className={styles.topHighlight} aria-hidden="true" />
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 relative z-10 w-full min-w-0">
-          {/* Active Track Metadata */}
-          {isCustomActive && activeCustomTrack ? (
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-              <div
-                className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-bg-panel border flex items-center justify-center transition-colors shrink-0 shadow-inner ${
-                  customAudio.isPlaying
-                    ? "border-accent-primary text-accent-primary shadow-[0_0_16px_var(--accent-primary-dim)]"
-                    : "border-border-subtle text-accent-text-light"
-                }`}
-              >
-                <Headphones className="w-5 h-5 sm:w-6 sm:h-6" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
-                    {getFormatChip(activeCustomTrack.originalFilename, activeCustomTrack.mimeType)}
-                  </span>
-                  {customAudio.isPlaying ? (
-                    <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-sans font-bold">
-                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                      <span>Playing Local Audio</span>
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-text-muted font-sans font-bold">
-                      Local Audio Track
-                    </span>
-                  )}
-                  <span className="text-[10px] text-text-muted font-sans">
-                    {formatBytes(activeCustomTrack.sizeBytes)} • {formatTime(activeCustomTrack.duration)}
-                  </span>
-                </div>
-
-                <h3
-                  className="text-lg sm:text-xl font-bold font-sans text-text-primary truncate"
-                  title={activeCustomTrack.title}
-                >
-                  {activeCustomTrack.title}
-                </h3>
-                <p
-                  className="text-xs text-text-secondary font-sans truncate"
-                  title={activeCustomTrack.originalFilename}
-                >
-                  {activeCustomTrack.originalFilename}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-bg-panel border border-border-subtle flex items-center justify-center text-accent-text-light shadow-inner shrink-0">
-                <Headphones className="w-5 h-5 sm:w-6 sm:h-6" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
-                    {activeTrack?.category || "Nature"}
-                  </span>
-                  {activeTrack?.frequency && (
-                    <span className="text-[10px] text-text-muted font-sans font-bold">
-                      {activeTrack.frequency}
-                    </span>
-                  )}
-                </div>
-
-                <h3 className="text-lg sm:text-xl font-bold font-sans text-text-primary truncate">
-                  {activeTrack?.title || "Forest Wind & Leaves"}
-                </h3>
-                <p className="text-xs text-text-secondary font-sans truncate">
-                  {activeTrack?.description || "Gentle woodland breeze rustling through forest foliage."}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Center: Live FFT Equalizer Waveform */}
-          <div className="flex items-end gap-1.5 h-10 px-3 sm:px-4 py-2 bg-bg-panel/60 rounded-xl border border-border-subtle shrink-0 self-center lg:self-auto">
-            {isCustomActive && activeCustomTrack
-              ? customHeights.map((baseH, i) => {
-                  const mod = customAudio.isPlaying
-                    ? ((baseH + customPulse * 15) % 85) + 15
-                    : 15;
-                  return (
-                    <motion.div
-                      key={i}
-                      animate={{ height: `${mod}%` }}
-                      transition={{ duration: 0.12, ease: "easeOut" }}
-                      className={`w-1.5 rounded-full transition-colors ${
-                        customAudio.isPlaying
-                          ? "bg-gradient-to-t from-accent-primary to-accent-primary-light"
-                          : "bg-text-muted/20"
-                      }`}
-                    />
-                  );
-                })
-              : frequencyData.slice(0, 12).map((heightPercent, i) => (
-                  <motion.div
-                    key={i}
-                    animate={{ height: `${Math.max(15, isPlaying ? heightPercent : 15)}%` }}
-                    transition={{ duration: 0.12, ease: "easeOut" }}
-                    className={`w-1.5 rounded-full transition-colors ${
-                      isPlaying
-                        ? "bg-gradient-to-t from-accent-primary to-accent-primary-light"
-                        : "bg-text-muted/20"
-                    }`}
-                  />
-                ))}
+      {/* ─── Now playing ─────────────────────────────────────────── */}
+      <div className={`${s.panel} p-4 sm:p-5 flex flex-col gap-4 w-full min-w-0`} aria-label="Now playing" role="region">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+          <div className={s.art}>
+            <LevelBars
+              levels={showCustom ? customLevels : frequencyData}
+              active={deckPlaying}
+              count={7}
+              height={26}
+            />
           </div>
 
-          {/* Right: Primary Controls (Play/Pause, Volume, Layers Toggle) */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-between sm:justify-end w-full lg:w-auto">
-            {/* Play / Pause Main Button */}
-            {isCustomActive && activeCustomTrack ? (
+          <div className="min-w-0 flex-1">
+            <p className={`${s.eyebrow} truncate`}>
+              {deckPlaying ? <span className="text-accent-text">Playing</span> : "Paused"}
+              <span aria-hidden="true"> · </span>
+              {showCustom && activeCustomTrack
+                ? `${getFormatChip(activeCustomTrack.originalFilename, activeCustomTrack.mimeType)} · My audio`
+                : [categoryLabel(deckTrack?.category), deckTrack?.frequency].filter(Boolean).join(" · ")}
+            </p>
+            <h3 className={`${s.title} text-lg sm:text-2xl truncate`} title={deckTitle}>
+              {deckTitle}
+            </h3>
+            <p className={`${s.meta} truncate`}>
+              {showCustom && activeCustomTrack
+                ? `${formatTime(activeCustomTrack.duration)} · ${formatBytes(activeCustomTrack.sizeBytes)}`
+                : deckTrack?.description}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <span className="hidden sm:flex">
               <button
                 type="button"
-                onClick={() => {
-                  if (isPlaying) pause();
-                  if (customAudio.activeTrackId !== activeCustomTrack.id) {
-                    customAudio.playTrack(activeCustomTrack.id);
-                  } else {
-                    customAudio.togglePlay();
-                  }
-                }}
-                className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center transition-all shrink-0 active:scale-95 shadow-[0_0_20px_var(--accent-primary-dim)] ${
-                  customAudio.isPlaying
-                    ? "bg-accent-primary text-white"
-                    : "bg-accent-primary hover:opacity-90 text-white"
-                }`}
-                title={customAudio.isPlaying ? "Pause Custom Audio" : "Play Custom Audio"}
+                onClick={() => (showCustom ? customAudio.playPreviousTrack() : playPreviousTrack())}
+                className={s.iconBtn}
+                aria-label="Previous track"
+                title="Previous track"
               >
-                {customAudio.isPlaying ? (
-                  <Pause className="w-5 h-5" />
-                ) : (
-                  <Play className="w-5 h-5 ml-0.5" />
-                )}
+                <SkipBack className="w-4 h-4" aria-hidden />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (customAudio.isPlaying) customAudio.pause();
-                  togglePlay();
-                }}
-                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-accent-primary hover:opacity-90 active:scale-95 text-white flex items-center justify-center shadow-[0_0_20px_var(--accent-primary-dim)] transition-all shrink-0"
-                title={isPlaying ? "Pause Soundscape" : "Play Soundscape"}
-              >
-                {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
-              </button>
-            )}
-
-            {/* Master Volume Slider */}
-            {isCustomActive && activeCustomTrack ? (
-              <div className="flex items-center gap-2 bg-bg-panel/80 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-border-subtle flex-1 sm:flex-initial min-w-0 justify-between sm:justify-start">
-                <button
-                  type="button"
-                  onClick={customAudio.toggleMute}
-                  className="text-text-muted hover:text-text-primary transition-colors shrink-0"
-                  title={customAudio.volume === 0 ? "Unmute" : "Mute"}
-                >
-                  {customAudio.volume === 0 ? (
-                    <VolumeX className="w-4 h-4 text-rose-400" />
-                  ) : (
-                    <Volume2 className="w-4 h-4" />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={customAudio.volume}
-                  onChange={(e) => customAudio.setVolume(Number(e.target.value))}
-                  className="w-16 sm:w-20 accent-[var(--accent-primary)] h-1.5 cursor-pointer bg-bg-void rounded-lg"
-                />
-                <span className="text-xs font-mono font-bold text-text-secondary w-7 text-right shrink-0">
-                  {customAudio.volume}%
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 bg-bg-panel/80 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl border border-border-subtle flex-1 sm:flex-initial min-w-0 justify-between sm:justify-start">
-                <button
-                  type="button"
-                  onClick={() => setMasterVolume(masterVolume > 0 ? 0 : 75)}
-                  className="text-text-muted hover:text-text-primary transition-colors shrink-0"
-                  title={masterVolume === 0 ? "Unmute" : "Mute"}
-                >
-                  {masterVolume === 0 ? (
-                    <VolumeX className="w-4 h-4 text-rose-400" />
-                  ) : (
-                    <Volume2 className="w-4 h-4" />
-                  )}
-                </button>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={masterVolume}
-                  onChange={(e) => setMasterVolume(Number(e.target.value))}
-                  className="w-16 sm:w-20 accent-[var(--accent-primary)] h-1.5 cursor-pointer bg-bg-void rounded-lg"
-                />
-                <span className="text-xs font-mono font-bold text-text-secondary w-7 text-right shrink-0">
-                  {masterVolume}%
-                </span>
-              </div>
-            )}
-
-            {/* Layers Toggle Button */}
+            </span>
             <button
               type="button"
-              onClick={() => setShowLayers((prev) => !prev)}
-              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-sans font-bold flex items-center gap-1.5 sm:gap-2 transition-all border shrink-0 ${
-                showLayers || activeLayersCount > 0
-                  ? "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid shadow-sm"
-                  : "bg-bg-panel/80 text-text-secondary border-border-subtle hover:border-border-active hover:text-text-primary"
-              }`}
-              title="Toggle Multi-Track Ambient Layers"
+              onClick={handleDeckPlay}
+              className={`${s.playBtn} ${s.playBtnLarge}`}
+              aria-label={`${deckPlaying ? "Pause" : "Play"} ${deckTitle}`}
+              title={deckPlaying ? "Pause" : "Play"}
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>Layers</span>
-              {activeLayersCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-accent-primary text-white text-[10px] font-mono">
-                  {activeLayersCount}
-                </span>
-              )}
+              <PlayPauseIcon playing={deckPlaying} className="w-5 h-5" />
             </button>
+            <span className="hidden sm:flex">
+              <button
+                type="button"
+                onClick={() => (showCustom ? customAudio.playNextTrack() : playNextTrack())}
+                className={s.iconBtn}
+                aria-label="Next track"
+                title="Next track"
+              >
+                <SkipForward className="w-4 h-4" aria-hidden />
+              </button>
+            </span>
           </div>
         </div>
 
-        {/* ─── Dedicated Custom Audio Scrubber & Controls ─────── */}
-        {isCustomActive && activeCustomTrack && (
-          <div className="flex flex-col gap-2 pt-2 border-t border-border-subtle/60 w-full min-w-0">
+        {showCustom && activeCustomTrack ? (
+          <div className="flex items-center gap-3 min-w-0">
             <SeekBar
               subscribeToTime={customAudio.subscribeToTime}
               getCurrentTime={customAudio.getCurrentTime}
               duration={customAudio.duration || activeCustomTrack.duration}
               onSeek={customAudio.seek}
             />
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={customAudio.restart}
-                  className="w-7 h-7 rounded-lg bg-bg-panel hover:bg-bg-shadow text-text-secondary hover:text-text-primary flex items-center justify-center transition-all border border-border-subtle shrink-0"
-                  title="Restart track from beginning"
-                >
-                  <SkipBack className="w-3.5 h-3.5" />
-                </button>
-                <PlaybackTimeDisplay
-                  subscribeToTime={customAudio.subscribeToTime}
-                  getCurrentTime={customAudio.getCurrentTime}
-                  duration={customAudio.duration || activeCustomTrack.duration}
-                  isPlaying={customAudio.isPlaying}
-                />
-              </div>
+            <span className="shrink-0">
+              <PlaybackTimeDisplay
+                subscribeToTime={customAudio.subscribeToTime}
+                getCurrentTime={customAudio.getCurrentTime}
+                duration={customAudio.duration || activeCustomTrack.duration}
+                isPlaying={customAudio.isPlaying}
+              />
+            </span>
+          </div>
+        ) : null}
 
-              {/* Loop toggle */}
+        <div className={`${s.divider} pt-3 flex items-center gap-2 min-w-0`}>
+          <div className="flex items-center gap-1 sm:hidden">
+            <button
+              type="button"
+              onClick={() => (showCustom ? customAudio.playPreviousTrack() : playPreviousTrack())}
+              className={s.iconBtn}
+              aria-label="Previous track"
+              title="Previous track"
+            >
+              <SkipBack className="w-4 h-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => (showCustom ? customAudio.playNextTrack() : playNextTrack())}
+              className={s.iconBtn}
+              aria-label="Next track"
+              title="Next track"
+            >
+              <SkipForward className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+          {showCustom ? (
+            <VolumeControl
+              value={customAudio.volume}
+              onChange={customAudio.setVolume}
+              onToggleMute={customAudio.toggleMute}
+              className="flex-1 sm:max-w-sm"
+            />
+          ) : (
+            <VolumeControl
+              value={masterVolume}
+              onChange={setMasterVolume}
+              onToggleMute={() => setMasterVolume(masterVolume > 0 ? 0 : 75)}
+              className="flex-1 sm:max-w-sm"
+            />
+          )}
+          {showCustom ? (
+            <div className="flex items-center gap-1 ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={customAudio.restart}
+                className={s.iconBtn}
+                aria-label="Restart track"
+                title="Restart track"
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden />
+              </button>
               <button
                 type="button"
                 onClick={customAudio.toggleLoop}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold uppercase tracking-wider transition-all border ${
-                  customAudio.loop
-                    ? "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid shadow-[0_0_10px_var(--accent-primary-dim)]"
-                    : "bg-bg-panel/70 text-text-muted border-border-subtle hover:text-text-primary"
-                }`}
-                title={customAudio.loop ? "Loop: Active" : "Loop: Off"}
+                className={s.iconBtn}
+                aria-pressed={customAudio.loop}
+                aria-label="Loop track"
+                title={customAudio.loop ? "Loop on" : "Loop off"}
               >
-                <Repeat className="w-3.5 h-3.5" />
-                <span>{customAudio.loop ? "Loop: On" : "Loop: Off"}</span>
+                <Repeat className="w-4 h-4" aria-hidden />
               </button>
             </div>
-          </div>
-        )}
-
-        {/* ─── Integrated Ambient Layers Dropdown / Accordion ───── */}
-        <AnimatePresence>
-          {showLayers && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="border-t border-border-subtle pt-4 mt-2 flex flex-col gap-4 overflow-hidden w-full min-w-0"
-            >
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted">
-                  Multi-Track Ambient Mixer
-                </span>
-                {activeLayersCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleResetLayers}
-                    className="text-[11px] font-sans font-bold text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors"
-                  >
-                    <RotateCcw className="w-3 h-3" />
-                    <span>Reset Layers</span>
-                  </button>
-                )}
-              </div>
-
-              {/* 4 Multi-track Layer Sliders in a 2-Column Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full min-w-0">
-                {AMBIENT_LAYERS.map((layer) => {
-                  const LayerIcon = layer.icon;
-                  const vol = layerVolumes[layer.key];
-
-                  return (
-                    <div
-                      key={layer.key}
-                      className="p-3 sm:p-3.5 rounded-xl bg-bg-panel/60 border border-border-subtle flex flex-col gap-2 shadow-sm min-w-0"
-                    >
-                      <div className="flex items-center justify-between text-xs font-sans font-bold">
-                        <div className="flex items-center gap-2 truncate">
-                          <LayerIcon className={`w-4 h-4 ${layer.color} shrink-0`} />
-                          <span className="text-text-primary truncate">{layer.label}</span>
-                        </div>
-                        <span className="text-text-muted font-mono shrink-0 ml-2">{vol}%</span>
-                      </div>
-
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={vol}
-                        onChange={(e) => setLayerVolume(layer.key, Number(e.target.value))}
-                        className="w-full accent-[var(--accent-primary)] h-1.5 cursor-pointer bg-bg-void rounded-lg"
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+          ) : null}
+        </div>
       </div>
 
-      {/* ─── Content: Soundscapes Grid OR Custom Audio ─────────── */}
-      {selectedCategory === "CUSTOM" ? (
-        <CustomAudioTab />
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 w-full min-w-0">
-          {filteredTracks.map((track) => {
-            const isCurrentTrack = activeTrack?.id === track.id;
-            const isCurrentPlaying = isCurrentTrack && isPlaying;
+      {/* ─── Library + mixer ─────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-5 sm:gap-6 items-start w-full min-w-0">
+        <div className="flex flex-col gap-4 min-w-0">
+          <FilterChips
+            label="Sound categories"
+            options={categoryOptions}
+            value={selectedCategory}
+            onChange={setSelectedCategory}
+            wrap
+            className="self-start"
+          />
 
-            return (
-              <div
-                key={track.id}
-                onClick={() => {
-                  if (customAudio.isPlaying) {
-                    customAudio.pause();
-                  }
-                  if (isCurrentTrack) {
-                    togglePlay();
-                  } else {
-                    playTrack(track);
-                  }
-                }}
-                className={`${styles.soundscapeCard} ${
-                  isCurrentPlaying ? styles.soundscapeCardActive : ""
-                } select-none group min-w-0`}
-              >
-                {/* Specular Highlight */}
-                <div className={styles.topHighlight} aria-hidden="true" />
+          {selectedCategory === "CUSTOM" ? (
+            <CustomAudioTab />
+          ) : (
+            <ul className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3 w-full min-w-0">
+              {filteredTracks.map((track) => {
+                const isCurrentTrack = activeTrack?.id === track.id && !showCustom;
+                const isCurrentPlaying = isCurrentTrack && isPlaying;
 
-                <div>
-                  {/* Card Top: Category & Frequency */}
-                  <div className="flex items-center justify-between mb-3 gap-2">
-                    <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-accent-text-light truncate">
-                      {track.category}
-                    </span>
-                    {track.frequency && (
-                      <span className="text-[10px] text-text-muted font-sans font-bold shrink-0">
-                        {track.frequency}
+                return (
+                  <li key={track.id} className="min-w-0 flex">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (customAudio.isPlaying) {
+                          customAudio.pause();
+                        }
+                        if (activeTrack?.id === track.id) {
+                          togglePlay();
+                        } else {
+                          playTrack(track);
+                        }
+                      }}
+                      aria-pressed={isCurrentPlaying}
+                      aria-label={`${isCurrentPlaying ? "Pause" : "Play"} ${track.title}`}
+                      className={`${s.soundCard} ${isCurrentTrack ? s.soundCardCurrent : ""}`}
+                    >
+                      <span className="flex items-center justify-between gap-2 w-full">
+                        <span className={`${s.eyebrow} truncate`}>{categoryLabel(track.category)}</span>
+                        <span className={`${s.glyph} ${isCurrentPlaying ? s.glyphOn : ""}`} aria-hidden="true">
+                          {isCurrentPlaying ? (
+                            <LevelBars levels={frequencyData} active count={3} height={12} />
+                          ) : (
+                            <PlayPauseIcon playing={false} className="w-3.5 h-3.5" />
+                          )}
+                        </span>
                       </span>
-                    )}
-                  </div>
-
-                  {/* Title & Description */}
-                  <h4 className="font-sans font-bold text-base text-text-primary mb-1 group-hover:text-accent-text-light transition-colors truncate">
-                    {track.title}
-                  </h4>
-
-                  <p className="text-xs text-text-secondary line-clamp-2 mb-4 font-sans leading-relaxed">
-                    {track.description}
-                  </p>
-                </div>
-
-                {/* Card Bottom: Tags & Play Button */}
-                <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
-                    {track.tags.slice(0, 2).map((tag, idx) => (
-                      <span key={idx} className="text-[10px] text-text-muted font-sans truncate">
-                        #{tag}
+                      <span className="flex flex-col gap-1 min-w-0 w-full">
+                        <span className={s.soundCardTitle}>{track.title}</span>
+                        {track.description ? <span className={s.soundCardBody}>{track.description}</span> : null}
                       </span>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (customAudio.isPlaying) {
-                        customAudio.pause();
-                      }
-                      if (isCurrentTrack) {
-                        togglePlay();
-                      } else {
-                        playTrack(track);
-                      }
-                    }}
-                    className={`px-3 py-1 rounded-xl text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 ${
-                      isCurrentPlaying
-                        ? `${styles.btnPrimaryAction} !py-1 !px-3`
-                        : "bg-surface text-accent-text-light border border-border-subtle group-hover:border-accent-primary"
-                    }`}
-                  >
-                    {isCurrentPlaying ? (
-                      <>
-                        <Pause className="w-3 h-3" />
-                        <span>Pause</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3 h-3" />
-                        <span>{isCurrentTrack ? "Resume" : "Play"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                      {track.frequency ? (
+                        <span className={`${s.numeric} mt-auto truncate w-full`}>{track.frequency}</span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
-      )}
-    </div>
+
+        <aside className={`${s.panel} p-3 lg:sticky lg:top-6 min-w-0`} aria-label="Ambient layers">
+          <AmbientMixer layerVolumes={layerVolumes} setLayerVolume={setLayerVolume} />
+        </aside>
+      </div>
+    </section>
   );
 }

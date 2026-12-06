@@ -1,0 +1,683 @@
+/* ============================================================================
+   Sound controls — shared by the Locker's Acoustics tab and the Focus Timer's
+   sound tool so both surfaces read as one system.
+   ----------------------------------------------------------------------------
+   Colours come only from the appearance tokens in app/globals.css, so light and
+   dark modes, custom accents and custom backgrounds all follow. Filled accent
+   controls use --accent-foreground for their content.
+   ============================================================================ */
+
+/* ─── Type ─────────────────────────────────────────────────────────────── */
+
+.eyebrow {
+  font-family: var(--aloft-font-interface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.title {
+  font-family: var(--aloft-font-voice);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.numeric {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ─── Surfaces ─────────────────────────────────────────────────────────── */
+
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--aloft-radius-xl, 18px);
+}
+
+.divider {
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ─── Range slider (volume, layers, seek) ──────────────────────────────── */
+
+.range {
+  --fill: 0%;
+  --rail: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range:focus {
+  outline: none;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent-primary) var(--fill), var(--rail) var(--fill));
+}
+
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--surface-1);
+  border: 2px solid var(--accent-primary);
+  transition: transform var(--duration-fast, 150ms) ease, box-shadow var(--duration-fast, 150ms) ease;
+}
+
+.range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--rail);
+}
+
+.range::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent-primary);
+}
+
+.range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface-1);
+  border: 2px solid var(--accent-primary);
+  transition: transform var(--duration-fast, 150ms) ease, box-shadow var(--duration-fast, 150ms) ease;
+}
+
+.range:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.range:hover::-moz-range-thumb {
+  transform: scale(1.15);
+}
+
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+.range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+/* ─── Buttons ──────────────────────────────────────────────────────────── */
+
+.iconBtn,
+.playBtn,
+.glyph,
+.chip,
+.primaryBtn,
+.ghostBtn,
+.dangerBtn,
+.mixToggle,
+.trackRow,
+.soundCard {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.iconBtn:focus-visible,
+.playBtn:focus-visible,
+.chip:focus-visible,
+.primaryBtn:focus-visible,
+.ghostBtn:focus-visible,
+.dangerBtn:focus-visible,
+.mixToggle:focus-visible,
+.trackRow:focus-visible,
+.soundCard:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--text-secondary);
+  background: transparent;
+  transition: background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease;
+}
+
+.iconBtn:hover:not(:disabled) {
+  background: var(--chip-bg);
+  color: var(--text-primary);
+}
+
+.iconBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.iconBtn[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-primary-dim);
+}
+
+.playBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: var(--accent-foreground);
+  box-shadow: 0 4px 14px -4px var(--accent-primary-mid);
+  transition: transform var(--duration-fast, 150ms) var(--ease-spring), filter var(--duration-fast, 150ms) ease;
+}
+
+.playBtn:hover {
+  filter: brightness(1.08);
+}
+
+.playBtn:active {
+  transform: scale(0.95);
+}
+
+.playBtnLarge {
+  width: 52px;
+  height: 52px;
+}
+
+.primaryBtn,
+.ghostBtn,
+.dangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-family: var(--aloft-font-interface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: filter var(--duration-fast, 150ms) ease, background-color var(--duration-fast, 150ms) ease,
+    color var(--duration-fast, 150ms) ease, border-color var(--duration-fast, 150ms) ease;
+}
+
+.primaryBtn {
+  background: var(--accent-primary);
+  color: var(--accent-foreground);
+  border: 1px solid transparent;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.primaryBtn:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.ghostBtn {
+  background: var(--chip-bg);
+  color: var(--text-secondary);
+  border: 1px solid var(--chip-border);
+}
+
+.ghostBtn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
+.ghostBtn[aria-pressed="true"] {
+  color: var(--accent-text);
+  background: var(--accent-primary-dim);
+  border-color: var(--accent-primary-mid);
+}
+
+.dangerBtn {
+  background: var(--status-red-dim);
+  color: var(--status-red);
+  border: 1px solid color-mix(in srgb, var(--status-red) 35%, transparent);
+}
+
+.dangerBtn:hover {
+  background: color-mix(in srgb, var(--status-red) 18%, transparent);
+}
+
+/* ─── Filter chips / segmented views ───────────────────────────────────── */
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--tab-bar-bg);
+  border: 1px solid var(--tab-bar-border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chipsWrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
+.chipsFill > .chip {
+  flex: 1 1 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-family: var(--aloft-font-interface);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease,
+    border-color var(--duration-fast, 150ms) ease;
+}
+
+.chip:hover {
+  color: var(--text-primary);
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--accent-primary-dim);
+  border-color: var(--accent-primary-mid);
+  color: var(--accent-text);
+}
+
+.chipCount {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  letter-spacing: 0;
+  opacity: 0.7;
+}
+
+/* ─── Level bars ───────────────────────────────────────────────────────── */
+
+.levels {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  height: var(--levels-height, 24px);
+}
+
+.levelBar {
+  width: 3px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--accent-primary);
+  opacity: 0.35;
+  transition: height 120ms ease-out, opacity var(--duration-normal, 250ms) ease;
+}
+
+.levelsActive .levelBar {
+  opacity: 0.95;
+}
+
+/* Bars drawn on a filled accent control take the accent's foreground colour. */
+.glyphOn .levelBar {
+  background: var(--accent-foreground);
+}
+
+/* ─── Art tile (now playing) ───────────────────────────────────────────── */
+
+.art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent-primary) 10%, var(--surface-2));
+  border: 1px solid var(--border-subtle);
+  color: var(--accent-text);
+}
+
+/* ─── Track rows (lists) ───────────────────────────────────────────────── */
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  text-align: left;
+  color: var(--text-primary);
+  transition: background-color var(--duration-fast, 150ms) ease, border-color var(--duration-fast, 150ms) ease;
+}
+
+button.trackRow {
+  cursor: pointer;
+}
+
+.trackRow:hover {
+  background: var(--chip-bg);
+}
+
+.trackTile {
+  background: var(--surface-1);
+  border-color: var(--border-subtle);
+}
+
+.trackRowCurrent,
+.trackRowCurrent:hover {
+  background: color-mix(in srgb, var(--accent-primary) 8%, transparent);
+  border-color: var(--accent-primary-mid);
+}
+
+.trackName {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackSub {
+  display: block;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  color: var(--text-secondary);
+  transition: background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease;
+}
+
+button.glyph {
+  cursor: pointer;
+}
+
+.trackRow:hover .glyph,
+button.glyph:hover {
+  color: var(--text-primary);
+  border-color: var(--accent-primary-mid);
+}
+
+.glyphOn,
+.trackRow:hover .glyphOn,
+button.glyphOn:hover {
+  background: var(--accent-primary);
+  border-color: transparent;
+  color: var(--accent-foreground);
+}
+
+button.glyph:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  font-family: var(--aloft-font-instrument);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+/* ─── Sound cards (Locker grid) ────────────────────────────────────────── */
+
+.soundCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 140px;
+  padding: 16px;
+  border-radius: var(--aloft-radius-xl, 18px);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-normal, 250ms) ease, background-color var(--duration-normal, 250ms) ease,
+    transform var(--duration-normal, 250ms) var(--ease-spring);
+}
+
+.soundCard:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.soundCardCurrent,
+.soundCardCurrent:hover {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 8%, var(--surface-1));
+}
+
+.soundCardTitle {
+  font-family: var(--aloft-font-voice);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soundCardBody {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ─── Ambient mixer ────────────────────────────────────────────────────── */
+
+.mixRow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background-color var(--duration-fast, 150ms) ease, border-color var(--duration-fast, 150ms) ease;
+}
+
+.mixRowOn {
+  background: color-mix(in srgb, var(--accent-primary) 7%, transparent);
+  border-color: var(--accent-primary-mid);
+}
+
+.mixToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  color: var(--text-muted);
+  transition: background-color var(--duration-fast, 150ms) ease, color var(--duration-fast, 150ms) ease;
+}
+
+.mixToggle:hover {
+  color: var(--text-primary);
+}
+
+.mixToggle[aria-pressed="true"] {
+  background: var(--accent-primary);
+  border-color: transparent;
+  color: var(--accent-foreground);
+}
+
+.mixLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* ─── Inline feedback ──────────────────────────────────────────────────── */
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--status-red-dim);
+  border: 1px solid color-mix(in srgb, var(--status-red) 30%, transparent);
+  color: var(--status-red);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 16px;
+  border-radius: var(--aloft-radius-xl, 18px);
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+}
+
+.textInput {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--duration-fast, 150ms) ease, box-shadow var(--duration-fast, 150ms) ease;
+}
+
+.textInputSearch {
+  padding-left: 30px;
+  padding-right: 26px;
+}
+
+.textInput::placeholder {
+  color: var(--text-muted);
+}
+
+.textInput:focus-visible {
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ─── Touch and motion preferences ─────────────────────────────────────── */
+
+@media (pointer: coarse) {
+  .iconBtn,
+  .glyph {
+    width: 40px;
+    height: 40px;
+  }
+
+  .mixToggle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .chip,
+  .primaryBtn,
+  .ghostBtn,
+  .dangerBtn {
+    min-height: 38px;
+  }
+
+  .range {
+    height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .levelBar,
+  .playBtn,
+  .soundCard,
+  .range::-webkit-slider-thumb,
+  .range::-moz-range-thumb {
+    transition: none;
+  }
+
+  .soundCard:hover,
+  .playBtn:active,
+  .range:hover::-webkit-slider-thumb,
+  .range:hover::-moz-range-thumb {
+    transform: none;
+  }
+}

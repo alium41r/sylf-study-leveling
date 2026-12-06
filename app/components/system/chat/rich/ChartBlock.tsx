@@ -38,7 +38,9 @@ export function ChartBlock({ chart }: { chart: ChartPayload }) {
     <div ref={frame} className={styles.canvas} style={{ height: HEIGHT }} onPointerLeave={() => setHover(null)}>
       {width > 0 && <svg width={width} height={HEIGHT} role="img" aria-label={summary.slice(0, 600)}
         onPointerMove={event => {
-          const left = event.clientX - event.currentTarget.getBoundingClientRect().left - PAD.left;
+          const box = event.currentTarget.getBoundingClientRect();
+          const scaleX = width > 0 && box.width > 0 ? box.width / width : 1;
+          const left = (event.clientX - box.left) / scaleX - PAD.left;
           const index = Math.floor(left / band);
           setHover(index >= 0 && index < chart.labels.length ? index : null);
         }}>

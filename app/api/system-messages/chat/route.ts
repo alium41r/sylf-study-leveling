@@ -622,6 +622,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       let collected = "";
       let streamed = "";
       let roundStreamed = false;
+      let roundBuffer = "";
+      let recoveredInvalidTool = false;
       // A round after she has written something starts "deciding": its first words wait (a sentence's start) until `repeatsEarlier` can say
       // whether it restates what is already on the canvas (Stage 6 live run: her whole answer twice). A repeat is neither shown nor kept.
       let roundState: "deciding" | "new" | "repeat" = "new";
@@ -644,6 +646,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           streamed += gap;
         }
         roundStreamed = true;
+        roundBuffer += text;
         streamed += text;
         stream?.delta(text);
       };
@@ -655,6 +658,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         // An adapter that could not stream this round sends its words now, whole.
         if (!repeat && !roundStreamed && words) canvasDelta(words);
         roundStreamed = false;
+        roundBuffer = "";
         if (words && !repeat) collected = collected ? `${collected}\n\n${words}` : words;
         held = "";
         roundState = streamed.trim() ? "deciding" : "new";
@@ -677,12 +681,41 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       let toolContextRemaining = rich ? CANVAS_LIMITS.toolContext : 24000;
       const providedReads = new Set<string>();
       const allowedToolNames = new Set(tools.map((tool) => tool.name));
-      let response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
-        ...genOptions, retryIndex: engineAttempt, telemetryStage: "sylvie",
-        onTextDelta: tools.length === 0 ? stream?.delta : undefined,
-        signal,
-        ...roundOptions("first"),
-      });
+      const generateRichRound = async (stage: "first" | "followup") => {
+        try {
+          return await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
+            ...genOptions,
+            retryIndex: engineAttempt,
+            telemetryStage: stage === "first" ? "sylvie" : "sylvie_tool_followup",
+            ...(stage === "first" ? { onTextDelta: tools.length === 0 ? stream?.delta : undefined } : {}),
+            signal,
+            ...roundOptions(stage),
+          });
+        } catch (error) {
+          // If a tool-calling round emitted malformed JSON arguments on a rich turn, recover once without tools so Sylvie finishes writing her answer.
+          if (!canvasTurn || recoveredInvalidTool || clientCancelled() || signal?.aborted || !(error instanceof LLMProviderError) || error.code !== "invalid_json") {
+            throw error;
+          }
+          recoveredInvalidTool = true;
+          const partialRound = roundWords(stripCanvasTrailers(roundBuffer));
+          const hadPartial = roundStreamed && Boolean(partialRound);
+          if (hadPartial) keepRound({ text: partialRound });
+          else { roundStreamed = false; roundBuffer = ""; held = ""; }
+          const recoveryHistory = hadPartial && stage === "first" && runHistory.at(-1)?.role === "user"
+            ? [...runHistory, { role: "assistant" as const, content: partialRound }, { role: "user" as const, content: "Continue from where you stopped without repeating what you already wrote." }]
+            : runHistory;
+          const recoveryInstruction = `${activeSystemInstruction}\n\nTools are unavailable for this final step. Finish the reply directly in Markdown, writing any visual or interactive block as a fenced code block without repeating what you already wrote.`;
+          return await adapter.generateResponse(recoveryHistory, recoveryInstruction, [], {
+            ...genOptions,
+            retryIndex: engineAttempt,
+            telemetryStage: followupStage,
+            signal: roundOptions("followup")!.signal,
+            onTextDelta: canvasDelta,
+          });
+        }
+      };
+
+      let response = await generateRichRound("first");
       addUsage(response.usage);
       if (canvasTurn) keepRound(response);
 
@@ -693,6 +726,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
         runHistory.push({
           role: "assistant",
+          ...(canvasTurn && response.text ? { content: response.text } : {}),
           toolCalls: response.toolCalls,
           rawParts: response.rawCandidateParts,
         });
@@ -779,12 +813,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           return { text: collected || question.text, usage };
         }
 
-        response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
-          ...genOptions,
-          retryIndex: engineAttempt, telemetryStage: "sylvie_tool_followup",
-          signal,
-          ...roundOptions("followup"),
-        });
+        response = await generateRichRound("followup");
         addUsage(response.usage);
         if (canvasTurn) keepRound(response);
       }

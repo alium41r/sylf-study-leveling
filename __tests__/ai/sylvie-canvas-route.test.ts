@@ -762,4 +762,25 @@ describe("the website's chat surface", () => {
     await events(await POST(streamed("Show me", { surface: "chat" })));
     expect(lastReply().content).not.toContain("![diagram]");
   });
+
+  it("recovers with a text-only round when a follow-up tool call returns invalid JSON instead of aborting the reply", async () => {
+    const { LLMProviderError } = await import("@/lib/ai/providers/types");
+    const graphFence = '```plot\n{"title":"v_rms vs T","x":[0,1200],"functions":[{"expr":"sqrt(3*8.314*x/M)"}],"params":[{"name":"M","min":0.02,"max":0.2,"value":0.028}]}\n```';
+    mocks.generate
+      .mockImplementationOnce(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => {
+        opts.onTextDelta?.("Opening summary.");
+        return { text: "Opening summary.", ...calls(["unknownPlotTool", {}]) };
+      })
+      .mockRejectedValueOnce(new LLMProviderError("deepseek", "Failed to parse tool call arguments", null, "invalid_json"))
+      .mockImplementationOnce(async (history: NormalizedMessage[], _s: string, tools: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => {
+        expect(tools).toEqual([]);
+        expect(history.some((m) => m.role === "assistant" && m.content === "Opening summary.")).toBe(true);
+        opts.onTextDelta?.(graphFence);
+        return { text: graphFence };
+      });
+    const list = await events(await POST(streamed("give me the graph for v rms and temperature", { surface: "chat" })));
+    const reply = named(list, "result")[0]!.reply as string;
+    expect(reply).toBe(`Opening summary.\n\n${graphFence}`);
+    expect(reply).not.toContain("Something went wrong");
+  });
 });

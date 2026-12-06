@@ -120,6 +120,13 @@ describe("sanitizeSvg", () => {
     expect(walk(svg!).text).toEqual(["a <b> AB &unknown;", " & raw "]);
   });
 
+  it("keeps bare comparison '<' inside text labels while still dropping tags, and allows local radialGradient/clipPath", () => {
+    const svg = sanitizeSvg(`<svg viewBox="0 0 100 50"><defs><radialGradient id="glow" cx="50%" cy="50%" r="50%" fx="30%" fy="30%"><stop offset="0%" stop-color="CurrentColor"/></radialGradient><clipPath id="box"><rect width="50" height="50"/></clipPath></defs><g clip-path="url(#box)" fill="url(#glow)" stroke="NONE"><text x="5" y="20">T < 300 K<script>alert(1)</script></text></g><rect clip-path="url(https://evil.example/c)" width="5" height="5"/></svg>`);
+    assertSafe(svg);
+    expect(walk(svg!).text).toEqual(["T < 300 K"]);
+    expect((svg!.children[2] as SvgNode).attrs).toEqual({ width: "5", height: "5" });
+  });
+
   it("rejects malformed values for kept attributes", () => {
     const svg = sanitizeSvg(`<svg viewBox="0 0 -1 10"><rect x="1e3" y="ten" width="5%" height="5px" opacity="2" transform="translate(1,2) scale(2)" id="ok-id" stroke-dasharray="4 2"/><path d="M0 0 C 1 1 2 2 3 3 Q 9 9 0 0 expression"/><g id="1bad" fill="notacolour"/></svg>`);
     expect(svg!.attrs).toEqual({});

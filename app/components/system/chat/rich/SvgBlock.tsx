@@ -76,7 +76,9 @@ function effectiveSurface(element: HTMLElement, ink: string): string {
     if (alpha >= 1) break;
   }
   const inkMatch = OPAQUE.exec(ink);
-  const inkLight = inkMatch ? (Number(inkMatch[1]) + Number(inkMatch[2]) + Number(inkMatch[3])) / 3 > 128 : false;
+  const rootAttrs = typeof document !== "undefined" ? document.documentElement.dataset : undefined;
+  const declaredDark = rootAttrs?.surfacePolarity === "dark" || (rootAttrs?.surfacePolarity !== "light" && rootAttrs?.mode === "dark");
+  const inkLight = inkMatch ? (Number(inkMatch[1]) + Number(inkMatch[2]) + Number(inkMatch[3])) / 3 > 128 : declaredDark;
   let base: [number, number, number] = layers.at(-1)?.[3] === 1 ? layers.pop()!.slice(0, 3) as [number, number, number] : inkLight ? [24, 24, 27] : [255, 255, 255];
   for (const [r, g, b, a] of layers.reverse()) base = [r * a + base[0] * (1 - a), g * a + base[1] * (1 - a), b * a + base[2] * (1 - a)];
   return `rgb(${base.map(Math.round).join(", ")})`;
@@ -100,8 +102,8 @@ function useInk(frame: RefObject<HTMLElement | null>) {
     read();
     // Appearance changes (mode, accent, background) are applied to the document's attributes and inline variables.
     const observer = typeof MutationObserver === "undefined" ? null : new MutationObserver(read);
-    observer?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
-    observer?.observe(document.body, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    observer?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-mode", "data-surface-polarity"] });
+    observer?.observe(document.body, { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-mode", "data-surface-polarity"] });
     return () => observer?.disconnect();
   }, [frame]);
   return look;

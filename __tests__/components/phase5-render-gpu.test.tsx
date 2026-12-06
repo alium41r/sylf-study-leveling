@@ -487,18 +487,18 @@ describe("Phase 5 Render, GPU & Lifecycle Optimizations", () => {
     expect(setActionHandler).toHaveBeenCalledWith("play", null);
   });
 
-  it("TopRightBar renders /sylph-badge.webp (28x28 async) on /dashboard and drops /home", () => {
+  it("TopRightBar renders the SVG SylphIcon on /dashboard and drops /home", () => {
     testMocks.pathname = "/dashboard";
-    const { rerender } = render(<TopRightBar />);
-    const img = screen.getByAltText("Sylph");
-    expect(img).toHaveAttribute("src", "/sylph-badge.webp");
-    expect(img).toHaveAttribute("width", "28");
-    expect(img).toHaveAttribute("height", "28");
-    expect(img).toHaveAttribute("decoding", "async");
+    const { container, rerender } = render(<TopRightBar />);
+    const icon = container.querySelector('svg[data-sylph-icon="true"]');
+    expect(icon).toBeInTheDocument();
+    expect(icon).toHaveAttribute("viewBox", "0 0 24 24");
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByAltText("Sylph")).toBeNull();
 
     testMocks.pathname = "/home";
     rerender(<TopRightBar />);
-    expect(screen.queryByAltText("Sylph")).toBeNull();
+    expect(container.querySelector('svg[data-sylph-icon="true"]')).toBeNull();
   });
 
   it("VirtualList renders all items when <= 40 and windows items when > 40", () => {

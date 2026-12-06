@@ -411,15 +411,13 @@ describe("Focus Party & Solo Focus Background System Unification Rigorous Verifi
     expect((rawPartySession.members[0] as any).backgroundId).toBeUndefined();
   });
 
-  // ── Verification 7: Overlap Prevention & Safe Docking ──────────────────────
-  it("7. Every layout uses the backdrop's timer position, as in Solo Focus", () => {
-    // Explicit position wins for every layout
-    expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-    expect(resolvePartySafeTimerPosition("right", 0.2, "landscape")).toBe("right");
-    expect(resolvePartySafeTimerPosition("left", 0.75, "anime")).toBe("left");
-    expect(resolvePartySafeTimerPosition("right", 0.25, "fantasy")).toBe("right");
-    // Auto docks opposite the focal point
-    expect(resolvePartySafeTimerPosition("auto", 0.8, "classic")).toBe("left");
+  // ── Verification 7: Overlap Prevention & Centered Party Docking ───────────
+  it("7. Every layout centers the Focus Party timer regardless of backdrop position or focalX", () => {
+    expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
+    expect(resolvePartySafeTimerPosition("right", 0.2, "landscape")).toBe("center");
+    expect(resolvePartySafeTimerPosition("left", 0.75, "anime")).toBe("center");
+    expect(resolvePartySafeTimerPosition("right", 0.25, "fantasy")).toBe("center");
+    expect(resolvePartySafeTimerPosition("auto", 0.8, "classic")).toBe("center");
     expect(resolvePartySafeTimerPosition("auto", 0.5, "landscape")).toBe("center");
   });
 

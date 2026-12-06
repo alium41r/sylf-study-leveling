@@ -84,7 +84,7 @@ describe("Floating System companion", () => {
     render(<App />);
     const fab = await findLauncher();
     expect(companion()).toHaveAttribute("data-expression", "NEUTRAL");
-    expect(screen.getByRole("button", { name: "Hide companion" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("switch", { name: "Hide companion" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(fab);
     expect(await screen.findByRole("dialog", { name: "Sylvie" })).toBeInTheDocument();
     expect(companion()).not.toBeInTheDocument();
@@ -111,20 +111,20 @@ describe("Floating System companion", () => {
   it("remembers visibility across visits and keeps different accounts isolated", async () => {
     const view = render(<App />);
     await findLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "Hide companion" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Hide companion" }));
     expect(localStorage.getItem("sylf:companion-visible:1")).toBe("false");
     expect(companion()).not.toBeInTheDocument();
     view.unmount();
     const nextVisit = render(<App />);
     expect(companion()).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show companion" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("switch", { name: "Show companion" })).toHaveAttribute("aria-checked", "false");
     state.user = { ...state.user!, id: 2 };
     nextVisit.rerender(<App />);
     await waitFor(() => expect(companion()).toBeInTheDocument());
     state.user = { ...state.user!, id: 1 };
     nextVisit.rerender(<App />);
     expect(companion()).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show companion" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show companion" }));
     await waitFor(() => expect(companion()).toBeInTheDocument());
   });
 
@@ -156,10 +156,14 @@ describe("Floating System companion", () => {
     const onClose = vi.fn();
     render(<App mobile onClose={onClose} />);
     await findLauncher();
-    fireEvent.click(screen.getByRole("button", { name: "Hide companion" }));
+    const mobileSwitch = screen.getByRole("switch", { name: "Hide companion" });
+    expect(mobileSwitch).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(mobileSwitch);
     expect(companion()).not.toBeInTheDocument();
     expect(onClose).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Show companion" }));
+    const hiddenSwitch = screen.getByRole("switch", { name: "Show companion" });
+    expect(hiddenSwitch).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(hiddenSwitch);
     await waitFor(() => expect(companion()).toBeInTheDocument());
   });
 

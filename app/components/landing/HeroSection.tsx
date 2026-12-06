@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import ProductScreenshot from "./ProductScreenshot";
+import { SylphIcon } from "@/app/components/icons";
 import {
   ArrowRight,
   CheckCircle2,
@@ -301,7 +302,10 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                     <span className="text-[10px] uppercase text-text-muted block font-sans font-bold">
                       Sylph Currency
                     </span>
-                    <span className="text-xs font-bold text-cyan-400">425 ✦</span>
+                    <span className="inline-flex items-center justify-end gap-1 text-xs font-bold text-cyan-700 dark:text-cyan-400">
+                      425
+                      <SylphIcon size={12} className="shrink-0" />
+                    </span>
                   </div>
                 </div>
 

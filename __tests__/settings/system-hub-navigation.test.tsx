@@ -184,6 +184,12 @@ describe("System Hub Navigation & SettingsContext", () => {
       screen.getByTestId("open-btn").click();
     });
 
+    // Dialog uses accessible modal role and centered dialogShell class
+    const dialog = screen.getByRole("dialog", { name: "SYSTEM HUB" });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+    expect(dialog).toHaveAttribute("data-testid", "system-hub-dialog");
+    expect(dialog.getAttribute("style") ?? "").not.toContain("margin: 0px auto");
+
     // Verify all 4 categories exist
     expect(screen.getByText("MAIN")).toBeDefined();
     expect(screen.getByText("APPEARANCE")).toBeDefined();

@@ -1511,9 +1511,13 @@
   z-index: 10;
   flex: 1;
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: 300px minmax(0, 1fr) 300px;
+  grid-template-rows: 1fr;
   gap: 16px;
-  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  padding-block-start: 14px;
+  padding-block-end: calc(66px + env(safe-area-inset-bottom, 0px));
+  padding-inline-start: max(16px, env(safe-area-inset-left, 0px));
+  padding-inline-end: max(16px, env(safe-area-inset-right, 0px));
   min-height: 0;
 }
 
@@ -1562,12 +1566,17 @@
   border-style: solid;
 }
 
-/* Stage: the timer dock, placed like Solo Focus places it */
+/* Stage: centers the Focus Party timer dock horizontally and vertically */
 .roomStage {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  justify-content: safe center;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  min-height: calc(100dvh - 90px);
+  min-height: 0;
 }
 
 /* Auto-hide: everything but the timer fades when idle */
@@ -1893,9 +1902,10 @@
 
 /* ─── Responsive ────────────────────────────────────────────────────────── */
 
-@media (max-width: 1180px) {
+@media (max-width: 1279px) {
   .roomBody {
-    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr) 260px;
+    gap: 12px;
   }
 }
 
@@ -1910,11 +1920,15 @@
 
   .roomBody {
     grid-template-columns: minmax(0, 1fr);
-    padding-top: 12px;
+    grid-template-rows: auto 1fr;
+    gap: 16px;
+    padding-block-start: 12px;
+    padding-block-end: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 
   .roomStage {
     min-height: 0;
+    height: 100%;
     flex: 1;
   }
 

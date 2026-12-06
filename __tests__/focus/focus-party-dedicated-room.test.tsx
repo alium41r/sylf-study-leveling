@@ -566,33 +566,30 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
   });
 
   // ──────────────────────────────────────────────────────────────────────────
-  // 3. Safe-Zone Docking & Collision Prevention
+  // 3. Centered Party Timer Placement & Collision Prevention
   // ──────────────────────────────────────────────────────────────────────────
   describe("Party Safe-Zone Docking & Collision Prevention", () => {
-    it("resolves Classic like Solo Focus: explicit position, else opposite the focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
-      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("left");
+    it("always centers Classic in Focus Party regardless of backdrop position or focal point", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
+      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("center");
     });
 
-    it("resolves Landscape like Solo Focus", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("right");
+    it("always centers Landscape in Focus Party instead of pinning low or off-axis", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
+      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("center");
     });
 
-    it("resolves Anime to negative space docking (left/right) when appropriate", () => {
-      // focalX 0.75 (subject on right) -> timer on left negative space
-      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("left");
-      // focalX 0.25 (subject on left) -> timer on right negative space
-      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("right");
-      // explicit admin position takes precedence
-      expect(resolvePartySafeTimerPosition("left", 0.25, "anime")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.75, "anime")).toBe("right");
+    it("always centers Anime in Focus Party without side docking over the squad panel", () => {
+      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("center");
+      expect(resolvePartySafeTimerPosition("left", 0.25, "anime")).toBe("center");
+      expect(resolvePartySafeTimerPosition("right", 0.75, "anime")).toBe("center");
     });
 
-    it("resolves Fantasy to negative space docking (left/right) when appropriate", () => {
-      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("right");
+    it("always centers Fantasy in Focus Party", () => {
+      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("center");
       expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
     });
   });

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ProductScreenshot from "./ProductScreenshot";
+import { SylphIcon } from "@/app/components/icons";
 import {
   Brain,
   TrendingUp,
@@ -295,7 +296,10 @@ export default function CoreFeatures() {
             </p>
             <div className="p-2.5 rounded-xl bg-bg-void/80 border border-border-subtle flex items-center justify-between text-[11px] font-mono">
               <span className="text-text-primary font-bold">Rank C • Lv. 14</span>
-              <span className="text-cyan-400 font-bold shrink-0">425 ✦ Sylph</span>
+              <span className="inline-flex items-center gap-1 text-cyan-700 dark:text-cyan-400 font-bold shrink-0">
+                <SylphIcon size={13} className="shrink-0" />
+                425 Sylph
+              </span>
             </div>
           </div>
 

@@ -13,6 +13,7 @@ import { lockPageScroll } from "../../lib/scroll-lock";
 import { MOTION_SPRING } from "../../lib/motion";
 import { SPACE_LABELS, showsSpacesNavigation, spaceForPath } from "../../lib/spaces-navigation";
 import { CORNER_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
+import { SylphIcon } from "@/app/components/icons";
 
 /**
  * Conditionally renders the Sidebar only on authenticated (non-public) pages.
@@ -206,12 +207,10 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </span>
 
         <span
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 text-[10px] font-sans font-bold"
+          className="flex items-center gap-1 px-2 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 text-[10px] font-sans font-bold"
           title={`Sylph: ${sylph}`}
         >
-          <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z" />
-          </svg>
+          <SylphIcon size={12} className="shrink-0" />
           <span>{sylph}</span>
         </span>
 

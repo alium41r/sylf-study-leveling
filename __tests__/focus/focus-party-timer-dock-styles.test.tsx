@@ -301,6 +301,10 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(dock).toBeInTheDocument();
       expect(screen.getByTestId("my-live-timer")).toHaveTextContent("02:00");
       expect(screen.getByTestId("resume-timer-btn")).toBeInTheDocument();
+      const routerContainer = screen.getByTestId("focus-party-timer-router");
+      expect(routerContainer).toHaveAttribute("data-timer-position", "center");
+      expect(routerContainer.className).toContain("m-auto");
+      expect(routerContainer.className).not.toContain("mt-auto");
     });
 
     it("routes 'fantasy' to authentic FantasyTimerDock with full Solo celestial dial", () => {
@@ -445,18 +449,16 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(timerRouter.contains(memberStage)).toBe(false);
     });
 
-    it("Party timer position matches Solo Focus for every layout", () => {
-      // Explicit backdrop position wins for every layout
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
+    it("Party timer position is always centered for every layout and backdrop setting", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
+      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
+      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
       expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
 
-      // Auto moves to negative space opposite the focal point
-      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("right");
-      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("right");
+      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("center");
+      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("center");
       expect(resolvePartySafeTimerPosition("auto", 0.5, "classic")).toBe("center");
     });
   });

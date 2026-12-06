@@ -40,7 +40,7 @@ import {
   Code2,
   Lock,
 } from "lucide-react";
-import { StreakFlameIcon, QuestEmblemIcon, SylvieIcon } from "@/app/components/icons";
+import { StreakFlameIcon, QuestEmblemIcon, SylvieIcon, SylphIcon } from "@/app/components/icons";
 
 interface ProfileDossier {
   id: number;
@@ -1393,7 +1393,10 @@ export function PublicProfileModal() {
                                 <div className="flex items-center gap-3">
                                   <span className="text-xs font-bold font-sans text-text-secondary">
                                     <span className="text-amber-400">{selfCog.skillPoints} SP</span> ·{" "}
-                                    <span className="text-cyan-400">{selfCog.sylph} Sylph</span>
+                                    <span className="inline-flex items-center gap-1 text-cyan-700 dark:text-cyan-400 align-middle">
+                                      <SylphIcon size={12} className="shrink-0" />
+                                      {selfCog.sylph} Sylph
+                                    </span>
                                   </span>
                                   <div className="flex rounded-full border border-border-subtle overflow-hidden">
                                     {(["sp", "sylph"] as const).map((c) => (

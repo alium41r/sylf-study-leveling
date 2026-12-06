@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -173,10 +173,11 @@ const PREFETCHABLE_TILE_KEYS = SETTINGS_CATEGORIES.flatMap((c) =>
 );
 
 export default function SettingsPanel() {
-  const { isOpen, openSettings, closeSettings, clearOriginRoute, originRoute } = useSettings();
+  const { isOpen, closeSettings, clearOriginRoute, originRoute } = useSettings();
   const router = useRouter();
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const titleId = useId();
 
   // Warm the router cache for every settings page the moment the hub opens,
   // so tapping a tile navigates instantly instead of waiting on the RSC fetch.
@@ -254,11 +255,12 @@ export default function SettingsPanel() {
 
           {/* Close button */}
           <button
+            type="button"
             className={styles.closeBtn}
             onClick={handleClose}
             aria-label="Close settings"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
@@ -266,20 +268,19 @@ export default function SettingsPanel() {
           {/* ─── Settings Dialog ──────────────────────────── */}
           <motion.div
             key="settings-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            data-testid="system-hub-dialog"
             variants={modalDialogVariants}
             initial="closed"
             animate="open"
             exit="closed"
-            style={{
-              maxWidth: "880px",
-              margin: "0 auto",
-              padding: "64px 20px calc(64px + env(safe-area-inset-bottom))",
-            }}
-            className="w-full relative z-10"
+            className={styles.dialogShell}
           >
             {/* Panel title */}
             <div className={styles.headerWrapper}>
-              <h2 className={styles.title} aria-label="SYSTEM HUB">
+              <h2 id={titleId} className={styles.title} aria-label="SYSTEM HUB">
                 <span>SYSTEM</span> <em>HUB</em>
               </h2>
             </div>

@@ -31,12 +31,12 @@ import {
   Sword,
   FlaskConical,
   RotateCcw,
-  Tag,
   AlertCircle,
   Zap,
   Eye,
   User,
 } from "lucide-react";
+import { SylphIcon } from "@/app/components/icons";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import styles from "../Shop.module.css";
 
@@ -530,13 +530,7 @@ export function ShopScreen() {
 
             {/* Sylph Balance */}
             <div className={styles.telemetrySylph}>
-              <div className="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center shrink-0 border border-[var(--accent)]">
-                <img
-                  src="/sylph-badge.webp"
-                  alt="Sylph"
-                  className="w-full h-full object-cover scale-[1.35]"
-                />
-              </div>
+              <SylphIcon size={22} className="shrink-0 text-[var(--accent)]" />
               <div className="flex flex-col">
                 <span className="text-base sm:text-lg font-black text-[var(--ink)] font-sans leading-none">
                   {userSylphBalance.toLocaleString()}
@@ -837,13 +831,7 @@ export function ShopScreen() {
                             </span>
                           )}
                           <div className="flex items-center gap-1.5">
-                            <div className="w-4 h-4 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                              <img
-                                src="/sylph-badge.webp"
-                                alt="Sylph"
-                                className="w-full h-full object-cover scale-[1.35]"
-                              />
-                            </div>
+                            <SylphIcon size={16} className="shrink-0 text-[var(--accent)]" />
                             <span className="text-base font-black font-sans text-[var(--ink)]">
                               {item.costSylph.toLocaleString()}
                             </span>
@@ -883,7 +871,7 @@ export function ShopScreen() {
                             disabled
                             className="px-4 py-2 rounded-xl bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-xs font-bold font-sans uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed opacity-75"
                           >
-                            <Tag className="w-3.5 h-3.5" />
+                            <SylphIcon size={14} className="shrink-0" />
                             <span>Need {deficit.toLocaleString()} more</span>
                           </button>
                         ) : (
@@ -899,7 +887,7 @@ export function ShopScreen() {
                             {purchasingId === item.id ? (
                               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                             ) : (
-                              <Tag className="w-3.5 h-3.5 text-white" />
+                              <SylphIcon size={14} className="shrink-0 text-white" />
                             )}
                             <span className="text-white">
                               {purchasingId === item.id

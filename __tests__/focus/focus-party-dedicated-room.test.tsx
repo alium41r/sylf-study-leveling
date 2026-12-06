@@ -328,18 +328,18 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
     // Companion (Dark)
     expect(screen.getByTestId("room-participant-2")).toBeInTheDocument();
     expect(screen.getByText("Dark")).toBeInTheDocument();
-    expect(screen.getByText("(YOU)")).toBeInTheDocument();
+    expect(screen.getByText("YOU")).toBeInTheDocument();
   });
 
-  it("renders vacant carrel slots up to maxCapacity of 4", async () => {
+  it("renders open seats up to maxCapacity of 4", async () => {
     setupRoomContext();
     await act(async () => {
       render(<FocusPartyRoom />);
     });
 
-    expect(screen.getAllByRole("listitem", { name: "Unoccupied study chair" })).toHaveLength(2);
-    expect(screen.getByText("Carrel 3")).toBeInTheDocument();
-    expect(screen.getByText("Carrel 4")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem", { name: "Open seat" })).toHaveLength(2);
+    expect(screen.getByText("Seat 3")).toBeInTheDocument();
+    expect(screen.getByText("Seat 4")).toBeInTheDocument();
   });
 
   it("distinguishes Back to Lobby from Leave Focus (session remains active on back)", async () => {
@@ -569,15 +569,15 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
   // 3. Safe-Zone Docking & Collision Prevention
   // ──────────────────────────────────────────────────────────────────────────
   describe("Party Safe-Zone Docking & Collision Prevention", () => {
-    it("resolves Classic to center dock regardless of focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("center");
+    it("resolves Classic like Solo Focus: explicit position, else opposite the focal point", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
+      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
+      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("left");
     });
 
-    it("resolves Landscape to center dock regardless of focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("center");
+    it("resolves Landscape like Solo Focus", () => {
+      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
+      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("right");
     });
 
     it("resolves Anime to negative space docking (left/right) when appropriate", () => {

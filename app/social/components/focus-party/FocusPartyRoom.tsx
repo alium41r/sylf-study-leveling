@@ -1,60 +1,49 @@
 "use client";
 
 // ============================================================================
-// FocusPartyRoom — Dedicated Focus Room (Unified Background & Timer Architecture)
+// FocusPartyRoom — the in-session HUD
 // ============================================================================
-// Unifies the Focus Party Focus Room with the authoritative Solo Focus
-// Background & Preference system:
-//   1. Shared Background Engine: FocusBackgroundRenderer renders the active
-//      environment wallpaper (Classic gradient, official image with focal crop,
-//      or signed custom background).
-//   2. Personal Viewers: Each member client renders its own saved preference.
-//      Leader preference is never forced; party realtime state is unaffected.
-//   3. Reserved Member Stage: FocusPartyMemberStage displays the 4 member cards
-//      and vacant slots 1:1, stationary and unaffected by background focal point.
-//   4. Party-Safe Timer Router: FocusPartyTimerLayoutRouter renders Classic,
-//      Anime, Landscape, or Fantasy timer styling strictly in the lower dock,
-//      guaranteeing zero obstruction of the member cards.
-//   5. Shared Picker: Directly reuses FocusBackgroundPicker to view/select
-//      Classic, Anime, Landscape, Fantasy, and My Backgrounds.
+// A light HUD over the member's own focus background:
+//   • Top bar — back to lobby; environment, Hide, immersive mode, Leave Focus.
+//   • Side panel (left) — party name, studying count and campfire, the squad
+//     with live timers, and your personal target.
+//   • Stage — the timer dock from the Solo Focus layouts (Classic, Anime,
+//     Landscape, Fantasy) via FocusPartyTimerLayoutRouter, sized and placed
+//     as Solo Focus places it for the member's backdrop.
+//   • Feed toasts — squadmates' drop-ins, pauses and campfire tiers.
+// "Hide" fades everything but the timer after a few idle seconds.
+// Arriving through the lobby's Drop In starts the member's timer once.
+// Background preference stays personal and never syncs to the party.
 // ============================================================================
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  LogOut,
-  Loader2,
-  AlertCircle,
-  X,
-  CheckCircle2,
-  Compass,
-} from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, Target, EyeOff } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import { useFocusParty } from "./FocusPartyContext";
-import { formatFocusTime } from "./focus-party-utils";
-import { useAuth } from "@/app/components/AuthProvider";
+import {
+  consumePartyAutostart,
+  formatFocusTime,
+  getCampfireProgress,
+  readPartyTarget,
+  type PartyFocusTarget,
+} from "./focus-party-utils";
 import type { MemberTimerView, FocusPartyMemberView } from "@/lib/focus-party-types";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
 import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundRenderer";
 import FocusBackgroundPicker from "@/app/focus/components/FocusBackgroundPicker";
-import {
-  FocusPartyMemberStage,
-  FocusPartyStageParticipant,
-} from "./FocusPartyMemberStage";
+import { FocusPartyMemberStage, FocusPartyStageParticipant } from "./FocusPartyMemberStage";
 import { FocusPartyTimerLayoutRouter } from "./FocusPartyTimerLayoutRouter";
+import styles from "./FocusParty.module.css";
+import { FeedLine, cx } from "./PartyVisuals";
+import { usePartyFeed } from "./usePartyFeed";
+import { useSafeRouter, useSafeUserId } from "./FocusPartyLobby";
+import { useIdleHide } from "./useIdleHide";
+
+const TOAST_MS = 6000;
 
 export function FocusPartyRoom() {
-  let router: any = null;
-  try {
-    router = useRouter();
-  } catch {
-    router = { push: () => {}, replace: () => {}, back: () => {} };
-  }
-
-  const { user } = useAuth();
-  const currentUserId = user?.id ?? null;
+  const router = useSafeRouter();
+  const currentUserId = useSafeUserId();
 
   const {
     party,
@@ -75,122 +64,119 @@ export function FocusPartyRoom() {
     connectionState,
   } = useFocusParty();
 
-  // ─── Shared Focus Background Engine ─────────────────────────────────────────
   const focusBg = useFocusBackground();
-
   const [sessionEndingMessage, setSessionEndingMessage] = useState<string | null>(null);
-
-  // ─── 1. Session Ending & Navigation Safety Watcher ───────────────────────────
+  // Read after mount: the target is device-local, so the server cannot render it.
+  const [target, setTarget] = useState<PartyFocusTarget>({ minutes: null, label: "" });
   useEffect(() => {
-    // If party disbanded or session ended while in room
+    queueMicrotask(() => setTarget(readPartyTarget(currentUserId)));
+  }, [currentUserId]);
+  const [toastFloor, setToastFloor] = useState(() => Date.now());
+  const autostartTriedRef = useRef(false);
+  const autoHide = useIdleHide();
+
+  const feed = usePartyFeed(party, session, collectiveSeconds, currentUserId);
+
+  // ─── Session ended while in the room → back to the lobby ────────────────
+  useEffect(() => {
     if (!isLoading && party && !session && !sessionEndingMessage) {
-      setSessionEndingMessage("Study session concluded. Returning to lobby...");
+      queueMicrotask(() => setSessionEndingMessage("Study session concluded. Returning to lobby..."));
       const t = setTimeout(() => {
         setViewMode("lobby");
-        if (router?.push) {
-          router.push("/social?tab=party");
-        }
+        router?.push("/social?tab=party");
       }, 1500);
       return () => clearTimeout(t);
     }
   }, [isLoading, party, session, sessionEndingMessage, router, setViewMode]);
 
+  // ─── Drop-in handoff: start the timer once on arrival ───────────────────
+  const partyId = party?.party?.id ?? null;
+  useEffect(() => {
+    if (autostartTriedRef.current || !partyId || !session || myTimerState !== "NOT_STARTED") return;
+    autostartTriedRef.current = true;
+    if (consumePartyAutostart(partyId)) void startTimer();
+  }, [partyId, session, myTimerState, startTimer]);
+
+  // ─── Expire feed toasts ─────────────────────────────────────────────────
+  const newestAt = feed[0]?.at ?? 0;
+  useEffect(() => {
+    if (!newestAt) return;
+    const t = setTimeout(() => setToastFloor(Date.now()), TOAST_MS);
+    return () => clearTimeout(t);
+  }, [newestAt]);
+
   if (!party || !session) {
     if (sessionEndingMessage) {
       return (
-        <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 bg-bg-void dark:bg-bg-abyss text-center font-sans">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 animate-pulse">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <h3 className="text-xl font-bold uppercase tracking-wider text-text-primary mb-1">
-            Session Ended
-          </h3>
-          <p className="text-sm text-text-muted font-mono">{sessionEndingMessage}</p>
+        <div className={cx(styles.root, styles.gate)}>
+          <CheckCircle2 size={40} style={{ color: "var(--status-green)" }} />
+          <h3 className={cx(styles.display, styles.gateTitle)}>Session Ended</h3>
+          <p className={styles.muted} style={{ fontWeight: 600 }}>
+            {sessionEndingMessage}
+          </p>
         </div>
       );
     }
     return (
-      <div
-        data-testid="focus-room-loading"
-        className="min-h-[400px] w-full flex flex-col items-center justify-center p-8 text-center font-sans"
-      >
-        <Loader2 className="w-8 h-8 text-accent-primary-light animate-spin mb-3" />
-        <p className="text-xs uppercase tracking-widest text-text-muted font-bold">
-          Connecting to Study Room...
-        </p>
+      <div data-testid="focus-room-loading" className={cx(styles.root, styles.gate)}>
+        <span className={styles.loaderBlocks} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </span>
+        <p className={styles.eyebrow}>Connecting to the focus room…</p>
       </div>
     );
   }
 
-  const partyMembers = party.members || [];
-  const memberMap = new Map<number, FocusPartyMemberView>(
-    partyMembers.map((m) => [m.userId, m])
-  );
+  const memberMap = new Map<number, FocusPartyMemberView>((party.members || []).map((m) => [m.userId, m]));
+  const activeParticipants = (session.members || []).filter((p: MemberTimerView) => p.timerState !== "LEFT");
 
-  const sessionMembers = session.members || [];
-  // Actively participating in current session
-  const activeParticipants = sessionMembers.filter(
-    (p: MemberTimerView) => p.timerState !== "LEFT"
-  );
-
-  // ─── 2. Timer Action Handler (Single Primary Action) ────────────────────────
   const handleTimerAction = async () => {
-    if (myTimerState === "NOT_STARTED") {
-      await startTimer();
-    } else if (myTimerState === "FOCUSING") {
-      await pauseTimer();
-    } else if (myTimerState === "PAUSED") {
-      await resumeTimer();
-    }
+    if (myTimerState === "NOT_STARTED") await startTimer();
+    else if (myTimerState === "FOCUSING") await pauseTimer();
+    else if (myTimerState === "PAUSED") await resumeTimer();
   };
 
-  // Back to Lobby: Keeps session active, user remains in study room
   const handleBackToLobby = () => {
     setViewMode("lobby");
-    if (router?.push) {
-      router.push("/social?tab=party");
-    }
+    router?.push("/social?tab=party");
   };
 
-  // Leave Focus: Banks study time and exits session
   const handleConfirmLeaveFocus = async () => {
     const res = await leaveFocus();
     if (res?.success) {
       setViewMode("lobby");
-      if (router?.push) {
-        router.push("/social?tab=party");
-      }
+      router?.push("/social?tab=party");
     }
   };
 
-  // ─── 3. Normalized Participants for Presentational Stage ───────────────────
-  const normalizedParticipants: FocusPartyStageParticipant[] = activeParticipants.map(
-    (p) => {
-      const profile = memberMap.get(p.userId);
-      const liveSeconds = timerViews[p.userId]?.liveSeconds ?? p.accumulatedSeconds ?? 0;
-      const state = timerViews[p.userId]?.timerState ?? p.timerState;
-      return {
-        userId: p.userId,
-        name: profile?.name || profile?.username || `Scholar #${p.userId}`,
-        username: profile?.username || `user_${p.userId}`,
-        hunterRank: profile?.hunterRank,
-        characterConfig: profile?.characterConfig,
-        companion: profile?.companion,
-        avatarUrl: profile?.avatarUrl,
-        timerState: state,
-        liveSeconds,
-        isCurrentUser: p.userId === currentUserId,
-      };
-    }
-  );
+  const participants: FocusPartyStageParticipant[] = activeParticipants.map((p) => {
+    const profile = memberMap.get(p.userId);
+    return {
+      userId: p.userId,
+      name: profile?.name || profile?.username || `Scholar #${p.userId}`,
+      username: profile?.username || `user_${p.userId}`,
+      hunterRank: profile?.hunterRank,
+      characterConfig: profile?.characterConfig,
+      companion: profile?.companion,
+      avatarUrl: profile?.avatarUrl,
+      timerState: timerViews[p.userId]?.timerState ?? p.timerState,
+      liveSeconds: timerViews[p.userId]?.liveSeconds ?? p.accumulatedSeconds ?? 0,
+      isCurrentUser: p.userId === currentUserId,
+    };
+  });
 
-  const activeEnvName = focusBg.isClassic
-    ? "Classic Sylf"
-    : focusBg.activeBackground?.name || "Environment";
+  const campfire = getCampfireProgress(collectiveSeconds);
+  const activeEnvName = focusBg.isClassic ? "Classic Sylf" : focusBg.activeBackground?.name || "Environment";
+  const targetSeconds = target.minutes ? target.minutes * 60 : 0;
+  const targetPct = targetSeconds ? Math.min(100, Math.round((myLiveSeconds / targetSeconds) * 100)) : 0;
+  const targetDone = targetSeconds > 0 && myLiveSeconds >= targetSeconds;
+  const toasts = feed.filter((item) => !item.isSelf && item.at > toastFloor - TOAST_MS).slice(0, 3);
+  const bannerError = error || focusBg.loadError || focusBg.syncError;
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-between font-sans select-none overflow-x-hidden isolate">
-      {/* ─── 0. Unified Focus Background Wallpaper (z-0) ────────────────── */}
+    <div className={cx(styles.root, styles.room, autoHide.hidden && styles.hudHidden)} data-hud-hidden={autoHide.hidden || undefined}>
       <FocusBackgroundRenderer
         activeBackground={focusBg.activeBackground}
         isClassic={focusBg.isClassic}
@@ -199,147 +185,154 @@ export function FocusPartyRoom() {
         onImageError={focusBg.onImageDeliveryError}
       />
 
-      {/* ─── 1. Lightweight Minimal Header Bar (z-30) ────────────────────── */}
-      <header
-        className="w-full px-4 sm:px-6 py-2.5 border-b border-border-subtle bg-white/95 dark:bg-bg-panel/95 backdrop-blur-md relative z-30 flex items-center justify-between min-h-[54px] shadow-sm"
-        style={{
-          paddingTop: "max(0.625rem, env(safe-area-inset-top, 0px))",
-          paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))",
-          paddingRight: "max(1rem, env(safe-area-inset-right, 0px))",
-        }}
-      >
-        {/* Left: Quiet Navigation Back to Lobby */}
-        <div className="flex items-center z-10">
+      <header className={cx(styles.hudTop, styles.hudFade)}>
+        <div className={styles.hudLeft}>
           <button
             type="button"
             data-testid="back-to-lobby-btn"
             aria-label="Back to Lobby"
             onClick={handleBackToLobby}
-            className="flex items-center gap-1.5 py-1.5 px-3 sm:px-3.5 rounded-xl border border-border-subtle dark:border-white/10 hover:border-text-secondary/40 bg-slate-900/5 hover:bg-slate-900/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.08] text-text-muted hover:text-text-primary text-xs font-bold uppercase tracking-wider transition-all active:scale-95 cursor-pointer"
-            title="Return to Party Lobby (Timer & session keep running in background)"
+            className={styles.btnGhost}
+            title="Back to the lobby. Your timer keeps running."
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft size={16} />
             <span className="hidden sm:inline">Lobby</span>
           </button>
         </div>
 
-        {/* Center: Perfectly Centered Room Title + Solidarity Counter */}
-        <div className="absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 flex flex-col items-center text-center pointer-events-none max-w-[50%] sm:max-w-[60%]">
-          <div className="flex items-center gap-2">
-            {connectionState === "connected" && (
-              <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse" />
-            )}
-            <h1 className="text-xs sm:text-sm font-bold tracking-wider text-text-primary uppercase truncate max-w-[140px] sm:max-w-xs">
-              {party.party.name}
-            </h1>
-            <span className="text-text-muted/60 text-xs hidden sm:inline">•</span>
-            <span className="text-[11px] font-mono font-bold tracking-widest text-accent-text-light uppercase hidden sm:inline">
-              FOCUS ROOM
-            </span>
-            <span className="sr-only">ACTIVE FOCUS ROOM</span>
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] font-mono text-text-muted mt-0.5">
-            <span className="text-text-secondary">{activeParticipants.length} STUDYING</span>
-            <span>•</span>
-            <div className="flex items-center gap-1">
-              <span>Together</span>
-              <span
-                data-testid="collective-focus-timer"
-                className="text-emerald-400 font-bold tracking-wider"
-              >
-                {formatFocusTime(collectiveSeconds)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Shared Focus Environment Selector + Leave Focus */}
-        <div className="flex items-center gap-2 z-10">
+        <div className={styles.hudRight}>
           <button
             type="button"
             data-testid="env-selector-btn"
             aria-label={`Change study environment, current: ${activeEnvName}`}
             onClick={focusBg.openPicker}
-            className="flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl border border-border-subtle dark:border-white/10 hover:border-text-secondary/40 bg-slate-900/5 hover:bg-slate-900/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.08] text-text-secondary hover:text-text-primary text-xs font-bold uppercase tracking-wider transition-all active:scale-95 cursor-pointer shadow-sm"
-            title="Change Study Environment"
+            className={styles.btnGhost}
+            title="Change study environment"
           >
-            <Compass className="w-3.5 h-3.5 text-accent-light" />
-            <span className="hidden md:inline">{activeEnvName}</span>
+            <Compass size={16} />
+            <span className="hidden lg:inline">{activeEnvName}</span>
           </button>
-
+          <button
+            type="button"
+            data-testid="auto-hide-btn"
+            aria-pressed={autoHide.enabled}
+            onClick={() => autoHide.setEnabled(!autoHide.enabled)}
+            className={cx(styles.btnGhost, autoHide.enabled && styles.btnGhostOn)}
+            title={autoHide.enabled ? "Auto-hide is on" : "Hide controls when idle"}
+          >
+            <EyeOff size={16} />
+            <span className="hidden sm:inline">Hide</span>
+          </button>
           <ImmersiveModeButton variant="focus-party" />
-
           <button
             type="button"
             data-testid="leave-focus-room-btn"
             aria-label="Leave Focus"
             onClick={handleConfirmLeaveFocus}
             disabled={isActionLoading}
-            className="flex items-center gap-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl border border-rose-500/20 hover:border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-bold uppercase tracking-wider transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
-            title="Bank study time and exit focus session"
+            className={cx(styles.btnGhost, styles.btnDanger)}
+            title="Bank your study time and leave the session"
           >
-            {isActionLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <LogOut className="w-3.5 h-3.5" />
-            )}
+            {isActionLoading ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
             <span className="hidden sm:inline">Leave Focus</span>
           </button>
         </div>
       </header>
 
-      {/* ─── Error Notification ─────────────────────────────────────────── */}
-      <AnimatePresence>
-        {(error || focusBg.loadError || focusBg.syncError) && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="mx-4 sm:mx-6 my-2 py-2 px-4 rounded-xl border border-rose-500/30 bg-rose-950/50 text-rose-300 text-xs font-mono flex items-center justify-between z-30"
-          >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{error || focusBg.loadError || focusBg.syncError}</span>
-            </div>
+      {bannerError && (
+        <div className={cx(styles.roomError, styles.hudFade)}>
+          <div className={styles.errorBanner} role="alert" style={{ margin: 0 }}>
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <AlertCircle size={16} />
+              <span>{bannerError}</span>
+            </span>
             <button
+              type="button"
               onClick={() => {
                 clearError();
                 focusBg.clearLoadError();
                 focusBg.clearSyncError();
               }}
-              className="text-text-muted hover:text-text-primary ml-2 p-1"
+              className={styles.iconBtn}
+              aria-label="Dismiss error"
             >
-              <X className="w-3.5 h-3.5" />
+              <X size={14} />
             </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      )}
 
-      {/* ─── 2. Main Stage: Reserved Member Card Zone + Lower Timer Dock ── */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-col justify-between items-center z-10">
-        {/* Reserved Member Card Stage: Stationary center/upper viewport */}
-        <FocusPartyMemberStage
-          participants={normalizedParticipants}
-          maxCapacity={4}
-        />
+      <div className={styles.roomBody} data-testid="focus-party-room-body">
+        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="Party">
+          <div className={styles.sideHead}>
+            <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
+            <span className="sr-only">ACTIVE FOCUS ROOM</span>
+            <div className={styles.hudStats}>
+              <span className={cx(styles.pill, connectionState === "connected" && styles.pillLive)}>
+                {connectionState === "connected" && <span className={cx(styles.dot, styles.dotPulse)} />}
+                <span>{`${activeParticipants.length} STUDYING`}</span>
+              </span>
+              <span className={styles.pill} title="Collective focus this session">
+                <Flame size={12} style={{ color: "var(--status-gold)" }} />
+                <span>{collectiveSeconds > 0 ? campfire.tier.label : "Campfire"}</span>
+                <span data-testid="collective-focus-timer" className={styles.hudCollective}>
+                  {formatFocusTime(collectiveSeconds)}
+                </span>
+              </span>
+            </div>
+          </div>
 
-        {/* Party-Safe Timer Presentation Router: strictly docked below member cards */}
-        <FocusPartyTimerLayoutRouter
-          myTimerState={myTimerState}
-          myLiveSeconds={myLiveSeconds}
-          isActionLoading={isActionLoading}
-          onAction={handleTimerAction}
-          layoutKey={focusBg.layoutKey}
-          background={
-            focusBg.activeSource === "custom"
-              ? (focusBg.activeCustomBackground as any)
-              : focusBg.activeBackground
-          }
-        />
-      </main>
+          <FocusPartyMemberStage participants={participants} maxCapacity={4} />
 
-      {/* ─── 3. Shared Focus Background Picker Modal ────────────────────── */}
+          {(target.minutes || target.label) && (
+            <div className={styles.targetCard} data-testid="party-target-card">
+              <div className={styles.targetCardRow}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Target size={14} />
+                  {targetDone ? <span className={styles.targetDone}>Target cleared</span> : "Target"}
+                </span>
+                {target.minutes ? (
+                  <span style={{ fontFamily: "var(--font-geist-mono), monospace", letterSpacing: 0 }}>
+                    {Math.floor(myLiveSeconds / 60)}/{target.minutes} min
+                  </span>
+                ) : null}
+              </div>
+              {target.label && <div className={cx(styles.targetCardRow, styles.targetCardLabel)}>{target.label}</div>}
+              {target.minutes ? (
+                <div className={styles.targetBar} aria-hidden="true">
+                  <div className={styles.targetBarFill} style={{ width: `${targetPct}%` }} />
+                </div>
+              ) : null}
+            </div>
+          )}
+        </aside>
+
+        <div className={styles.roomStage}>
+          <FocusPartyTimerLayoutRouter
+            myTimerState={myTimerState}
+            myLiveSeconds={myLiveSeconds}
+            isActionLoading={isActionLoading}
+            onAction={handleTimerAction}
+            layoutKey={focusBg.layoutKey}
+            background={
+              focusBg.activeSource === "custom"
+                ? (focusBg.activeCustomBackground as never)
+                : focusBg.activeBackground
+            }
+          />
+        </div>
+
+        <div className={cx(styles.toasts, styles.hudFade)} aria-live="polite">
+          {toasts.map((item) => (
+            <div key={item.id} className={styles.toast}>
+              <span>
+                <FeedLine item={item} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <FocusBackgroundPicker
         isOpen={focusBg.isPickerOpen}
         onClose={focusBg.closePicker}

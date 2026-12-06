@@ -153,7 +153,7 @@
 }
 
 .title {
-  font-family: var(--aloft-font-voice);
+  font-family: var(--aloft-font-interface);
   font-size: clamp(2rem, 3.5vw, 2.75rem);
   font-weight: 700;
   line-height: 1.15;
@@ -195,7 +195,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 8px;
   font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 700;
@@ -216,10 +216,10 @@
 
 .btnRequestsBadge {
   padding: 1px 6px;
-  border-radius: var(--aloft-radius-full);
+  border-radius: 9999px;
   background: var(--red);
   color: #ffffff;
-  font-family: var(--aloft-font-instrument);
+  font-family: monospace;
   font-size: 10px;
   font-weight: 700;
 }
@@ -229,7 +229,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 16px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 8px;
   font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 700;
@@ -256,8 +256,6 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--subtle-line);
-  padding-bottom: 2px;
   margin-bottom: 1.5rem;
   overflow-x: auto;
   scrollbar-width: none;
@@ -267,54 +265,77 @@
   display: none;
 }
 
+/* Tab bar: the active tab is filled with the accent */
 .tabsList {
   display: flex;
-  gap: 0.75rem;
-}
-
-@media (min-width: 640px) {
-  .tabsList {
-    gap: 1.75rem;
-  }
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--subtle-line);
+  background: var(--surface);
 }
 
 .tabBtn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
   font-family: var(--aloft-font-interface);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 9px;
   color: var(--muted);
   cursor: pointer;
-  transition: all 150ms ease;
+  transition:
+    background 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
   white-space: nowrap;
 }
 
+
 .tabBtn:hover {
   color: var(--ink);
+  background: var(--accent-dim);
 }
 
-.tabBtnActive {
-  color: var(--ink);
-  border-bottom-color: var(--accent-strong);
+.tabBtn:focus-visible {
+  outline: 3px solid var(--focus-ring, var(--accent-mid));
+  outline-offset: 2px;
+}
+
+.tabBtnActive,
+.tabBtnActive:hover {
+  color: var(--accent-foreground, #fff);
+  background: var(--accent-strong);
+  box-shadow: 0 3px 0 var(--accent-primary-dark, rgba(0, 0, 0, 0.35));
+}
+
+.tabBtnActive :global(svg) {
+  color: currentColor !important;
 }
 
 .tabBadge {
   font-family: var(--aloft-font-instrument);
   font-size: 10px;
+  font-style: normal;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: var(--aloft-radius-full);
+  border-radius: 5px;
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   color: var(--accent);
+}
+
+.tabBtnActive .tabBadge {
+  background: color-mix(in oklab, var(--accent-foreground, #fff) 22%, transparent);
+  border-color: transparent;
+  color: inherit;
 }
 
 .tabBadgeLive {
@@ -329,7 +350,7 @@
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.85rem 1rem;
-  border-radius: var(--aloft-radius-md);
+  border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
@@ -369,7 +390,7 @@
 .searchInput {
   width: 100%;
   padding: 7px 12px 7px 34px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 8px;
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   color: var(--ink);
@@ -398,13 +419,13 @@
   gap: 4px;
   background: var(--elevated);
   padding: 3px;
-  border-radius: var(--aloft-radius-md);
+  border-radius: 9px;
   border: 1px solid var(--subtle-line);
 }
 
 .filterChip {
   padding: 3px 9px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 6px;
   font-family: var(--aloft-font-interface);
   font-size: 11.5px;
   font-weight: 700;
@@ -424,7 +445,7 @@
 
 .filterChipActive {
   background: var(--accent-strong);
-  color: var(--accent-contrast);
+  color: #ffffff;
   box-shadow: 0 1px 4px var(--accent-dim);
 }
 
@@ -445,7 +466,7 @@
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   padding: 4px 10px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 8px;
   font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 700;
@@ -472,7 +493,7 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: var(--aloft-radius-lg);
+  border-radius: 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 4px 14px rgba(0, 0, 0, 0.1);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
   position: relative;
@@ -536,7 +557,7 @@
   align-items: center;
   gap: 5px;
   padding: 2px 7px;
-  border-radius: var(--aloft-radius-full);
+  border-radius: 9999px;
   font-family: var(--aloft-font-interface);
   font-size: 10px;
   font-weight: 700;
@@ -566,7 +587,7 @@
 
 .youBadge {
   padding: 2px 6px;
-  border-radius: var(--aloft-radius-xs);
+  border-radius: 5px;
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   color: var(--accent);
@@ -588,7 +609,7 @@
   font-size: 10px;
   font-weight: 700;
   padding: 1.5px 6px;
-  border-radius: var(--aloft-radius-xs);
+  border-radius: 4px;
   text-transform: uppercase;
   border: 1px solid var(--subtle-line);
   background: var(--elevated);
@@ -644,7 +665,7 @@
 }
 
 .characterHandle {
-  font-family: var(--aloft-font-instrument);
+  font-family: monospace;
   font-size: 11px;
   color: var(--quiet);
   margin: 1px 0 0 0;
@@ -657,7 +678,7 @@
 .studyTimerBox {
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
-  border-radius: var(--aloft-radius-md);
+  border-radius: 10px;
   padding: 8px 10px;
   text-align: center;
   margin-top: 0.5rem;
@@ -673,7 +694,7 @@
 }
 
 .studyTimerLabel {
-  font-family: var(--aloft-font-instrument);
+  font-family: var(--aloft-font-interface);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -715,7 +736,7 @@
   justify-content: center;
   gap: 5px;
   padding: 6px 10px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 7px;
   font-family: var(--aloft-font-interface);
   font-size: 11.5px;
   font-weight: 700;
@@ -741,7 +762,7 @@
   justify-content: center;
   gap: 5px;
   padding: 6px 10px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 7px;
   font-family: var(--aloft-font-interface);
   font-size: 11.5px;
   font-weight: 700;
@@ -769,7 +790,7 @@
   justify-content: center;
   gap: 5px;
   padding: 6px 10px;
-  border-radius: var(--aloft-radius-sm);
+  border-radius: 7px;
   font-family: var(--aloft-font-interface);
   font-size: 11.5px;
   font-weight: 700;
@@ -828,7 +849,7 @@
 .panelIconBadge {
   width: 36px;
   height: 36px;
-  border-radius: var(--aloft-radius-md);
+  border-radius: 9px;
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   color: var(--accent);
@@ -859,7 +880,7 @@
   justify-content: space-between;
   gap: 0.85rem;
   padding: 0.85rem 1rem;
-  border-radius: var(--aloft-radius-md);
+  border-radius: 12px;
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   transition: all 160ms ease;

@@ -1,36 +1,28 @@
 "use client";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
-import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
-
 
 // ============================================================================
-// FocusPartyInviteModal — Invite Mutual Friends to Focus Party
+// FocusPartyInviteModal — invite friends into the party
 // ============================================================================
-// Allows any party member to invite eligible mutual friends. Shows current
-// membership status, pending invite flags, and capacity restrictions.
+// Searchable friend roster with each friend's companion, live status and a
+// one-tap Invite. Studying and online friends rise to the top. Shows seats
+// left and refuses invites once the party is full.
 // ============================================================================
 
-import React, { useState, useMemo } from "react";
-import { Search, UserPlus, Check, X, Users, Loader2, AlertCircle } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertCircle, Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import { motion } from "framer-motion";
+import { backdropVariants, modalDialogVariants } from "@/lib/motion";
 import { useFocusParty } from "./FocusPartyContext";
-import { getRankBadgeStyles } from "./focus-party-utils";
-
-interface FriendItem {
-  id: number;
-  name: string | null;
-  username: string;
-  hunterRank?: string;
-  level?: number;
-  characterConfig?: any;
-  companion?: SelectedPixelCompanion;
-  avatarUrl?: string | null;
-}
+import type { LobbyFriend } from "./FocusPartyLobby";
+import styles from "./FocusParty.module.css";
+import { PartyCharacter, cx } from "./PartyVisuals";
 
 interface FocusPartyInviteModalProps {
-  friends: FriendItem[];
+  friends: LobbyFriend[];
   onClose: () => void;
 }
+
+const MAX_CAPACITY = 4;
 
 export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModalProps) {
   const { party, inviteFriend, isActionLoading, error, clearError } = useFocusParty();
@@ -39,191 +31,169 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
   const [invitedIds, setInvitedIds] = useState<Set<number>>(new Set());
   const [invitingId, setInvitingId] = useState<number | null>(null);
 
-  const members = party?.members || [];
-  const currentMemberUserIds = useMemo(
-    () => new Set(members.map((m) => m.userId)),
-    [members]
-  );
-  const isPartyFull = members.length >= 4;
+  const members = useMemo(() => party?.members ?? [], [party]);
+  const memberIds = useMemo(() => new Set(members.map((m) => m.userId)), [members]);
+  const isPartyFull = members.length >= MAX_CAPACITY;
+  const seatsLeft = Math.max(0, MAX_CAPACITY - members.length);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const filteredFriends = useMemo(() => {
-    let list = friends;
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      list = list.filter(
-        (f) =>
-          f.username.toLowerCase().includes(q) ||
-          (f.name && f.name.toLowerCase().includes(q))
-      );
-    }
-    return list;
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? friends.filter((f) => f.username.toLowerCase().includes(q) || (f.name && f.name.toLowerCase().includes(q)))
+      : friends;
+    return [...list].sort(
+      (a, b) =>
+        Number(Boolean(b.isStudying)) - Number(Boolean(a.isStudying)) ||
+        Number(Boolean(b.isOnline)) - Number(Boolean(a.isOnline))
+    );
   }, [friends, query]);
 
   const handleSendInvite = async (friendId: number) => {
-    if (isPartyFull || currentMemberUserIds.has(friendId) || invitedIds.has(friendId)) return;
+    if (isPartyFull || memberIds.has(friendId) || invitedIds.has(friendId)) return;
     setInvitingId(friendId);
     try {
       const res = await inviteFriend(friendId);
-      if (res.success) {
-        setInvitedIds((prev) => new Set(prev).add(friendId));
-      }
+      if (res.success) setInvitedIds((prev) => new Set(prev).add(friendId));
     } finally {
       setInvitingId(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans select-none">
-      {/* Backdrop */}
+    <div className={cx(styles.root, styles.modalLayer)}>
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
-        className="absolute inset-0 bg-black/80 backdrop-blur-lg"
+        className={styles.modalBackdrop}
+        variants={backdropVariants}
+        initial="closed"
+        animate="open"
+        exit="closed"
         onClick={onClose}
       />
-
-      {/* Modal Card */}
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 10 }}
-        transition={{ type: "spring", damping: 28, stiffness: 380 }}
-        className="relative w-full max-w-lg p-6 z-10 flex flex-col max-h-[85vh] shadow-card dark:shadow-[0_25px_60px_rgba(0,0,0,0.8)] border border-border-subtle rounded-3xl bg-white dark:bg-bg-panel backdrop-blur-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="party-invite-title"
+        className={styles.modal}
+        variants={modalDialogVariants}
+        initial="closed"
+        animate="open"
+        exit="closed"
       >
-        {/* Top specular edge highlight */}
-        <div className="absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-accent-primary/60 to-transparent pointer-events-none" />
-
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-accent-primary/15 border border-accent-primary/30 flex items-center justify-center text-accent-text-light">
-              <UserPlus className="w-5 h-5 text-accent-primary-light" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold tracking-widest text-accent-text-light uppercase block">
-                MULTIPLAYER STUDY
-              </span>
-              <h2 className="text-xl font-bold uppercase tracking-wider text-text-primary">
-                Invite Friends to Party
-              </h2>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-slate-900/5 dark:hover:bg-white/[0.05] transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
+        <div className={styles.modalBanner}>
+          <span className={styles.eyebrow}>{party?.party?.name ?? "Focus Party"}</span>
+          <h2 id="party-invite-title" className={cx(styles.display, styles.modalTitle)}>
+            Squad up
+          </h2>
+          <span className={styles.pill} style={{ marginTop: 8 }}>
+            <span className={styles.pips} aria-hidden="true">
+              {Array.from({ length: MAX_CAPACITY }).map((_, i) => (
+                <span key={i} className={cx(styles.pip, i < members.length && styles.pipFilled)} />
+              ))}
+            </span>
+            <span>{seatsLeft === 1 ? "1 seat left" : `${seatsLeft} seats left`}</span>
+          </span>
+          <button type="button" onClick={onClose} className={cx(styles.iconBtn, styles.modalClose)} aria-label="Close">
+            <X size={16} />
           </button>
         </div>
 
-        {/* Capacity status notice */}
         {isPartyFull && (
-          <div className="mt-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-mono flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-500 dark:text-amber-400" />
+          <div className={cx(styles.notice, styles.noticeWarn)}>
+            <AlertCircle size={16} />
             <span>This Focus Party is at maximum capacity (4/4 members).</span>
           </div>
         )}
 
-        {/* Error message */}
         {error && (
-          <div className="mt-4 system-message msg-warning py-2.5 px-3 text-xs font-mono flex items-center justify-between rounded-xl">
+          <div className={cx(styles.notice, styles.noticeError)} role="alert">
             <span>{error}</span>
-            <button onClick={clearError} className="text-text-muted hover:text-text-primary p-0.5 rounded cursor-pointer transition-colors" aria-label="Dismiss error">
-              <X className="w-3.5 h-3.5" />
+            <button type="button" onClick={clearError} className={styles.iconBtn} aria-label="Dismiss error">
+              <X size={14} />
             </button>
           </div>
         )}
 
-        {/* Search Field */}
-        <div className="relative my-4">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+        <div className={styles.searchWrap}>
+          <Search size={15} />
           <input
             type="text"
-            placeholder="Search mutual friends..."
+            placeholder="Search friends…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full text-xs font-sans pl-10 pr-4 py-2.5 rounded-xl border border-border-subtle focus:border-accent-primary/60 bg-slate-900/[0.03] dark:bg-white/[0.03] focus:bg-slate-900/[0.06] dark:focus:bg-white/[0.06] text-text-primary placeholder:text-text-muted outline-none transition-all shadow-inner"
+            className={styles.targetInput}
+            aria-label="Search friends"
             autoFocus
           />
         </div>
 
-        {/* Friends Roster */}
-        <div className="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1 max-h-[360px]">
+        <ul className={styles.modalList}>
           {filteredFriends.length === 0 ? (
-            <div className="p-8 text-center text-text-muted text-xs font-mono">
+            <li className={styles.emptyNote}>
               {friends.length === 0
-                ? "You have no added mutual friends yet. Add friends on the Social page first!"
+                ? "You have no friends added yet. Add friends on the Social page first."
                 : "No matching friends found."}
-            </div>
+            </li>
           ) : (
             filteredFriends.map((friend) => {
-              const isInThisParty = currentMemberUserIds.has(friend.id);
-              const isInvited = invitedIds.has(friend.id);
-              const isBusy = invitingId === friend.id || isActionLoading;
-
+              const inParty = memberIds.has(friend.id);
+              const invited = invitedIds.has(friend.id);
+              const busy = invitingId === friend.id || isActionLoading;
               return (
-                <div
-                  key={friend.id}
-                  data-testid={`invite-friend-row-${friend.id}`}
-                  className="p-3 rounded-2xl border border-border-subtle bg-slate-900/[0.02] dark:bg-white/[0.02] hover:bg-slate-900/[0.05] dark:hover:bg-white/[0.04] flex items-center justify-between gap-3 hover:border-accent-primary/40 transition-all duration-200 shadow-sm"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-white/[0.04] border border-border-subtle flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
-                      <TargetPixelCompanion companion={friend.companion} size={40} label={`${friend.username} companion`} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-text-primary truncate">
-                        {friend.name || friend.username}
-                      </p>
-                      <p className="text-[11px] text-text-muted font-mono truncate">
-                        @{friend.username} • Lv.{friend.level || 1}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Action Button */}
-                  <div>
-                    {isInThisParty ? (
-                      <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 font-bold">
-                        In Party
-                      </span>
-                    ) : isInvited ? (
-                      <span className="text-[11px] font-mono text-text-muted px-3 py-1 rounded-xl bg-slate-100 dark:bg-white/[0.02] border border-border-subtle flex items-center gap-1.5 font-medium">
-                        <Check className="w-3 h-3 text-accent-primary-light" />
-                        <span>Invited</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        data-testid={`send-invite-btn-${friend.id}`}
-                        onClick={() => handleSendInvite(friend.id)}
-                        disabled={isBusy || isPartyFull}
-                        className="py-1.5 px-3.5 rounded-xl bg-accent-primary/20 hover:bg-accent-primary/30 text-accent-text-light border border-accent-primary/40 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
-                      >
-                        {isBusy ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <UserPlus className="w-3.5 h-3.5" />
-                        )}
-                        <span>Invite</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
+                <li key={friend.id} data-testid={`invite-friend-row-${friend.id}`} className={styles.friendRow}>
+                  <span className={styles.friendAvatar}>
+                    <PartyCharacter companion={friend.companion} name={friend.name || friend.username} size={38} label={`${friend.username} companion`} />
+                  </span>
+                  <span style={{ minWidth: 0 }}>
+                    <span className={styles.friendName}>{friend.name || friend.username}</span>
+                    <span
+                      className={cx(
+                        styles.friendStatus,
+                        friend.isStudying ? styles.statusFocus : friend.isOnline ? styles.statusOnline : undefined
+                      )}
+                    >
+                      @{friend.username}
+                      {friend.level ? ` · Lv ${friend.level}` : ""}
+                      {friend.isStudying ? " · Studying" : friend.isOnline ? " · Online" : ""}
+                    </span>
+                  </span>
+                  {inParty ? (
+                    <span className={cx(styles.smallTag, styles.tagFocus)}>In Party</span>
+                  ) : invited ? (
+                    <span className={styles.smallTag}>
+                      <Check size={12} />
+                      <span>Invited</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid={`send-invite-btn-${friend.id}`}
+                      onClick={() => handleSendInvite(friend.id)}
+                      disabled={busy || isPartyFull}
+                      className={styles.smallBtn}
+                    >
+                      {busy ? <Loader2 size={12} className="animate-spin" /> : <UserPlus size={12} />}
+                      Invite
+                    </button>
+                  )}
+                </li>
               );
             })
           )}
-        </div>
+        </ul>
 
-        {/* Modal Footer */}
-        <div className="mt-4 pt-3 border-t border-border-subtle dark:border-white/[0.08] flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2 px-5 rounded-xl border border-border-subtle dark:border-white/[0.1] hover:border-text-secondary/40 bg-slate-900/5 hover:bg-slate-900/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.06] text-text-muted hover:text-text-primary text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-          >
+        <div className={styles.modalFoot}>
+          <span className={styles.muted} style={{ fontSize: 12, fontWeight: 600 }}>
+            Invites go to friends only.
+          </span>
+          <button type="button" onClick={onClose} className={styles.btnGhost}>
             Done
           </button>
         </div>

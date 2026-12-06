@@ -106,15 +106,15 @@ export const MessageItem = memo(function MessageItem({
   // Compute adaptive corner radiuses based on message cluster position
   const getCornerRadiusClass = () => {
     if (isMe) {
-      if (isFirstInCluster && isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-br-sm";
-      if (isFirstInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-tr-md rounded-br-md";
-      if (isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-r-md rounded-br-sm";
-      return "rounded-[var(--aloft-radius-xl)] rounded-r-md";
+      if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-br-sm";
+      if (isFirstInCluster) return "rounded-[18px] rounded-tr-md rounded-br-md";
+      if (isLastInCluster) return "rounded-[18px] rounded-r-md rounded-br-sm";
+      return "rounded-[18px] rounded-r-md";
     } else {
-      if (isFirstInCluster && isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-bl-sm";
-      if (isFirstInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-tl-md rounded-bl-md";
-      if (isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-l-md rounded-bl-sm";
-      return "rounded-[var(--aloft-radius-xl)] rounded-l-md";
+      if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-bl-sm";
+      if (isFirstInCluster) return "rounded-[18px] rounded-tl-md rounded-bl-md";
+      if (isLastInCluster) return "rounded-[18px] rounded-l-md rounded-bl-sm";
+      return "rounded-[18px] rounded-l-md";
     }
   };
 
@@ -135,11 +135,11 @@ export const MessageItem = memo(function MessageItem({
             onClick={() => onOpenProfile(message.sender.username)}
             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer text-left"
           >
-            <span className="text-xs font-bold font-sans text-text-primary">
+            <span className="text-sm font-bold font-sans text-text-primary">
               {message.sender.name || message.sender.username}
             </span>
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
-              Rank {senderRank}
+              {senderRank}
             </span>
           </button>
         </div>
@@ -157,7 +157,7 @@ export const MessageItem = memo(function MessageItem({
               <button
                 type="button"
                 onClick={() => onOpenProfile(message.sender.username)}
-                className="w-8 h-8 rounded-xl overflow-hidden relative flex items-center justify-center bg-bg-abyss border border-border-subtle shadow-sm hover:border-accent-primary/60 transition-colors cursor-pointer group/avatar"
+                className="w-8 h-8 rounded-lg overflow-hidden relative flex items-center justify-center bg-bg-abyss border border-border-subtle shadow-sm hover:border-accent-primary/60 transition-colors cursor-pointer group/avatar"
                 title={`${message.sender.name || message.sender.username} (Rank ${senderRank})`}
               >
                 {message.sender.avatarUrl ? (
@@ -205,7 +205,7 @@ export const MessageItem = memo(function MessageItem({
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={isSaving || !editContent.trim()}
-                  className="px-3.5 py-1.5 rounded-lg bg-accent-primary hover:brightness-110 text-white font-bold transition-all shadow-md disabled:opacity-40 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-accent-primary hover:brightness-110 text-accent-foreground font-bold transition-all shadow-md disabled:opacity-40 cursor-pointer"
                 >
                   {isSaving ? "Saving..." : "Save"}
                 </button>
@@ -216,15 +216,15 @@ export const MessageItem = memo(function MessageItem({
             <div
               className={`px-3.5 py-2.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words text-sm relative transition-all duration-200 ${getCornerRadiusClass()} ${
                 isMe
-                  ? "bg-gradient-to-br from-accent-primary via-accent-primary to-accent-primary-dark text-white border-t border-white/20 border-x border-b border-accent-primary-mid/30 shadow-[0_4px_16px_var(--accent-primary-dim)]"
-                  : "bg-bg-panel/90 text-text-primary rounded-bl-md border border-border-subtle shadow-md backdrop-blur-md hover:border-accent-primary/40"
+                  ? "bg-accent-primary text-accent-foreground shadow-[inset_0_-3px_0_rgba(0,0,0,0.16),0_3px_0_var(--accent-primary-dark)]"
+                  : "bg-surface-2 text-text-primary border border-border-subtle shadow-[0_3px_0_var(--border-subtle)] hover:border-accent-primary/40"
               }`}
             >
               <Suspense fallback={<span>{message.content}</span>}>
                 <MarkdownRenderer
                   content={message.content}
                   className={`[&_*]:[overflow-wrap:anywhere] ${
-                    isMe ? "[&_*]:text-white prose-p:my-0.5" : "prose-p:my-0.5 text-text-primary"
+                    isMe ? "[&_*]:text-accent-foreground prose-p:my-0.5" : "prose-p:my-0.5 text-text-primary"
                   }`}
                 />
               </Suspense>
@@ -232,15 +232,15 @@ export const MessageItem = memo(function MessageItem({
               {/* Single Precise Timestamp & Delivery State inside bubble */}
               <div
                 className={`flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono select-none leading-none ${
-                  isMe ? "text-white/70" : "text-text-muted"
+                  isMe ? "text-accent-foreground/75" : "text-text-muted"
                 }`}
               >
                 <span>{formatTime(message.createdAt)}</span>
                 {isMe &&
                   (message.isOptimistic ? (
-                    <Clock className="w-2.5 h-2.5 animate-pulse text-white/60" />
+                    <Clock className="w-2.5 h-2.5 animate-pulse opacity-70" />
                   ) : (
-                    <Check className="w-2.5 h-2.5 stroke-[2.5] text-white/80" />
+                    <Check className="w-2.5 h-2.5 stroke-[2.5] opacity-80" />
                   ))}
               </div>
             </div>
@@ -285,7 +285,7 @@ export const MessageItem = memo(function MessageItem({
 
               {isMe && (
                 <>
-                  <div className="w-[1px] h-3 bg-white/20 mx-1" />
+                  <div className="w-[1px] h-3 bg-border-subtle mx-1" />
                   {/* Edit button */}
                   <button
                     type="button"

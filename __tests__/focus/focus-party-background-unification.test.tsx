@@ -412,14 +412,15 @@ describe("Focus Party & Solo Focus Background System Unification Rigorous Verifi
   });
 
   // ── Verification 7: Overlap Prevention & Safe Docking ──────────────────────
-  it("7. Classic, Anime, Landscape, and Fantasy presentations remain in safe zones", () => {
-    // Classic is strictly center-docked below cards
-    expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
-    // Landscape is strictly center-docked in lower-third
-    expect(resolvePartySafeTimerPosition("right", 0.2, "landscape")).toBe("center");
-    // Anime and Fantasy safely dock in negative space on desktop
+  it("7. Every layout uses the backdrop's timer position, as in Solo Focus", () => {
+    // Explicit position wins for every layout
+    expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
+    expect(resolvePartySafeTimerPosition("right", 0.2, "landscape")).toBe("right");
     expect(resolvePartySafeTimerPosition("left", 0.75, "anime")).toBe("left");
     expect(resolvePartySafeTimerPosition("right", 0.25, "fantasy")).toBe("right");
+    // Auto docks opposite the focal point
+    expect(resolvePartySafeTimerPosition("auto", 0.8, "classic")).toBe("left");
+    expect(resolvePartySafeTimerPosition("auto", 0.5, "landscape")).toBe("center");
   });
 
   // ── Verification 8: Invariance of Party Mechanics ──────────────────────────

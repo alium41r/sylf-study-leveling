@@ -19,7 +19,12 @@ import type { NormalizedTool } from "../providers/types";
 import { canonicalUrl, hostOf } from "@/lib/planner/research/search/url";
 import type { WorkspaceTool } from "./workspace-context";
 
-export type SylvieSurface = "window" | "canvas";
+/**
+ * Where a turn is drawn. `window` is every older client (Sylf Native's window, the website's quick popup and Focus); `canvas` is Sylf Native's
+ * Workspace canvas; `chat` is the website's Sylvie conversation (added 6 December 2026): the canvas runtime (steps, a question, web research,
+ * every round's words) laid out as one linear reply, without the Workspace (no shared windows, no `openWindow`).
+ */
+export type SylvieSurface = "window" | "canvas" | "chat";
 export const STEP_STATUSES = ["pending", "searching", "reading", "thinking", "done", "failed"] as const;
 export type StepStatus = (typeof STEP_STATUSES)[number];
 const WORKING: ReadonlySet<StepStatus> = new Set(["searching", "reading", "thinking"]);
@@ -68,7 +73,7 @@ export const CANVAS_LIMITS = {
  * How many units of the daily Sylvie allowance one turn takes, by surface. Whether a canvas turn should count as heavier is the owner's
  * open question (plan section 12, Q7): until it is answered both are 1, and the route reserves exactly one unit for either.
  */
-export const SYLVIE_TURN_WEIGHT: Readonly<Record<SylvieSurface, number>> = { window: 1, canvas: 1 };
+export const SYLVIE_TURN_WEIGHT: Readonly<Record<SylvieSurface, number>> = { window: 1, canvas: 1, chat: 1 };
 
 export interface CanvasStep { id: string; title: string; detail?: string; status: StepStatus; note?: string }
 export interface CanvasQuestion { id: string; text: string; choices: string[]; allowFree: boolean; answer?: string }
@@ -85,8 +90,10 @@ export interface ActionEvent { kind: "openWindow"; tool: OpenableTool; documentI
 export interface SourceEvent { step?: string; url: string; site: string; title: string; read?: boolean }
 export interface CanvasEmit { step(event: StepEvent): void; question(event: QuestionEvent): void; label(text: string): void; action?(event: ActionEvent): void; source?(event: SourceEvent): void }
 
-/** Only the exact word turns the canvas on; anything else is the window, so older clients and the website are unaffected. */
-export const parseSylvieSurface = (raw: unknown): SylvieSurface => (raw === "canvas" ? "canvas" : "window");
+/** Only the exact words turn the canvas or the website's chat on; anything else is the window, so older clients are unaffected. */
+export const parseSylvieSurface = (raw: unknown): SylvieSurface => (raw === "canvas" ? "canvas" : raw === "chat" ? "chat" : "window");
+/** Whether a surface runs on the canvas runtime (display tools, every round's words, trailers). Only the window does not. */
+export const usesCanvasRuntime = (surface: SylvieSurface): boolean => surface !== "window";
 /** The id of the question a message answers, or null. Never trusted beyond being a short slug: the route checks it against the thread. */
 export const parseAnswering = (raw: unknown): string | null => (typeof raw === "string" && /^[a-z0-9][\w-]{0,39}$/i.test(raw) ? raw.toLowerCase() : null);
 
@@ -226,6 +233,8 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
   },
 ];
 export const CANVAS_TOOL_NAMES: ReadonlySet<string> = new Set(CANVAS_TOOLS.map((tool) => tool.name));
+/** The website's chat surface has no Workspace, so it is offered every display tool except `openWindow`. */
+export const CHAT_TOOLS: NormalizedTool[] = CANVAS_TOOLS.filter((tool) => tool.name !== "openWindow");
 
 export type CanvasOutcome = "complete" | "question" | "proposal" | "cut";
 export interface CanvasTurn {

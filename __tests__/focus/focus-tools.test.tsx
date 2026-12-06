@@ -895,6 +895,8 @@ describe("Focus Tools Dock & Expandable Window System", () => {
         body: JSON.stringify({
           message: "Explain Snell's law briefly",
           pageContext: { path: "/focus", subject: "Physics" },
+          // The Focus window is the website's Sylvie conversation: it runs on the chat surface. Thinking is Auto, so no level is sent.
+          surface: "chat",
         }),
       }));
     });

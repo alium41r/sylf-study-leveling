@@ -16,14 +16,29 @@ interface MarkdownRendererProps {
   content: string;
   className?: string;
   compact?: boolean;
+  /** Phrasing content only (a span, paragraphs as spans), for words inside a button such as a quiz choice. */
+  inline?: boolean;
 }
+
+const inlineComponents = { p: ({ children }: { children?: React.ReactNode }) => <span>{children}</span> };
 
 export default function MarkdownRenderer({
   content,
   className = "",
   compact = false,
+  inline = false,
 }: MarkdownRendererProps) {
   const processedContent = normalizeMathMarkdown(content);
+
+  if (inline) {
+    return (
+      <span className={`${styles.content} break-words ${className}`}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[[rehypeKatex, katexOptions]]} skipHtml components={inlineComponents}>
+          {processedContent}
+        </ReactMarkdown>
+      </span>
+    );
+  }
 
   if (compact) {
     return (

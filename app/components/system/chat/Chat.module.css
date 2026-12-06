@@ -98,3 +98,6 @@
 .composer .sendButton:disabled { background:var(--surface-2); color:var(--text-muted); }
 .composer .iconButton { padding:6px; border:0; background:transparent; color:var(--text-secondary); box-shadow:none; }
 @media(max-width:639px) { .composerArea .composer textarea { font-size:16px; } }
+/* Inline Markdown inside a control (a quiz choice, a question): phrasing only, inheriting the control's type. */
+.inlineText { font:inherit; color:inherit; overflow-wrap:anywhere; }
+.inlineText code { color:var(--accent-text); font-size:.9em; background:var(--surface-2); border-radius:4px; padding:1px 4px; }

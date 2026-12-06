@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { MUTATION_TOOLS } from "@/lib/ai/sylvie/action-server";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit, roundWords, repeatsEarlier, REPEAT_PREFIX, ALREADY_WRITTEN } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, CHAT_TOOLS, usesCanvasRuntime, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, boundQuestionEvent, boundStepEvent, canvasHistoryContent, createCanvasTurn, parseAnswering, parseSylvieSurface, readCanvasQuestion, recordCanvasAnswer, stripCanvasTrailers, type CanvasEmit, roundWords, repeatsEarlier, REPEAT_PREFIX, ALREADY_WRITTEN } from "@/lib/ai/sylvie/canvas-tools";
 import { streamChat } from "@/lib/ai/sylvie/chat-stream-server";
 import { readEventStream } from "@/lib/ai/sylvie/event-stream";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
@@ -41,14 +41,17 @@ describe("Sylvie's canvas tools", () => {
 
   it("turn the canvas on only for the exact word, and read answers as short slugs", () => {
     expect(parseSylvieSurface("canvas")).toBe("canvas");
-    for (const raw of [undefined, null, "Canvas", "window", "canvas ", 1, { surface: "canvas" }]) expect(parseSylvieSurface(raw)).toBe("window");
+    expect(parseSylvieSurface("chat")).toBe("chat");
+    for (const raw of [undefined, null, "Canvas", "Chat", "window", "canvas ", "chat ", 1, { surface: "canvas" }]) expect(parseSylvieSurface(raw)).toBe("window");
+    expect([usesCanvasRuntime("window"), usesCanvasRuntime("canvas"), usesCanvasRuntime("chat")]).toEqual([false, true, true]);
+    expect(CHAT_TOOLS.map((tool) => tool.name).sort()).toEqual(["askStudent", "showSteps", "updateStep"]);
     expect(parseAnswering("board")).toBe("board");
     expect(parseAnswering("Exam-Board_2")).toBe("exam-board_2");
     for (const raw of ["", "a b", "x".repeat(41), "<script>", 7, null, "-lead"]) expect(parseAnswering(raw)).toBeNull();
   });
 
   it("weigh a canvas turn the same as a window turn until the owner decides (Q7)", () => {
-    expect(SYLVIE_TURN_WEIGHT).toEqual({ window: 1, canvas: 1 });
+    expect(SYLVIE_TURN_WEIGHT).toEqual({ window: 1, canvas: 1, chat: 1 });
   });
 
   it("show steps, update them, and say what she is working on", () => {

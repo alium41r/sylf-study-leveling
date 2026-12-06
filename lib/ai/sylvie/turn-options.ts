@@ -1,13 +1,13 @@
-// Two choices the student can make in Sylf Native for a turn with Sylvie (owner, 19 November 2026): how hard she thinks (`thinking`) and what
-// she should make in this reply (`skills`: flashcards, a quiz, a diagram and so on). Both are opt-in request fields that only Sylf Native
-// sends. Without them a request is exactly what it always was, on every surface and on the website. Native sends `thinking` with every
-// message, Low unless the student picks more; Medium and High are meant for the Pro plans later, with no lock yet (owner, same day).
+// Two choices the student can make for a turn with Sylvie (owner, 19 November 2026): how hard she thinks (`thinking`) and what she should
+// make in this reply (`skills`: flashcards, a quiz, a diagram and so on). Both are opt-in request fields, sent by Sylf Native and, since
+// 6 December 2026, by the website's Sylvie conversation. Without them a request is exactly what it always was. Both clients send `thinking`
+// with every message, Low unless the student picks more; Medium and High are meant for the Pro plans later, with no lock yet (owner, same day).
 //
 // Both are untrusted. They are read here against strict allowlists, and anything else (an unknown level, an unknown skill, too many, the
 // wrong type) is ignored as if the field were absent: never an error, never partly used. Nothing a request says reaches her instructions:
 // the skills line is built only from fixed words for allowlisted names.
 import { z } from "zod";
-import { CANVAS_LIMITS } from "./canvas-tools";
+import { CANVAS_LIMITS, type SylvieSurface } from "./canvas-tools";
 
 export const SYLVIE_THINKING = ["low", "medium", "high"] as const;
 export type SylvieThinking = (typeof SYLVIE_THINKING)[number];
@@ -77,8 +77,11 @@ const SKILL_FORMAT: Record<SylvieSkill, string> = {
 
 const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
 
-/** One labelled line for this turn's instructions, from allowlisted names only. A window turn also gets how each is written. */
-export function skillsInstruction(skills: readonly SylvieSkill[], surface: "window" | "canvas"): string {
+/**
+ * One labelled line for this turn's instructions, from allowlisted names only. A window turn also gets how each is written; the canvas and
+ * the website's chat have the fence list in their own instructions.
+ */
+export function skillsInstruction(skills: readonly SylvieSkill[], surface: SylvieSurface): string {
   const line = `THE STUDENT'S CHOICE FOR THIS REPLY: they asked for ${listed(skills.map((skill) => SKILL_WORDS[skill]))} about what they asked. Include ${skills.length === 1 ? "it" : "each of them"}, made well`;
-  return surface === "canvas" ? `${line}, each valid as shown in the fence list.` : `${line}, written as ${skills.map((skill) => SKILL_FORMAT[skill]).join("; ")}.`;
+  return surface !== "window" ? `${line}, each valid as shown in the fence list.` : `${line}, written as ${skills.map((skill) => SKILL_FORMAT[skill]).join("; ")}.`;
 }

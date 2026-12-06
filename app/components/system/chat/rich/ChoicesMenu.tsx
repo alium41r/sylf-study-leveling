@@ -4,7 +4,7 @@
 // should include in her replies (this conversation only). A button opens a small panel above the composer; what is chosen to include also
 // shows as chips over the message box, each removable on its own. While her newest reply waits on a question, a line there says the next
 // message answers it, with a way out.
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Brain, ChevronDown, CornerDownRight, Sparkles, X } from "lucide-react";
 import { SKILL_CHOICES, SKILL_LIMIT, THINKING_CHOICES, choicesSummary } from "@/lib/ai/sylvie/rich/choices";
 import type { SylvieChoices } from "../useSylvieChoices";
@@ -13,7 +13,8 @@ import styles from "./Rich.module.css";
 
 export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState(0);
   const panelId = useId();
   const summary = choicesSummary(choices.thinking, choices.skills);
   useEffect(() => {
@@ -24,13 +25,21 @@ export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; dis
     document.addEventListener("keydown", escape, true);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
   }, [open]);
+  // Opened, the panel stays inside the window (a narrow phone or the Focus window) and the chosen level takes focus.
+  useLayoutEffect(() => {
+    if (!open || !panel.current) { setShift(0); return; }
+    const box = panel.current.getBoundingClientRect();
+    const room = (typeof window === "undefined" ? box.right : window.innerWidth) - 8;
+    setShift(box.right > room ? Math.max(-(box.left - 8), room - box.right) : box.left < 8 ? 8 - box.left : 0);
+    panel.current.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+  }, [open]);
   const level = THINKING_CHOICES.find(choice => choice.value === choices.thinking) ?? THINKING_CHOICES[0]!;
   return <div ref={root} className={styles.choices}>
     <button ref={button} type="button" className={styles.choicesButton} data-active={Boolean(summary)} aria-expanded={open} aria-controls={panelId} disabled={disabled}
       title="How Sylvie thinks and what she includes" onClick={() => setOpen(now => !now)}>
       <Sparkles size={15} aria-hidden="true" /><span>{summary ?? "Options"}</span><ChevronDown size={13} aria-hidden="true" />
     </button>
-    {open && <div id={panelId} className={styles.choicesPanel} role="dialog" aria-label="Sylvie options">
+    {open && <div ref={panel} id={panelId} className={styles.choicesPanel} role="dialog" aria-label="Sylvie options" style={shift ? { transform: `translateX(${shift}px)` } : undefined}>
       <div className={styles.panelSection}>
         <p className={styles.panelHeading}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Brain size={14} aria-hidden="true" />Thinking</span></p>
         <div className={styles.segmented} role="radiogroup" aria-label="How hard Sylvie thinks"

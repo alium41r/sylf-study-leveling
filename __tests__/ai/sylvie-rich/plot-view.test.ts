@@ -1,7 +1,7 @@
 // The interactive graph's view: opening, zooming, panning, gridlines, coordinates and tracing (`lib/ai/sylvie/rich/plot-view.ts`).
 import { describe, expect, it } from "vitest";
 import { parsePlot } from "@/lib/ai/sylvie/rich/payloads";
-import { VIEW_LIMITS, formatCoordinate, initialView, panView, traceAt, viewTicks, zoomView } from "@/lib/ai/sylvie/rich/plot-view";
+import { VIEW_LIMITS, fitTicks, formatCoordinate, initialView, keyPoints, panView, sampleAdaptive, traceAt, viewTicks, zoomView } from "@/lib/ai/sylvie/rich/plot-view";
 
 const plot = parsePlot('{"x":[-4,4],"functions":[{"expr":"a*x^2"},{"expr":"1/x"}],"params":[{"name":"a","min":-2,"max":2,"value":1}]}')!;
 
@@ -47,5 +47,51 @@ describe("plot view", () => {
   it("traces every curve at x with the sliders' values, null where undefined", () => {
     expect(traceAt(plot.functions, 2, { a: 0.5 })).toEqual([2, 0.5]);
     expect(traceAt(plot.functions, 0, { a: 1 })).toEqual([0, null]);
+  });
+});
+
+describe("adaptive sampling", () => {
+  it("adds points where a curve is steep, and none where it is gentle", () => {
+    const line = parsePlot('{"functions":["2*x+1"]}')!.functions[0]!.formula;
+    expect(sampleAdaptive(line, [-1, 1], {}, 20, 20)).toHaveLength(21);
+    const steep = parsePlot('{"functions":["tan(x)"]}')!.functions[0]!.formula;
+    const points = sampleAdaptive(steep, [-1.5, 1.5], {}, 20, 10);
+    expect(points.length).toBeGreaterThan(21);
+    expect(points.every((point, index) => index === 0 || point[0] > points[index - 1]![0])).toBe(true);
+    expect(sampleAdaptive(steep, [-1.5, 1.5], {}, 20, 10, 30).length).toBeLessThanOrEqual(30);
+  });
+});
+
+describe("key points", () => {
+  const view = { x0: -4, x1: 4, y0: -5, y1: 10 };
+  it("finds the x-intercepts, y-intercept and turning point of a parabola", () => {
+    const parabola = parsePlot('{"functions":["x^2-4"]}')!.functions;
+    const points = keyPoints(parabola, view, {});
+    const of = (kind: string) => points.filter((point) => point.kind === kind);
+    expect(of("root").map((point) => point.x)).toEqual([expect.closeTo(-2, 6), expect.closeTo(2, 6)]);
+    expect(of("minimum")).toEqual([{ x: expect.closeTo(0, 4), y: expect.closeTo(-4, 6), kind: "minimum", curves: [0] }]);
+    expect(of("y-intercept")[0]).toMatchObject({ x: 0, y: -4 });
+  });
+
+  it("finds where two curves meet, with both curves named", () => {
+    const two = parsePlot('{"functions":["x","4-x"]}')!.functions;
+    expect(keyPoints(two, view, {}).find((point) => point.kind === "intersection")).toEqual({ x: expect.closeTo(2, 6), y: expect.closeTo(2, 6), kind: "intersection", curves: [0, 1] });
+  });
+
+  it("never mistakes an asymptote for a root or a turning point, and reads the sliders", () => {
+    const hyperbola = parsePlot('{"functions":["1/x"]}')!.functions;
+    expect(keyPoints(hyperbola, view, {})).toEqual([]);
+    const scaled = parsePlot('{"functions":["a*x-2"],"params":[{"name":"a","min":0,"max":4,"value":1}]}')!.functions;
+    expect(keyPoints(scaled, view, { a: 2 }).find((point) => point.kind === "root")!.x).toBeCloseTo(1, 6);
+  });
+});
+
+describe("fitTicks", () => {
+  it("drops gridlines until every label has room", () => {
+    const measure = (label: string) => label.length * 7;
+    const wide = fitTicks(0, 1_000_000, 200, measure, (value) => String(value));
+    const room = (200 * wide.step) / 1_000_000;
+    expect(room).toBeGreaterThanOrEqual(Math.max(...wide.ticks.map((tick) => measure(String(tick)))) + 10);
+    expect(fitTicks(0, 10, 600, measure, (value) => String(value)).ticks.length).toBeGreaterThan(5);
   });
 });

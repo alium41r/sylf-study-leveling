@@ -47,15 +47,33 @@
 
 /* ── Flashcards ── */
 .deck { display:flex; flex-direction:column; gap:10px; }
-.flashcard { position:relative; display:block; width:100%; min-height:160px; padding:0; border:0; background:transparent; cursor:pointer; perspective:1200px; font:inherit; color:inherit; text-align:left; }
-.flashInner { position:relative; display:grid; width:100%; min-height:160px; transition:transform .45s cubic-bezier(.2,.7,.2,1); transform-style:preserve-3d; }
+.flashcard { position:relative; display:block; width:100%; min-height:180px; padding:0; border:0; background:transparent; cursor:pointer; perspective:1400px; font:inherit; color:inherit; text-align:left; touch-action:pan-y; user-select:none; -webkit-tap-highlight-color:transparent; }
+/* Both faces share one grid cell, so the card is as tall as its taller face and never jumps when it turns. */
+.flashInner { position:relative; display:grid; width:100%; min-height:180px; transition:transform .5s cubic-bezier(.3,.7,.2,1); transform-style:preserve-3d; }
 .flipped .flashInner { transform:rotateY(180deg); }
-.face { grid-area:1/1; display:flex; flex-direction:column; justify-content:center; gap:8px; padding:20px 22px; min-height:160px; border:1px solid var(--border-subtle); border-radius:14px; background:var(--surface-2); backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow-wrap:anywhere; }
-.back { transform:rotateY(180deg); background:var(--accent-primary-dim); border-color:var(--accent-primary-mid); }
-.faceLabel { font-size:11px; font-weight:600; letter-spacing:.02em; color:var(--text-muted); }
+.face { grid-area:1/1; display:flex; flex-direction:column; gap:10px; padding:20px 24px 18px; min-height:180px; border:1px solid var(--border-subtle); border-radius:16px; background:var(--surface-2); backface-visibility:hidden; -webkit-backface-visibility:hidden; overflow-wrap:anywhere; box-shadow:0 1px 2px color-mix(in srgb, var(--text-primary) 6%, transparent), 0 8px 24px -12px color-mix(in srgb, var(--text-primary) 18%, transparent); transition:border-color .15s, box-shadow .15s; }
+.faceText { flex:1; display:flex; flex-direction:column; justify-content:center; text-align:center; font-size:15px; line-height:1.6; color:var(--text-primary); min-width:0; }
+.faceText > * { max-width:100%; }
+.faceHint { align-self:center; font-size:11px; color:var(--text-muted); }
+.back { transform:rotateY(180deg); background:linear-gradient(180deg, var(--accent-primary-dim), var(--surface-2)); border-color:var(--accent-primary-mid); }
+.faceLabel { font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); }
 .back .faceLabel { color:var(--accent-text); }
 .flashcard:hover .face { border-color:var(--accent-primary-mid); }
-.flashcard:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; border-radius:14px; }
+.flashcard:focus-visible { outline:none; }
+.flashcard:focus-visible .face { outline:2px solid var(--focus-ring); outline-offset:3px; }
+.deckStatus { display:flex; justify-content:space-between; gap:12px; font-size:11px; color:var(--text-muted); font-variant-numeric:tabular-nums; }
+.deckControls { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; }
+.rating { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.flipButton { width:100%; }
+.again { border-color:color-mix(in srgb, var(--status-red) 45%, transparent); color:var(--status-red); background:var(--status-red-dim); }
+.again:hover:not(:disabled) { border-color:var(--status-red); color:var(--status-red); }
+.gotIt { border-color:color-mix(in srgb, var(--status-green) 45%, transparent); color:var(--status-green); background:var(--status-green-dim); }
+.gotIt:hover:not(:disabled) { border-color:var(--status-green); color:var(--status-green); }
+.hint { margin:0; font-size:11px; color:var(--text-muted); text-align:center; }
+.finished { display:flex; flex-direction:column; align-items:center; gap:8px; padding:22px 16px; border:1px solid var(--border-subtle); border-radius:16px; background:var(--surface-2); text-align:center; animation:reveal .3s ease; }
+.finished > svg { color:var(--status-gold); }
+.finishedTitle { margin:0; font-size:16px; font-weight:650; color:var(--text-primary); }
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .progressTrack { flex:1; height:4px; border-radius:4px; background:var(--surface-2); overflow:hidden; min-width:60px; }
 .progressFill { height:100%; border-radius:4px; background:var(--accent-primary); transition:width .25s ease; }
 .cardList { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; list-style:none; }
@@ -103,7 +121,7 @@
 .swatchBox { width:10px; height:10px; border-radius:3px; display:inline-block; }
 .key { display:grid; grid-template-columns:auto 1fr; gap:2px 8px; font-size:11px; color:var(--text-secondary); }
 .key b { color:var(--text-muted); font-weight:500; text-align:right; }
-.tooltip { position:absolute; pointer-events:none; transform:translate(-50%, 0); padding:6px 9px; border:1px solid var(--border-strong); border-radius:8px; background:var(--surface-raised); color:var(--text-primary); font-size:11px; line-height:1.45; white-space:nowrap; box-shadow:0 6px 18px color-mix(in srgb, var(--text-primary) 10%, transparent); z-index:2; }
+.tooltip { position:absolute; pointer-events:none; transform:translate(-50%, 0); padding:6px 9px; font-variant-numeric:tabular-nums; border:1px solid var(--border-strong); border-radius:8px; background:var(--surface-raised); color:var(--text-primary); font-size:11px; line-height:1.45; white-space:nowrap; box-shadow:0 6px 18px color-mix(in srgb, var(--text-primary) 10%, transparent); z-index:2; }
 .plotArea { touch-action:none; cursor:crosshair; border-radius:10px; background:var(--surface-2); overflow:hidden; }
 .plotArea:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
 .dragging { cursor:grabbing; }
@@ -112,8 +130,21 @@
 .slider input { width:100%; accent-color:var(--accent-primary); }
 .sliderValue { min-width:64px; text-align:right; font:12px/1.4 var(--font-mono, ui-monospace, monospace); color:var(--text-primary); }
 .playing { color:var(--accent-text); border-color:var(--accent-primary-mid); }
-.drawing { align-self:flex-start; width:100%; }
-.drawing svg { display:block; width:100%; height:100%; }
+.drawingFrame { display:flex; flex-direction:column; align-items:center; padding:10px; border-radius:10px; color:var(--text-primary); background:var(--surface-1); }
+.drawing { width:100%; font-family:inherit; }
+.drawing svg { display:block; width:100%; height:100%; overflow:visible; }
+.drawing text { font-family:inherit; }
+.axisName { fill:var(--text-secondary); font-size:12px; font-style:italic; font-family:inherit; }
+.pointLabel { fill:var(--text-primary); font-size:12px; font-weight:600; font-family:inherit; paint-order:stroke; stroke:var(--surface-2); stroke-width:3px; stroke-linejoin:round; }
+
+/* ── Expanded view of a diagram or a graph ── */
+.overlay { position:fixed; inset:0; z-index:1000; display:grid; place-items:center; padding:max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); background:color-mix(in srgb, var(--surface-1) 40%, rgba(0,0,0,.55)); animation:fade .15s ease; }
+.dialog { display:flex; flex-direction:column; width:min(1100px, 100%); max-height:100%; border:1px solid var(--border-strong); border-radius:18px; background:var(--surface-raised); color:var(--text-primary); box-shadow:0 24px 64px rgba(0,0,0,.35); overflow:hidden; }
+.dialogHeader { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 18px; border-bottom:1px solid var(--border-subtle); }
+.dialogTitle { flex:1; min-width:0; margin:0; font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dialogBody { flex:1; min-height:0; padding:16px; overflow:auto; overscroll-behavior:contain; }
+.dialog button:focus-visible, .dialog input:focus-visible { outline:2px solid var(--focus-ring); outline-offset:2px; }
+@keyframes fade { from { opacity:0; } }
 
 /* ── Her steps (progress), question and pages ── */
 .progress { display:flex; flex-direction:column; gap:8px; margin:0; padding:12px 14px; list-style:none; border:1px solid var(--border-subtle); border-radius:12px; background:var(--surface-1); }
@@ -165,12 +196,15 @@
 .chosenChip button:hover { background:color-mix(in srgb, var(--accent-primary) 18%, transparent); }
 
 @media (max-width:639px) {
-  .face, .flashInner, .flashcard { min-height:140px; }
-  .face { padding:16px; }
+  .face, .flashInner, .flashcard { min-height:160px; }
+  .face { padding:16px 16px 14px; }
+  .faceText { font-size:14px; }
+  .dialogBody { padding:10px; }
+  .overlay { padding:8px; }
   .cardList li { grid-template-columns:1fr; gap:4px; }
   .segmented button { font-size:11px; }
   .button, .primary, .iconBtn, .choice { min-height:38px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .flashInner, .progressFill, .workedItem, .finalAnswer, .working > svg, .pulse { transition:none !important; animation:none !important; }
+  .flashInner, .progressFill, .workedItem, .finalAnswer, .working > svg, .pulse, .finished, .overlay { transition:none !important; animation:none !important; }
 }

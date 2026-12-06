@@ -57,7 +57,7 @@ export function ChartBlock({ chart }: { chart: ChartPayload }) {
             {series.values.map((value, index) => <circle key={index} cx={x(index)} cy={y(value)} r={hover === index ? 4.5 : 3} stroke="none" />)}
           </g>)}
       </svg>}
-      {hover !== null && width > 0 && <div className={styles.tooltip} style={{ left: Math.min(Math.max(x(hover), 70), width - 70), top: PAD.top + 4 }} role="status">
+      {hover !== null && width > 0 && <div className={styles.tooltip} style={{ left: Math.min(Math.max(x(hover), 70), width - 70), top: PAD.top + 4 }} aria-hidden="true">
         <strong>{chart.labels[hover]}</strong>
         {chart.series.map((series, index) => <div key={index}>{chart.series.length > 1 ? `${series.name}: ` : ""}{formatValue(series.values[hover]!)}{unit}</div>)}
       </div>}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useCallback, useEffect } from "react";
+import React, { useRef, useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useFocusTools, ToolType } from "./FocusToolsContext";
 import { useToolWindowManager, ManagedToolWindow, SafeBounds } from "../hooks/useToolWindowManager";
@@ -10,6 +10,19 @@ import AudioMixerTool from "./tools/AudioMixerTool";
 import ScratchpadTool from "./tools/ScratchpadTool";
 import FormulasTool from "./tools/FormulasTool";
 import { SylvieIcon } from "@/app/components/icons";
+import { FocusScalePopover, ScaleStepperRow, focusScaleStepButtonClass } from "./FocusScalePopover";
+import {
+  DEFAULT_SCALE,
+  TOOL_TEXT_SCALE_STEPS,
+  clampScale,
+  computeResizedBox,
+  loadToolWindowPreferences,
+  saveToolWindowPreference,
+  stepWindowBox,
+  type ResizeArea,
+  type ResizeEdge,
+  type WindowBox,
+} from "@/lib/focus-tool-window-preference";
 import {
   Calculator,
   Headphones,
@@ -21,6 +34,7 @@ import {
   Maximize2,
   Minimize2,
   GripHorizontal,
+  ALargeSmall,
 } from "lucide-react";
 
 export const TOOL_CONFIG: Record<
@@ -51,6 +65,25 @@ interface DragRuntime {
   rafId: number | null;
 }
 
+interface ResizeRuntime {
+  pointerId: number;
+  edge: ResizeEdge;
+  startPointerX: number;
+  startPointerY: number;
+  start: WindowBox;
+  latest: WindowBox;
+  area: ResizeArea;
+  rafId: number | null;
+}
+
+const RESIZE_HANDLES: { edge: ResizeEdge; className: string; cursor: string }[] = [
+  { edge: "e", className: "top-3 bottom-4 -right-1 w-2.5", cursor: "ew-resize" },
+  { edge: "w", className: "top-3 bottom-4 -left-1 w-2.5", cursor: "ew-resize" },
+  { edge: "s", className: "left-4 right-4 -bottom-1 h-2.5", cursor: "ns-resize" },
+  { edge: "se", className: "-right-1 -bottom-1 w-4 h-4", cursor: "nwse-resize" },
+  { edge: "sw", className: "-left-1 -bottom-1 w-4 h-4", cursor: "nesw-resize" },
+];
+
 interface FloatingWindowItemProps {
   windowData: ManagedToolWindow;
   isMobile: boolean;
@@ -65,6 +98,11 @@ interface FloatingWindowItemProps {
   onOpenTool: (toolId: NonNullable<ToolType>) => void;
   onDragEnd: (toolId: NonNullable<ToolType>, x: number, y: number) => void;
   getSafeBounds: (toolId: NonNullable<ToolType>, width: number, height: number) => SafeBounds;
+  textScale: number;
+  onTextScaleChange: (toolId: NonNullable<ToolType>, scale: number) => void;
+  onResizeEnd: (toolId: NonNullable<ToolType>, box: WindowBox) => void;
+  onResetSize: (toolId: NonNullable<ToolType>) => void;
+  getResizeArea: () => ResizeArea;
 }
 
 function FloatingWindowItem({
@@ -81,8 +119,14 @@ function FloatingWindowItem({
   onOpenTool,
   onDragEnd,
   getSafeBounds,
+  textScale,
+  onTextScaleChange,
+  onResizeEnd,
+  onResetSize,
+  getResizeArea,
 }: FloatingWindowItemProps) {
-  const { toolId, rect, isFocused, isMinimized, isMaximized } = windowData;
+  const { toolId, rect, isFocused, isMinimized, isMaximized, hasCustomSize } = windowData;
+  const canResize = !isMobile && !isMaximized && !isMinimized;
   const currentConfig = TOOL_CONFIG[toolId];
   const Icon = currentConfig?.icon || SylvieIcon;
 
@@ -92,6 +136,7 @@ function FloatingWindowItem({
   //   At rest, React renders its transform from rect.x/rect.y.
   const positionerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragRuntime | null>(null);
+  const resizeRef = useRef<ResizeRuntime | null>(null);
 
   const isTest = process.env.NODE_ENV === "test";
   const shouldReduceMotion = useReducedMotion();
@@ -273,6 +318,89 @@ function FloatingWindowItem({
     dragRef.current = null;
   }, [toolId, onDragEnd]);
 
+  // ── Edge / corner resize: same pattern as drag (refs + one RAF) ──
+
+  // At rest the committed rect is the rendered position and width; height is
+  // measured because the calculator sizes to its content until resized.
+  const readRenderedBox = (): WindowBox => {
+    const measured = positionerRef.current?.getBoundingClientRect().height ?? 0;
+    return {
+      x: rect.x,
+      y: rect.y,
+      width: rect.width,
+      height: Math.round(measured) || rect.height,
+    };
+  };
+
+  const handleResizePointerDown = (edge: ResizeEdge) => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !canResize) return;
+    e.stopPropagation();
+    e.preventDefault();
+    onFocus(toolId);
+    onBringToFront(toolId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch { /* ignore */ }
+    const start = readRenderedBox();
+    resizeRef.current = {
+      pointerId: e.pointerId,
+      edge,
+      startPointerX: e.clientX,
+      startPointerY: e.clientY,
+      start,
+      latest: start,
+      area: getResizeArea(),
+      rafId: null,
+    };
+  };
+
+  const handleResizePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const resize = resizeRef.current;
+    if (!resize || resize.pointerId !== e.pointerId) return;
+    resize.latest = computeResizedBox(
+      resize.start,
+      resize.edge,
+      e.clientX - resize.startPointerX,
+      e.clientY - resize.startPointerY,
+      resize.area
+    );
+    if (resize.rafId === null) {
+      resize.rafId = requestAnimationFrame(() => {
+        const r = resizeRef.current;
+        const el = positionerRef.current;
+        if (!r || !el) return;
+        r.rafId = null;
+        el.style.transform = `translate3d(${r.latest.x}px, ${r.latest.y}px, 0)`;
+        el.style.width = `${r.latest.width}px`;
+        el.style.height = `${r.latest.height}px`;
+      });
+    }
+  };
+
+  const finishResize = (e?: React.PointerEvent<HTMLDivElement>) => {
+    const resize = resizeRef.current;
+    if (!resize || (e && resize.pointerId !== e.pointerId)) return;
+    if (resize.rafId !== null) cancelAnimationFrame(resize.rafId);
+    if (e) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch { /* ignore */ }
+    }
+    resizeRef.current = null;
+    const { latest, start } = resize;
+    if (
+      latest.width !== start.width ||
+      latest.height !== start.height ||
+      latest.x !== start.x
+    ) {
+      onResizeEnd(toolId, latest);
+    }
+  };
+
+  const handleStepSize = (direction: 1 | -1) => {
+    onResizeEnd(toolId, stepWindowBox(readRenderedBox(), direction, getResizeArea()));
+  };
+
   // ── Render ────────────────────────────────────────────────────
   //
   // Architecture:
@@ -297,7 +425,7 @@ function FloatingWindowItem({
         width: `${rect.width}px`,
         height: isMinimized
           ? "48px"
-          : toolId === "calculator"
+          : toolId === "calculator" && !hasCustomSize && !isMaximized
           ? "auto"
           : `${rect.height}px`,
         maxHeight: isMobile ? "92vh" : "calc(100vh - 80px)",
@@ -456,6 +584,73 @@ function FloatingWindowItem({
               })}
             </div>
 
+            {/* View settings: content text size + keyboard window sizing */}
+            <FocusScalePopover
+              label={`${currentConfig.title} view settings`}
+              triggerClassName={`p-1.5 rounded-lg transition-colors cursor-pointer ml-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary ${
+                textScale !== DEFAULT_SCALE
+                  ? "text-accent-text-light bg-accent-primary/15"
+                  : "hover:bg-bg-abyss hover:text-text-primary"
+              }`}
+              triggerContent={<ALargeSmall className="w-3.5 h-3.5" aria-hidden="true" />}
+              testId={`tool-view-${toolId}`}
+            >
+              <ScaleStepperRow
+                label="Text size"
+                value={textScale}
+                steps={TOOL_TEXT_SCALE_STEPS}
+                onChange={(value) => onTextScaleChange(toolId, value)}
+                decreaseLabel="Smaller text"
+                increaseLabel="Larger text"
+                testId={`tool-text-${toolId}`}
+              />
+              {!isMobile && (
+                <div className="flex flex-col gap-1.5" role="group" aria-label="Window size">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    Window size
+                  </span>
+                  {isMaximized ? (
+                    <span className="text-xs text-text-muted">Restore the window to resize it.</span>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        className={focusScaleStepButtonClass}
+                        onClick={() => handleStepSize(-1)}
+                        aria-label="Smaller window"
+                        title="Smaller window"
+                      >
+                        <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className={focusScaleStepButtonClass}
+                        onClick={() => handleStepSize(1)}
+                        aria-label="Larger window"
+                        title="Larger window"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="h-8 flex-1 rounded-lg border border-border-subtle bg-bg-panel/60 text-xs font-semibold text-text-primary transition-colors hover:border-accent-primary/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:cursor-default disabled:opacity-40"
+                        onClick={() => onResetSize(toolId)}
+                        disabled={!hasCustomSize}
+                        data-testid={`tool-size-reset-${toolId}`}
+                      >
+                        Reset size
+                      </button>
+                    </div>
+                  )}
+                  {!isMaximized && (
+                    <span className="text-[11px] leading-snug text-text-muted">
+                      Or drag the window edges.
+                    </span>
+                  )}
+                </div>
+              )}
+            </FocusScalePopover>
+
             {/* Minimize Button */}
             <button
               type="button"
@@ -464,7 +659,7 @@ function FloatingWindowItem({
                 onToggleMinimized(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer ml-0.5"
+              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer"
               title={isMinimized ? "Restore Window" : "Minimize Window"}
               aria-label={isMinimized ? `Restore ${currentConfig.title}` : `Minimize ${currentConfig.title}`}
             >
@@ -520,7 +715,18 @@ function FloatingWindowItem({
             onBringToFront(toolId);
           }}
         >
-          <div className="h-full flex flex-col">
+          {/* Text size: CSS zoom scales px- and rem-based content alike
+              (incl. KaTeX); the window chrome above stays at 100%. */}
+          <div
+            className="h-full flex flex-col"
+            data-testid={`tool-content-${toolId}`}
+            data-text-scale={textScale}
+            style={
+              textScale !== DEFAULT_SCALE
+                ? ({ zoom: textScale, "--focus-tool-text-scale": textScale } as React.CSSProperties)
+                : undefined
+            }
+          >
             {toolId === "calculator" && <CalculatorTool />}
             {toolId === "ai" && <AiAssistantTool />}
             {toolId === "audio" && <AudioMixerTool />}
@@ -529,6 +735,28 @@ function FloatingWindowItem({
           </div>
         </div>
       </motion.div>
+
+      {/* Resize handles (pointer). Keyboard users size windows from the
+          view settings menu instead. */}
+      {canResize &&
+        RESIZE_HANDLES.map(({ edge, className, cursor }) => (
+          <div
+            key={edge}
+            aria-hidden="true"
+            data-testid={`tool-resize-${toolId}-${edge}`}
+            className={`absolute z-10 ${className} group/resize`}
+            style={{ cursor, touchAction: "none" }}
+            onPointerDown={handleResizePointerDown(edge)}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={finishResize}
+            onPointerCancel={finishResize}
+            onLostPointerCapture={() => finishResize()}
+          >
+            {edge === "se" && (
+              <span className="pointer-events-none absolute right-1.5 bottom-1.5 h-2 w-2 border-r-2 border-b-2 border-text-muted/50 rounded-br-sm group-hover/resize:border-accent-primary" />
+            )}
+          </div>
+        ))}
     </div>
   );
 }
@@ -555,7 +783,10 @@ export default function FocusToolWindow() {
     isMobile,
     bringToFront,
     updateWindowPosition,
+    updateWindowBox,
+    resetWindowSize,
     getSafeBounds,
+    getResizeArea,
   } = useToolWindowManager({
     openTools,
     activeTool,
@@ -564,6 +795,23 @@ export default function FocusToolWindow() {
     minimizedTools,
     maximizedTools,
   });
+
+  // Per-tool content text size, persisted in localStorage. Read lazily:
+  // windows only render after a tool is opened on the client, so the server
+  // markup never depends on it (the loader returns {} on the server).
+  const [textScales, setTextScales] = useState<Record<string, number>>(() => {
+    const scales: Record<string, number> = {};
+    for (const [toolId, pref] of Object.entries(loadToolWindowPreferences())) {
+      if (pref.textScale !== undefined) scales[toolId] = pref.textScale;
+    }
+    return scales;
+  });
+
+  const handleTextScaleChange = useCallback((toolId: NonNullable<ToolType>, scale: number) => {
+    const value = clampScale(scale, TOOL_TEXT_SCALE_STEPS);
+    setTextScales((prev) => ({ ...prev, [toolId]: value }));
+    saveToolWindowPreference(toolId, { textScale: value });
+  }, []);
 
   const isTest = process.env.NODE_ENV === "test";
   const PresenceWrapper = isTest ? React.Fragment : AnimatePresence;
@@ -594,6 +842,11 @@ export default function FocusToolWindow() {
             onOpenTool={openTool}
             onDragEnd={handleDragEnd}
             getSafeBounds={getSafeBounds}
+            textScale={textScales[windowData.toolId] ?? DEFAULT_SCALE}
+            onTextScaleChange={handleTextScaleChange}
+            onResizeEnd={updateWindowBox}
+            onResetSize={resetWindowSize}
+            getResizeArea={getResizeArea}
           />
         ))}
       </PresenceWrapper>

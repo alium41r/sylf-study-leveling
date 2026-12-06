@@ -1,9 +1,11 @@
 "use client";
 
 import { memo } from "react";
-import { Compass } from "lucide-react";
+import { Compass, Scaling } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import type { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
+import { FocusScalePopover, ScaleStepperRow } from "./FocusScalePopover";
+import { TIMER_SCALE_STEPS } from "@/lib/focus-tool-window-preference";
 import styles from "./FocusSessionBar.module.css";
 
 type FocusSessionBarProps = Pick<
@@ -15,7 +17,11 @@ type FocusSessionBarProps = Pick<
   | "isPaused"
   | "background"
   | "onOpenBackgroundPicker"
->;
+> & {
+  /** Timer card size; the size control is hidden when no handler is given. */
+  timerScale?: number;
+  onTimerScaleChange?: (scale: number) => void;
+};
 
 export const FocusSessionBar = memo(function FocusSessionBar({
   phaseLabel,
@@ -25,6 +31,8 @@ export const FocusSessionBar = memo(function FocusSessionBar({
   isPaused,
   background,
   onOpenBackgroundPicker,
+  timerScale = 1,
+  onTimerScaleChange,
 }: FocusSessionBarProps) {
   const title = questData?.title || subjectName;
   const environment = background?.name || "Classic Sylf";
@@ -73,6 +81,27 @@ export const FocusSessionBar = memo(function FocusSessionBar({
         <Compass size={14} aria-hidden="true" />
         <span className={styles.environmentName}>{environment}</span>
       </button>
+      {onTimerScaleChange && (
+        <span className={styles.sizeWrap}>
+          <FocusScalePopover
+            label="Timer size"
+            align="center"
+            triggerClassName={styles.size}
+            triggerContent={<Scaling size={14} aria-hidden="true" />}
+            testId="focus-timer-size"
+          >
+            <ScaleStepperRow
+              label="Timer size"
+              value={timerScale}
+              steps={TIMER_SCALE_STEPS}
+              onChange={onTimerScaleChange}
+              decreaseLabel="Smaller timer"
+              increaseLabel="Larger timer"
+              testId="focus-timer-scale"
+            />
+          </FocusScalePopover>
+        </span>
+      )}
       <ImmersiveModeButton variant="focus-bar" />
     </div>
   );

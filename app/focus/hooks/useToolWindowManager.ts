@@ -2,6 +2,15 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { ToolType, DockAnchor, getMaxOpenTools } from "../components/FocusToolsContext";
+import {
+  TOOL_WINDOW_EDGE_MARGIN,
+  clampWindowSize,
+  loadToolWindowPreferences,
+  saveToolWindowPreference,
+  type ResizeArea,
+  type WindowBox,
+  type WindowSize,
+} from "@/lib/focus-tool-window-preference";
 
 export type WindowState = "open" | "minimized" | "maximized";
 
@@ -21,6 +30,8 @@ export interface ManagedToolWindow {
   isFocused: boolean;
   isMinimized: boolean;
   isMaximized: boolean;
+  /** True when the user has resized this window (height is then fixed, even for the calculator). */
+  hasCustomSize: boolean;
   prevRect?: WindowRect;
 }
 
@@ -77,6 +88,19 @@ export function useToolWindowManager({
   const [customPositions, setCustomPositions] = useState<
     Record<string, { x: number; y: number }>
   >({});
+
+  // User-chosen window sizes (drag-resize or keyboard), persisted per tool.
+  // Read lazily: windows only render once a tool is opened on the client, so
+  // the server markup never depends on these (loader returns {} on the server).
+  const [customSizes, setCustomSizes] = useState<Record<string, WindowSize>>(() => {
+    const sizes: Record<string, WindowSize> = {};
+    for (const [toolId, pref] of Object.entries(loadToolWindowPreferences())) {
+      if (pref.width !== undefined && pref.height !== undefined) {
+        sizes[toolId] = { width: pref.width, height: pref.height };
+      }
+    }
+    return sizes;
+  });
 
   // Prior rect before maximizing: maps toolId -> WindowRect
   const preMaximizeRectsRef = useRef<Map<string, WindowRect>>(new Map());
@@ -250,6 +274,31 @@ export function useToolWindowManager({
     [isMobile, viewport]
   );
 
+  // Area a resized window must stay inside: the Focus workspace minus the
+  // top controls, with a small margin on the other sides.
+  const getResizeArea = useCallback((): ResizeArea => {
+    let wsLeft = 0;
+    let wsTop = 0;
+    let wsWidth = viewport.width;
+    let wsHeight = viewport.height;
+    if (typeof document !== "undefined") {
+      const wsEl = document.querySelector('[data-focus-workspace="true"]');
+      if (wsEl) {
+        const r = wsEl.getBoundingClientRect();
+        wsLeft = r.left;
+        wsTop = r.top;
+        wsWidth = r.width;
+        wsHeight = r.height;
+      }
+    }
+    return {
+      left: wsLeft + TOOL_WINDOW_EDGE_MARGIN,
+      top: wsTop + 70,
+      right: wsLeft + wsWidth - TOOL_WINDOW_EDGE_MARGIN,
+      bottom: wsTop + wsHeight - TOOL_WINDOW_EDGE_MARGIN,
+    };
+  }, [viewport]);
+
   // Bring tool to front of z-stack
   const bringToFront = useCallback((toolId: NonNullable<ToolType>) => {
     const stack = zStackRef.current;
@@ -267,8 +316,9 @@ export function useToolWindowManager({
         ? Math.min(380, viewport.width - 32)
         : Math.min(420, Math.round(viewport.width * 0.45));
       const defaultHeight = toolId === "calculator" ? 460 : Math.min(600, Math.round(viewport.height * 0.82));
+      const size = !isMobile ? customSizes[toolId] : undefined;
 
-      const bounds = getSafeBounds(toolId, defaultWidth, defaultHeight);
+      const bounds = getSafeBounds(toolId, size?.width ?? defaultWidth, size?.height ?? defaultHeight);
       const clampedX = Math.round(Math.max(bounds.minX, Math.min(bounds.maxX, x)));
       const clampedY = Math.round(Math.max(bounds.minY, Math.min(bounds.maxY, y)));
 
@@ -284,8 +334,31 @@ export function useToolWindowManager({
 
       bringToFront(toolId);
     },
-    [isMobile, isTablet, viewport, getSafeBounds, bringToFront]
+    [isMobile, isTablet, viewport, getSafeBounds, bringToFront, customSizes]
   );
+
+  // Commit a drag-resize: the new size and (for west-edge drags) position.
+  const updateWindowBox = useCallback(
+    (toolId: NonNullable<ToolType>, box: WindowBox) => {
+      const size = { width: Math.round(box.width), height: Math.round(box.height) };
+      setCustomSizes((prev) => ({ ...prev, [toolId]: size }));
+      setCustomPositions((prev) => ({ ...prev, [toolId]: { x: Math.round(box.x), y: Math.round(box.y) } }));
+      saveToolWindowPreference(toolId, size);
+      bringToFront(toolId);
+    },
+    [bringToFront]
+  );
+
+  // Return a window to its default size (its position is kept).
+  const resetWindowSize = useCallback((toolId: NonNullable<ToolType>) => {
+    setCustomSizes((prev) => {
+      if (!(toolId in prev)) return prev;
+      const next = { ...prev };
+      delete next[toolId];
+      return next;
+    });
+    saveToolWindowPreference(toolId, { width: undefined, height: undefined });
+  }, []);
 
   // Calculate target rectangle for any given tool
   const calculateWindowRect = useCallback(
@@ -325,22 +398,39 @@ export function useToolWindowManager({
       }
 
       // Default Desktop layout dimensions
-      const windowWidth = isTablet
+      let windowWidth = isTablet
         ? Math.min(380, viewport.width - 32)
         : Math.min(420, Math.round(viewport.width * 0.45));
 
-      const windowHeight = isMinimized
+      let windowHeight = isMinimized
         ? 48
         : toolId === "calculator"
         ? 460
         : Math.min(600, Math.round(viewport.height * 0.82));
+
+      // A user-resized window keeps its size, shrunk to fit the viewport.
+      const customSize = customSizes[toolId];
+      if (customSize) {
+        const area = getResizeArea();
+        const fitted = clampWindowSize(customSize, {
+          width: area.right - area.left,
+          height: area.bottom - area.top,
+        });
+        windowWidth = fitted.width;
+        if (!isMinimized) windowHeight = fitted.height;
+      }
 
       // Check if user has dragged this window to a custom position
       const customPos = customPositions[toolId];
       if (customPos) {
         const bounds = getSafeBounds(toolId, windowWidth, windowHeight);
         const clampedX = Math.max(bounds.minX, Math.min(bounds.maxX, customPos.x));
-        const clampedY = Math.max(bounds.minY, Math.min(bounds.maxY, customPos.y));
+        let clampedY = Math.max(bounds.minY, Math.min(bounds.maxY, customPos.y));
+        if (customSize && !isMinimized) {
+          // Keep a resized window's bottom edge on screen when the viewport shrinks.
+          const area = getResizeArea();
+          clampedY = Math.max(area.top, Math.min(clampedY, area.bottom - windowHeight));
+        }
 
         const stack = zStackRef.current;
         const stackIdx = stack.indexOf(toolId);
@@ -368,7 +458,7 @@ export function useToolWindowManager({
       // Base Y coordinate
       const targetY = isTopAnchored
         ? topOffset
-        : Math.max(margin, viewport.height - bottomOffset - windowHeight);
+        : Math.max(customSize ? topOffset : margin, viewport.height - bottomOffset - windowHeight);
 
       // Base X coordinate calculation per slot
       let targetX: number;
@@ -396,7 +486,7 @@ export function useToolWindowManager({
         zIndex,
       };
     },
-    [viewport, isMobile, isTablet, dockAnchor, minimizedTools, maximizedTools, getSafeBounds, customPositions]
+    [viewport, isMobile, isTablet, dockAnchor, minimizedTools, maximizedTools, getSafeBounds, getResizeArea, customPositions, customSizes]
   );
 
   // Generate the managed window objects with deterministic rects
@@ -431,6 +521,7 @@ export function useToolWindowManager({
         isFocused,
         isMinimized,
         isMaximized,
+        hasCustomSize: !isMobile && !isMaximized && Boolean(customSizes[toolId]),
         prevRect: preMaximizeRectsRef.current.get(toolId),
       };
     });
@@ -443,6 +534,7 @@ export function useToolWindowManager({
     minimizedTools,
     maximizedTools,
     calculateWindowRect,
+    customSizes,
   ]);
 
   return {
@@ -452,6 +544,9 @@ export function useToolWindowManager({
     viewport,
     bringToFront,
     updateWindowPosition,
+    updateWindowBox,
+    resetWindowSize,
     getSafeBounds,
+    getResizeArea,
   };
 }

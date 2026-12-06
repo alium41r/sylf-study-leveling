@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
         headers: { "Cache-Control": "private, no-store" },
       }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[api/user/focus-backgrounds] GET error:", err);
     return NextResponse.json(
       { error: "Failed to load personal backgrounds" },
@@ -185,11 +185,20 @@ export async function POST(req: NextRequest) {
     const { width, height, aspectRatio } = dimValidation.dimensions;
 
     // 7. Upload to Private Storage (staged)
-    const { storagePath } = await uploadUserBackgroundFile(
-      session.userId,
-      buffer,
-      detectedMime
-    );
+    let storagePath: string;
+    try {
+      ({ storagePath } = await uploadUserBackgroundFile(
+        session.userId,
+        buffer,
+        detectedMime
+      ));
+    } catch (uploadError: unknown) {
+      console.error("[api/user/focus-backgrounds] Storage upload error:", uploadError);
+      return NextResponse.json(
+        { error: "Backdrop storage is temporarily unavailable. Please try again later." },
+        { status: 503 }
+      );
+    }
 
     // 8. Concurrency-Safe Quota & Database Insertion Transaction
     let createdRecord;
@@ -223,11 +232,11 @@ export async function POST(req: NextRequest) {
           },
         });
       });
-    } catch (txError: any) {
+    } catch (txError: unknown) {
       // Compensating cleanup: delete newly uploaded file to avoid orphaned storage objects
       await deleteUserBackgroundFile(session.userId, storagePath).catch(() => {});
 
-      if (txError.message === "QUOTA_EXCEEDED") {
+      if (txError instanceof Error && txError.message === "QUOTA_EXCEEDED") {
         return NextResponse.json(
           {
             error: `Library quota exceeded. You can store up to ${MAX_USER_BACKGROUNDS_QUOTA} custom environments.`,
@@ -273,10 +282,10 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[api/user/focus-backgrounds] POST error:", err);
     return NextResponse.json(
-      { error: err?.message || "Failed to upload personal background" },
+      { error: "Failed to upload personal background." },
       { status: 500 }
     );
   }

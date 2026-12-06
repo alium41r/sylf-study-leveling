@@ -307,6 +307,52 @@ describe("Focus Backgrounds — Phase 5A: Custom User Backgrounds & Security Pos
       // Verify compensating storage cleanup occurred
       expect(deleteStorageSpy).toHaveBeenCalledWith(77, "77/orphan-candidate.png");
     });
+
+    it("returns a sanitized 503 error without leaking upstream Supabase key diagnostics on upload failure", async () => {
+      const user = { userId: 78 };
+      vi.spyOn(authServer, "getSession").mockResolvedValue(user as unknown as MockSession);
+
+      const pngBuffer = createPngBuffer(1920, 1080);
+      const mockFile = {
+        name: "bg.png",
+        size: pngBuffer.length,
+        type: "image/png",
+        arrayBuffer: async () =>
+          pngBuffer.buffer.slice(pngBuffer.byteOffset, pngBuffer.byteOffset + pngBuffer.byteLength),
+      };
+
+      const mockFormData = new Map<string, unknown>([
+        ["file", mockFile],
+        ["name", "Valid Landscape"],
+      ]);
+
+      const req = new NextRequest("http://localhost/api/user/focus-backgrounds", {
+        method: "POST",
+      });
+      vi.spyOn(req, "formData").mockResolvedValue({
+        get: (key: string) => mockFormData.get(key) ?? null,
+      } as unknown as MockFormData);
+
+      vi.spyOn(supabaseStorage, "uploadUserBackgroundFile").mockRejectedValueOnce(
+        new Error(
+          "Failed to upload personal background: Legacy API keys are disabled. Set SUPABASE_SECRET_KEY (sb_secret_...) or replace the disabled legacy SUPABASE_SERVICE_ROLE_KEY in your server environment."
+        )
+      );
+      const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const res = await uploadBackground(req);
+      expect(res.status).toBe(503);
+      const body = await res.json();
+      expect(body.error).toBe(
+        "Backdrop storage is temporarily unavailable. Please try again later."
+      );
+      expect(body.error).not.toContain("Legacy API keys");
+      expect(body.error).not.toContain("SUPABASE_SECRET_KEY");
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "[api/user/focus-backgrounds] Storage upload error:",
+        expect.any(Error)
+      );
+    });
   });
 
   // ────────────────────────────────────────────────────────────────────────────

@@ -63,7 +63,7 @@ export default function MarkdownRenderer({
         prose-p:my-1.5 prose-p:leading-relaxed 
         prose-ul:my-1.5 prose-ul:pl-4 prose-ol:my-1.5 prose-ol:pl-4 
         prose-li:my-0.5 prose-li:text-text-secondary 
-        prose-headings:font-['Rajdhani'] prose-headings:font-bold prose-headings:text-text-primary 
+        prose-headings:font-sans prose-headings:font-bold prose-headings:text-text-primary 
         prose-h1:text-xl prose-h1:mt-3 prose-h1:mb-1.5 
         prose-h2:text-lg prose-h2:mt-2.5 prose-h2:mb-1 
         prose-h3:text-base prose-h3:mt-2 prose-h3:mb-1 prose-h3:text-accent-text-light 

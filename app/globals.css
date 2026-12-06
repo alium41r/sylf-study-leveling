@@ -195,93 +195,52 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   --glass-liquid-specular: rgba(255, 255, 255, 0.6);
 }
 
-/* ─── Liquid Glass Material (Apple/VisionOS Platform Guidance) ─── */
+/* ─── Floating surfaces (Aloft) ──────────────────────────────
+   Only a glass material blurs what is behind a surface: --aloft-glass-filter is "none" in every other theme, so these
+   classes are plain, solid, themed surfaces there. Colors, rims and shadows all come from the theme compiler
+   (lib/aloft/css.ts), so light, dark and every preset need no rule of their own. */
 .liquid-glass-sidebar {
   background: var(--sidebar-bg, var(--glass-liquid-bg));
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: var(--aloft-glass-filter);
+  -webkit-backdrop-filter: var(--aloft-glass-filter);
   border-color: var(--sidebar-border, var(--border-subtle));
   color: var(--sidebar-fg, var(--text-primary));
 }
 
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) .liquid-glass-sidebar {
-  border-right: 1px solid var(--border-subtle);
-  box-shadow: 1px 0 0 0 var(--border-subtle), 4px 0 20px rgba(15, 23, 42, 0.03);
-}
-
 .liquid-glass-floating {
   background: var(--glass-liquid-bg);
-  border: 1px solid var(--glass-liquid-border);
+  border: var(--aloft-border-float) solid var(--glass-liquid-border);
+  border-radius: var(--aloft-radius-lg);
   box-shadow: var(--glass-liquid-shadow);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: var(--aloft-glass-filter);
+  -webkit-backdrop-filter: var(--aloft-glass-filter);
 }
 
 .liquid-glass-dock {
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 40px -8px rgba(0, 0, 0, 0.45),
-              0 0 0 1px rgba(255, 255, 255, 0.05) inset,
-              0 1px 1px 0 rgba(255, 255, 255, 0.15) inset;
+  background: var(--glass-liquid-bg);
+  backdrop-filter: var(--aloft-glass-filter);
+  -webkit-backdrop-filter: var(--aloft-glass-filter);
+  border: var(--aloft-border-float) solid var(--glass-liquid-border);
+  box-shadow: var(--glass-liquid-shadow);
 }
 
 .liquid-glass-dock-btn {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  border-radius: var(--aloft-radius-control);
   color: var(--text-secondary);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background var(--aloft-duration-settle) var(--aloft-ease-settle), border-color var(--aloft-duration-settle) var(--aloft-ease-settle), color var(--aloft-duration-settle) var(--aloft-ease-settle);
 }
 
 .liquid-glass-dock-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.22);
+  background: var(--aloft-hover);
+  border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) .liquid-glass-dock {
-  background: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 16px 40px -8px rgba(15, 23, 42, 0.12),
-              0 0 0 1px rgba(255, 255, 255, 0.95) inset,
-              0 1px 1px 0 rgba(255, 255, 255, 1) inset;
-}
-
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) .liquid-glass-dock-btn {
-  background: rgba(0, 0, 0, 0.035);
-  border: 1px solid rgba(0, 0, 0, 0.07);
-  color: var(--text-secondary);
-}
-
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) .liquid-glass-dock-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
-  border-color: rgba(0, 0, 0, 0.15);
-  color: var(--text-primary);
-}
-
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) body {
+body {
   background-color: transparent;
   color: var(--text-primary);
-}
-
-/* ─── Simple Background Scoped Semantic Tokens ────────────────── */
-html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))[data-app-background="simple"] {
-  --bg-void: #ffffff;
-  --bg-abyss: #ffffff;
-  --bg-shadow: #f8fafc;
-  --bg-panel: #ffffff;
-  --border-subtle: rgba(15, 23, 42, 0.18);
-  --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
-}
-
-html:where([data-surface-polarity="dark"], [data-mode="dark"]:not([data-surface-polarity="light"]))[data-app-background="simple"] {
-  --bg-void: #000000;
-  --bg-abyss: #070707;
-  --bg-shadow: #0e0e0e;
-  --bg-panel: #0a0a0a;
-  --border-subtle: rgba(255, 255, 255, 0.10);
-  --border-active: var(--accent-primary-mid);
 }
 
 /* Ensure pure canvas without conflicting legacy ambient starfield glow */
@@ -324,8 +283,12 @@ html:where([data-surface-polarity="dark"], [data-mode="dark"]:not([data-surface-
   --color-sidebar-fg: var(--sidebar-fg);
   --color-sidebar-border: var(--sidebar-border);
   --color-overlay-bg: var(--overlay-bg);
-  --font-sans: var(--font-rajdhani), var(--font-inter), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono);
+  /* Aloft's three voices. The theme compiler sets the --aloft-font-* values; Tailwind's families follow them. */
+  --font-sans: var(--aloft-font-interface);
+  --font-serif: var(--aloft-font-voice);
+  --font-mono: var(--aloft-font-instrument);
+  --font-voice: var(--aloft-font-voice);
+  --font-instrument: var(--aloft-font-instrument);
   --shadow-card: var(--card-shadow);
   /* Extra-small breakpoint for 360-430px viewport typography clamping */
   --breakpoint-xs: 30rem;
@@ -477,7 +440,7 @@ html {
      trap page scrolling) — progressive enhancement over the fallback above. */
   overflow-x: clip;
   color: var(--foreground);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--aloft-font-interface, system-ui, sans-serif);
   overscroll-behavior-y: none;
 }
 
@@ -488,7 +451,9 @@ body {
   overflow-x: clip;
   background-color: transparent;
   color: var(--foreground);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--aloft-font-interface, system-ui, sans-serif);
+  font-size: var(--aloft-type-body-size, 16px);
+  line-height: var(--aloft-body-leading, 1.5);
   overscroll-behavior-y: none;
 }
 
@@ -498,10 +463,17 @@ body {
   transition: margin-left 0.3s ease;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: 'Rajdhani', sans-serif;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+/* Titles speak in the theme's Voice; smaller headings operate in its Interface face. */
+h1, h2 {
+  font-family: var(--aloft-font-voice, system-ui, sans-serif);
+  font-weight: 600;
+  letter-spacing: var(--aloft-voice-tracking, 0);
+  text-transform: var(--aloft-voice-case, none);
+}
+h3, h4, h5, h6 {
+  font-family: var(--aloft-font-interface, system-ui, sans-serif);
+  font-weight: 600;
+  letter-spacing: -0.006em;
 }
 
 /* ─── System Window Card ────────────────────────────────────── */
@@ -509,7 +481,7 @@ h1, h2, h3, h4, h5, h6 {
 .system-card {
   background: linear-gradient(135deg, var(--bg-abyss) 0%, var(--bg-shadow) 100%);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   position: relative;
   overflow: hidden;
 }
@@ -537,10 +509,10 @@ h1, h2, h3, h4, h5, h6 {
   justify-content: center;
   width: 40px;
   height: 40px;
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 1.2rem;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   border: 2px solid;
 }
 
@@ -556,14 +528,14 @@ h1, h2, h3, h4, h5, h6 {
   width: 100%;
   height: 8px;
   background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   overflow: hidden;
   position: relative;
 }
 
 .progress-bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
 }
@@ -598,13 +570,13 @@ h1, h2, h3, h4, h5, h6 {
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--text-muted);
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-voice);
 }
 
 .stat-value {
   font-size: 1.4rem;
   font-weight: 700;
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
 }
 
 /* ─── Quest Status Badges ────────────────────────────────────── */
@@ -612,12 +584,12 @@ h1, h2, h3, h4, h5, h6 {
   display: inline-flex;
   align-items: center;
   padding: 2px 10px;
-  border-radius: 2px;
+  border-radius: var(--aloft-radius-xs);
   font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
 }
 
 .quest-pending   { background: rgba(148, 163, 184, 0.15); color: #94a3b8; }
@@ -630,8 +602,8 @@ h1, h2, h3, h4, h5, h6 {
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-primary-dim));
   color: var(--accent-foreground, #ffffff);
   padding: 10px 24px;
-  border-radius: 4px;
-  font-family: 'Rajdhani', sans-serif;
+  border-radius: var(--aloft-radius-xs);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -655,8 +627,8 @@ h1, h2, h3, h4, h5, h6 {
   background: transparent;
   color: var(--text-primary);
   padding: 10px 24px;
-  border-radius: 4px;
-  font-family: 'Rajdhani', sans-serif;
+  border-radius: var(--aloft-radius-xs);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -681,8 +653,8 @@ h1, h2, h3, h4, h5, h6 {
   background: linear-gradient(135deg, var(--accent-red), #dc2626);
   color: white;
   padding: 10px 24px;
-  border-radius: 4px;
-  font-family: 'Rajdhani', sans-serif;
+  border-radius: var(--aloft-radius-xs);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.95rem;
   text-transform: uppercase;
@@ -706,7 +678,7 @@ h1, h2, h3, h4, h5, h6 {
 .input-field {
   background: var(--bg-abyss);
   border: 1px solid var(--border-subtle);
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   padding: 10px 14px;
   color: var(--text-primary);
   font-size: 0.95rem;
@@ -737,7 +709,7 @@ input[type="search"]::-webkit-search-results-decoration {
 /* ─── System Message Bubbles ────────────────────────────────── */
 .system-message {
   padding: 16px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   border-left: 3px solid;
   font-size: 0.9rem;
   line-height: 1.6;
@@ -866,7 +838,7 @@ input[type="search"]::-webkit-search-results-decoration {
   justify-content: center;
   background: var(--surface-1, var(--bg-panel));
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.25s ease;
@@ -882,7 +854,7 @@ input[type="search"]::-webkit-search-results-decoration {
 .settings-category-card {
   background: var(--surface-1, var(--bg-abyss));
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   padding: 20px;
   position: relative;
 }
@@ -904,7 +876,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 }
 
 .settings-category-label {
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -922,7 +894,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   padding: 20px 12px;
   background: var(--surface-2, var(--bg-shadow));
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   cursor: pointer;
   transition: all 0.25s ease;
   text-decoration: none;
@@ -961,7 +933,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 }
 
 .settings-tile-label {
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 600;
   font-size: 0.72rem;
   text-transform: uppercase;
@@ -1055,11 +1027,11 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   color: var(--text-secondary);
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 600;
   font-size: 0.85rem;
   text-transform: uppercase;
@@ -1082,7 +1054,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 
 
 .settings-page-header {
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 2rem;
   color: var(--text-primary);
@@ -1090,7 +1062,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 }
 
 .settings-page-breadcrumb {
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -1107,7 +1079,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   padding: 60px 20px;
   background: linear-gradient(135deg, var(--bg-abyss) 0%, var(--bg-shadow) 100%);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   text-align: center;
 }
 
@@ -1118,7 +1090,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 }
 
 .settings-page-placeholder-text {
-  font-family: 'Rajdhani', sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 600;
   font-size: 0.9rem;
   text-transform: uppercase;
@@ -1164,13 +1136,13 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 
 .chat-scroll::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.02) !important;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
 }
 
 .chat-scroll::-webkit-scrollbar-thumb {
   display: block !important;
   background: var(--accent-primary-mid) !important;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 2px solid var(--bg-abyss);
 }
 
@@ -1221,7 +1193,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 .custom-scrollbar::-webkit-scrollbar-thumb {
   display: block !important;
   background: rgba(255, 255, 255, 0.1) !important;
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2) !important;
@@ -1245,7 +1217,7 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 .sidebar-scroll::-webkit-scrollbar-thumb {
   display: block !important;
   background: rgba(255, 255, 255, 0.12) !important;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
 }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.28) !important;
@@ -1368,3 +1340,198 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 /* The unlocked Notes workspace owns navigation; documents also remove library chrome. */
 [data-sylf-shell]:has([data-notes-workspace]) > :not(main) { display: none; }
 body:has([data-notes-document="true"]) [data-testid="immersive-mode-btn-top-bar"] { display: none; }
+
+/* ═══ Aloft: how the theme axes reach the whole app ═══════════
+   lib/aloft/css.ts compiles the person's theme into custom properties on <html> (and on any ThemeScope). Colors arrive
+   through the semantic tokens every stylesheet already reads; Tailwind's radius, shadow, spacing and font variables are
+   set by the same compiler, so utility classes follow shape, material, density and type too. The rules below carry the
+   axes that have no variable of their own: icon drawing, selection mark, motion, focus and press. */
+
+html {
+  /* Accessibility text size: the browser's own size, multiplied. 1 leaves it alone. */
+  font-size: calc(100% * var(--aloft-text-scale, 1));
+}
+
+/* Icon drawing: one stroke weight, cap and join for every line icon. */
+svg.lucide,
+svg[data-aloft-icon] {
+  stroke-width: var(--aloft-icon-stroke, 1.5);
+  stroke-linecap: var(--aloft-icon-cap, round);
+  stroke-linejoin: var(--aloft-icon-join, round);
+}
+
+/* Corners: a block theme has no round corners at all, so "full" radii square off too. */
+html[data-aloft-shape="block"] .rounded-full:not(.animate-spin):not([data-keep-round]) {
+  border-radius: 0;
+}
+
+/* Interface faces for what you operate, Instrument faces for what you measure. */
+button,
+[role="tab"],
+label,
+th,
+summary {
+  text-transform: var(--aloft-label-case, none);
+  letter-spacing: var(--aloft-label-tracking, 0);
+}
+time,
+kbd,
+samp,
+code,
+pre,
+[data-instrument],
+.tabular-nums {
+  font-family: var(--aloft-font-instrument, ui-monospace, monospace);
+  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
+}
+blockquote,
+q {
+  font-family: var(--aloft-font-voice, Georgia, serif);
+  font-style: var(--aloft-quote-style, normal);
+}
+
+/* Focus is always visible for keyboards, in the theme's own focus color. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="radio"], [role="switch"]):focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+::selection {
+  background: var(--accent-primary-mid);
+}
+
+/* Pressing: the surface gives a little, or (Extruded) really sinks. Individual transform properties never fight a
+   component's own transform. */
+:where(button, [role="button"], [role="tab"]):not(:disabled):not([aria-disabled="true"]):active {
+  scale: var(--aloft-press-scale, 1);
+  translate: 0 var(--aloft-press-depth, 0px);
+}
+
+/* The theme eases in when it changes, instead of the whole screen snapping. */
+html.aloft-switching,
+html.aloft-switching *,
+html.aloft-switching *::before,
+html.aloft-switching *::after {
+  transition: background-color 240ms ease, color 240ms ease, border-color 240ms ease, fill 240ms ease, stroke 240ms ease, box-shadow 240ms ease !important;
+}
+
+/* Reduced motion (the system's, the person's, or the Still intensity): movement becomes short fades. Spinners and progress
+   keep turning, because they report that work is happening. */
+html[data-aloft-motion-reduced="true"] *:not(.animate-spin):not([role="progressbar"]):not([data-keep-motion]),
+html[data-aloft-motion-reduced="true"] *:not(.animate-spin):not([role="progressbar"]):not([data-keep-motion])::before,
+html[data-aloft-motion-reduced="true"] *:not(.animate-spin):not([role="progressbar"]):not([data-keep-motion])::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+/* Touch-sized controls follow the device's main input, never the window width. */
+html {
+  --aloft-control-size: var(--aloft-control, 36px);
+  --aloft-row-size: var(--aloft-row, 40px);
+}
+@media (pointer: coarse) {
+  html {
+    --aloft-control-size: var(--aloft-control-touch, 44px);
+    --aloft-row-size: var(--aloft-row-touch, 52px);
+  }
+}
+
+/* The Marker: one small mark that says "this one, now". Each theme gives it a different body. */
+.aloft-marker {
+  display: inline-block;
+  flex: none;
+  width: var(--aloft-marker-width);
+  height: var(--aloft-marker-height);
+  border-radius: var(--aloft-marker-radius);
+  background: var(--aloft-accent-mote);
+  background-image: var(--aloft-marker-gloss);
+  box-shadow: var(--aloft-marker-glow);
+  rotate: var(--aloft-marker-rotate);
+  transition: translate var(--aloft-duration-lift) var(--aloft-ease-lift), width var(--aloft-duration-lift) var(--aloft-ease-lift), opacity var(--aloft-duration-settle) ease;
+}
+
+/* A themed subtree (ThemeScope): the preview carries its own face, ink and ground. */
+.aloft-scope {
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-body-size);
+  line-height: var(--aloft-body-leading);
+  color: var(--text-primary);
+}
+
+/* Elevation, as the material expresses it. */
+.aloft-surface {
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  box-shadow: var(--aloft-shadow-plane);
+  color: var(--text-primary);
+}
+.aloft-surface[data-level="raised"] {
+  background: var(--aloft-raised);
+  border-width: var(--aloft-border-raised);
+  box-shadow: var(--aloft-shadow-raised);
+}
+.aloft-surface[data-level="float"] {
+  background: var(--aloft-glass-fill);
+  border-width: var(--aloft-border-float);
+  box-shadow: var(--aloft-shadow-float);
+  background-image: var(--aloft-glass-sheen);
+  backdrop-filter: var(--aloft-glass-filter);
+  -webkit-backdrop-filter: var(--aloft-glass-filter);
+}
+
+/* ─── Liquid Glass: water behind the glass, light in the glass ──────────────────────────────────────────────────────
+   Only a live glass material (data-aloft-glass="live") does any of this; every other theme is untouched. */
+
+/* Something for the glass to bend: slow pools of the accent's light drifting under the canvas. Transform-only, so the GPU
+   moves them and nothing repaints; the reduced-motion rule above stops them. */
+html[data-aloft-glass="live"] #app-bg-layer {
+  overflow: hidden;
+}
+html[data-aloft-glass="live"] #app-bg-layer::before,
+html[data-aloft-glass="live"] #app-bg-layer::after {
+  content: "";
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  filter: blur(46px);
+  opacity: 0.9;
+  will-change: transform;
+}
+html[data-aloft-glass="live"] #app-bg-layer::before {
+  left: -14vmax;
+  top: -18vmax;
+  background: radial-gradient(circle at 40% 40%, color-mix(in oklab, var(--aloft-accent) 46%, transparent) 0%, transparent 68%);
+  animation: aloft-tide-a 38s ease-in-out infinite alternate;
+}
+html[data-aloft-glass="live"] #app-bg-layer::after {
+  right: -18vmax;
+  bottom: -24vmax;
+  background: radial-gradient(circle at 55% 50%, color-mix(in oklab, color-mix(in oklab, var(--aloft-accent) 55%, #22d3ee) 40%, transparent) 0%, transparent 70%);
+  animation: aloft-tide-b 46s ease-in-out infinite alternate;
+}
+html[data-surface-polarity="light"][data-aloft-glass="live"] #app-bg-layer::before,
+html[data-surface-polarity="light"][data-aloft-glass="live"] #app-bg-layer::after {
+  opacity: 0.7;
+}
+@keyframes aloft-tide-a {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(14vmax, 8vmax, 0) rotate(40deg) scale(1.12); }
+  100% { transform: translate3d(6vmax, 18vmax, 0) rotate(95deg) scale(0.94); }
+}
+@keyframes aloft-tide-b {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50% { transform: translate3d(-16vmax, -9vmax, 0) rotate(-35deg) scale(1.1); }
+  100% { transform: translate3d(-5vmax, -20vmax, 0) rotate(-80deg) scale(0.92); }
+}
+
+/* The glass itself: a bright edge where light enters the top, a thinner one where it leaves the bottom, and the soft
+   inner glow of a thick pane. Drawn inside the surface, so they never move its layout. */
+html[data-aloft-glass="live"] :is(.liquid-glass-floating, .liquid-glass-dock, .liquid-glass-sidebar, .aloft-surface[data-level="float"], [data-aloft-lens]) {
+  box-shadow:
+    var(--aloft-shadow-float),
+    inset 0 1.5px 1px -1px var(--aloft-glass-specular),
+    inset 0 -1px 1px -1px var(--aloft-glass-rim),
+    inset 0 0 22px -8px var(--aloft-glass-rim);
+}

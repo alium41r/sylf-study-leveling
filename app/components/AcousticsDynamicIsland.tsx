@@ -416,10 +416,10 @@ export function AcousticsDynamicIsland() {
 
                 {/* Track Title & Category */}
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  <span className="text-xs font-bold font-['Rajdhani'] text-text-primary truncate">
+                  <span className="text-xs font-bold font-sans text-text-primary truncate">
                     {currentTitle}
                   </span>
-                  <span className="text-[9px] font-bold font-['Rajdhani'] uppercase tracking-wider px-1.5 py-0.2 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid shrink-0 hidden sm:inline-block">
+                  <span className="text-[9px] font-bold font-sans uppercase tracking-wider px-1.5 py-0.2 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid shrink-0 hidden sm:inline-block">
                     {currentCategory}
                   </span>
                 </div>
@@ -478,16 +478,16 @@ export function AcousticsDynamicIsland() {
                 <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-[9px] font-bold font-['Rajdhani'] uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                      <span className="text-[9px] font-bold font-sans uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
                         {currentCategory}
                       </span>
                       {currentSubtitle && (
-                        <span className="text-[10px] text-text-muted font-['Rajdhani'] font-semibold truncate">
+                        <span className="text-[10px] text-text-muted font-sans font-semibold truncate">
                           {currentSubtitle}
                         </span>
                       )}
                     </div>
-                    <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary truncate">
+                    <h4 className="text-sm font-bold font-sans text-text-primary truncate">
                       {currentTitle}
                     </h4>
                   </div>
@@ -502,7 +502,7 @@ export function AcousticsDynamicIsland() {
                         setIsExpanded(false);
                         router.push("/locker?tab=acoustics");
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-bg-abyss hover:bg-bg-shadow text-[11px] font-['Rajdhani'] font-bold text-accent-text-light border border-border-subtle transition-all"
+                      className="px-2.5 py-1 rounded-lg bg-bg-abyss hover:bg-bg-shadow text-[11px] font-sans font-bold text-accent-text-light border border-border-subtle transition-all"
                       title="Open Full Acoustics Studio"
                     >
                       Locker ↗
@@ -554,7 +554,7 @@ export function AcousticsDynamicIsland() {
                   className="flex items-center justify-between gap-3 bg-bg-abyss/70 p-2.5 rounded-xl border border-border-subtle"
                   onPointerDownCapture={(e) => e.stopPropagation()}
                 >
-                  <span className="text-[11px] font-['Rajdhani'] font-bold text-text-muted uppercase">
+                  <span className="text-[11px] font-sans font-bold text-text-muted uppercase">
                     Volume
                   </span>
                   <input
@@ -565,7 +565,7 @@ export function AcousticsDynamicIsland() {
                     onChange={(e) => handleSetVolume(Number(e.target.value))}
                     className="w-full accent-[var(--accent-primary)] h-1 cursor-pointer"
                   />
-                  <span className="text-xs font-['Rajdhani'] font-bold text-text-secondary w-7 text-right">
+                  <span className="text-xs font-sans font-bold text-text-secondary w-7 text-right">
                     {currentVolume}%
                   </span>
                 </div>
@@ -578,7 +578,7 @@ export function AcousticsDynamicIsland() {
                   <button
                     type="button"
                     onClick={() => setShowLayerMixer(!showLayerMixer)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider border transition-all ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider border transition-all ${
                       showLayerMixer
                         ? "bg-accent-primary text-white border-accent-primary shadow-sm"
                         : "bg-bg-abyss text-text-secondary border-border-subtle hover:text-text-primary"
@@ -636,7 +636,7 @@ export function AcousticsDynamicIsland() {
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: "auto", opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
-                      className="overflow-hidden flex flex-col gap-2 pt-2 border-t border-border-subtle/50 text-xs font-['Rajdhani']"
+                      className="overflow-hidden flex flex-col gap-2 pt-2 border-t border-border-subtle/50 text-xs font-sans"
                       onPointerDownCapture={(e) => e.stopPropagation()}
                     >
                       {/* Rain & Thunder */}

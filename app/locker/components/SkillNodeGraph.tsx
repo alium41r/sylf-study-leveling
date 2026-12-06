@@ -507,7 +507,7 @@ export function SkillNodeGraph({
         }`}
       >
         <Hand className="w-3.5 h-3.5 opacity-70" />
-        <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
+        <span className="text-[10px] font-bold font-sans uppercase tracking-wider">
           Scroll to Zoom • Drag to Pan
         </span>
       </div>
@@ -942,7 +942,7 @@ export function SkillNodeGraph({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill={textColor}
-                        className="font-['Rajdhani'] font-bold text-[18px] tracking-wide select-none pointer-events-none"
+                        className="font-sans font-bold text-[18px] tracking-wide select-none pointer-events-none"
                       >
                         #01
                       </text>
@@ -1069,7 +1069,7 @@ export function SkillNodeGraph({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill={textColor}
-                        className="font-['Rajdhani'] font-bold text-[11px] tracking-tight select-none pointer-events-none"
+                        className="font-sans font-bold text-[11px] tracking-tight select-none pointer-events-none"
                       >
                         {nodeCode}
                       </text>

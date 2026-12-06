@@ -244,10 +244,10 @@ export function ImageCropModal({
               <Move className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-base font-bold font-['Rajdhani'] text-text-primary">
+              <h3 className="text-base font-bold font-sans text-text-primary">
                 {title || (isAvatar ? "Frame & Position Avatar" : "Frame & Position Banner")}
               </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani']">
+              <p className="text-xs text-text-muted font-sans">
                 Drag to reposition • Use sliders or presets to zoom and align dimensions
               </p>
             </div>
@@ -307,7 +307,7 @@ export function ImageCropModal({
             </div>
 
             {/* Floating Drag Prompt */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-sm border border-white/10 text-[10px] font-['Rajdhani'] font-bold text-emerald-400 pointer-events-none shadow-sm flex items-center gap-1">
+            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-sm border border-white/10 text-[10px] font-sans font-bold text-emerald-400 pointer-events-none shadow-sm flex items-center gap-1">
               <Move className="w-3 h-3" />
               <span>Drag to Pan</span>
             </div>
@@ -353,7 +353,7 @@ export function ImageCropModal({
           {/* Quick Alignment Presets */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border-subtle/60">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted mr-1">
+              <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-text-muted mr-1">
                 Quick Align:
               </span>
               {!isAvatar && (
@@ -361,7 +361,7 @@ export function ImageCropModal({
                   <button
                     type="button"
                     onClick={() => handleAlign("left")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <AlignLeft className="w-3 h-3" />
                     <span>Show Left</span>
@@ -369,7 +369,7 @@ export function ImageCropModal({
                   <button
                     type="button"
                     onClick={() => handleAlign("center")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <AlignCenter className="w-3 h-3" />
                     <span>Center</span>
@@ -377,7 +377,7 @@ export function ImageCropModal({
                   <button
                     type="button"
                     onClick={() => handleAlign("right")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <AlignRight className="w-3 h-3" />
                     <span>Show Right</span>
@@ -389,7 +389,7 @@ export function ImageCropModal({
                   <button
                     type="button"
                     onClick={() => handleAlign("center")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <AlignCenter className="w-3 h-3" />
                     <span>Center Face</span>
@@ -397,14 +397,14 @@ export function ImageCropModal({
                   <button
                     type="button"
                     onClick={() => handleAlign("top")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <span>Top</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleAlign("bottom")}
-                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                    className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
                   >
                     <span>Bottom</span>
                   </button>
@@ -413,7 +413,7 @@ export function ImageCropModal({
               <button
                 type="button"
                 onClick={() => handleAlign("fit")}
-                className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
+                className="px-2.5 py-1 rounded-lg bg-bg-abyss border border-border-subtle hover:border-emerald-500/40 text-[11px] font-sans font-bold text-text-secondary hover:text-text-primary flex items-center gap-1 transition-all"
               >
                 <Maximize2 className="w-3 h-3" />
                 <span>Reset Fit</span>
@@ -446,14 +446,14 @@ export function ImageCropModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-bg-abyss hover:bg-bg-panel border border-border-subtle text-xs font-['Rajdhani'] font-bold text-text-secondary hover:text-text-primary transition-all"
+              className="px-4 py-2.5 rounded-xl bg-bg-abyss hover:bg-bg-panel border border-border-subtle text-xs font-sans font-bold text-text-secondary hover:text-text-primary transition-all"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApplyCrop}
-              className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-lg hover:shadow-emerald-500/20"
+              className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-2 transition-all shadow-lg hover:shadow-emerald-500/20"
             >
               <Check className="w-4 h-4" />
               <span>Apply & Save Framing</span>

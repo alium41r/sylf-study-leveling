@@ -7,11 +7,11 @@
   min-height: 40px;
   padding-left: 14px;
   border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-full);
   background: color-mix(in srgb, var(--bg-abyss) 86%, transparent);
   backdrop-filter: blur(16px);
   color: var(--text-secondary);
-  font-family: var(--font-sans, "Rajdhani", sans-serif);
+  font-family: var(--aloft-font-interface);
   font-size: 12px;
   line-height: 1.25;
   position: relative;
@@ -90,7 +90,7 @@
 }
 
 .environment:last-child {
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--aloft-radius-full) var(--aloft-radius-full) 0;
 }
 
 .environment svg {

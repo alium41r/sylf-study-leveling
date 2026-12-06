@@ -100,8 +100,8 @@
   inset: 0;
   opacity: 0.2;
   background-image:
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px),
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px);
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px),
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px);
   background-size: 277px 213px, 367px 301px;
   background-position: 31px 37px, 147px 73px;
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 40%, transparent 95%);
@@ -122,7 +122,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -139,7 +139,7 @@
 }
 
 .title {
-  font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-voice);
   font-size: clamp(1.8rem, 3vw, 2.6rem);
   font-weight: 700;
   line-height: 1.15;
@@ -161,7 +161,7 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: var(--card-shadow);
   color: var(--ink);
   position: relative;
@@ -177,7 +177,7 @@
 .stageCard {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: var(--card-shadow);
   color: var(--ink);
   position: relative;
@@ -204,7 +204,7 @@
   border: 1px solid var(--tab-bar-border);
   box-shadow: var(--tab-bar-shadow);
   padding: 5px;
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -217,11 +217,11 @@
   justify-content: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 12px;
   letter-spacing: 0.06em;
@@ -243,12 +243,12 @@
   justify-content: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   background: var(--btn-ghost-bg);
   border: 1px solid var(--btn-ghost-border);
   color: var(--muted);
   font-size: 11px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -266,7 +266,7 @@
 .btnPrimaryAction {
   background: linear-gradient(135deg, var(--accent-primary, #0284c7) 0%, var(--accent-primary-light, #00f0ff) 100%);
   color: #ffffff !important;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.06em;
@@ -274,7 +274,7 @@
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   box-shadow: 0 4px 14px var(--accent-dim), 0 0 12px var(--accent-dim);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   padding: 9px 18px;
   display: inline-flex;
   align-items: center;
@@ -307,7 +307,7 @@
   background: var(--input-bg);
   border: 1px solid var(--input-border);
   color: var(--ink);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   padding: 9px 14px;
   font-size: 13px;
   outline: none;
@@ -327,7 +327,7 @@
   padding: 6px 10px;
   background: var(--tab-bar-bg);
   border: 1px solid var(--tab-bar-border);
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   box-shadow: var(--tab-bar-shadow);
   backdrop-filter: blur(16px);
 }
@@ -337,7 +337,7 @@
   flex-direction: column;
   padding: 4px 12px;
   background: var(--page);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--subtle-line);
 }
 
@@ -346,7 +346,7 @@
   align-items: center;
   gap: 10px;
   padding: 6px 14px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   box-shadow: 0 0 16px -2px var(--accent-dim);
@@ -356,7 +356,7 @@
 .banner {
   background: linear-gradient(135deg, rgba(14, 21, 34, 0.95) 0%, rgba(20, 30, 48, 0.85) 100%);
   border: 1px solid var(--subtle-line);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: var(--card-shadow);
   position: relative;
   overflow: hidden;
@@ -371,14 +371,14 @@
 .filterBar {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: var(--card-shadow);
   padding: 12px;
 }
 
 /* ─── Category Tab Buttons ─────────────────────────────────── */
 .tabBtn {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.06em;
@@ -387,7 +387,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid transparent;
   transition: all 180ms ease;
   cursor: pointer;
@@ -423,7 +423,7 @@
   height: 256px;
   background: var(--page);
   border: 1px solid var(--subtle-line);
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -440,7 +440,7 @@
 .itemCard {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: var(--card-shadow);
   position: relative;
   overflow: hidden;

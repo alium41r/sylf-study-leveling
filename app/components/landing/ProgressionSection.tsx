@@ -27,13 +27,13 @@ export default function ProgressionSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
             <span>Progression System</span>
           </div>
 
           <h2
             className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-4 tracking-tight"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Real study time. Honest progression.
           </h2>
@@ -52,7 +52,7 @@ export default function ProgressionSection() {
                 <span>01. INPUT</span>
                 <Clock className="w-4 h-4 text-accent-primary-light" />
               </div>
-              <h3 className="text-base font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider mb-1.5">
+              <h3 className="text-base font-bold text-text-primary font-sans uppercase tracking-wider mb-1.5">
                 +4 XP Per Focused Minute
               </h3>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
@@ -71,7 +71,7 @@ export default function ProgressionSection() {
                 <span>02. MILESTONES</span>
                 <Zap className="w-4 h-4 text-accent-primary-light" />
               </div>
-              <h3 className="text-base font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider mb-1.5">
+              <h3 className="text-base font-bold text-text-primary font-sans uppercase tracking-wider mb-1.5">
                 Progressive Leveling
               </h3>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
@@ -90,7 +90,7 @@ export default function ProgressionSection() {
                 <span>03. SUSTAINABILITY</span>
                 <Shield className="w-4 h-4 text-emerald-400" />
               </div>
-              <h3 className="text-base font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider mb-1.5">
+              <h3 className="text-base font-bold text-text-primary font-sans uppercase tracking-wider mb-1.5">
                 Rest Days & Streak Shields
               </h3>
               <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
@@ -106,7 +106,7 @@ export default function ProgressionSection() {
         {/* 8-Tier Ladder Display */}
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-6">
-            <h3 className="text-base sm:text-lg font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider">
+            <h3 className="text-base sm:text-lg font-bold text-text-primary font-sans uppercase tracking-wider">
               The 8 Scholar Rank Tiers
             </h3>
             <p className="text-xs text-text-muted font-mono mt-0.5">
@@ -122,7 +122,7 @@ export default function ProgressionSection() {
                 style={{ borderColor: `${rank.color}25` }}
               >
                 <div
-                  className="w-7 h-7 rounded-lg mx-auto flex items-center justify-center font-bold text-xs font-['Rajdhani'] mb-2"
+                  className="w-7 h-7 rounded-lg mx-auto flex items-center justify-center font-bold text-xs font-sans mb-2"
                   style={{
                     backgroundColor: `${rank.color}18`,
                     color: rank.color,
@@ -131,7 +131,7 @@ export default function ProgressionSection() {
                 >
                   {rank.tier}
                 </div>
-                <h4 className="text-xs font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-text-primary font-sans uppercase tracking-wider">
                   {rank.name}
                 </h4>
                 <span className="text-[10px] text-text-muted font-mono block">

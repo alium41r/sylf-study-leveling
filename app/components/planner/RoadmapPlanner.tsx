@@ -733,7 +733,7 @@ export default function RoadmapPlanner({
       </h2>
       {!detail && step > 0 && step <= 6 && (
         <div className="my-4">
-          <div className="flex items-center justify-between text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted mb-2">
+          <div className="flex items-center justify-between text-xs font-sans font-bold uppercase tracking-wider text-text-muted mb-2">
             <span className="text-accent-text-light">
               Step {step} of 6 · {steps[step]}
             </span>

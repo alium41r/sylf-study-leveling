@@ -1341,7 +1341,7 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
 
   console.info(
     "%c[Sylf Development Mock Active]%c Intercepting API requests with local mock data (VITE_ENABLE_MOCK_API=true). NOT FOR PRODUCTION.",
-    "background: #ffaa00; color: #000; font-weight: bold; padding: 2px 6px; border-radius: 4px;",
+    "background: #ffaa00; color: #000; font-weight: bold; padding: 2px 6px; border-radius: var(--aloft-radius-xs);",
     "color: #ffaa00; margin-left: 6px;"
   );
 

@@ -65,7 +65,7 @@ export default function PasswordStrengthMeter({ password }: PasswordStrengthMete
       </div>
 
       {/* ─── Label & Hint ──────────────────────────────────── */}
-      <div className="flex items-center justify-between text-[0.65rem] font-['Rajdhani'] uppercase tracking-widest">
+      <div className="flex items-center justify-between text-[0.65rem] font-sans uppercase tracking-widest">
         <span style={{ color: "var(--text-muted)" }}>Security Protocol</span>
         <span className="font-bold transition-colors duration-300" style={{ color: colorVar }}>
           {label}

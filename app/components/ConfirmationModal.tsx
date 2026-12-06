@@ -66,7 +66,7 @@ export function ConfirmationModal({
                 </div>
               )}
               <h2
-                className={`text-xl font-extrabold font-['Rajdhani'] uppercase tracking-wider ${
+                className={`text-xl font-extrabold font-sans uppercase tracking-wider ${
                   danger ? "text-red-500" : "text-[var(--ink)]"
                 }`}
               >

@@ -108,7 +108,7 @@ export function FocusPartyLobby({ onOpenInvite }: FocusPartyLobbyProps) {
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto flex flex-col gap-6 py-2 sm:py-4 font-['Rajdhani'] select-none">
+    <div className="w-full max-w-6xl mx-auto flex flex-col gap-6 py-2 sm:py-4 font-sans select-none">
       {/* ─── The Squad Gathering Dais (Multiplayer Stage) ───────────── */}
       <div className="relative rounded-3xl p-5 sm:p-8 bg-white dark:bg-bg-panel border border-border-subtle shadow-card dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)] overflow-hidden backdrop-blur-2xl">
         {/* Stage Atmosphere: Upper Specular Light Beam */}

@@ -405,7 +405,7 @@ export default function CalculatorTool() {
           <span
             data-testid="calc-display"
             className="text-2xl font-bold font-mono tracking-tight text-text-primary select-text"
-            style={{ fontFamily: "'Rajdhani', monospace" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             {hasEvaluated ? result : (livePreview || "0")}
           </span>
@@ -709,8 +709,8 @@ export default function CalculatorTool() {
           padding: 0.44rem 0.25rem;
           background: var(--bg-abyss);
           border: 1px solid var(--border-subtle);
-          border-radius: 0.55rem;
-          font-family: "Rajdhani", monospace;
+          border-radius: var(--aloft-radius-md);
+          font-family: var(--aloft-font-instrument);
           font-weight: 700;
           font-size: 1.1rem;
           color: var(--text-primary);
@@ -732,8 +732,8 @@ export default function CalculatorTool() {
           padding: 0.44rem 0.25rem;
           background: var(--accent-primary-dim);
           border: 1px solid var(--accent-primary-mid);
-          border-radius: 0.55rem;
-          font-family: "Rajdhani", monospace;
+          border-radius: var(--aloft-radius-md);
+          font-family: var(--aloft-font-instrument);
           font-weight: 700;
           font-size: 1.15rem;
           color: var(--accent-text-light);
@@ -751,8 +751,8 @@ export default function CalculatorTool() {
           padding: 0.44rem 0.25rem;
           background: var(--bg-abyss);
           border: 1px solid var(--border-subtle);
-          border-radius: 0.55rem;
-          font-family: "Rajdhani", monospace;
+          border-radius: var(--aloft-radius-md);
+          font-family: var(--aloft-font-instrument);
           font-weight: 600;
           font-size: 0.88rem;
           color: var(--text-secondary);
@@ -769,8 +769,8 @@ export default function CalculatorTool() {
           padding: 0.35rem 0.12rem;
           background: var(--bg-abyss);
           border: 1px solid var(--border-subtle);
-          border-radius: 0.45rem;
-          font-family: "Rajdhani", monospace;
+          border-radius: var(--aloft-radius-sm);
+          font-family: var(--aloft-font-instrument);
           font-weight: 600;
           font-size: 0.8rem;
           color: var(--text-secondary);
@@ -789,8 +789,8 @@ export default function CalculatorTool() {
           padding: 0.5rem 0.35rem;
           background: var(--accent-primary);
           border: 1px solid var(--accent-primary-light);
-          border-radius: 0.55rem;
-          font-family: "Rajdhani", monospace;
+          border-radius: var(--aloft-radius-md);
+          font-family: var(--aloft-font-instrument);
           font-weight: 700;
           font-size: 1.25rem;
           color: white;

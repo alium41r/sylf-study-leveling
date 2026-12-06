@@ -29,10 +29,10 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
       </div>
 
       <div className="space-y-1.5 max-w-sm mb-6">
-        <h3 className="text-lg sm:text-xl font-bold font-['Rajdhani'] text-text-primary tracking-wide">
+        <h3 className="text-lg sm:text-xl font-bold font-sans text-text-primary tracking-wide">
           {isGroup ? displayName : `Direct Channel: ${displayName}`}
         </h3>
-        <p className="text-xs text-text-muted font-['Rajdhani'] leading-relaxed">
+        <p className="text-xs text-text-muted font-sans leading-relaxed">
           {isGroup
             ? "Welcome to the group channel. Share updates, coordinate study sessions, or break the ice below."
             : "Direct encrypted frequency established. Tap a quick starter or send a message to begin."}
@@ -48,7 +48,7 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
               key={idx}
               type="button"
               onClick={() => onSelectPrompt(item.text)}
-              className="px-3.5 py-2 rounded-xl bg-bg-abyss/80 hover:bg-accent-primary-dim border border-border-subtle hover:border-accent-primary/40 text-xs font-['Rajdhani'] font-semibold text-text-secondary hover:text-text-primary transition-all flex items-center gap-2 shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-bg-abyss/80 hover:bg-accent-primary-dim border border-border-subtle hover:border-accent-primary/40 text-xs font-sans font-semibold text-text-secondary hover:text-text-primary transition-all flex items-center gap-2 shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-accent-primary-light shrink-0" />
               <span>{item.text}</span>

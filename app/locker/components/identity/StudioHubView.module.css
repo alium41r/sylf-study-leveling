@@ -4,12 +4,12 @@
 .root h2 { font-size:30px; font-weight:700; margin:6px 0; }
 .root header > span { font-size:14px; color:var(--text-secondary); }
 .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr); gap:20px; }
-.companion, .profile { border:1px solid var(--border-subtle); background:var(--surface-2); border-radius:18px; overflow:hidden; }
+.companion, .profile { border:1px solid var(--border-subtle); background:var(--surface-2); border-radius: var(--aloft-radius-xl); overflow:hidden; }
 .companion { display:grid; grid-template-columns:minmax(180px,1fr) minmax(170px,1fr); padding:22px; gap:22px; align-items:center; }
 .stage { width:100%; aspect-ratio:1; max-width:320px; }
 .details h3, .profile h3 { font-size:23px; font-weight:700; margin:8px 0; }
 .details p, .profile p { font-size:13px; color:var(--text-secondary); line-height:1.6; margin-bottom:16px; }
-.primary, .button { min-height:44px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--border-subtle); border-radius:9px; padding:9px 12px; background:var(--surface-raised); color:var(--text-primary); font-size:13px; font-weight:600; width:100%; margin-top:8px; cursor:pointer; }
+.primary, .button { min-height:44px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--border-subtle); border-radius: var(--aloft-radius-md); padding:9px 12px; background:var(--surface-raised); color:var(--text-primary); font-size:13px; font-weight:600; width:100%; margin-top:8px; cursor:pointer; }
 .primary { background:var(--accent-primary); color:var(--accent-foreground); border-color:transparent; }
 .root button:focus-visible { outline:2px solid var(--accent-primary); outline-offset:3px; }
 .banner { height:110px; overflow:hidden; }

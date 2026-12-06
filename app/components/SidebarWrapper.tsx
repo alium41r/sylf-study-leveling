@@ -96,7 +96,7 @@ export default function SidebarWrapper() {
                 animate={{ x: 0, opacity: 1 }}
                 exit={{ x: "-100%", opacity: 0.7 }}
                 transition={MOTION_SPRING.drawer}
-                className="fixed left-3 z-50 w-[calc(100vw-2.5rem)] max-w-xs md:hidden shadow-2xl rounded-[28px] overflow-hidden"
+                className="fixed left-3 z-50 w-[calc(100vw-2.5rem)] max-w-xs md:hidden shadow-2xl rounded-[calc(var(--aloft-radius-xl)_*_1.5)] overflow-hidden"
                 style={{
                   top: "calc(0.75rem + env(safe-area-inset-top, 0px))",
                   bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
@@ -171,7 +171,7 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           </div>
 
           <div className="min-w-0">
-            <p className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary group-hover:text-accent-primary-light transition-colors truncate">
+            <p className="text-xs font-bold font-sans uppercase tracking-wider text-text-primary group-hover:text-accent-primary-light transition-colors truncate">
               {user?.name || user?.username || "Scholar"}
             </p>
             <p className="text-[10px] font-mono text-text-muted truncate">
@@ -184,7 +184,7 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       {/* Right: quick status (streak / HP / Sylph) + immersive toggle */}
       <div className="flex items-center gap-1.5 shrink-0">
         <span
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-['Rajdhani'] font-bold"
+          className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
           title={`Weekly Streak: ${streak} week${streak === 1 ? "" : "s"}`}
         >
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
@@ -194,7 +194,7 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </span>
 
         <span
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400 text-[10px] font-['Rajdhani'] font-bold"
+          className="flex items-center gap-1 px-2 py-1 rounded-full border border-red-500/30 bg-red-500/10 text-red-400 text-[10px] font-sans font-bold"
           title={`HP: ${hp}/${maxHp}`}
         >
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">
@@ -206,7 +206,7 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         </span>
 
         <span
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 text-[10px] font-['Rajdhani'] font-bold"
+          className="flex items-center gap-1 px-2 py-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 text-cyan-400 text-[10px] font-sans font-bold"
           title={`Sylph: ${sylph}`}
         >
           <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 24 24">

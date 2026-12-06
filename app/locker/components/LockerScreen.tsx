@@ -73,7 +73,7 @@ function LockerContent() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`relative px-4 sm:px-8 py-2 sm:py-2.5 rounded-xl font-['Rajdhani'] font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-1.5 sm:gap-2 ${
+                className={`relative px-4 sm:px-8 py-2 sm:py-2.5 rounded-xl font-sans font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-1.5 sm:gap-2 ${
                   isActive
                     ? "text-[var(--accent-text,var(--text-primary))]"
                     : "text-text-secondary hover:text-text-primary"
@@ -118,7 +118,7 @@ function LockerContent() {
 
 export function LockerScreen() {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-text-muted font-['Rajdhani']">Accessing Locker...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-text-muted font-sans">Accessing Locker...</div>}>
       <LockerContent />
     </Suspense>
   );

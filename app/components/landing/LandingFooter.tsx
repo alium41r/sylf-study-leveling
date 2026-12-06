@@ -66,7 +66,7 @@ export default function LandingFooter({
             onClick={(e) => e.stopPropagation()}
           >
             <h3
-              className="text-xl font-bold text-text-primary mb-3 uppercase tracking-wider font-['Rajdhani']"
+              className="text-xl font-bold text-text-primary mb-3 uppercase tracking-wider font-sans"
             >
               {modalContent === "privacy" ? "Privacy Policy" : "Terms of Access"}
             </h3>
@@ -101,7 +101,7 @@ export default function LandingFooter({
 
             <button
               onClick={() => setModalContent(null)}
-              className="btn-primary w-full py-2.5 rounded-lg text-xs font-bold font-['Rajdhani'] uppercase tracking-wider cursor-pointer"
+              className="btn-primary w-full py-2.5 rounded-lg text-xs font-bold font-sans uppercase tracking-wider cursor-pointer"
             >
               Close
             </button>

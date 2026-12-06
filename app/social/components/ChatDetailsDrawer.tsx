@@ -204,7 +204,7 @@ export function ChatDetailsDrawer({
           >
             {/* Drawer Header */}
             <div className="p-5 border-b border-white/10 flex items-center justify-between shrink-0 bg-bg-abyss/60">
-              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-accent-text-light">
+              <span className="text-xs font-bold font-sans uppercase tracking-widest text-accent-text-light">
                 {conversation.isGroup ? "Group Details & Roster" : "Direct Message Dossier"}
               </span>
               <button
@@ -234,7 +234,7 @@ export function ChatDetailsDrawer({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span className="font-bold font-['Rajdhani'] text-emerald-400">
+                          <span className="font-bold font-sans text-emerald-400">
                             {(otherParticipant.name || otherParticipant.username || "S").charAt(0).toUpperCase()}
                           </span>
                         )}
@@ -247,7 +247,7 @@ export function ChatDetailsDrawer({
                     </div>
 
                     <div>
-                      <h3 className="text-xl font-bold font-['Rajdhani'] text-text-primary">
+                      <h3 className="text-xl font-bold font-sans text-text-primary">
                         {otherParticipant.name || otherParticipant.username}
                       </h3>
                       <p className="text-xs text-text-muted font-mono">@{otherParticipant.username}</p>
@@ -255,16 +255,16 @@ export function ChatDetailsDrawer({
 
                     {/* Rank & Level Badges */}
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="px-2.5 py-0.5 rounded-full bg-accent-primary-dim border border-accent-primary-mid text-accent-text-light text-xs font-['Rajdhani'] font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-accent-primary-dim border border-accent-primary-mid text-accent-text-light text-xs font-sans font-bold uppercase tracking-wider">
                         Rank {otherParticipant.hunterRank}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-bg-panel border border-white/10 text-text-secondary text-xs font-['Rajdhani'] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-bg-panel border border-white/10 text-text-secondary text-xs font-sans font-bold">
                         Level {otherParticipant.level}
                       </span>
                     </div>
 
                     {otherParticipant.bio && (
-                      <p className="text-xs text-text-secondary font-['Rajdhani'] italic mt-1 max-w-xs">
+                      <p className="text-xs text-text-secondary font-sans italic mt-1 max-w-xs">
                         &ldquo;{otherParticipant.bio}&rdquo;
                       </p>
                     )}
@@ -286,7 +286,7 @@ export function ChatDetailsDrawer({
                   {/* Settings & Options */}
                   <div className="p-4 rounded-2xl bg-bg-abyss/60 border border-white/10 flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 text-text-primary text-xs font-bold font-['Rajdhani']">
+                      <div className="flex items-center gap-2.5 text-text-primary text-xs font-bold font-sans">
                         {isMuted ? <BellOff className="w-4 h-4 text-rose-400" /> : <Bell className="w-4 h-4 text-accent-text-light" />}
                         <span>Mute Notifications</span>
                       </div>
@@ -379,7 +379,7 @@ export function ChatDetailsDrawer({
                           </div>
                         ) : (
                           <div className="flex items-center justify-between">
-                            <h3 className="text-lg font-bold font-['Rajdhani'] text-text-primary truncate">
+                            <h3 className="text-lg font-bold font-sans text-text-primary truncate">
                               {conversation.name || "Study Group"}
                             </h3>
                             {isGroupAdmin && (
@@ -394,7 +394,7 @@ export function ChatDetailsDrawer({
                             )}
                           </div>
                         )}
-                        <p className="text-xs text-text-muted font-['Rajdhani']">
+                        <p className="text-xs text-text-muted font-sans">
                           {conversation.participants.length} total members
                         </p>
 
@@ -405,7 +405,7 @@ export function ChatDetailsDrawer({
                               setIsEditingAvatar(true);
                               setPreviewAvatarUrl(conversation.avatarUrl || "");
                             }}
-                            className="mt-1.5 text-[11px] font-['Rajdhani'] font-bold text-accent-text-light hover:underline flex items-center gap-1"
+                            className="mt-1.5 text-[11px] font-sans font-bold text-accent-text-light hover:underline flex items-center gap-1"
                           >
                             <Camera className="w-3 h-3 text-accent-primary" />
                             <span>{conversation.avatarUrl ? "Change Group Image" : "Add Group Image"}</span>
@@ -424,7 +424,7 @@ export function ChatDetailsDrawer({
                           className="pt-3 border-t border-white/10 flex flex-col gap-3 overflow-hidden"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+                            <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-muted">
                               Group Image
                             </span>
                             {/* Mode Switcher Tabs */}
@@ -432,7 +432,7 @@ export function ChatDetailsDrawer({
                               <button
                                 type="button"
                                 onClick={() => setAvatarMode("UPLOAD")}
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
+                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
                                   avatarMode === "UPLOAD"
                                     ? "bg-accent-primary text-white shadow-sm"
                                     : "text-text-muted hover:text-text-primary"
@@ -444,7 +444,7 @@ export function ChatDetailsDrawer({
                               <button
                                 type="button"
                                 onClick={() => setAvatarMode("URL")}
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
+                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
                                   avatarMode === "URL"
                                     ? "bg-accent-primary text-white shadow-sm"
                                     : "text-text-muted hover:text-text-primary"
@@ -486,7 +486,7 @@ export function ChatDetailsDrawer({
                                 <button
                                   type="button"
                                   onClick={() => avatarFileInputRef.current?.click()}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-bg-panel hover:bg-bg-shadow border border-white/10 hover:border-accent-primary/60 text-xs font-['Rajdhani'] font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-bg-panel hover:bg-bg-shadow border border-white/10 hover:border-accent-primary/60 text-xs font-sans font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
                                 >
                                   <Upload className="w-3.5 h-3.5 text-accent-primary" />
                                   <span>{previewAvatarUrl ? "Replace Group Image" : "Upload from Computer"}</span>
@@ -516,7 +516,7 @@ export function ChatDetailsDrawer({
                                   }
                                 }}
                                 placeholder="https://example.com/avatar.jpg"
-                                className="flex-1 rounded-xl px-3 py-2 bg-bg-panel border border-white/10 text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
+                                className="flex-1 rounded-xl px-3 py-2 bg-bg-panel border border-white/10 text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
                               />
                               {previewAvatarUrl && (
                                 <button
@@ -538,7 +538,7 @@ export function ChatDetailsDrawer({
                                 type="button"
                                 disabled={isSavingAvatar}
                                 onClick={handleRemoveAvatar}
-                                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 <span>Remove Image</span>
@@ -553,7 +553,7 @@ export function ChatDetailsDrawer({
                                   setIsEditingAvatar(false);
                                   setPreviewAvatarUrl(conversation.avatarUrl || "");
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-bg-panel hover:bg-white/10 text-text-muted hover:text-text-primary text-xs font-['Rajdhani'] font-bold uppercase transition-all"
+                                className="px-3 py-1.5 rounded-lg bg-bg-panel hover:bg-white/10 text-text-muted hover:text-text-primary text-xs font-sans font-bold uppercase transition-all"
                               >
                                 Cancel
                               </button>
@@ -561,7 +561,7 @@ export function ChatDetailsDrawer({
                                 type="button"
                                 disabled={isSavingAvatar || previewAvatarUrl === (conversation.avatarUrl || "")}
                                 onClick={handleSaveAvatar}
-                                className="btn-primary px-3.5 py-1.5 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
+                                className="btn-primary px-3.5 py-1.5 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
                               >
                                 {isSavingAvatar ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -580,7 +580,7 @@ export function ChatDetailsDrawer({
                   {/* Member Roster */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+                      <span className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted">
                         Member Roster ({conversation.participants.length})
                       </span>
                     </div>
@@ -607,7 +607,7 @@ export function ChatDetailsDrawer({
                                   {p.avatarUrl ? (
                                     <img src={p.avatarUrl} alt={p.username} className="w-full h-full object-cover" />
                                   ) : (
-                                    <span className="text-xs font-bold font-['Rajdhani'] text-emerald-400">
+                                    <span className="text-xs font-bold font-sans text-emerald-400">
                                       {(p.name || p.username || "S").charAt(0).toUpperCase()}
                                     </span>
                                   )}
@@ -621,11 +621,11 @@ export function ChatDetailsDrawer({
 
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold font-['Rajdhani'] text-text-primary truncate hover:text-accent-text-light">
+                                  <span className="text-xs font-bold font-sans text-text-primary truncate hover:text-accent-text-light">
                                     {p.name || p.username} {isMe && "(You)"}
                                   </span>
                                   {isUserAdmin && (
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold font-['Rajdhani'] bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold font-sans bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
                                       Admin
                                     </span>
                                   )}
@@ -654,7 +654,7 @@ export function ChatDetailsDrawer({
                   {/* Add Member Search Deck */}
                   {isGroupAdmin && (
                   <div className="p-4 rounded-2xl bg-bg-abyss/80 border border-white/10 flex flex-col gap-2">
-                    <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light flex items-center gap-1.5">
+                    <span className="text-xs font-bold font-sans uppercase tracking-wider text-accent-text-light flex items-center gap-1.5">
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Invite Scholars</span>
                     </span>
@@ -669,7 +669,7 @@ export function ChatDetailsDrawer({
 
                     {/* Search Results */}
                     {isSearching ? (
-                      <p className="text-xs text-text-muted font-['Rajdhani']">Searching scholars...</p>
+                      <p className="text-xs text-text-muted font-sans">Searching scholars...</p>
                     ) : searchResults.length > 0 ? (
                       <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar mt-1">
                         {searchResults.map((res) => (
@@ -677,14 +677,14 @@ export function ChatDetailsDrawer({
                             key={res.id}
                             className="p-2 rounded-xl bg-bg-panel/80 border border-white/10 flex items-center justify-between text-xs"
                           >
-                            <span className="font-['Rajdhani'] font-semibold truncate pr-2">
+                            <span className="font-sans font-semibold truncate pr-2">
                               {res.name || res.username} (@{res.username})
                             </span>
                             <button
                               type="button"
                               onClick={() => handleAddMemberClick(res.id)}
                               disabled={isAddingId === res.id}
-                              className="px-2.5 py-1 rounded-lg bg-accent-primary text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-opacity shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-accent-primary text-white font-sans font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-opacity shrink-0"
                             >
                               {isAddingId === res.id ? "Adding..." : "+ Add"}
                             </button>
@@ -692,7 +692,7 @@ export function ChatDetailsDrawer({
                         ))}
                       </div>
                     ) : searchQuery.length >= 2 ? (
-                      <p className="text-xs text-text-muted font-['Rajdhani']">No matching scholars found.</p>
+                      <p className="text-xs text-text-muted font-sans">No matching scholars found.</p>
                     ) : null}
                   </div>
                   )}
@@ -702,7 +702,7 @@ export function ChatDetailsDrawer({
                     <button
                       type="button"
                       onClick={onLeaveGroup}
-                      className="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-['Rajdhani'] font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
+                      className="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-sans font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>LEAVE GROUP</span>

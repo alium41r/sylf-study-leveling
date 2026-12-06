@@ -38,7 +38,7 @@
   overflow: hidden;
   overscroll-behavior: none;
   color: var(--ink);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-instrument);
   color-scheme: dark;
 }
 
@@ -89,8 +89,8 @@
   inset: 0;
   opacity: 0.2;
   background-image:
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px),
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px);
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px),
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px);
   background-size: 277px 213px, 367px 301px;
   background-position: 31px 37px, 147px 73px;
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 40%, transparent 95%);
@@ -146,7 +146,7 @@
   box-shadow: var(--tab-bar-shadow);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   padding: 4px;
   display: flex;
   align-items: center;
@@ -177,7 +177,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -204,13 +204,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--aloft-font-instrument);
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   padding: 2px 8px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: rgba(16, 185, 129, 0.1);
   border: 1px solid rgba(16, 185, 129, 0.3);
   color: #34d399;
@@ -232,7 +232,7 @@
 .radarPing {
   position: absolute;
   inset: 0;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background-color: #34d399;
   opacity: 0.75;
   animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
@@ -242,7 +242,7 @@
   position: relative;
   width: 6px;
   height: 6px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background-color: #10b981;
 }
 
@@ -254,7 +254,7 @@
 }
 
 .title {
-  font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-voice);
   font-size: clamp(1.35rem, 2.25vw, 1.85rem);
   font-weight: 700;
   line-height: 1.1;
@@ -277,8 +277,8 @@
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  border-radius: 12px;
-  font-family: "Rajdhani", sans-serif;
+  border-radius: var(--aloft-radius-md);
+  font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -307,11 +307,11 @@
 }
 
 .triggerBadge {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--aloft-font-instrument);
   font-size: 10px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
@@ -335,7 +335,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 14px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -355,11 +355,11 @@
 }
 
 .tabBadge {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--aloft-font-instrument);
   font-size: 10px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
@@ -385,7 +385,7 @@
 .btnPrimaryAction {
   background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%);
   color: #ffffff !important;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -443,8 +443,8 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 8px;
-  font-family: "Rajdhani", sans-serif;
+  border-radius: var(--aloft-radius-sm);
+  font-family: var(--aloft-font-interface);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -460,7 +460,7 @@
 .btnNewChatCompact:hover {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
-  color: #ffffff;
+  color: var(--accent-contrast);
   box-shadow: 0 0 12px var(--accent-mid);
   transform: translateY(-0.5px);
 }
@@ -477,7 +477,7 @@
 }
 
 .sidebarHeading {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -489,24 +489,24 @@
 }
 
 .countPill {
-  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-family: var(--aloft-font-instrument);
   font-size: 10px;
   font-weight: 700;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
 }
 
 .btnSelectMode {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 3px 8px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--subtle-line);
   background: var(--surface);
   color: var(--muted);
@@ -536,10 +536,10 @@
 .searchBoxInput {
   width: 100%;
   padding: 6px 26px 6px 28px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--page);
   border: 1px solid var(--subtle-line);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 12px;
   color: var(--ink);
   outline: none;
@@ -561,9 +561,9 @@
   align-items: center;
   min-height: 38px;
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   font-size: 12px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--muted);
@@ -593,14 +593,14 @@
   top: 6px;
   bottom: 6px;
   width: 3px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-strong);
   box-shadow: 0 0 8px var(--accent-strong);
 }
 
 /* ─── Command Deck & Messages in ConversationPanel ─────────── */
 .deckWrapper {
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
@@ -625,7 +625,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
@@ -644,8 +644,8 @@
 .messageBubbleUser {
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(56, 189, 248, 0.05) 100%);
   border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 18px;
-  border-top-right-radius: 6px;
+  border-radius: var(--aloft-radius-xl);
+  border-top-right-radius: var(--aloft-radius-sm);
   color: var(--ink);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
@@ -659,8 +659,8 @@
 .messageBubbleSystem {
   background: rgba(14, 21, 34, 0.75);
   border: 1px solid var(--subtle-line);
-  border-radius: 20px;
-  border-top-left-radius: 6px;
+  border-radius: var(--aloft-radius-xl);
+  border-top-left-radius: var(--aloft-radius-sm);
   color: var(--ink);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
@@ -673,7 +673,7 @@
 
 /* ─── Planner Tab Card ─────────────────────────────────────── */
 .plannerCard {
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);

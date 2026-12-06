@@ -106,15 +106,15 @@ export const MessageItem = memo(function MessageItem({
   // Compute adaptive corner radiuses based on message cluster position
   const getCornerRadiusClass = () => {
     if (isMe) {
-      if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-br-sm";
-      if (isFirstInCluster) return "rounded-[18px] rounded-tr-md rounded-br-md";
-      if (isLastInCluster) return "rounded-[18px] rounded-r-md rounded-br-sm";
-      return "rounded-[18px] rounded-r-md";
+      if (isFirstInCluster && isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-br-sm";
+      if (isFirstInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-tr-md rounded-br-md";
+      if (isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-r-md rounded-br-sm";
+      return "rounded-[var(--aloft-radius-xl)] rounded-r-md";
     } else {
-      if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-bl-sm";
-      if (isFirstInCluster) return "rounded-[18px] rounded-tl-md rounded-bl-md";
-      if (isLastInCluster) return "rounded-[18px] rounded-l-md rounded-bl-sm";
-      return "rounded-[18px] rounded-l-md";
+      if (isFirstInCluster && isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-bl-sm";
+      if (isFirstInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-tl-md rounded-bl-md";
+      if (isLastInCluster) return "rounded-[var(--aloft-radius-xl)] rounded-l-md rounded-bl-sm";
+      return "rounded-[var(--aloft-radius-xl)] rounded-l-md";
     }
   };
 
@@ -135,7 +135,7 @@ export const MessageItem = memo(function MessageItem({
             onClick={() => onOpenProfile(message.sender.username)}
             className="flex items-center gap-1.5 hover:opacity-80 transition-opacity cursor-pointer text-left"
           >
-            <span className="text-xs font-bold font-['Rajdhani'] text-text-primary">
+            <span className="text-xs font-bold font-sans text-text-primary">
               {message.sender.name || message.sender.username}
             </span>
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
@@ -167,7 +167,7 @@ export const MessageItem = memo(function MessageItem({
                     className="w-full h-full object-cover group-hover/avatar:scale-105 transition-transform"
                   />
                 ) : (
-                  <span className="text-xs font-bold font-['Rajdhani'] text-accent-primary-light">
+                  <span className="text-xs font-bold font-sans text-accent-primary-light">
                     {(message.sender.name || message.sender.username || "S").charAt(0).toUpperCase()}
                   </span>
                 )}
@@ -190,7 +190,7 @@ export const MessageItem = memo(function MessageItem({
                 rows={2}
                 autoFocus
               />
-              <div className="flex items-center justify-end gap-2 text-xs font-['Rajdhani']">
+              <div className="flex items-center justify-end gap-2 text-xs font-sans">
                 <button
                   type="button"
                   onClick={() => {

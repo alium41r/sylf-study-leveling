@@ -96,7 +96,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
             className="absolute bottom-full left-2 sm:left-4 mb-2.5 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md rounded-2xl bg-bg-panel border border-border-subtle shadow-2xl backdrop-blur-2xl z-50 p-3.5 flex flex-col gap-2.5"
           >
             <div className="flex items-center justify-between border-b border-border-subtle pb-2">
-              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-accent-text-light flex items-center gap-1.5">
+              <span className="text-xs font-bold font-sans uppercase tracking-widest text-accent-text-light flex items-center gap-1.5">
                 <Smile className="w-3.5 h-3.5" />
                 <span>Select Emoji</span>
               </span>
@@ -116,7 +116,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
                   key={cat.name}
                   type="button"
                   onClick={() => setActiveCategory(cat.name)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
                     activeCategory === cat.name
                       ? "bg-accent-primary text-white shadow-sm"
                       : "bg-slate-900/5 dark:bg-white/5 text-text-muted hover:text-text-primary"

@@ -319,7 +319,7 @@ export function PublicProfileClient({
   if (isLoading && !profile) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <p className="text-text-muted font-['Rajdhani'] animate-pulse">Accessing Scholar Dossier...</p>
+        <p className="text-text-muted font-sans animate-pulse">Accessing Scholar Dossier...</p>
       </div>
     );
   }
@@ -327,8 +327,8 @@ export function PublicProfileClient({
   if (error || !profile) {
     return (
       <div className="max-w-md mx-auto my-20 p-8 system-card text-center">
-        <h2 className="text-xl font-bold font-['Rajdhani'] mb-2 text-text-primary">Record Unavailable</h2>
-        <p className="text-sm text-text-secondary mb-6 font-['Rajdhani']">{error || "Could not retrieve user details."}</p>
+        <h2 className="text-xl font-bold font-serif mb-2 text-text-primary">Record Unavailable</h2>
+        <p className="text-sm text-text-secondary mb-6 font-sans">{error || "Could not retrieve user details."}</p>
         <Link href="/dashboard" className="btn-secondary px-6 py-2">
           Return to Dashboard
         </Link>
@@ -352,7 +352,7 @@ export function PublicProfileClient({
             initial={{ opacity: 0, y: -20, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: -20, x: "-50%" }}
-            className="fixed top-6 left-1/2 z-50 px-4 py-2 rounded-xl bg-bg-abyss/95 border border-accent-primary/50 text-text-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider shadow-2xl flex items-center gap-2 backdrop-blur-md pointer-events-none"
+            className="fixed top-6 left-1/2 z-50 px-4 py-2 rounded-xl bg-bg-abyss/95 border border-accent-primary/50 text-text-primary text-xs font-sans font-bold uppercase tracking-wider shadow-2xl flex items-center gap-2 backdrop-blur-md pointer-events-none"
           >
             <SylvieIcon size={14} className="text-accent-primary animate-spin" />
             <span>{toastMsg}</span>
@@ -364,7 +364,7 @@ export function PublicProfileClient({
       <div className="mb-4">
         <Link
           href="/social"
-          className="text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted hover:text-text-primary flex items-center gap-1.5 transition-colors"
+          className="text-xs font-sans font-bold uppercase tracking-wider text-text-muted hover:text-text-primary flex items-center gap-1.5 transition-colors"
         >
           ← Back to Social Guild
         </Link>
@@ -394,7 +394,7 @@ export function PublicProfileClient({
                 {profile.avatarUrl ? (
                   <img src={profile.avatarUrl} alt={profile.username} className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-4xl select-none font-bold font-['Rajdhani'] text-emerald-400">
+                  <span className="text-4xl select-none font-bold font-sans text-emerald-400">
                     {(profile.name || profile.username || "S").charAt(0).toUpperCase()}
                   </span>
                 )}
@@ -402,20 +402,20 @@ export function PublicProfileClient({
 
               <div className="mb-1">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold font-['Rajdhani'] text-text-primary">
+                  <h1 className="text-2xl font-bold font-serif text-text-primary">
                     {profile.name || profile.username}
                   </h1>
                   <span className="text-xs text-text-muted font-mono">@{profile.username}</span>
                 </div>
 
                 <div className="flex items-center gap-2 mt-1 flex-wrap">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
                     {classInfo?.name || "Scholar"}
                   </span>
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                     {profile.hunterRank ? `Rank ${profile.hunterRank}` : "Rank Classified"}
                   </span>
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded bg-bg-abyss text-text-secondary border border-border-subtle">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded bg-bg-abyss text-text-secondary border border-border-subtle">
                     {currentTitle}
                   </span>
                 </div>
@@ -428,7 +428,7 @@ export function PublicProfileClient({
                 <button
                   onClick={handleMessage}
                   disabled={actionLoading}
-                  className="px-4 py-2 rounded-xl bg-bg-abyss hover:bg-bg-shadow text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-primary border border-border-subtle hover:border-accent-primary transition-all flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-bg-abyss hover:bg-bg-shadow text-xs font-sans font-bold uppercase tracking-wider text-text-primary border border-border-subtle hover:border-accent-primary transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
                   <span>Message</span>
@@ -441,7 +441,7 @@ export function PublicProfileClient({
                     type="button"
                     onClick={() => setActionsMenuOpen((prev) => !prev)}
                     disabled={actionLoading}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm group cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm group cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Friends</span>
@@ -474,7 +474,7 @@ export function PublicProfileClient({
                               confirmText: "Remove Friend",
                             });
                           }}
-                          className="w-full px-3.5 py-2.5 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                          className="w-full px-3.5 py-2.5 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                         >
                           <UserMinus className="w-4 h-4 text-rose-400" />
                           <span>Remove Friend</span>
@@ -493,7 +493,7 @@ export function PublicProfileClient({
                               confirmText: "Block Scholar",
                             });
                           }}
-                          className="w-full px-3.5 py-2.5 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-500 hover:text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors border-t border-border-subtle/50 cursor-pointer"
+                          className="w-full px-3.5 py-2.5 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-500 hover:text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors border-t border-border-subtle/50 cursor-pointer"
                         >
                           <Ban className="w-4 h-4 text-rose-500" />
                           <span>Block Scholar</span>
@@ -504,7 +504,7 @@ export function PublicProfileClient({
                 </div>
               ) : relationship === "BLOCKED" ? (
                 <div className="flex items-center gap-2">
-                  <span className="px-3 py-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="px-3 py-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5">
                     <Ban className="w-3.5 h-3.5 text-rose-400" />
                     <span>Blocked</span>
                   </span>
@@ -521,7 +521,7 @@ export function PublicProfileClient({
                       });
                     }}
                     disabled={actionLoading}
-                    className="px-3.5 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/60 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-sans font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/60 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                     <span>Unblock</span>
@@ -529,7 +529,7 @@ export function PublicProfileClient({
                 </div>
               ) : relationship === "PENDING_SENT" ? (
                 <div className="flex items-center gap-2">
-                  <span className="px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-amber-400" />
                     <span>Request Sent</span>
                   </span>
@@ -556,7 +556,7 @@ export function PublicProfileClient({
                   <button
                     onClick={handleAddFriend}
                     disabled={actionLoading}
-                    className="btn-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                    className="btn-primary text-xs font-sans font-bold uppercase tracking-wider px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
                     style={{
                       background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
                       color: "var(--accent-foreground)",
@@ -599,7 +599,7 @@ export function PublicProfileClient({
                                 confirmText: "Block Scholar",
                               });
                             }}
-                            className="w-full px-3.5 py-2 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                            className="w-full px-3.5 py-2 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                           >
                             <Ban className="w-3.5 h-3.5 text-rose-400" />
                             <span>Block Scholar</span>
@@ -642,7 +642,7 @@ export function PublicProfileClient({
                               confirmText: "Block Scholar",
                             });
                           }}
-                          className="w-full px-3.5 py-2 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                          className="w-full px-3.5 py-2 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                         >
                           <Ban className="w-3.5 h-3.5 text-rose-400" />
                           <span>Block Scholar</span>
@@ -660,10 +660,10 @@ export function PublicProfileClient({
               <div className="w-14 h-14 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-3">
                 <Lock className="w-7 h-7 text-text-muted" />
               </div>
-              <h3 className="text-lg font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider mb-1">
+              <h3 className="text-lg font-bold font-sans text-text-primary uppercase tracking-wider mb-1">
                 Classified Scholar Dossier
               </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] mb-4">
+              <p className="text-xs text-text-muted font-sans mb-4">
                 {relationship === "BLOCKED"
                   ? "You have blocked this scholar. Unblock them to restore profile access and interaction."
                   : "This scholar has restricted their profile details to confirmed connections."}
@@ -674,10 +674,10 @@ export function PublicProfileClient({
               {/* Bio & Connected Accounts */}
               <div className="md:col-span-2 space-y-4">
                 <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle">
-                  <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted mb-2">
+                  <h3 className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted mb-2">
                     Scholar Bio
                   </h3>
-                  <p className="text-sm text-text-secondary font-['Rajdhani'] leading-relaxed">
+                  <p className="text-sm text-text-secondary font-sans leading-relaxed">
                     {profile.bio || "No bio established in the system."}
                   </p>
                 </div>
@@ -687,7 +687,7 @@ export function PublicProfileClient({
                   profile.connectedAccounts?.discord ||
                   profile.connectedAccounts?.instagram) && (
                   <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle">
-                    <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted mb-3">
+                    <h3 className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted mb-3">
                       Connected Accounts & Socials
                     </h3>
                     <div className="flex items-center gap-2.5 flex-wrap">
@@ -738,7 +738,7 @@ export function PublicProfileClient({
               {/* Study Stats */}
               <div className="space-y-3">
                 <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle flex justify-between items-center">
-                  <span className="text-xs text-text-muted font-['Rajdhani'] uppercase">Today&apos;s Focus</span>
+                  <span className="text-xs text-text-muted font-sans uppercase">Today&apos;s Focus</span>
                   <span className="text-sm font-bold font-mono text-accent-text-light">
                     {profile.todayStudySeconds !== undefined
                       ? `${Math.floor(profile.todayStudySeconds / 3600).toString().padStart(2, "0")}:${Math.floor((profile.todayStudySeconds % 3600) / 60).toString().padStart(2, "0")}:${(profile.todayStudySeconds % 60).toString().padStart(2, "0")}`
@@ -746,22 +746,22 @@ export function PublicProfileClient({
                   </span>
                 </div>
                 <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle flex justify-between items-center">
-                  <span className="text-xs text-text-muted font-['Rajdhani'] uppercase">Total Study Time</span>
-                  <span className="text-sm font-bold font-['Rajdhani'] text-text-primary">{totalStudyHours}h</span>
+                  <span className="text-xs text-text-muted font-sans uppercase">Total Study Time</span>
+                  <span className="text-sm font-bold font-sans text-text-primary">{totalStudyHours}h</span>
                 </div>
                 <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle flex justify-between items-center">
-                  <span className="text-xs text-text-muted font-['Rajdhani'] uppercase">Current Streak</span>
-                  <span className="text-sm font-bold font-['Rajdhani'] text-amber-400 flex items-center gap-1.5">
+                  <span className="text-xs text-text-muted font-sans uppercase">Current Streak</span>
+                  <span className="text-sm font-bold font-sans text-amber-400 flex items-center gap-1.5">
                     <StreakFlameIcon size={14} className="text-amber-400" />
                     <span>{profile.streakDays || 0} {profile.streakDays === 1 ? "Week" : "Weeks"}</span>
                   </span>
                 </div>
                 <div className="p-4 rounded-xl bg-bg-abyss/50 border border-border-subtle flex justify-between items-center">
-                  <span className="text-xs text-text-muted font-['Rajdhani'] uppercase flex items-center gap-1.5">
+                  <span className="text-xs text-text-muted font-sans uppercase flex items-center gap-1.5">
                     <QuestEmblemIcon size={12} className="text-accent-primary" />
                     Quests Completed
                   </span>
-                  <span className="text-sm font-bold font-['Rajdhani'] text-text-primary">
+                  <span className="text-sm font-bold font-sans text-text-primary">
                     {profile.completedQuestsCount || 0}
                   </span>
                 </div>

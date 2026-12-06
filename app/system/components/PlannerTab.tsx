@@ -124,10 +124,10 @@ export default function PlannerTab({
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base sm:text-lg font-bold font-['Rajdhani'] text-text-primary tracking-wide truncate">
+                <h2 className="text-base sm:text-lg font-bold font-serif text-text-primary tracking-wide truncate">
                   AI Study Planner
                 </h2>
-                <p className="text-xs text-text-secondary font-['Rajdhani'] truncate">
+                <p className="text-xs text-text-secondary font-sans truncate">
                   Adaptive syllabus & quest generator
                 </p>
               </div>

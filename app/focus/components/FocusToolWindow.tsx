@@ -345,7 +345,7 @@ function FloatingWindowItem({
               return (
                 <div
                   key={tId}
-                  className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-semibold uppercase font-['Rajdhani'] tracking-wider shrink-0 transition-all ${
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-semibold uppercase font-sans tracking-wider shrink-0 transition-all ${
                     isSelected
                       ? "bg-accent-primary text-white border-accent-primary/60 shadow-md"
                       : "bg-bg-panel/70 text-text-muted border-border-subtle"
@@ -399,7 +399,7 @@ function FloatingWindowItem({
             </div>
             <span
               className="text-xs font-bold tracking-widest uppercase text-accent-text-light truncate"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               {currentConfig.title}
             </span>

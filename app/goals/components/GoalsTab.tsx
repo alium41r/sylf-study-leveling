@@ -304,7 +304,7 @@ export function GoalsTab() {
               {selectedGoalIds.length > 0 && (
                 <button 
                   onClick={handleBulkDelete}
-                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-['Rajdhani'] tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
+                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
                 >
                   DELETE SELECTED ({selectedGoalIds.length})
                 </button>
@@ -405,7 +405,7 @@ export function GoalsTab() {
                           </div>
                         ) : (
                           <>
-                            <h3 className="text-lg sm:text-xl font-bold font-['Rajdhani'] tracking-wide leading-tight group-hover:text-accent-text-light transition-colors" style={{ color: "var(--ink)" }}>
+                            <h3 className="text-lg sm:text-xl font-bold font-sans tracking-wide leading-tight group-hover:text-accent-text-light transition-colors" style={{ color: "var(--ink)" }}>
                               {goal.title}
                             </h3>
                             {goal.description && (
@@ -492,7 +492,7 @@ export function GoalsTab() {
                       }`}
                     >
                       <Calendar size={13} className={isOverdue ? "text-rose-500" : "opacity-60"} />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-['Rajdhani'] opacity-70">
+                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
                         Timeline:
                       </span>
                       {goal.targetDate ? (
@@ -517,7 +517,7 @@ export function GoalsTab() {
                     {/* Intensity Badge */}
                     <div className={styles.telemetryChip}>
                       <StreakFlameIcon size={13} className="text-amber-500" />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-['Rajdhani'] opacity-70">
+                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
                         Intensity:
                       </span>
                       <strong>
@@ -534,7 +534,7 @@ export function GoalsTab() {
                     {/* Quests Count Badge */}
                     <div className={styles.telemetryChip}>
                       <QuestEmblemIcon size={13} style={{ color: goalTheme.base }} />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-['Rajdhani'] opacity-70">
+                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
                         Quests:
                       </span>
                       <strong>{totalQuests}</strong>
@@ -563,7 +563,7 @@ export function GoalsTab() {
                           <button
                             onClick={() => handleSaveDeadline(goal.id)}
                             disabled={!newDeadline}
-                            className="px-3 py-1.5 bg-accent-primary text-white rounded-lg text-xs font-bold hover:brightness-110 disabled:opacity-50 transition-all font-['Rajdhani'] uppercase cursor-pointer"
+                            className="px-3 py-1.5 bg-accent-primary text-white rounded-lg text-xs font-bold hover:brightness-110 disabled:opacity-50 transition-all font-sans uppercase cursor-pointer"
                           >
                             Save
                           </button>
@@ -704,7 +704,7 @@ export function GoalsTab() {
               
               <form onSubmit={handleCreateGoal} className="flex flex-col gap-4 flex-1 pb-6">
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Objective Title
                   </label>
                   <input
@@ -718,7 +718,7 @@ export function GoalsTab() {
                 </div>
                 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description & Milestones (Optional)
                   </label>
                   <textarea
@@ -731,7 +731,7 @@ export function GoalsTab() {
                 
                 {/* Cyber Accent Color Selector */}
                 <div>
-                  <label className="block mb-2 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-2 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Accent Theme
                   </label>
                   <GoalColorPicker value={goalColor} onChange={setGoalColor} />
@@ -740,7 +740,7 @@ export function GoalsTab() {
                 {/* Target Date Input (Synchronized with Timeline Slider) */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                    <label className="text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Target Date
                     </label>
                     <span className="text-[11px] font-mono text-accent-text-light font-bold">
@@ -761,7 +761,7 @@ export function GoalsTab() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                    <label className="text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Timeline: {targetWeeks} {targetWeeks === 1 ? "Week" : "Weeks"}
                     </label>
                     <span className="text-[11px] font-mono text-accent-text-light font-bold">
@@ -785,7 +785,7 @@ export function GoalsTab() {
                 </div>
                 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Daily Effort Level
                   </label>
                   <select

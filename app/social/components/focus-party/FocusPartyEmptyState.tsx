@@ -35,7 +35,7 @@ export function FocusPartyEmptyState() {
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto flex flex-col gap-6 py-4 font-['Rajdhani'] select-none">
+    <div className="w-full max-w-3xl mx-auto flex flex-col gap-6 py-4 font-sans select-none">
       {/* ─── Hero Banner / No Party State ─────────────────────────────── */}
       <div className="relative overflow-hidden p-8 sm:p-12 text-center flex flex-col items-center justify-center border border-border-subtle rounded-3xl bg-white dark:bg-bg-panel backdrop-blur-2xl shadow-card dark:shadow-[0_25px_60px_-15px_rgba(0,0,0,0.6)]">
         {/* Top subtle specular highlight */}

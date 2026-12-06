@@ -510,20 +510,20 @@ export function ShopScreen() {
           <div className={styles.telemetryHud}>
             {/* Rank Badge */}
             <div className={styles.telemetryPill}>
-              <span className="text-[9px] text-[var(--muted)] font-bold font-['Rajdhani'] uppercase">
+              <span className="text-[9px] text-[var(--muted)] font-bold font-sans uppercase">
                 Rank
               </span>
-              <span className="text-sm font-extrabold text-[var(--accent)] font-['Rajdhani']">
+              <span className="text-sm font-extrabold text-[var(--accent)] font-sans">
                 {activeUserRank}
               </span>
             </div>
 
             {/* Level Badge */}
             <div className={styles.telemetryPill}>
-              <span className="text-[9px] text-[var(--muted)] font-bold font-['Rajdhani'] uppercase">
+              <span className="text-[9px] text-[var(--muted)] font-bold font-sans uppercase">
                 Level
               </span>
-              <span className="text-sm font-extrabold text-[var(--ink)] font-['Rajdhani']">
+              <span className="text-sm font-extrabold text-[var(--ink)] font-sans">
                 Lv. {user?.level ?? 1}
               </span>
             </div>
@@ -538,10 +538,10 @@ export function ShopScreen() {
                 />
               </div>
               <div className="flex flex-col">
-                <span className="text-base sm:text-lg font-black text-[var(--ink)] font-['Rajdhani'] leading-none">
+                <span className="text-base sm:text-lg font-black text-[var(--ink)] font-sans leading-none">
                   {userSylphBalance.toLocaleString()}
                 </span>
-                <span className="text-[9px] text-[var(--accent)] font-bold font-['Rajdhani'] uppercase tracking-wider">
+                <span className="text-[9px] text-[var(--accent)] font-bold font-sans uppercase tracking-wider">
                   Sylph Coins
                 </span>
               </div>
@@ -559,7 +559,7 @@ export function ShopScreen() {
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-[var(--accent)] font-['Rajdhani'] tracking-wide">
+              <h4 className="text-sm font-bold text-[var(--accent)] font-sans tracking-wide">
                 SYSTEM ARMORY FORGE
               </h4>
               <p className="text-xs text-[var(--muted)] mt-0.5">
@@ -569,7 +569,7 @@ export function ShopScreen() {
           </div>
             <div className="flex items-center gap-2 shrink-0 relative z-10">
               <StaleRefreshPill isRefreshing={shopDeferred.isRefreshing} />
-              <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider">
+              <span className="hidden sm:inline-flex px-3 py-1 rounded-lg bg-[var(--accent-dim)] text-[var(--accent)] border border-[var(--accent-mid)] text-xs font-bold font-sans uppercase tracking-wider">
                 LIVE ARMORY
               </span>
             </div>
@@ -595,7 +595,7 @@ export function ShopScreen() {
               ) : (
                 <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
               )}
-              <span className="text-xs sm:text-sm font-semibold font-['Rajdhani'] flex-1">
+              <span className="text-xs sm:text-sm font-semibold font-sans flex-1">
                 {feedback.message}
               </span>
             </motion.div>
@@ -634,18 +634,18 @@ export function ShopScreen() {
                   placeholder="Search armory by name, description or perk..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className={`${styles.inputField} !pl-10 pr-4 py-2 font-['Rajdhani']`}
+                  className={`${styles.inputField} !pl-10 pr-4 py-2 font-sans`}
                 />
               </div>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="text-[11px] font-bold font-['Rajdhani'] text-[var(--muted)] uppercase shrink-0">
+                <span className="text-[11px] font-bold font-sans text-[var(--muted)] uppercase shrink-0">
                   Tier:
                 </span>
                 <select
                   value={rarityFilter}
                   onChange={(e) => setRarityFilter(e.target.value)}
-                  className={`${styles.inputField} !w-auto px-3 py-2 text-xs font-bold font-['Rajdhani'] uppercase`}
+                  className={`${styles.inputField} !w-auto px-3 py-2 text-xs font-bold font-sans uppercase`}
                 >
                   <option value="ALL">All Tiers</option>
                   <option value="COMMON">Common</option>
@@ -676,10 +676,10 @@ export function ShopScreen() {
               <div className={`${styles.card} p-12 text-center text-[var(--muted)] flex flex-col items-center gap-3 relative overflow-hidden`}>
                 <div className={styles.topHighlight} aria-hidden="true" />
                 <AlertCircle className="w-10 h-10 opacity-40 text-[var(--accent)]" />
-                <h3 className="font-['Rajdhani'] text-base font-bold text-[var(--ink)]">
+                <h3 className="font-sans text-base font-bold text-[var(--ink)]">
                   No items match these filters.
                 </h3>
-                <p className="text-xs text-[var(--muted)] font-['Rajdhani'] max-w-md">
+                <p className="text-xs text-[var(--muted)] font-sans max-w-md">
                   Choose another category or reset the filters to browse available equipment.
                 </p>
                 <button
@@ -742,7 +742,7 @@ export function ShopScreen() {
                           {/* Left: Rarity Badge */}
                           <div className="flex items-center gap-1.5">
                             <span
-                              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold font-['Rajdhani'] uppercase tracking-wider border ${RARITY_BADGE_STYLE[item.rarity]}`}
+                              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold font-sans uppercase tracking-wider border ${RARITY_BADGE_STYLE[item.rarity]}`}
                             >
                               {item.rarity}
                             </span>
@@ -750,7 +750,7 @@ export function ShopScreen() {
                             {/* Rank Lock Badge */}
                             {isRankLocked && (
                               <span
-                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider border flex items-center gap-1 ${RARITY_LOCK_BADGE[item.rarity]}`}
+                                className={`px-2 py-0.5 rounded-lg text-[10px] font-bold font-sans uppercase tracking-wider border flex items-center gap-1 ${RARITY_LOCK_BADGE[item.rarity]}`}
                               >
                                 <Lock className="w-3 h-3" />
                                 <span>Requires {item.rankRequirement}</span>
@@ -761,17 +761,17 @@ export function ShopScreen() {
                           {/* Right: Slot / Bundle / Owned Badges */}
                           <div className="flex items-center gap-1.5">
                             {isBundle ? (
-                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/12 text-amber-800 border border-amber-600/35 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/35 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider">
+                              <span className="px-2 py-0.5 rounded-lg bg-amber-500/12 text-amber-800 border border-amber-600/35 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/35 text-[10px] font-bold font-sans uppercase tracking-wider">
                                 4-PIECE SET
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-lg bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-[10px] font-bold font-['Rajdhani'] uppercase">
+                              <span className="px-2 py-0.5 rounded-lg bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-[10px] font-bold font-sans uppercase">
                                 {item.slot}
                               </span>
                             )}
 
                             {isConsumable && ownedQty > 0 && (
-                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/35 text-[10px] font-bold font-['Rajdhani']">
+                              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-400/35 text-[10px] font-bold font-sans">
                                 Owned: x{ownedQty}
                               </span>
                             )}
@@ -779,7 +779,7 @@ export function ShopScreen() {
                         </div>
 
                         {/* Item Name & Description */}
-                        <h3 className="text-base font-bold font-['Rajdhani'] text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                        <h3 className="text-base font-bold font-sans text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
                           {item.name}
                         </h3>
                         <p className="text-xs text-[var(--muted)] leading-relaxed mt-1 line-clamp-2">
@@ -789,7 +789,7 @@ export function ShopScreen() {
                         {/* Set Bundle Constituent Pieces */}
                         {isBundle && bundlePieces.length > 0 && (
                           <div className="mt-3 p-2.5 rounded-xl bg-[var(--page)] border border-[var(--subtle-line)] flex flex-col gap-1.5">
-                            <span className="text-[10px] font-bold font-['Rajdhani'] text-[var(--muted)] uppercase">
+                            <span className="text-[10px] font-bold font-sans text-[var(--muted)] uppercase">
                               Includes 4 Synchronized Pieces:
                             </span>
                             <div className="grid grid-cols-2 gap-1 text-[10px] text-[var(--muted)]">
@@ -814,7 +814,7 @@ export function ShopScreen() {
                                 ([key, val]) => (
                                   <span
                                     key={key}
-                                    className="px-2 py-0.5 rounded-md bg-[var(--accent-dim)] border border-[var(--accent-mid)] text-[var(--accent)] text-[10px] font-medium font-['Rajdhani'] flex items-center gap-1"
+                                    className="px-2 py-0.5 rounded-md bg-[var(--accent-dim)] border border-[var(--accent-mid)] text-[var(--accent)] text-[10px] font-medium font-sans flex items-center gap-1"
                                   >
                                     <Zap className="w-3 h-3 text-[var(--accent)]" />
                                     <span>
@@ -832,7 +832,7 @@ export function ShopScreen() {
                         {/* Price Tag */}
                         <div className="flex flex-col">
                           {isBundle && aggregateCost > item.costSylph && (
-                            <span className="text-[11px] text-[var(--muted)] line-through font-['Rajdhani']">
+                            <span className="text-[11px] text-[var(--muted)] line-through font-sans">
                               {aggregateCost.toLocaleString()} Sylph
                             </span>
                           )}
@@ -844,14 +844,14 @@ export function ShopScreen() {
                                 className="w-full h-full object-cover scale-[1.35]"
                               />
                             </div>
-                            <span className="text-base font-black font-['Rajdhani'] text-[var(--ink)]">
+                            <span className="text-base font-black font-sans text-[var(--ink)]">
                               {item.costSylph.toLocaleString()}
                             </span>
-                            <span className="text-[10px] text-[var(--muted)] uppercase font-['Rajdhani']">
+                            <span className="text-[10px] text-[var(--muted)] uppercase font-sans">
                               Sylph
                             </span>
                             {isBundle && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 border border-amber-600/30 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/30 text-[9px] font-bold font-['Rajdhani'] uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/12 text-amber-800 border border-amber-600/30 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-400/30 text-[9px] font-bold font-sans uppercase">
                                 -15%
                               </span>
                             )}
@@ -863,7 +863,7 @@ export function ShopScreen() {
                           /* OWNED state */
                           <button
                             disabled
-                            className="px-4 py-2 rounded-xl bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
+                            className="px-4 py-2 rounded-xl bg-emerald-500/12 text-emerald-700 border border-emerald-600/35 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 text-xs font-bold font-sans uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
                           >
                             <Check className="w-4 h-4" />
                             <span>Owned</span>
@@ -872,7 +872,7 @@ export function ShopScreen() {
                           /* RANK LOCKED state */
                           <button
                             disabled
-                            className="px-4 py-2 rounded-xl bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
+                            className="px-4 py-2 rounded-xl bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-xs font-bold font-sans uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed"
                           >
                             <Lock className="w-3.5 h-3.5" />
                             <span>Locked ({item.rankRequirement})</span>
@@ -881,7 +881,7 @@ export function ShopScreen() {
                           /* INSUFFICIENT BALANCE state */
                           <button
                             disabled
-                            className="px-4 py-2 rounded-xl bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed opacity-75"
+                            className="px-4 py-2 rounded-xl bg-[var(--page)] text-[var(--muted)] border border-[var(--subtle-line)] text-xs font-bold font-sans uppercase tracking-wider flex items-center gap-1.5 cursor-not-allowed opacity-75"
                           >
                             <Tag className="w-3.5 h-3.5" />
                             <span>Need {deficit.toLocaleString()} more</span>
@@ -925,7 +925,7 @@ export function ShopScreen() {
               <div className="w-full flex items-center justify-between border-b border-[var(--subtle-line)] pb-3 mb-4">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--accent)]" />
-                  <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--ink)]">
+                  <span className="text-xs font-bold font-sans uppercase tracking-wider text-[var(--ink)]">
                     Live Wardrobe Preview
                   </span>
                 </div>
@@ -953,28 +953,28 @@ export function ShopScreen() {
 
               {/* Preview Status Pill */}
               <div className="w-full mt-4 p-3 rounded-xl bg-[var(--page)] border border-[var(--subtle-line)] flex flex-col gap-1 text-left">
-                <span className="text-[10px] font-bold font-['Rajdhani'] text-[var(--muted)] uppercase">
+                <span className="text-[10px] font-bold font-sans text-[var(--muted)] uppercase">
                   Active Wardrobe State:
                 </span>
                 {activePreviewItem ? (
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold font-['Rajdhani'] text-[var(--accent)] truncate">
+                    <span className="text-xs font-bold font-sans text-[var(--accent)] truncate">
                       {activePreviewItem.name}
                     </span>
                     <div className="flex items-center gap-1">
                       {pinnedItem?.sku === activePreviewItem.sku && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-dim)] text-[var(--accent)] font-bold font-['Rajdhani'] uppercase border border-[var(--accent-mid)]">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-dim)] text-[var(--accent)] font-bold font-sans uppercase border border-[var(--accent-mid)]">
                           Pinned
                         </span>
                       )}
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--accent-dim)] text-[var(--accent)] font-bold flex items-center gap-0.5 border border-[var(--accent-mid)]">
                         <Eye className="w-3 h-3" />
-                        <span className="font-['Rajdhani']">Preview</span>
+                        <span className="font-sans">Preview</span>
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <span className="text-xs font-semibold text-[var(--muted)] font-['Rajdhani']">
+                  <span className="text-xs font-semibold text-[var(--muted)] font-sans">
                     Equipped Attire (Default)
                   </span>
                 )}
@@ -984,16 +984,16 @@ export function ShopScreen() {
               {pinnedItem && (
                 <div className="w-full mt-3 p-3 rounded-xl bg-[var(--page)] border border-[var(--subtle-line)] flex flex-col gap-1.5 text-left">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold font-['Rajdhani'] text-[var(--muted)] uppercase">
+                    <span className="text-[10px] font-bold font-sans text-[var(--muted)] uppercase">
                       Pinned Selection:
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[9px] font-bold font-['Rajdhani'] uppercase border ${RARITY_BADGE_STYLE[pinnedItem.rarity]}`}
+                      className={`px-2 py-0.5 rounded text-[9px] font-bold font-sans uppercase border ${RARITY_BADGE_STYLE[pinnedItem.rarity]}`}
                     >
                       {pinnedItem.rarity}
                     </span>
                   </div>
-                  <span className="text-sm font-bold font-['Rajdhani'] text-[var(--ink)]">
+                  <span className="text-sm font-bold font-sans text-[var(--ink)]">
                     {pinnedItem.name}
                   </span>
                   <p className="text-[11px] text-[var(--muted)] leading-relaxed line-clamp-2">
@@ -1002,7 +1002,7 @@ export function ShopScreen() {
                 </div>
               )}
 
-              <p className="text-[11px] text-[var(--muted)] mt-3 text-center leading-relaxed font-['Rajdhani']">
+              <p className="text-[11px] text-[var(--muted)] mt-3 text-center leading-relaxed font-sans">
                 Preview supported Pixel accessories on your companion. Unsupported equipment keeps its ownership and stat bonuses.
               </p>
             </div>

@@ -310,13 +310,13 @@ export function CustomAudioTab() {
             <span>{isLoading ? "Reading & Probing..." : "Import Audio"}</span>
           </button>
 
-          <p className="hidden sm:block text-[11px] text-text-muted font-['Rajdhani']">
+          <p className="hidden sm:block text-[11px] text-text-muted font-sans">
             MP3, M4A, AAC, WAV, OGG, WebM (up to 100MB)
           </p>
         </div>
 
         {/* Stats footprint */}
-        <div className="flex items-center gap-2 text-xs font-['Rajdhani'] font-bold text-text-secondary">
+        <div className="flex items-center gap-2 text-xs font-sans font-bold text-text-secondary">
           <span className="flex items-center gap-1 bg-bg-panel/80 px-2.5 py-1 rounded-lg border border-border-subtle">
             <Clock className="w-3.5 h-3.5 text-accent-text-light" />
             <span>{library.length} {library.length === 1 ? "track" : "tracks"}</span>
@@ -337,7 +337,7 @@ export function CustomAudioTab() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-['Rajdhani']"
+            className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-sans"
             role="alert"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -359,7 +359,7 @@ export function CustomAudioTab() {
       {/* ─── Recently Added (Fast Access) ───────────────────────── */}
       {recentlyAdded.length > 0 && (
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted">
+          <div className="flex items-center gap-2 text-xs font-sans font-bold uppercase tracking-wider text-text-muted">
             <Sparkles className="w-3.5 h-3.5 text-accent-primary" />
             <span>Recently Added</span>
           </div>
@@ -388,11 +388,11 @@ export function CustomAudioTab() {
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <span className="text-[9px] font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light block truncate">
+                    <span className="text-[9px] font-bold font-sans uppercase tracking-wider text-accent-text-light block truncate">
                       {getFormatChip(entry.originalFilename, entry.mimeType)}
                     </span>
                     <h4
-                      className="text-xs font-bold font-['Rajdhani'] text-text-primary truncate"
+                      className="text-xs font-bold font-sans text-text-primary truncate"
                       title={entry.title}
                     >
                       {entry.title}
@@ -440,10 +440,10 @@ export function CustomAudioTab() {
             <FileAudio className="w-8 h-8 text-accent-text-light" />
           </div>
           <div className="max-w-sm">
-            <h4 className="text-base font-['Rajdhani'] font-bold text-text-primary mb-1">
+            <h4 className="text-base font-sans font-bold text-text-primary mb-1">
               Your Custom Audio Library is Empty
             </h4>
-            <p className="text-xs font-['Rajdhani'] text-text-secondary leading-relaxed">
+            <p className="text-xs font-sans text-text-secondary leading-relaxed">
               Import study playlists, lectures, binaural beats, or ambient recordings from your device.
               Audio stays stored 100% locally and plays offline during study sessions.
             </p>
@@ -462,7 +462,7 @@ export function CustomAudioTab() {
         <div className="flex flex-col gap-3">
           {/* Library Header + Search Filter */}
           <div className="flex items-center justify-between gap-3 flex-wrap pt-2">
-            <h4 className="text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted">
+            <h4 className="text-xs font-sans font-bold uppercase tracking-wider text-text-muted">
               All Tracks ({filteredLibrary.length})
             </h4>
 
@@ -474,7 +474,7 @@ export function CustomAudioTab() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter tracks..."
-                  className="w-full bg-bg-panel/70 border border-border-subtle rounded-xl pl-8 pr-7 py-1.5 text-xs text-text-primary font-['Rajdhani'] placeholder:text-text-muted focus-visible:border-accent-primary outline-none"
+                  className="w-full bg-bg-panel/70 border border-border-subtle rounded-xl pl-8 pr-7 py-1.5 text-xs text-text-primary font-sans placeholder:text-text-muted focus-visible:border-accent-primary outline-none"
                   aria-label="Filter library tracks"
                 />
                 {searchQuery && (
@@ -553,7 +553,7 @@ export function CustomAudioTab() {
                               if (e.key === "Escape") cancelRename();
                             }}
                             autoFocus
-                            className="flex-1 bg-bg-panel border border-accent-primary rounded-lg px-2.5 py-1 text-xs text-text-primary font-['Rajdhani'] font-bold outline-none min-w-0"
+                            className="flex-1 bg-bg-panel border border-accent-primary rounded-lg px-2.5 py-1 text-xs text-text-primary font-sans font-bold outline-none min-w-0"
                             aria-label="Rename track title"
                           />
                           <button
@@ -608,7 +608,7 @@ export function CustomAudioTab() {
                       {isConfirmingDelete ? (
                         /* Safe removal confirmation prompt */
                         <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-xl">
-                          <span className="text-[10px] text-red-400 font-['Rajdhani'] font-bold hidden sm:inline">
+                          <span className="text-[10px] text-red-400 font-sans font-bold hidden sm:inline">
                             Remove?
                           </span>
                           <button
@@ -617,7 +617,7 @@ export function CustomAudioTab() {
                               e.stopPropagation();
                               confirmDelete(entry.id);
                             }}
-                            className="px-2.5 py-1 rounded-lg text-[10px] font-['Rajdhani'] font-bold bg-red-500 hover:bg-red-600 text-white transition-colors"
+                            className="px-2.5 py-1 rounded-lg text-[10px] font-sans font-bold bg-red-500 hover:bg-red-600 text-white transition-colors"
                             aria-label={`Confirm delete ${entry.title}`}
                           >
                             Delete
@@ -628,7 +628,7 @@ export function CustomAudioTab() {
                               e.stopPropagation();
                               cancelDelete();
                             }}
-                            className="px-2 py-1 rounded-lg text-[10px] font-['Rajdhani'] text-text-muted hover:text-text-primary transition-colors"
+                            className="px-2 py-1 rounded-lg text-[10px] font-sans text-text-muted hover:text-text-primary transition-colors"
                             aria-label="Cancel deletion"
                           >
                             Cancel
@@ -680,7 +680,7 @@ export function CustomAudioTab() {
       )}
 
       {/* ─── Local Privacy Notice ──────────────────────────────── */}
-      <div className="text-[11px] text-text-muted/70 font-['Rajdhani'] text-center pt-2 border-t border-border-subtle/50 flex items-center justify-center gap-2">
+      <div className="text-[11px] text-text-muted/70 font-sans text-center pt-2 border-t border-border-subtle/50 flex items-center justify-center gap-2">
         <span className="w-1.5 h-1.5 rounded-full bg-accent-primary/50" />
         <span>Local-only storage: Your audio never leaves this device or syncs to external servers.</span>
       </div>

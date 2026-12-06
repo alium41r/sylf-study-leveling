@@ -66,13 +66,13 @@ export default function PricingSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
             <span>Pricing</span>
           </div>
 
           <h2
             className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-4 tracking-tight"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Simple, honest pricing.
           </h2>
@@ -82,7 +82,7 @@ export default function PricingSection() {
           </p>
 
           {/* Billing Switcher */}
-          <div className="mt-6 inline-flex items-center gap-2 p-1 rounded-lg border border-border-subtle bg-bg-abyss text-xs font-['Rajdhani'] font-bold select-none">
+          <div className="mt-6 inline-flex items-center gap-2 p-1 rounded-lg border border-border-subtle bg-bg-abyss text-xs font-sans font-bold select-none">
             <button
               onClick={() => setIsAnnual(false)}
               className={`px-3 py-1.5 rounded-md transition-colors cursor-pointer ${
@@ -125,11 +125,11 @@ export default function PricingSection() {
               >
                 <div>
                   <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xl font-bold text-text-primary font-['Rajdhani'] tracking-wide">
+                    <h3 className="text-xl font-bold text-text-primary font-sans tracking-wide">
                       {plan.name}
                     </h3>
                     {plan.badge && (
-                      <span className="text-[10px] uppercase font-bold tracking-wider font-['Rajdhani'] px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/30">
+                      <span className="text-[10px] uppercase font-bold tracking-wider font-sans px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/30">
                         {plan.badge}
                       </span>
                     )}
@@ -163,7 +163,7 @@ export default function PricingSection() {
                 <div>
                   <button
                     onClick={scrollToWaitlist}
-                    className={`w-full py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold font-['Rajdhani'] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm ${
+                    className={`w-full py-2.5 px-4 rounded-lg text-xs sm:text-sm font-bold font-sans uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm ${
                       plan.isPopular
                         ? "btn-primary"
                         : "bg-bg-void hover:bg-bg-abyss text-text-primary border border-border-subtle hover:border-border-active"

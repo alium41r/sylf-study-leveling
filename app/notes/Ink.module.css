@@ -53,19 +53,19 @@
   pointer-events: none;
 }
 .notebookPage[data-layout="continuous"][data-first-page="true"] {
-  border-top-left-radius: 4px;
-  border-top-right-radius: 4px;
+  border-top-left-radius: var(--aloft-radius-xs);
+  border-top-right-radius: var(--aloft-radius-xs);
   box-shadow: -6px -4px 16px -4px #00000015, 6px -4px 16px -4px #00000015;
   clip-path: inset(-24px -24px -1px -24px);
 }
 .notebookPage[data-layout="continuous"][data-last-page="true"] {
-  border-bottom-left-radius: 4px;
-  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: var(--aloft-radius-xs);
+  border-bottom-right-radius: var(--aloft-radius-xs);
   box-shadow: -6px 4px 16px -4px #00000015, 6px 4px 16px -4px #00000015;
   clip-path: inset(0 -24px -24px -24px);
 }
 .notebookPage[data-layout="continuous"][data-first-page="true"][data-last-page="true"] {
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   box-shadow: 0 4px 20px #00000018;
   clip-path: none;
 }
@@ -75,7 +75,7 @@
   letter-spacing: 0.02em;
   opacity: 0.85;
   padding: 4px 10px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--surface-2);
   color: var(--foreground);
   user-select: none;
@@ -158,7 +158,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   min-width: 40px;
   min-height: 40px;
   padding: 7px;
@@ -203,7 +203,7 @@
 .options summary {
   list-style: none;
   cursor: pointer;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   min-width: 44px;
   min-height: 40px;
   display: flex;
@@ -232,7 +232,7 @@
   left: 0;
   width: 246px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   box-shadow: 0 14px 40px #0003;
@@ -260,7 +260,7 @@
   padding: 4px;
   background: transparent;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   cursor: pointer;
 }
 .optionsPanel input[type="range"] {
@@ -276,7 +276,7 @@
   border: 1px solid var(--border-subtle);
   background: var(--surface-2);
   color: var(--text-primary);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   min-height: 36px;
   padding: 4px 8px;
 }
@@ -398,7 +398,7 @@
   height: 132px;
   overflow: hidden;
   position: relative;
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
   background: #fffdf7;
   box-shadow: 0 1px 5px #0002;
 }
@@ -687,7 +687,7 @@
 .modeSwitch {
   background: var(--surface-2);
   padding: 3px;
-  border-radius: 13px;
+  border-radius: var(--aloft-radius-lg);
   margin-right: 8px;
 }
 .modeSwitch button {
@@ -706,7 +706,7 @@
 }
 .tools button,
 .tools summary {
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   min-width: 40px;
   min-height: 42px;
 }
@@ -717,7 +717,7 @@
   width: 300px;
   box-shadow: 0 20px 60px #0003;
   padding: 22px;
-  border-radius: 22px;
+  border-radius: var(--aloft-radius-xl);
   max-height: min(65dvh, 540px);
   overflow: auto;
 }
@@ -735,7 +735,7 @@
   transform: translateX(-50%);
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
-  border-radius: 50px;
+  border-radius: calc(var(--aloft-radius-xl) * 1.5);
   padding: 4px 10px;
   box-shadow: 0 6px 24px #0001;
   white-space: nowrap;
@@ -856,7 +856,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   padding: 12px 18px;
   background: var(--surface-1);
   color: var(--text-primary);
@@ -914,7 +914,7 @@
 .contentBox {
   position: absolute;
   z-index: 1;
-  border-radius: 2px;
+  border-radius: var(--aloft-radius-xs);
   touch-action: pan-y;
 }
 .contentBox[data-selected="true"] {
@@ -939,7 +939,7 @@
   min-height: 28px;
   min-width: 28px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   display: flex;
   gap: 6px;
   align-items: center;
@@ -1061,7 +1061,7 @@
   align-items: center;
   gap: 1px;
   padding: 2px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-2);
 }
 .tools .zoomGroup button {

@@ -94,13 +94,13 @@ export default function ProductShowcase() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
             <span>Product Workflow</span>
           </div>
 
           <h2
             className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-4 tracking-tight"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             How Sylf powers your daily study habit.
           </h2>
@@ -121,7 +121,7 @@ export default function ProductShowcase() {
                 <button
                   key={pillar.id}
                   onClick={() => setActiveTab(pillar.id)}
-                  className={`flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold font-['Rajdhani'] uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                  className={`flex items-center gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-bold font-sans uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                     isActive
                       ? "bg-accent-primary text-white shadow-sm"
                       : "text-text-secondary hover:text-text-primary"
@@ -156,7 +156,7 @@ export default function ProductShowcase() {
 
               <h3
                 className="text-2xl sm:text-3xl font-bold text-text-primary mb-3.5 leading-snug"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 {currentPillar.headline}
               </h3>
@@ -188,7 +188,7 @@ export default function ProductShowcase() {
                   <div className="flex flex-col gap-3 text-xs text-left">
                     <div className="flex items-center justify-between pb-2.5 border-b border-border-subtle">
                       <div>
-                        <span className="font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider text-xs">
+                        <span className="font-bold text-text-primary font-sans uppercase tracking-wider text-xs">
                           Active Syllabus Quests
                         </span>
                         <p className="text-[10px] text-text-muted font-mono">
@@ -207,7 +207,7 @@ export default function ProductShowcase() {
                             <Brain className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-text-primary text-xs truncate font-['Rajdhani']">
+                            <p className="font-bold text-text-primary text-xs truncate font-sans">
                               Multivariable Calculus: Lagrange Multipliers
                             </p>
                             <p className="text-[10px] text-text-muted font-mono">
@@ -215,7 +215,7 @@ export default function ProductShowcase() {
                             </p>
                           </div>
                         </div>
-                        <button className="btn-primary px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-['Rajdhani'] flex items-center gap-1 shrink-0">
+                        <button className="btn-primary px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider font-sans flex items-center gap-1 shrink-0">
                           <Play className="w-3 h-3" />
                           <span>Start</span>
                         </button>
@@ -227,7 +227,7 @@ export default function ProductShowcase() {
                             <Layers className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-text-primary text-xs truncate font-['Rajdhani']">
+                            <p className="font-bold text-text-primary text-xs truncate font-sans">
                               Electromagnetism: Gauss's Law Applications
                             </p>
                             <p className="text-[10px] text-text-muted font-mono">
@@ -246,7 +246,7 @@ export default function ProductShowcase() {
                             <CheckCircle2 className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="font-bold text-text-primary text-xs truncate font-['Rajdhani'] line-through opacity-70">
+                            <p className="font-bold text-text-primary text-xs truncate font-sans line-through opacity-70">
                               Differential Equations: First-Order Linear
                             </p>
                             <p className="text-[10px] text-emerald-400 font-mono">
@@ -265,7 +265,7 @@ export default function ProductShowcase() {
                   <div className="flex flex-col gap-3.5 text-xs text-left">
                     <div className="flex items-center justify-between pb-2.5 border-b border-border-subtle">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider text-xs">
+                        <span className="font-bold text-text-primary font-sans uppercase tracking-wider text-xs">
                           Focus Room
                         </span>
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-400 font-semibold">
@@ -279,7 +279,7 @@ export default function ProductShowcase() {
                     </div>
 
                     <div className="p-4 rounded-xl border border-border-subtle bg-bg-void/80 text-center flex flex-col items-center justify-center">
-                      <span className="text-[10px] uppercase font-bold text-text-muted font-['Rajdhani'] tracking-widest mb-1">
+                      <span className="text-[10px] uppercase font-bold text-text-muted font-sans tracking-widest mb-1">
                         Current Sprint: Quantum States
                       </span>
                       <div className="text-4xl sm:text-5xl font-extrabold font-mono text-text-primary my-2 tracking-tight">
@@ -292,7 +292,7 @@ export default function ProductShowcase() {
 
                     <div className="grid grid-cols-3 gap-2">
                       <div className="p-2.5 rounded-lg border border-accent-primary-mid/40 bg-accent-primary-dim/20 text-center">
-                        <span className="text-[9px] uppercase font-bold text-text-muted font-['Rajdhani'] block">
+                        <span className="text-[9px] uppercase font-bold text-text-muted font-sans block">
                           Soundscape
                         </span>
                         <span className="text-[11px] font-semibold text-accent-text-light truncate block">
@@ -300,7 +300,7 @@ export default function ProductShowcase() {
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg border border-border-subtle bg-bg-void/60 text-center">
-                        <span className="text-[9px] uppercase font-bold text-text-muted font-['Rajdhani'] block">
+                        <span className="text-[9px] uppercase font-bold text-text-muted font-sans block">
                           Interval Mode
                         </span>
                         <span className="text-[11px] font-semibold text-text-primary truncate block">
@@ -308,7 +308,7 @@ export default function ProductShowcase() {
                         </span>
                       </div>
                       <div className="p-2.5 rounded-lg border border-border-subtle bg-bg-void/60 text-center">
-                        <span className="text-[9px] uppercase font-bold text-text-muted font-['Rajdhani'] block">
+                        <span className="text-[9px] uppercase font-bold text-text-muted font-sans block">
                           Distraction Guard
                         </span>
                         <span className="text-[11px] font-semibold text-emerald-400 truncate block">
@@ -324,10 +324,10 @@ export default function ProductShowcase() {
                   <div className="flex flex-col gap-3.5 text-xs text-left">
                     <div className="flex items-center justify-between pb-2.5 border-b border-border-subtle">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-md bg-accent-primary text-white flex items-center justify-center font-bold font-['Rajdhani'] text-xs">
+                        <div className="w-6 h-6 rounded-md bg-accent-primary text-white flex items-center justify-center font-bold font-sans text-xs">
                           B
                         </div>
-                        <span className="font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider text-xs">
+                        <span className="font-bold text-text-primary font-sans uppercase tracking-wider text-xs">
                           Rank B • Senior Scholar
                         </span>
                       </div>
@@ -337,7 +337,7 @@ export default function ProductShowcase() {
                     </div>
 
                     <div>
-                      <div className="flex justify-between text-[11px] font-['Rajdhani'] font-bold mb-1">
+                      <div className="flex justify-between text-[11px] font-sans font-bold mb-1">
                         <span className="text-text-muted uppercase tracking-wider">Level 54 Progression</span>
                         <span className="text-accent-primary-light font-mono">
                           3,120 / 4,000 XP (78%)

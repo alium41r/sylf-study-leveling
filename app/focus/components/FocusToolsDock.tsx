@@ -459,7 +459,7 @@ export default function FocusToolsDock({
               <div className="flex items-center justify-between pb-2 border-b border-white/10 text-text-muted">
                 <div className="flex items-center gap-1.5">
                   <Wrench className="w-3.5 h-3.5 text-accent-text-light" />
-                  <span className="text-[11px] font-bold tracking-widest uppercase font-['Rajdhani'] text-text-secondary">
+                  <span className="text-[11px] font-bold tracking-widest uppercase font-sans text-text-secondary">
                     Tool Island
                   </span>
                   {openTools.length > 0 && (
@@ -534,7 +534,7 @@ export default function FocusToolsDock({
                           <span className="absolute -top-1 -left-1 w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                         )}
                       </div>
-                      <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary truncate max-w-full leading-tight">
+                      <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-primary truncate max-w-full leading-tight">
                         {item.label}
                       </span>
                       {isMinimized ? (
@@ -562,13 +562,13 @@ export default function FocusToolsDock({
                     className="border-t border-white/10 pt-2 flex flex-col gap-1.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold tracking-wider uppercase font-['Rajdhani'] text-text-muted/70">
+                      <span className="text-[10px] font-bold tracking-wider uppercase font-sans text-text-muted/70">
                         Session Controls
                       </span>
                       <button
                         onClick={handleHideClick}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className="liquid-glass-dock-btn flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-['Rajdhani'] text-text-muted hover:text-text-primary"
+                        className="liquid-glass-dock-btn flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-sans text-text-muted hover:text-text-primary"
                         title="Hide Toolbar (Alt+H)"
                         aria-label="Hide Toolbar"
                       >
@@ -591,7 +591,7 @@ export default function FocusToolsDock({
                           }
                           aria-label={dimControl.isDimActive ? "Dim screen on" : "Dim screen off"}
                           aria-pressed={dimControl.isDimActive}
-                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider ${
+                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                             dimControl.isDimActive
                               ? "bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-sm"
                               : dimControl.isLightMode
@@ -624,7 +624,7 @@ export default function FocusToolsDock({
                           }
                           aria-label={keepAwakeControl.isActive ? "Keep screen on" : "Keep screen off"}
                           aria-pressed={keepAwakeControl.isActive}
-                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider ${
+                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                             keepAwakeControl.isActive
                               ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-sm"
                               : keepAwakeControl.isSupported
@@ -648,7 +648,7 @@ export default function FocusToolsDock({
                           toggleMultiToolMode();
                         }}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider ${
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                           isMultiToolMode
                             ? "bg-purple-500/20 text-purple-200 border-purple-400/50 shadow-sm"
                             : "liquid-glass-dock-btn hover:text-text-primary"
@@ -668,7 +668,7 @@ export default function FocusToolsDock({
                         onClick={handleLowPowerClick}
                         onPointerDown={(e) => e.stopPropagation()}
                         data-testid="focus-low-power-toggle"
-                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider ${
+                        className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                           lowPower
                             ? "bg-accent-primary-dim/30 text-text-primary border-accent-primary-mid shadow-sm"
                             : "liquid-glass-dock-btn hover:text-text-primary"
@@ -689,7 +689,7 @@ export default function FocusToolsDock({
                     <button
                       onClick={handleUnhideClick}
                       onPointerDown={(e) => e.stopPropagation()}
-                      className="text-[10px] font-['Rajdhani'] text-text-muted/60 hover:text-text-primary flex items-center justify-center gap-1.5 w-full py-1 rounded-lg hover:bg-white/[0.04] transition-colors"
+                      className="text-[10px] font-sans text-text-muted/60 hover:text-text-primary flex items-center justify-center gap-1.5 w-full py-1 rounded-lg hover:bg-white/[0.04] transition-colors"
                       title="Show Study Tools Toolbar (Alt+H • Click to reveal)"
                       aria-label="Show Study Tools Toolbar"
                     >
@@ -750,7 +750,7 @@ export default function FocusToolsDock({
                 <span className="absolute -top-1 -left-1 w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               )}
             </div>
-            <span className="text-xs font-bold tracking-wider uppercase font-['Rajdhani']">
+            <span className="text-xs font-bold tracking-wider uppercase font-sans">
               Tools
             </span>
             {openTools.length > 0 && (
@@ -783,7 +783,7 @@ export default function FocusToolsDock({
                   restoreTool(tId);
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-full bg-accent-primary/20 hover:bg-accent-primary/35 border border-accent-primary/50 text-accent-text-light text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95 shrink-0"
+                className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-full bg-accent-primary/20 hover:bg-accent-primary/35 border border-accent-primary/50 text-accent-text-light text-[11px] font-sans font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95 shrink-0"
                 title={`Restore ${item.label} (Click to reopen)`}
                 aria-label={`Restore ${item.label}`}
               >
@@ -828,7 +828,7 @@ export default function FocusToolsDock({
               <div className="flex items-center justify-between border-b border-border-subtle pb-3">
                 <div className="flex items-center gap-2">
                   <Wrench className="w-4 h-4 text-accent-light" />
-                  <h3 className="text-sm font-bold tracking-widest text-text-primary font-['Rajdhani'] uppercase">
+                  <h3 className="text-sm font-bold tracking-widest text-text-primary font-sans uppercase">
                     Study Utilities
                   </h3>
                 </div>
@@ -884,7 +884,7 @@ export default function FocusToolsDock({
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm font-['Rajdhani'] text-text-primary uppercase tracking-wide">
+                            <span className="font-bold text-sm font-sans text-text-primary uppercase tracking-wide">
                               {item.label}
                             </span>
                             {minimizedTools[item.id] && (
@@ -920,14 +920,14 @@ export default function FocusToolsDock({
                     <div className="flex items-center justify-between py-1">
                       <div className="flex items-center gap-2">
                         <SunDim className="w-4 h-4 text-cyan-400" />
-                        <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                        <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
                           Eye Comfort Dim Mode
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={dimControl.onToggleDim}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border transition-all ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
                           dimControl.isDimActive
                             ? "bg-cyan-400/20 text-cyan-300 border-cyan-400/50"
                             : "bg-bg-abyss text-text-muted border-border-subtle"
@@ -943,7 +943,7 @@ export default function FocusToolsDock({
                     <div className="flex items-center justify-between py-1">
                       <div className="flex items-center gap-2">
                         <Power className="w-4 h-4 text-emerald-400" />
-                        <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                        <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
                           Keep Screen Awake
                         </span>
                       </div>
@@ -951,7 +951,7 @@ export default function FocusToolsDock({
                         type="button"
                         onClick={() => keepAwakeControl.onToggle()}
                         disabled={!keepAwakeControl.isSupported}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border transition-all ${
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
                           keepAwakeControl.isActive
                             ? "bg-emerald-400/20 text-emerald-300 border-emerald-400/50"
                             : keepAwakeControl.isSupported
@@ -972,7 +972,7 @@ export default function FocusToolsDock({
                   <div className="flex items-center justify-between py-1">
                     <div className="flex items-center gap-2">
                       <BatteryLow className="w-4 h-4 text-accent-primary-light" />
-                      <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
                         Low Power
                       </span>
                     </div>
@@ -980,7 +980,7 @@ export default function FocusToolsDock({
                       type="button"
                       onClick={() => setFocusLowPower(!lowPower)}
                       aria-pressed={lowPower}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
                         lowPower
                           ? "bg-accent-primary-dim/30 text-text-primary border-accent-primary-mid"
                           : "bg-bg-abyss text-text-muted border-border-subtle"
@@ -994,14 +994,14 @@ export default function FocusToolsDock({
                   <div className="flex items-center justify-between py-1">
                     <div className="flex items-center gap-2">
                       <Layers className="w-4 h-4 text-purple-400" />
-                      <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
                         Multi-Tool Windows
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => toggleMultiToolMode()}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border transition-all ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
                         isMultiToolMode
                           ? "bg-purple-500/20 text-purple-300 border-purple-500/50"
                           : "bg-bg-abyss text-text-muted border-border-subtle"
@@ -1015,14 +1015,14 @@ export default function FocusToolsDock({
                   <div className="flex items-center justify-between py-1">
                     <div className="flex items-center gap-2">
                       <EyeOff className="w-4 h-4 text-text-muted" />
-                      <span className="text-xs font-bold text-text-secondary font-['Rajdhani'] uppercase tracking-wider">
+                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
                         Session Controls Row
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => setIsToolbarHidden(true)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider border border-border-subtle bg-bg-abyss text-text-muted hover:text-text-primary transition-all"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border border-border-subtle bg-bg-abyss text-text-muted hover:text-text-primary transition-all"
                     >
                       HIDE
                     </button>
@@ -1033,7 +1033,7 @@ export default function FocusToolsDock({
                   <button
                     type="button"
                     onClick={() => setIsToolbarHidden(false)}
-                    className="w-full py-2 px-3 rounded-xl bg-bg-abyss text-text-secondary hover:text-text-primary border border-border-subtle text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center justify-center gap-2"
+                    className="w-full py-2 px-3 rounded-xl bg-bg-abyss text-text-secondary hover:text-text-primary border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider flex items-center justify-center gap-2"
                   >
                     <Eye className="w-4 h-4 text-accent-light" />
                     <span>Show Session Controls</span>

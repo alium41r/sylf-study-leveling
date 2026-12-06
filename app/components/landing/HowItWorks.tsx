@@ -49,7 +49,7 @@ export default function HowItWorks() {
               background: "var(--accent-primary-dim)",
               borderColor: "var(--accent-primary-mid)",
               color: "var(--accent-text-light)",
-              fontFamily: "'Rajdhani', sans-serif",
+              fontFamily: "var(--aloft-font-interface)",
             }}
           >
             <span>How it works</span>
@@ -57,7 +57,7 @@ export default function HowItWorks() {
 
           <h2
             className="text-[26px] leading-tight sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-3 sm:mb-4 tracking-tight text-balance"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             From syllabus to study momentum in three steps.
           </h2>
@@ -85,7 +85,7 @@ export default function HowItWorks() {
                   <div className="flex items-center justify-between mb-5">
                     <span
                       className="text-3xl sm:text-4xl font-extrabold text-accent-primary-light font-mono opacity-80"
-                      style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                      style={{ fontFamily: "var(--aloft-font-interface)" }}
                     >
                       {item.step}
                     </span>
@@ -94,13 +94,13 @@ export default function HowItWorks() {
                     </div>
                   </div>
 
-                  <span className="text-[11px] uppercase tracking-wider font-bold text-accent-text-light/90 font-['Rajdhani'] block mb-1">
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-accent-text-light/90 font-sans block mb-1">
                     {item.tagline}
                   </span>
 
                   <h3
                     className="text-lg sm:text-xl font-bold text-text-primary mb-2.5 tracking-wide"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     {item.title}
                   </h3>

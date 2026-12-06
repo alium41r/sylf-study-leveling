@@ -66,7 +66,7 @@ function UnifiedObjectivesContent({ initialTab = "goals" }: GoalsScreenProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabChange(tab.id)}
-                  className={`relative px-6 sm:px-8 py-2.5 rounded-xl font-['Rajdhani'] font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
+                  className={`relative px-6 sm:px-8 py-2.5 rounded-xl font-sans font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
                     isActive ? "text-accent-text-light" : "hover:opacity-80"
                   }`}
                   style={{
@@ -128,7 +128,7 @@ function UnifiedObjectivesContent({ initialTab = "goals" }: GoalsScreenProps) {
 
 export default function GoalsScreen({ initialTab }: GoalsScreenProps) {
   return (
-    <Suspense fallback={<div className="p-12 text-center text-text-muted font-['Rajdhani']">Loading Objectives...</div>}>
+    <Suspense fallback={<div className="p-12 text-center text-text-muted font-sans">Loading Objectives...</div>}>
       <UnifiedObjectivesContent initialTab={initialTab} />
     </Suspense>
   );

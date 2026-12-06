@@ -301,11 +301,11 @@ export default function CustomDatePicker({
         <div className="flex items-center gap-2.5 min-w-0">
           <CalendarIcon className="w-4 h-4 text-accent-text-light shrink-0" />
           {displayLabel ? (
-            <span className="font-['Rajdhani'] font-bold text-text-primary truncate">
+            <span className="font-sans font-bold text-text-primary truncate">
               {displayLabel}
             </span>
           ) : (
-            <span className="font-['Rajdhani'] text-text-muted truncate">
+            <span className="font-sans text-text-muted truncate">
               {placeholder}
             </span>
           )}
@@ -351,7 +351,7 @@ export default function CustomDatePicker({
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <span className="text-xs font-bold font-['Rajdhani'] tracking-wider text-text-primary uppercase">
+            <span className="text-xs font-bold font-sans tracking-wider text-text-primary uppercase">
               {MONTH_NAMES[viewMonth]} {viewYear}
             </span>
 
@@ -370,7 +370,7 @@ export default function CustomDatePicker({
             {DAY_LABELS.map((d) => (
               <span
                 key={d}
-                className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted py-1"
+                className="text-[10px] font-bold font-sans uppercase tracking-wider text-text-muted py-1"
               >
                 {d}
               </span>
@@ -381,7 +381,7 @@ export default function CustomDatePicker({
           <div className="grid grid-cols-7 gap-1">
             {calendarCells.map((cell, idx) => {
               let cellStyle =
-                "h-8 sm:h-9 text-xs font-['Rajdhani'] font-bold rounded-lg flex items-center justify-center transition-all cursor-pointer ";
+                "h-8 sm:h-9 text-xs font-sans font-bold rounded-lg flex items-center justify-center transition-all cursor-pointer ";
 
               if (cell.isSelected) {
                 cellStyle +=
@@ -412,7 +412,7 @@ export default function CustomDatePicker({
           </div>
 
           {/* Quick Action Footer */}
-          <div className="flex items-center justify-between pt-3 mt-3 border-t border-border-subtle text-[11px] font-['Rajdhani'] font-bold">
+          <div className="flex items-center justify-between pt-3 mt-3 border-t border-border-subtle text-[11px] font-sans font-bold">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"

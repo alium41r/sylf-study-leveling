@@ -1,7 +1,8 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import StudentPlannerWorkspace from "@/app/components/planner/student/StudentPlannerWorkspace";
-import { applyAppearance } from "@/app/components/GlobalSystemWrapper";
+import { AloftProvider } from "@/app/components/aloft/AloftProvider";
+import { applyAppearance } from "@/scripts/qa/appearance";
 import { studentFixture } from "@/__tests__/planner-v2/workspace/fixtures";
 import "@/app/globals.css";
 const params = new URLSearchParams(location.search),
@@ -86,13 +87,14 @@ window.fetch = async (input, init) => {
 };
 Object.assign(window, { plannerQA: { requests, paidCalls: 0, scenario } });
 createRoot(document.getElementById("root")!).render(
+  <AloftProvider>
   <div
     style={{
       height: "100dvh",
       display: "flex",
       flexDirection: "column",
       background: "var(--app-canvas)",
-      fontFamily: "Inter,system-ui,sans-serif",
+      fontFamily: "var(--aloft-font-interface)",
     }}
   >
     <div
@@ -116,4 +118,5 @@ createRoot(document.getElementById("root")!).render(
       onApplied={() => {}}
     />
   </div>
+  </AloftProvider>
 );

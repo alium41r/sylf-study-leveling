@@ -310,7 +310,7 @@ export function SystemScreen() {
                     key={tabItem.id}
                     type="button"
                     onClick={() => setTab(tabItem.id)}
-                    className={`relative px-5 sm:px-7 py-1.5 sm:py-2 rounded-xl font-['Rajdhani'] font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
+                    className={`relative px-5 sm:px-7 py-1.5 sm:py-2 rounded-xl font-sans font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
                       isActive ? "text-accent-text-light" : "hover:opacity-80"
                     }`}
                     style={{
@@ -375,7 +375,7 @@ export function SystemScreen() {
                     value={modelPref}
                     onChange={(e) => setModelPref(e.target.value as any)}
                     className="bg-bg-panel text-xs text-text-primary border border-indigo-500/40 rounded px-2 py-0.5 outline-none focus:border-accent-light"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     <option value="auto">Auto (DeepSeek → Groq → Gemini)</option>
                     <option value="deepseek">Force DeepSeek</option>
@@ -485,7 +485,7 @@ export function SystemScreen() {
             <div className="flex items-center justify-between mb-1">
               <h3
                 className="text-sm tracking-widest text-accent-text-light font-bold uppercase"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 AI Cost Telemetry
               </h3>
@@ -497,7 +497,7 @@ export function SystemScreen() {
                 ✕
               </button>
             </div>
-            <p className="text-[10px] text-text-muted mb-4 font-['Rajdhani']">
+            <p className="text-[10px] text-text-muted mb-4 font-sans">
               Estimated costs from the rate table · deterministic replies skip the LLM and aren't
               logged
             </p>
@@ -538,7 +538,7 @@ export function SystemScreen() {
 
                 {usageData.today?.byModel?.length > 0 && (
                   <div>
-                    <p className="text-[10px] uppercase tracking-widest font-['Rajdhani'] font-bold text-text-muted mb-1.5">
+                    <p className="text-[10px] uppercase tracking-widest font-sans font-bold text-text-muted mb-1.5">
                       By model (today)
                     </p>
                     <table className="w-full text-[11px] font-mono">
@@ -568,7 +568,7 @@ export function SystemScreen() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-[10px] font-['Rajdhani'] text-text-muted border-t border-border-subtle pt-3">
+                <div className="flex items-center justify-between text-[10px] font-sans text-text-muted border-t border-border-subtle pt-3">
                   <span>Last 7 days</span>
                   <span>
                     {usageData.last7Days?.totalRequests ?? 0} dispatches · {usageData.last7Days?.costUsd == null ? "Unknown cost" : `$${usageData.last7Days.costUsd}`}
@@ -586,7 +586,7 @@ export function SystemScreen() {
 function StatBox({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-bg-abyss/70 border border-border-subtle p-3">
-      <p className="text-[9px] uppercase tracking-widest font-['Rajdhani'] font-bold text-text-muted">
+      <p className="text-[9px] uppercase tracking-widest font-sans font-bold text-text-muted">
         {label}
       </p>
       <p className="text-base font-bold font-mono text-text-primary mt-0.5">{value}</p>

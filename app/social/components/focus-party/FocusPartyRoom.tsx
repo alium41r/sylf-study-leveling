@@ -98,7 +98,7 @@ export function FocusPartyRoom() {
   if (!party || !session) {
     if (sessionEndingMessage) {
       return (
-        <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 bg-bg-void dark:bg-bg-abyss text-center font-['Rajdhani']">
+        <div className="min-h-screen w-full flex flex-col items-center justify-center p-6 bg-bg-void dark:bg-bg-abyss text-center font-sans">
           <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-4 animate-pulse">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -112,7 +112,7 @@ export function FocusPartyRoom() {
     return (
       <div
         data-testid="focus-room-loading"
-        className="min-h-[400px] w-full flex flex-col items-center justify-center p-8 text-center font-['Rajdhani']"
+        className="min-h-[400px] w-full flex flex-col items-center justify-center p-8 text-center font-sans"
       >
         <Loader2 className="w-8 h-8 text-accent-primary-light animate-spin mb-3" />
         <p className="text-xs uppercase tracking-widest text-text-muted font-bold">
@@ -189,7 +189,7 @@ export function FocusPartyRoom() {
     : focusBg.activeBackground?.name || "Environment";
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col justify-between font-['Rajdhani'] select-none overflow-x-hidden isolate">
+    <div className="relative min-h-screen w-full flex flex-col justify-between font-sans select-none overflow-x-hidden isolate">
       {/* ─── 0. Unified Focus Background Wallpaper (z-0) ────────────────── */}
       <FocusBackgroundRenderer
         activeBackground={focusBg.activeBackground}

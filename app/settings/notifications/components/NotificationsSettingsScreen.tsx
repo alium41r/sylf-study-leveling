@@ -68,7 +68,7 @@ function ToggleItem({
           {icon}
         </div>
         <div className="min-w-0">
-          <h4 className="text-sm font-bold font-['Rajdhani'] tracking-wide text-[var(--ink)] truncate">
+          <h4 className="text-sm font-bold font-sans tracking-wide text-[var(--ink)] truncate">
             {title}
           </h4>
           <p className="text-xs text-[var(--muted)] leading-relaxed mt-0.5">
@@ -226,11 +226,11 @@ export function NotificationsSettingsScreen() {
           <BackToSettings />
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 mb-6">
             <div>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-['Rajdhani'] font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
                 <Bell className="w-3.5 h-3.5" />
                 <span>Config → Alerts</span>
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-['Rajdhani'] uppercase tracking-wider text-[var(--ink)]">
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
                 Alerts & Notifications
               </h1>
               <p className="text-sm text-[var(--muted)] mt-1 max-w-xl">
@@ -261,7 +261,7 @@ export function NotificationsSettingsScreen() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="fixed top-6 right-6 z-[100] px-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] text-xs font-['Rajdhani'] font-bold flex items-center gap-2 shadow-2xl backdrop-blur-md"
+              className="fixed top-6 right-6 z-[100] px-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] text-xs font-sans font-bold flex items-center gap-2 shadow-2xl backdrop-blur-md"
             >
               <Check className="w-4 h-4 text-emerald-500" />
               <span>{toastMessage}</span>
@@ -272,7 +272,7 @@ export function NotificationsSettingsScreen() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="p-3.5 mb-6 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-['Rajdhani'] font-bold flex items-center gap-2"
+              className="p-3.5 mb-6 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-sans font-bold flex items-center gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
@@ -299,7 +299,7 @@ export function NotificationsSettingsScreen() {
               </div>
               <div>
                 <div className="flex items-center gap-2.5">
-                  <h3 className="text-base font-bold font-['Rajdhani'] text-[var(--ink)] tracking-wide">
+                  <h3 className="text-base font-bold font-sans text-[var(--ink)] tracking-wide">
                     Master System Alerts
                   </h3>
                   <span
@@ -352,7 +352,7 @@ export function NotificationsSettingsScreen() {
           <div className={styles.configSectionCard}>
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
               <Trophy className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[var(--accent)]">
+              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
                 Progression & Hunter Milestones
               </h3>
             </div>
@@ -391,7 +391,7 @@ export function NotificationsSettingsScreen() {
           <div className={styles.configSectionCard}>
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
               <BookOpen className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[var(--accent)]">
+              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
                 Study & Quest Management
               </h3>
             </div>
@@ -430,7 +430,7 @@ export function NotificationsSettingsScreen() {
           <div className={styles.configSectionCard}>
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
               <Users2 className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[var(--accent)]">
+              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
                 Social & Guild Community
               </h3>
             </div>

@@ -4,10 +4,9 @@ import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@/mobile/src/adapters/navigation/NavigationContext";
 import { ThemeProvider } from "@/app/components/ThemeProvider";
 import { AuthProvider, useAuth } from "@/app/components/AuthProvider";
-import {
-  GlobalSystemWrapper,
-  applyAppearance,
-} from "@/app/components/GlobalSystemWrapper";
+import { AloftProvider } from "@/app/components/aloft/AloftProvider";
+import { GlobalSystemWrapper } from "@/app/components/GlobalSystemWrapper";
+import { applyAppearance } from "@/scripts/qa/appearance";
 import { SylfAppShell } from "@/app/components/SylfAppShell";
 import DangerZone from "@/app/settings/account/DangerZone";
 import { usePathname } from "@/mobile/src/adapters/navigation/next-navigation";
@@ -88,6 +87,7 @@ function Access() {
 }
 createRoot(document.getElementById("root")!).render(
   <NavigationProvider initialPath="/notes">
+    <AloftProvider>
     <ThemeProvider>
       <AuthProvider>
         <GlobalSystemWrapper>
@@ -97,5 +97,6 @@ createRoot(document.getElementById("root")!).render(
         </GlobalSystemWrapper>
       </AuthProvider>
     </ThemeProvider>
+    </AloftProvider>
   </NavigationProvider>
 );

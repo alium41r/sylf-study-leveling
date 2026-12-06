@@ -94,10 +94,10 @@ export function FriendRequestsModal({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 mb-4 border-b border-border-subtle pr-8">
           <div>
-            <h2 className="text-xl font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light">
+            <h2 className="text-xl font-bold font-serif uppercase tracking-wider text-accent-text-light">
               Friend Requests
             </h2>
-            <p className="text-xs text-text-muted font-['Rajdhani']">
+            <p className="text-xs text-text-muted font-sans">
               Manage incoming invitations to connect.
             </p>
           </div>
@@ -114,10 +114,10 @@ export function FriendRequestsModal({
               <div className="w-14 h-14 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-3 text-2xl shadow-inner text-text-muted">
                 <Inbox className="w-7 h-7 text-text-muted" />
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider mb-1">
+              <h3 className="text-base font-bold font-sans text-text-primary uppercase tracking-wider mb-1">
                 No Pending Requests
               </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] max-w-xs leading-relaxed">
+              <p className="text-xs text-text-muted font-sans max-w-xs leading-relaxed">
                 You&apos;re all caught up! When someone sends you a friend request, it will appear here.
               </p>
               {onOpenAddFriend && (
@@ -127,7 +127,7 @@ export function FriendRequestsModal({
                     onClose();
                     onOpenAddFriend();
                   }}
-                  className="mt-5 px-4 py-2 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-accent-text-light bg-accent-primary-dim/30 hover:bg-accent-primary-dim/60 border border-accent-primary-mid transition-all flex items-center gap-1.5 shadow-sm"
+                  className="mt-5 px-4 py-2 rounded-xl text-xs font-sans font-bold uppercase tracking-wider text-accent-text-light bg-accent-primary-dim/30 hover:bg-accent-primary-dim/60 border border-accent-primary-mid transition-all flex items-center gap-1.5 shadow-sm"
                 >
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>Find Friends to Add</span>
@@ -158,7 +158,7 @@ export function FriendRequestsModal({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span className="text-lg font-bold font-['Rajdhani'] text-emerald-400 select-none">
+                          <span className="text-lg font-bold font-sans text-emerald-400 select-none">
                             {(req.sender.name || req.sender.username || "S").charAt(0).toUpperCase()}
                           </span>
                         )}
@@ -178,7 +178,7 @@ export function FriendRequestsModal({
                       <button
                         type="button"
                         onClick={() => onOpenProfile(req.sender.username)}
-                        className="text-sm font-bold font-['Rajdhani'] text-text-primary hover:text-accent-text-light transition-colors text-left block truncate w-full"
+                        className="text-sm font-bold font-sans text-text-primary hover:text-accent-text-light transition-colors text-left block truncate w-full"
                       >
                         {req.sender.name || req.sender.username}
                       </button>
@@ -193,7 +193,7 @@ export function FriendRequestsModal({
                     <button
                       type="button"
                       onClick={() => onOpenProfile(req.sender.username)}
-                      className="px-3 py-1.5 rounded-xl bg-bg-abyss hover:bg-bg-shadow text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-primary border border-border-subtle transition-all"
+                      className="px-3 py-1.5 rounded-xl bg-bg-abyss hover:bg-bg-shadow text-xs font-sans font-bold uppercase tracking-wider text-text-primary border border-border-subtle transition-all"
                     >
                       Profile
                     </button>
@@ -202,7 +202,7 @@ export function FriendRequestsModal({
                       type="button"
                       disabled={actionLoadingId === req.id}
                       onClick={() => onAction(req.id, "ACCEPT")}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
                     >
                       {actionLoadingId === req.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -216,7 +216,7 @@ export function FriendRequestsModal({
                       type="button"
                       disabled={actionLoadingId === req.id}
                       onClick={() => onAction(req.id, "REJECT")}
-                      className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
                     >
                       {actionLoadingId === req.id ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

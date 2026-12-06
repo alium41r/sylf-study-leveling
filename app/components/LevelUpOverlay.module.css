@@ -179,7 +179,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(0.58rem, 2.3vw, 0.7rem);
   font-weight: 700;
   letter-spacing: 0.34em;
@@ -354,7 +354,7 @@
 }
 
 .coreLabel {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: max(0.56rem, calc(var(--lu-size) * 0.054));
   font-weight: 700;
   letter-spacing: 0.34em;
@@ -374,7 +374,7 @@
 }
 
 .numeral {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: calc(var(--lu-size) * 0.34);
   font-weight: 700;
   line-height: 1;
@@ -395,7 +395,7 @@
 }
 
 .glyph {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: calc(var(--lu-size) * 0.42);
   font-weight: 700;
   line-height: 1;
@@ -493,7 +493,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--lu-ring);
   box-shadow: 0 0 8px color-mix(in srgb, var(--lu-ring) 85%, transparent);
   opacity: 0;
@@ -531,7 +531,7 @@
   align-items: baseline;
   justify-content: center;
   margin: clamp(4px, 1vw, 8px) 0 0;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-voice);
   font-size: clamp(2.2rem, 12vw, 4.4rem);
   font-weight: 700;
   line-height: 0.94;
@@ -584,9 +584,9 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 12px;
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-full);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(0.72rem, 2.9vw, 0.86rem);
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -628,7 +628,7 @@
   gap: clamp(10px, 2.6vw, 18px);
   margin-top: clamp(12px, 2.4vw, 16px);
   padding: clamp(8px, 1.8vw, 10px) clamp(12px, 3vw, 20px);
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   border: 1px solid color-mix(in srgb, var(--accent-primary) 32%, transparent);
   background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
 }
@@ -664,7 +664,7 @@
 }
 
 .rewardLabel {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(0.56rem, 2.2vw, 0.66rem);
   font-weight: 700;
   letter-spacing: 0.26em;
@@ -673,7 +673,7 @@
 }
 
 .rewardValue {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(0.98rem, 3.8vw, 1.28rem);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -682,7 +682,7 @@
 }
 
 .xpValue {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(1.05rem, 4.2vw, 1.4rem);
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -705,7 +705,7 @@
   position: relative;
   width: min(100%, 240px);
   height: 2px;
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-full);
   overflow: hidden;
   background: color-mix(in srgb, var(--text-primary) 12%, transparent);
 }
@@ -727,7 +727,7 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: clamp(0.58rem, 2.4vw, 0.68rem);
   font-weight: 600;
   letter-spacing: 0.24em;
@@ -738,7 +738,7 @@
 .hintDot {
   width: 4px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-primary-light);
   animation: lu-blink 1.8s ease-in-out infinite;
 }

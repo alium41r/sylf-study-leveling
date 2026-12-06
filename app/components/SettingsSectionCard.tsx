@@ -41,7 +41,7 @@ export default function SettingsSectionCard({
         )}
         <div className="flex-1 min-w-0">
           <h2
-            className={`text-lg sm:text-xl font-extrabold font-['Rajdhani'] uppercase tracking-wider ${
+            className={`text-lg sm:text-xl font-extrabold font-sans uppercase tracking-wider ${
               danger ? "text-red-500" : "text-[var(--ink)]"
             }`}
           >

@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sun, Moon, Sparkles, LogIn } from "lucide-react";
-import { applyAppMode, applyGlobalBackground } from "@/app/components/GlobalSystemWrapper";
+import { useAloft } from "@/app/components/aloft/AloftProvider";
 
 interface LandingNavbarProps {
   /** When a fixed logged-in banner sits above the navbar, shift it down. */
@@ -11,35 +10,10 @@ interface LandingNavbarProps {
 }
 
 export default function LandingNavbar({ hasBanner = false }: LandingNavbarProps) {
-  const [isLightMode, setIsLightMode] = useState(false);
+  const { store, mode } = useAloft();
+  const isLightMode = mode === "light";
 
-  useEffect(() => {
-    const syncMode = () => {
-      const mode =
-        document.documentElement.getAttribute("data-surface-polarity") ||
-        document.documentElement.getAttribute("data-mode") ||
-        localStorage.getItem("app_mode") ||
-        "dark";
-      setIsLightMode(mode === "light");
-    };
-    syncMode();
-    const observer = new MutationObserver(syncMode);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-mode", "data-surface-polarity"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  const toggleTheme = () => {
-    const newMode = isLightMode ? "dark" : "light";
-    setIsLightMode(!isLightMode);
-    localStorage.setItem("app_mode", newMode);
-    applyAppMode(newMode);
-    applyGlobalBackground(undefined, newMode);
-    window.dispatchEvent(new Event("mode-updated"));
-    window.dispatchEvent(new Event("storage"));
-  };
+  const toggleTheme = () => store.setMode(isLightMode ? "dark" : "light");
 
   return (
     <header
@@ -56,13 +30,13 @@ export default function LandingNavbar({ hasBanner = false }: LandingNavbarProps)
           <div className="flex items-baseline gap-1.5">
             <span
               className="text-xl font-bold tracking-wide text-text-primary"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Sylf
             </span>
             <span
               className="text-[11px] font-semibold tracking-wider text-text-muted uppercase"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Study Leveling
             </span>
@@ -83,7 +57,7 @@ export default function LandingNavbar({ hasBanner = false }: LandingNavbarProps)
           {/* Login Button */}
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle hover:border-border-active bg-bg-abyss/80 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold tracking-wider uppercase font-sans border border-border-subtle hover:border-border-active bg-bg-abyss/80 text-text-secondary hover:text-text-primary transition-all cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5 text-accent-primary-light" />
             <span>Log In</span>

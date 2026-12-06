@@ -425,7 +425,7 @@ export default function AudioMixerTool() {
                 <div className="flex items-center gap-1.5">
                   <span
                     className="font-bold text-sm text-text-primary truncate"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                     title={activeCustomTrack.title}
                   >
                     {activeCustomTrack.title}
@@ -443,7 +443,7 @@ export default function AudioMixerTool() {
                 <div className="flex items-center gap-1.5">
                   <span
                     className="font-bold text-sm text-text-primary truncate"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     {activeTrack?.title || "Forest Wind & Leaves"}
                   </span>
@@ -712,7 +712,7 @@ export default function AudioMixerTool() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={importLoading}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-primary hover:bg-accent-primary-light active:scale-95 text-white text-[10px] font-['Rajdhani'] font-bold uppercase tracking-wider transition-all shadow-sm disabled:opacity-50"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent-primary hover:bg-accent-primary-light active:scale-95 text-white text-[10px] font-sans font-bold uppercase tracking-wider transition-all shadow-sm disabled:opacity-50"
               title="Import audio from device"
             >
               {importLoading ? (
@@ -738,7 +738,7 @@ export default function AudioMixerTool() {
                 <FileAudio className="w-8 h-8 opacity-60 mx-auto" />
               </div>
               <div>
-                <h4 className="font-bold text-xs text-text-primary font-['Rajdhani'] uppercase tracking-wider">
+                <h4 className="font-bold text-xs text-text-primary font-sans uppercase tracking-wider">
                   No Local Audio Added Yet
                 </h4>
                 <p className="text-[11px] text-text-muted mt-1 leading-relaxed max-w-[240px]">
@@ -748,7 +748,7 @@ export default function AudioMixerTool() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent-primary hover:bg-accent-primary-light text-white font-['Rajdhani'] font-bold text-xs shadow-md transition-all active:scale-95"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent-primary hover:bg-accent-primary-light text-white font-sans font-bold text-xs shadow-md transition-all active:scale-95"
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Import Audio File</span>

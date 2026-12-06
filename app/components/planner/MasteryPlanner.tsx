@@ -777,7 +777,7 @@ export default function MasteryPlanner({
       </h2>
       {!detail && step > 0 && step <= 6 && (
         <div className="my-3">
-          <div className="flex items-center justify-between text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted mb-2">
+          <div className="flex items-center justify-between text-xs font-sans font-bold uppercase tracking-wider text-text-muted mb-2">
             <span className="text-emerald-400">
               Step {step} of 6 · {steps[step]}
             </span>
@@ -862,7 +862,7 @@ export default function MasteryPlanner({
         <div className={s.card}>
           <div className="flex items-center gap-2 mb-3">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-emerald-300/80">
+            <span className="text-xs font-sans font-bold uppercase tracking-wider text-emerald-300/80">
               Deep Progression Mode
             </span>
           </div>

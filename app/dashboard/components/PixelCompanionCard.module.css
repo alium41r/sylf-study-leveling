@@ -15,11 +15,11 @@
   min-inline-size: 0;
   overflow: visible;
   background: #000;
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
 }
 .slot[data-owner-art] { overflow:hidden; }
 /* Native artwork includes the outermost cells. Never round/crop that grid. */
-.slot[data-owner-art^="user:"] { border-radius:0; overflow:visible; }
+.slot[data-owner-art^="user:"] { border-radius: 0; overflow:visible; }
 
 /* Visible only to assistive technology. */
 .srOnly {

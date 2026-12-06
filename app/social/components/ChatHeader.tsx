@@ -124,7 +124,7 @@ export function ChatHeader({
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
                     ) : (
-                      <span className="text-sm font-bold font-['Rajdhani'] text-accent-primary-light">
+                      <span className="text-sm font-bold font-sans text-accent-primary-light">
                         {(otherParticipant?.name || otherParticipant?.username || "S").charAt(0).toUpperCase()}
                       </span>
                     )}
@@ -144,7 +144,7 @@ export function ChatHeader({
             {/* Name and Presence text */}
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-bold text-sm sm:text-base font-['Rajdhani'] text-text-primary truncate group-hover:text-accent-text-light transition-colors">
+                <h1 className="font-bold text-sm sm:text-base font-serif text-text-primary truncate group-hover:text-accent-text-light transition-colors">
                   {displayName}
                 </h1>
                 {!conversation.isGroup && otherParticipant?.hunterRank && (
@@ -159,7 +159,7 @@ export function ChatHeader({
                 )}
               </div>
 
-              <div className="text-[11px] font-['Rajdhani'] text-text-muted truncate flex items-center gap-1.5 mt-0.5">
+              <div className="text-[11px] font-sans text-text-muted truncate flex items-center gap-1.5 mt-0.5">
                 {conversation.isGroup ? (
                   <span>
                     {conversation.participants.length} members ·{" "}

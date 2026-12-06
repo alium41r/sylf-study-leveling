@@ -54,13 +54,13 @@ export default function FaqSection() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+          <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
             <span>FAQ</span>
           </div>
 
           <h2
             className="text-3xl sm:text-4xl font-extrabold text-text-primary mb-3 tracking-tight"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Frequently Asked Questions
           </h2>
@@ -88,7 +88,7 @@ export default function FaqSection() {
                 >
                   <span
                     className="text-sm sm:text-base font-bold text-text-primary tracking-wide"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     {faq.question}
                   </span>

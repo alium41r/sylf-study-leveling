@@ -3,11 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../components/AuthProvider";
-import {
-  applyGlobalBackground,
-  applyAppMode,
-  applyGlobalTheme,
-} from "../components/GlobalSystemWrapper";
+import { fromWebAccount } from "@/lib/aloft";
+import { useAloft } from "../components/aloft/AloftProvider";
 import { OnboardingProgress, StepKey } from "./components/OnboardingProgress";
 import { WelcomeStep } from "./components/WelcomeStep";
 import { SubjectsStep, ConfiguredSubject } from "./components/SubjectsStep";
@@ -18,6 +15,7 @@ import styles from "./Onboarding.module.css";
 export default function OnboardingFlow() {
   const router = useRouter();
   const { user, login, refreshStats } = useAuth();
+  const { store, axes: themeAxes, mode: themeMode } = useAloft();
 
   const [currentStep, setCurrentStep] = useState<StepKey>("WELCOME");
 
@@ -59,12 +57,20 @@ export default function OnboardingFlow() {
     }
   }, [user, router]);
 
-  // Load existing mode preference on mount
+  // Start from the theme the person already wears (the Aloft store owns it), not from a second copy.
+  const seededRef = useRef(false);
   useEffect(() => {
-    const savedMode = (localStorage.getItem("app_mode") as "dark" | "light") || "dark";
-    setSelectedMode(savedMode);
-    applyAppMode(savedMode);
-  }, []);
+    if (seededRef.current) return;
+    seededRef.current = true;
+    setSelectedMode(themeMode);
+    setSelectedAccent(themeAxes.accentHex);
+  }, [themeMode, themeAxes.accentHex]);
+
+  // The onboarding backgrounds are the account's legacy ids; the store wears them as the two grounds they stand for.
+  const wearBackground = useCallback((backgroundId: string, mode: "dark" | "light") => {
+    const { overrides } = fromWebAccount({ activeTheme: null, activeBackground: backgroundId, appMode: mode });
+    store.tweak({ groundDay: overrides.groundDay, groundNight: overrides.groundNight });
+  }, [store]);
 
   // Determine if user authenticated through Google (no password set)
   const isGoogleSignup = user ? user.hasPassword === false : false;
@@ -123,24 +129,20 @@ export default function OnboardingFlow() {
   // Handle Mode Change with live DOM updates
   const handleModeChange = useCallback((newMode: "dark" | "light") => {
     setSelectedMode(newMode);
-    localStorage.setItem("app_mode", newMode);
-    applyAppMode(newMode);
-    applyGlobalBackground(selectedBackground, newMode);
-  }, [selectedBackground]);
+    store.setMode(newMode);
+  }, [store]);
 
   // Handle Accent Change with live DOM updates
   const handleAccentChange = useCallback((newAccent: string) => {
     setSelectedAccent(newAccent);
-    localStorage.setItem("app_theme", newAccent);
-    applyGlobalTheme(newAccent);
-  }, []);
+    store.tweak({ accentHex: newAccent });
+  }, [store]);
 
   // Handle Background Change with live DOM updates
   const handleBackgroundChange = useCallback((newBg: string) => {
     setSelectedBackground(newBg);
-    localStorage.setItem("app_background", newBg);
-    applyGlobalBackground(newBg, selectedMode);
-  }, [selectedMode]);
+    wearBackground(newBg, selectedMode);
+  }, [selectedMode, wearBackground]);
 
   // Final submission to API
   const handleFinalSubmit = async () => {
@@ -189,15 +191,7 @@ export default function OnboardingFlow() {
         throw new Error(data.error || "Failed to initialize workspace.");
       }
 
-      // Synchronize client storage and runtime theme
-      localStorage.setItem("app_mode", selectedMode);
-      localStorage.setItem("app_theme", selectedAccent);
-      localStorage.setItem("app_background", selectedBackground);
-
-      applyAppMode(selectedMode);
-      applyGlobalTheme(selectedAccent);
-      applyGlobalBackground(selectedBackground, selectedMode);
-
+      // The theme was applied live as each choice was made; the Aloft store already holds it.
       if (data.user) {
         login(data.user);
       }

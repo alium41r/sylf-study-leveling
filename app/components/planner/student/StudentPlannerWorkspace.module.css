@@ -171,7 +171,7 @@
   font-size: 11px;
   font-weight: 500;
   border: 1px solid var(--pl-line-2);
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   padding: 1px 7px;
   color: var(--pl-ink-2);
   white-space: nowrap;
@@ -212,7 +212,7 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-fill);
   color: var(--pl-ink);
@@ -285,7 +285,7 @@
   min-height: 32px;
   max-width: min(260px, 44vw);
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 12.5px;
@@ -334,7 +334,7 @@
   display: grid;
   gap: 6px;
   padding: 8px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line-2);
   background: var(--dialog-bg, var(--surface-1));
   box-shadow: 0 18px 48px -16px rgba(0, 0, 0, 0.5);
@@ -344,7 +344,7 @@
 .popSearch {
   min-height: 34px !important;
   padding: 6px 10px !important;
-  border-radius: 8px !important;
+  border-radius: var(--aloft-radius-sm)!important;
   font-size: 12.5px;
 }
 
@@ -365,7 +365,7 @@
   min-width: 0;
   padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   text-align: left;
 }
@@ -403,7 +403,7 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 12px;
@@ -443,7 +443,7 @@
   gap: 10px;
   margin: 8px clamp(12px, 2.4vw, 24px) 0;
   padding: 9px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-raised);
   font-size: 12.5px;
@@ -473,7 +473,7 @@
 .bannerActions button {
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-fill);
   display: inline-flex;
@@ -484,7 +484,7 @@
 
 .notice {
   padding: 10px 13px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   color: var(--pl-ink-2);
@@ -517,7 +517,7 @@
   min-width: 0;
   min-height: 36px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--input-border, var(--pl-line-2));
   background: var(--input-bg, var(--surface-2));
   color: var(--pl-ink);
@@ -565,7 +565,7 @@
 }
 
 .composer {
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-card);
   overflow: hidden;
@@ -594,7 +594,7 @@
   font-size: 13.5px !important;
   font-weight: 600;
   border-bottom: 1px solid var(--pl-line) !important;
-  border-radius: 0 !important;
+  border-radius: 0!important;
 }
 
 .composerGoal {
@@ -604,7 +604,7 @@
   field-sizing: content;
   font-size: 13.5px !important;
   line-height: 1.55;
-  border-radius: 0 !important;
+  border-radius: 0!important;
 }
 
 .composerBar {
@@ -630,7 +630,7 @@
   gap: 5px;
   min-height: 28px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   color: var(--pl-ink-2);
@@ -687,7 +687,7 @@
 .send {
   min-height: 30px;
   padding: 0 12px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 12px;
 }
 
@@ -711,7 +711,7 @@
   gap: 12px;
   padding: 13px 15px;
   margin-top: 8px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
 }
@@ -758,7 +758,7 @@
   min-width: 40px;
   min-height: 28px;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 11.5px;
@@ -797,7 +797,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   text-align: left;
@@ -872,7 +872,7 @@
 /* ── Live Progress & Stage Rail ─────────────────────────────── */
 .agent {
   position: relative;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-card);
   overflow: hidden;
@@ -891,7 +891,7 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   color: var(--pl-accent-ink);
 }
 
@@ -936,7 +936,7 @@
 .stop {
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line-2);
   background: transparent;
   display: inline-flex;
@@ -1036,7 +1036,7 @@
 
 /* ── DeepSeek Live Thinking Stream ──────────────────────────── */
 .agentCompact {
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
   overflow: hidden;
@@ -1120,7 +1120,7 @@
 
 .feedStats span {
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: var(--aloft-radius-full);
   background: var(--pl-fill);
   border: 1px solid var(--pl-line);
   color: var(--pl-ink-2);
@@ -1194,7 +1194,7 @@
 }
 
 .thinkingBlock {
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
 }
 
 .stepPlain {
@@ -1217,7 +1217,7 @@
   cursor: pointer;
   padding: 5px 8px;
   margin: 0 -8px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
 }
 
 .thinkingBlock > summary::-webkit-details-marker {
@@ -1260,12 +1260,12 @@
 
 .thinkingText {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   border-left: 2px solid color-mix(in srgb, var(--pl-accent) 55%, var(--pl-line));
   background: color-mix(in srgb, var(--bg-abyss, var(--surface-2)) 65%, transparent);
   color: var(--pl-ink-2);
-  font-family: var(--font-geist-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--aloft-font-instrument);
   font-size: 11.5px;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -1295,7 +1295,7 @@
   height: 12px;
   margin-left: 3px;
   vertical-align: -2px;
-  border-radius: 1px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--pl-accent);
   animation: blinkCursor 0.95s steps(1) infinite;
 }
@@ -1307,7 +1307,7 @@
   gap: 6px;
   padding: 3px 6px;
   margin-left: -6px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 11.5px;
   color: var(--pl-ink-2);
 }
@@ -1352,7 +1352,7 @@
 .traceDraft {
   margin-top: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
 }
@@ -1371,7 +1371,7 @@
 .strategyStreamText {
   margin-top: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border-left: 2px solid var(--pl-accent);
   background: color-mix(in srgb, var(--surface-1) 70%, transparent);
   color: var(--pl-ink);
@@ -1386,7 +1386,7 @@
 /* ── Clarification ──────────────────────────────────────────── */
 .ask {
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--border-active, var(--pl-line-2));
   background: color-mix(in srgb, var(--accent-primary) 6%, var(--surface-1));
 }
@@ -1416,7 +1416,7 @@
   width: max-content;
   max-width: 100%;
   overflow-x: auto;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   scrollbar-width: none;
@@ -1429,7 +1429,7 @@
   min-height: 27px;
   padding: 0 11px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   color: var(--pl-ink-2);
   font-size: 12px;
@@ -1453,7 +1453,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--accent-primary);
   color: var(--accent-foreground);
   font-size: 10px;
@@ -1467,7 +1467,7 @@
 
 .empty {
   padding: 24px 16px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px dashed var(--pl-line-2);
   text-align: center;
   color: var(--pl-ink-3);
@@ -1504,7 +1504,7 @@
   margin: 0;
   list-style: none;
   overflow-x: auto;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   scrollbar-width: none;
@@ -1514,7 +1514,7 @@
   flex: none;
   width: 10px;
   min-height: 4px;
-  border-radius: 3px 3px 0 0;
+  border-radius: var(--aloft-radius-xs) var(--aloft-radius-xs) 0 0;
   background: var(--pl-accent);
   opacity: 0.8;
   transform-origin: bottom;
@@ -1569,7 +1569,7 @@
 
 .activity {
   position: relative;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
   transition: border-color 0.16s;
@@ -1638,7 +1638,7 @@
 .time {
   flex: none;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   background: color-mix(in srgb, var(--accent-primary) 10%, transparent);
   color: var(--pl-accent-ink);
   font-size: 11px;
@@ -1687,7 +1687,7 @@
 
 .fact {
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 11px;
@@ -1710,7 +1710,7 @@
 }
 
 .details {
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
 }
@@ -1741,7 +1741,7 @@
 
 .strategySurface {
   padding: 16px 18px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
   white-space: pre-wrap;
@@ -1773,7 +1773,7 @@
   display: grid;
   gap: 6px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-card);
 }
@@ -1824,7 +1824,7 @@
   max-width: 88%;
   justify-self: end;
   padding: 9px 13px;
-  border-radius: 12px 12px 4px 12px;
+  border-radius: var(--aloft-radius-md) var(--aloft-radius-md) var(--aloft-radius-xs) var(--aloft-radius-md);
   background: color-mix(in srgb, var(--accent-primary) 12%, var(--surface-1));
   border: 1px solid var(--border-active, var(--pl-line-2));
 }
@@ -1839,7 +1839,7 @@
   display: grid;
   gap: 8px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-card);
 }
@@ -1873,7 +1873,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 8px 8px 14px;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line-2);
   background: color-mix(in srgb, var(--surface-1) 88%, transparent);
   backdrop-filter: blur(16px);
@@ -1925,7 +1925,7 @@
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   border: 1px solid var(--pl-line-2);
   background: var(--dialog-bg, var(--surface-1));
   box-shadow: 0 28px 80px -24px rgba(0, 0, 0, 0.65);
@@ -1959,7 +1959,7 @@
   gap: 5px;
   min-height: 28px;
   padding: 0 10px;
-  border-radius: 99px;
+  border-radius: var(--aloft-radius-full);
   border: 1px solid var(--pl-line-2);
   background: var(--pl-fill);
   color: var(--pl-ink-2);
@@ -2100,7 +2100,7 @@
   width: min(420px, 100%);
   height: 100%;
   max-height: none;
-  border-radius: 14px 0 0 14px;
+  border-radius: var(--aloft-radius-lg) 0 0 var(--aloft-radius-lg);
   border-right: 0;
 }
 
@@ -2108,7 +2108,7 @@
   display: grid;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
 }
@@ -2134,7 +2134,7 @@
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px dashed var(--pl-line-2);
   color: var(--pl-ink-2);
   font-size: 12px;
@@ -2173,7 +2173,7 @@
 
 .consent {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--border-active, var(--pl-line-2));
   background: color-mix(in srgb, var(--accent-primary) 6%, transparent);
   color: var(--pl-ink);
@@ -2188,7 +2188,7 @@
   display: grid;
   gap: 3px;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 12px;
@@ -2202,7 +2202,7 @@
   width: 100%;
   min-height: 34px;
   padding: 0 11px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   text-align: left;
@@ -2214,7 +2214,7 @@
   padding: 10px;
   max-height: 240px;
   overflow: auto;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
   font-size: 11px;
@@ -2231,7 +2231,7 @@
 
 .usage div {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--pl-line);
   background: var(--pl-fill);
 }
@@ -2262,7 +2262,7 @@
 
 .alert {
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid color-mix(in srgb, var(--pl-bad) 45%, transparent);
   background: color-mix(in srgb, var(--pl-bad) 9%, transparent);
   font-size: 12px;
@@ -2292,7 +2292,7 @@
   margin: 4px 0;
   padding: 12px;
   border: 1px solid var(--pl-line-2);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
 }
 
 .exam legend {
@@ -2345,7 +2345,7 @@
   position: relative;
   width: 120px;
   height: 2px;
-  border-radius: 99px;
+  border-radius: var(--aloft-radius-full);
   background: var(--pl-line);
   overflow: hidden;
 }
@@ -2356,7 +2356,7 @@
   bottom: 0;
   left: 0;
   width: 35%;
-  border-radius: 99px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-primary);
   animation: loadingSlide 1.3s ease-in-out infinite;
 }
@@ -2374,7 +2374,7 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   background: color-mix(in srgb, var(--pl-bad) 10%, transparent);
   color: var(--pl-bad);
 }

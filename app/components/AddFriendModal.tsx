@@ -104,7 +104,7 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
         </button>
 
         <h2
-          className="text-xl font-bold mb-4 font-['Rajdhani'] uppercase tracking-wide text-accent-text-light"
+          className="text-xl font-bold mb-4 font-sans uppercase tracking-wide text-accent-text-light"
         >
           ADD FRIEND
         </h2>
@@ -121,14 +121,14 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
             placeholder="Search by username..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="input-field w-full text-xs font-['Rajdhani']"
+            className="input-field w-full text-xs font-sans"
             autoFocus
           />
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-2 min-h-[200px] custom-scrollbar">
           {isSearching ? (
-            <p className="text-center text-sm font-['Rajdhani'] text-text-muted">
+            <p className="text-center text-sm font-sans text-text-muted">
               Searching...
             </p>
           ) : results.length > 0 ? (
@@ -144,7 +144,7 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
                     Rank {user.hunterRank}
                   </span>
                   <div>
-                    <p className="text-sm font-bold font-['Rajdhani'] text-text-primary">{user.name || user.username}</p>
+                    <p className="text-sm font-bold font-sans text-text-primary">{user.name || user.username}</p>
                     <p className="text-xs font-mono text-text-muted">
                       @{user.username} • Lv. {user.level}
                     </p>
@@ -153,20 +153,20 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
 
                 {user.isFriend ? (
                   <span
-                    className="text-xs px-2.5 py-1 rounded-lg font-['Rajdhani'] font-bold uppercase tracking-wider bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid"
+                    className="text-xs px-2.5 py-1 rounded-lg font-sans font-bold uppercase tracking-wider bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid"
                   >
                     Friend
                   </span>
                 ) : sentRequests.has(user.username) ? (
                   <span
-                    className="text-xs px-2.5 py-1 rounded-lg font-['Rajdhani'] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                    className="text-xs px-2.5 py-1 rounded-lg font-sans font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
                   >
                     Request Sent ✓
                   </span>
                 ) : (
                   <button
                     onClick={() => handleSendRequest(user.username)}
-                    className="btn-primary text-xs px-3 py-1 rounded-lg font-['Rajdhani'] font-bold uppercase tracking-wider"
+                    className="btn-primary text-xs px-3 py-1 rounded-lg font-sans font-bold uppercase tracking-wider"
                     style={{
                       background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
                       border: "none",
@@ -179,11 +179,11 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
               </motion.div>
             ))
           ) : query.length >= 2 ? (
-            <p className="text-center text-sm font-['Rajdhani'] text-text-muted">
+            <p className="text-center text-sm font-sans text-text-muted">
               No users found.
             </p>
           ) : (
-            <p className="text-center text-sm font-['Rajdhani'] text-text-muted">
+            <p className="text-center text-sm font-sans text-text-muted">
               Type at least 2 characters to search.
             </p>
           )}

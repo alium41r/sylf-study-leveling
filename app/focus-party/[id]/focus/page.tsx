@@ -68,7 +68,7 @@ function FocusPartyRoomGate({ partyId }: { partyId: number }) {
     return (
       <main
         data-testid="focus-room-loading-gate"
-        className="min-h-screen w-full flex flex-col items-center justify-center bg-bg-void dark:bg-bg-abyss text-center font-['Rajdhani'] p-6"
+        className="min-h-screen w-full flex flex-col items-center justify-center bg-bg-void dark:bg-bg-abyss text-center font-sans p-6"
       >
         <Loader2 className="w-10 h-10 text-accent-primary-light animate-spin mb-4" />
         <h2 className="text-sm font-bold uppercase tracking-widest text-text-muted">
@@ -84,7 +84,7 @@ function FocusPartyRoomGate({ partyId }: { partyId: number }) {
   // Error state if party cannot be found or loaded
   if (error && !party) {
     return (
-      <main className="min-h-screen w-full flex flex-col items-center justify-center p-6 bg-bg-void dark:bg-bg-abyss text-center font-['Rajdhani']">
+      <main className="min-h-screen w-full flex flex-col items-center justify-center p-6 bg-bg-void dark:bg-bg-abyss text-center font-sans">
         <div className="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 mb-4">
           <AlertCircle className="w-6 h-6" />
         </div>

@@ -96,13 +96,13 @@ export default function DayInspectionPanel({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border-subtle">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h3 className="text-xl sm:text-2xl font-bold text-text-primary font-['Rajdhani']">
+            <h3 className="text-xl sm:text-2xl font-bold text-text-primary font-sans">
               {formattedDate}
             </h3>
 
             {/* Status Badges */}
             {dayData.isRestDay && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-['Rajdhani'] uppercase tracking-wider bg-accent-green-dim text-accent-green border border-accent-green/30">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-accent-green-dim text-accent-green border border-accent-green/30">
                 <svg
                   className="w-3.5 h-3.5"
                   fill="none"
@@ -121,7 +121,7 @@ export default function DayInspectionPanel({
             )}
 
             {floatingRestStatus?.isFloatingRest && !dayData.isRestDay && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-['Rajdhani'] uppercase tracking-wider bg-[var(--goal-amber-dim)] text-[var(--goal-amber-light)] border border-[var(--goal-amber-mid)]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-[var(--goal-amber-dim)] text-[var(--goal-amber-light)] border border-[var(--goal-amber-mid)]">
                 <svg
                   className="w-3.5 h-3.5"
                   fill="none"
@@ -141,7 +141,7 @@ export default function DayInspectionPanel({
             )}
 
             {dayData.goalMet && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-['Rajdhani'] uppercase tracking-wider bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/40">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/40">
                 <svg
                   className="w-3.5 h-3.5 text-accent-light"
                   fill="none"
@@ -159,7 +159,7 @@ export default function DayInspectionPanel({
             {!dayData.isRestDay &&
               !dayData.goalMet &&
               dayData.totalMinutes > 0 && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-['Rajdhani'] uppercase tracking-wider bg-bg-shadow text-text-secondary border border-border-subtle">
+                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-bg-shadow text-text-secondary border border-border-subtle">
                   <svg
                     className="w-3.5 h-3.5 text-accent-light"
                     fill="none"
@@ -229,12 +229,12 @@ export default function DayInspectionPanel({
                   </div>
                   <div className="min-w-0">
                     <p
-                      className="text-sm font-bold font-['Rajdhani'] truncate"
+                      className="text-sm font-bold font-sans truncate"
                       style={{ color: "var(--text-primary)" }}
                     >
                       Milestone — {m.title}
                     </p>
-                    <p className="text-xs text-text-muted font-['Rajdhani']">
+                    <p className="text-xs text-text-muted font-sans">
                       Objective deadline lands today ·{" "}
                       {formatGoalDeadline(m.targetDate)}
                     </p>
@@ -268,7 +268,7 @@ export default function DayInspectionPanel({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6">
         {/* Total Study Time */}
         <div className="p-4 rounded-xl bg-bg-abyss border border-border-subtle/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-['Rajdhani']">
+          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Study Time</span>
             <svg
               className="w-4 h-4 text-accent-light"
@@ -292,7 +292,7 @@ export default function DayInspectionPanel({
 
         {/* Sessions Logged */}
         <div className="p-4 rounded-xl bg-bg-abyss border border-border-subtle/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-['Rajdhani']">
+          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Sessions</span>
             <svg
               className="w-4 h-4 text-accent-light"
@@ -309,7 +309,7 @@ export default function DayInspectionPanel({
             <span className="font-mono text-2xl sm:text-3xl font-bold text-text-primary">
               {dayData.sessionsCount}
             </span>
-            <span className="text-xs text-text-muted ml-2 font-['Rajdhani']">
+            <span className="text-xs text-text-muted ml-2 font-sans">
               logged
             </span>
           </div>
@@ -317,7 +317,7 @@ export default function DayInspectionPanel({
 
         {/* XP Gained */}
         <div className="p-4 rounded-xl bg-bg-abyss border border-border-subtle/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-['Rajdhani']">
+          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>XP Gained</span>
             <svg
               className="w-4 h-4 text-accent-gold"
@@ -337,7 +337,7 @@ export default function DayInspectionPanel({
             <span className="font-mono text-2xl sm:text-3xl font-bold text-accent-gold">
               +{dayData.xpGained}
             </span>
-            <span className="text-xs text-text-muted ml-2 font-['Rajdhani']">
+            <span className="text-xs text-text-muted ml-2 font-sans">
               XP
             </span>
           </div>
@@ -345,7 +345,7 @@ export default function DayInspectionPanel({
 
         {/* Quests Cleared */}
         <div className="p-4 rounded-xl bg-bg-abyss border border-border-subtle/80 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-['Rajdhani']">
+          <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Quests Cleared</span>
             <svg
               className="w-4 h-4 text-accent-green"
@@ -382,7 +382,7 @@ export default function DayInspectionPanel({
       {dayData.subjectBreakdown.length > 0 && (
         <div className="mt-6 p-5 rounded-xl bg-bg-abyss border border-border-subtle">
           <div className="flex items-center justify-between mb-3">
-            <h4 className="text-sm font-bold uppercase tracking-wider text-text-primary font-['Rajdhani'] flex items-center gap-2">
+            <h4 className="text-sm font-bold uppercase tracking-wider text-text-primary font-sans flex items-center gap-2">
               <svg
                 className="w-4 h-4 text-accent-light"
                 fill="none"
@@ -431,7 +431,7 @@ export default function DayInspectionPanel({
                   className="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm"
                   style={{ backgroundColor: sub.subjectColor }}
                 />
-                <span className="font-bold text-text-primary font-['Rajdhani']">
+                <span className="font-bold text-text-primary font-sans">
                   {sub.subjectName}
                 </span>
                 <span className="font-mono text-text-muted">
@@ -445,7 +445,7 @@ export default function DayInspectionPanel({
 
       {/* Completed Topics & Scheduled Quests List */}
       <div className="mt-6">
-        <h4 className="text-sm font-bold uppercase tracking-wider text-text-primary font-['Rajdhani'] mb-3 flex items-center gap-2">
+        <h4 className="text-sm font-bold uppercase tracking-wider text-text-primary font-sans mb-3 flex items-center gap-2">
           <QuestEmblemIcon size={16} className="text-accent-primary-light" />
           Assigned Quests & Completed Topics
         </h4>
@@ -469,7 +469,7 @@ export default function DayInspectionPanel({
                     />
                   </svg>
                 </div>
-                <p className="text-sm font-bold text-text-primary font-['Rajdhani']">
+                <p className="text-sm font-bold text-text-primary font-sans">
                   Designated Rest Day
                 </p>
                 <p className="text-xs text-text-muted max-w-sm">
@@ -550,7 +550,7 @@ export default function DayInspectionPanel({
 
                     <div className="min-w-0">
                       <p
-                        className={`text-sm font-bold font-['Rajdhani'] truncate ${
+                        className={`text-sm font-bold font-sans truncate ${
                           isDone
                             ? "text-text-primary line-through opacity-80"
                             : "text-text-primary"
@@ -561,7 +561,7 @@ export default function DayInspectionPanel({
                       <p className="text-xs text-text-muted">
                         {q.goal && (
                           <span
-                            className="inline-flex items-center gap-1.5 mr-2 px-2 py-0.5 rounded-full text-[0.6rem] font-['Rajdhani'] font-bold uppercase tracking-wider border"
+                            className="inline-flex items-center gap-1.5 mr-2 px-2 py-0.5 rounded-full text-[0.6rem] font-sans font-bold uppercase tracking-wider border"
                             style={{
                               color: "var(--text-secondary)",
                               background: goalTheme?.dim,
@@ -589,7 +589,7 @@ export default function DayInspectionPanel({
                       +{q.xpReward} XP
                     </span>
                     <span
-                      className={`text-xs px-2.5 py-0.5 rounded-full font-['Rajdhani'] font-bold uppercase ${
+                      className={`text-xs px-2.5 py-0.5 rounded-full font-sans font-bold uppercase ${
                         isDone
                           ? "bg-accent-green text-white"
                           : q.status === "IN_PROGRESS"
@@ -700,7 +700,7 @@ function FloatingRestDayControl({
           </svg>
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-bold font-['Rajdhani'] truncate text-amber-700 dark:text-amber-300">
+          <p className="text-sm font-bold font-sans truncate text-amber-700 dark:text-amber-300">
             {isActive
               ? "Floating Rest Day Active"
               : "Ad-hoc Rest Day Designation"}
@@ -720,7 +720,7 @@ function FloatingRestDayControl({
         disabled={disabled || isToggling}
         title={tooltip || undefined}
         onClick={onToggle}
-        className={`px-4 py-2 rounded-lg text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all shrink-0 ${
+        className={`px-4 py-2 rounded-lg text-xs font-sans font-bold uppercase tracking-wider transition-all shrink-0 ${
           isToggling ? "opacity-60 cursor-wait" : ""
         } ${
           tone === "cancel"

@@ -73,7 +73,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-['Rajdhani'] select-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 font-sans select-none">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -144,7 +144,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
             placeholder="Search mutual friends..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full text-xs font-['Rajdhani'] pl-10 pr-4 py-2.5 rounded-xl border border-border-subtle focus:border-accent-primary/60 bg-slate-900/[0.03] dark:bg-white/[0.03] focus:bg-slate-900/[0.06] dark:focus:bg-white/[0.06] text-text-primary placeholder:text-text-muted outline-none transition-all shadow-inner"
+            className="w-full text-xs font-sans pl-10 pr-4 py-2.5 rounded-xl border border-border-subtle focus:border-accent-primary/60 bg-slate-900/[0.03] dark:bg-white/[0.03] focus:bg-slate-900/[0.06] dark:focus:bg-white/[0.06] text-text-primary placeholder:text-text-muted outline-none transition-all shadow-inner"
             autoFocus
           />
         </div>

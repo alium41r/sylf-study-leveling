@@ -86,7 +86,7 @@
   grid-template-columns: minmax(0, 1fr) 275px;
   margin-top: 36px;
   border: 1px solid var(--hub-line);
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   overflow: hidden;
   background: var(--surface-1);
 }
@@ -169,7 +169,7 @@
   max-width: 45px;
   margin-inline: auto;
   background: color-mix(in srgb, var(--accent-text) 70%, var(--surface-1));
-  border-radius: 4px 4px 1px 1px;
+  border-radius: var(--aloft-radius-xs) var(--aloft-radius-xs) var(--aloft-radius-xs) var(--aloft-radius-xs);
   transition:
     background 0.18s,
     height 0.32s cubic-bezier(0.16, 1, 0.3, 1);
@@ -237,7 +237,7 @@
   display: flex;
   height: 9px;
   gap: 3px;
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   overflow: hidden;
   margin-bottom: 21px;
 }
@@ -322,7 +322,7 @@
 }
 .thinTrack {
   height: 4px;
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--hub-soft);
   overflow: hidden;
 }
@@ -466,7 +466,7 @@
   justify-content: space-between;
   gap: 25px;
   border: 1px solid var(--hub-line);
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   padding: 22px 25px;
   margin-top: 36px;
 }
@@ -484,10 +484,10 @@
   border: 1px solid var(--accent-primary-mid);
   background: var(--accent-primary-dim);
   color: var(--hub-accent);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 22px;
-  border-radius: 10px 10px 16px 16px;
+  border-radius: var(--aloft-radius-md) var(--aloft-radius-md) var(--aloft-radius-lg) var(--aloft-radius-lg);
   flex: none;
 }
 .identity h2 {
@@ -739,7 +739,7 @@
   }
   .rhythmLayout {
     margin-top: 27px;
-    border-radius: 13px;
+    border-radius: var(--aloft-radius-lg);
   }
   .rhythm {
     padding: 20px 16px;

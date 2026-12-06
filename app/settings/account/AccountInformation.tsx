@@ -287,7 +287,7 @@ export default function AccountInformation() {
     <form onSubmit={handleSave} className="space-y-7 pt-1">
       {status.message && (
         <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 font-['Rajdhani'] font-bold ${
+          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2.5 font-sans font-bold ${
             status.type === "success"
               ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-500"
               : "bg-rose-500/10 border-rose-500/30 text-rose-500"
@@ -394,7 +394,7 @@ export default function AccountInformation() {
       <div className="border-t border-[var(--subtle-line)] pt-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-['Rajdhani'] uppercase tracking-widest font-bold text-[var(--ink)]">
+            <h3 className="text-sm font-sans uppercase tracking-widest font-bold text-[var(--ink)]">
               Timezone & Schedule Alignment
             </h3>
             <p className="text-xs text-[var(--muted)] mt-0.5">
@@ -458,7 +458,7 @@ export default function AccountInformation() {
 
       {/* Read-Only System Identity Info */}
       <div className="border-t border-[var(--subtle-line)] pt-6">
-        <h3 className="text-sm font-['Rajdhani'] uppercase tracking-widest mb-4 font-bold text-[var(--ink)]">
+        <h3 className="text-sm font-sans uppercase tracking-widest mb-4 font-bold text-[var(--ink)]">
           System Identity Ledger
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -487,7 +487,7 @@ export default function AccountInformation() {
 
           <div className="p-4 rounded-xl border border-[var(--sub-border)] bg-[var(--sub-surface)]">
             <span className={styles.configLabel}>Joined System</span>
-            <span className="font-['Rajdhani'] font-bold text-base text-[var(--ink)] block mt-1 truncate">
+            <span className="font-sans font-bold text-base text-[var(--ink)] block mt-1 truncate">
               {joinDate}
             </span>
           </div>
@@ -496,7 +496,7 @@ export default function AccountInformation() {
             <span className={styles.configLabel}>Account Standing</span>
             <div className="flex items-center gap-2 mt-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
-              <span className="font-['Rajdhani'] font-bold text-base text-emerald-500">
+              <span className="font-sans font-bold text-base text-emerald-500">
                 Active
               </span>
             </div>
@@ -514,7 +514,7 @@ export default function AccountInformation() {
                   }`}
                 />
                 <span
-                  className={`font-['Rajdhani'] font-bold text-base ${
+                  className={`font-sans font-bold text-base ${
                     isVerified ? "text-emerald-500" : "text-amber-500"
                   }`}
                 >
@@ -541,7 +541,7 @@ export default function AccountInformation() {
             </div>
             {verificationFeedback && (
               <p
-                className={`text-[0.7rem] font-['Rajdhani'] mt-1.5 ${
+                className={`text-[0.7rem] font-sans mt-1.5 ${
                   verificationFeedback.includes("sent")
                     ? "text-emerald-500"
                     : "text-rose-500"

@@ -218,7 +218,7 @@ export default function SessionSidebar({
             <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-accent-text-light mb-3 shadow-inner">
               <MessageSquareDashed className="w-5 h-5 stroke-[1.5] text-accent-primary" />
             </div>
-            <p className="text-xs font-['Rajdhani'] font-bold text-text-primary uppercase tracking-wider mb-1">
+            <p className="text-xs font-sans font-bold text-text-primary uppercase tracking-wider mb-1">
               No Archives Yet
             </p>
             <p className="text-[11px] text-text-muted leading-relaxed max-w-[200px]">
@@ -227,7 +227,7 @@ export default function SessionSidebar({
           </div>
         ) : filteredSessions.length === 0 ? (
           /* Search Zero Results */
-          <div className="py-8 text-center text-text-muted text-xs font-['Rajdhani']">
+          <div className="py-8 text-center text-text-muted text-xs font-sans">
             <p>No conversations matching &ldquo;{searchQuery}&rdquo;</p>
           </div>
         ) : (
@@ -235,7 +235,7 @@ export default function SessionSidebar({
           groupedSessions.map((group) => (
             <div key={group.label} className="flex flex-col gap-1">
               <div className="flex items-center justify-between px-2 py-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-widest font-['Rajdhani'] text-text-muted/70">
+                <span className="text-[10px] font-bold uppercase tracking-widest font-sans text-text-muted/70">
                   {group.label}
                 </span>
                 <span className="text-[9px] font-mono text-text-muted/50">
@@ -308,7 +308,7 @@ export default function SessionSidebar({
                           onKeyDown={(e) => {
                             if (e.key === "Escape") setEditingSessionId(null);
                           }}
-                          className="flex-1 min-w-0 bg-bg-void border border-accent-primary text-xs px-2 py-1 rounded-lg text-text-primary outline-none font-['Rajdhani'] font-medium"
+                          className="flex-1 min-w-0 bg-bg-void border border-accent-primary text-xs px-2 py-1 rounded-lg text-text-primary outline-none font-sans font-medium"
                         />
                         <button
                           type="submit"
@@ -329,7 +329,7 @@ export default function SessionSidebar({
                     ) : (
                       <div className="flex-1 min-w-0 flex items-center justify-between gap-1.5">
                         <span
-                          className="truncate font-['Rajdhani'] font-medium text-xs tracking-wide select-none"
+                          className="truncate font-sans font-medium text-xs tracking-wide select-none"
                           title={session.title}
                         >
                           {session.title}
@@ -376,7 +376,7 @@ export default function SessionSidebar({
         <div className="p-3 border-t border-border-subtle bg-bg-panel/70 shrink-0">
           <button
             onClick={deleteSelected}
-            className="w-full py-2 px-3 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 hover:text-rose-200 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            className="w-full py-2 px-3 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 hover:text-rose-200 rounded-xl text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete Selected ({selectedChats.length})</span>

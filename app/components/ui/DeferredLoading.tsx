@@ -276,7 +276,7 @@ export function DashboardSkeleton({
       <div className="flex flex-col gap-6">
         <SkeletonBlock width={180} height={38} rounded="md" />
         <div
-          className="grid grid-cols-1 md:grid-cols-[256px_minmax(0,1fr)] items-center gap-6 p-5 rounded-[18px]"
+          className="grid grid-cols-1 md:grid-cols-[256px_minmax(0,1fr)] items-center gap-6 p-5 rounded-[var(--aloft-radius-xl)]"
           style={{
             backgroundColor: "var(--surface-1)",
             border: "1px solid var(--border-subtle)",
@@ -304,7 +304,7 @@ export function DashboardSkeleton({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="flex flex-col gap-5">
           <div
-            className="p-5 rounded-[14px] flex flex-col gap-4 min-h-[300px]"
+            className="p-5 rounded-[var(--aloft-radius-lg)] flex flex-col gap-4 min-h-[300px]"
             style={{
               backgroundColor: "var(--surface-1)",
               border: "1px solid var(--border-subtle)",
@@ -319,7 +319,7 @@ export function DashboardSkeleton({
             <SkeletonBlock width="100%" height={56} rounded="md" />
           </div>
           <div
-            className="p-5 rounded-[14px] flex flex-col gap-3"
+            className="p-5 rounded-[var(--aloft-radius-lg)] flex flex-col gap-3"
             style={{
               backgroundColor: "var(--surface-1)",
               border: "1px solid var(--border-subtle)",
@@ -332,7 +332,7 @@ export function DashboardSkeleton({
 
         <div className="flex flex-col gap-5">
           <div
-            className="p-5 rounded-[14px] flex flex-col gap-3 min-h-[260px]"
+            className="p-5 rounded-[var(--aloft-radius-lg)] flex flex-col gap-3 min-h-[260px]"
             style={{
               backgroundColor: "var(--surface-1)",
               border: "1px solid var(--border-subtle)",
@@ -344,7 +344,7 @@ export function DashboardSkeleton({
             <SkeletonBlock width="100%" height={52} rounded="md" />
           </div>
           <div
-            className="p-5 rounded-[14px] flex flex-col gap-3 min-h-[148px]"
+            className="p-5 rounded-[var(--aloft-radius-lg)] flex flex-col gap-3 min-h-[148px]"
             style={{
               backgroundColor: "var(--surface-1)",
               border: "1px solid var(--border-subtle)",

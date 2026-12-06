@@ -108,7 +108,7 @@ export default function SessionsInformation() {
 
   if (isLoading && sessions.length === 0) {
     return (
-      <div className="py-8 text-center text-xs font-['Rajdhani'] font-bold text-[var(--muted)] uppercase tracking-wider animate-pulse">
+      <div className="py-8 text-center text-xs font-sans font-bold text-[var(--muted)] uppercase tracking-wider animate-pulse">
         Loading active sessions...
       </div>
     );
@@ -117,7 +117,7 @@ export default function SessionsInformation() {
   return (
     <div className="pt-1 space-y-4">
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-['Rajdhani'] font-bold flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-sans font-bold flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -134,7 +134,7 @@ export default function SessionsInformation() {
             }
             label={
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-['Rajdhani'] font-bold text-sm text-[var(--ink)]">
+                <span className="font-sans font-bold text-sm text-[var(--ink)]">
                   {session.device}
                 </span>
                 {session.isCurrent && (
@@ -149,7 +149,7 @@ export default function SessionsInformation() {
                 <p className="truncate text-xs text-[var(--muted)]">
                   {session.platform} • {session.location}
                 </p>
-                <p className="text-[11px] font-['Rajdhani'] uppercase tracking-wider text-[var(--quiet)] truncate">
+                <p className="text-[11px] font-sans uppercase tracking-wider text-[var(--quiet)] truncate">
                   Last Active:{" "}
                   <span className={session.isCurrent ? "text-emerald-500 font-bold" : "text-[var(--ink)]"}>
                     {session.lastActive}
@@ -162,7 +162,7 @@ export default function SessionsInformation() {
               <button
                 type="button"
                 onClick={() => handleRevoke(session.id)}
-                className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white"
+                className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white"
               >
                 Revoke
               </button>
@@ -171,7 +171,7 @@ export default function SessionsInformation() {
         ))}
 
         {sessions.length === 0 && !isLoading && (
-          <div className="py-6 text-center text-[var(--muted)] text-xs font-['Rajdhani']">
+          <div className="py-6 text-center text-[var(--muted)] text-xs font-sans">
             No active sessions found.
           </div>
         )}

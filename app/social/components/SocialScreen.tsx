@@ -981,14 +981,14 @@ function SocialContent() {
               <div className="w-16 h-16 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-4 text-text-muted">
                 <Users className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider">
+              <h3 className="text-xl font-bold font-sans text-text-primary uppercase tracking-wider">
                 {searchQuery || statusFilter !== "ALL"
                   ? "No Matching Friends Found"
                   : "No friends added yet"}
               </h3>
               {!(searchQuery || statusFilter !== "ALL") && (
                 <>
-                  <p className="text-xs text-text-muted font-['Rajdhani'] leading-relaxed my-4">
+                  <p className="text-xs text-text-muted font-sans leading-relaxed my-4">
                     Add friends to view their daily study time and character builds.
                   </p>
                   <button
@@ -1220,10 +1220,10 @@ function SocialContent() {
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base sm:text-lg font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+                <h2 className="text-base sm:text-lg font-bold font-serif uppercase tracking-wider text-text-primary">
                   Direct Messages
                 </h2>
-                <p className="text-[11px] font-['Rajdhani'] text-text-muted">
+                <p className="text-[11px] font-sans text-text-muted">
                   {dms.length} {dms.length === 1 ? "Conversation" : "Conversations"}
                 </p>
               </div>
@@ -1238,7 +1238,7 @@ function SocialContent() {
                   placeholder="Search conversations..."
                   value={messagesSearchQuery}
                   onChange={(e) => setMessagesSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
+                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
                 />
                 {messagesSearchQuery && (
                   <button
@@ -1262,22 +1262,22 @@ function SocialContent() {
                   <MessageCircle className="w-7 h-7" />
                 </div>
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1">
+              <h3 className="text-base font-bold font-sans uppercase tracking-wider text-text-primary mb-1">
                 No Direct Messages Yet
               </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] max-w-sm mb-4">
+              <p className="text-xs text-text-muted font-sans max-w-sm mb-4">
                 Open a scholar&apos;s profile from your friends list to establish an encrypted frequency.
               </p>
               <button
                 type="button"
                 onClick={() => handleTabChange("friends")}
-                className="px-4 py-2 rounded-xl bg-accent-primary hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-accent-primary hover:brightness-110 active:scale-95 text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
               >
                 Browse Friends
               </button>
             </div>
           ) : filteredDms.length === 0 ? (
-            <div className="text-center py-12 text-xs font-['Rajdhani'] text-text-muted relative z-10">
+            <div className="text-center py-12 text-xs font-sans text-text-muted relative z-10">
               No conversations found matching &ldquo;{messagesSearchQuery}&rdquo;.
             </div>
           ) : (
@@ -1313,7 +1313,7 @@ function SocialContent() {
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
                             />
                           ) : (
-                            <span className="text-base font-bold font-['Rajdhani'] text-accent-primary-light">
+                            <span className="text-base font-bold font-sans text-accent-primary-light">
                               {(other?.name || other?.username || "S").charAt(0).toUpperCase()}
                             </span>
                           )}
@@ -1324,7 +1324,7 @@ function SocialContent() {
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                            <p className="font-bold font-['Rajdhani'] text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
+                            <p className="font-bold font-sans text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
                               {other?.name || other?.username || dm.name}
                             </p>
                             {other?.hunterRank && (
@@ -1404,10 +1404,10 @@ function SocialContent() {
                 <Shield className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base sm:text-lg font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+                <h2 className="text-base sm:text-lg font-bold font-serif uppercase tracking-wider text-text-primary">
                   Study Groups
                 </h2>
-                <p className="text-[11px] font-['Rajdhani'] text-text-muted">
+                <p className="text-[11px] font-sans text-text-muted">
                   {groups.length} {groups.length === 1 ? "Squad Joined" : "Squads Joined"}
                 </p>
               </div>
@@ -1423,7 +1423,7 @@ function SocialContent() {
                     placeholder="Search groups..."
                     value={groupsSearchQuery}
                     onChange={(e) => setGroupsSearchQuery(e.target.value)}
-                    className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
+                    className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-bg-abyss/80 border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/60 transition-all"
                   />
                   {groupsSearchQuery && (
                     <button
@@ -1440,7 +1440,7 @@ function SocialContent() {
               <button
                 type="button"
                 onClick={() => setShowCreateGroup(true)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all shrink-0 cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md transition-all shrink-0 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Create Group</span>
@@ -1457,23 +1457,23 @@ function SocialContent() {
                   <Shield className="w-7 h-7" />
                 </div>
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1">
+              <h3 className="text-base font-bold font-sans uppercase tracking-wider text-text-primary mb-1">
                 No Study Groups Joined Yet
               </h3>
-              <p className="text-xs text-text-muted font-['Rajdhani'] max-w-sm mb-4">
+              <p className="text-xs text-text-muted font-sans max-w-sm mb-4">
                 Form a study squad with your fellow scholars to coordinate focus sessions and conquer quests together.
               </p>
               <button
                 type="button"
                 onClick={() => setShowCreateGroup(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-['Rajdhani'] font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white font-sans font-bold text-xs uppercase tracking-wider shadow-md transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Form Study Group</span>
               </button>
             </div>
           ) : filteredGroups.length === 0 ? (
-            <div className="text-center py-12 text-xs font-['Rajdhani'] text-text-muted relative z-10">
+            <div className="text-center py-12 text-xs font-sans text-text-muted relative z-10">
               No study groups found matching &ldquo;{groupsSearchQuery}&rdquo;.
             </div>
           ) : (
@@ -1514,7 +1514,7 @@ function SocialContent() {
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                            <p className="font-bold font-['Rajdhani'] text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
+                            <p className="font-bold font-sans text-sm sm:text-base text-text-primary group-hover:text-accent-text-light transition-colors truncate">
                               {group.name}
                             </p>
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-900/5 dark:bg-white/5 border border-border-subtle text-text-muted flex items-center gap-1 shrink-0">
@@ -1637,7 +1637,7 @@ function SocialContent() {
               >
                 <X className="w-4 h-4" />
               </button>
-              <h2 className="text-xl font-bold mb-4 text-accent-text-light font-['Rajdhani'] uppercase tracking-wider">
+              <h2 className="text-xl font-bold mb-4 text-accent-text-light font-serif uppercase tracking-wider">
                 Create Study Group
               </h2>
 
@@ -1646,20 +1646,20 @@ function SocialContent() {
                 placeholder="Group Name"
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                className="input-field mb-3 w-full text-xs font-['Rajdhani']"
+                className="input-field mb-3 w-full text-xs font-sans"
               />
 
               {/* Group Image Section */}
               <div className="mb-4 p-3 rounded-xl bg-bg-abyss/60 border border-border-subtle flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+                  <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-muted">
                     Group Image (Optional)
                   </span>
                   <div className="flex items-center bg-bg-panel p-0.5 rounded-lg border border-border-subtle">
                     <button
                       type="button"
                       onClick={() => setGroupAvatarMode("UPLOAD")}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
                         groupAvatarMode === "UPLOAD"
                           ? "bg-accent-primary text-white shadow-sm"
                           : "text-text-muted hover:text-text-primary"
@@ -1671,7 +1671,7 @@ function SocialContent() {
                     <button
                       type="button"
                       onClick={() => setGroupAvatarMode("URL")}
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
                         groupAvatarMode === "URL"
                           ? "bg-accent-primary text-white shadow-sm"
                           : "text-text-muted hover:text-text-primary"
@@ -1711,7 +1711,7 @@ function SocialContent() {
                     <button
                       type="button"
                       onClick={() => createGroupFileInputRef.current?.click()}
-                      className="flex-1 py-1.5 px-3 rounded-lg bg-bg-panel hover:bg-bg-shadow border border-border-subtle hover:border-accent-primary/60 text-xs font-['Rajdhani'] font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                      className="flex-1 py-1.5 px-3 rounded-lg bg-bg-panel hover:bg-bg-shadow border border-border-subtle hover:border-accent-primary/60 text-xs font-sans font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
                     >
                       <Upload className="w-3 h-3 text-accent-primary" />
                       <span>{groupAvatarUrl ? "Replace Group Image" : "Upload Group Image"}</span>
@@ -1735,7 +1735,7 @@ function SocialContent() {
                     value={groupAvatarUrl}
                     onChange={(e) => setGroupAvatarUrl(e.target.value)}
                     placeholder="https://example.com/avatar.jpg"
-                    className="flex-1 rounded-lg px-3 py-1.5 bg-bg-panel border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
+                    className="flex-1 rounded-lg px-3 py-1.5 bg-bg-panel border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
                   />
                   {groupAvatarUrl && (
                     <button
@@ -1751,7 +1751,7 @@ function SocialContent() {
               )}
             </div>
 
-            <p className="text-xs text-text-muted mb-2 uppercase font-bold font-['Rajdhani'] tracking-wider">
+            <p className="text-xs text-text-muted mb-2 uppercase font-bold font-sans tracking-wider">
               Select Friends
             </p>
             <div className="flex-1 overflow-y-auto space-y-2 mb-4 border border-border-subtle p-2 rounded-xl max-h-48 custom-scrollbar bg-bg-abyss/40">
@@ -1777,14 +1777,14 @@ function SocialContent() {
                     <span className="px-1.5 py-0.2 rounded bg-accent-primary-dim/30 text-[9px] font-mono font-bold text-accent-text-light border border-accent-primary-mid/30">
                       Rank {friend.hunterRank}
                     </span>
-                    <span className="text-xs font-medium font-['Rajdhani'] text-text-primary">
+                    <span className="text-xs font-medium font-sans text-text-primary">
                       {friend.name || friend.username}
                     </span>
                   </div>
                 </label>
               ))}
               {friendsLive.length === 0 && (
-                <p className="text-xs text-text-muted text-center py-6 font-['Rajdhani']">
+                <p className="text-xs text-text-muted text-center py-6 font-sans">
                   No friends added yet.
                 </p>
               )}
@@ -1794,7 +1794,7 @@ function SocialContent() {
               type="button"
               onClick={handleCreateGroup}
               disabled={!groupName || selectedFriends.length === 0}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white disabled:opacity-40 font-['Rajdhani'] font-bold uppercase tracking-wider text-xs shadow-md transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-accent-primary to-accent-primary-dark hover:brightness-110 active:scale-95 text-white disabled:opacity-40 font-sans font-bold uppercase tracking-wider text-xs shadow-md transition-all cursor-pointer"
             >
               Create Group
             </button>

@@ -139,7 +139,7 @@ export default function TopRightBar() {
                 className="w-full h-full object-cover scale-[1.35]"
               />
             </div>
-            <span className="text-lg font-bold font-['Rajdhani'] tracking-wide text-accent-text-light">
+            <span className="text-lg font-bold font-sans tracking-wide text-accent-text-light">
               {user.sylph || 0}
             </span>
           </div>
@@ -163,7 +163,7 @@ export default function TopRightBar() {
               } ${isAnimating ? "drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]" : ""}`}
             />
             <span
-              className={`font-bold font-['Rajdhani'] tracking-wide text-sm ${
+              className={`font-bold font-sans tracking-wide text-sm ${
                 user.streakDays > 0 ? "text-yellow-400" : "text-text-secondary"
               }`}
             >

@@ -15,6 +15,7 @@
 
 import React from "react";
 import { NavigationProvider } from "./adapters/navigation/NavigationContext";
+import { AloftProvider } from "@/app/components/aloft/AloftProvider";
 import { ThemeProvider } from "@/app/components/ThemeProvider";
 import { AuthProvider } from "@/app/components/AuthProvider";
 import { GlobalSystemWrapper } from "@/app/components/GlobalSystemWrapper";
@@ -25,6 +26,7 @@ import { MobileRouteOutlet } from "./components/MobileRouteOutlet";
 export default function MobileApp() {
   return (
     <NavigationProvider initialPath="/dashboard">
+      <AloftProvider>
       <ThemeProvider>
         <AuthProvider initialUser={isMockApiInterceptionActive() ? MOCK_STUDENT_USER : undefined}>
           <GlobalSystemWrapper>
@@ -34,6 +36,7 @@ export default function MobileApp() {
           </GlobalSystemWrapper>
         </AuthProvider>
       </ThemeProvider>
+      </AloftProvider>
     </NavigationProvider>
   );
 }

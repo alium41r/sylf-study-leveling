@@ -125,7 +125,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
             className="lg:col-span-7 flex flex-col items-start text-left"
           >
             {/* Category / Sub-tag */}
-            <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+            <div className="inline-flex items-center gap-2 mb-4 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-primary" />
               <span>Gamified Study Operating System</span>
             </div>
@@ -133,7 +133,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
             {/* Main Headline */}
             <h1
               className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-text-primary mb-5 leading-[1.1]"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Study with purpose.{" "}
               <span className="text-accent-text-light">
@@ -167,7 +167,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="btn-primary inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg text-xs sm:text-sm font-bold tracking-wider uppercase cursor-pointer disabled:opacity-60 shadow-sm shrink-0 font-['Rajdhani']"
+                      className="btn-primary inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg text-xs sm:text-sm font-bold tracking-wider uppercase cursor-pointer disabled:opacity-60 shadow-sm shrink-0 font-sans"
                     >
                       {isSubmitting ? (
                         <>
@@ -226,7 +226,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
 
                   <div className="p-3 rounded-lg border border-border-subtle bg-bg-void/80 flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted font-['Rajdhani']">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-text-muted font-sans">
                         Queue #{successData.position} • Code
                       </span>
                       <p className="text-xs sm:text-sm font-mono font-bold text-text-primary truncate">
@@ -235,7 +235,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                     </div>
                     <button
                       onClick={handleCopyLink}
-                      className="px-3 py-1.5 rounded-lg bg-accent-primary text-white text-xs font-bold font-['Rajdhani'] uppercase tracking-wider hover:opacity-90 transition-opacity cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg bg-accent-primary text-white text-xs font-bold font-sans uppercase tracking-wider hover:opacity-90 transition-opacity cursor-pointer shrink-0 inline-flex items-center gap-1.5"
                     >
                       <Copy className="w-3.5 h-3.5" />
                       <span>{copySuccess ? "Copied" : "Copy Link"}</span>
@@ -279,12 +279,12 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                 {/* Profile Strip */}
                 <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-accent-primary-dim border border-accent-primary-mid/60 flex items-center justify-center font-['Rajdhani'] font-bold text-accent-text-light text-xs">
+                    <div className="w-8 h-8 rounded-lg bg-accent-primary-dim border border-accent-primary-mid/60 flex items-center justify-center font-sans font-bold text-accent-text-light text-xs">
                       C
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider text-xs">
+                        <span className="font-bold text-text-primary font-sans uppercase tracking-wider text-xs">
                           Scholar Dossier
                         </span>
                         <span className="text-[10px] px-1 py-0.2 rounded bg-accent-primary-dim text-accent-text-light font-mono font-semibold">
@@ -298,7 +298,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                   </div>
 
                   <div className="text-right font-mono">
-                    <span className="text-[10px] uppercase text-text-muted block font-['Rajdhani'] font-bold">
+                    <span className="text-[10px] uppercase text-text-muted block font-sans font-bold">
                       Sylph Currency
                     </span>
                     <span className="text-xs font-bold text-cyan-400">425 ✦</span>
@@ -307,7 +307,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
 
                 {/* Level Progress */}
                 <div>
-                  <div className="flex justify-between text-[11px] font-['Rajdhani'] font-bold mb-1">
+                  <div className="flex justify-between text-[11px] font-sans font-bold mb-1">
                     <span className="text-text-muted uppercase tracking-wider">Rank XP</span>
                     <span className="text-accent-primary-light font-mono">
                       1,420 / 1,850 XP (76%)
@@ -324,14 +324,14 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                 {/* Active Focus Session */}
                 <div className="p-3 rounded-lg border border-accent-primary-mid/40 bg-accent-primary-dim/15">
                   <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-accent-text-light font-['Rajdhani'] flex items-center gap-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-accent-text-light font-sans flex items-center gap-1">
                       <Clock className="w-3 h-3" /> Active Study Session
                     </span>
                     <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-semibold">
                       In Flow
                     </span>
                   </div>
-                  <p className="text-xs font-bold text-text-primary font-['Rajdhani'] mb-1">
+                  <p className="text-xs font-bold text-text-primary font-sans mb-1">
                     Calculus: Multivariable Optimization
                   </p>
                   <div className="flex items-center justify-between text-[10px] text-text-muted font-mono">
@@ -344,7 +344,7 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
 
                 {/* Upcoming Quests */}
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted font-['Rajdhani']">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted font-sans">
                     Next in Queue
                   </span>
                   <div className="p-2.5 rounded-lg border border-border-subtle bg-bg-void/60 flex items-center justify-between gap-2">
@@ -363,15 +363,15 @@ export default function HeroSection({ onSuccessSignup }: HeroSectionProps) {
                 {/* Metrics */}
                 <div className="pt-2 border-t border-border-subtle grid grid-cols-3 gap-2 text-center text-[10px]">
                   <div className="p-1.5 rounded bg-bg-void/40 border border-border-subtle">
-                    <span className="text-text-muted font-['Rajdhani'] uppercase block font-bold">Focus Today</span>
+                    <span className="text-text-muted font-sans uppercase block font-bold">Focus Today</span>
                     <span className="font-mono font-bold text-text-primary">2h 45m</span>
                   </div>
                   <div className="p-1.5 rounded bg-bg-void/40 border border-border-subtle">
-                    <span className="text-text-muted font-['Rajdhani'] uppercase block font-bold">Consistency</span>
+                    <span className="text-text-muted font-sans uppercase block font-bold">Consistency</span>
                     <span className="font-mono font-bold text-emerald-400">14-Day Streak</span>
                   </div>
                   <div className="p-1.5 rounded bg-bg-void/40 border border-border-subtle">
-                    <span className="text-text-muted font-['Rajdhani'] uppercase block font-bold">Quests Done</span>
+                    <span className="text-text-muted font-sans uppercase block font-bold">Quests Done</span>
                     <span className="font-mono font-bold text-accent-primary-light">12 / 15</span>
                   </div>
                 </div>

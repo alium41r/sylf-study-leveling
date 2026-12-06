@@ -1003,7 +1003,7 @@ export function SubjectConstellationCanvas({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill={textColor}
-                        className="font-['Rajdhani'] font-bold text-[18px] tracking-wide select-none pointer-events-none"
+                        className="font-sans font-bold text-[18px] tracking-wide select-none pointer-events-none"
                       >
                         #01
                       </text>
@@ -1141,7 +1141,7 @@ export function SubjectConstellationCanvas({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fill={textColor}
-                        className="font-['Rajdhani'] font-bold text-[11px] tracking-tight select-none pointer-events-none"
+                        className="font-sans font-bold text-[11px] tracking-tight select-none pointer-events-none"
                       >
                         {nodeCode}
                       </text>

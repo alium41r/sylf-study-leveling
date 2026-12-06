@@ -4,6 +4,8 @@
 // identical behavior across V8, Chromium and Hermes. Add a module here only after both checks pass.
 export * as progression from "../../../../lib/game-engine";
 export * as appearance from "../../../../lib/color-utils";
+// The Aloft theme engine (palette solver, axes, presets, preference model).
+export * as aloft from "../../../../lib/aloft";
 export * as calculator from "../../../../lib/calculator/math-engine";
 export { TimezoneService } from "../../../../lib/timezone-service";
 export * as timer from "../../../../lib/timer-engine";

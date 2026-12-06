@@ -63,7 +63,7 @@ export function FocusPartySection({ friends = [] }: FocusPartySectionProps) {
     return (
       <div
         data-testid="focus-party-loading"
-        className="flex flex-col items-center justify-center min-h-[360px] p-8 text-center font-['Rajdhani']"
+        className="flex flex-col items-center justify-center min-h-[360px] p-8 text-center font-sans"
       >
         <Loader2 className="w-8 h-8 text-accent-text-light animate-spin mb-3" />
         <p className="text-xs uppercase tracking-widest text-text-muted font-bold">

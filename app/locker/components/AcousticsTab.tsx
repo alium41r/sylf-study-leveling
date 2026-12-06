@@ -120,7 +120,7 @@ export function AcousticsTab() {
               key={tab.id}
               type="button"
               onClick={() => setSelectedCategory(tab.id)}
-              className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-['Rajdhani'] font-bold tracking-wider uppercase transition-all shrink-0 border ${
+              className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-sans font-bold tracking-wider uppercase transition-all shrink-0 border ${
                 selectedCategory === tab.id
                   ? "bg-accent-primary text-white border-accent-primary shadow-[0_0_12px_var(--accent-primary-dim)]"
                   : "bg-surface text-text-secondary border-border-subtle hover:text-text-primary hover:border-accent-primary/40"
@@ -152,32 +152,32 @@ export function AcousticsTab() {
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
                     {getFormatChip(activeCustomTrack.originalFilename, activeCustomTrack.mimeType)}
                   </span>
                   {customAudio.isPlaying ? (
-                    <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-['Rajdhani'] font-bold">
+                    <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 font-sans font-bold">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                       <span>Playing Local Audio</span>
                     </span>
                   ) : (
-                    <span className="text-[10px] text-text-muted font-['Rajdhani'] font-bold">
+                    <span className="text-[10px] text-text-muted font-sans font-bold">
                       Local Audio Track
                     </span>
                   )}
-                  <span className="text-[10px] text-text-muted font-['Rajdhani']">
+                  <span className="text-[10px] text-text-muted font-sans">
                     {formatBytes(activeCustomTrack.sizeBytes)} • {formatTime(activeCustomTrack.duration)}
                   </span>
                 </div>
 
                 <h3
-                  className="text-lg sm:text-xl font-bold font-['Rajdhani'] text-text-primary truncate"
+                  className="text-lg sm:text-xl font-bold font-sans text-text-primary truncate"
                   title={activeCustomTrack.title}
                 >
                   {activeCustomTrack.title}
                 </h3>
                 <p
-                  className="text-xs text-text-secondary font-['Rajdhani'] truncate"
+                  className="text-xs text-text-secondary font-sans truncate"
                   title={activeCustomTrack.originalFilename}
                 >
                   {activeCustomTrack.originalFilename}
@@ -192,20 +192,20 @@ export function AcousticsTab() {
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
                     {activeTrack?.category || "Nature"}
                   </span>
                   {activeTrack?.frequency && (
-                    <span className="text-[10px] text-text-muted font-['Rajdhani'] font-bold">
+                    <span className="text-[10px] text-text-muted font-sans font-bold">
                       {activeTrack.frequency}
                     </span>
                   )}
                 </div>
 
-                <h3 className="text-lg sm:text-xl font-bold font-['Rajdhani'] text-text-primary truncate">
+                <h3 className="text-lg sm:text-xl font-bold font-sans text-text-primary truncate">
                   {activeTrack?.title || "Forest Wind & Leaves"}
                 </h3>
-                <p className="text-xs text-text-secondary font-['Rajdhani'] truncate">
+                <p className="text-xs text-text-secondary font-sans truncate">
                   {activeTrack?.description || "Gentle woodland breeze rustling through forest foliage."}
                 </p>
               </div>
@@ -346,7 +346,7 @@ export function AcousticsTab() {
             <button
               type="button"
               onClick={() => setShowLayers((prev) => !prev)}
-              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-['Rajdhani'] font-bold flex items-center gap-1.5 sm:gap-2 transition-all border shrink-0 ${
+              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs font-sans font-bold flex items-center gap-1.5 sm:gap-2 transition-all border shrink-0 ${
                 showLayers || activeLayersCount > 0
                   ? "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid shadow-sm"
                   : "bg-bg-panel/80 text-text-secondary border-border-subtle hover:border-border-active hover:text-text-primary"
@@ -395,7 +395,7 @@ export function AcousticsTab() {
               <button
                 type="button"
                 onClick={customAudio.toggleLoop}
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider transition-all border ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold uppercase tracking-wider transition-all border ${
                   customAudio.loop
                     ? "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid shadow-[0_0_10px_var(--accent-primary-dim)]"
                     : "bg-bg-panel/70 text-text-muted border-border-subtle hover:text-text-primary"
@@ -419,14 +419,14 @@ export function AcousticsTab() {
               className="border-t border-border-subtle pt-4 mt-2 flex flex-col gap-4 overflow-hidden w-full min-w-0"
             >
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+                <span className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted">
                   Multi-Track Ambient Mixer
                 </span>
                 {activeLayersCount > 0 && (
                   <button
                     type="button"
                     onClick={handleResetLayers}
-                    className="text-[11px] font-['Rajdhani'] font-bold text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors"
+                    className="text-[11px] font-sans font-bold text-text-muted hover:text-text-primary flex items-center gap-1 transition-colors"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Reset Layers</span>
@@ -445,7 +445,7 @@ export function AcousticsTab() {
                       key={layer.key}
                       className="p-3 sm:p-3.5 rounded-xl bg-bg-panel/60 border border-border-subtle flex flex-col gap-2 shadow-sm min-w-0"
                     >
-                      <div className="flex items-center justify-between text-xs font-['Rajdhani'] font-bold">
+                      <div className="flex items-center justify-between text-xs font-sans font-bold">
                         <div className="flex items-center gap-2 truncate">
                           <LayerIcon className={`w-4 h-4 ${layer.color} shrink-0`} />
                           <span className="text-text-primary truncate">{layer.label}</span>
@@ -502,22 +502,22 @@ export function AcousticsTab() {
                 <div>
                   {/* Card Top: Category & Frequency */}
                   <div className="flex items-center justify-between mb-3 gap-2">
-                    <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-accent-text-light truncate">
+                    <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full bg-surface border border-border-subtle text-accent-text-light truncate">
                       {track.category}
                     </span>
                     {track.frequency && (
-                      <span className="text-[10px] text-text-muted font-['Rajdhani'] font-bold shrink-0">
+                      <span className="text-[10px] text-text-muted font-sans font-bold shrink-0">
                         {track.frequency}
                       </span>
                     )}
                   </div>
 
                   {/* Title & Description */}
-                  <h4 className="font-['Rajdhani'] font-bold text-base text-text-primary mb-1 group-hover:text-accent-text-light transition-colors truncate">
+                  <h4 className="font-sans font-bold text-base text-text-primary mb-1 group-hover:text-accent-text-light transition-colors truncate">
                     {track.title}
                   </h4>
 
-                  <p className="text-xs text-text-secondary line-clamp-2 mb-4 font-['Rajdhani'] leading-relaxed">
+                  <p className="text-xs text-text-secondary line-clamp-2 mb-4 font-sans leading-relaxed">
                     {track.description}
                   </p>
                 </div>
@@ -526,7 +526,7 @@ export function AcousticsTab() {
                 <div className="pt-3 border-t border-border-subtle flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
                     {track.tags.slice(0, 2).map((tag, idx) => (
-                      <span key={idx} className="text-[10px] text-text-muted font-['Rajdhani'] truncate">
+                      <span key={idx} className="text-[10px] text-text-muted font-sans truncate">
                         #{tag}
                       </span>
                     ))}
@@ -545,7 +545,7 @@ export function AcousticsTab() {
                         playTrack(track);
                       }
                     }}
-                    className={`px-3 py-1 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 ${
+                    className={`px-3 py-1 rounded-xl text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 ${
                       isCurrentPlaying
                         ? `${styles.btnPrimaryAction} !py-1 !px-3`
                         : "bg-surface text-accent-text-light border border-border-subtle group-hover:border-accent-primary"

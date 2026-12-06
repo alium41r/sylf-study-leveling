@@ -7,6 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { NavigationProvider } from "@/mobile/src/adapters/navigation/NavigationContext";
 import { MobileRouteOutlet } from "@/mobile/src/components/MobileRouteOutlet";
 import { SettingsProvider, useSettings } from "@/app/components/SettingsContext";
+import { AloftProvider } from "@/app/components/aloft/AloftProvider";
 import {
   MOCK_STUDENT_USER,
   setupMockApiInterception,
@@ -88,17 +89,18 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     render(
       <NavigationProvider initialPath="/settings/appearance">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
+        <AloftProvider>
+          <SettingsProvider>
+            <MobileRouteOutlet />
+          </SettingsProvider>
+        </AloftProvider>
       </NavigationProvider>
     );
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
-      expect(screen.getByText("App mode")).toBeDefined();
-      expect(screen.getByText("Accent Color")).toBeDefined();
-      expect(screen.getByText("Background Color")).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
       expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
     }, { timeout: 8000 });
   });
@@ -108,17 +110,18 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     render(
       <NavigationProvider initialPath="/settings/themes">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
+        <AloftProvider>
+          <SettingsProvider>
+            <MobileRouteOutlet />
+          </SettingsProvider>
+        </AloftProvider>
       </NavigationProvider>
     );
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
-      expect(screen.getByText("App mode")).toBeDefined();
-      expect(screen.getByText("Accent Color")).toBeDefined();
-      expect(screen.getByText("Background Color")).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
       expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
     }, { timeout: 8000 });
   });
@@ -128,17 +131,18 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     render(
       <NavigationProvider initialPath="/settings/backgrounds">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
+        <AloftProvider>
+          <SettingsProvider>
+            <MobileRouteOutlet />
+          </SettingsProvider>
+        </AloftProvider>
       </NavigationProvider>
     );
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
-      expect(screen.getByText("App mode")).toBeDefined();
-      expect(screen.getByText("Accent Color")).toBeDefined();
-      expect(screen.getByText("Background Color")).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
+      expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
       expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
     }, { timeout: 8000 });
   });

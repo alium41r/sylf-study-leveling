@@ -607,7 +607,7 @@ export default function ModernChatPage({
       <div className="fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex items-center justify-center h-full min-h-[70vh] bg-background md:bg-transparent">
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-2 border-white/20 border-t-accent-primary rounded-full animate-spin" />
-          <p className="text-xs font-['Rajdhani'] uppercase tracking-widest text-text-muted">
+          <p className="text-xs font-sans uppercase tracking-widest text-text-muted">
             Initializing Encrypted Frequency...
           </p>
         </div>
@@ -635,7 +635,7 @@ export default function ModernChatPage({
     >
       {/* Floating Error Toast */}
       {errorToast && (
-        <div className="fixed top-4 right-4 z-50 p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/50 text-rose-200 text-xs font-['Rajdhani'] flex items-center gap-2 shadow-2xl backdrop-blur-md animate-fade-in-down">
+        <div className="fixed top-4 right-4 z-50 p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/50 text-rose-200 text-xs font-sans flex items-center gap-2 shadow-2xl backdrop-blur-md animate-fade-in-down">
           <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
           <span>{errorToast}</span>
           <button
@@ -677,7 +677,7 @@ export default function ModernChatPage({
                 type="button"
                 onClick={handleLoadOlderMessages}
                 disabled={isLoadingOlder}
-                className="px-3.5 py-1.5 rounded-full text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-secondary hover:text-text-primary bg-bg-abyss/80 hover:bg-bg-abyss border border-border-subtle transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-full text-[11px] font-bold font-sans uppercase tracking-wider text-text-secondary hover:text-text-primary bg-bg-abyss/80 hover:bg-bg-abyss border border-border-subtle transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isLoadingOlder ? "Loading older messages..." : "Load older messages"}
               </button>
@@ -686,7 +686,7 @@ export default function ModernChatPage({
           {filteredMessages.length === 0 ? (
             searchQuery ? (
               <div className="h-full flex items-center justify-center text-center p-8">
-                <p className="text-xs font-['Rajdhani'] text-text-muted">
+                <p className="text-xs font-sans text-text-muted">
                   No messages matched &ldquo;{searchQuery}&rdquo;.
                 </p>
               </div>
@@ -758,7 +758,7 @@ export default function ModernChatPage({
                   {isNewDay && (
                     <div className="flex items-center justify-center my-3.5 select-none">
                       <div className="h-[1px] bg-border-subtle flex-1 max-w-[60px] sm:max-w-[100px]" />
-                      <span className="mx-2.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold font-['Rajdhani'] uppercase tracking-widest text-text-muted bg-bg-abyss/90 border border-border-subtle backdrop-blur-md shadow-sm">
+                      <span className="mx-2.5 px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold font-sans uppercase tracking-widest text-text-muted bg-bg-abyss/90 border border-border-subtle backdrop-blur-md shadow-sm">
                         {getDateSeparatorText(msg.createdAt)}
                       </span>
                       <div className="h-[1px] bg-border-subtle flex-1 max-w-[60px] sm:max-w-[100px]" />

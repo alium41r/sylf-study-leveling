@@ -7,7 +7,7 @@
   gap: 10px;
   padding: 6px 10px 6px 15px;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-1);
   color: var(--text-secondary);
 }
@@ -30,7 +30,7 @@
   place-items: center;
   width: 35px;
   height: 35px;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   background: var(--accent-primary);
   color: var(--accent-foreground);
   cursor: pointer;
@@ -56,7 +56,7 @@
 }
 .scope {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-2);
 }
 .scope label {
@@ -71,7 +71,7 @@
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   padding: 9px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   max-width: 100%;
   font: inherit;
 }
@@ -126,7 +126,7 @@
   max-width: 170px;
   padding: 9px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   color: var(--text-primary);
   background: var(--surface-1);
   font: inherit;
@@ -142,7 +142,7 @@
 }
 .weekdays button {
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   padding: 8px;
   color: var(--text-secondary);
   font-size: 12px;
@@ -184,7 +184,7 @@
   align-items: center;
   background: var(--surface-2);
   padding: 12px;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   font-size: 13px;
 }
 .confirm p {
@@ -241,7 +241,7 @@
   width: 36px;
   height: 22px;
   padding: 2px;
-  border-radius: 30px;
+  border-radius: calc(var(--aloft-radius-xl) * 1.5);
   border: 1px solid var(--border-subtle);
   background: var(--surface-3);
   cursor: pointer;
@@ -274,7 +274,7 @@
 .filters select {
   padding: 7px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   background: var(--surface-1);
   color: var(--text-secondary);
   cursor: pointer;
@@ -297,7 +297,7 @@
   padding: 12px 16px;
   margin: 10px 0 14px;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-1);
   color: var(--text-secondary);
   font-size: 12px;
@@ -317,7 +317,7 @@
 .timeline {
   min-width: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   overflow: hidden;
   background: var(--surface-1);
   margin-bottom: 18px;
@@ -394,7 +394,7 @@
   font-size: 11px;
   padding: 4px 6px;
   border-left: 2px solid;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--surface-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -449,7 +449,7 @@
 .timeEvent {
   position: absolute;
   border-left: 3px solid var(--event-color);
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   background: color-mix(in srgb, var(--event-color) 12%, var(--surface-1));
   z-index: 4;
   min-height: 22px;
@@ -525,7 +525,7 @@
   display: block;
   width: 20px;
   height: 2px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--text-secondary);
   opacity: 0.5;
   margin: 4px auto;
@@ -563,7 +563,7 @@
   gap: 12px;
   max-width: min(400px, calc(100vw - 32px));
   padding: 18px;
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   background: var(--surface-1);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
@@ -619,7 +619,7 @@
   gap: 12px;
   padding: 12px;
   border: 1px dashed var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   font-size: 12px;
   color: var(--text-secondary);
 }
@@ -704,7 +704,7 @@
   padding: 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-2);
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -788,7 +788,7 @@
 .sharedMember select,
 .sharedCreate > input {
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface-1);
   color: var(--text-primary);
@@ -804,7 +804,7 @@
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-2);
   color: var(--text-primary);
   text-align: left;

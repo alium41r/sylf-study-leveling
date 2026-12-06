@@ -132,7 +132,7 @@ export const FocusPartyMemberStage = memo(function FocusPartyMemberStage({
 
                 {participant.hunterRank && (
                   <span
-                    className={`px-2 py-0.5 rounded-md text-[9px] font-bold border font-['Rajdhani'] ${rankStyles}`}
+                    className={`px-2 py-0.5 rounded-md text-[9px] font-bold border font-sans ${rankStyles}`}
                   >
                     {participant.hunterRank}
                   </span>

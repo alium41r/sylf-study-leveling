@@ -53,7 +53,7 @@ How floating glass treats what is behind it depends on the renderer and on the p
 
 | Mode | Where | What it does |
 | --- | --- | --- |
-| **Live** | Desktop (Electron) and web with a GPU | `backdrop-filter`: blur 22 pt, saturate 1.8, then the light is compressed (section 4). Tint opacity solved from a 35% floor. The lens bends the rim. Floating glass emerges instead of fading. |
+| **Live** | Desktop (Electron) and web with a GPU | `backdrop-filter`: blur 8 pt, saturate 1.55, then the light is compressed (section 4). Tint opacity solved from a 10% floor. The lens bends the rim. Floating glass emerges instead of fading. |
 | **Frosted** | Tablets and phones; desktop on a software renderer | No sampling of what is behind. Tint opacity solved from a 90% floor, with the same painted light, so it still reads as glass. |
 | **Solid** | Reduce Transparency (Sylf's own switch, iOS Reduce Transparency, or `prefers-reduced-transparency`), or More contrast | Fully opaque glass, no blur, no lens, ordinary fades. |
 
@@ -69,8 +69,8 @@ Behind live glass, the blurred backdrop is squeezed into a narrow band of light 
 
 | Polarity | Filter | Backdrop range (sRGB) |
 | --- | --- | --- |
-| Dark | `brightness(0.32)` | 0 to 0.32: a white page behind dark glass reads as deep gray |
-| Light | `contrast(0.5) brightness(1.3)` | 0.325 to 0.975: a black photo behind light glass reads as mid gray |
+| Dark | `contrast(0.3) brightness(0.44)` | 0.154 to 0.286: a white page behind dark glass reads as smoked gray, a black one lifts to dark gray, and the scene stays visible |
+| Light | `contrast(0.22) brightness(1.58)` | 0.62 to 0.96: a black photo behind light glass reads as pale gray |
 
 Any color behind the glass lands inside that range, channel by channel, and compositing is monotonic per channel, so the two ends bound everything in between. That is what makes the legibility solve exact rather than sampled.
 
@@ -91,11 +91,13 @@ Custom colors are solved the same way. The unit tests check 80 random ground and
 
 ### The lens
 
+Revision, December 2026: the material is clear water rather than frosted pane. The body blur fell from 22 to 8 pt and the solved tint from about 55% to 10 to 25%, so the backdrop stays readable through the glass; the band the backdrop is squeezed into is narrow but no longer black; the rim is 18 pt wide and bends 34 pt. The lens maths, the filter and the tint layers now live in [`lib/aloft/lens.ts`](../../../lib/aloft/lens.ts) and are shared with the website. Press physics is shared too ([`lib/aloft/spring.ts`](../../../lib/aloft/spring.ts); see [Aloft on the web](../../design/aloft-web.md#liquid-glass)).
+
 A real glass slab is clearest in its body and bends light at its edge. On desktop, floating glass carries an SVG filter as its `backdrop-filter` ([`runtime/glass-lens.web.ts`](../../../native/packages/design-system/src/runtime/glass-lens.web.ts)):
 
-1. A **displacement map** for the surface's size and radius, drawn at quarter resolution (`displacementMap`, a pure function). Red and green hold the inward displacement; blue holds the rim mask. The body is undisturbed; within the 10 pt rim, the backdrop is bent inward by up to 14 pt on a smoothstep curve, like the curved edge of a lens.
+1. A **displacement map** for the surface's size and radius, drawn at quarter resolution (`displacementMap`, a pure function). Red and green hold the inward displacement; blue holds the rim mask. The body is undisturbed; within the 18 pt rim, the backdrop is bent inward by up to 14 pt on a smoothstep curve, like the curved edge of a lens.
 2. The **sharp** backdrop is displaced and lightly blurred, then masked to the rim. Bending the sharp image (not the blurred one) is what makes the refraction visible.
-3. That rim is merged over the body's blur (`feGaussianBlur` at the material's 22 pt), then saturated and compressed exactly as the CSS chain would be.
+3. That rim is merged over the body's blur (`feGaussianBlur` at the material's 8 pt), then saturated and compressed exactly as the CSS chain would be.
 4. The tint is painted as crossed gradients, slightly clearer at the rim (opacity `1 − √(1 − α)`, edges at 35% of it), with the sheen on top.
 
 Filters are cached by size, radius and theme and are reference counted; at most 24 unused filters are kept. `useGlassLens(radius, size?)` applies a lens to a floating surface: Popover, Menu, NoticeCard, the Spaces switcher's plate and the timer dock's panel use it. It returns nothing on tablets.

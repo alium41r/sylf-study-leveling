@@ -135,7 +135,7 @@ const AnimeLensReadout = memo(function AnimeLensReadout({
         {isPaused ? (
           <div className="flex flex-col items-center justify-center">
             <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 fill-amber-400 ml-0.5" />
-            <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-wider text-amber-400/90 mt-0.5">
+            <span className="text-[7px] sm:text-[8px] font-sans font-bold uppercase tracking-wider text-amber-400/90 mt-0.5">
               PAUSED
             </span>
           </div>
@@ -144,7 +144,7 @@ const AnimeLensReadout = memo(function AnimeLensReadout({
             <span className={`text-[11px] sm:text-xs font-mono font-bold tracking-tight ${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} tabular-nums`}>
               {Math.round(progressPercent)}%
             </span>
-            <span className={`text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest ${hasScenicBackdrop ? "text-white/50" : "text-[var(--text-muted)]"}`}>
+            <span className={`text-[7px] sm:text-[8px] font-sans font-bold uppercase tracking-widest ${hasScenicBackdrop ? "text-white/50" : "text-[var(--text-muted)]"}`}>
               FLOW
             </span>
           </div>
@@ -154,7 +154,7 @@ const AnimeLensReadout = memo(function AnimeLensReadout({
               {String(currentSecond).padStart(2, "0")}s
             </span>
             <span
-              className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest"
+              className="text-[7px] sm:text-[8px] font-sans font-bold uppercase tracking-widest"
               style={{ color: phaseColor }}
             >
               RHYTHM
@@ -169,14 +169,14 @@ const AnimeLensReadout = memo(function AnimeLensReadout({
           {isPaused ? (
             <>
               <Play className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 fill-amber-300 ml-0.5" />
-              <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-amber-200 mt-0.5">
+              <span className="text-[7px] sm:text-[8px] font-sans font-bold uppercase tracking-widest text-amber-200 mt-0.5">
                 RESUME
               </span>
             </>
           ) : (
             <>
               <Pause className="w-4 h-4 sm:w-5 sm:h-5 text-white fill-white" />
-              <span className="text-[7px] sm:text-[8px] font-['Rajdhani'] font-bold uppercase tracking-widest text-white/90 mt-0.5">
+              <span className="text-[7px] sm:text-[8px] font-sans font-bold uppercase tracking-widest text-white/90 mt-0.5">
                 PAUSE
               </span>
             </>
@@ -277,7 +277,7 @@ const AnimeTelemetryRow = memo(function AnimeTelemetryRow({
       }`}
     >
       {isPaused ? (
-        <span className="text-amber-400 font-bold font-['Rajdhani'] uppercase tracking-wider text-xs animate-pulse">
+        <span className="text-amber-400 font-bold font-sans uppercase tracking-wider text-xs animate-pulse">
           {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
         </span>
       ) : (
@@ -324,7 +324,7 @@ const AnimeStretchNudgeButton = memo(function AnimeStretchNudgeButton({
   return (
     <button
       onClick={stretchNudge.onAction}
-      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-400/25 transition-all animate-pulse flex items-center justify-center gap-1.5 cursor-pointer"
+      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-400/25 transition-all animate-pulse flex items-center justify-center gap-1.5 cursor-pointer"
     >
       <Coffee className="w-3.5 h-3.5" />
       <span>{message}</span>
@@ -374,7 +374,7 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
         density === "compact"
           ? "max-w-sm sm:max-w-md p-3.5 sm:p-4.5"
           : "max-w-sm sm:max-w-xl lg:max-w-2xl p-4 sm:p-6"
-      } rounded-tl-[36px] rounded-bl-[44px] rounded-tr-[22px] rounded-br-[32px] ${
+      } rounded-tl-[calc(var(--aloft-radius-xl)_*_1.5)] rounded-bl-[calc(var(--aloft-radius-xl)_*_1.5)] rounded-tr-[var(--aloft-radius-xl)] rounded-br-[calc(var(--aloft-radius-xl)_*_1.5)] ${
         hasScenicBackdrop
           ? "border border-white/[0.14] bg-black/35 text-white backdrop-blur-xl shadow-[0_18px_45px_rgba(0,0,0,0.65)]"
           : "border border-[var(--border-subtle)] bg-[var(--surface-1)]/90 text-[var(--text-primary)] backdrop-blur-xl shadow-[var(--card-shadow)]"
@@ -438,7 +438,7 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                 data-testid="my-timer-badge"
                 className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider backdrop-blur-md shadow-sm"
                 style={{
-                  fontFamily: "'Rajdhani', sans-serif",
+                  fontFamily: "var(--aloft-font-interface)",
                   color: phaseColor,
                   backgroundColor: "rgba(0, 0, 0, 0.5)",
                   borderColor: "rgba(255, 255, 255, 0.15)",
@@ -463,7 +463,7 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                   className={`text-xs font-semibold ${
                     hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
                   } truncate tracking-wide`}
-                  style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                  style={{ fontFamily: "var(--aloft-font-interface)" }}
                 >
                   {title || subtitle || phaseLabel}
                 </span>
@@ -543,7 +543,7 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                 }
                 onClick={primaryAction.onClick}
                 disabled={primaryAction.disabled || primaryAction.isLoading}
-                className={`w-full sm:w-28 flex items-center justify-center gap-2 py-2 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer shadow-md active:scale-95 disabled:opacity-50 ${
+                className={`w-full sm:w-28 flex items-center justify-center gap-2 py-2 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-all cursor-pointer shadow-md active:scale-95 disabled:opacity-50 ${
                   isPaused
                     ? "bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/50 text-amber-300"
                     : hasScenicBackdrop
@@ -581,7 +581,7 @@ export const AnimeTimerDock = memo(function AnimeTimerDock({
                 data-testid={sec.testId}
                 onClick={sec.onClick}
                 disabled={sec.disabled || sec.isLoading}
-                className={`w-full sm:w-28 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer disabled:opacity-50 ${
+                className={`w-full sm:w-28 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-all cursor-pointer disabled:opacity-50 ${
                   sec.variant === "end"
                     ? hasScenicBackdrop
                       ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"

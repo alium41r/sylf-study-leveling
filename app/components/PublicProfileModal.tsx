@@ -158,7 +158,7 @@ function AttributeRadar({ values }: { values: Record<CognitiveStatKey, number> }
               fill="var(--text-primary)"
               fontSize="10"
               fontWeight={700}
-              style={{ fontFamily: "'Rajdhani', sans-serif", letterSpacing: "0.12em" }}
+              style={{ fontFamily: "var(--aloft-font-interface)", letterSpacing: "0.12em" }}
             >
               {o.label}
             </text>
@@ -169,7 +169,7 @@ function AttributeRadar({ values }: { values: Record<CognitiveStatKey, number> }
               fill="var(--accent-text-light)"
               fontSize="10"
               fontWeight={700}
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               {value}
             </text>
@@ -614,7 +614,7 @@ export function PublicProfileModal() {
                   initial="initial"
                   animate="animate"
                   exit="exit"
-                  className="absolute top-4 left-1/2 z-50 px-4 py-2 rounded-xl bg-bg-abyss/95 border border-accent-primary/50 text-text-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider shadow-2xl flex items-center gap-2 backdrop-blur-md pointer-events-none"
+                  className="absolute top-4 left-1/2 z-50 px-4 py-2 rounded-xl bg-bg-abyss/95 border border-accent-primary/50 text-text-primary text-xs font-sans font-bold uppercase tracking-wider shadow-2xl flex items-center gap-2 backdrop-blur-md pointer-events-none"
                 >
                   <SylvieIcon size={14} className="text-accent-primary animate-spin" />
                   <span>{toastMsg}</span>
@@ -682,7 +682,7 @@ export function PublicProfileModal() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <span className="text-4xl select-none font-bold font-['Rajdhani'] text-emerald-400">
+                        <span className="text-4xl select-none font-bold font-sans text-emerald-400">
                           {(dossier?.name || dossier?.username || "S").charAt(0).toUpperCase()}
                         </span>
                       )}
@@ -708,7 +708,7 @@ export function PublicProfileModal() {
                         />
                         {(dossier.isOnline || dossier.isStudying) && (
                           <span
-                            className="absolute -bottom-1.5 -right-0.5 text-[0.55rem] font-['Rajdhani'] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-bg-abyss/90 border border-border-subtle"
+                            className="absolute -bottom-1.5 -right-0.5 text-[0.55rem] font-sans font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-bg-abyss/90 border border-border-subtle"
                             style={{
                               color: dossier.isStudying ? "var(--accent-cyan)" : "#10b981",
                             }}
@@ -723,7 +723,7 @@ export function PublicProfileModal() {
                   {/* Name & Badges */}
                   <div className="mb-1">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-2xl font-bold font-['Rajdhani'] text-text-primary tracking-wide">
+                      <h2 className="text-2xl font-bold font-serif text-text-primary tracking-wide">
                         {dossier?.name || dossier?.username || "Scholar"}
                       </h2>
                       {dossier && (
@@ -735,7 +735,7 @@ export function PublicProfileModal() {
 
                     <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                       <span
-                        className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2.5 py-0.5 rounded shadow-sm"
+                        className="text-[10px] font-bold font-sans uppercase tracking-wider px-2.5 py-0.5 rounded shadow-sm"
                         style={{
                           background: "var(--accent-primary-dim)",
                           color: "var(--accent-text-light)",
@@ -744,10 +744,10 @@ export function PublicProfileModal() {
                       >
                         {classInfo?.name || "Scholar"}
                       </span>
-                      <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm">
+                      <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm">
                         {dossier?.hunterRank ? `Rank ${dossier.hunterRank}` : "Rank Classified"}
                       </span>
-                      <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded bg-bg-abyss/80 text-text-secondary border border-border-subtle shadow-sm">
+                      <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded bg-bg-abyss/80 text-text-secondary border border-border-subtle shadow-sm">
                         {currentTitle}
                       </span>
                     </div>
@@ -760,7 +760,7 @@ export function PublicProfileModal() {
                     <button
                       type="button"
                       onClick={handleEditProfile}
-                      className="btn-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-md"
+                      className="btn-primary text-xs font-sans font-bold uppercase tracking-wider px-4 py-2 rounded-xl flex items-center gap-2 transition-all shadow-md"
                       style={{
                         background:
                           "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
@@ -778,7 +778,7 @@ export function PublicProfileModal() {
                           type="button"
                           onClick={handleSendMessage}
                           disabled={actionLoading}
-                          className="px-4 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-primary border border-border-subtle hover:border-accent-primary transition-all flex items-center gap-2 shadow-sm cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-sans font-bold uppercase tracking-wider text-text-primary border border-border-subtle hover:border-accent-primary transition-all flex items-center gap-2 shadow-sm cursor-pointer"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
                           <span>Message</span>
@@ -791,7 +791,7 @@ export function PublicProfileModal() {
                             type="button"
                             onClick={() => setActionsMenuOpen((prev) => !prev)}
                             disabled={actionLoading}
-                            className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm group cursor-pointer"
+                            className="px-3.5 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 transition-all shadow-sm group cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5 text-emerald-400" />
                             <span>Friends</span>
@@ -825,7 +825,7 @@ export function PublicProfileModal() {
                                       confirmText: "Remove Friend",
                                     });
                                   }}
-                                  className="w-full px-3.5 py-2.5 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                                  className="w-full px-3.5 py-2.5 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                                 >
                                   <UserMinus className="w-4 h-4 text-rose-400" />
                                   <span>Remove Friend</span>
@@ -844,7 +844,7 @@ export function PublicProfileModal() {
                                       confirmText: "Block Scholar",
                                     });
                                   }}
-                                  className="w-full px-3.5 py-2.5 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-500 hover:text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors border-t border-border-subtle/50 cursor-pointer"
+                                  className="w-full px-3.5 py-2.5 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-500 hover:text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors border-t border-border-subtle/50 cursor-pointer"
                                 >
                                   <Ban className="w-4 h-4 text-rose-500" />
                                   <span>Block Scholar</span>
@@ -855,7 +855,7 @@ export function PublicProfileModal() {
                         </div>
                       ) : relationship === "BLOCKED" ? (
                         <div className="flex items-center gap-2">
-                          <span className="px-3 py-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="px-3 py-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5">
                             <Ban className="w-3.5 h-3.5 text-rose-400" />
                             <span>Blocked</span>
                           </span>
@@ -872,7 +872,7 @@ export function PublicProfileModal() {
                               });
                             }}
                             disabled={actionLoading}
-                            className="px-3.5 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/60 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
+                            className="px-3.5 py-2 rounded-xl bg-bg-abyss/90 hover:bg-bg-shadow text-xs font-sans font-bold uppercase tracking-wider text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/60 transition-all flex items-center gap-1.5 shadow-sm cursor-pointer"
                           >
                             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                             <span>Unblock</span>
@@ -880,7 +880,7 @@ export function PublicProfileModal() {
                         </div>
                       ) : relationship === "PENDING_SENT" ? (
                         <div className="flex items-center gap-2">
-                          <span className="px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5">
+                          <span className="px-3.5 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 text-amber-400" />
                             <span>Request Sent</span>
                           </span>
@@ -908,7 +908,7 @@ export function PublicProfileModal() {
                             type="button"
                             onClick={handleAddFriend}
                             disabled={actionLoading}
-                            className="btn-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider px-4 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                            className="btn-primary text-xs font-sans font-bold uppercase tracking-wider px-4 py-2 rounded-xl transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
                             style={{
                               background:
                                 "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
@@ -952,7 +952,7 @@ export function PublicProfileModal() {
                                         confirmText: "Block Scholar",
                                       });
                                     }}
-                                    className="w-full px-3.5 py-2 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                                    className="w-full px-3.5 py-2 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                                   >
                                     <Ban className="w-3.5 h-3.5 text-rose-400" />
                                     <span>Block Scholar</span>
@@ -995,7 +995,7 @@ export function PublicProfileModal() {
                                       confirmText: "Block Scholar",
                                     });
                                   }}
-                                  className="w-full px-3.5 py-2 text-left text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
+                                  className="w-full px-3.5 py-2 text-left text-xs font-sans font-bold uppercase tracking-wider text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 transition-colors cursor-pointer"
                                 >
                                   <Ban className="w-3.5 h-3.5 text-rose-400" />
                                   <span>Block Scholar</span>
@@ -1014,11 +1014,11 @@ export function PublicProfileModal() {
             {/* ─── Content Body (Split Layout) ───────────────────────── */}
             <div className="flex-1 overflow-y-auto p-6 sm:p-8">
               {isLoading ? (
-                <div className="py-20 text-center text-text-muted font-['Rajdhani'] font-medium animate-pulse">
+                <div className="py-20 text-center text-text-muted font-sans font-medium animate-pulse">
                   Accessing System Records...
                 </div>
               ) : error ? (
-                <div className="py-20 text-center text-rose-400 font-['Rajdhani'] font-bold">
+                <div className="py-20 text-center text-rose-400 font-sans font-bold">
                   {error}
                 </div>
               ) : dossier ? (
@@ -1027,10 +1027,10 @@ export function PublicProfileModal() {
                     <div className="w-16 h-16 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-4 shadow-lg">
                       <Lock className="w-8 h-8 text-text-muted" />
                     </div>
-                    <h3 className="text-xl font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider mb-2">
+                    <h3 className="text-xl font-bold font-sans text-text-primary uppercase tracking-wider mb-2">
                       Classified Scholar Dossier
                     </h3>
-                    <p className="text-sm text-text-muted font-['Rajdhani'] leading-relaxed mb-6">
+                    <p className="text-sm text-text-muted font-sans leading-relaxed mb-6">
                       {relationship === "BLOCKED"
                         ? "You have blocked this scholar. Unblock them to restore profile access and interaction."
                         : "This scholar has set their profile visibility to private. Full stats, custom builds, and records are restricted to confirmed connections."}
@@ -1040,7 +1040,7 @@ export function PublicProfileModal() {
                         type="button"
                         onClick={handleAddFriend}
                         disabled={actionLoading}
-                        className="btn-primary text-xs font-['Rajdhani'] font-bold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2"
+                        className="btn-primary text-xs font-sans font-bold uppercase tracking-wider px-5 py-2.5 rounded-xl transition-all shadow-md flex items-center gap-2"
                         style={{
                           background:
                             "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
@@ -1065,7 +1065,7 @@ export function PublicProfileModal() {
                         {/* Vector Character Sprite on Stage */}
                         <div className="relative z-10 flex flex-col items-center justify-center transform group-hover:scale-105 transition-transform duration-300">
                           <TargetPixelCompanion companion={dossier.companion} size={260} label={`${dossier.username} companion`} autoplay />
-                          <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-accent-text-light mt-2">
+                          <span className="text-xs font-bold font-sans uppercase tracking-widest text-accent-text-light mt-2">
                             {classInfo?.name || "Scholar"} Stage
                           </span>
                         </div>
@@ -1086,7 +1086,7 @@ export function PublicProfileModal() {
                           <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id)}
-                            className={`px-4 py-2 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                            className={`px-4 py-2 rounded-xl text-xs font-sans font-bold uppercase tracking-wider transition-all cursor-pointer ${
                               activeTab === tab.id
                                 ? "bg-accent-primary text-accent-foreground shadow-md"
                                 : "text-text-muted hover:text-text-primary hover:bg-bg-abyss/60"
@@ -1106,17 +1106,17 @@ export function PublicProfileModal() {
                         >
                           {/* Bio / Thesis */}
                           <div className="system-card p-5 rounded-xl bg-bg-panel/80 border border-border-subtle">
-                            <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light block mb-2">
+                            <span className="text-xs font-bold font-sans uppercase tracking-wider text-accent-text-light block mb-2">
                               Scholar Thesis & Bio
                             </span>
-                            <p className="text-sm text-text-secondary leading-relaxed font-['Rajdhani']">
+                            <p className="text-sm text-text-secondary leading-relaxed font-sans">
                               {dossier.bio || "No thesis established in the system."}
                             </p>
                           </div>
 
                           {/* Social Networks & Connected Accounts */}
                           <div className="system-card p-5 rounded-xl bg-bg-panel/80 border border-border-subtle">
-                            <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light block mb-3">
+                            <span className="text-xs font-bold font-sans uppercase tracking-wider text-accent-text-light block mb-3">
                               Connected Accounts & Socials
                             </span>
                             <div className="flex items-center gap-2.5 flex-wrap">
@@ -1165,7 +1165,7 @@ export function PublicProfileModal() {
                               {!dossier.connectedAccounts?.github &&
                                 !dossier.connectedAccounts?.discord &&
                                 !dossier.connectedAccounts?.instagram && (
-                                  <span className="text-xs text-text-muted font-['Rajdhani']">
+                                  <span className="text-xs text-text-muted font-sans">
                                     No public connected accounts linked.
                                   </span>
                                 )}
@@ -1175,10 +1175,10 @@ export function PublicProfileModal() {
                           {/* Quick Stats Grid */}
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                             <div className="system-card p-4 rounded-xl bg-bg-panel/80 border border-border-subtle flex flex-col">
-                              <span className="text-[10px] text-text-muted font-['Rajdhani'] uppercase">
+                              <span className="text-[10px] text-text-muted font-sans uppercase">
                                 Registry Date
                               </span>
-                              <span className="text-sm font-bold font-['Rajdhani'] text-text-primary mt-0.5 truncate">
+                              <span className="text-sm font-bold font-sans text-text-primary mt-0.5 truncate">
                                 {dossier.createdAt
                                   ? new Date(dossier.createdAt).toLocaleDateString(undefined, {
                                       day: "numeric",
@@ -1189,18 +1189,18 @@ export function PublicProfileModal() {
                               </span>
                             </div>
                             <div className="system-card p-4 rounded-xl bg-bg-panel/80 border border-border-subtle flex flex-col">
-                              <span className="text-[10px] text-text-muted font-['Rajdhani'] uppercase flex items-center gap-1.5">
+                              <span className="text-[10px] text-text-muted font-sans uppercase flex items-center gap-1.5">
                                 <QuestEmblemIcon size={12} className="text-accent-primary" />
                                 Quests Cleared
                               </span>
-                              <span className="text-sm font-bold font-['Rajdhani'] text-text-primary mt-0.5">
+                              <span className="text-sm font-bold font-sans text-text-primary mt-0.5">
                                 {dossier.completedQuestsCount !== undefined
                                   ? `${dossier.completedQuestsCount} Quests`
                                   : "Classified"}
                               </span>
                             </div>
                             <div className="system-card p-4 rounded-xl bg-bg-panel/80 border border-border-subtle flex flex-col">
-                              <span className="text-[10px] text-text-muted font-['Rajdhani'] uppercase">
+                              <span className="text-[10px] text-text-muted font-sans uppercase">
                                 Today&apos;s Focus
                               </span>
                               <span className="text-sm font-bold font-mono text-accent-text-light mt-0.5">
@@ -1210,11 +1210,11 @@ export function PublicProfileModal() {
                               </span>
                             </div>
                             <div className="system-card p-4 rounded-xl bg-bg-panel/80 border border-border-subtle flex flex-col">
-                              <span className="text-[10px] text-text-muted font-['Rajdhani'] uppercase">
+                              <span className="text-[10px] text-text-muted font-sans uppercase">
                                 Last Active
                               </span>
                               <span
-                                className={`text-sm font-bold font-['Rajdhani'] mt-0.5 truncate ${
+                                className={`text-sm font-bold font-sans mt-0.5 truncate ${
                                   dossier.isOnline ? "text-emerald-400" : "text-text-primary"
                                 }`}
                               >
@@ -1246,7 +1246,7 @@ export function PublicProfileModal() {
                                 <div className="w-1.5 h-1.5 rotate-45 bg-accent-primary shadow-[0_0_8px_var(--accent-primary)]" />
                                 <div className="h-px w-16 bg-gradient-to-l from-transparent to-accent-primary/60" />
                               </div>
-                              <h3 className="text-center text-lg font-black font-['Rajdhani'] tracking-[0.3em] uppercase text-text-primary mt-1">
+                              <h3 className="text-center text-lg font-black font-sans tracking-[0.3em] uppercase text-text-primary mt-1">
                                 Solo Player
                               </h3>
                               <div className="flex items-center justify-center gap-2 mt-1">
@@ -1258,13 +1258,13 @@ export function PublicProfileModal() {
                               {/* Badges: Hunter Rank & Weekly Streak */}
                               <div className="flex items-center justify-center gap-2.5 mt-5 flex-wrap">
                                 {dossier.hunterRank && (
-                                  <span className="px-4 py-1 rounded-full border border-emerald-400/40 text-emerald-300 text-[11px] font-bold font-['Rajdhani'] uppercase tracking-[0.2em] bg-emerald-400/5">
+                                  <span className="px-4 py-1 rounded-full border border-emerald-400/40 text-emerald-300 text-[11px] font-bold font-sans uppercase tracking-[0.2em] bg-emerald-400/5">
                                     {dossier.hunterRank} Rank
                                   </span>
                                 )}
                                 {dossier.streakDays !== undefined && (
                                   <span
-                                    className="px-4 py-1 rounded-full border border-amber-400/40 text-amber-300 text-[11px] font-bold font-['Rajdhani'] uppercase tracking-[0.2em] bg-amber-400/5 flex items-center gap-1.5 shadow-[0_0_12px_rgba(251,191,36,0.08)]"
+                                    className="px-4 py-1 rounded-full border border-amber-400/40 text-amber-300 text-[11px] font-bold font-sans uppercase tracking-[0.2em] bg-amber-400/5 flex items-center gap-1.5 shadow-[0_0_12px_rgba(251,191,36,0.08)]"
                                     title={`Weekly Streak: ${dossier.streakDays} consecutive week${dossier.streakDays === 1 ? "" : "s"}`}
                                   >
                                     <StreakFlameIcon size={14} className="text-amber-400" />
@@ -1275,10 +1275,10 @@ export function PublicProfileModal() {
 
                               {dossier.level !== undefined && (
                                 <div className="text-center mt-4">
-                                  <p className="text-[10px] uppercase tracking-[0.35em] text-text-muted font-['Rajdhani'] font-bold">
+                                  <p className="text-[10px] uppercase tracking-[0.35em] text-text-muted font-sans font-bold">
                                     Level
                                   </p>
-                                  <p className="text-5xl font-black font-['Rajdhani'] text-text-primary leading-none mt-1">
+                                  <p className="text-5xl font-black font-sans text-text-primary leading-none mt-1">
                                     {dossier.level}
                                   </p>
                                   <div className="h-0.5 w-10 mx-auto mt-2 bg-gradient-to-r from-transparent via-accent-primary to-transparent" />
@@ -1286,10 +1286,10 @@ export function PublicProfileModal() {
                               )}
 
                               <div className="flex items-center justify-between mt-6 mb-1">
-                                <p className="text-sm font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+                                <p className="text-sm font-bold font-sans uppercase tracking-wider text-text-primary">
                                   Attributes
                                 </p>
-                                <p className="text-[10px] font-['Rajdhani'] text-text-muted">
+                                <p className="text-[10px] font-sans text-text-muted">
                                   MAX: {statCap} (Level {dossier.level ?? 1})
                                 </p>
                                 {isSelf ? (
@@ -1315,14 +1315,14 @@ export function PublicProfileModal() {
                                 dossier.xpToNextLevel > 0 && (
                                   <div className="mt-6 pt-5 border-t border-border-subtle">
                                     <div className="flex justify-between items-baseline">
-                                      <span className="text-[10px] uppercase tracking-[0.25em] text-text-muted font-['Rajdhani'] font-bold">
+                                      <span className="text-[10px] uppercase tracking-[0.25em] text-text-muted font-sans font-bold">
                                         Experience Points
                                       </span>
-                                      <span className="text-xs font-bold font-['Rajdhani'] text-accent-text-light">
+                                      <span className="text-xs font-bold font-sans text-accent-text-light">
                                         {Math.min(100, Math.round((dossier.currentXP / dossier.xpToNextLevel) * 100))}%
                                       </span>
                                     </div>
-                                    <p className="text-center text-3xl font-bold font-['Rajdhani'] text-text-primary mt-2">
+                                    <p className="text-center text-3xl font-bold font-sans text-text-primary mt-2">
                                       {dossier.currentXP.toLocaleString()}
                                     </p>
                                     <div className="h-2 rounded-full bg-bg-void/80 border border-border-subtle overflow-hidden mt-2">
@@ -1336,10 +1336,10 @@ export function PublicProfileModal() {
                                       />
                                     </div>
                                     <div className="flex justify-between items-center mt-4">
-                                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-['Rajdhani'] font-bold">
+                                      <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-sans font-bold">
                                         Weekly Streak
                                       </span>
-                                      <span className="text-xs font-bold font-['Rajdhani'] text-amber-400 flex items-center gap-1.5">
+                                      <span className="text-xs font-bold font-sans text-amber-400 flex items-center gap-1.5">
                                         <StreakFlameIcon size={14} className="text-amber-400" />
                                         <span>{dossier.streakDays ?? 0} {(dossier.streakDays ?? 0) === 1 ? "Week" : "Weeks"}</span>
                                       </span>
@@ -1347,23 +1347,23 @@ export function PublicProfileModal() {
                                     {nextRank ? (
                                       <>
                                         <div className="flex justify-between items-center mt-3 pt-3 border-t border-border-subtle/50">
-                                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-['Rajdhani'] font-bold">
+                                          <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-sans font-bold">
                                             Next Rank
                                           </span>
-                                          <span className="text-xs font-bold font-['Rajdhani'] text-accent-cyan">
+                                          <span className="text-xs font-bold font-sans text-accent-cyan">
                                             {nextRank.display} Rank
                                           </span>
                                         </div>
-                                        <p className="text-right text-[10px] text-text-muted font-['Rajdhani'] mt-0.5">
+                                        <p className="text-right text-[10px] text-text-muted font-sans mt-0.5">
                                           Level {nextRank.level} needed
                                         </p>
                                       </>
                                     ) : (
                                       <div className="flex justify-between items-center mt-3 pt-3 border-t border-border-subtle/50">
-                                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-['Rajdhani'] font-bold">
+                                        <span className="text-[10px] uppercase tracking-[0.2em] text-text-muted font-sans font-bold">
                                           Rank Status
                                         </span>
-                                        <span className="text-xs font-bold font-['Rajdhani'] text-amber-400">
+                                        <span className="text-xs font-bold font-sans text-amber-400">
                                           Apex Tier (Max)
                                         </span>
                                       </div>
@@ -1374,10 +1374,10 @@ export function PublicProfileModal() {
                           ) : (
                             <div className="p-8 text-center bg-bg-panel/80 border border-border-subtle rounded-xl flex flex-col items-center justify-center">
                               <Lock className="w-8 h-8 text-text-muted mb-2" />
-                              <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider">
+                              <h4 className="text-sm font-bold font-sans text-text-primary uppercase tracking-wider">
                                 Cognitive Stats Classified
                               </h4>
-                              <p className="text-xs text-text-muted font-['Rajdhani'] mt-1 max-w-sm">
+                              <p className="text-xs text-text-muted font-sans mt-1 max-w-sm">
                                 This scholar has restricted their stat records to confirmed connections.
                               </p>
                             </div>
@@ -1387,11 +1387,11 @@ export function PublicProfileModal() {
                           {isEffectiveSelf && selfCog && showTrain && (
                             <div className="system-card p-5 rounded-xl border border-accent-primary-mid bg-bg-void/60">
                               <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
-                                <h4 className="text-sm font-bold font-['Rajdhani'] text-accent-text-light uppercase tracking-wider">
+                                <h4 className="text-sm font-bold font-sans text-accent-text-light uppercase tracking-wider">
                                   Train Attributes
                                 </h4>
                                 <div className="flex items-center gap-3">
-                                  <span className="text-xs font-bold font-['Rajdhani'] text-text-secondary">
+                                  <span className="text-xs font-bold font-sans text-text-secondary">
                                     <span className="text-amber-400">{selfCog.skillPoints} SP</span> ·{" "}
                                     <span className="text-cyan-400">{selfCog.sylph} Sylph</span>
                                   </span>
@@ -1400,7 +1400,7 @@ export function PublicProfileModal() {
                                       <button
                                         key={c}
                                         onClick={() => setCogCurrency(c)}
-                                        className={`px-3 py-1 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider transition-colors ${
+                                        className={`px-3 py-1 text-[10px] font-bold font-sans uppercase tracking-wider transition-colors ${
                                           cogCurrency === c
                                             ? "bg-accent-primary text-accent-foreground"
                                             : "text-text-muted hover:text-text-primary"
@@ -1412,11 +1412,11 @@ export function PublicProfileModal() {
                                   </div>
                                 </div>
                               </div>
-                              <p className="text-[10px] text-text-muted font-['Rajdhani'] mb-3">
+                              <p className="text-[10px] text-text-muted font-sans mb-3">
                                 +5 per train. Costs scale with each stat band — SP is the premium path.
                               </p>
                               {cogFeedback && (
-                                <p className="text-[11px] font-['Rajdhani'] font-semibold text-accent-green mb-2">
+                                <p className="text-[11px] font-sans font-semibold text-accent-green mb-2">
                                   {cogFeedback}
                                 </p>
                               )}
@@ -1427,10 +1427,10 @@ export function PublicProfileModal() {
                                     className="flex items-center justify-between gap-3 p-2.5 rounded-lg bg-bg-abyss/70 border border-border-subtle"
                                   >
                                     <div className="min-w-0">
-                                      <span className="text-xs font-bold font-['Rajdhani'] text-text-primary">
+                                      <span className="text-xs font-bold font-sans text-text-primary">
                                         {COGNITIVE_STATS[a.key as CognitiveStatKey].label}
                                       </span>
-                                      <span className="text-[10px] text-text-muted font-['Rajdhani'] ml-2">
+                                      <span className="text-[10px] text-text-muted font-sans ml-2">
                                         {a.value}/100 · {a.perkName} T{a.tier}
                                       </span>
                                     </div>
@@ -1438,7 +1438,7 @@ export function PublicProfileModal() {
                                       <button
                                         disabled={cogBusy !== null}
                                         onClick={() => handleCogInvest(a.key)}
-                                        className="shrink-0 px-3.5 py-1.5 rounded-full text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
+                                        className="shrink-0 px-3.5 py-1.5 rounded-full text-[10px] font-bold font-sans uppercase tracking-wider transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50"
                                         style={{
                                           background: "var(--accent-primary-dim)",
                                           border: "1px solid var(--accent-primary-mid)",
@@ -1450,7 +1450,7 @@ export function PublicProfileModal() {
                                           : `+5 · ${cogCurrency === "sp" ? `${a.costSp} SP` : `${a.costSylph} Sylph`}`}
                                       </button>
                                     ) : (
-                                      <span className="shrink-0 px-3 py-1 rounded-full text-[10px] font-bold font-['Rajdhani'] uppercase text-accent-green border border-accent-green/40 bg-accent-green/10">
+                                      <span className="shrink-0 px-3 py-1 rounded-full text-[10px] font-bold font-sans uppercase text-accent-green border border-accent-green/40 bg-accent-green/10">
                                         {a.value >= 100 ? "Maxed" : `Cap ${selfCog.cap}`}
                                       </span>
                                     )}
@@ -1483,10 +1483,10 @@ export function PublicProfileModal() {
                                 <div className="w-12 h-12 rounded-2xl bg-bg-abyss/80 border border-border-subtle flex items-center justify-center mb-3 text-text-muted">
                                   <Lock className="w-6 h-6" />
                                 </div>
-                                <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider">
+                                <h4 className="text-sm font-bold font-sans text-text-primary uppercase tracking-wider">
                                   Achievement Archives Restricted
                                 </h4>
-                                <p className="text-xs text-text-muted font-['Rajdhani'] mt-1 max-w-sm">
+                                <p className="text-xs text-text-muted font-sans mt-1 max-w-sm">
                                   This scholar has chosen to keep their earned milestones and titles private.
                                 </p>
                               </div>
@@ -1505,10 +1505,10 @@ export function PublicProfileModal() {
                                     }`}
                                   />
                                 </div>
-                                <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider">
+                                <h4 className="text-sm font-bold font-sans text-text-primary uppercase tracking-wider">
                                   No Achievements Unlocked Yet
                                 </h4>
-                                <p className="text-xs text-text-muted font-['Rajdhani'] mt-1 max-w-sm">
+                                <p className="text-xs text-text-muted font-sans mt-1 max-w-sm">
                                   {isEffectiveSelf
                                     ? "Complete focus sessions, level up your hunter rank, and hit study milestones to unlock and claim rewards in your Codex."
                                     : "This scholar hasn't claimed any milestones from the Codex yet."}
@@ -1516,7 +1516,7 @@ export function PublicProfileModal() {
                                 {isEffectiveSelf && (
                                   <a
                                     href="/settings/achievements"
-                                    className="mt-4 px-4 py-2 rounded-xl text-xs font-bold font-['Rajdhani'] uppercase tracking-wider transition-all duration-200 hover:scale-105 inline-flex items-center gap-1.5"
+                                    className="mt-4 px-4 py-2 rounded-xl text-xs font-bold font-sans uppercase tracking-wider transition-all duration-200 hover:scale-105 inline-flex items-center gap-1.5"
                                     style={{
                                       background: "var(--accent-primary-dim)",
                                       border: "1px solid var(--accent-primary-mid)",
@@ -1531,13 +1531,13 @@ export function PublicProfileModal() {
                             ) : (
                               <div className="flex flex-col gap-3">
                                 <div className="flex items-center justify-between px-1">
-                                  <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+                                  <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-muted">
                                     Claimed Milestones ({dossier.recentAchievements?.length || 0})
                                   </span>
                                   {isEffectiveSelf && (
                                     <a
                                       href="/settings/achievements"
-                                      className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-cyan hover:underline inline-flex items-center gap-1"
+                                      className="text-[11px] font-bold font-sans uppercase tracking-wider text-accent-cyan hover:underline inline-flex items-center gap-1"
                                     >
                                       <span>Open Codex</span>
                                       <ExternalLink className="w-3 h-3" />
@@ -1569,11 +1569,11 @@ export function PublicProfileModal() {
                                         </div>
                                         <div className="flex flex-col min-w-0 flex-1">
                                           <div className="flex items-center justify-between gap-1">
-                                            <span className="text-xs font-bold font-['Rajdhani'] text-text-primary truncate">
+                                            <span className="text-xs font-bold font-sans text-text-primary truncate">
                                               {title}
                                             </span>
                                             <span
-                                              className="text-[9px] font-bold font-['Rajdhani'] uppercase tracking-wider px-1.5 py-0.5 rounded"
+                                              className="text-[9px] font-bold font-sans uppercase tracking-wider px-1.5 py-0.5 rounded"
                                               style={{
                                                 color: colors.main,
                                                 background: colors.glow,
@@ -1583,7 +1583,7 @@ export function PublicProfileModal() {
                                               {rarity}
                                             </span>
                                           </div>
-                                          <div className="flex items-center justify-between text-[10px] text-text-muted mt-0.5 font-['Rajdhani']">
+                                          <div className="flex items-center justify-between text-[10px] text-text-muted mt-0.5 font-sans">
                                             <span className="truncate">{category}</span>
                                             <span className="font-mono text-[9px]">
                                               {new Date(ach.claimedAt).toLocaleDateString()}

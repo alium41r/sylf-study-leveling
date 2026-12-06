@@ -6,6 +6,7 @@ import { useFocusTools } from "../FocusToolsContext";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
+import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
 import { SylvieIcon } from "@/app/components/icons";
 import type { ChatSessionSummary } from "@/lib/ai/sylvie/chat-client";
 import styles from "@/app/components/system/chat/Chat.module.css";
@@ -15,7 +16,7 @@ export default function AiAssistantTool() {
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false), [historyError, setHistoryError] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
-  const chat = useSylvieChat({ pageContext: { path: "/focus", subject: subjectName || undefined }, onSession: value => {
+  const chat = useSylvieChat({ pageContext: { path: "/focus", subject: subjectName || undefined }, rich: true, onSession: value => {
     if (value.session) setSessions(previous => [value.session!, ...previous.filter(session => session.id !== value.sessionId)]);
   } });
   useEffect(() => {
@@ -31,6 +32,8 @@ export default function AiAssistantTool() {
   }, []);
   const { send: sendChat, draft: input, setDraft: setInput } = chat;
   const confirm = useCallback((token: string) => { void sendChat("Confirm change", null, token); }, [sendChat]);
+  const answer = useCallback((choice: string) => { void sendChat(choice, null, undefined, { asAnswer: true }); }, [sendChat]);
+  const retryStep = useCallback((title: string) => { void sendChat(`Retry the step "${title}"`); }, [sendChat]);
   const saveNote = useCallback((text: string) => {
     try {
       const key = `focus_scratchpad_${subjectName ? subjectName.toLowerCase().replace(/\s+/g, "_") : "general"}`;
@@ -66,7 +69,7 @@ export default function AiAssistantTool() {
         }}><Trash2 size={14} /></button>
       </div>)}
     </section> : <ChatConversation compact messages={chat.messages} busy={chat.busy} loading={chat.loading} historyError={chat.historyError} viewKey={chat.viewKey}
-      onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference} onSave={saveNote}
+      onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference} onSave={saveNote} onAnswer={answer} onRetryStep={retryStep}
       empty={<div className={styles.empty}><SylvieIcon size={32} /><h2>What can I help you with?</h2></div>} />}
     {skills.includes("analyst-logic-breakdown") && !historyOpen && <div className={styles.suggestions}>
       <button type="button" onClick={() => { void chat.send("Please decompose this problem/theorem into formal step-by-step logic and verify every premise."); }}><GitBranch size={12} /> Decompose Logic</button>
@@ -76,6 +79,8 @@ export default function AiAssistantTool() {
     <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} images={chat.media.images} onFilesAdded={chat.media.addFiles} onImageRemove={chat.media.remove} imageError={chat.media.error} uploading={chat.uploading} value={input} onChange={setInput} busy={chat.busy} disabled={chat.loading || historyOpen} onStop={chat.stop}
       placeholder={`Ask Sylvie about ${subjectName || "your studies"}…`} sendTitle="Send Message (Enter)"
       onSend={() => chat.submitDraft()}
+      captureControls={<ChoicesMenu choices={chat.choices} disabled={chat.busy || historyOpen} />}
+      header={!historyOpen && <ComposerStatus choices={chat.choices} answering={chat.answering} onAnswerFreely={chat.answerFreely} disabled={chat.busy} />}
       footer={<span className="truncate">{title}</span>} />
   </div>;
 }

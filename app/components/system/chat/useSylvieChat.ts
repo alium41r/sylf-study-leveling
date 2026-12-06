@@ -8,6 +8,10 @@ import type { SylviePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import type { ChatImage, ComposerImage } from "@/lib/ai/sylvie/image-contract";
 import { useComposerImages } from "./useComposerImages";
 import { currentCalendarPage } from "@/lib/ai/sylvie/calendar-page-context";
+import { boundQuestionEvent, boundSourceEvent, oneLine } from "@/lib/ai/sylvie/canvas-tools";
+import { mergeSource, mergeStep, readSylvieTrailers, type SylvieQuestion, type SylvieSource, type SylvieStep } from "@/lib/ai/sylvie/rich/trailers";
+import { thinkingForRequest } from "@/lib/ai/sylvie/rich/choices";
+import { useSylvieChoices } from "./useSylvieChoices";
 
 export interface ChatMessage {
   id: string; serverId?: number; role: "user" | "assistant"; content: string; createdAt?: string;
@@ -15,10 +19,22 @@ export interface ChatMessage {
   status?: "pending" | "streaming" | "complete" | "stopped" | "error" | "incomplete"; error?: string;
   pendingAction?: PendingSylvieAction; plannerHandoff?: SylviePlannerHandoff;
   attachments?: Array<ChatImage | ComposerImage>;
+  /** A reply on the chat surface, while it is live: the steps she showed, the question she ended on, the pages she found and what she is
+   * working on. A reply read back from history carries them in its stored trailers instead (`readSylvieTrailers`). */
+  steps?: SylvieStep[]; question?: SylvieQuestion | null; sources?: SylvieSource[]; label?: string;
 }
 interface Options {
   sessionId?: number | null; pageContext?: ChatRequest["pageContext"]; modelPreference?: string; multipart?: boolean;
   enabled?: boolean; onSession?: (value: ChatReply) => void; onQuotaRefresh?: () => void;
+  /** The website's Sylvie conversation: runs on the chat surface and sends the student's thinking and include choices. */
+  rich?: boolean;
+}
+/** The question the newest reply ended on, while it is still unanswered: the next message answers it. */
+export function openQuestion(messages: readonly ChatMessage[]): { messageId: string; question: SylvieQuestion } | null {
+  const last = messages.at(-1);
+  if (!last || last.role !== "assistant" || last.status === "pending" || last.status === "streaming" || last.status === "error") return null;
+  const question = last.question !== undefined ? last.question : readSylvieTrailers(last.content).question;
+  return question && !question.answer ? { messageId: last.id, question } : null;
 }
 const fromStored = (message: StoredChatMessage): ChatMessage => ({ ...message,
   id: `stored-${message.id}`, serverId: message.id, role: message.type === "USER" ? "user" : "assistant", status: message.truncated ? "incomplete" : "complete" });
@@ -42,6 +58,16 @@ export function useSylvieChat(options: Options) {
   const [reloadKey, setReloadKey] = useState(0);
   const [viewKey, setViewKey] = useState(0);
   const media = useComposerImages(viewKey);
+  const choices = useSylvieChoices(viewKey);
+  const choicesRef = useRef(choices);
+  const messagesRef = useRef(messages);
+  // A question the student chose not to answer with their next message (the composer's "Not an answer"), by its reply and id.
+  const [ignoredQuestion, setIgnoredQuestion] = useState<string | null>(null);
+  const ignoredRef = useRef(ignoredQuestion);
+  useLayoutEffect(() => { choicesRef.current = choices; messagesRef.current = messages; ignoredRef.current = ignoredQuestion; });
+  const open = openQuestion(messages);
+  const answering = open && `${open.messageId}:${open.question.id}` !== ignoredQuestion ? open.question : null;
+  const answerFreely = useCallback(() => { const now = openQuestion(messagesRef.current); setIgnoredQuestion(now ? `${now.messageId}:${now.question.id}` : null); }, []);
   const imageUrls = useRef(new Set<string>());
   useEffect(() => {
     const retained = new Set(messages.flatMap(message => message.attachments?.map(image => image.url) ?? []));
@@ -62,7 +88,7 @@ export function useSylvieChat(options: Options) {
     frame.current = null;
     const id = assistantId.current, content = partial.current;
     setMessages(previous => previous.map(message => message.id === id && ["pending", "streaming"].includes(message.status || "")
-      ? { ...message, content, status: "stopped", error: "Stopped. An incomplete reply may not be saved." } : message));
+      ? { ...message, content, label: undefined, status: "stopped", error: "Stopped. An incomplete reply may not be saved." } : message));
     setBusy(false);
     setUploading(false);
   }, []);
@@ -108,7 +134,8 @@ export function useSylvieChat(options: Options) {
     setLocalId(reply.sessionId); if (changed) latest.current.onSession?.(reply);
   }, []);
 
-  const send = useCallback(async (text: string, imageInput?: File | ComposerImage[] | null, confirmationToken?: string) => {
+  /** Sends one message. `asAnswer` (a choice she offered) always answers her open question; otherwise a typed message answers it unless the student said it is not an answer. */
+  const send = useCallback(async (text: string, imageInput?: File | ComposerImage[] | null, confirmationToken?: string, { asAnswer = false }: { asAnswer?: boolean } = {}) => {
     const images = Array.isArray(imageInput) ? imageInput : [];
     const file = imageInput instanceof File ? imageInput : undefined;
     if (request.current || loading || (!text.trim() && !file && !images.length)) return false;
@@ -116,12 +143,19 @@ export function useSylvieChat(options: Options) {
     const revision = ++epoch.current, turn = crypto.randomUUID();
     const userId = `${turn}-user`, aiId = `${turn}-assistant`;
     assistantId.current = aiId; partial.current = "";
+    // A message sent while her newest reply waits on a question answers it. A confirmation never does.
+    const waiting = confirmationToken ? null : openQuestion(messagesRef.current);
+    const asked = waiting && (asAnswer || `${waiting.messageId}:${waiting.question.id}` !== ignoredRef.current) ? waiting : null;
+    const answerWords = text.trim() || "(a picture)";
+    const rich = latest.current.rich === true;
+    const picked = choicesRef.current;
+    const updateReply = (change: (message: ChatMessage) => ChatMessage) => setMessages(previous => previous.map(message => message.id === aiId ? change(message) : message));
     const previews = images.map(image => {
       if (!image.file) return image;
       const url = URL.createObjectURL(image.file); imageUrls.current.add(url); return { ...image, url };
     });
     setBusy(true); setUploading(Boolean(file || images.length)); history.current?.abort();
-    setMessages(previous => [...previous,
+    setMessages(previous => [...previous.map(message => asked && message.id === asked.messageId ? { ...message, question: { ...asked.question, answer: answerWords } } : message),
       { id: userId, role: "user", content: text || "Sent an attachment.", attachmentName: file?.name, attachments: previews, status: "complete" },
       { id: aiId, role: "assistant", content: "", status: "pending" },
     ]);
@@ -131,20 +165,28 @@ export function useSylvieChat(options: Options) {
       const reply = await requestSylvieChat({ message: text, file, images, sessionId: session.current, confirmationToken,
         pageContext: page?.path === "/calendar" ? { ...page, calendar: currentCalendarPage() } : page, modelPreference: latest.current.modelPreference, multipart: latest.current.multipart,
         signal: controller.signal,
+        // A confirmation runs the signed change without a model call: it is sent exactly as before, with no surface or choices.
+        ...(rich && !confirmationToken ? { surface: "chat" as const, thinking: thinkingForRequest(picked.thinking), skills: picked.skills.length ? picked.skills : null } : {}),
+        ...(asked ? { answering: asked.question.id } : {}),
+        onStep: event => { if (current()) updateReply(message => ({ ...message, steps: mergeStep(message.steps ?? [], event) })); },
+        onQuestion: event => { const question = boundQuestionEvent(event); if (question && current()) updateReply(message => ({ ...message, question })); },
+        onSource: event => { const source = boundSourceEvent(event); if (source && current()) updateReply(message => ({ ...message, sources: mergeSource(message.sources ?? [], source) })); },
+        onLabel: label => { const words = oneLine(label, 80); if (words && current()) updateReply(message => ({ ...message, label: words })); },
         onStatus: phase => { if (current()) setUploading(phase === "uploading"); },
         onSession: value => { if (current()) adoptSession(value); },
         onDelta: delta => {
           if (!current()) return; partial.current += delta;
           if (frame.current === null) frame.current = requestAnimationFrame(flush);
         },
-        onReset: () => { if (current()) { partial.current = ""; flush(); } },
+        // A fallback attempt starts her reply again, and with it her steps, question and pages.
+        onReset: () => { if (current()) { partial.current = ""; flush(); updateReply(message => ({ ...message, steps: undefined, question: undefined, sources: undefined, label: undefined })); } },
       });
       if (!current()) return false;
       if (frame.current !== null) cancelAnimationFrame(frame.current); frame.current = null;
       adoptSession(reply);
       const content = reply.aiMessage?.content || reply.reply || reply.message || "No answer came through. Refresh the conversation before trying again.";
       setMessages(previous => previous.map(message => message.id === userId ? { ...message, serverId: reply.userMessage?.id, attachmentUrl: reply.userMessage?.attachmentUrl, attachments: reply.userMessage?.attachments, createdAt: reply.userMessage?.createdAt }
-        : message.id === aiId ? { ...message, content, status: reply.aiMessage?.truncated ? "incomplete" : "complete", serverId: reply.aiMessage?.id, createdAt: reply.aiMessage?.createdAt,
+        : message.id === aiId ? { ...message, content, label: undefined, status: reply.aiMessage?.truncated ? "incomplete" : "complete", serverId: reply.aiMessage?.id, createdAt: reply.aiMessage?.createdAt,
           modelUsed: reply.aiMessage?.modelUsed || reply.modelUsed,
           pendingAction: reply.aiMessage?.pendingAction ?? reply.pendingAction, plannerHandoff: reply.aiMessage?.plannerHandoff ?? reply.plannerHandoff } : message));
       invalidateClientCache("/api/system-messages"); invalidateClientCache("/api/chats");
@@ -159,7 +201,9 @@ export function useSylvieChat(options: Options) {
       if (frame.current !== null) cancelAnimationFrame(frame.current); frame.current = null;
       if (error instanceof ChatRequestError && error.status === 429) { setQuotaReached(true); latest.current.onQuotaRefresh?.(); }
       const message = error instanceof ChatRequestError ? error.message : "Connection interrupted. Refresh this conversation before trying again.";
-      setMessages(previous => previous.map(item => item.id === aiId ? { ...item, content: partial.current, status: "error", error: message } : item));
+      setMessages(previous => previous.map(item => item.id === aiId ? { ...item, content: partial.current, label: undefined, status: "error", error: message }
+        // Her question was not answered after all: it can be answered again.
+        : asked && item.id === asked.messageId && item.question?.answer === answerWords ? { ...item, question: asked.question } : item));
       return false;
     } finally { if (request.current === controller) { request.current = null; setBusy(false); setUploading(false); } }
   }, [loading, flush, adoptSession]);
@@ -187,5 +231,5 @@ export function useSylvieChat(options: Options) {
     setReloadKey(key => key + 1);
   }, [stop]);
   const reload = useCallback(() => { handledSession.current = undefined; invalidateClientCache("/api/system-messages"); setReloadKey(key => key + 1); }, []);
-  return { messages, busy, loading, historyError, quotaReached, viewKey, sessionId: localId, send, stop, selectSession, reload, media, uploading, draft, setDraft, submitDraft };
+  return { messages, busy, loading, historyError, quotaReached, viewKey, sessionId: localId, send, stop, selectSession, reload, media, uploading, draft, setDraft, submitDraft, choices, answering, answerFreely };
 }

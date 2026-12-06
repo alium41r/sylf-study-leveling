@@ -718,3 +718,48 @@ describe("the student's choices for a turn", () => {
     expect(mocks.cheap).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("the website's chat surface", () => {
+  it("runs on the canvas runtime with chat.md, every display tool but openWindow, and its own telemetry", async () => {
+    mocks.generate
+      .mockImplementationOnce(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => { opts.onTextDelta?.("Let me work it out."); return { text: "Let me work it out.", ...calls(["showSteps", { steps: [{ id: "solve", title: "Solve it" }] }], ["updateStep", { id: "solve", status: "done" }]) }; })
+      .mockImplementationOnce(async (_h: NormalizedMessage[], _s: string, _t: NormalizedTool[], opts: { onTextDelta?: (t: string) => void }) => { opts.onTextDelta?.("x = 2."); return { text: "x = 2." }; });
+    const list = await events(await POST(streamed("Solve 2x = 4", { surface: "chat" })));
+    expect(firstPrompt()).toContain("CHAT. This reply is shown in the student's Sylvie conversation on the Sylf website");
+    expect(firstPrompt()).not.toContain("CANVAS.");
+    const tools = advertisedNames();
+    expect(tools).toEqual(expect.arrayContaining(["showSteps", "updateStep", "askStudent", "searchWeb", "readWebPage"]));
+    expect(tools).not.toContain("openWindow");
+    expect(tools).not.toContain("googleSearch");
+    expect([0, 1].map((index) => options(index).telemetryStage)).toEqual(["sylvie_chat", "sylvie_chat_followup"]);
+    expect(options(0).streamTools).toBe(true);
+    expect(named(list, "step")).toEqual([{ id: "solve", title: "Solve it", status: "pending" }, { id: "solve", status: "done" }]);
+    const reply = named(list, "result")[0]!.reply as string;
+    expect(reply).toBe("Let me work it out.\n\nx = 2.");
+    expect(lastReply().content).toBe(`${reply}\n\n\`\`\`sylf-trail\n${JSON.stringify({ steps: [{ id: "solve", title: "Solve it", status: "done" }] })}\n\`\`\``);
+  });
+
+  it("refuses openWindow on the chat, as a tool it was never offered", async () => {
+    mocks.generate.mockResolvedValueOnce(calls(["openWindow", { id: "notes" }])).mockResolvedValueOnce({ text: "Done." });
+    const list = await events(await POST(streamed("Open my notes", { surface: "chat" })));
+    expect(list.some((item) => item.event === "action")).toBe(false);
+    const results = (mocks.generate.mock.calls[1]![0] as NormalizedMessage[]).at(-1)!.toolResults!;
+    expect((results[0]!.result as { error?: string }).error).toBe("This tool is not available for the current request.");
+  });
+
+  it("keeps her question with the reply and reads the student's answer to it", async () => {
+    mocks.generate.mockResolvedValueOnce(calls(["askStudent", { id: "board", question: "Which exam board?", choices: ["AQA", "OCR"], allowFree: true }]));
+    await events(await POST(streamed("Explain moments", { surface: "chat" })));
+    expect(lastReply().content).toContain("```sylf-question");
+    mocks.generate.mockResolvedValueOnce({ text: "For AQA, moments are…" });
+    await events(await POST(streamed("AQA", { surface: "chat", answering: "board" })));
+    const asked = mocks.messages.find((message) => message.content.includes("sylf-question"))!;
+    expect(asked.content).toContain('"answer":"AQA"');
+  });
+
+  it("stores a chat reply's Markdown images as links", async () => {
+    mocks.generate.mockResolvedValueOnce({ text: "See ![diagram](https://example.org/a.png)." });
+    await events(await POST(streamed("Show me", { surface: "chat" })));
+    expect(lastReply().content).not.toContain("![diagram]");
+  });
+});

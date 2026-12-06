@@ -25,23 +25,40 @@ export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; dis
     document.addEventListener("keydown", escape, true);
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
   }, [open]);
-  // Opened, the panel stays inside the window (a narrow phone or the Focus window) and the chosen level takes focus.
+  // Opened, the panel stays inside both the viewport and any clipping ancestor (such as a narrow Focus tool window), accounting for CSS zoom.
   useLayoutEffect(() => {
     if (!open || !panel.current) { setShift(0); return; }
-    const box = panel.current.getBoundingClientRect();
-    const room = (typeof window === "undefined" ? box.right : window.innerWidth) - 8;
-    setShift(box.right > room ? Math.max(-(box.left - 8), room - box.right) : box.left < 8 ? 8 - box.left : 0);
-    panel.current.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+    const element = panel.current;
+    const box = element.getBoundingClientRect();
+    const scale = element.offsetWidth > 0 ? box.width / element.offsetWidth : 1;
+    let minLeft = 8;
+    let maxRight = (typeof window === "undefined" ? box.right : window.innerWidth) - 8;
+    if (typeof getComputedStyle === "function") {
+      for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+        const computed = getComputedStyle(node);
+        const overflowX = computed.overflowX || computed.overflow;
+        if (overflowX === "hidden" || overflowX === "clip" || overflowX === "auto" || overflowX === "scroll") {
+          const clip = node.getBoundingClientRect();
+          if (clip.width > 0) {
+            minLeft = Math.max(minLeft, clip.left + 8);
+            maxRight = Math.min(maxRight, clip.right - 8);
+          }
+        }
+      }
+    }
+    const delta = box.right > maxRight ? Math.max(minLeft - box.left, maxRight - box.right) : box.left < minLeft ? minLeft - box.left : 0;
+    setShift(Math.round(delta / (scale || 1)));
+    element.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus({ preventScroll: true });
   }, [open]);
   const level = THINKING_CHOICES.find(choice => choice.value === choices.thinking) ?? THINKING_CHOICES[0]!;
   return <div ref={root} className={styles.choices}>
     <button ref={button} type="button" className={styles.choicesButton} data-active={Boolean(summary)} aria-expanded={open} aria-controls={panelId} disabled={disabled}
       title="How Sylvie thinks and what she includes" onClick={() => setOpen(now => !now)}>
-      <Sparkles size={15} aria-hidden="true" /><span>{summary ?? "Options"}</span><ChevronDown size={13} aria-hidden="true" />
+      <Sparkles size={12} aria-hidden="true" /><span>{summary ?? "Options"}</span><ChevronDown size={11} aria-hidden="true" />
     </button>
     {open && <div ref={panel} id={panelId} className={styles.choicesPanel} role="dialog" aria-label="Sylvie options" style={shift ? { transform: `translateX(${shift}px)` } : undefined}>
       <div className={styles.panelSection}>
-        <p className={styles.panelHeading}><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Brain size={14} aria-hidden="true" />Thinking</span></p>
+        <p className={styles.panelHeading}><span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Brain size={12} aria-hidden="true" />Thinking</span></p>
         <div className={styles.segmented} role="radiogroup" aria-label="How hard Sylvie thinks"
           onKeyDown={event => {
             const at = THINKING_CHOICES.findIndex(choice => choice.value === choices.thinking);
@@ -55,12 +72,12 @@ export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; dis
           {THINKING_CHOICES.map(choice => <button key={choice.value} type="button" role="radio" data-value={choice.value} aria-checked={choice.value === choices.thinking}
             tabIndex={choice.value === choices.thinking ? 0 : -1} onClick={() => choices.setThinking(choice.value)}>{choice.label}</button>)}
         </div>
-        <p className={styles.soft} style={{ margin: 0 }}>{level.detail}</p>
+        <p className={styles.panelNote}>{level.detail}</p>
       </div>
       <div className={styles.panelSection}>
         <p className={styles.panelHeading}>
           <span>Include in her replies</span>
-          {!!choices.skills.length && <button type="button" className={`${styles.button} ${styles.ghost}`} style={{ minHeight: 24, padding: "2px 8px" }} onClick={choices.clearSkills}>Clear</button>}
+          {!!choices.skills.length && <button type="button" className={styles.panelClear} onClick={choices.clearSkills}>Clear</button>}
         </p>
         <div className={styles.chipGrid}>
           {SKILL_CHOICES.map(choice => {
@@ -69,7 +86,7 @@ export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; dis
               onClick={() => choices.toggleSkill(choice.value)}>{choice.label}</button>;
           })}
         </div>
-        <p className={styles.soft} style={{ margin: 0 }}>Stays on for this conversation until you clear it.</p>
+        <p className={styles.panelNote}>Stays on for this conversation until you clear it.</p>
       </div>
     </div>}
   </div>;

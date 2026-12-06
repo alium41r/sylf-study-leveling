@@ -102,7 +102,9 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       const box = element.getBoundingClientRect();
-      const anchor = { x: geometry.current.planeX(event.clientX - box.left), y: geometry.current.planeY(event.clientY - box.top) };
+      const scaleX = element.clientWidth > 0 && box.width > 0 ? box.width / element.clientWidth : 1;
+      const scaleY = element.clientHeight > 0 && box.height > 0 ? box.height / element.clientHeight : scaleX;
+      const anchor = { x: geometry.current.planeX((event.clientX - box.left) / scaleX), y: geometry.current.planeY((event.clientY - box.top) / scaleY) };
       const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
       apply(zoomView(viewRef.current, Math.exp(Math.max(-1, Math.min(1, delta / 120)) * 0.25), anchor));
     };
@@ -115,7 +117,13 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
   const gesture = useRef<{ kind: "drag" | "pinch"; view: PlotView; x: number; y: number; distance: number; moved: boolean } | null>(null);
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
   const lastPointer = useRef<string>("mouse");
-  const local = (event: PointerEvent<HTMLDivElement>) => { const box = event.currentTarget.getBoundingClientRect(); return { x: event.clientX - box.left, y: event.clientY - box.top }; };
+  const local = (event: PointerEvent<HTMLDivElement>) => {
+    const element = event.currentTarget;
+    const box = element.getBoundingClientRect();
+    const scaleX = element.clientWidth > 0 && box.width > 0 ? box.width / element.clientWidth : 1;
+    const scaleY = element.clientHeight > 0 && box.height > 0 ? box.height / element.clientHeight : scaleX;
+    return { x: (event.clientX - box.left) / scaleX, y: (event.clientY - box.top) / scaleY };
+  };
   const startGesture = (moved: boolean) => {
     const points = [...pointers.current.values()];
     if (points.length >= 2) {
@@ -203,7 +211,14 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
     <div ref={frame} className={`${styles.canvas} ${styles.plotArea} ${dragging ? styles.dragging : ""}`} style={{ height }} tabIndex={0}
       aria-label="Interactive graph. Arrow keys move it, plus and minus zoom, 0 resets the view." aria-describedby={describedBy}
       onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}
-      onDoubleClick={event => { if (lastPointer.current !== "mouse") return; const box = event.currentTarget.getBoundingClientRect(); zoomAt(event.clientX - box.left, event.clientY - box.top, event.shiftKey ? 2 : 0.5); }}
+      onDoubleClick={event => {
+        if (lastPointer.current !== "mouse") return;
+        const element = event.currentTarget;
+        const box = element.getBoundingClientRect();
+        const scaleX = element.clientWidth > 0 && box.width > 0 ? box.width / element.clientWidth : 1;
+        const scaleY = element.clientHeight > 0 && box.height > 0 ? box.height / element.clientHeight : scaleX;
+        zoomAt((event.clientX - box.left) / scaleX, (event.clientY - box.top) / scaleY, event.shiftKey ? 2 : 0.5);
+      }}
       onPointerLeave={event => { if (event.pointerType === "mouse" && !pointers.current.size) setTrace(null); }}>
       {width > 0 && <svg width={width} height={height} role="img" aria-label={summary.slice(0, 700)}>
         <defs><clipPath id={clipId}><rect x={pad.left} y={pad.top} width={area.width} height={area.height} /></clipPath></defs>
@@ -223,10 +238,15 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
           {shownKeys.map((point, index) => <circle key={`k${index}`} cx={toX(point.x)} cy={toY(point.y)} r={3.5} strokeWidth={1.5} style={{ fill: "var(--surface-1)", stroke: "var(--text-muted)" }}>
             <title>{`${KEY_POINT_WORDS[point.kind]} (${formatCoordinate(point.x, spanX)}, ${formatCoordinate(point.y, spanY)})`}</title>
           </circle>)}
-          {plot.points.map((point, index) => <g key={`p${index}`}>
-            <circle cx={toX(point.x)} cy={toY(point.y)} r={4.5} style={{ fill: "var(--text-primary)", stroke: "var(--surface-2)" }} strokeWidth={2} />
-            {point.label && <text x={toX(point.x) + 8} y={toY(point.y) - 8} className={styles.pointLabel}>{point.label}</text>}
-          </g>)}
+          {plot.points.map((point, index) => {
+            const px = toX(point.x), py = toY(point.y);
+            const flipX = px > pad.left + area.width * 0.68;
+            const flipY = py < pad.top + 22;
+            return <g key={`p${index}`}>
+              <circle cx={px} cy={py} r={4.5} style={{ fill: "var(--text-primary)", stroke: "var(--surface-2)" }} strokeWidth={2} />
+              {point.label && <text x={flipX ? px - 8 : px + 8} y={flipY ? py + 16 : py - 8} textAnchor={flipX ? "end" : "start"} className={styles.pointLabel}>{point.label}</text>}
+            </g>;
+          })}
           {trace && <>
             <line x1={toX(trace.x)} x2={toX(trace.x)} y1={pad.top} y2={pad.top + area.height} className={styles.axisLine} strokeDasharray="3 4" />
             {traced.map((value, index) => value === null ? null : <circle key={`t${index}`} cx={toX(trace.x)} cy={toY(value)} r={index === nearest ? 5.5 : 4} strokeWidth={2}

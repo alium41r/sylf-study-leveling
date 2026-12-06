@@ -6,6 +6,7 @@ import { Quiz } from "@/app/components/system/chat/rich/Quiz";
 import { PlotBlock } from "@/app/components/system/chat/rich/PlotBlock";
 import { SvgBlock } from "@/app/components/system/chat/rich/SvgBlock";
 import { SylvieReply } from "@/app/components/system/chat/rich/SylvieReply";
+import { ChoicesMenu } from "@/app/components/system/chat/rich/ChoicesMenu";
 import { parseFlashcards, parsePlot, parseQuiz } from "@/lib/ai/sylvie/rich/payloads";
 import { sanitizeSvg } from "@/lib/ai/sylvie/rich/svg-sanitize";
 import { attachCanvasTrailers } from "@/lib/ai/sylvie/canvas-tools";
@@ -75,6 +76,17 @@ describe("Quiz", () => {
     expect(screen.getByText("1 of 2 right")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Try again/ }));
     expect(screen.queryByText("Right.")).not.toBeInTheDocument();
+  });
+
+  it("gives separate quiz blocks unique verdict element IDs", async () => {
+    const questions = parseQuiz('[{"question":"1 + 1?","choices":["2","3"],"answer":0}]')!;
+    const { container } = render(<><Quiz questions={questions} /><Quiz questions={questions} /></>);
+    const buttons = await screen.findAllByRole("button", { name: /2/ });
+    fireEvent.click(buttons[0]!);
+    fireEvent.click(buttons[1]!);
+    const ids = [...container.querySelectorAll("p[role='status']")].map(el => el.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 });
 
@@ -159,5 +171,52 @@ describe("SylvieReply", () => {
     render(<SylvieReply content={content} live={false} busy={false} questionOpen={false} />);
     expect(screen.getByText("You answered")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "A" })).not.toBeInTheDocument();
+  });
+
+  it("renders a real v_rms vs T plot fence with uppercase M slider as an interactive graph instead of raw code", () => {
+    const content = 'Here it is.\n\n```plot\n{"title":"v_rms against T for an ideal gas","x":[0,1200],"y":[0,1400],"functions":[{"expr":"sqrt(3*8.314*x/M)","label":"v_rms = sqrt(3RT/M)"}],"params":[{"name":"M","min":0.02,"max":0.2,"value":0.028}],"points":[{"x":300,"y":517,"label":"N2 at 300 K: 517 m/s"}]}\n```';
+    const { container } = render(<SylvieReply content={content} live={false} busy={false} questionOpen={false} />);
+    expect(container.querySelector("pre")).toBeNull();
+    expect(screen.getByText("v_rms against T for an ideal gas")).toBeInTheDocument();
+    expect(screen.getByText("N2 at 300 K: 517 m/s")).toBeInTheDocument();
+    const slider = screen.getByRole("slider", { name: "Slider M" });
+    const before = container.querySelector("polyline")!.getAttribute("points");
+    fireEvent.change(slider, { target: { value: "0.1" } });
+    expect(container.querySelector("polyline")!.getAttribute("points")).not.toBe(before);
+  });
+});
+
+describe("ChoicesMenu", () => {
+  it("opens, clamps inside a narrow clipping ancestor, toggles skills/thinking, and closes on Escape", () => {
+    const setThinking = vi.fn();
+    const toggleSkill = vi.fn();
+    const clearSkills = vi.fn();
+    const { container } = render(
+      <div style={{ overflowX: "hidden" }} data-testid="clip">
+        <ChoicesMenu choices={{ thinking: "auto", setThinking, skills: ["plot"], toggleSkill, clearSkills }} />
+      </div>
+    );
+    const clip = container.querySelector('[data-testid="clip"]') as HTMLElement;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this === clip) return { x: 100, y: 0, left: 100, top: 0, right: 420, bottom: 500, width: 320, height: 500, toJSON: () => ({}) } as DOMRect;
+      if (this.getAttribute("role") === "dialog") return { x: 220, y: 200, left: 220, top: 200, right: 484, bottom: 380, width: 264, height: 180, toJSON: () => ({}) } as DOMRect;
+      return { x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 320, width: 600, height: 320, toJSON: () => ({}) } as DOMRect;
+    });
+    const trigger = screen.getByRole("button", { name: "Graph" });
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole("dialog", { name: "Sylvie options" });
+    expect(dialog).toBeInTheDocument();
+    // Panel right edge (484) exceeds clip right - 8 (412) by 72px, so it shifts left inside the window.
+    expect(dialog.style.transform).toBe("translateX(-72px)");
+    expect(screen.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "Medium" }));
+    expect(setThinking).toHaveBeenCalledWith("medium");
+    fireEvent.click(screen.getByRole("button", { name: "Flashcards" }));
+    expect(toggleSkill).toHaveBeenCalledWith("flashcards");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(clearSkills).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Sylvie options" })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
   });
 });

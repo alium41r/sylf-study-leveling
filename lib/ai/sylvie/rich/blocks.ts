@@ -17,11 +17,28 @@ export type RichSegment =
   | { kind: "pending"; payload: PayloadKind }
   | { kind: "callout"; tone: CalloutTone; title: string; segments: RichSegment[] };
 
-const PAYLOAD_FENCE = /^\s{0,3}```\s*([A-Za-z]+)\s*$/;
+const PAYLOAD_FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([A-Za-z][A-Za-z0-9_-]*)(?:\s+.*)?$/;
 const FENCE_OPEN = /^\s{0,3}(`{3,}|~{3,})/;
 const CALLOUT = /^\s{0,3}>\s?\[!([A-Za-z]{1,16})\]\s*(.*)$/;
 const QUOTED = /^\s{0,3}>/;
 const CALLOUT_TONES: Record<string, CalloutTone> = { tip: "tip", hint: "tip", success: "tip", warning: "warning", caution: "warning", danger: "warning", important: "warning" };
+/** Common info-string variants the model writes (checked strictly by `parsePayload`; anything invalid stays raw code). */
+const PAYLOAD_ALIASES: Record<string, PayloadKind> = {
+  graph: "plot",
+  diagram: "svg",
+  flashcard: "flashcards",
+  charts: "chart",
+  quizzes: "quiz",
+  "worked-steps": "steps",
+  worked_steps: "steps",
+  workedsteps: "steps",
+};
+const resolvePayloadKind = (language: string): PayloadKind | null => (isPayloadKind(language) ? language : PAYLOAD_ALIASES[language] ?? null);
+const isClosingFence = (line: string, marker: string): boolean => {
+  const trimmed = line.trim();
+  const char = marker[0]!;
+  return trimmed.length >= marker.length && trimmed.startsWith(char.repeat(marker.length)) && [...trimmed].every((c) => c === char);
+};
 /** Callouts inside callouts are read this deep; below it, `[!tip]` is an ordinary quote. */
 const CALLOUT_DEPTH = 2;
 
@@ -39,17 +56,18 @@ export function splitRichBlocks(source: string, { live = false }: { live?: boole
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!;
     const payloadFence = PAYLOAD_FENCE.exec(line);
-    const language = payloadFence?.[1]?.toLowerCase() ?? "";
-    if (payloadFence && isPayloadKind(language)) {
+    const kind = payloadFence ? resolvePayloadKind(payloadFence[2]!.toLowerCase()) : null;
+    if (payloadFence && kind) {
+      const marker = payloadFence[1]!;
       const body: string[] = [];
       let at = index + 1;
-      for (; at < lines.length && !/^\s{0,3}```\s*$/.test(lines[at]!); at++) body.push(lines[at]!);
+      for (; at < lines.length && !isClosingFence(lines[at]!, marker); at++) body.push(lines[at]!);
       const closed = at < lines.length;
-      if (!closed && live) { flush(); segments.push({ kind: "pending", payload: language }); index = lines.length; continue; }
-      const payload = parsePayload(language, body.join("\n"));
+      if (!closed && live) { flush(); segments.push({ kind: "pending", payload: kind }); index = lines.length; continue; }
+      const payload = parsePayload(kind, body.join("\n"));
       if (payload) { flush(); segments.push({ kind: "payload", payload }); index = at; continue; }
       // Refused: kept as she wrote it, so the Markdown renderer shows it as code.
-      markdown.push(line, ...body, ...(closed ? [lines[at]!] : ["```"]));
+      markdown.push(line, ...body, ...(closed ? [lines[at]!] : [marker]));
       index = at;
       continue;
     }
@@ -60,8 +78,7 @@ export function splitRichBlocks(source: string, { live = false }: { live?: boole
       markdown.push(line);
       for (index++; index < lines.length; index++) {
         markdown.push(lines[index]!);
-        const trimmed = lines[index]!.trim();
-        if (trimmed.startsWith(marker[0]!.repeat(marker.length)) && trimmed.replace(new RegExp(`\\${marker[0]}`, "g"), "") === "") break;
+        if (isClosingFence(lines[index]!, marker)) break;
       }
       continue;
     }

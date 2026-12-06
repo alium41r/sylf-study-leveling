@@ -10,12 +10,12 @@ export type PayloadKind = (typeof PAYLOAD_KINDS)[number];
 export const isPayloadKind = (language: string): language is PayloadKind => (PAYLOAD_KINDS as readonly string[]).includes(language);
 
 export const PAYLOAD_LIMITS = {
-  json: 24_000,
-  chart: { labels: 24, series: 4, label: 40, title: 80, magnitude: 1e12 },
-  flashcards: { cards: 40, front: 300, back: 600 },
-  quiz: { questions: 20, choices: 6, question: 400, choice: 200, answer: 400, explain: 600 },
-  steps: { steps: 12, title: 80, step: 120, body: 800, answer: 400 },
-  plot: { functions: 4, params: 3, points: 24, title: 80, label: 60, axis: 24, point: 24, expression: 160, magnitude: 1e6 },
+  json: 48_000,
+  chart: { labels: 24, series: 6, label: 80, title: 160, unit: 24, magnitude: 1e12 },
+  flashcards: { cards: 40, front: 600, back: 1200 },
+  quiz: { questions: 20, choices: 6, question: 800, choice: 400, answer: 800, explain: 1200 },
+  steps: { steps: 16, title: 240, step: 180, body: 1600, answer: 800 },
+  plot: { functions: 6, params: 6, points: 24, title: 160, label: 100, axis: 60, point: 60, expression: 240, magnitude: 1e6 },
 } as const;
 
 export interface ChartPayload { type: "bar" | "line"; title: string | null; unit: string | null; labels: string[]; series: { name: string; values: number[] }[] }
@@ -70,6 +70,9 @@ export function latexSafeJson(source: string): string {
     const char = source[at]!;
     if (!inString) { if (char === '"') inString = true; out += char; continue; }
     if (char === '"') { inString = false; out += char; continue; }
+    if (char === "\n") { out += "\\n"; continue; }
+    if (char === "\r") { out += "\\r"; continue; }
+    if (char === "\t") { out += "\\t"; continue; }
     if (char !== "\\") { out += char; continue; }
     const next = source[at + 1] ?? "";
     const after = source[at + 2] ?? "";
@@ -85,9 +88,10 @@ function json(source: string): unknown {
   if (source.length > PAYLOAD_LIMITS.json) return undefined;
   try { return JSON.parse(latexSafeJson(source)); } catch { return undefined; }
 }
-/** A list of `max` items or fewer, or the same list wrapped as `{ [key]: [...] }`. */
-function list(value: unknown, key: string, max: number): unknown[] | null {
-  const items = Array.isArray(value) ? value : isRecord(value) && Array.isArray(value[key]) ? value[key] : null;
+/** A list of `max` items or fewer, or the same list wrapped under one of `keys`. */
+function list(value: unknown, key: string | readonly string[], max: number): unknown[] | null {
+  const keys = typeof key === "string" ? [key] : key;
+  const items = Array.isArray(value) ? value : isRecord(value) ? keys.map((name) => value[name]).find(Array.isArray) ?? null : null;
   return items && items.length > 0 && items.length <= max ? items : null;
 }
 
@@ -101,21 +105,22 @@ export function parseChart(source: string): ChartPayload | null {
   if (!Array.isArray(value.series) || value.series.length === 0 || value.series.length > limits.series) return null;
   const series: ChartPayload["series"] = [];
   for (const item of value.series) {
-    if (!isRecord(item) || !Array.isArray(item.values) || item.values.length !== labels.length) return null;
+    const rawValues = isRecord(item) ? item.values ?? item.data : null;
+    if (!isRecord(item) || !Array.isArray(rawValues) || rawValues.length !== labels.length) return null;
     const name = optionalWords(item.name, limits.label);
     if (name === undefined) return null;
-    if (!item.values.every((number) => typeof number === "number" && Number.isFinite(number) && Math.abs(number) <= limits.magnitude)) return null;
-    series.push({ name: name ?? `Series ${series.length + 1}`, values: item.values as number[] });
+    if (!rawValues.every((number) => typeof number === "number" && Number.isFinite(number) && Math.abs(number) <= limits.magnitude)) return null;
+    series.push({ name: name ?? `Series ${series.length + 1}`, values: rawValues as number[] });
   }
   const title = optionalWords(value.title, limits.title);
-  const unit = optionalWords(value.unit, 12);
+  const unit = optionalWords(value.unit, limits.unit);
   if (title === undefined || unit === undefined) return null;
   return { type: value.type, title, unit, labels: labels as string[], series };
 }
 
 export function parseFlashcards(source: string): Flashcard[] | null {
   const limits = PAYLOAD_LIMITS.flashcards;
-  const items = list(json(source), "cards", limits.cards);
+  const items = list(json(source), ["cards", "flashcards"], limits.cards);
   if (!items) return null;
   const cards: Flashcard[] = [];
   for (const item of items) {
@@ -144,7 +149,7 @@ function choiceIndex(answer: unknown, choices: string[]): number | null {
 
 export function parseQuiz(source: string): QuizQuestion[] | null {
   const limits = PAYLOAD_LIMITS.quiz;
-  const items = list(json(source), "questions", limits.questions);
+  const items = list(json(source), ["questions", "quiz"], limits.questions);
   if (!items) return null;
   const questions: QuizQuestion[] = [];
   for (const item of items) {
@@ -152,15 +157,17 @@ export function parseQuiz(source: string): QuizQuestion[] | null {
     const question = words(item.question, limits.question);
     const explain = optionalWords(item.explain ?? item.explanation, limits.explain);
     if (!question || explain === undefined) return null;
-    if (item.choices !== undefined && item.choices !== null) {
-      if (!Array.isArray(item.choices) || item.choices.length < 2 || item.choices.length > limits.choices) return null;
-      const choices = item.choices.map((choice) => words(choice, limits.choice));
+    const rawChoices = item.choices ?? item.options;
+    const rawAnswer = item.answer ?? item.correct ?? item.correctIndex ?? item.correct_answer;
+    if (rawChoices !== undefined && rawChoices !== null) {
+      if (!Array.isArray(rawChoices) || rawChoices.length < 2 || rawChoices.length > limits.choices) return null;
+      const choices = rawChoices.map((choice) => words(choice, limits.choice));
       if (choices.some((choice) => choice === null)) return null;
-      const index = choiceIndex(item.answer, choices as string[]);
+      const index = choiceIndex(rawAnswer, choices as string[]);
       // An answer that names none of the choices is still an answer: the question is asked without choices rather than marking a wrong one right.
       if (index !== null) { questions.push({ question, choices: choices as string[], answer: index, explain }); continue; }
     }
-    const answer = words(item.answer, limits.answer);
+    const answer = words(rawAnswer, limits.answer);
     if (!answer) return null;
     questions.push({ question, choices: null, answer, explain });
   }
@@ -177,8 +184,8 @@ export function parseSteps(source: string): WorkedSteps | null {
   for (const item of items) {
     if (typeof item === "string") { const body = words(item, limits.body); if (!body) return null; steps.push({ title: null, body }); continue; }
     if (!isRecord(item)) return null;
-    const title = optionalWords(item.title, limits.step);
-    const body = optionalWords(item.body ?? item.text ?? item.detail, limits.body);
+    const title = optionalWords(item.title ?? item.heading, limits.step);
+    const body = optionalWords(item.body ?? item.text ?? item.detail ?? item.explanation ?? item.content, limits.body);
     if (title === undefined || body === undefined || (!title && !body)) return null;
     steps.push(body ? { title, body } : { title: null, body: title! });
   }
@@ -201,8 +208,10 @@ export function sliderStep(span: number): number {
   const power = 10 ** Math.floor(Math.log10(rough));
   return ([1, 2, 5, 10].find((multiple) => multiple * power >= rough) ?? 10) * power;
 }
-/** One-letter slider names: never x (the axis), y or e (the constant). */
-const PARAM_NAME = /^[a-df-wz]$/;
+/** One-letter slider names (lower or upper case, e.g. M, R, T, a, k): never x, y or lowercase e (the constant). */
+const PARAM_NAME = /^(?![xXyYe]$)[A-Za-z]$/;
+/** Leading "y = " or "f(x) = " sometimes written inside a plot's expr field. */
+const LEADING_PLOT_LHS = /^(?:y|[A-Za-z]\s*\(\s*x\s*\))\s*=\s*/;
 
 /** Graphs to explore: `{"title","x":[a,b],"y":[c,d]?,"functions":[{"expr","label"}],"params":[{"name","min","max","value"}],"points":[{"x","y","label"}]}`. */
 export function parsePlot(source: string): PlotPayload | null {
@@ -216,13 +225,15 @@ export function parsePlot(source: string): PlotPayload | null {
   if (value.params !== undefined && value.params !== null) {
     if (!Array.isArray(value.params) || value.params.length > limits.params) return null;
     for (const item of value.params) {
-      if (!isRecord(item) || typeof item.name !== "string" || !PARAM_NAME.test(item.name) || params.some((param) => param.name === item.name)) return null;
+      const name = isRecord(item) && typeof item.name === "string" ? item.name.trim() : "";
+      if (!isRecord(item) || !PARAM_NAME.test(name) || params.some((param) => param.name === name)) return null;
       if (!finiteIn(item.min, limits.magnitude) || !finiteIn(item.max, limits.magnitude) || item.max - item.min < 1e-6) return null;
-      const start = item.value === undefined ? (item.min + item.max) / 2 : item.value;
+      const rawStart = item.value ?? item.default ?? item.initial;
+      const start = rawStart === undefined ? (item.min + item.max) / 2 : rawStart;
       if (!finiteIn(start, limits.magnitude)) return null;
       const span = item.max - item.min;
       const step = finiteIn(item.step, limits.magnitude) && item.step > 0 && item.step <= span ? item.step : sliderStep(span);
-      params.push({ name: item.name, min: item.min, max: item.max, value: Math.min(item.max, Math.max(item.min, start)), step });
+      params.push({ name, min: item.min, max: item.max, value: Math.min(item.max, Math.max(item.min, start)), step });
     }
   }
   const names = ["x", ...params.map((param) => param.name)];
@@ -230,7 +241,8 @@ export function parsePlot(source: string): PlotPayload | null {
   if (value.functions !== undefined && value.functions !== null) {
     if (!Array.isArray(value.functions) || value.functions.length > limits.functions) return null;
     for (const item of value.functions) {
-      const expr = words(typeof item === "string" ? item : isRecord(item) ? item.expr ?? item.y : null, limits.expression);
+      const rawExpr = words(typeof item === "string" ? item : isRecord(item) ? item.expr ?? item.y : null, limits.expression);
+      const expr = rawExpr ? rawExpr.replace(LEADING_PLOT_LHS, "").trim() : null;
       const label = isRecord(item) ? optionalWords(item.label, limits.label) : null;
       const formula = expr ? parseFormula(expr, names) : null;
       if (!expr || !formula || label === undefined) return null;
@@ -249,8 +261,8 @@ export function parsePlot(source: string): PlotPayload | null {
   }
   if (!functions.length && !points.length) return null;
   const title = optionalWords(value.title, limits.title);
-  const xLabel = optionalWords(value.xLabel, limits.axis);
-  const yLabel = optionalWords(value.yLabel, limits.axis);
+  const xLabel = optionalWords(value.xLabel ?? value.x_label, limits.axis);
+  const yLabel = optionalWords(value.yLabel ?? value.y_label, limits.axis);
   if (title === undefined || xLabel === undefined || yLabel === undefined) return null;
   return { title, x, y, xLabel, yLabel, functions, params, points };
 }

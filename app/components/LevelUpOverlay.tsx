@@ -1,60 +1,68 @@
 "use client";
 
-/* eslint-disable react-hooks/set-state-in-effect */
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
-import { MOTION_EASE } from "@/lib/motion";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+  type MouseEvent,
+} from "react";
+import { RANK_LADDER } from "@/lib/game-engine";
 import styles from "./LevelUpOverlay.module.css";
 
 /* ============================================================================
-   LEVEL UP OVERLAY — "Ascension"
+   LEVEL UP & RANK UP OVERLAY — "Meridian Step" & "Threshold Seal"
    ----------------------------------------------------------------------------
-   The single celebration surface for every real level-up in Sylf. It is driven
-   by the app's own progression data (`user.level` / `user.hunterRank` via
-   `LevelUpProvider`) and renders only presentation — it never mutates XP,
-   levels, or ranks.
+   Pure Aloft motion-graphic celebration surface driven by `LevelUpProvider`.
+   Read-only presentation: never mutates XP, levels, ranks, or stats.
 
-   Composition — deliberately container-free, floating on the scrim (top → bottom,
-   nothing overlaps the artwork):
-     eyebrow → EMBLEM (sigil + numeral / rank glyph, with a full-width horizon
-     hairline through it) → headline → level chips → reward strip → dismiss rail.
+   Two cohesive horological compositions sharing one semantic token vocabulary:
 
-   LEVEL UP (≈ 4.2s, auto-dismisses)
-      0.00s  scrim + ambient bloom fade in
-      0.10s  scanner line sweeps down the viewport
-      0.15s  emblem: hexagon draws itself, rings begin slow counter-rotation
-      0.25s  "LEVEL UP" letters rise into place
-      0.45s  numeral slot-rolls old → new; particles converge and burst
-      0.70s  level chips (and the XP awarded, when known)
-      0.80s  dismiss rail begins draining
+   1. LEVEL UP — "Meridian Step" (4.2s auto-dismiss)
+      0.00s  atmospheric ground veil & subtle radial sheen settle
+      0.06s  horizontal datum wings extend; outer fillet & dial ring draw
+      0.14s  tracked mono eyebrow (`SYLF · ELEVATION`) & cardinal ticks resolve
+      0.22s  signature upper-left accent arc sweeps toward zenith (12 o'clock)
+      0.40s  PEAK TRANSIT: old serif numeral glides up out of the aperture mask;
+             new serif numeral rises cleanly into center; zenith diamond pip
+             snaps lit (0.50s); single hairline echo ring expands & fades
+      0.58s  editorial serif `Level Up` reveals cleanly from baseline clip mask;
+             hairline divider opens outward (0.66s)
+      0.74s  `LV. old → LV. new` mono readout & optional `+XP` pill settle
+      0.90s  1px accent progress rail sweeps across; `Continue` button ready
 
-   RANK UP (≈ 5.8s) — a longer, heavier beat built around the glyph swap
-      0.15s  emblem draws with the *previous* rank dormant inside it
-      0.50s  the six vertex nodes ignite one after another (the charge-up)
-      1.15s  FLASH: glyph swaps to the new rank, light pillar, double shockwave,
-             particle burst, the whole panel re-tints to the new rank colour
-      1.50s  "Rank Promoted" strip
-      1.20s  dismiss rail begins draining
+   2. RANK UP — "Threshold Seal" (5.8s auto-dismiss)
+      0.00s  atmospheric veil & airy architectural corner brackets frame stage
+      0.10s  double-fillet bezel, degree ticks & 8-tier crown pips appear
+      0.18s  dormant previous rank holds; twin symmetrical accent arcs climb
+             upward from nadir along left and right edges toward zenith
+      0.62s  inscribed hairline diamond rotates 45° toward cardinal lock
+      0.84s  THRESHOLD SHIFT: razor-thin vertical meridian needle passes center;
+             dormant rank parts behind meridian as new serif monogram emerges
+             (0.90s); twin arcs kiss apex; zenith diamond & newly earned tier
+             pip ignite; two staggered hairline echo rings expand & fade
+      1.04s  editorial serif `Rank Up` & diamond-knot divider settle
+      1.18s  level progression row & framed `Rank Promoted` plaque arrive
+      1.34s  1px accent progress rail sweeps across; `Continue` button ready
 
-   `prefers-reduced-motion` drops the whole choreography: no particles, no
-   scanner, no rotation, no roll, no flash — a quiet fade to the final state.
+   Reduced motion (`prefers-reduced-motion: reduce` or Aloft's Still setting
+   `data-aloft-motion-reduced="true"`): base CSS states equal the final resting
+   composition, so motion-off renders the crisp static seal immediately with no
+   element trapped at zero opacity.
    ========================================================================== */
 
 const LEVEL_HOLD_MS = 4200;
 const RANK_HOLD_MS = 5800;
-const COUNT_MS = 720;
-/** Moment (s) the rank glyph swaps and the burst fires in the promotion beat. */
-const RANK_SWAP_S = 1.15;
 
 export interface LevelUpOverlayProps {
   show: boolean;
   newLevel: number;
   newRank?: string;
-  /** Level before the promotion — enables the odometer roll. */
+  /** Level before the promotion — enables the vertical meridian numeral transit. */
   previousLevel?: number;
-  /** Rank before the promotion — enables the promotion beat. */
+  /** Rank before the promotion — enables the ceremonial threshold shift. */
   previousRank?: string;
   /** Explicit promotion flag from the reward payload; derived when omitted. */
   didRankUp?: boolean;
@@ -65,122 +73,153 @@ export interface LevelUpOverlayProps {
   onClose: () => void;
 }
 
-/** Ranks that have a colour rule (`.rank-<X>` in globals.css and `hue<X>` here). */
-const RANK_BADGE_STYLES = new Set(["E", "D", "C", "B", "A", "S"]);
+/* ─── Deterministic SVG geometry (center 140,140 in viewBox 12 12 256 256) ── */
 
-const LEVEL_TITLE = "LEVEL UP";
-const RANK_TITLE = "RANK UP";
+const CX = 140;
+const CY = 140;
 
-/** Deterministic mote field — index-derived so SSR and client never disagree. */
-function buildParticles(count: number, delayOffset: number) {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = (i / count) * Math.PI * 2 + ((i * 37) % 11) * 0.055;
-    const inner = 20 + ((i * 53) % 11); // vmin, gather-in distance
-    const hold = 8 + ((i * 13) % 5); //    vmin, ring held around the emblem
-    const outer = 15 + ((i * 29) % 11); // vmin, scatter distance
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return {
-      id: i,
-      size: 2 + (i % 3),
-      x: `${(cos * inner).toFixed(2)}vmin`,
-      y: `${(sin * inner * 0.86).toFixed(2)}vmin`,
-      xh: `${(cos * hold).toFixed(2)}vmin`,
-      yh: `${(sin * hold * 0.86).toFixed(2)}vmin`,
-      xo: `${(cos * outer).toFixed(2)}vmin`,
-      yo: `${(sin * outer * 0.86).toFixed(2)}vmin`,
-      delay: `${(delayOffset + 0.16 + (i % 10) * 0.014).toFixed(3)}s`,
-      duration: `${(1 + ((i * 17) % 5) * 0.06).toFixed(2)}s`,
-    };
-  });
+function polar(radius: number, angleDeg: number): readonly [number, number] {
+  const rad = (angleDeg * Math.PI) / 180;
+  return [
+    Number((CX + Math.cos(rad) * radius).toFixed(2)),
+    Number((CY + Math.sin(rad) * radius).toFixed(2)),
+  ] as const;
 }
 
-/** Regular hexagon vertices in the 200×200 sigil artwork box. */
-function hexagon(radius: number, offsetDeg: number) {
-  return Array.from({ length: 6 }, (_, i) => {
-    const a = ((-90 + offsetDeg + i * 60) * Math.PI) / 180;
-    return [
-      Number((100 + Math.cos(a) * radius).toFixed(2)),
-      Number((100 + Math.sin(a) * radius).toFixed(2)),
-    ] as const;
-  });
+function describeArc(
+  radius: number,
+  startDeg: number,
+  endDeg: number,
+  sweep: 0 | 1,
+  largeArc: 0 | 1 = 0
+): string {
+  const [x1, y1] = polar(radius, startDeg);
+  const [x2, y2] = polar(radius, endDeg);
+  return `M ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} ${sweep} ${x2} ${y2}`;
 }
 
-const HEX_RADIUS = 72;
-const HEX_VERTICES = hexagon(HEX_RADIUS, 0);
-const HEX_POINTS = HEX_VERTICES.map(([x, y]) => `${x},${y}`).join(" ");
-const HEX_STAR_POINTS = hexagon(HEX_RADIUS, 30)
-  .map(([x, y]) => `${x},${y}`)
-  .join(" ");
+function diamondPoints(cx: number, cy: number, half: number): string {
+  return `${cx},${cy - half} ${cx + half},${cy} ${cx},${cy + half} ${cx - half},${cy}`;
+}
 
-const TICKS = Array.from({ length: 12 }, (_, i) => {
-  const angle = (i / 12) * Math.PI * 2;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const long = i % 3 === 0;
+/** 4 crisp cardinal dial indices (N, E, S, W) inset inside the Level Up ring. */
+const LEVEL_CARDINALS = [-90, 0, 90, 180].map((deg, index) => {
+  const [x1, y1] = polar(69.5, deg);
+  const [x2, y2] = polar(79, deg);
+  return { id: index, x1, y1, x2, y2 };
+});
+
+/** 8 whisper-fine intermediate hour ticks (skipping cardinals) for Level Up. */
+const LEVEL_MINOR_TICKS = [30, 60, 120, 150, 210, 240, 300, 330].map((deg, index) => {
+  const [x1, y1] = polar(75.5, deg);
+  const [x2, y2] = polar(79, deg);
+  return { id: index, x1, y1, x2, y2 };
+});
+
+/** Signature upper-left quadrant calibration arc for Level Up (9 o'clock → 11:42). */
+const LEVEL_CALIBRATION_ARC = describeArc(95, 180, 261, 1, 0);
+
+/** Delicate 48-tick horological chapter ring inside the Rank Up bezel. */
+const RANK_DEGREE_TICKS = Array.from({ length: 48 }, (_, i) => {
+  const deg = -90 + i * (360 / 48);
+  const isCardinal = i % 12 === 0;
+  const isMajor = i % 4 === 0;
+  const inner = isCardinal ? 71.5 : isMajor ? 74.5 : 77;
+  const [x1, y1] = polar(inner, deg);
+  const [x2, y2] = polar(80, deg);
+  return { id: i, x1, y1, x2, y2, isMajor: isCardinal || isMajor };
+});
+
+/** Twin symmetrical vernier arcs climbing from nadir toward zenith on Rank Up. */
+const RANK_ARC_LEFT = describeArc(96, 112, 265, 1, 0);
+const RANK_ARC_RIGHT = describeArc(96, 68, 275, 0, 0);
+
+/** Upper shoulder resting arcs that subtly anchor the settled Rank Up seal. */
+const RANK_SHOULDER_LEFT = describeArc(96, 204, 265, 1, 0);
+const RANK_SHOULDER_RIGHT = describeArc(96, 336, 275, 0, 0);
+
+/** Inscribed 45° hairline diamond touching the inner fillet bezel (r=80). */
+const RANK_DIAMOND_OUTER = diamondPoints(CX, CY, 80);
+const RANK_DIAMOND_INNER = diamondPoints(CX, CY, 73.5);
+const RANK_DIAMOND_VERTICES = [
+  polar(80, -90),
+  polar(80, 0),
+  polar(80, 90),
+  polar(80, 180),
+];
+
+/** Canonical 8-tier ascending order (`E` = 1 ... `MONARCH` = 8) from `RANK_LADDER`. */
+const ASCENDING_RANKS: readonly string[] = [...RANK_LADDER]
+  .reverse()
+  .map((r) => r.display);
+
+/** 8 symmetric crown pips (4 left, zenith diamond at -90°, 4 right) at r=112. */
+const CROWN_PIP_ANGLES = [-136, -124.5, -113, -101.5, -78.5, -67, -55.5, -44];
+const CROWN_PIPS = CROWN_PIP_ANGLES.map((deg, index) => {
+  const [cx, cy] = polar(112, deg);
   return {
-    id: i,
-    x1: Number((100 + cos * 99).toFixed(2)),
-    y1: Number((100 + sin * 99).toFixed(2)),
-    x2: Number((100 + cos * (long ? 107 : 103)).toFixed(2)),
-    y2: Number((100 + sin * (long ? 107 : 103)).toFixed(2)),
-    long,
+    tier: index + 1,
+    rank: ASCENDING_RANKS[index] ?? String(index + 1),
+    cx,
+    cy,
   };
 });
 
-/** Eased roll from the previous level to the new one. */
-function useLevelRoll(from: number, to: number, reduceMotion: boolean) {
-  const [value, setValue] = useState(to);
-
-  useEffect(() => {
-    if (reduceMotion || from === to) {
-      setValue(to);
-      return;
-    }
-
-    let frame = 0;
-    let startTimer = 0;
-    let start = 0;
-
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / COUNT_MS);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setValue(Math.round(from + (to - from) * eased));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-
-    setValue(from);
-    startTimer = window.setTimeout(() => {
-      start = performance.now();
-      frame = requestAnimationFrame(tick);
-    }, 450);
-
-    return () => {
-      window.clearTimeout(startTimer);
-      cancelAnimationFrame(frame);
-    };
-  }, [from, to, reduceMotion]);
-
-  return value;
+function tierNumberForRank(rank?: string): number {
+  if (!rank) return 0;
+  const normalized = rank.trim().toUpperCase();
+  const idx = ASCENDING_RANKS.findIndex((entry) => entry === normalized);
+  return idx >= 0 ? idx + 1 : 0;
 }
 
-/** Flips to `true` once the promotion glyph swap moment (RANK_SWAP_S) passes. */
-function useRankSwap(
-  active: boolean,
-  runId: number,
-  reduceMotion: boolean
-) {
-  const [swappedRun, setSwappedRun] = useState<number | null>(null);
+/* ─── Reduced-motion subscription (OS + Aloft `Still` intensity) ─────────── */
 
-  useEffect(() => {
-    if (!active || reduceMotion) return;
-    const timer = window.setTimeout(() => setSwappedRun(runId), RANK_SWAP_S * 1000);
-    return () => window.clearTimeout(timer);
-  }, [active, runId, reduceMotion]);
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-  // Keyed by run so a replay never flashes the previous run's final state.
-  return reduceMotion || swappedRun === runId;
+function readReducedMotion(): boolean {
+  if (typeof window === "undefined") return false;
+  const osReduced =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_MOTION_QUERY).matches;
+  const aloftReduced =
+    typeof document !== "undefined" &&
+    document.documentElement.getAttribute("data-aloft-motion-reduced") === "true";
+  return osReduced || aloftReduced;
 }
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+
+  const mq =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia(REDUCED_MOTION_QUERY)
+      : null;
+  mq?.addEventListener("change", onStoreChange);
+
+  let observer: MutationObserver | null = null;
+  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    observer = new MutationObserver(onStoreChange);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-aloft-motion-reduced"],
+    });
+  }
+
+  return () => {
+    mq?.removeEventListener("change", onStoreChange);
+    observer?.disconnect();
+  };
+}
+
+function useAloftReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    readReducedMotion,
+    () => false
+  );
+}
+
+/* ─── Component ──────────────────────────────────────────────────────────── */
 
 export default function LevelUpOverlay({
   show,
@@ -193,600 +232,538 @@ export default function LevelUpOverlay({
   runId = 0,
   onClose,
 }: LevelUpOverlayProps) {
-  const reduceMotion = useReducedMotion() ?? false;
-  const cardRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useAloftReducedMotion();
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dismissedRunRef = useRef<number | null>(null);
+  const descId = useId();
 
   const rankPromoted =
     didRankUp ?? Boolean(newRank && previousRank && newRank !== previousRank);
   const isRank = Boolean(rankPromoted && newRank);
   const holdMs = isRank ? RANK_HOLD_MS : LEVEL_HOLD_MS;
 
-  const hasOdometer =
+  const hasLevelStep =
     typeof previousLevel === "number" && previousLevel !== newLevel;
-  const rolledLevel = useLevelRoll(
-    hasOdometer ? (previousLevel as number) : newLevel,
-    newLevel,
-    reduceMotion || !show
+  const hasRankStep = Boolean(
+    isRank && previousRank && newRank && previousRank !== newRank
   );
+  const hasXpReward = typeof xpGained === "number" && xpGained > 0;
 
-  const swapped = useRankSwap(show && isRank, runId, reduceMotion);
-  const displayRank = isRank && !swapped && previousRank ? previousRank : (newRank ?? "");
+  const prevTier = tierNumberForRank(previousRank);
+  const nextTier = tierNumberForRank(newRank);
 
-  const particles = useMemo(
-    () =>
-      reduceMotion
-        ? []
-        : buildParticles(isRank ? 34 : 20, isRank ? RANK_SWAP_S - 0.55 : 0),
-    [reduceMotion, isRank]
-  );
+  // Reset single-fire guard whenever a new celebration run opens.
+  useEffect(() => {
+    if (show) {
+      dismissedRunRef.current = null;
+    }
+  }, [show, runId]);
 
-  /* Auto-dismiss. `runId` restarts the countdown when the sequence is replayed
-     while the overlay is already open (developer replay button). */
+  const dismissOnce = useCallback(() => {
+    if (dismissedRunRef.current === runId) return;
+    dismissedRunRef.current = runId;
+    onClose();
+  }, [onClose, runId]);
+
+  // Auto-dismiss countdown keyed by `runId` so replays get a fresh timer.
   useEffect(() => {
     if (!show) return;
-    const timer = window.setTimeout(onClose, holdMs);
+    const timer = window.setTimeout(dismissOnce, holdMs);
     return () => window.clearTimeout(timer);
-  }, [show, runId, onClose, holdMs]);
+  }, [show, runId, holdMs, dismissOnce]);
 
-  /* Escape dismisses, and focus moves into the dialog for keyboard users. */
+  // Focus entry, restore focus on close, and handle Escape / Enter / Space.
   useEffect(() => {
     if (!show) return;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    stageRef.current?.focus({ preventScroll: true });
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismissOnce();
+      } else if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        dismissOnce();
+      }
     };
+
     window.addEventListener("keydown", onKeyDown);
-    cardRef.current?.focus({ preventScroll: true });
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [show, runId, onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [show, runId, dismissOnce]);
 
-  const handleClose = useCallback(() => onClose(), [onClose]);
+  const handleContinueClick = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      dismissOnce();
+    },
+    [dismissOnce]
+  );
 
-  const title = isRank ? RANK_TITLE : LEVEL_TITLE;
-  const titleBase = isRank ? 0.3 : 0.24;
-  const hueClass =
-    isRank && RANK_BADGE_STYLES.has(displayRank) ? styles[`hue${displayRank}`] : "";
-  const railDelay = reduceMotion ? 0.15 : isRank ? 1.2 : 0.8;
-  const railDuration = reduceMotion ? 0.2 : Math.max(0.5, holdMs / 1000 - railDelay);
+  if (!show) return null;
+
+  const railDelayS = reduceMotion ? 0 : isRank ? 1.34 : 0.9;
+  const railDurationS = Math.max(0.4, holdMs / 1000 - railDelayS);
+
+  const levelStr = String(newLevel);
+  const prevLevelStr = hasLevelStep ? String(previousLevel) : "";
+  const numeralSizeClass =
+    levelStr.length >= 4
+      ? styles.numeralCompact
+      : levelStr.length === 3
+        ? styles.numeralDense
+        : "";
+  const prevNumeralSizeClass =
+    prevLevelStr.length >= 4
+      ? styles.numeralCompact
+      : prevLevelStr.length === 3
+        ? styles.numeralDense
+        : "";
+
+  const displayRank = newRank ?? "";
+  const prevRankStr = previousRank ?? "";
+  const monogramSizeClass =
+    displayRank.length > 2
+      ? styles.monogramLong
+      : displayRank.length === 2
+        ? styles.monogramMid
+        : "";
+  const prevMonogramSizeClass =
+    prevRankStr.length > 2
+      ? styles.monogramLong
+      : prevRankStr.length === 2
+        ? styles.monogramMid
+        : "";
+
+  const ariaLabel =
+    isRank && newRank
+      ? `Level up. Level ${newLevel}, rank ${newRank}.`
+      : `Level up. Level ${newLevel}.`;
 
   return (
-    <AnimatePresence>
-      {show && (
-        <motion.div
-          key="level-up-root"
-          className={styles.root}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22, ease: "easeOut" }}
-          onClick={handleClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label={
-            rankPromoted && newRank
-              ? `Level up. Level ${newLevel}, rank ${newRank}.`
-              : `Level up. Level ${newLevel}.`
-          }
-        >
-          <motion.div
-            className={styles.scrim}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: "easeOut" }}
-            aria-hidden="true"
-          />
+    <div
+      className={`${styles.root} ${isRank ? styles.rootRank : styles.rootLevel}`}
+      data-motion={reduceMotion ? "reduced" : "full"}
+      data-variant={isRank ? "rank" : "level"}
+      onClick={dismissOnce}
+      role="dialog"
+      aria-modal="true"
+      aria-label={ariaLabel}
+      aria-describedby={descId}
+    >
+      {/* Atmospheric veil anchored strictly to Aloft `--aloft-ground` polarity */}
+      <div className={styles.veil} aria-hidden="true" />
 
-          <motion.div
-            className={styles.bloom}
-            aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.75 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.9, ease: MOTION_EASE.sylf }}
-          />
+      {/* Subtle warm radial sheen behind center dial — never neon blur soup */}
+      <div className={styles.sheen} aria-hidden="true" />
 
-          <div className={styles.lattice} aria-hidden="true" />
+      {/* Re-keyed on `runId` so replays restart every CSS keyframe cleanly */}
+      <div
+        key={runId}
+        ref={stageRef}
+        tabIndex={-1}
+        className={styles.stage}
+        style={
+          {
+            "--lu-rail-delay": `${railDelayS}s`,
+            "--lu-rail-duration": `${railDurationS.toFixed(2)}s`,
+          } as CSSProperties
+        }
+      >
+        {/* Airy architectural corner registration marks (Rank Up only) */}
+        {isRank && (
+          <div className={styles.frame} aria-hidden="true">
+            <span className={`${styles.corner} ${styles.cornerTL}`} />
+            <span className={`${styles.corner} ${styles.cornerTR}`} />
+            <span className={`${styles.corner} ${styles.cornerBL}`} />
+            <span className={`${styles.corner} ${styles.cornerBR}`} />
+          </div>
+        )}
 
-          {!reduceMotion && (
-            <motion.div
-              className={styles.scanline}
-              aria-hidden="true"
-              initial={{ y: "-6vh", opacity: 0 }}
-              animate={{
-                y: ["-6vh", "22vh", "78vh", "104vh"],
-                opacity: [0, 1, 1, 0],
-              }}
-              transition={{ duration: 0.95, ease: "easeInOut", times: [0, 0.18, 0.82, 1] }}
-            />
+        <div className={styles.composition}>
+          {/* ── Micro Eyebrow ──────────────────────────────────────────── */}
+          <p className={styles.eyebrow}>
+            {isRank ? (
+              <>
+                <span className={styles.eyebrowDiamond} aria-hidden="true" />
+                <span>Threshold Reached</span>
+                <span className={styles.eyebrowDiamond} aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <span>Sylf</span>
+                <span className={styles.eyebrowDot} aria-hidden="true" />
+                <span>Elevation</span>
+              </>
+            )}
+          </p>
+
+          {/* ── Central Horological Instrument ─────────────────────────── */}
+          <div className={styles.dial} aria-hidden="true">
+            {/* Full-width horizontal datum wings, cleanly gapped outside dial */}
+            <span className={`${styles.horizonWing} ${styles.horizonLeft}`} />
+            <span className={`${styles.horizonWing} ${styles.horizonRight}`} />
+
+            {isRank ? (
+              <>
+                {/* Two staggered razor-thin concentric echo ripples */}
+                <span className={`${styles.ripple} ${styles.rankRippleOne}`} />
+                <span className={`${styles.ripple} ${styles.rankRippleTwo}`} />
+
+                {/* Vertical meridian eclipse needle & soft slit sheen */}
+                <span className={styles.meridianSheen} />
+                <span className={styles.meridianNeedle} />
+
+                <svg
+                  className={styles.svg}
+                  viewBox="12 12 256 256"
+                  focusable="false"
+                >
+                  {/* 8-tier canonical crown pip index (E=1 … MONARCH=8) */}
+                  <g className={styles.crownGroup}>
+                    {CROWN_PIPS.map((pip) => {
+                      const wasLit = hasRankStep && pip.tier <= prevTier;
+                      const isLitNow = pip.tier <= nextTier;
+                      const isNewlyLit = isLitNow && !wasLit;
+                      const pipClass = wasLit
+                        ? styles.pipLit
+                        : isNewlyLit
+                          ? styles.pipIgnite
+                          : styles.pipHollow;
+                      return (
+                        <circle
+                          key={pip.tier}
+                          cx={pip.cx}
+                          cy={pip.cy}
+                          r={isLitNow ? 3.5 : 3.2}
+                          className={pipClass}
+                        />
+                      );
+                    })}
+                    {/* Zenith diamond pip seated at crown apex (12 o'clock) */}
+                    <polygon
+                      points={diamondPoints(CX, 28, 5.2)}
+                      className={styles.rankZenith}
+                    />
+                  </g>
+
+                  {/* Tiny hairline bridge connecting bezel apex to crown zenith */}
+                  <line
+                    x1={CX}
+                    y1={42}
+                    x2={CX}
+                    y2={35}
+                    className={styles.zenithBridge}
+                  />
+
+                  {/* Subtle resting upper shoulder arcs */}
+                  <path
+                    d={RANK_SHOULDER_LEFT}
+                    pathLength={100}
+                    className={styles.rankShoulderArc}
+                  />
+                  <path
+                    d={RANK_SHOULDER_RIGHT}
+                    pathLength={100}
+                    className={styles.rankShoulderArc}
+                  />
+
+                  {/* Twin symmetrical climbing vernier arcs (nadir → zenith) */}
+                  <path
+                    d={RANK_ARC_LEFT}
+                    pathLength={100}
+                    className={styles.rankClimbArc}
+                  />
+                  <path
+                    d={RANK_ARC_RIGHT}
+                    pathLength={100}
+                    className={styles.rankClimbArc}
+                  />
+
+                  {/* Tiny bezel apex tick where twin arcs meet */}
+                  <polygon
+                    points={diamondPoints(CX, 44, 2.5)}
+                    className={styles.rankApexPip}
+                  />
+
+                  {/* Double-fillet precision bezel circles */}
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={87.5}
+                    pathLength={100}
+                    transform={`rotate(-90 ${CX} ${CY})`}
+                    className={styles.rankOuterRing}
+                  />
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={80}
+                    pathLength={100}
+                    transform={`rotate(-90 ${CX} ${CY})`}
+                    className={styles.rankInnerRing}
+                  />
+
+                  {/* Subtle radial seal face tint */}
+                  <circle cx={CX} cy={CY} r={79} className={styles.sealFace} />
+
+                  {/* Fine 48-division horological degree ticks */}
+                  <g className={styles.degreeRing}>
+                    {RANK_DEGREE_TICKS.map((tick) => (
+                      <line
+                        key={tick.id}
+                        x1={tick.x1}
+                        y1={tick.y1}
+                        x2={tick.x2}
+                        y2={tick.y2}
+                        className={
+                          tick.isMajor ? styles.degreeMajor : styles.degreeMinor
+                        }
+                      />
+                    ))}
+                  </g>
+
+                  {/* Whisper-thin companion lozenge (counter-rotates into poise) */}
+                  <g className={styles.diamondSecondary}>
+                    <polygon
+                      points={RANK_DIAMOND_INNER}
+                      className={styles.diamondSecondaryStroke}
+                    />
+                  </g>
+
+                  {/* Primary inscribed 45° hairline diamond touching N/E/S/W */}
+                  <g className={styles.diamondPrimary}>
+                    <polygon
+                      points={RANK_DIAMOND_OUTER}
+                      pathLength={100}
+                      className={styles.diamondPrimaryStroke}
+                    />
+                  </g>
+
+                  {/* 4 cardinal contact pins where diamond kisses inner bezel */}
+                  {RANK_DIAMOND_VERTICES.map(([x, y], i) => (
+                    <circle
+                      key={i}
+                      cx={x}
+                      cy={y}
+                      r={1.7}
+                      className={styles.diamondPin}
+                    />
+                  ))}
+                </svg>
+
+                {/* Rank monogram core: meridian split wipe (oldRank → newRank) */}
+                <div className={styles.rankCore}>
+                  {hasRankStep && !reduceMotion && (
+                    <span
+                      className={`${styles.monogram} ${styles.monogramPrev} ${prevMonogramSizeClass}`}
+                    >
+                      {prevRankStr}
+                    </span>
+                  )}
+                  <span
+                    className={`${styles.monogram} ${
+                      hasRankStep ? styles.monogramNext : styles.monogramSolo
+                    } ${monogramSizeClass}`}
+                  >
+                    {displayRank}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Single hairline echo ripple on transit lock */}
+                <span className={`${styles.ripple} ${styles.levelRipple}`} />
+
+                <svg
+                  className={styles.svg}
+                  viewBox="12 12 256 256"
+                  focusable="false"
+                >
+                  {/* Transient full-circumference calibration trace */}
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={95}
+                    pathLength={100}
+                    transform={`rotate(180 ${CX} ${CY})`}
+                    className={styles.levelSweepTrace}
+                  />
+
+                  {/* Signature resting upper-left accent arc (9 o'clock → zenith) */}
+                  <path
+                    d={LEVEL_CALIBRATION_ARC}
+                    pathLength={100}
+                    className={styles.levelCalibrationArc}
+                  />
+
+                  {/* Single point of light: zenith diamond pip at 12 o'clock */}
+                  <polygon
+                    points={diamondPoints(CX, 45, 5)}
+                    className={styles.levelZenith}
+                  />
+
+                  {/* Outer whisper-thin companion fillet ring */}
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={86}
+                    pathLength={100}
+                    transform={`rotate(-90 ${CX} ${CY})`}
+                    className={styles.levelOuterRing}
+                  />
+
+                  {/* Primary precision dial ring */}
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={79}
+                    pathLength={100}
+                    transform={`rotate(-90 ${CX} ${CY})`}
+                    className={styles.levelPrimaryRing}
+                  />
+
+                  {/* Subtle intermediate ticks */}
+                  <g className={styles.levelMinorGroup}>
+                    {LEVEL_MINOR_TICKS.map((tick) => (
+                      <line
+                        key={tick.id}
+                        x1={tick.x1}
+                        y1={tick.y1}
+                        x2={tick.x2}
+                        y2={tick.y2}
+                        className={styles.levelMinorTick}
+                      />
+                    ))}
+                  </g>
+
+                  {/* 4 crisp cardinal index marks (N, E, S, W) */}
+                  <g className={styles.levelCardinalGroup}>
+                    {LEVEL_CARDINALS.map((tick) => (
+                      <line
+                        key={tick.id}
+                        x1={tick.x1}
+                        y1={tick.y1}
+                        x2={tick.x2}
+                        y2={tick.y2}
+                        className={styles.levelCardinalTick}
+                      />
+                    ))}
+                  </g>
+                </svg>
+
+                {/* Masked vertical meridian aperture for serif numeral transit */}
+                <div className={styles.levelAperture}>
+                  {hasLevelStep && !reduceMotion && (
+                    <span
+                      className={`${styles.numeral} ${styles.numeralPrev} ${prevNumeralSizeClass}`}
+                    >
+                      {prevLevelStr}
+                    </span>
+                  )}
+                  <span
+                    className={`${styles.numeral} ${
+                      hasLevelStep ? styles.numeralNext : styles.numeralSolo
+                    } ${numeralSizeClass}`}
+                  >
+                    {levelStr}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* ── Editorial Serif Headline ───────────────────────────────── */}
+          <div className={styles.titleClip}>
+            <h1 className={styles.title}>{isRank ? "Rank Up" : "Level Up"}</h1>
+          </div>
+
+          {/* ── Architectural Divider Rule ─────────────────────────────── */}
+          {isRank ? (
+            <div className={styles.ruleKnot} aria-hidden="true">
+              <span className={`${styles.ruleHalf} ${styles.ruleHalfLeft}`} />
+              <span className={styles.knotDiamond} />
+              <span className={`${styles.ruleHalf} ${styles.ruleHalfRight}`} />
+            </div>
+          ) : (
+            <span className={styles.ruleSingle} aria-hidden="true" />
           )}
 
-          {/* Content is re-keyed by `runId` so a replay restarts every child
-              animation instead of resuming mid-sequence. */}
-          <div key={runId} className={styles.rootLayer}>
-            <motion.div
-              ref={cardRef}
-              tabIndex={-1}
-              className={`${styles.card} ${isRank ? styles.cardRank : ""} ${hueClass}`}
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: 16 }}
-              animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
-              transition={
-                reduceMotion
-                  ? { duration: 0.25 }
-                  : { type: "spring", stiffness: 320, damping: 30, mass: 0.9 }
-              }
-            >
-              <div className={styles.content}>
-                <motion.p
-                  className={styles.eyebrow}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.34, ease: MOTION_EASE.sylf, delay: 0.12 }}
-                >
-                  <span className={styles.eyebrowRule} aria-hidden="true" />
-                  Sylvie
-                  <span className={styles.eyebrowRuleEnd} aria-hidden="true" />
-                </motion.p>
+          {/* ── Progression Readout & Reward Strip ─────────────────────── */}
+          <div id={descId} className={styles.meta}>
+            <div className={styles.levelRow}>
+              {hasLevelStep && (
+                <>
+                  <span className={styles.levelPrev}>LV. {previousLevel}</span>
+                  <span className={styles.levelArrow} aria-hidden="true">
+                    →
+                  </span>
+                </>
+              )}
+              <span className={styles.levelNew}>LV. {newLevel}</span>
+            </div>
 
-                <Emblem
-                  variant={isRank ? "rank" : "level"}
-                  reduceMotion={reduceMotion}
-                  level={rolledLevel}
-                  rank={displayRank}
-                  swapped={swapped}
-                  particles={particles}
-                />
-
-                <h2 className={styles.title}>
-                  {title.split("").map((char, index) =>
-                    char === " " ? (
-                      <span
-                        key={`space-${index}`}
-                        className={styles.titleLetterSpace}
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <motion.span
-                        key={`${char}-${index}`}
-                        className={styles.titleLetter}
-                        initial={
-                          reduceMotion
-                            ? { opacity: 0 }
-                            : { opacity: 0, y: 26, filter: "blur(10px)" }
-                        }
-                        animate={
-                          reduceMotion
-                            ? { opacity: 1 }
-                            : { opacity: 1, y: 0, filter: "blur(0px)" }
-                        }
-                        transition={
-                          reduceMotion
-                            ? { duration: 0.25, delay: 0.05 }
-                            : {
-                                type: "spring",
-                                stiffness: 420,
-                                damping: 30,
-                                mass: 0.7,
-                                delay: titleBase + index * 0.038,
-                              }
-                        }
-                      >
-                        {char}
-                      </motion.span>
-                    )
-                  )}
-                </h2>
-
-                <motion.span
-                  className={styles.titleRule}
-                  aria-hidden="true"
-                  initial={{ scaleX: 0, opacity: 0 }}
-                  animate={{ scaleX: 1, opacity: 1 }}
-                  transition={{
-                    duration: reduceMotion ? 0.2 : 0.55,
-                    ease: MOTION_EASE.sylf,
-                    delay: reduceMotion ? 0.1 : titleBase + 0.28,
-                  }}
-                />
-
-                <motion.div
-                  className={styles.levelRow}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: reduceMotion ? 0.25 : 0.38,
-                    ease: MOTION_EASE.sylf,
-                    delay: reduceMotion ? 0.12 : isRank ? 0.5 : 0.62,
-                  }}
-                >
-                  {hasOdometer && (
-                    <>
-                      <span className={styles.chip}>LV. {previousLevel}</span>
-                      <span className={styles.link} aria-hidden="true">
-                        <ArrowRight size={14} />
-                      </span>
-                    </>
-                  )}
-                  <span className={`${styles.chip} ${styles.chipNew}`}>LV. {newLevel}</span>
-                </motion.div>
-
-                {isRank && newRank ? (
-                  <motion.div
-                    className={styles.reward}
-                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: reduceMotion ? 0.25 : 0.45,
-                      ease: MOTION_EASE.sylf,
-                      delay: reduceMotion ? 0.15 : RANK_SWAP_S + 0.35,
-                    }}
-                  >
-                    <span className={styles.rewardBadgeScale}>
-                      <span
-                        className={`rank-badge rank-${newRank} ${
-                          RANK_BADGE_STYLES.has(newRank) ? "" : styles.rankFallback
-                        }`}
-                      >
-                        {newRank}
-                      </span>
+            {/* Reward strip: Rank Promoted plaque and/or XP pill.
+                Note for future Sylph reward pills: mount `<SylphIcon />` in an
+                adjacent `.xpPill` inside `.rewardGroup` below. */}
+            {(isRank || hasXpReward) && (
+              <div className={styles.rewardGroup}>
+                {isRank && newRank && (
+                  <div className={styles.rankPlaque}>
+                    <span
+                      className={`${styles.plaqueBadge} ${
+                        newRank.length > 2 ? styles.plaqueBadgeWide : ""
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {newRank}
                     </span>
-                    <span className={styles.rewardText}>
-                      <span className={styles.rewardLabel}>Rank Promoted</span>
-                      <span className={styles.rewardValue}>
+                    <span className={styles.plaqueDivider} aria-hidden="true" />
+                    <span className={styles.plaqueCopy}>
+                      <span className={styles.plaqueLabel}>Rank Promoted</span>
+                      <span className={styles.plaqueTransition}>
                         {previousRank ? `${previousRank}-Rank → ` : ""}
                         {newRank}-Rank
                       </span>
                     </span>
-                  </motion.div>
-                ) : xpGained ? (
-                  <motion.div
-                    className={styles.reward}
-                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: reduceMotion ? 0.25 : 0.4,
-                      ease: MOTION_EASE.sylf,
-                      delay: reduceMotion ? 0.15 : 0.78,
-                    }}
-                  >
-                    <Sparkles
-                      size={18}
-                      aria-hidden="true"
-                      style={{ color: "var(--accent-text, var(--accent-primary-light))" }}
-                    />
+                  </div>
+                )}
+
+                {hasXpReward && (
+                  <div className={styles.xpPill}>
+                    <span className={styles.xpPip} aria-hidden="true" />
                     <span className={styles.xpValue}>+{xpGained} XP</span>
-                  </motion.div>
-                ) : null}
-
-                <div className={styles.foot}>
-                  <span className={styles.rail} aria-hidden="true">
-                    <motion.span
-                      className={styles.railFill}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{
-                        duration: railDuration,
-                        ease: "linear",
-                        delay: railDelay,
-                      }}
-                    />
-                  </span>
-                  <p className={styles.hint}>
-                    <span className={styles.hintDot} aria-hidden="true" />
-                    Tap anywhere to continue
-                  </p>
-                </div>
+                  </div>
+                )}
               </div>
-            </motion.div>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/* ─── Emblem ─────────────────────────────────────────────────────────────────
-   Self-contained hero artwork. Everything decorative (rings, burst, beam) lives
-   inside it and is centred on it, so no line ever crosses the headline or the
-   chips below. The level variant holds a slot-rolling numeral; the rank variant
-   holds the rank glyph and plays the charge → flash → swap beat. */
-
-type EmblemParticle = ReturnType<typeof buildParticles>[number];
-
-interface EmblemProps {
-  variant: "level" | "rank";
-  reduceMotion: boolean;
-  level: number;
-  rank: string;
-  swapped: boolean;
-  particles: EmblemParticle[];
-}
-
-function Emblem({ variant, reduceMotion, level, rank, swapped, particles }: EmblemProps) {
-  const isRank = variant === "rank";
-  const burstDelay = isRank ? RANK_SWAP_S : 0.5;
-  const isLongRank = rank.length > 1;
-  const levelText = String(level);
-
-  return (
-    <div className={`${styles.emblem} ${isRank ? styles.emblemRank : ""}`}>
-      {!reduceMotion && isRank && (
-        <motion.span
-          className={styles.beam}
-          aria-hidden="true"
-          initial={{ opacity: 0, scaleX: 0.1 }}
-          animate={{ opacity: [0, 0.95, 0], scaleX: [0.1, 1, 0.65] }}
-          transition={{
-            duration: 1.3,
-            ease: MOTION_EASE.sylf,
-            delay: burstDelay - 0.04,
-            times: [0, 0.18, 1],
-          }}
-        />
-      )}
-
-      <motion.span
-        className={styles.horizon}
-        aria-hidden="true"
-        initial={{ scaleX: 0, opacity: 0 }}
-        animate={{ scaleX: 1, opacity: 1 }}
-        transition={{
-          duration: reduceMotion ? 0.2 : 0.9,
-          ease: MOTION_EASE.sylf,
-          delay: reduceMotion ? 0.1 : 0.2,
-        }}
-      />
-
-      <span className={`${styles.halo} ${swapped ? styles.haloLit : ""}`} aria-hidden="true" />
-
-      <svg
-        className={styles.sigil}
-        viewBox="-8 -8 216 216"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <g className={styles.sigilSpin}>
-          <circle
-            cx="100"
-            cy="100"
-            r="96"
-            fill="none"
-            stroke="var(--accent-primary)"
-            strokeOpacity="0.34"
-            strokeWidth="1"
-            strokeDasharray="3 9"
-          />
-        </g>
-
-        <g className={styles.sigilSpinReverse}>
-          <circle
-            className={styles.arc}
-            cx="100"
-            cy="100"
-            r="87"
-            fill="none"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeDasharray="62 485"
-          />
-          <circle
-            className={styles.arc}
-            cx="100"
-            cy="100"
-            r="87"
-            fill="none"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeDasharray="62 485"
-            strokeDashoffset="-273"
-          />
-        </g>
-
-        {TICKS.map((tick) => (
-          <line
-            key={tick.id}
-            x1={tick.x1}
-            y1={tick.y1}
-            x2={tick.x2}
-            y2={tick.y2}
-            stroke="var(--accent-primary)"
-            strokeOpacity={tick.long ? 0.62 : 0.28}
-            strokeWidth="1"
-          />
-        ))}
-
-        {isRank && (
-          <motion.polygon
-            className={styles.hexStar}
-            points={HEX_STAR_POINTS}
-            fill="none"
-            strokeWidth="1"
-            initial={reduceMotion ? { opacity: 0 } : { pathLength: 0, opacity: 0 }}
-            animate={reduceMotion ? { opacity: 0.5 } : { pathLength: 1, opacity: 0.5 }}
-            transition={{
-              duration: reduceMotion ? 0.3 : 1.1,
-              ease: MOTION_EASE.sylf,
-              delay: reduceMotion ? 0.05 : 0.3,
-            }}
-          />
-        )}
-
-        <motion.polygon
-          className={styles.hexLine}
-          points={HEX_POINTS}
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          initial={reduceMotion ? { opacity: 0 } : { pathLength: 0, opacity: 0 }}
-          animate={reduceMotion ? { opacity: 1 } : { pathLength: 1, opacity: 1 }}
-          transition={{
-            duration: reduceMotion ? 0.3 : 1.05,
-            ease: MOTION_EASE.sylf,
-            delay: reduceMotion ? 0.05 : 0.15,
-          }}
-        />
-
-        {HEX_VERTICES.map(([x, y], i) => (
-          <motion.circle
-            key={i}
-            className={styles.node}
-            cx={x}
-            cy={y}
-            r={isRank ? 3.4 : 2.6}
-            style={{ transformBox: "fill-box", transformOrigin: "center" }}
-            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.2 }}
-            animate={
-              reduceMotion
-                ? { opacity: 1 }
-                : isRank
-                  ? {
-                      opacity: [0, 0.35, 1, 1],
-                      scale: [0.2, 1, 1.6, 1],
-                    }
-                  : { opacity: 1, scale: 1 }
-            }
-            transition={
-              isRank && !reduceMotion
-                ? {
-                    duration: 0.55,
-                    ease: MOTION_EASE.sylf,
-                    delay: 0.5 + i * 0.1,
-                    times: [0, 0.2, 0.6, 1],
-                  }
-                : { duration: 0.4, ease: MOTION_EASE.sylf, delay: reduceMotion ? 0.1 : 0.5 + i * 0.05 }
-            }
-          />
-        ))}
-      </svg>
-
-      {!reduceMotion && (
-        <>
-          {isRank && (
-            <motion.span
-              className={styles.flash}
-              aria-hidden="true"
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: [0, 1, 0], scale: [0.4, 1.1, 1.5] }}
-              transition={{
-                duration: 0.85,
-                ease: MOTION_EASE.sylf,
-                delay: burstDelay - 0.02,
-                times: [0, 0.2, 1],
-              }}
-            />
-          )}
-          <motion.span
-            className={styles.shockwave}
-            aria-hidden="true"
-            initial={{ opacity: 0, scale: 0.24 }}
-            animate={{ opacity: [0, 0.75, 0], scale: [0.24, 1.05, 1.35] }}
-            transition={{ duration: 1.15, ease: MOTION_EASE.sylf, delay: burstDelay }}
-          />
-          {isRank && (
-            <motion.span
-              className={styles.shockwave}
-              aria-hidden="true"
-              initial={{ opacity: 0, scale: 0.2 }}
-              animate={{ opacity: [0, 0.55, 0], scale: [0.2, 0.8, 1.15] }}
-              transition={{ duration: 1.1, ease: MOTION_EASE.sylf, delay: burstDelay + 0.16 }}
-            />
-          )}
-          <div className={styles.particles} aria-hidden="true">
-            {particles.map((p) => (
-              <span
-                key={p.id}
-                className={styles.particle}
-                style={
-                  {
-                    width: `${p.size}px`,
-                    height: `${p.size}px`,
-                    "--lu-x": p.x,
-                    "--lu-y": p.y,
-                    "--lu-xh": p.xh,
-                    "--lu-yh": p.yh,
-                    "--lu-xo": p.xo,
-                    "--lu-yo": p.yo,
-                    "--lu-delay": p.delay,
-                    "--lu-duration": p.duration,
-                  } as React.CSSProperties
-                }
-              />
-            ))}
-          </div>
-        </>
-      )}
-
-      <motion.div
-        className={styles.core}
-        aria-hidden="true"
-        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.82 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={
-          reduceMotion
-            ? { duration: 0.25, delay: 0.1 }
-            : { type: "spring", stiffness: 340, damping: 26, delay: 0.32 }
-        }
-      >
-        <span className={styles.coreLabel}>{isRank ? "Rank" : "Level"}</span>
-        <span className={styles.coreStage}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            {isRank ? (
-              <motion.span
-                key={rank}
-                className={[
-                  styles.glyph,
-                  isLongRank ? styles.glyphLong : "",
-                  swapped ? "" : styles.glyphDormant,
-                ].join(" ")}
-                initial={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 0.55, filter: "blur(10px)" }
-                }
-                animate={
-                  reduceMotion
-                    ? { opacity: 1 }
-                    : { opacity: 1, scale: 1, filter: "blur(0px)" }
-                }
-                exit={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, scale: 1.35, filter: "blur(8px)" }
-                }
-                transition={
-                  reduceMotion
-                    ? { duration: 0.2 }
-                    : { type: "spring", stiffness: 380, damping: 22, mass: 0.8 }
-                }
-              >
-                {rank}
-              </motion.span>
-            ) : (
-              <motion.span
-                key={level}
-                className={`${styles.numeral} ${levelText.length >= 3 ? styles.numeralDense : ""}`}
-                initial={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: 30, filter: "blur(6px)" }
-                }
-                animate={
-                  reduceMotion
-                    ? { opacity: 1 }
-                    : { opacity: 1, y: 0, filter: "blur(0px)" }
-                }
-                exit={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -30, filter: "blur(6px)" }
-                }
-                transition={{ duration: reduceMotion ? 0.2 : 0.26, ease: MOTION_EASE.sylf }}
-              >
-                {levelText}
-              </motion.span>
             )}
-          </AnimatePresence>
-        </span>
-      </motion.div>
+          </div>
+
+          {/* ── Footer: Razor-Thin Progress Rail + Continue Control ────── */}
+          <div className={styles.foot}>
+            <span className={styles.rail} aria-hidden="true">
+              <span className={styles.railFill} />
+            </span>
+            <button
+              type="button"
+              className={styles.continueBtn}
+              onClick={handleContinueClick}
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

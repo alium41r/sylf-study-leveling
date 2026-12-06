@@ -8,7 +8,8 @@ export function useWidth(ref: RefObject<HTMLElement | null>): number {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const measure = () => setWidth(Math.round(element.getBoundingClientRect().width));
+    // Prefer clientWidth so CSS zoom (Focus tool window text scaling) does not double-scale SVG charts and graphs; fall back for jsdom.
+    const measure = () => setWidth(element.clientWidth || Math.round(element.getBoundingClientRect().width));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);

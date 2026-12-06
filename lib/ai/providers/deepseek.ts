@@ -2,6 +2,7 @@ import { DEEPSEEK_MODELS } from "../config";
 import { aiSignal, observeAiDispatch } from "../telemetry-runtime";
 import { openAIUsage } from "./usage";
 import { collectHttpChatStream, collectHttpTextStream } from "./text-stream";
+import { latexSafeJson } from "../sylvie/rich/payloads";
 import {
   LLMAdapter,
   NormalizedMessage,
@@ -343,15 +344,19 @@ export class DeepSeekAdapter implements LLMAdapter {
           throw err;
         }
 
+        let emittedText = false;
+        const forwardText = options?.onTextDelta
+          ? (chunk: string) => { if (chunk) emittedText = true; options.onTextDelta!(chunk); }
+          : undefined;
         try {
-          if (streamWithTools) return await collectHttpChatStream(response, options!.onTextDelta!, aiSignal(options!.signal), 30_000);
+          if (streamWithTools) return await collectHttpChatStream(response, forwardText!, aiSignal(options!.signal), 30_000);
           return reqPayload.stream &&
-            (options?.onTextDelta || options?.onReasoningDelta)
+            (forwardText || options?.onReasoningDelta)
             ? await collectHttpTextStream(
                 response,
-                options.onTextDelta ?? (() => {}),
-                aiSignal(options.signal),
-                options.onReasoningDelta,
+                forwardText ?? (() => {}),
+                aiSignal(options?.signal),
+                options?.onReasoningDelta,
                 30_000
               )
             : await response.json();
@@ -361,6 +366,7 @@ export class DeepSeekAdapter implements LLMAdapter {
             streamErr instanceof Error ? streamErr.message : String(streamErr);
           if (
             !sig.aborted &&
+            !emittedText &&
             attempt < transientDelaysMs.length &&
             (msg === "Response stream stalled" ||
               msg === "Response stream interrupted" ||
@@ -400,12 +406,25 @@ export class DeepSeekAdapter implements LLMAdapter {
                 ? JSON.parse(tc.function.arguments || "{}")
                 : tc.function?.arguments || {};
           } catch (err) {
-            throw new LLMProviderError(
-              "deepseek",
-              `Failed to parse tool call arguments for tool '${tc.function?.name}'`,
-              err,
-              "invalid_json"
-            );
+            if (typeof tc.function?.arguments === "string") {
+              try {
+                parsedArgs = JSON.parse(latexSafeJson(tc.function.arguments));
+              } catch {
+                throw new LLMProviderError(
+                  "deepseek",
+                  `Failed to parse tool call arguments for tool '${tc.function?.name}'`,
+                  err,
+                  "invalid_json"
+                );
+              }
+            } else {
+              throw new LLMProviderError(
+                "deepseek",
+                `Failed to parse tool call arguments for tool '${tc.function?.name}'`,
+                err,
+                "invalid_json"
+              );
+            }
           }
 
           normalizedToolCalls.push({

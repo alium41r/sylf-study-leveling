@@ -63,7 +63,14 @@ export async function PATCH(
     const body = await req.json().catch(() => ({}));
     const { name, focalX, focalY, timerPosition, layoutKey } = body;
 
-    const dataToUpdate: Record<string, any> = {};
+    const dataToUpdate: {
+      name?: string;
+      focalX?: number;
+      focalY?: number;
+      timerPosition?: string;
+      layoutKey?: string;
+      updatedAt?: Date;
+    } = {};
 
     if (name !== undefined) {
       if (typeof name !== "string") {
@@ -174,10 +181,10 @@ export async function PATCH(
         signedUrl: signedUrl ?? null,
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[user/focus-backgrounds/[id]] PATCH error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to update background" },
+      { error: "Failed to update background" },
       { status: 500 }
     );
   }
@@ -247,10 +254,10 @@ export async function DELETE(
       success: true,
       storageCleaned: true,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[user/focus-backgrounds/[id]] DELETE error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to delete background" },
+      { error: "Failed to delete background" },
       { status: 500 }
     );
   }

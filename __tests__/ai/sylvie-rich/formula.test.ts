@@ -27,6 +27,12 @@ describe("a plot's formula", () => {
     expect(value("π")).toBeCloseTo(Math.PI);
     expect(value("a*x^2 + b", { x: 2, a: 3, b: 1 })).toBe(13);
     expect(value("Sin(X)", { x: 0 })).toBe(0);
+    expect(value("sqrt(3*8.314*x/M)", { x: 300, M: 0.028 })).toBeCloseTo(516.95, 1);
+    expect(value("√(3*8.31*x/M)", { x: 300, M: 0.028 })).toBeCloseTo(516.82, 1);
+    expect(value("M*x + m", { x: 2, M: 10, m: 3 })).toBe(23);
+    expect(value("E*x", { x: 4, E: 2.5 })).toBe(10);
+    expect(value("E^x", { x: 1 })).toBeCloseTo(Math.E);
+    expect(value("M*x", { x: 3, m: 4 }, ["x", "m"])).toBe(12);
   });
 
   it("reads multiplication written without a sign", () => {

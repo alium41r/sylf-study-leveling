@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Brain, ChevronDown, Plus } from "lucide-react";
+import { SylphIcon } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import { invalidateClientCaches } from "@/lib/client-data-cache";
 import { HubState } from "../../components/MainHubLayout";
@@ -125,7 +126,14 @@ function AttributeEditor() {
               onClick={() => setCurrency(c)}
               disabled={busyStat !== null}
             >
-              {c === "sp" ? `${state.skillPoints} SP` : `${state.sylph} Sylph`}
+              {c === "sp" ? (
+                `${state.skillPoints} SP`
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <SylphIcon size={13} className="shrink-0" />
+                  {state.sylph} Sylph
+                </span>
+              )}
             </button>
           ))}
         </div>

@@ -39,7 +39,12 @@ export interface SplitCards {
 
 const OPEN = /^\s{0,3}:::\s*card\b(.*)$/i;
 const CLOSE = /^\s{0,3}:::\s*$/;
-const FENCE = /^\s{0,3}```/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const closesFence = (line: string, marker: string): boolean => {
+  const trimmed = line.trim();
+  const char = marker[0]!;
+  return trimmed.length >= marker.length && trimmed.startsWith(char.repeat(marker.length)) && [...trimmed].every((c) => c === char);
+};
 // A quoted value with no closing quote runs to the end of the line (a directive cut short: `title="Launch, peak and landing`), rather than
 // stopping at its first space and showing `"Launch,` as the title (Stage 6 live run).
 // An unquoted value runs to the next attribute or the end of the line, so `branch=Dots and angles` is three words, not "Dots" (Stage 6 live run).
@@ -92,7 +97,7 @@ export function splitCards(source: string, { live = false }: { live?: boolean } 
   const used = new Set<string>();
   let text: string[] = [];
   let card: { id: string; title: string; near: CardNear | null; branch: string | null; lines: string[]; overflow: boolean } | null = null;
-  let fenced = false;
+  let fenceMarker: string | null = null;
 
   const flushText = () => { const body = trimBlank(text); if (body) segments.push({ kind: "text", body }); text = []; };
   const finishCard = (open: boolean) => {
@@ -113,12 +118,13 @@ export function splitCards(source: string, { live = false }: { live?: boolean } 
   };
 
   for (const line of lines) {
-    if (fenced) {
-      if (/^\s{0,3}```\s*$/.test(line)) fenced = false;
+    if (fenceMarker) {
+      if (closesFence(line, fenceMarker)) fenceMarker = null;
       (card ? card.lines : text).push(line);
       continue;
     }
-    if (FENCE.test(line)) { fenced = true; (card ? card.lines : text).push(line); continue; }
+    const openedFence = FENCE.exec(line);
+    if (openedFence) { fenceMarker = openedFence[1]!; (card ? card.lines : text).push(line); continue; }
     const open = OPEN.exec(line);
     if (open) {
       // A new card before the last one closed closes it: the model forgot the `:::`.

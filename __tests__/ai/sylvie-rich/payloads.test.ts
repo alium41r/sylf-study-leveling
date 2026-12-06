@@ -117,5 +117,25 @@ describe("worked steps and graphs (Stage 6)", () => {
     expect(parsePayload("plot", '{"functions":["x^2"]}')?.kind).toBe("plot");
     expect(parsePayload("steps", '["one"]')?.kind).toBe("steps");
   });
+
+  it("reads uppercase physics sliders (M, E), longer labels, y= prefixes, and real captured payloads", () => {
+    const focusVrms = '{"title":"v_rms against T for an ideal gas","x":[0,1200],"y":[0,1400],"functions":[{"expr":"sqrt(3*8.314*x/M)","label":"v_rms = sqrt(3RT/M)"}],"params":[{"name":"M","min":0.02,"max":0.2,"value":0.028}],"points":[{"x":300,"y":517,"label":"N2 at 300 K: 517 m/s"}]}';
+    const parsedFocus = parsePlot(focusVrms);
+    expect(parsedFocus).not.toBeNull();
+    expect(parsedFocus!.params[0]).toMatchObject({ name: "M", min: 0.02, max: 0.2, value: 0.028 });
+    const systemCrms = '{"title":"Root-mean-square speed against temperature","x":[0,700],"y":[0,3000],"functions":[{"expr":"sqrt(3*8.31*x/M)","label":"c_rms = √(3RT/M)"}],"params":[{"name":"M","min":0.002,"max":0.05,"value":0.028}],"points":[{"x":300,"y":517,"label":"N₂ at 300 K"}]}';
+    expect(parsePlot(systemCrms)?.params[0]?.name).toBe("M");
+    expect(parsePlot('{"x_label":"Temperature T (K)","y_label":"Root-mean-square speed (m/s)","functions":[{"expr":"y = M*x + m + E"}],"params":[{"name":"M","min":0,"max":5,"default":1},{"name":"m","min":0,"max":5,"value":2},{"name":"E","min":0,"max":5,"value":3}]}')?.xLabel).toBe("Temperature T (K)");
+    for (const badParam of ["x", "X", "y", "Y", "e", "ab"]) {
+      expect(parsePlot(JSON.stringify({ functions: ["x"], params: [{ name: badParam, min: 0, max: 1 }] })), badParam).toBeNull();
+    }
+    const longSteps = String.raw`{"title":"A ball is kicked at 25 m/s at 30° to the ground. Find the range, maximum height and flight time (ignore air resistance).","steps":[{"title":"Resolve","body":"$u_x = 25\cos30° = 21.7\\ \\text{m s}^{-1}$."}],"answer":"Range ≈ 55 m"}`;
+    expect(parseSteps(longSteps)?.title).toContain("ignore air resistance");
+    expect(parseFlashcards('{"flashcards":[{"front":"Line 1\nLine 2","back":"Answer"}]}')).toEqual([{ front: "Line 1\nLine 2", back: "Answer" }]);
+    expect(parseQuiz('{"quiz":[{"question":"2+2?","options":["3","4"],"correctIndex":1}]}')).toEqual([{ question: "2+2?", choices: ["3", "4"], answer: 1, explain: null }]);
+    expect(parseChart('{"type":"bar","unit":"kg m⁻³ × 10³","labels":["A"],"series":[{"name":"Density","data":[1.2]}]}')?.series[0]?.values).toEqual([1.2]);
+    // Trailing commas remain invalid JSON (not silently repaired).
+    expect(parseChart('{"type":"bar","labels":["A","B"],"series":[{"values":[1,2,]}]}')).toBeNull();
+  });
 });
 

@@ -47,6 +47,15 @@ describe("splitRichBlocks", () => {
     expect(splitRichBlocks("> [!whatever] Hi\n> body")[0]).toMatchObject({ tone: "note" });
   });
 
+  it("reads fence aliases, 4-backtick and tilde fences, and keeps invalid alias fences as code", () => {
+    expect(splitRichBlocks('```graph\n{"functions":["x^2"]}\n```')[0]).toMatchObject({ kind: "payload", payload: { kind: "plot" } });
+    expect(splitRichBlocks('````diagram\n<svg viewBox="0 0 10 10"><rect width="5" height="5"/></svg>\n````')[0]).toMatchObject({ kind: "payload", payload: { kind: "svg" } });
+    expect(splitRichBlocks('~~~worked-steps json\n{"steps":["First step"]}\n~~~')[0]).toMatchObject({ kind: "payload", payload: { kind: "steps" } });
+    expect(splitRichBlocks('```flashcard\n[{"front":"Q","back":"A"}]\n```')[0]).toMatchObject({ kind: "payload", payload: { kind: "flashcards" } });
+    const rawGraph = "```graph\nA -> B\n```";
+    expect(splitRichBlocks(rawGraph)).toEqual([{ kind: "markdown", text: rawGraph }]);
+  });
+
   it("never throws on anything", () => {
     for (const raw of [undefined, null, 3, {}, "```", "> [!", "```svg\n<svg"]) expect(() => splitRichBlocks(raw as string, { live: true })).not.toThrow();
   });

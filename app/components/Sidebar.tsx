@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Sparkles, NotebookPen, LogOut, UserRound } from "lucide-react";
+import { Bell, NotebookPen, LogOut, UserRound } from "lucide-react";
 import { SylvieIcon, ObjectiveTargetIcon } from "@/app/components/icons";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -780,24 +780,37 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         <div className="relative z-10 mt-3 flex flex-col gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
           <button
             type="button"
+            role="switch"
+            aria-checked={companionVisible}
             onClick={() => {
               toggleCompanion();
               onCloseMobile?.();
             }}
             aria-label={companionLabel}
-            aria-pressed={companionVisible}
             title={companionLabel}
-            className={`flex h-11 w-full items-center rounded-2xl border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-              companionVisible
-                ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text)]"
-                : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)]"
-            }`}
+            className="group flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 text-[var(--sidebar-fg,var(--text-primary))] transition-colors duration-200 hover:border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] motion-reduce:transition-none"
           >
-            <span className="w-11 h-11 shrink-0 flex items-center justify-center">
-              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
+            <span className="truncate font-sans text-sm font-semibold tracking-wide">{companionLabel}</span>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full border p-[3px] ${
+                reduced ? "" : "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
+              } ${
+                companionVisible
+                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] group-hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
+              }`}
+            >
+              <span
+                className={`block h-4 w-4 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.3)] ${
+                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
+                } ${
+                  companionVisible
+                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
+                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))]"
+                }`}
+              />
             </span>
-            <span className="truncate font-sans font-semibold tracking-wide text-sm">{companionLabel}</span>
-            <span aria-hidden="true" className={`ml-auto mr-3 h-1.5 w-1.5 shrink-0 rounded-full ${companionVisible ? "bg-[var(--accent-text)]" : "bg-[var(--text-muted)]"}`} />
           </button>
           <button
             type="button"
@@ -894,15 +907,31 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
 
         {/* ─── Foot: companion, notifications, System Hub and the account ─── */}
         <div className="relative z-10 mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
-          <div className="relative group">
+          <div className="relative group flex h-10 w-full items-center justify-center">
             <button
               type="button"
-              onClick={toggleCompanion}
+              role="switch"
+              aria-checked={companionVisible}
               aria-label={companionLabel}
-              aria-pressed={companionVisible}
-              className={footButton(companionVisible)}
+              onClick={toggleCompanion}
+              className={`relative inline-flex h-[26px] w-11 shrink-0 cursor-pointer items-center rounded-full border p-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-1)] active:scale-95 ${
+                reduced ? "" : "transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none"
+              } ${
+                companionVisible
+                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_-2px_var(--accent-primary-dim)]"
+                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
+              }`}
             >
-              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none block h-[18px] w-[18px] rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.32)] ${
+                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
+                } ${
+                  companionVisible
+                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
+                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))] group-hover:bg-[var(--text-primary)]"
+                }`}
+              />
             </button>
             <RailTooltip>{companionLabel}</RailTooltip>
           </div>

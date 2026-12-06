@@ -115,6 +115,7 @@ describe("SYLF MOBILE BOUNDARY — Phase 1A Architectural Verification", () => {
         "DATABASE_URL",
         "DIRECT_URL",
         "JWT_SECRET",
+        "SUPABASE_SECRET_KEY",
         "SUPABASE_SERVICE_ROLE_KEY",
         "SUPABASE_JWT_SECRET",
         "GEMINI_API_KEY",

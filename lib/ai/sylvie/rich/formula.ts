@@ -3,7 +3,7 @@
 // list of functions are understood. Anything else, anything too long, too big or too deeply nested is refused as a whole, and the caller then
 // shows the payload as code. Pure, so it is tested without a screen.
 
-export const FORMULA_LIMITS = { chars: 160, nodes: 120, depth: 36 } as const;
+export const FORMULA_LIMITS = { chars: 240, nodes: 120, depth: 36 } as const;
 export const FORMULA_FUNCTIONS = ["sin", "cos", "tan", "sqrt", "abs", "log", "ln", "exp"] as const;
 type FunctionName = (typeof FORMULA_FUNCTIONS)[number];
 type Operator = "+" | "-" | "*" | "/" | "^";
@@ -16,8 +16,8 @@ export type Formula =
 
 type Token = { kind: "number"; value: number } | { kind: "word"; word: string } | { kind: "symbol"; symbol: Operator | "(" | ")" };
 
-/** The usual ways a formula is typed, read as one: a minus sign, times and divide signs, π, and ** for powers. */
-const normalize = (source: string) => source.replace(/[−–]/g, "-").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/π/g, "pi").replace(/\*\*/g, "^");
+/** The usual ways a formula is typed, read as one: a minus sign, times and divide signs, π, √(...), and ** for powers. */
+const normalize = (source: string) => source.replace(/[−–]/g, "-").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/π/g, "pi").replace(/√\s*\(/g, "sqrt(").replace(/\*\*/g, "^");
 
 function tokens(source: string): Token[] | null {
   const out: Token[] = [];
@@ -29,7 +29,7 @@ function tokens(source: string): Token[] | null {
     const number = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d{1,3})?/.exec(text.slice(at, at + 32));
     if (number) { out.push({ kind: "number", value: Number(number[0]) }); at += number[0].length; continue; }
     const word = /^[A-Za-z]+/.exec(text.slice(at, at + 16));
-    if (word) { out.push({ kind: "word", word: word[0].toLowerCase() }); at += word[0].length; continue; }
+    if (word) { out.push({ kind: "word", word: word[0] }); at += word[0].length; continue; }
     if ("+-*/^()".includes(char)) { out.push({ kind: "symbol", symbol: char as Operator | "(" | ")" }); at++; continue; }
     return null;
   }
@@ -47,6 +47,12 @@ export function parseFormula(source: string, names: readonly string[] = ["x"]): 
   const list = tokens(source);
   if (!list) return null;
   const known = new Set(names);
+  // Case-insensitive lookup for unique slider/axis names (so "Sin(X)" reads as "x", while distinct "M" and "m" stay separate).
+  const byLower = new Map<string, string | null>();
+  for (const name of names) {
+    const low = name.toLowerCase();
+    byLower.set(low, byLower.has(low) ? null : name);
+  }
   let at = 0;
   let nodes = 0;
   let depth = 0;
@@ -55,14 +61,26 @@ export function parseFormula(source: string, names: readonly string[] = ["x"]): 
   const peek = () => list[at];
   const isSymbol = (symbol: string) => { const token = peek(); return token?.kind === "symbol" && token.symbol === symbol; };
   const deeper = <T>(read: () => T): T => { if (++depth > FORMULA_LIMITS.depth) fail(); try { return read(); } finally { depth--; } };
-  /** A word is a function, a constant, a known name, or known names side by side ("ax" is a times x). */
-  const word = (text: string): Formula => {
-    if (text === "pi") return node({ op: "number", value: Math.PI });
-    if (text === "e") return node({ op: "number", value: Math.E });
+  const resolveAtom = (text: string): Formula | null => {
+    const lower = text.toLowerCase();
+    if (lower === "pi") return node({ op: "number", value: Math.PI });
     if (known.has(text)) return node({ op: "name", name: text });
+    if (text === "e") return node({ op: "number", value: Math.E });
+    const folded = byLower.get(lower);
+    if (folded) return node({ op: "name", name: folded });
+    if (lower === "e") return node({ op: "number", value: Math.E });
+    return null;
+  };
+  /** A word is a function, a constant, a known name, or known names side by side ("ax" or "Mx" is a product). */
+  const word = (text: string): Formula => {
+    const direct = resolveAtom(text);
+    if (direct) return direct;
     const letters = [...text];
-    if (letters.length > 1 && letters.every((letter) => known.has(letter) || letter === "e")) {
-      return letters.map((letter) => word(letter)).reduce((left, right) => node({ op: "*", left, right }));
+    if (letters.length > 1) {
+      const parts = letters.map((letter) => resolveAtom(letter));
+      if (parts.every((part): part is Formula => part !== null)) {
+        return parts.reduce((left, right) => node({ op: "*", left, right }));
+      }
     }
     return fail();
   };
@@ -78,13 +96,14 @@ export function parseFormula(source: string, names: readonly string[] = ["x"]): 
       at++;
       return inner;
     }
-    if (isFunction(token.word)) {
+    const fn = token.word.toLowerCase();
+    if (isFunction(fn)) {
       if (!isSymbol("(")) return fail();
       at++;
       const arg = sum();
       if (!isSymbol(")")) return fail();
       at++;
-      return node({ op: "call", fn: token.word, arg });
+      return node({ op: "call", fn, arg });
     }
     return word(token.word);
   });

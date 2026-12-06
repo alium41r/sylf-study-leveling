@@ -10,7 +10,7 @@ import * as clientCache from "@/lib/client-data-cache";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import { VirtualList } from "@/app/components/ui/VirtualList";
-import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon } from "@/app/components/icons";
+import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon, SylphIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import styles from "../Goals.module.css";
 
@@ -497,7 +497,10 @@ export function QuestsTab() {
                 <span className="text-[10px] font-sans block uppercase tracking-wider font-bold" style={{ color: "var(--muted)" }}>Level-Scaled Payout</span>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-accent-text-light font-sans">+{weeklyQuest.xpReward} XP</span>
-                  <span className="text-sm font-bold text-accent-text-light/80 font-sans">+{weeklyQuest.sylphReward} Sylph</span>
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-accent-text-light/80 font-sans">
+                    <SylphIcon size={14} className="shrink-0" />
+                    +{weeklyQuest.sylphReward} Sylph
+                  </span>
                 </div>
               </div>
               <span className={`px-3 py-1 text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm ${
@@ -612,10 +615,11 @@ export function QuestsTab() {
                             className="flex items-center gap-1.5 font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
-                            <div className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                              <img src="/sylph-badge.webp" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
-                            </div>
-                            +{quest.sylphReward}
+                            <SylphIcon size={15} className="shrink-0" />
+                            <span>
+                              +{quest.sylphReward}
+                              <span className="sr-only"> Sylph</span>
+                            </span>
                           </span>
                           <span className="flex items-center gap-1 font-sans font-medium" style={{ color: "var(--muted)" }}>
                             <FocusClockIcon size={13} className="text-accent-primary shrink-0" />

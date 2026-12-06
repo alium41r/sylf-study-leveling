@@ -6,7 +6,7 @@
 
 export const SVG_LIMITS = { chars: 40_000, nodes: 2_000, depth: 24, text: 400, path: 12_000 } as const;
 
-export const SVG_TAGS = ["svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "defs", "marker", "linearGradient", "stop"] as const;
+export const SVG_TAGS = ["svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "defs", "marker", "linearGradient", "radialGradient", "clipPath", "stop"] as const;
 export type SvgTag = (typeof SVG_TAGS)[number];
 export interface SvgNode { tag: SvgTag; attrs: Record<string, string>; children: SvgChild[] }
 export type SvgChild = SvgNode | { text: string };
@@ -30,15 +30,15 @@ const NAMED_COLORS = new Set(("black white red green blue yellow orange purple p
   + "lightgreen lightgray lightgrey darkgray darkgrey dimgray slategray forestgreen seagreen firebrick chocolate sienna goldenrod orangered hotpink deeppink "
   + "mediumpurple rebeccapurple transparent").split(" "));
 const named = (value: string) => NAMED_COLORS.has(value.toLowerCase());
-const paint = (value: string) => value === "none" || value === "currentColor" || HEX.test(value) || FUNCTION_COLOR.test(value) || LOCAL_URL.test(value) || named(value);
-const color = (value: string) => value === "currentColor" || HEX.test(value) || FUNCTION_COLOR.test(value) || named(value);
+const paint = (value: string) => { const low = value.toLowerCase(); return low === "none" || low === "currentcolor" || HEX.test(value) || FUNCTION_COLOR.test(value) || LOCAL_URL.test(value) || named(value); };
+const color = (value: string) => value.toLowerCase() === "currentcolor" || HEX.test(value) || FUNCTION_COLOR.test(value) || named(value);
 const oneOf = (...values: string[]) => (value: string) => values.includes(value);
 const TRANSFORM = /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\s*\([-+0-9.eE,\s]*\)\s*,?)+\s*$/;
 
 /** Every attribute that may survive, with the test its value must pass. Kebab-case, as SVG writes them. */
 const ATTRIBUTES: Record<string, (value: string) => boolean> = {
   x: LENGTH.test.bind(LENGTH), y: LENGTH.test.bind(LENGTH), x1: LENGTH.test.bind(LENGTH), y1: LENGTH.test.bind(LENGTH), x2: LENGTH.test.bind(LENGTH), y2: LENGTH.test.bind(LENGTH),
-  cx: LENGTH.test.bind(LENGTH), cy: LENGTH.test.bind(LENGTH), r: LENGTH.test.bind(LENGTH), rx: LENGTH.test.bind(LENGTH), ry: LENGTH.test.bind(LENGTH), dx: LENGTH.test.bind(LENGTH), dy: LENGTH.test.bind(LENGTH),
+  cx: LENGTH.test.bind(LENGTH), cy: LENGTH.test.bind(LENGTH), fx: LENGTH.test.bind(LENGTH), fy: LENGTH.test.bind(LENGTH), r: LENGTH.test.bind(LENGTH), rx: LENGTH.test.bind(LENGTH), ry: LENGTH.test.bind(LENGTH), dx: LENGTH.test.bind(LENGTH), dy: LENGTH.test.bind(LENGTH),
   width: LENGTH.test.bind(LENGTH), height: LENGTH.test.bind(LENGTH),
   d: (value) => value.length <= SVG_LIMITS.path && /^[MmLlHhVvCcSsQqTtAaZz0-9eE.,\s+-]*$/.test(value),
   points: (value) => value.length <= SVG_LIMITS.path && NUMBERS.test(value),
@@ -52,6 +52,8 @@ const ATTRIBUTES: Record<string, (value: string) => boolean> = {
   "font-size": LENGTH.test.bind(LENGTH), "font-weight": oneOf("normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"), "font-style": oneOf("normal", "italic"),
   "text-anchor": oneOf("start", "middle", "end"), "dominant-baseline": oneOf("auto", "middle", "central", "hanging", "alphabetic", "text-top", "text-bottom"),
   "marker-start": (value) => value === "none" || LOCAL_URL.test(value), "marker-mid": (value) => value === "none" || LOCAL_URL.test(value), "marker-end": (value) => value === "none" || LOCAL_URL.test(value),
+  "clip-path": (value) => value === "none" || LOCAL_URL.test(value),
+  "fill-rule": oneOf("nonzero", "evenodd"), "clip-rule": oneOf("nonzero", "evenodd"),
   markerWidth: LENGTH.test.bind(LENGTH), markerHeight: LENGTH.test.bind(LENGTH), refX: LENGTH.test.bind(LENGTH), refY: LENGTH.test.bind(LENGTH),
   orient: (value) => value === "auto" || value === "auto-start-reverse" || NUMBER.test(value), markerUnits: oneOf("strokeWidth", "userSpaceOnUse"),
   gradientUnits: oneOf("userSpaceOnUse", "objectBoundingBox"), offset: LENGTH.test.bind(LENGTH),
@@ -110,7 +112,12 @@ export function sanitizeSvg(source: string): SvgNode | null {
       at = end === -1 ? text.length : end;
       if (!stack.length) { if (raw.trim()) return null; continue; }
       const holder = parent();
-      if (holder && TEXT_TAGS.has(holder.tag) && raw.trim()) holder.children.push({ text: decode(raw).replace(/\s+/g, " ").slice(0, SVG_LIMITS.text) });
+      if (holder && TEXT_TAGS.has(holder.tag) && raw.trim()) {
+        const piece = decode(raw).replace(/\s+/g, " ");
+        const prev = holder.children.at(-1);
+        if (prev && "text" in prev && prev.text.endsWith("<")) prev.text = `${prev.text}${piece}`.slice(0, SVG_LIMITS.text);
+        else holder.children.push({ text: piece.slice(0, SVG_LIMITS.text) });
+      }
       continue;
     }
     if (text.startsWith("<!--", at)) { const end = text.indexOf("-->", at + 4); if (end === -1) return null; at = end + 3; continue; }
@@ -131,6 +138,15 @@ export function sanitizeSvg(source: string): SvgNode | null {
       if (!match || !open || match[1] !== open.name) return null;
       at += match[0].length;
       if (!stack.length) closedRoot = true;
+      continue;
+    }
+    // Inside <text>/<tspan>, a bare "<" not starting a tag/comment/directive (like "T < 300 K") is literal comparison text.
+    const holderForLt = stack.length ? parent() : null;
+    if (holderForLt && TEXT_TAGS.has(holderForLt.tag) && !/[A-Za-z_/!?]/.test(text[at + 1] ?? "")) {
+      const prev = holderForLt.children.at(-1);
+      if (prev && "text" in prev && prev.text.length < SVG_LIMITS.text) prev.text = `${prev.text}<`.slice(0, SVG_LIMITS.text);
+      else holderForLt.children.push({ text: "<" });
+      at++;
       continue;
     }
     // An opening tag.

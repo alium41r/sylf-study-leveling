@@ -469,7 +469,7 @@ export function ItemsTab() {
       {/* Toast Feedback */}
       {feedbackMsg && (
         <div
-          className={`px-4 py-3 rounded-xl border text-sm font-bold font-['Rajdhani'] flex items-center gap-2.5 animate-fade-in shadow-xl ${
+          className={`px-4 py-3 rounded-xl border text-sm font-bold font-sans flex items-center gap-2.5 animate-fade-in shadow-xl ${
             feedbackMsg.type === "success"
               ? "bg-emerald-950/80 border-emerald-500/50 text-emerald-300"
               : "bg-rose-950/80 border-rose-500/50 text-rose-300"
@@ -501,15 +501,15 @@ export function ItemsTab() {
           <div className="w-full flex items-center justify-between border-b border-white/10 pb-3 relative z-10">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-accent-text-light animate-pulse" />
-              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-text-primary">
+              <span className="text-xs font-bold font-sans uppercase tracking-widest text-text-primary">
                 Tactical Stage
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md bg-accent-primary/20 text-accent-text-light border border-accent-primary/40 text-[10px] font-black font-['Rajdhani'] uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-accent-primary/20 text-accent-text-light border border-accent-primary/40 text-[10px] font-black font-sans uppercase">
                 {user?.hunterRank || "RANK E"}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-bg-abyss text-text-secondary border border-white/10 text-[10px] font-bold font-['Rajdhani']">
+              <span className="px-2 py-0.5 rounded-md bg-bg-abyss text-text-secondary border border-white/10 text-[10px] font-bold font-sans">
                 Lv. {user?.level ?? 1}
               </span>
             </div>
@@ -521,7 +521,7 @@ export function ItemsTab() {
 
             {/* Drag / Hover Live Overlay Indicator */}
             {(hoveredPreviewItem || draggingItem) && (
-              <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-accent-primary/80 backdrop-blur-md text-white text-[9px] font-bold font-['Rajdhani'] uppercase flex items-center gap-1">
+              <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-accent-primary/80 backdrop-blur-md text-white text-[9px] font-bold font-sans uppercase flex items-center gap-1">
                 <Eye className="w-3 h-3" />
                 <span>Live Preview</span>
               </div>
@@ -530,7 +530,7 @@ export function ItemsTab() {
 
           {/* Hunter Identity Meta */}
           <div className="w-full flex flex-col items-center gap-1 relative z-10">
-            <h3 className="text-base font-extrabold font-['Rajdhani'] text-text-primary tracking-wide">
+            <h3 className="text-base font-extrabold font-sans text-text-primary tracking-wide">
               {user?.name || "Hunter Recruit"}
             </h3>
             <p className="text-[11px] font-mono text-text-muted">
@@ -554,7 +554,7 @@ export function ItemsTab() {
                   title={equipped ? `${slot.label}: ${equipped.item.name}` : `${slot.label}: Empty`}
                 >
                   <Icon className="w-3.5 h-3.5 text-accent-text-light" />
-                  <span className="text-[8px] font-bold font-['Rajdhani'] uppercase truncate w-full text-text-secondary">
+                  <span className="text-[8px] font-bold font-sans uppercase truncate w-full text-text-secondary">
                     {slot.label.split(" ")[0]}
                   </span>
                 </div>
@@ -573,11 +573,11 @@ export function ItemsTab() {
             <div className="flex items-center justify-between border-b border-border-subtle pb-3">
               <div className="flex items-center gap-2">
                 <Shield className="w-4 h-4 text-accent-text-light" />
-                <h4 className="text-sm font-extrabold font-['Rajdhani'] uppercase tracking-widest text-text-primary">
+                <h4 className="text-sm font-extrabold font-sans uppercase tracking-widest text-text-primary">
                   Tactical Loadout Slots
                 </h4>
               </div>
-              <span className="text-[11px] text-text-muted font-['Rajdhani'] hidden sm:inline">
+              <span className="text-[11px] text-text-muted font-sans hidden sm:inline">
                 Drag and drop armor, weapons, relics, and quickslot potions
               </span>
             </div>
@@ -610,7 +610,7 @@ export function ItemsTab() {
                   >
                     {/* Slot Header Tag */}
                     <div className="w-full flex items-center justify-between gap-1">
-                      <span className="text-[9px] font-black font-['Rajdhani'] uppercase tracking-wider text-text-muted truncate">
+                      <span className="text-[9px] font-black font-sans uppercase tracking-wider text-text-muted truncate">
                         {slot.label}
                       </span>
                       {equipped && (
@@ -633,11 +633,11 @@ export function ItemsTab() {
                         >
                           <SlotIcon className={`w-4 h-4 ${rarity?.text || "text-text-primary"}`} />
                         </div>
-                        <span className="text-xs font-bold font-['Rajdhani'] text-text-primary leading-tight truncate w-full px-1">
+                        <span className="text-xs font-bold font-sans text-text-primary leading-tight truncate w-full px-1">
                           {equipped.item.name}
                         </span>
                         <span
-                          className={`text-[8px] font-bold font-['Rajdhani'] uppercase px-1.5 py-0.2 rounded border ${rarity?.badge || "border-white/10 text-text-muted"}`}
+                          className={`text-[8px] font-bold font-sans uppercase px-1.5 py-0.2 rounded border ${rarity?.badge || "border-white/10 text-text-muted"}`}
                         >
                           {equipped.item.rarity}
                         </span>
@@ -645,7 +645,7 @@ export function ItemsTab() {
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-1.5 my-auto opacity-50">
                         <SlotIcon className="w-5 h-5 text-text-muted" />
-                        <span className="text-[10px] font-bold font-['Rajdhani'] text-text-muted uppercase">
+                        <span className="text-[10px] font-bold font-sans text-text-muted uppercase">
                           Empty
                         </span>
                       </div>
@@ -678,7 +678,7 @@ export function ItemsTab() {
                       key={cat.key}
                       onClick={() => setActiveCategory(cat.key)}
                       type="button"
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold font-['Rajdhani'] text-xs uppercase tracking-wider transition-all shrink-0 border ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold font-sans text-xs uppercase tracking-wider transition-all shrink-0 border ${
                         isActive
                           ? "bg-accent-primary text-white border-accent-primary shadow-[0_0_14px_var(--accent-primary-dim)]"
                           : "bg-surface border-border-subtle text-text-secondary hover:text-text-primary hover:border-accent-primary/40"
@@ -699,7 +699,7 @@ export function ItemsTab() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search vault..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-surface border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary shadow-sm"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-surface border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary shadow-sm"
                 />
               </div>
             </div>
@@ -716,10 +716,10 @@ export function ItemsTab() {
               <div className="p-14 rounded-xl border border-dashed border-white/10 bg-bg-abyss/30 flex flex-col items-center justify-center gap-3 text-center">
                 <Package className="w-10 h-10 text-text-muted opacity-40" />
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wide">
+                  <h4 className="text-sm font-bold font-sans text-text-primary uppercase tracking-wide">
                     No Items In This Sector
                   </h4>
-                  <p className="text-xs text-text-secondary font-['Rajdhani'] max-w-sm">
+                  <p className="text-xs text-text-secondary font-sans max-w-sm">
                     Your inventory in this category is currently empty. Visit the System Store to acquire equipment and supplies.
                   </p>
                 </div>
@@ -751,14 +751,14 @@ export function ItemsTab() {
                       {/* Card Top Pill Bar */}
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className={`px-2 py-0.5 rounded text-[9px] font-black font-['Rajdhani'] uppercase tracking-wider border ${rarity.badge}`}
+                          className={`px-2 py-0.5 rounded text-[9px] font-black font-sans uppercase tracking-wider border ${rarity.badge}`}
                         >
                           {entry.item.rarity}
                         </span>
 
                         <div className="flex items-center gap-1.5">
                           {compatSlots.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted border border-white/10 text-[9px] font-bold font-['Rajdhani'] uppercase">
+                            <span className="px-1.5 py-0.5 rounded bg-bg-panel text-text-muted border border-white/10 text-[9px] font-bold font-sans uppercase">
                               {compatSlots[0].replace("_1", "")}
                             </span>
                           )}
@@ -772,7 +772,7 @@ export function ItemsTab() {
 
                       {/* Item Details */}
                       <div>
-                        <h5 className="text-sm font-bold font-['Rajdhani'] text-text-primary group-hover:text-accent-text-light transition-colors">
+                        <h5 className="text-sm font-bold font-sans text-text-primary group-hover:text-accent-text-light transition-colors">
                           {entry.item.name}
                         </h5>
                         <p className="text-xs text-text-secondary leading-relaxed mt-1 line-clamp-2">
@@ -786,7 +786,7 @@ export function ItemsTab() {
                           type="button"
                           onClick={() => handleToggleEquip(entry)}
                           disabled={actionLoadingId === entry.id}
-                          className={`w-full py-1.5 px-3 rounded-lg text-xs font-bold font-['Rajdhani'] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
+                          className={`w-full py-1.5 px-3 rounded-lg text-xs font-bold font-sans uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 ${
                             isEquipped
                               ? "bg-accent-primary text-white shadow-md shadow-accent-primary/30"
                               : "bg-bg-panel hover:bg-white/10 text-text-primary border border-white/10"

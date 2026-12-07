@@ -10,7 +10,7 @@ import * as clientCache from "@/lib/client-data-cache";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import { VirtualList } from "@/app/components/ui/VirtualList";
-import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon } from "@/app/components/icons";
+import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon, SylphIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import styles from "../Goals.module.css";
 
@@ -419,7 +419,7 @@ export function QuestsTab() {
               {selectedQuestIds.length > 0 && (
                 <button 
                   onClick={handleBulkDelete}
-                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-['Rajdhani'] tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
+                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
                 >
                   DELETE SELECTED ({selectedQuestIds.length})
                 </button>
@@ -455,7 +455,7 @@ export function QuestsTab() {
       {questActionError && (
         <div
           role="alert"
-          className="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-['Rajdhani'] flex items-center justify-between gap-2"
+          className="mb-4 p-3 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs font-sans flex items-center justify-between gap-2"
         >
           <span>{questActionError}</span>
           <button
@@ -479,28 +479,31 @@ export function QuestsTab() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid tracking-wider uppercase font-['Rajdhani'] flex items-center gap-1.5 shadow-sm">
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid tracking-wider uppercase font-sans flex items-center gap-1.5 shadow-sm">
                   <StreakFlameIcon size={12} />
                   <span>Streak Quest</span>
                 </span>
-                <span className="text-xs font-['Rajdhani'] font-medium" style={{ color: "var(--muted)" }}>
+                <span className="text-xs font-sans font-medium" style={{ color: "var(--muted)" }}>
                   Resets in {weeklyQuest.daysRemaining}d (Sunday 23:59)
                 </span>
               </div>
-              <h2 className="text-xl font-bold font-['Rajdhani'] tracking-wide" style={{ color: "var(--ink)" }}>
+              <h2 className="text-xl font-bold font-serif tracking-wide" style={{ color: "var(--ink)" }}>
                 Cumulative Focus
               </h2>
             </div>
             
             <div className="flex items-center gap-4">
               <div className="text-right">
-                <span className="text-[10px] font-['Rajdhani'] block uppercase tracking-wider font-bold" style={{ color: "var(--muted)" }}>Level-Scaled Payout</span>
+                <span className="text-[10px] font-sans block uppercase tracking-wider font-bold" style={{ color: "var(--muted)" }}>Level-Scaled Payout</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-accent-text-light font-['Rajdhani']">+{weeklyQuest.xpReward} XP</span>
-                  <span className="text-sm font-bold text-accent-text-light/80 font-['Rajdhani']">+{weeklyQuest.sylphReward} Sylph</span>
+                  <span className="text-sm font-bold text-accent-text-light font-sans">+{weeklyQuest.xpReward} XP</span>
+                  <span className="inline-flex items-center gap-1 text-sm font-bold text-accent-text-light/80 font-sans">
+                    <SylphIcon size={14} className="shrink-0" />
+                    +{weeklyQuest.sylphReward} Sylph
+                  </span>
                 </div>
               </div>
-              <span className={`px-3 py-1 text-xs font-bold rounded-full font-['Rajdhani'] uppercase tracking-wider border shadow-sm ${
+              <span className={`px-3 py-1 text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm ${
                 weeklyQuest.isCompleted 
                   ? "bg-green-500/20 text-green-400 border-green-500/40" 
                   : "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid"
@@ -512,7 +515,7 @@ export function QuestsTab() {
 
           {/* Progress Bar & Stats */}
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-['Rajdhani'] font-bold" style={{ color: "var(--muted)" }}>
+            <div className="flex justify-between text-xs font-sans font-bold" style={{ color: "var(--muted)" }}>
               <span>{Math.floor(weeklyQuest.progressMinutes / 60)}h {weeklyQuest.progressMinutes % 60}m / 3h 00m</span>
               <span className="text-accent-text-light">{weeklyQuest.percentComplete}%</span>
             </div>
@@ -578,16 +581,16 @@ export function QuestsTab() {
                             onChange={e => setEditQuestMinutes(Number(e.target.value))} 
                             className={`${styles.inputField} w-24`}
                           />
-                          <span className="text-xs font-['Rajdhani']" style={{ color: "var(--muted)" }}>min</span>
+                          <span className="text-xs font-sans" style={{ color: "var(--muted)" }}>min</span>
                         </div>
                       </div>
                     ) : (
                       <>
-                        <h3 className="font-bold mb-1 flex items-center gap-2 flex-wrap font-['Rajdhani'] text-base tracking-wide" style={{ color: "var(--ink)" }}>
+                        <h3 className="font-bold mb-1 flex items-center gap-2 flex-wrap font-sans text-base tracking-wide" style={{ color: "var(--ink)" }}>
                           {quest.title}
                           {goalTheme && (
                             <span
-                              className="text-[0.65rem] font-['Rajdhani'] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-sm"
+                              className="text-[0.65rem] font-sans font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-sm"
                               style={{
                                 color: goalTheme.light,
                                 background: goalTheme.dim,
@@ -603,21 +606,22 @@ export function QuestsTab() {
                         </p>
                         <div className="flex gap-3 text-sm">
                           <span
-                            className="font-bold font-['Rajdhani']"
+                            className="font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
                             +{quest.xpReward} XP
                           </span>
                           <span
-                            className="flex items-center gap-1.5 font-bold font-['Rajdhani']"
+                            className="flex items-center gap-1.5 font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
-                            <div className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center shrink-0">
-                              <img src="/sylph-badge.webp" alt="Sylph" className="w-full h-full object-cover scale-[1.35]" />
-                            </div>
-                            +{quest.sylphReward}
+                            <SylphIcon size={15} className="shrink-0" />
+                            <span>
+                              +{quest.sylphReward}
+                              <span className="sr-only"> Sylph</span>
+                            </span>
                           </span>
-                          <span className="flex items-center gap-1 font-['Rajdhani'] font-medium" style={{ color: "var(--muted)" }}>
+                          <span className="flex items-center gap-1 font-sans font-medium" style={{ color: "var(--muted)" }}>
                             <FocusClockIcon size={13} className="text-accent-primary shrink-0" />
                             <span>{quest.requiredMinutes} min</span>
                           </span>
@@ -629,7 +633,7 @@ export function QuestsTab() {
                   <div className="mt-4 md:mt-0 flex flex-col md:items-end gap-2">
                     {goalTheme ? (
                       <span
-                        className="px-3 py-1 text-xs font-bold rounded-full font-['Rajdhani'] uppercase tracking-wider border shadow-sm"
+                        className="px-3 py-1 text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm"
                         style={{
                           color: quest.status === "COMPLETED" ? "var(--accent-green)" : goalTheme.light,
                           background: goalTheme.dim,
@@ -820,7 +824,7 @@ export function QuestsTab() {
               </div>
 
               {questFormError && (
-                <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-['Rajdhani'] flex items-center justify-between gap-2 shadow-lg">
+                <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-sans flex items-center justify-between gap-2 shadow-lg">
                   <div className="flex items-center gap-2">
                     <span className="text-rose-400 font-bold">⚠️</span>
                     <span>{questFormError}</span>
@@ -837,7 +841,7 @@ export function QuestsTab() {
 
               <form onSubmit={handleCreateQuest} className="flex flex-col gap-4 flex-1 pb-6">
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Title
                   </label>
                   <input
@@ -851,7 +855,7 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description (Optional)
                   </label>
                   <textarea
@@ -864,7 +868,7 @@ export function QuestsTab() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Study Duration
                     </label>
                     <input
@@ -876,10 +880,10 @@ export function QuestsTab() {
                       value={newQuestMinutes}
                       onChange={(e) => setNewQuestMinutes(Number(e.target.value))}
                     />
-                    <p className="text-[0.65rem] text-text-muted mt-1 font-['Rajdhani']">Clamped 15–240 min</p>
+                    <p className="text-[0.65rem] text-text-muted mt-1 font-sans">Clamped 15–240 min</p>
                   </div>
                   <div>
-                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Scheduled For
                     </label>
                     <CustomDatePicker
@@ -893,7 +897,7 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Difficulty
                   </label>
                   <select
@@ -909,7 +913,7 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-['Rajdhani']" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Link to Objective (Optional)
                   </label>
                   <select

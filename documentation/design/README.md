@@ -2,6 +2,8 @@
 
 The [authentication experience](../authentication/README.md) describes the current login/signup Floating Sanctuary, including the canonical companion, native SVG scenery, responsive layouts, appearance tokens, and motion controls.
 
+The site follows the Aloft design system, the same engine as Sylf Native: see [Aloft on the web](aloft-web.md) for the theme compiler, tokens, first paint, fonts, persistence and what is intentionally not themed.
+
 The `design-system/` reference set now lives beside this index. [Dashboard](design-system/pages/dashboard.md), [Goals/Quests](design-system/pages/goals.md), [Timer](design-system/pages/timer.md), and [Study Sanctuary](design-system/pages/study-sanctuary.md) provide scoped page/art directions. Treat them as design guidance and check current source for implementation details; housekeeping does not certify every design statement as current behavior.
 
 Two documents need qualification:

@@ -158,14 +158,14 @@ export default function ConnectedAccounts() {
   return (
     <div className="pt-1 space-y-4">
       {successMessage && (
-        <div className="p-3.5 rounded-xl border text-xs flex items-center gap-2 font-['Rajdhani'] font-bold bg-emerald-500/10 border-emerald-500/30 text-emerald-500">
+        <div className="p-3.5 rounded-xl border text-xs flex items-center gap-2 font-sans font-bold bg-emerald-500/10 border-emerald-500/30 text-emerald-500">
           <Check className="w-4 h-4 shrink-0 text-emerald-500" />
           <span>{successMessage}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="p-3.5 rounded-xl border text-xs flex items-center gap-2 font-['Rajdhani'] font-bold bg-rose-500/10 border-rose-500/30 text-rose-500">
+        <div className="p-3.5 rounded-xl border text-xs flex items-center gap-2 font-sans font-bold bg-rose-500/10 border-rose-500/30 text-rose-500">
           <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
           <span>{errorMessage}</span>
         </div>
@@ -191,7 +191,7 @@ export default function ConnectedAccounts() {
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h4 className="font-['Rajdhani'] font-bold text-sm text-[var(--ink)]">
+                    <h4 className="font-sans font-bold text-sm text-[var(--ink)]">
                       {provider.name}
                     </h4>
                     <span
@@ -204,7 +204,7 @@ export default function ConnectedAccounts() {
                       {isConnected ? "Linked" : "Disconnected"}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--muted)] truncate mt-0.5 font-['Rajdhani']">
+                  <p className="text-xs text-[var(--muted)] truncate mt-0.5 font-sans">
                     {isConnected ? displayHandle : "Not connected to system"}
                   </p>
                 </div>
@@ -215,7 +215,7 @@ export default function ConnectedAccounts() {
                   <button
                     type="button"
                     onClick={() => handleDisconnectClick(provider.id)}
-                    className="px-3 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white"
+                    className="px-3 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white"
                   >
                     Disconnect
                   </button>

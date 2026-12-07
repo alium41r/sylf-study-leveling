@@ -46,7 +46,7 @@ export default function WhoItsFor() {
               background: "var(--accent-primary-dim)",
               borderColor: "var(--accent-primary-mid)",
               color: "var(--accent-text-light)",
-              fontFamily: "'Rajdhani', sans-serif",
+              fontFamily: "var(--aloft-font-interface)",
             }}
           >
             <span>Who it&apos;s for</span>
@@ -54,7 +54,7 @@ export default function WhoItsFor() {
 
           <h2
             className="text-[26px] leading-tight sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-3 sm:mb-4 tracking-tight text-balance"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Built for students who want more than a timer.
           </h2>
@@ -81,7 +81,7 @@ export default function WhoItsFor() {
                     </div>
                     <div>
                       <h3
-                        className="text-lg font-bold text-text-primary tracking-wide font-['Rajdhani']"
+                        className="text-lg font-bold text-text-primary tracking-wide font-sans"
                       >
                         {profile.title}
                       </h3>

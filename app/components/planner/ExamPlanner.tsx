@@ -691,7 +691,7 @@ export default function ExamPlanner({
       </h2>
       {!detail && step > 0 && step <= 6 && (
         <div className="my-4">
-          <div className="flex items-center justify-between text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-muted mb-2">
+          <div className="flex items-center justify-between text-xs font-sans font-bold uppercase tracking-wider text-text-muted mb-2">
             <span className="text-accent-text-light">
               Step {step} of 6 · {steps[step]}
             </span>
@@ -998,10 +998,10 @@ export default function ExamPlanner({
               </p>
               <div className="relative p-6 sm:p-8 rounded-2xl border border-white/10 bg-white/[0.02] shadow-[0_12px_36px_rgba(0,0,0,0.3)] my-4 overflow-hidden">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-violet-500/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300 text-xs font-bold font-['Rajdhani'] uppercase tracking-wider mb-3">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300 text-xs font-bold font-sans uppercase tracking-wider mb-3">
                   <span>Day-by-Day Sprint</span>
                 </div>
-                <h3 className="text-xl sm:text-2xl font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase mb-2">
+                <h3 className="text-xl sm:text-2xl font-bold font-sans tracking-wide text-text-primary uppercase mb-2">
                   Prepare for an Exam
                 </h3>
                 <p className="text-sm text-text-secondary leading-relaxed max-w-xl mb-6">

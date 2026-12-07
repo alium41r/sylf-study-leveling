@@ -63,7 +63,7 @@
   border: 0;
   background: transparent;
   color: var(--text-secondary);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   width: 40px;
   min-width: 40px;
   height: 40px;
@@ -85,7 +85,7 @@
   gap: 7px;
   background: var(--note-surface);
   color: var(--text-secondary);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   padding: 8px 12px;
   min-height: 36px;
   font-size: 12px !important;
@@ -101,7 +101,7 @@
   flex: 1;
   min-height: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   overflow: hidden;
   background: var(--note-surface);
   box-shadow: 0 8px 36px color-mix(in srgb, var(--text-primary) 3%, transparent);
@@ -128,7 +128,7 @@
   width: 100%;
   padding: 10px 12px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   background: transparent;
   color: var(--text-secondary);
   font-size: 13px !important;
@@ -288,7 +288,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   min-height: 40px;
   padding: 10px 15px;
   font-size: 13px !important;
@@ -318,14 +318,14 @@
   position: relative;
 }
 .createGroup .primary {
-  border-radius: 9px 0 0 9px;
+  border-radius: var(--aloft-radius-md) 0 0 var(--aloft-radius-md);
   padding-right: 12px;
 }
 .createToggle {
   border: 0;
   border-left: 1px solid
     color-mix(in srgb, var(--accent-contrast) 24%, transparent);
-  border-radius: 0 9px 9px 0;
+  border-radius: 0 var(--aloft-radius-md) var(--aloft-radius-md) 0;
   color: var(--accent-contrast);
   background: var(--accent-primary);
   min-width: 32px;
@@ -339,7 +339,7 @@
   top: calc(100% + 8px);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   min-width: 190px;
   padding: 6px;
   z-index: 35;
@@ -355,7 +355,7 @@
   padding: 10px;
   width: 100%;
   min-height: 44px;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 13px;
 }
 .createMenu button:hover {
@@ -395,7 +395,7 @@
   align-items: center;
   gap: 9px;
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   color: var(--text-secondary);
   padding: 0 11px;
   height: 40px;
@@ -446,7 +446,7 @@
   background: var(--note-raised);
   border: 1px solid var(--border-subtle);
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
 }
 .viewToggle button {
   border: 0;
@@ -456,7 +456,7 @@
   height: 30px;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
 }
 .viewToggle button[aria-pressed="true"] {
   background: var(--note-surface);
@@ -479,7 +479,7 @@
   position: relative;
   min-width: 0;
   border: 1px solid var(--border-subtle);
-  border-radius: 13px;
+  border-radius: var(--aloft-radius-lg);
   background: var(--note-surface);
   transition:
     border-color 0.15s,
@@ -498,7 +498,7 @@
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  border-radius: 13px;
+  border-radius: var(--aloft-radius-lg);
   overflow: hidden;
 }
 .documentPreview {
@@ -538,7 +538,7 @@
 .previewLines i {
   display: block;
   height: 3px;
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--text-secondary);
   opacity: 0.13;
 }
@@ -610,7 +610,7 @@
   height: 32px;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
 }
 .cardActions button:hover {
   background: var(--note-raised);
@@ -638,7 +638,7 @@
   min-width: 46px;
   height: 56px;
   border: 1px solid var(--border-subtle);
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   padding: 6px;
   gap: 4px;
 }
@@ -675,7 +675,7 @@
   margin: 24px auto 0;
   display: block;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   padding: 10px 16px;
   min-height: 44px;
   background: transparent;
@@ -717,7 +717,7 @@
   height: 72px;
   background: var(--note-raised);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   display: grid;
   place-items: center;
   margin-bottom: 6px;
@@ -729,7 +729,7 @@
   color: var(--text-primary);
   background: var(--note-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 10px 14px;
   font-size: 12px;
   margin-bottom: 12px;
@@ -794,7 +794,7 @@
   width: 116px;
   height: 144px;
   border: 1px solid var(--border-subtle);
-  border-radius: 11px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-2);
   transform: rotate(-13deg);
   padding: 28px 18px;
@@ -814,7 +814,7 @@
   height: 3px;
   background: var(--text-secondary);
   opacity: 0.19;
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
 }
 .paperIllustration span:last-child {
   width: 65%;
@@ -919,7 +919,7 @@
   min-width: 34px;
   height: 36px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   color: var(--text-secondary);
   background: transparent;
 }
@@ -1015,7 +1015,7 @@
 }
 .pageTabs button {
   border: 1px solid var(--border-subtle);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   color: var(--text-secondary);
   padding: 7px 12px;
@@ -1035,7 +1035,7 @@
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
   color: var(--text-primary);
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   padding: 24px;
   width: min(92vw, 520px);
   max-height: 85dvh;
@@ -1081,7 +1081,7 @@
   border: 1px solid var(--border-subtle);
   background: var(--surface-2);
   padding: 11px 12px;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   width: 100%;
   min-height: 44px;
   font-size: 13px;
@@ -1097,7 +1097,7 @@
 }
 .inlineError {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--accent-primary-dim);
   color: var(--text-primary) !important;
   font-size: 12px !important;
@@ -1121,7 +1121,7 @@
   font-size: 12px;
   min-height: 44px;
   text-align: left;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   padding: 10px;
 }
 .actionList button:hover {
@@ -1181,7 +1181,7 @@
 .historyPreview {
   margin-top: 18px;
   background: var(--surface-2);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 16px;
   font-size: 12px;
   line-height: 1.8;
@@ -1196,7 +1196,7 @@
   justify-content: space-between;
   gap: 16px;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 14px;
   margin-top: 12px;
 }
@@ -1266,7 +1266,7 @@
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    border-radius: 15px;
+    border-radius: var(--aloft-radius-lg);
   }
   .libraryNav {
     display: none;
@@ -1603,7 +1603,7 @@
   padding: 18px 24px 24px;
 }
 .workspace {
-  border-radius: 22px;
+  border-radius: var(--aloft-radius-xl);
   box-shadow: 0 12px 48px #00000005;
   grid-template-columns: 240px minmax(0, 1fr);
 }
@@ -1613,7 +1613,7 @@
   border-right: 0;
 }
 .navItem {
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   min-height: 46px;
   gap: 12px;
   font-size: 13px;
@@ -1647,7 +1647,7 @@
   padding: 0 32px 24px;
 }
 .search {
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   min-height: 44px;
   background: var(--surface-2);
   border: 0;
@@ -1669,14 +1669,14 @@
 .cardOpen {
   padding: 0;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
 }
 .documentPreview {
   position: relative;
   height: 230px;
   width: 100%;
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   background: var(--surface-2);
   padding: 24px 20px;
   box-shadow: 0 4px 12px #00000008;
@@ -1758,7 +1758,7 @@
   background: var(--surface-2);
   color: var(--text-primary);
   padding: 18px;
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -1845,7 +1845,7 @@
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    border-radius: 18px;
+    border-radius: var(--aloft-radius-xl);
   }
   .libraryHeader {
     padding: 14px 16px 0;
@@ -1891,7 +1891,7 @@
   border: 0;
   color: var(--text-secondary);
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
 }
 .folderRow > .navItem {
   min-width: 0;

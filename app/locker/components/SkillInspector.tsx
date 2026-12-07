@@ -61,10 +61,10 @@ export function SkillInspector({
           <SystemInsightsIcon size={28} className="text-text-muted opacity-40" />
         </div>
         <div className="space-y-1.5">
-          <h4 className="text-sm font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wide">
+          <h4 className="text-sm font-bold font-sans text-text-primary uppercase tracking-wide">
             Node Inspector
           </h4>
-          <p className="text-xs text-text-secondary font-['Rajdhani'] max-w-[220px]">
+          <p className="text-xs text-text-secondary font-sans max-w-[220px]">
             Select a skill node from the constellation graph to view its structural telemetry and unlock requirements.
           </p>
         </div>
@@ -87,14 +87,14 @@ export function SkillInspector({
 
   if (isClassLocked) {
     actionButton = (
-      <div className="w-full py-3 rounded-xl bg-slate-900/5 dark:bg-zinc-900/80 border border-border-subtle dark:border-zinc-800 text-text-muted text-sm font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center justify-center gap-2">
+      <div className="w-full py-3 rounded-xl bg-slate-900/5 dark:bg-zinc-900/80 border border-border-subtle dark:border-zinc-800 text-text-muted text-sm font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-2">
         <Lock className="w-4 h-4" />
         <span>Locked — Requires Class Mastery</span>
       </div>
     );
   } else if (status === "UNLOCKED") {
     actionButton = (
-      <div className="w-full py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center justify-center gap-2">
+      <div className="w-full py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-2">
         <Check className="w-4 h-4" />
         <span>Acquired</span>
       </div>
@@ -105,7 +105,7 @@ export function SkillInspector({
         type="button"
         disabled={isUnlocking}
         onClick={() => onUnlockNode(node)}
-        className="w-full py-3 rounded-xl text-sm font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 shadow-lg"
+        className="w-full py-3 rounded-xl text-sm font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-2 transition-all duration-200 active:scale-95 shadow-lg"
         style={{
           background: `linear-gradient(135deg, ${accentHex}, ${accentHex}cc)`,
           color: "white",
@@ -127,14 +127,14 @@ export function SkillInspector({
     );
   } else if (status === "AVAILABLE" && !hasEnoughSP) {
     actionButton = (
-      <div className="w-full py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-sm font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center justify-center gap-2 opacity-90">
+      <div className="w-full py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-sm font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-2 opacity-90">
         <AlertTriangle className="w-4 h-4" />
         <span>Need {cost - skillPoints} More SP</span>
       </div>
     );
   } else {
     actionButton = (
-      <div className="w-full py-3 rounded-xl bg-slate-900/5 dark:bg-zinc-900/60 border border-border-subtle dark:border-zinc-800 text-text-muted text-sm font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center justify-center gap-2">
+      <div className="w-full py-3 rounded-xl bg-slate-900/5 dark:bg-zinc-900/60 border border-border-subtle dark:border-zinc-800 text-text-muted text-sm font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-2">
         <Lock className="w-4 h-4" />
         <span>Locked (Prerequisites Required)</span>
       </div>
@@ -156,12 +156,12 @@ export function SkillInspector({
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black font-['Rajdhani'] uppercase tracking-wider border ${tierBadge}`}
+              className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black font-sans uppercase tracking-wider border ${tierBadge}`}
             >
               Tier {node.tier} — {tierLabel}
             </span>
             <span
-              className="px-2 py-0.5 rounded-lg text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider border"
+              className="px-2 py-0.5 rounded-lg text-[10px] font-bold font-sans uppercase tracking-wider border"
               style={{
                 borderColor: `rgba(${accentColor}, 0.4)`,
                 backgroundColor: `rgba(${accentColor}, 0.1)`,
@@ -173,30 +173,30 @@ export function SkillInspector({
           </div>
 
           {/* Node ID */}
-          <h3 className="text-2xl font-extrabold font-['Rajdhani'] text-text-primary uppercase tracking-wide leading-tight">
+          <h3 className="text-2xl font-extrabold font-sans text-text-primary uppercase tracking-wide leading-tight">
             {node.label}
           </h3>
 
           {/* Generic structural placeholder description */}
-          <p className="text-xs text-text-secondary leading-relaxed font-['Rajdhani']">
+          <p className="text-xs text-text-secondary leading-relaxed font-sans">
             {node.description}
           </p>
         </div>
 
         {/* ─── Telemetry Metadata ───────────────────────────── */}
         <div className="space-y-2">
-          <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-widest text-text-muted">
+          <span className="text-[10px] font-bold font-sans uppercase tracking-widest text-text-muted">
             Structural Telemetry
           </span>
           <div className="grid grid-cols-2 gap-2">
             <div className="px-3 py-2 rounded-xl bg-bg-abyss/60 border border-border-subtle flex flex-col">
-              <span className="text-[10px] font-['Rajdhani'] text-text-muted uppercase">Geometry</span>
+              <span className="text-[10px] font-sans text-text-muted uppercase">Geometry</span>
               <span className="text-xs font-bold font-mono uppercase text-text-primary">
                 {node.shape.replace("_", " ")}
               </span>
             </div>
             <div className="px-3 py-2 rounded-xl bg-bg-abyss/60 border border-border-subtle flex flex-col">
-              <span className="text-[10px] font-['Rajdhani'] text-text-muted uppercase">SP Cost</span>
+              <span className="text-[10px] font-sans text-text-muted uppercase">SP Cost</span>
               <span className="text-xs font-bold font-mono text-amber-600 dark:text-amber-400">
                 {node.costSP} SP
               </span>
@@ -206,13 +206,13 @@ export function SkillInspector({
 
         {/* ─── Prerequisite Chain ───────────────────────────── */}
         <div className="space-y-2">
-          <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-widest text-text-muted">
+          <span className="text-[10px] font-bold font-sans uppercase tracking-widest text-text-muted">
             Prerequisite Chain
           </span>
           <div className="space-y-1.5">
             {/* SP Requirement */}
             <div
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-['Rajdhani'] ${
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-sans ${
                 hasEnoughSP || status === "UNLOCKED"
                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                   : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
@@ -231,7 +231,7 @@ export function SkillInspector({
             {/* Parent Node Requirement */}
             {prereqs.length > 0 ? (
               <div
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-['Rajdhani'] ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-xs font-sans ${
                   prereqMet
                     ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                     : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
@@ -247,7 +247,7 @@ export function SkillInspector({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-['Rajdhani']">
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-sans">
                 <Shield className="w-3.5 h-3.5 shrink-0" />
                 <span>Tier 1 Root Foundation — no parent prerequisites</span>
               </div>

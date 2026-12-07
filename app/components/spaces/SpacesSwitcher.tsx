@@ -203,7 +203,7 @@ export function SpacesSwitcher({
             {!open ? (
               <div
                 role="tooltip"
-                className="pointer-events-none absolute left-full top-1/2 z-[70] ml-3 -translate-x-2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-text-primary opacity-0 shadow-2xl transition-all duration-200 liquid-glass-sidebar group-hover:translate-x-0 group-hover:opacity-100"
+                className="pointer-events-none absolute left-full top-1/2 z-[70] ml-3 -translate-x-2 -translate-y-1/2 whitespace-nowrap rounded-xl border border-[var(--border-subtle)] px-2.5 py-1.5 text-xs font-sans font-bold uppercase tracking-wider text-text-primary opacity-0 shadow-2xl transition-all duration-200 liquid-glass-sidebar group-hover:translate-x-0 group-hover:opacity-100"
               >
                 Spaces <span className="ml-1 font-mono text-[10px] normal-case tracking-normal text-text-muted">Alt 1–3</span>
               </div>
@@ -254,7 +254,7 @@ export function SpacesSwitcher({
                   >
                     <SpaceGlyph name={SPACE_GLYPH[id]} size={18} />
                     {labelled ? (
-                      <span className="whitespace-nowrap font-['Rajdhani'] text-sm font-bold tracking-wide">{SPACE_LABELS[id]}</span>
+                      <span className="whitespace-nowrap font-sans text-sm font-bold tracking-wide">{SPACE_LABELS[id]}</span>
                     ) : null}
                   </Link>
                 </motion.div>

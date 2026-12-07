@@ -22,11 +22,11 @@ export function AccountSettingsScreen() {
           <BackToSettings />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4 mb-6">
             <div>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-['Rajdhani'] font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
                 <Shield className="w-3.5 h-3.5" />
                 <span>Config → Account</span>
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-['Rajdhani'] uppercase tracking-wider text-[var(--ink)]">
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
                 Account Settings
               </h1>
               <p className="text-sm text-[var(--muted)] mt-1 max-w-xl">
@@ -40,37 +40,37 @@ export function AccountSettingsScreen() {
         <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
           <a
             href="#identity"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
           >
             Identity
           </a>
           <a
             href="#security"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
           >
             Security
           </a>
           <a
             href="#privacy"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
           >
             Privacy
           </a>
           <a
             href="#connections"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
           >
             Connected
           </a>
           <a
             href="#sessions"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
           >
             Sessions
           </a>
           <a
             href="#danger"
-            className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all bg-red-500/10 border border-red-500/30 text-red-400 hover:border-red-500 shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-red-500/10 border border-red-500/30 text-red-400 hover:border-red-500 shrink-0"
           >
             Danger Zone
           </a>

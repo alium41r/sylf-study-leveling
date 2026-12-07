@@ -624,7 +624,7 @@ export default function FormulasTool() {
                   <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     <span
                       className="font-bold text-text-primary text-xs"
-                      style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                      style={{ fontFamily: "var(--aloft-font-interface)" }}
                     >
                       {item.name}
                     </span>

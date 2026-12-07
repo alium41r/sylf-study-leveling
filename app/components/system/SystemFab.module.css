@@ -76,7 +76,7 @@
   max-width: min(220px, calc(100vw - 150px));
   padding: 11px 14px;
   border: 1px solid var(--border-subtle);
-  border-radius: 16px 16px 4px 16px;
+  border-radius: var(--aloft-radius-lg) var(--aloft-radius-lg) var(--aloft-radius-xs) var(--aloft-radius-lg);
   background: var(--surface-1);
   box-shadow: 0 4px 24px var(--accent-primary-dim);
   text-align: left;
@@ -88,13 +88,13 @@
 
 .hintTitle {
   color: var(--text-primary);
-  font: 600 13px/1.2 'Rajdhani', sans-serif;
+  font: 600 13px/1.2 var(--aloft-font-interface);
   letter-spacing: 0.025em;
 }
 
 .hintContext {
   color: var(--text-secondary);
-  font: 400 11px/1.35 'Inter', sans-serif;
+  font: 400 11px/1.35 var(--aloft-font-interface);
 }
 
 .launcher[data-attentive="true"] .aura {

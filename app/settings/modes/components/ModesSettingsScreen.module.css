@@ -13,7 +13,7 @@
   height: 39px;
   color: var(--hub-accent);
   background: var(--accent-primary-dim);
-  border-radius: 11px;
+  border-radius: var(--aloft-radius-md);
 }
 .activeIcon svg {
   width: 18px;
@@ -68,7 +68,7 @@
   text-align: left;
   padding: 17px 14px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   color: var(--text-primary);
   background: transparent;
   cursor: pointer;
@@ -86,7 +86,7 @@
   display: grid;
   place-items: center;
   background: var(--hub-soft);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   color: var(--text-secondary);
 }
 .modeIcon svg {
@@ -155,7 +155,7 @@
 .configuration {
   background: var(--surface-1);
   border: 1px solid var(--hub-line);
-  border-radius: 18px;
+  border-radius: var(--aloft-radius-xl);
   padding: 31px 32px 12px;
   min-width: 0;
 }
@@ -170,7 +170,7 @@
   flex: none;
   width: 44px;
   height: 44px;
-  border-radius: 13px;
+  border-radius: var(--aloft-radius-lg);
   color: var(--hub-accent);
   background: var(--accent-primary-dim);
 }
@@ -263,11 +263,11 @@
   min-width: 0;
 }
 .cycle > span {
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--hub-accent);
 }
 .cycle > i {
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
   background: color-mix(in srgb, var(--hub-accent) 22%, transparent);
 }
 .timelineLegend {
@@ -345,7 +345,7 @@
   width: 100%;
   min-width: 0;
   height: 28px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   background: linear-gradient(
     to right,
     var(--hub-accent) 0 var(--range-progress),
@@ -401,7 +401,7 @@
   height: 21px;
   border: 1px solid var(--hub-line);
   padding: 0;
-  border-radius: 15px;
+  border-radius: var(--aloft-radius-lg);
   flex: none;
   cursor: pointer;
   background: var(--hub-soft);
@@ -557,7 +557,7 @@
     gap: 11px;
     padding: 15px 12px;
     position: relative;
-    border-radius: 10px;
+    border-radius: var(--aloft-radius-md);
   }
   .modeIcon {
     width: 30px;
@@ -587,7 +587,7 @@
   }
   .configuration {
     padding: 23px 18px 12px;
-    border-radius: 13px;
+    border-radius: var(--aloft-radius-lg);
   }
   .detailHeading {
     gap: 11px;
@@ -595,7 +595,7 @@
   .detailIcon {
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: var(--aloft-radius-md);
   }
   .detailHeading h2 {
     font-size: 22px;

@@ -99,13 +99,13 @@ export default function SessionEndToast() {
               <div className="min-w-0 flex-1">
                 <p
                   className="text-[0.65rem] font-bold uppercase tracking-[0.18em] text-text-muted"
-                  style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                  style={{ fontFamily: "var(--aloft-font-interface)" }}
                 >
                   Focus Session Complete
                 </p>
                 <p
                   className="text-lg font-bold text-text-primary leading-tight truncate"
-                  style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                  style={{ fontFamily: "var(--aloft-font-interface)" }}
                 >
                   {formatDuration(summary.durationSeconds)}
                   {summary.subjectName ? ` · ${summary.subjectName}` : ""}
@@ -114,7 +114,7 @@ export default function SessionEndToast() {
                 {(summary.breakSeconds ?? 0) > 0 && (
                   <p
                     className="text-[0.65rem] font-bold uppercase tracking-[0.15em] text-accent-green/80 mt-0.5"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     incl. {formatDuration(summary.breakSeconds || 0)} break — study time only
                   </p>

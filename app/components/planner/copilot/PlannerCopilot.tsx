@@ -594,7 +594,7 @@ export default function PlannerCopilot({
           {/* Explicit Research Route */}
           {researchRoute && (
             <div className={s.actionCard}>
-              <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-sky-400 mb-1">
+              <h4 className="text-xs font-bold font-sans uppercase tracking-wider text-sky-400 mb-1">
                 Official Syllabus Search
               </h4>
               <p className="text-xs text-text-secondary mb-2">{researchRoute.summary}</p>
@@ -616,7 +616,7 @@ export default function PlannerCopilot({
           {/* Import Limitation */}
           {importRefusal && (
             <div className={s.actionCard}>
-              <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-amber-400 mb-1">
+              <h4 className="text-xs font-bold font-sans uppercase tracking-wider text-amber-400 mb-1">
                 Syllabus Upload & Paste
               </h4>
               <p className="text-xs text-text-secondary mb-2">
@@ -639,7 +639,7 @@ export default function PlannerCopilot({
           {/* Material Essential Question */}
           {designerQuestion && (
             <div className={s.actionCard} aria-labelledby="designer-question-title">
-              <h4 id="designer-question-title" className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-violet-400 mb-1">
+              <h4 id="designer-question-title" className="text-xs font-bold font-sans uppercase tracking-wider text-violet-400 mb-1">
                 {designerQuestion.question}
               </h4>
               <div className="flex flex-wrap gap-1.5 mt-2">
@@ -678,7 +678,7 @@ export default function PlannerCopilot({
               role="region"
               aria-labelledby="sylf-proposal-title"
             >
-              <h4 id="sylf-proposal-title" className="text-sm font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1">
+              <h4 id="sylf-proposal-title" className="text-sm font-bold font-sans uppercase tracking-wider text-text-primary mb-1">
                 {proposal.summary || "What I understood"}
               </h4>
               <ul className="text-xs space-y-1 mb-2">

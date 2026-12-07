@@ -15,9 +15,11 @@ interface Props {
   imageError?: string; uploading?: boolean; resetKey?: string | number; speechEnabled?: boolean;
   /** Slots for future capture/transcription controls; no inactive feature is exposed. */
   captureControls?: ReactNode; footer?: ReactNode;
+  /** Shown just above the message box (what she was asked to include, a question being answered). */
+  header?: ReactNode;
   inputLabel?: string; inputRef?: RefObject<HTMLTextAreaElement | null>; maxLength?: number;
 }
-export default function ChatComposer({ value, onChange, onSend, onStop, busy, disabled, placeholder = "Ask anything…", sendLabel = "Send message", sendTitle = "Send (Enter)", file, onFileChange, captureControls, footer, inputLabel = "Message Sylvie", inputRef, maxLength = 4000, images = [], onFilesAdded, onImageRemove, imageError, uploading, resetKey = 0, speechEnabled = true }: Props) {
+export default function ChatComposer({ value, onChange, onSend, onStop, busy, disabled, placeholder = "Ask anything…", sendLabel = "Send message", sendTitle = "Send (Enter)", file, onFileChange, captureControls, footer, header, inputLabel = "Message Sylvie", inputRef, maxLength = 4000, images = [], onFilesAdded, onImageRemove, imageError, uploading, resetKey = 0, speechEnabled = true }: Props) {
   const localTextarea = useRef<HTMLTextAreaElement>(null), picker = useRef<HTMLInputElement>(null);
   const textarea = inputRef ?? localTextarea;
   const speech = useSpeechDictation(value, onChange, !busy && !disabled && speechEnabled, resetKey, maxLength);
@@ -26,6 +28,7 @@ export default function ChatComposer({ value, onChange, onSend, onStop, busy, di
     if (input) { input.style.height = "0px"; input.style.height = `${Math.max(44, Math.min(input.scrollHeight, 160))}px`; }
   }, [value, textarea]);
   return <div className={styles.composerArea}>
+    {header}
     <form className={styles.composer} onSubmit={event => { event.preventDefault(); if (!busy && !disabled && !speech.active) onSend(); }}
       onDragOver={event => { if (onFilesAdded && !busy && !disabled && event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={event => { if (onFilesAdded && !busy && !disabled && event.dataTransfer.files.length) { event.preventDefault(); onFilesAdded(Array.from(event.dataTransfer.files)); } }}>

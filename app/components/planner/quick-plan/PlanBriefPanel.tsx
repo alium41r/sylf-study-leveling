@@ -254,7 +254,7 @@ export default function PlanBriefPanel({
               <Sparkles className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+              <h3 className="text-sm font-bold font-sans uppercase tracking-wider text-text-primary">
                 Your plan
               </h3>
               <p className="text-[11px] text-text-muted">
@@ -430,7 +430,7 @@ export default function PlanBriefPanel({
         {/* Expandable audit details */}
         <details className={s.reviewDetails}>
           <summary className={s.reviewDetailsSummary}>
-            <span className="inline-flex items-center gap-1.5 font-bold font-['Rajdhani'] text-xs tracking-wider uppercase text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
+            <span className="inline-flex items-center gap-1.5 font-bold font-sans text-xs tracking-wider uppercase text-text-secondary hover:text-text-primary transition-colors cursor-pointer">
               <ChevronRight className={s.reviewChevron} />
               Review details
             </span>

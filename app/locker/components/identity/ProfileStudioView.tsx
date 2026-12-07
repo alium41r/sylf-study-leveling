@@ -203,7 +203,7 @@ export function ProfileStudioView({
           <div className="px-4 py-3 border-b border-border-subtle bg-slate-900/[0.03] dark:bg-bg-panel/40 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+              <span className="text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
                 Live Profile Preview
               </span>
             </div>
@@ -237,21 +237,21 @@ export function ProfileStudioView({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="text-3xl select-none font-bold font-['Rajdhani'] text-emerald-500 dark:text-emerald-400">
+                    <span className="text-3xl select-none font-bold font-sans text-emerald-500 dark:text-emerald-400">
                       {(user.name || user.username || "S").charAt(0).toUpperCase()}
                     </span>
                   )}
                 </div>
               </div>
 
-              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider px-3 py-1 rounded-xl bg-bg-panel border border-border-subtle text-emerald-600 dark:text-emerald-400 shadow-sm">
+              <span className="text-xs font-bold font-sans uppercase tracking-wider px-3 py-1 rounded-xl bg-bg-panel border border-border-subtle text-emerald-600 dark:text-emerald-400 shadow-sm">
                 {activeCosmetics.activeTitle || "Novice Scholar"}
               </span>
             </div>
 
             {/* Scholar Identity Names */}
             <div>
-              <h3 className="text-lg font-bold font-['Rajdhani'] text-text-primary leading-tight">
+              <h3 className="text-lg font-bold font-sans text-text-primary leading-tight">
                 {user.name || user.username}
               </h3>
               <span className="text-xs text-text-muted font-mono">@{user.username}</span>
@@ -259,10 +259,10 @@ export function ProfileStudioView({
 
             {/* Bio Card */}
             <div className="p-3.5 rounded-xl bg-slate-900/[0.03] dark:bg-bg-panel/60 border border-border-subtle">
-              <span className="text-[10px] font-bold font-['Rajdhani'] text-text-muted uppercase tracking-wider block mb-1">
+              <span className="text-[10px] font-bold font-sans text-text-muted uppercase tracking-wider block mb-1">
                 Scholar Thesis
               </span>
-              <p className="text-xs text-text-secondary font-['Rajdhani'] leading-relaxed italic">
+              <p className="text-xs text-text-secondary font-sans leading-relaxed italic">
                 {bio ? `"${bio}"` : "No thesis statement entered yet."}
               </p>
             </div>
@@ -272,7 +272,7 @@ export function ProfileStudioView({
           <div className="p-4 border-t border-border-subtle bg-slate-900/[0.02] dark:bg-bg-panel/30">
             <div className="flex flex-wrap gap-2">
               {connectedAccounts?.github && (
-                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-['Rajdhani'] font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
+                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-sans font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
                   <svg className="w-3 h-3 fill-current text-text-primary" viewBox="0 0 24 24">
                     <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.304 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
                   </svg>
@@ -280,7 +280,7 @@ export function ProfileStudioView({
                 </span>
               )}
               {connectedAccounts?.discord && (
-                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-['Rajdhani'] font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
+                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-sans font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
                   <svg className="w-3 h-3 fill-[#5865F2]" viewBox="0 0 24 24">
                     <path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
                   </svg>
@@ -288,7 +288,7 @@ export function ProfileStudioView({
                 </span>
               )}
               {connectedAccounts?.instagram && (
-                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-['Rajdhani'] font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
+                <span className="px-2.5 py-1 rounded-lg bg-bg-panel border border-border-subtle text-[10px] font-sans font-bold text-text-primary flex items-center gap-1.5 shadow-sm">
                   <svg className="w-3 h-3 fill-[#E4405F]" viewBox="0 0 24 24">
                     <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" />
                   </svg>
@@ -296,7 +296,7 @@ export function ProfileStudioView({
                 </span>
               )}
               {!connectedAccounts?.github && !connectedAccounts?.discord && !connectedAccounts?.instagram && (
-                <span className="text-[10px] text-text-muted font-['Rajdhani'] italic">
+                <span className="text-[10px] text-text-muted font-sans italic">
                   No social accounts connected.
                 </span>
               )}
@@ -312,10 +312,10 @@ export function ProfileStudioView({
           <div className="p-4 rounded-xl bg-slate-900/[0.03] dark:bg-bg-panel/50 border border-border-subtle flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                <h4 className="text-xs font-bold font-sans uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                   Custom Profile Picture (PFP)
                 </h4>
-                <p className="text-xs text-text-muted font-['Rajdhani']">
+                <p className="text-xs text-text-muted font-sans">
                   Upload an avatar file or provide a direct HTTPS image URL.
                 </p>
               </div>
@@ -325,7 +325,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => setPfpMode("UPLOAD")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold flex items-center gap-1.5 transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold flex items-center gap-1.5 transition-all ${
                     pfpMode === "UPLOAD"
                       ? "bg-emerald-600 text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -337,7 +337,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => setPfpMode("URL")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold flex items-center gap-1.5 transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold flex items-center gap-1.5 transition-all ${
                     pfpMode === "URL"
                       ? "bg-emerald-600 text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -364,7 +364,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => avatarFileInputRef.current?.click()}
-                  className="py-2 px-4 rounded-xl bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-bg-panel border border-border-subtle hover:border-emerald-500/50 text-xs font-['Rajdhani'] font-bold text-text-primary flex items-center gap-2 transition-all shadow-sm cursor-pointer"
+                  className="py-2 px-4 rounded-xl bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-bg-panel border border-border-subtle hover:border-emerald-500/50 text-xs font-sans font-bold text-text-primary flex items-center gap-2 transition-all shadow-sm cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
                   <span>{avatarUrl ? "Choose New Avatar File" : "Upload PFP from Device"}</span>
@@ -382,7 +382,7 @@ export function ProfileStudioView({
                           title: "Adjust Profile Picture Framing & Position",
                         })
                       }
-                      className="py-2 px-3.5 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-['Rajdhani'] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                      className="py-2 px-3.5 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-sans font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
                       title="Adjust position, zoom, and framing"
                     >
                       <Crop className="w-3.5 h-3.5" />
@@ -407,7 +407,7 @@ export function ProfileStudioView({
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
                   placeholder="https://example.com/avatar.jpg"
-                  className="flex-1 min-w-[200px] rounded-xl px-3.5 py-2 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-emerald-500 transition-all shadow-inner"
+                  className="flex-1 min-w-[200px] rounded-xl px-3.5 py-2 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-emerald-500 transition-all shadow-inner"
                 />
                 {avatarUrl && (
                   <>
@@ -421,7 +421,7 @@ export function ProfileStudioView({
                           title: "Adjust Profile Picture Framing & Position",
                         })
                       }
-                      className="py-2 px-3 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-['Rajdhani'] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 transition-all cursor-pointer"
+                      className="py-2 px-3 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-sans font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 transition-all cursor-pointer"
                       title="Adjust position, zoom, and framing"
                     >
                       <Crop className="w-3.5 h-3.5" />
@@ -445,10 +445,10 @@ export function ProfileStudioView({
           <div className="p-4 rounded-xl bg-bg-panel/50 border border-border-subtle flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                <h4 className="text-xs font-bold font-sans uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                   Custom Profile Banner
                 </h4>
-                <p className="text-xs text-text-muted font-['Rajdhani']">
+                <p className="text-xs text-text-muted font-sans">
                   Upload a wide backdrop (16:9 recommended) or provide an HTTPS image URL.
                 </p>
               </div>
@@ -458,7 +458,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => setBannerMode("UPLOAD")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold flex items-center gap-1.5 transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold flex items-center gap-1.5 transition-all ${
                     bannerMode === "UPLOAD"
                       ? "bg-emerald-600 text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -470,7 +470,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => setBannerMode("URL")}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold flex items-center gap-1.5 transition-all ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold flex items-center gap-1.5 transition-all ${
                     bannerMode === "URL"
                       ? "bg-emerald-600 text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -497,7 +497,7 @@ export function ProfileStudioView({
                 <button
                   type="button"
                   onClick={() => bannerFileInputRef.current?.click()}
-                  className="py-2 px-4 rounded-xl bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-bg-panel border border-border-subtle hover:border-emerald-500/50 text-xs font-['Rajdhani'] font-bold text-text-primary flex items-center gap-2 transition-all shadow-sm cursor-pointer"
+                  className="py-2 px-4 rounded-xl bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-bg-panel border border-border-subtle hover:border-emerald-500/50 text-xs font-sans font-bold text-text-primary flex items-center gap-2 transition-all shadow-sm cursor-pointer"
                 >
                   <ImageIcon className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
                   <span>{bannerUrl ? "Choose New Banner File" : "Upload Banner from Device"}</span>
@@ -515,7 +515,7 @@ export function ProfileStudioView({
                           title: "Adjust Profile Banner Framing & Position",
                         })
                       }
-                      className="py-2 px-3.5 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-['Rajdhani'] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
+                      className="py-2 px-3.5 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-sans font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
                       title="Adjust position, show left/right side, zoom"
                     >
                       <Crop className="w-3.5 h-3.5" />
@@ -540,7 +540,7 @@ export function ProfileStudioView({
                   value={bannerUrl}
                   onChange={(e) => setBannerUrl(e.target.value)}
                   placeholder="https://example.com/banner.jpg"
-                  className="flex-1 min-w-[200px] rounded-xl px-3.5 py-2 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-emerald-500 transition-all shadow-inner"
+                  className="flex-1 min-w-[200px] rounded-xl px-3.5 py-2 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-emerald-500 transition-all shadow-inner"
                 />
                 {bannerUrl && (
                   <>
@@ -554,7 +554,7 @@ export function ProfileStudioView({
                           title: "Adjust Profile Banner Framing & Position",
                         })
                       }
-                      className="py-2 px-3 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-['Rajdhani'] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 transition-all cursor-pointer"
+                      className="py-2 px-3 rounded-xl bg-white dark:bg-bg-abyss hover:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-border-subtle hover:border-emerald-500/40 text-xs font-sans font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 transition-all cursor-pointer"
                       title="Adjust position, show left/right side, zoom"
                     >
                       <Crop className="w-3.5 h-3.5" />
@@ -577,7 +577,7 @@ export function ProfileStudioView({
           {/* 3. Scholar Thesis / Bio Statement */}
           <div className="p-4 rounded-xl bg-slate-900/[0.03] dark:bg-bg-panel/50 border border-border-subtle flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+              <h4 className="text-xs font-bold font-sans uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                 Scholar Thesis / Bio
               </h4>
               <span className="text-[10px] font-mono text-text-muted">{bio.length} / 500</span>
@@ -588,7 +588,7 @@ export function ProfileStudioView({
               onChange={(e) => setBio(e.target.value.slice(0, 500))}
               placeholder="Write a brief academic thesis statement, study goals, or bio..."
               rows={3}
-              className="w-full rounded-xl p-3.5 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-emerald-500 transition-all shadow-inner leading-relaxed"
+              className="w-full rounded-xl p-3.5 bg-white dark:bg-bg-abyss border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-emerald-500 transition-all shadow-inner leading-relaxed"
             />
           </div>
 
@@ -596,17 +596,17 @@ export function ProfileStudioView({
           <div className="p-4 rounded-xl bg-slate-900/[0.03] dark:bg-bg-panel/50 border border-border-subtle flex flex-col gap-3.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h4 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
+                <h4 className="text-xs font-bold font-sans uppercase tracking-widest text-emerald-600 dark:text-emerald-400">
                   Connected Social Accounts
                 </h4>
-                <p className="text-[11px] text-text-muted font-['Rajdhani']">
+                <p className="text-[11px] text-text-muted font-sans">
                   Your verified handles configured in Account Settings.
                 </p>
               </div>
 
               <Link
                 href="/settings/account"
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-white/10 border border-border-subtle hover:border-emerald-500/50 text-[11px] font-['Rajdhani'] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center gap-1.5 transition-all shadow-sm self-start sm:self-auto"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-bg-abyss hover:bg-slate-900/5 dark:hover:bg-white/10 border border-border-subtle hover:border-emerald-500/50 text-[11px] font-sans font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 flex items-center gap-1.5 transition-all shadow-sm self-start sm:self-auto"
               >
                 <span>Configure in Settings</span>
                 <ExternalLink className="w-3 h-3" />
@@ -622,10 +622,10 @@ export function ProfileStudioView({
                   </svg>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted block">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-text-muted block">
                     GitHub
                   </span>
-                  <span className="text-xs font-['Rajdhani'] font-bold truncate block text-text-primary">
+                  <span className="text-xs font-sans font-bold truncate block text-text-primary">
                     {connectedAccounts?.github ? `@${connectedAccounts.github}` : "Not Connected"}
                   </span>
                 </div>
@@ -639,10 +639,10 @@ export function ProfileStudioView({
                   </svg>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted block">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-text-muted block">
                     Discord
                   </span>
-                  <span className="text-xs font-['Rajdhani'] font-bold truncate block text-text-primary">
+                  <span className="text-xs font-sans font-bold truncate block text-text-primary">
                     {connectedAccounts?.discord ? `@${connectedAccounts.discord}` : "Not Connected"}
                   </span>
                 </div>
@@ -656,10 +656,10 @@ export function ProfileStudioView({
                   </svg>
                 </div>
                 <div className="min-w-0">
-                  <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted block">
+                  <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-text-muted block">
                     Instagram
                   </span>
-                  <span className="text-xs font-['Rajdhani'] font-bold truncate block text-text-primary">
+                  <span className="text-xs font-sans font-bold truncate block text-text-primary">
                     {connectedAccounts?.instagram ? `@${connectedAccounts.instagram}` : "Not Connected"}
                   </span>
                 </div>

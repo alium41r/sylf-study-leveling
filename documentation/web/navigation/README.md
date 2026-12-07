@@ -16,7 +16,7 @@ The website follows Sylf Native's three Spaces — Home, Workspace and Sylf Worl
 
 Why: Native puts Planner and Calendar in Home's Plan ([ADR 0014](../../native/decisions/0014-home-hub-and-workspace-scope.md)), the session threshold in Home's Focus (the web's Timer page), friends in Home's Circle, Notes and Sylvie in Workspace, and the collection, Locker and Shop in World. The dashboard is labelled **Today**, as in Native, because the Space is now called Home.
 
-The navigation is hidden on the same routes as before: `/`, `/login`, `/register`, `/onboarding`, `/companion-prototype`, `/focus`, `/settings/*` and `/focus-party/*` (`showsSpacesNavigation`). The unlocked Notes workspace still hides the shell and keeps its own "Back to Sylf".
+The navigation is hidden on the same routes as before: `/`, `/login`, `/register`, `/onboarding`, `/companion-prototype`, `/focus`, `/settings/*` and `/focus-party/*` (`showsSpacesNavigation`). Notes keeps the navigation like every other Workspace page, inside an open document too, so the Spaces icon and rail (or the mobile top bar) are always a way out of it; Notes' own header keeps its "Back to Sylf" in the library.
 
 ## 2. Desktop (768 px and wider)
 

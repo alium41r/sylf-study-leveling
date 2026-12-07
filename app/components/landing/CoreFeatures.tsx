@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import ProductScreenshot from "./ProductScreenshot";
+import { SylphIcon } from "@/app/components/icons";
 import {
   Brain,
   TrendingUp,
@@ -146,7 +147,7 @@ export default function CoreFeatures() {
               background: "var(--accent-primary-dim)",
               borderColor: "var(--accent-primary-mid)",
               color: "var(--accent-text-light)",
-              fontFamily: "'Rajdhani', sans-serif",
+              fontFamily: "var(--aloft-font-interface)",
             }}
           >
             <span>Product Tour</span>
@@ -154,7 +155,7 @@ export default function CoreFeatures() {
 
           <h2
             className="text-[26px] leading-tight sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-3 sm:mb-4 tracking-tight text-balance"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Everything you need to build a study system.
           </h2>
@@ -174,7 +175,7 @@ export default function CoreFeatures() {
               <button
                 key={pillar.id}
                 onClick={() => setActiveTab(pillar.id)}
-                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-[13px] font-bold font-['Rajdhani'] uppercase tracking-wider transition-all cursor-pointer border ${
+                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-[13px] font-bold font-sans uppercase tracking-wider transition-all cursor-pointer border ${
                   isActive
                     ? "bg-accent-primary text-white border-accent-primary shadow-lg shadow-accent-primary/20"
                     : "bg-bg-abyss text-text-secondary border-border-subtle hover:border-border-active hover:text-text-primary hover:bg-bg-void/40"
@@ -192,13 +193,13 @@ export default function CoreFeatures() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
             {/* Feature Copy */}
             <div className="lg:col-span-6 flex flex-col items-start text-left">
-              <span className="text-[11px] sm:text-xs uppercase font-bold tracking-widest text-accent-text-light font-['Rajdhani'] mb-2">
+              <span className="text-[11px] sm:text-xs uppercase font-bold tracking-widest text-accent-text-light font-sans mb-2">
                 {currentFeature.badge}
               </span>
 
               <h3
                 className="text-xl sm:text-3xl font-extrabold text-text-primary mb-3 text-balance"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 {currentFeature.tagline}
               </h3>
@@ -236,14 +237,14 @@ export default function CoreFeatures() {
           {/* Card 1: AI Study Planner */}
           <div className="p-5 rounded-2xl border border-border-subtle bg-bg-abyss shadow-card relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-['Rajdhani']">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-sans">
                 Study Planner
               </span>
               <div className="w-8 h-8 rounded-lg bg-accent-primary-dim text-accent-primary-light flex items-center justify-center">
                 <Brain className="w-4 h-4" />
               </div>
             </div>
-            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-['Rajdhani']">
+            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-sans">
               AI Study Planner
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed mb-3">
@@ -258,14 +259,14 @@ export default function CoreFeatures() {
           {/* Card 2: Focus Sessions & Timer */}
           <div className="p-5 rounded-2xl border border-border-subtle bg-bg-abyss shadow-card relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-['Rajdhani']">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-sans">
                 Focus Timer
               </span>
               <div className="w-8 h-8 rounded-lg bg-accent-primary-dim text-accent-primary-light flex items-center justify-center">
                 <Headphones className="w-4 h-4" />
               </div>
             </div>
-            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-['Rajdhani']">
+            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-sans">
               Focus Sessions & Timer
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed mb-3">
@@ -280,14 +281,14 @@ export default function CoreFeatures() {
           {/* Card 3: XP & Ranks */}
           <div className="p-5 rounded-2xl border border-border-subtle bg-bg-abyss shadow-card relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-['Rajdhani']">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-sans">
                 Progression Ladder
               </span>
               <div className="w-8 h-8 rounded-lg bg-accent-primary-dim text-accent-primary-light flex items-center justify-center">
                 <TrendingUp className="w-4 h-4" />
               </div>
             </div>
-            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-['Rajdhani']">
+            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-sans">
               XP & Rank Progression
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed mb-3">
@@ -295,21 +296,24 @@ export default function CoreFeatures() {
             </p>
             <div className="p-2.5 rounded-xl bg-bg-void/80 border border-border-subtle flex items-center justify-between text-[11px] font-mono">
               <span className="text-text-primary font-bold">Rank C • Lv. 14</span>
-              <span className="text-cyan-400 font-bold shrink-0">425 ✦ Sylph</span>
+              <span className="inline-flex items-center gap-1 text-cyan-700 dark:text-cyan-400 font-bold shrink-0">
+                <SylphIcon size={13} className="shrink-0" />
+                425 Sylph
+              </span>
             </div>
           </div>
 
           {/* Card 4: Progress & Statistics */}
           <div className="p-5 rounded-2xl border border-border-subtle bg-bg-abyss shadow-card relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-['Rajdhani']">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-accent-text-light font-sans">
                 Habit Insights
               </span>
               <div className="w-8 h-8 rounded-lg bg-accent-primary-dim text-accent-primary-light flex items-center justify-center">
                 <Layers className="w-4 h-4" />
               </div>
             </div>
-            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-['Rajdhani']">
+            <h3 className="text-lg font-bold text-text-primary mb-1.5 font-sans">
               Progress & Statistics
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed mb-3">
@@ -331,7 +335,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3 font-mono">
         <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs">
-          <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+          <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
             AI QUEST DISSECTION • 9709 MATH
           </span>
           <span className="text-[10px] text-text-muted">3 Daily Quests</span>
@@ -339,7 +343,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
 
         <div className="p-3 rounded-lg border border-accent-primary/40 bg-accent-primary-dim/15 flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-text-primary font-['Rajdhani']">
+            <p className="text-xs font-bold text-text-primary font-sans">
               1. Integration by Parts: Drill Set A
             </p>
             <p className="text-[10px] text-text-muted">45 mins • +180 XP</p>
@@ -351,7 +355,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
 
         <div className="p-3 rounded-lg border border-border-subtle bg-bg-abyss flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-text-primary font-['Rajdhani']">
+            <p className="text-xs font-bold text-text-primary font-sans">
               2. Vector Planes & Geometry
             </p>
             <p className="text-[10px] text-text-muted">60 mins • +240 XP</p>
@@ -363,7 +367,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
 
         <div className="p-3 rounded-lg border border-border-subtle bg-bg-abyss flex items-center justify-between">
           <div>
-            <p className="text-xs font-bold text-text-primary font-['Rajdhani']">
+            <p className="text-xs font-bold text-text-primary font-sans">
               3. Differential Equations Past Paper
             </p>
             <p className="text-[10px] text-text-muted">50 mins • +200 XP</p>
@@ -380,13 +384,13 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3 font-mono">
         <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs">
-          <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+          <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
             8-TIER PROGRESSION LADDER
           </span>
           <span className="text-[10px] text-text-muted">Lv. 1 → 150+</span>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 text-center text-xs font-['Rajdhani'] font-bold">
+        <div className="grid grid-cols-4 gap-2 text-center text-xs font-sans font-bold">
           <div className="p-2.5 rounded-lg border border-border-subtle bg-bg-abyss">
             <span className="text-zinc-400 text-sm block">E-Rank</span>
             <span className="text-[10px] text-text-muted font-mono">Lv. 1+</span>
@@ -428,7 +432,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3 font-mono">
         <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs">
-          <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+          <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
             FOCUS ROOM & ACOUSTICS
           </span>
           <span className="text-[10px] text-emerald-400 font-bold">SESSION LIVE</span>
@@ -438,7 +442,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
           <span className="text-4xl font-bold tracking-wider text-text-primary font-mono block mb-1">
             42:18
           </span>
-          <span className="text-xs text-text-muted font-['Rajdhani'] uppercase tracking-widest">
+          <span className="text-xs text-text-muted font-sans uppercase tracking-widest">
             Deep Focus Block • Pure Math
           </span>
 
@@ -463,14 +467,14 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
   if (type === "stats") {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3">
-        <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs font-['Rajdhani']">
+        <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs font-sans">
           <span className="text-accent-primary-light font-bold uppercase tracking-wider">
             COGNITIVE ATTRIBUTES
           </span>
           <span className="text-[10px] text-text-muted font-mono">5 Dimensions</span>
         </div>
 
-        <div className="space-y-2 text-xs font-['Rajdhani']">
+        <div className="space-y-2 text-xs font-sans">
           <div>
             <div className="flex justify-between font-bold mb-1">
               <span className="text-text-secondary">ENDURANCE (Focus Stamina &gt;60m)</span>
@@ -508,7 +512,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
   if (type === "character") {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3">
-        <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs font-['Rajdhani']">
+        <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs font-sans">
           <span className="text-accent-primary-light font-bold uppercase tracking-wider">
             SCHOLAR PROFILE DOSSIER
           </span>
@@ -518,25 +522,25 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
         {/* Profile Card Mockup */}
         <div className="p-4 rounded-xl border border-border-subtle bg-bg-abyss space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-accent-primary-dim border border-accent-primary-mid flex items-center justify-center text-accent-text-light font-['Rajdhani'] font-bold text-lg">
+            <div className="w-12 h-12 rounded-xl bg-accent-primary-dim border border-accent-primary-mid flex items-center justify-center text-accent-text-light font-sans font-bold text-lg">
               B
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <p className="text-sm font-bold text-text-primary font-['Rajdhani']">
+                <p className="text-sm font-bold text-text-primary font-sans">
                   Alex V.
                 </p>
                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent-primary-dim text-accent-text-light font-mono font-bold">
                   Lv. 52
                 </span>
               </div>
-              <p className="text-[11px] text-accent-primary-light font-['Rajdhani'] font-semibold">
+              <p className="text-[11px] text-accent-primary-light font-sans font-semibold">
                 Title: Master of Calculus
               </p>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-border-subtle/60 grid grid-cols-3 gap-2 text-center text-xs font-['Rajdhani']">
+          <div className="pt-2 border-t border-border-subtle/60 grid grid-cols-3 gap-2 text-center text-xs font-sans">
             <div className="p-1.5 rounded bg-bg-void/50 border border-border-subtle/40">
               <span className="text-[9px] text-text-muted uppercase block">Total Study</span>
               <span className="font-bold text-text-primary font-mono text-[11px]">184 hrs</span>
@@ -559,7 +563,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
     return (
       <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3 font-mono">
         <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs">
-          <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+          <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
             COMMUNITY & LEADERBOARD
           </span>
           <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
@@ -571,11 +575,11 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
         {/* Friend 1 */}
         <div className="p-3 rounded-lg border border-border-subtle bg-bg-abyss flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-['Rajdhani'] font-bold text-xs flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-sans font-bold text-xs flex items-center justify-center shrink-0">
               #1
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-text-primary truncate font-['Rajdhani']">
+              <p className="text-xs font-bold text-text-primary truncate font-sans">
                 Elena R. (A-Rank)
               </p>
               <p className="text-[10px] text-emerald-400 flex items-center gap-1">
@@ -592,11 +596,11 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
         {/* Friend 2 */}
         <div className="p-3 rounded-lg border border-border-subtle bg-bg-abyss flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 font-['Rajdhani'] font-bold text-xs flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 font-sans font-bold text-xs flex items-center justify-center shrink-0">
               #2
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-text-primary truncate font-['Rajdhani']">
+              <p className="text-xs font-bold text-text-primary truncate font-sans">
                 Marcus K. (B-Rank)
               </p>
               <p className="text-[10px] text-text-muted flex items-center gap-1">
@@ -617,7 +621,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
   return (
     <div className="p-5 rounded-xl border border-border-subtle bg-bg-void/80 space-y-3 font-mono">
       <div className="flex justify-between items-center pb-2 border-b border-border-subtle text-xs">
-        <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+        <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
           STUDY SCHEDULE & STREAKS
         </span>
         <span className="text-[10px] text-emerald-400 font-bold">14 DAY STREAK</span>
@@ -635,7 +639,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
                 : "border-emerald-500/30 bg-emerald-500/10"
             }`}
           >
-            <span className="text-[10px] text-text-muted font-bold font-['Rajdhani']">{day}</span>
+            <span className="text-[10px] text-text-muted font-bold font-sans">{day}</span>
             <span className="text-[11px] font-bold text-text-primary">
               {i === 6 ? "Rest" : `${120 - i * 10}m`}
             </span>
@@ -643,7 +647,7 @@ function FeatureMockup({ type }: { type: FeaturePillar["mockup"]["type"] }) {
         ))}
       </div>
 
-      <div className="pt-2 border-t border-border-subtle flex justify-between text-[11px] text-text-secondary font-['Rajdhani']">
+      <div className="pt-2 border-t border-border-subtle flex justify-between text-[11px] text-text-secondary font-sans">
         <span className="flex items-center gap-1 text-emerald-400">
           <ShieldCheck className="w-3.5 h-3.5" />
           <span>Rest Day Shield Active</span>

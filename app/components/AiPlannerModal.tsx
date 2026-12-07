@@ -71,7 +71,7 @@ export function AiPlannerModal({
               </div>
               <div>
                 <h2 className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xl font-bold font-['Rajdhani'] text-text-primary tracking-wide">
+                  <span className="text-xl font-bold font-sans text-text-primary tracking-wide">
                     Sylvie Planner
                   </span>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-accent-primary-dim border border-accent-primary-mid/40 text-accent-text-light flex items-center gap-1">
@@ -92,7 +92,7 @@ export function AiPlannerModal({
                     </span>
                   )}
                 </h2>
-                <p className="text-xs text-text-muted font-['Rajdhani']">
+                <p className="text-xs text-text-muted font-sans">
                   Generate an adaptive syllabus and scheduled quests powered by AI.
                 </p>
               </div>

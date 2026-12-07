@@ -413,7 +413,7 @@ export default function ProgressionCore({ isInputActive = false }: ProgressionCo
             fontSize="9"
             fontWeight="700"
             letterSpacing="0.16em"
-            className="transition-colors duration-500 font-['Rajdhani'] uppercase select-none"
+            className="transition-colors duration-500 font-sans uppercase select-none"
           >
             {isMilestone
               ? "RANK PROMOTION"
@@ -433,7 +433,7 @@ export default function ProgressionCore({ isInputActive = false }: ProgressionCo
             fontSize="38"
             fontWeight="800"
             letterSpacing="-0.03em"
-            className="font-['Rajdhani'] select-none transition-all duration-300"
+            className="font-sans select-none transition-all duration-300"
             style={{
               textShadow: isMilestone ? "0 0 20px rgba(52, 211, 153, 0.4)" : "none",
             }}
@@ -463,7 +463,7 @@ export default function ProgressionCore({ isInputActive = false }: ProgressionCo
               fontSize="10"
               fontWeight="700"
               letterSpacing="0.12em"
-              className="font-['Rajdhani'] uppercase select-none transition-colors duration-500"
+              className="font-sans uppercase select-none transition-colors duration-500"
             >
               {`${displayRank}-RANK SCHOLAR`}
             </text>
@@ -478,7 +478,7 @@ export default function ProgressionCore({ isInputActive = false }: ProgressionCo
             fontSize="8.5"
             fontWeight="600"
             letterSpacing="0.08em"
-            className="font-['Rajdhani'] uppercase select-none"
+            className="font-sans uppercase select-none"
           >
             {isMilestone ? "MILESTONE REACHED" : "+165 XP • 30 MIN FOCUS"}
           </text>

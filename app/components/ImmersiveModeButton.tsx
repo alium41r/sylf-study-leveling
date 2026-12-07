@@ -121,7 +121,7 @@ export function ImmersiveModeButton({
     >
       <Icon className={iconSizeClass} strokeWidth={1.85} />
       {showLabel && (
-        <span className="font-['Rajdhani'] font-semibold tracking-wider uppercase text-[11px] leading-none">
+        <span className="font-sans font-semibold tracking-wider uppercase text-[11px] leading-none">
           {shortLabel}
         </span>
       )}

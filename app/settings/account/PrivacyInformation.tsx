@@ -140,7 +140,7 @@ export default function PrivacyInformation() {
     <form onSubmit={handleSave} className="space-y-6 pt-1 relative">
       {status.message && (
         <div
-          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 font-['Rajdhani'] font-bold ${
+          className={`p-3.5 rounded-xl border text-xs flex items-center gap-2 font-sans font-bold ${
             status.type === 'success'
               ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
               : 'bg-rose-500/10 border-rose-500/30 text-rose-500'
@@ -158,7 +158,7 @@ export default function PrivacyInformation() {
 
       {/* Visibility & Status */}
       <div>
-        <h3 className="text-xs font-['Rajdhani'] font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-sans font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
           <Eye className="w-3.5 h-3.5" />
           <span>Visibility & Online Telemetry</span>
         </h3>
@@ -188,7 +188,7 @@ export default function PrivacyInformation() {
 
       {/* Profile Data */}
       <div>
-        <h3 className="text-xs font-['Rajdhani'] font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-sans font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
           <Shield className="w-3.5 h-3.5" />
           <span>Hunter Progress & Profile Data</span>
         </h3>
@@ -218,7 +218,7 @@ export default function PrivacyInformation() {
 
       {/* Social & Interactions */}
       <div>
-        <h3 className="text-xs font-['Rajdhani'] font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
+        <h3 className="text-xs font-sans font-bold uppercase tracking-widest text-[var(--accent)] mb-3 flex items-center gap-2">
           <Users className="w-3.5 h-3.5" />
           <span>Social Boundaries & Communications</span>
         </h3>

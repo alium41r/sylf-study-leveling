@@ -65,7 +65,9 @@ export async function collectHttpChatStream(response: Response, onText: (text: s
     if (chunk.usage) usage = chunk.usage as Record<string, unknown>;
     const choice = chunk.choices?.[0];
     for (const piece of choice?.delta?.tool_calls ?? []) {
-      const index = typeof piece.index === "number" && piece.index >= 0 && piece.index < 64 ? piece.index : calls.length;
+      const index = typeof piece.index === "number" && piece.index >= 0 && piece.index < 64
+        ? piece.index
+        : (!piece.id && !piece.function?.name && calls.length > 0 ? calls.length - 1 : calls.length);
       const call = calls[index] ??= { type: "function", function: { name: "", arguments: "" } };
       if (piece.id) call.id = piece.id;
       if (piece.function?.name) call.function.name += piece.function.name;

@@ -6,7 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
 
-import { StreakFlameIcon } from "@/app/components/icons";
+import { StreakFlameIcon, SylphIcon } from "@/app/components/icons";
 
 const INLINE_HEADER_PREFIXES = [
   "/planner",
@@ -129,17 +129,8 @@ export default function TopRightBar() {
             title="Sylph (System Currency)"
             className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-panel/40 backdrop-blur-md shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 hover:border-accent-primary hover:shadow-[0_0_15px_var(--accent-primary-dim)] cursor-default"
           >
-            <div className="w-7 h-7 rounded-full overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
-              <img
-                src="/sylph-badge.webp"
-                alt="Sylph"
-                width={28}
-                height={28}
-                decoding="async"
-                className="w-full h-full object-cover scale-[1.35]"
-              />
-            </div>
-            <span className="text-lg font-bold font-['Rajdhani'] tracking-wide text-accent-text-light">
+            <SylphIcon size={20} className="shrink-0 text-accent-text-light" />
+            <span className="text-lg font-bold font-sans tracking-wide text-accent-text-light">
               {user.sylph || 0}
             </span>
           </div>
@@ -163,7 +154,7 @@ export default function TopRightBar() {
               } ${isAnimating ? "drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]" : ""}`}
             />
             <span
-              className={`font-bold font-['Rajdhani'] tracking-wide text-sm ${
+              className={`font-bold font-sans tracking-wide text-sm ${
                 user.streakDays > 0 ? "text-yellow-400" : "text-text-secondary"
               }`}
             >

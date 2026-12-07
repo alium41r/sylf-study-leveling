@@ -70,34 +70,59 @@ const MIME_EXTENSION: Record<string, string> = {
   "image/gif": "gif",
 };
 
+const MINTED_JWT_TTL_MS = 105 * 60 * 1000; // minted tokens live 2h; refresh after 1h45m
+
 let cachedClient: SupabaseClient | null = null;
+let cachedClientExpiresAt: number | null = null;
+
+function isLegacyApiKeysDisabledError(message: string | undefined): boolean {
+  return typeof message === "string" && /legacy api keys are disabled/i.test(message);
+}
+
+function formatStorageError(action: string, message: string): string {
+  if (isLegacyApiKeysDisabledError(message)) {
+    return `${action}: ${message}. Set SUPABASE_SECRET_KEY (sb_secret_...) or replace the disabled legacy SUPABASE_SERVICE_ROLE_KEY in your server environment.`;
+  }
+  return `${action}: ${message}`;
+}
 
 /** For unit testing: inject a mock client or reset to null */
 export function setStorageClientForTesting(client: { storage: unknown } | SupabaseClient | null) {
   cachedClient = client as SupabaseClient | null;
+  cachedClientExpiresAt = null;
 }
 
 /**
  * Creates an authorized server-side Supabase client.
- * Strictly server-only: never exposes service-role keys to browser.
+ * Strictly server-only: never exposes secret or service-role keys to browser.
+ *
+ * Credential precedence:
+ * 1. SUPABASE_SECRET_KEY (`sb_secret_...`, preferred when legacy JWT API keys are disabled)
+ * 2. SUPABASE_SERVICE_ROLE_KEY (supports in-place rotation to `sb_secret_...` or legacy JWTs)
+ * 3. SUPABASE_JWT_SECRET (mints a short-lived HS256 `service_role` JWT, refreshed before expiry)
  */
 export async function getStorageClient(): Promise<SupabaseClient> {
-  if (cachedClient) return cachedClient;
+  if (cachedClient && (cachedClientExpiresAt === null || Date.now() < cachedClientExpiresAt)) {
+    return cachedClient;
+  }
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   if (!url) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL is not configured.");
   }
 
-  // Check if explicit service role key is provided in environment
-  let token = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // Prefer modern Supabase secret key so a stale legacy service_role key cannot override it
+  let token =
+    process.env.SUPABASE_SECRET_KEY?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  let expiresAt: number | null = null;
 
-  // Fallback: mint a service_role JWT using the Supabase JWT secret
+  // Fallback: mint a short-lived service_role JWT using the Supabase JWT secret
   if (!token) {
-    const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+    const jwtSecret = process.env.SUPABASE_JWT_SECRET?.trim();
     if (!jwtSecret) {
       throw new Error(
-        "Neither SUPABASE_SERVICE_ROLE_KEY nor SUPABASE_JWT_SECRET is configured. Storage management is unavailable."
+        "None of SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY, or SUPABASE_JWT_SECRET is configured. Storage management is unavailable."
       );
     }
     const secret = new TextEncoder().encode(jwtSecret);
@@ -110,14 +135,17 @@ export async function getStorageClient(): Promise<SupabaseClient> {
       .setIssuedAt()
       .setExpirationTime("2h")
       .sign(secret);
+    expiresAt = Date.now() + MINTED_JWT_TTL_MS;
   }
 
   cachedClient = createClient(url, token, {
     auth: {
       persistSession: false,
       autoRefreshToken: false,
+      detectSessionInUrl: false,
     },
   });
+  cachedClientExpiresAt = expiresAt;
 
   return cachedClient;
 }
@@ -164,8 +192,9 @@ export async function uploadBackgroundFile(
     });
 
   if (error) {
-    console.error("[supabase-storage] Upload failed:", error);
-    throw new Error(`Failed to upload to storage: ${error.message}`);
+    const message = formatStorageError("Failed to upload to storage", error.message);
+    console.error("[supabase-storage] Upload failed:", message);
+    throw new Error(message);
   }
 
   const publicUrl = getBackgroundPublicUrl(storagePath);
@@ -190,7 +219,9 @@ export async function deleteBackgroundFile(
       .remove([cleanPath]);
 
     if (error) {
-      console.warn(`[supabase-storage] Delete warning for "${cleanPath}":`, error.message);
+      console.warn(
+        `[supabase-storage] ${formatStorageError(`Delete warning for "${cleanPath}"`, error.message)}`
+      );
       return { ok: false, error: error.message };
     }
     return { ok: true };
@@ -223,7 +254,7 @@ export async function deleteMultipleBackgroundFiles(
     .remove(cleanPaths);
 
   if (error) {
-    console.warn("[supabase-storage] Batch delete warning:", error.message);
+    console.warn(`[supabase-storage] ${formatStorageError("Batch delete warning", error.message)}`);
     return { ok: false, deletedCount: 0, errors: [error.message] };
   }
 
@@ -272,8 +303,9 @@ export async function uploadUserBackgroundFile(
     });
 
   if (error) {
-    console.error("[supabase-storage] User background upload failed:", error);
-    throw new Error(`Failed to upload personal background: ${error.message}`);
+    const message = formatStorageError("Failed to upload personal background", error.message);
+    console.error("[supabase-storage] User background upload failed:", message);
+    throw new Error(message);
   }
 
   return { storagePath };
@@ -309,7 +341,12 @@ export async function getUserBackgroundSignedUrl(
       .createSignedUrl(cleanPath, expiresInSeconds);
 
     if (error || !data?.signedUrl) {
-      console.warn(`[supabase-storage] Signed URL generation failed for '${cleanPath}':`, error?.message);
+      console.warn(
+        `[supabase-storage] ${formatStorageError(
+          `Signed URL generation failed for '${cleanPath}'`,
+          error?.message || "Failed to generate signed URL"
+        )}`
+      );
       return { signedUrl: null, error: error?.message || "Failed to generate signed URL" };
     }
 
@@ -354,7 +391,9 @@ export async function deleteUserBackgroundFile(
       .remove([cleanPath]);
 
     if (error) {
-      console.warn(`[supabase-storage] User file delete warning for "${cleanPath}":`, error.message);
+      console.warn(
+        `[supabase-storage] ${formatStorageError(`User file delete warning for "${cleanPath}"`, error.message)}`
+      );
       return { ok: false, error: error.message };
     }
 

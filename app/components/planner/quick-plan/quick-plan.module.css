@@ -25,7 +25,7 @@
 .field > span,
 .field label,
 .legend {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -41,7 +41,7 @@
 }
 
 .optional {
-  font-family: "Inter", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.8rem;
   font-weight: 400;
   text-transform: none;
@@ -60,10 +60,10 @@
   min-height: 44px;
   padding: 0.55rem 1.1rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.85rem;
+  border-radius: var(--aloft-radius-lg);
   background: var(--bg-surface-dark, rgba(13, 17, 28, 0.65));
   color: var(--text-primary);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.92rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -188,7 +188,7 @@
 
 .compactPlanCard {
   border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
   background: var(--bg-surface-dark, rgba(13, 17, 28, 0.65));
   padding: 1rem clamp(0.85rem, 3vw, 1.25rem);
   box-shadow: 0 4px 18px var(--shadow-sm, rgba(0, 0, 0, 0.15));
@@ -213,7 +213,7 @@
 .compactCard {
   padding: 0.65rem 0.75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.7rem;
+  border-radius: var(--aloft-radius-md);
   background: var(--bg-abyss, rgba(9, 13, 22, 0.5));
   transition: border-color 180ms ease;
 }
@@ -223,7 +223,7 @@
 }
 
 .compactCardLabel {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -247,7 +247,7 @@
   min-height: 28px;
   padding: 0.25rem;
   border: 1px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
@@ -274,7 +274,7 @@
   align-items: center;
   gap: 0.3rem;
   padding: 0.3rem 0.65rem;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   border: 1px solid var(--border-subtle);
   background: var(--bg-abyss, rgba(9, 13, 22, 0.5));
   font-size: 0.78rem;
@@ -344,7 +344,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 
 .briefLabel {
   color: var(--text-secondary);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -360,11 +360,11 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 .briefEdit {
   min-height: 38px;
   padding: 0.35rem 0.85rem;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.03em;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-primary-dim, rgba(124, 58, 237, 0.08));
   border: 1px solid var(--border-subtle);
   color: var(--accent-text-light);
@@ -408,7 +408,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   position: static;
   background: var(--bg-surface-elevated, rgba(14, 21, 34, 0.85));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 0.85rem 1.25rem;
   margin: 1.25rem 0 0;
   box-shadow: 0 4px 20px var(--shadow-sm, rgba(0, 0, 0, 0.2));
@@ -417,7 +417,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 @media (min-width: 700px) {
   .generation {
     position: static;
-    border-radius: 1rem;
+    border-radius: var(--aloft-radius-lg);
     padding: 0.85rem 1.25rem;
   }
 }
@@ -443,7 +443,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 }
 
 .generationTitle {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 1.05rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -457,13 +457,13 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.55rem;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-green-dim, rgba(16, 185, 129, 0.15));
   border: 1px solid var(--accent-green-border, rgba(16, 185, 129, 0.3));
   color: var(--accent-green, #34d399);
   font-size: 0.72rem;
   font-weight: 700;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -473,13 +473,13 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.55rem;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-amber-dim, rgba(245, 158, 11, 0.12));
   border: 1px solid var(--accent-amber-border, rgba(245, 158, 11, 0.25));
   color: var(--accent-amber, #fbbf24);
   font-size: 0.72rem;
   font-weight: 700;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -526,7 +526,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 }
 
 .requiredBadge {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -535,7 +535,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   background: var(--accent-amber-dim, rgba(245, 158, 11, 0.12));
   border: 1px solid var(--accent-amber-border, rgba(245, 158, 11, 0.25));
   padding: 0.1rem 0.45rem;
-  border-radius: 0.35rem;
+  border-radius: var(--aloft-radius-sm);
 }
 
 .reviewItems {
@@ -561,7 +561,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   background: var(--accent-primary-dim, rgba(124, 58, 237, 0.08));
   border: 1px solid var(--border-subtle);
   border-left: 4px solid var(--accent-primary);
-  border-radius: 0.85rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 0.85rem 1.25rem;
   margin: 1.15rem 0;
   display: grid;
@@ -972,8 +972,8 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   min-height: 44px;
   padding: 0 0.65rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.65rem;
-  font-family: "Rajdhani", sans-serif;
+  border-radius: var(--aloft-radius-md);
+  font-family: var(--aloft-font-interface);
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -1001,7 +1001,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.4rem;
   min-height: 44px;
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--accent-gold, #f59e0b);
@@ -1107,7 +1107,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   margin: 0.75rem 0 1rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 0.6rem;
+  border-radius: var(--aloft-radius-md);
   /* The panel is deliberately narrow-aware: everything wraps rather than scrolling sideways. */
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1240,7 +1240,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem;
-  border-radius: 0.85rem;
+  border-radius: var(--aloft-radius-lg);
   background: var(--bg-abyss, rgba(9, 13, 22, 0.5));
   border: 1px solid var(--border-subtle);
   width: fit-content;
@@ -1251,11 +1251,11 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.85rem;
-  border-radius: 0.65rem;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-secondary);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.85rem;
   font-weight: 600;
   text-transform: uppercase;
@@ -1274,11 +1274,11 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.85rem;
-  border-radius: 0.65rem;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--accent-primary-mid, rgba(124, 58, 237, 0.35));
   background: var(--accent-primary-dim, rgba(124, 58, 237, 0.15));
   color: var(--accent-text-light, #c4b5fd);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1289,7 +1289,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 
 .stepCard {
   border: 1px solid var(--border-subtle);
-  border-radius: 1.15rem;
+  border-radius: var(--aloft-radius-xl);
   background: var(--bg-surface-dark, rgba(13, 17, 28, 0.65));
   padding: 1.25rem clamp(1rem, 3vw, 1.5rem);
   box-shadow: 0 4px 20px var(--shadow-sm, rgba(0, 0, 0, 0.15));
@@ -1311,17 +1311,17 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   justify-content: center;
   width: 1.85rem;
   height: 1.85rem;
-  border-radius: 0.5rem;
+  border-radius: var(--aloft-radius-sm);
   background: var(--accent-primary-dim, rgba(124, 58, 237, 0.15));
   border: 1px solid var(--accent-primary-mid, rgba(124, 58, 237, 0.3));
   color: var(--accent-text-light, #c4b5fd);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.95rem;
 }
 
 .stepTitle {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 1.1rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1347,7 +1347,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
   font-size: 0.85rem;
   font-weight: 500;
   padding: 0.2rem 0.4rem;
-  border-radius: 0.4rem;
+  border-radius: var(--aloft-radius-sm);
   transition: all 120ms ease;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -1360,7 +1360,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 
 .makeSharperSection {
   border: 1px solid var(--border-subtle);
-  border-radius: 1.15rem;
+  border-radius: var(--aloft-radius-xl);
   background: var(--bg-surface-dark, rgba(13, 17, 28, 0.5));
   margin-bottom: 1.5rem;
   overflow: hidden;
@@ -1407,7 +1407,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
  */
 .pathRow {
   border: 1px solid var(--border-subtle);
-  border-radius: 0.85rem;
+  border-radius: var(--aloft-radius-lg);
   background: var(--bg-surface-dark, rgba(13, 17, 28, 0.4));
   padding: 0.9rem 1rem;
   margin-bottom: 0.75rem;
@@ -1429,7 +1429,7 @@ details[open] > .reviewDetailsSummary .reviewChevron {
 }
 
 .pathName {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 0.82rem;
   font-weight: 700;
   letter-spacing: 0.06em;

@@ -17,7 +17,7 @@ export default function ProductProof() {
               background: "var(--accent-primary-dim)",
               borderColor: "var(--accent-primary-mid)",
               color: "var(--accent-text-light)",
-              fontFamily: "'Rajdhani', sans-serif",
+              fontFamily: "var(--aloft-font-interface)",
             }}
           >
             <span>The Interface</span>
@@ -25,7 +25,7 @@ export default function ProductProof() {
 
           <h2
             className="text-[26px] leading-tight sm:text-4xl md:text-5xl font-extrabold text-text-primary mb-3 sm:mb-4 tracking-tight text-balance"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             Your study system, all in one place.
           </h2>
@@ -55,11 +55,11 @@ export default function ProductProof() {
               {/* Top Bar inside app mockup */}
               <div className="flex items-center justify-between pb-3 border-b border-border-subtle flex-wrap gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-accent-primary flex items-center justify-center text-white font-bold text-xs font-['Rajdhani']">
+                  <div className="w-8 h-8 rounded-lg bg-accent-primary flex items-center justify-center text-white font-bold text-xs font-sans">
                     S
                   </div>
                   <div>
-                    <span className="text-xs font-bold text-text-primary font-['Rajdhani'] uppercase tracking-wider block">
+                    <span className="text-xs font-bold text-text-primary font-sans uppercase tracking-wider block">
                       Autonomous Scholar Dashboard
                     </span>
                     <span className="text-[10px] text-text-muted font-mono">
@@ -83,7 +83,7 @@ export default function ProductProof() {
                 {/* Left Mini-Widget: Focus Timer */}
                 <div className="md:col-span-5 p-4 rounded-xl border border-border-subtle bg-bg-void/70 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] uppercase font-bold text-text-muted font-['Rajdhani'] tracking-wider">
+                    <span className="text-[10px] uppercase font-bold text-text-muted font-sans tracking-wider">
                       Focus Timer • 52/17 Rhythm
                     </span>
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -104,7 +104,7 @@ export default function ProductProof() {
                 {/* Right Mini-Widget: Today's Quests */}
                 <div className="md:col-span-7 p-4 rounded-xl border border-border-subtle bg-bg-void/70 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10px] uppercase font-bold text-text-muted font-['Rajdhani'] tracking-wider">
+                    <span className="text-[10px] uppercase font-bold text-text-muted font-sans tracking-wider">
                       Today&apos;s Active Quests
                     </span>
                     <span className="text-[10px] font-mono text-text-muted">2 of 3 done</span>
@@ -155,7 +155,7 @@ export default function ProductProof() {
             <div className="w-8 h-8 rounded-lg bg-accent-primary-dim border border-accent-primary-mid flex items-center justify-center text-accent-text-light mb-3">
               <Brain className="w-4 h-4 text-accent-primary-light" />
             </div>
-            <h3 className="text-base font-bold text-text-primary mb-1 font-['Rajdhani']">
+            <h3 className="text-base font-bold text-text-primary mb-1 font-sans">
               Syllabus into Quests
             </h3>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
@@ -167,7 +167,7 @@ export default function ProductProof() {
             <div className="w-8 h-8 rounded-lg bg-accent-primary-dim border border-accent-primary-mid flex items-center justify-center text-accent-text-light mb-3">
               <Timer className="w-4 h-4 text-accent-primary-light" />
             </div>
-            <h3 className="text-base font-bold text-text-primary mb-1 font-['Rajdhani']">
+            <h3 className="text-base font-bold text-text-primary mb-1 font-sans">
               Focus Timer & Acoustics
             </h3>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
@@ -179,7 +179,7 @@ export default function ProductProof() {
             <div className="w-8 h-8 rounded-lg bg-accent-primary-dim border border-accent-primary-mid flex items-center justify-center text-accent-text-light mb-3">
               <TrendingUp className="w-4 h-4 text-accent-primary-light" />
             </div>
-            <h3 className="text-base font-bold text-text-primary mb-1 font-['Rajdhani']">
+            <h3 className="text-base font-bold text-text-primary mb-1 font-sans">
               Visible Progression
             </h3>
             <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">

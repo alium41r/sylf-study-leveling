@@ -167,13 +167,13 @@ export default function PlannerModesChooser({
 
             <div className="relative flex items-start justify-between gap-3 p-5 sm:p-6 border-b border-white/10">
               <div className="min-w-0">
-                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent-primary/10 border border-accent-primary/25 text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light mb-1.5">
+                <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-accent-primary/10 border border-accent-primary/25 text-[10px] font-bold font-sans uppercase tracking-wider text-accent-text-light mb-1.5">
                   <Sparkles className="w-3 h-3" />
                   <span>Specialized Workflows</span>
                 </div>
                 <h3
                   id="planner-modes-title"
-                  className="text-lg sm:text-xl font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase"
+                  className="text-lg sm:text-xl font-bold font-sans tracking-wide text-text-primary uppercase"
                 >
                   Planner modes
                 </h3>
@@ -220,12 +220,12 @@ export default function PlannerModesChooser({
                         </span>
                         <span className="min-w-0">
                           <span className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold font-['Rajdhani'] text-text-primary tracking-wide uppercase">
+                            <span className="text-sm font-bold font-sans text-text-primary tracking-wide uppercase">
                               {option.title}
                             </span>
                             {option.badge && (
                               <span
-                                className={`text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full border ${badgeBg} ${badgeText}`}
+                                className={`text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full border ${badgeBg} ${badgeText}`}
                               >
                                 {option.badge}
                               </span>

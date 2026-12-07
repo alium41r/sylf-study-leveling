@@ -281,7 +281,7 @@ function RoutePlaceholder({
               {icon}
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+              <h1 className="text-xl sm:text-2xl font-bold font-[family-name:var(--aloft-font-interface)] uppercase tracking-wider text-text-primary">
                 {title}
               </h1>
               <p className="text-xs font-mono text-text-muted">
@@ -290,7 +290,7 @@ function RoutePlaceholder({
             </div>
           </div>
 
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-accent-primary/30 bg-accent-primary/10 text-accent-primary-light text-xs font-['Rajdhani'] font-bold uppercase tracking-wider">
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-accent-primary/30 bg-accent-primary/10 text-accent-primary-light text-xs font-[family-name:var(--aloft-font-interface)] font-bold uppercase tracking-wider">
             <SylvieIcon size={14} />
             <span>Canonical Shell Active</span>
           </span>
@@ -323,7 +323,7 @@ function RouteLoadingSpinner() {
           <div className="absolute -inset-4 rounded-full bg-accent-primary/15 blur-xl opacity-75 animate-pulse" />
           <Loader2 className="w-8 h-8 text-accent-primary animate-spin relative z-10" />
         </div>
-        <span className="text-xs font-['Rajdhani'] uppercase tracking-widest text-text-muted font-bold">
+        <span className="text-xs font-[family-name:var(--aloft-font-interface)] uppercase tracking-widest text-text-muted font-bold">
           Loading Module...
         </span>
       </div>

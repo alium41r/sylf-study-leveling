@@ -69,7 +69,7 @@ export default function ProductScreenshot({
             {/* Right Badge */}
             <div className="flex items-center gap-2">
               {badge ? (
-                <span className="text-[10px] uppercase font-bold tracking-wider font-['Rajdhani'] px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/30">
+                <span className="text-[10px] uppercase font-bold tracking-wider font-sans px-2 py-0.5 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/30">
                   {badge}
                 </span>
               ) : (
@@ -98,7 +98,7 @@ export default function ProductScreenshot({
                 <div className="w-10 h-10 rounded-lg bg-accent-primary-dim border border-accent-primary-mid/40 flex items-center justify-center text-accent-text-light mb-2.5">
                   <Monitor className="w-5 h-5 text-accent-primary-light" />
                 </div>
-                <h4 className="text-sm font-bold text-text-primary mb-1 font-['Rajdhani'] tracking-wide">
+                <h4 className="text-sm font-bold text-text-primary mb-1 font-sans tracking-wide">
                   {title || alt}
                 </h4>
                 <p className="text-xs text-text-muted max-w-xs leading-relaxed">

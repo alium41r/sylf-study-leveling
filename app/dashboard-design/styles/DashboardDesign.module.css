@@ -61,7 +61,7 @@
   background: var(--accent-dim, rgba(134, 170, 244, 0.12));
   border: 1px solid var(--accent-mid, rgba(134, 170, 244, 0.28));
   padding: 2px 9px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   display: none;
 }
 
@@ -98,14 +98,14 @@
   gap: 3px;
   background: rgba(0, 0, 0, 0.35);
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .devLabPill {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   padding: 3px 8px;
   font-size: 10.5px;
   font-weight: 500;
@@ -206,7 +206,7 @@
   min-height: 100%;
   overflow-x: hidden;
   color: var(--ink);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-interface);
   color-scheme: dark;
 }
 
@@ -259,8 +259,8 @@
   inset: 0;
   opacity: 0.2;
   background-image:
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px),
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px);
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px),
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px);
   background-size: 277px 213px, 367px 301px;
   background-position: 31px 37px, 147px 73px;
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 40%, transparent 95%);
@@ -342,7 +342,7 @@
 }
 
 .title {
-  font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-voice);
   font-size: clamp(2rem, 3.5vw, 2.75rem);
   font-weight: 700;
   line-height: 1.15;
@@ -376,7 +376,7 @@
 .friendsCard {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 4px 14px rgba(0, 0, 0, 0.1);
   transition: border-color 180ms ease, box-shadow 180ms ease;
   position: relative;
@@ -423,7 +423,7 @@
   width: fit-content;
   max-width: 100%;
   user-select: none;
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
@@ -438,7 +438,7 @@
   position: relative;
   width: 126px;
   height: 126px;
-  border-radius: 16px;
+  border-radius: var(--aloft-radius-lg);
   background: var(--page);
   border: 1px solid var(--subtle-line);
   display: flex;
@@ -504,7 +504,7 @@
   text-decoration: none;
   transition: color 150ms ease, transform 150ms ease;
   padding: 1px 4px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
 }
 
 .quietCustomizeLink:hover {
@@ -540,7 +540,7 @@
 .rankPill {
   display: inline-block;
   padding: 2.5px 8px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -623,7 +623,7 @@
   height: 7px;
   background: var(--page);
   border: 1px solid var(--subtle-line);
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   overflow: hidden;
   position: relative;
 }
@@ -634,14 +634,14 @@
 
 .expFill {
   height: 100%;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-strong, #3b82f6);
   transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .hpFill {
   height: 100%;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--green, #10b981);
   transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -663,7 +663,7 @@
     width: 100%;
     padding: 1.15rem 1.35rem;
     gap: 1.15rem;
-    border-radius: 14px;
+    border-radius: var(--aloft-radius-lg);
   }
 
   .avatarFrame {
@@ -706,7 +706,7 @@
   text-align: center;
   gap: 0.15rem;
   cursor: default;
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
 }
 
 @media (min-width: 640px) {
@@ -715,14 +715,14 @@
     align-items: flex-start;
     text-align: left;
     gap: 0.2rem;
-    border-radius: 14px;
+    border-radius: var(--aloft-radius-lg);
   }
 }
 
 .statIconBadge {
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   display: grid;
@@ -736,7 +736,7 @@
   .statIconBadge {
     width: 28px;
     height: 28px;
-    border-radius: 7px;
+    border-radius: var(--aloft-radius-sm);
     margin-bottom: 0.35rem;
   }
 }
@@ -793,7 +793,7 @@
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
 }
 
 .briefingHeader {
@@ -810,7 +810,7 @@
 }
 
 .briefingTitle {
-  font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -824,7 +824,7 @@
   color: var(--quiet);
   cursor: pointer;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   display: grid;
   place-items: center;
   transition: color 150ms ease, background 150ms ease;
@@ -865,7 +865,7 @@
 }
 
 .sectionTitle {
-  font-family: "Rajdhani", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-voice);
   font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -895,7 +895,7 @@
   display: none;
   background: transparent;
   border: 1px solid var(--subtle-line);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   padding: 7px 12px;
   font-size: 11px;
   font-weight: 600;
@@ -952,7 +952,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 1.5px 6px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   margin-bottom: 0.4rem;
 }
 
@@ -1037,7 +1037,7 @@
 .questItem {
   background: var(--page);
   border: 1px solid var(--subtle-line);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 0.8rem 1rem;
   display: flex;
   flex-direction: column;
@@ -1084,7 +1084,7 @@
   font-weight: 600;
   letter-spacing: 0.03em;
   padding: 1.5px 6px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   flex-shrink: 0;
 }
 
@@ -1110,7 +1110,7 @@
   font-size: 10.5px;
   font-weight: 500;
   padding: 2px 7px;
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   text-transform: capitalize;
 }
 
@@ -1123,7 +1123,7 @@
   padding: 5px 12px;
   font-size: 11.5px;
   font-weight: 600;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   color: var(--ink);
@@ -1144,7 +1144,7 @@
   padding: 6px 15px;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--accent-strong);
   border: 1px solid var(--accent-strong);
   color: #080d17;
@@ -1178,7 +1178,7 @@
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
   border-left: 3px solid var(--accent-strong);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 0.85rem 1.1rem;
   margin-bottom: 0.9rem;
   display: flex;
@@ -1199,7 +1199,7 @@
     padding: 10px 16px;
     font-size: 13px;
     font-weight: 700;
-    border-radius: 8px;
+    border-radius: var(--aloft-radius-sm);
   }
 }
 
@@ -1260,7 +1260,7 @@
 .emptyContainer {
   padding: 1.5rem 1.25rem;
   border: 1px dashed var(--subtle-line);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1297,7 +1297,7 @@
 
 .emptyActionBtn {
   padding: 5px 14px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 11.5px;
   font-weight: 600;
   background: var(--accent-dim);
@@ -1318,7 +1318,7 @@
 
 .emptySecondaryBtn {
   padding: 5px 12px;
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 11.5px;
   font-weight: 600;
   background: var(--elevated);
@@ -1343,7 +1343,7 @@
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   border-left: 3px solid var(--accent);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
 }
 
 .streakHeader {
@@ -1366,7 +1366,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 1.5px 6px;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   color: var(--accent);
@@ -1387,7 +1387,7 @@
   align-items: center;
   gap: 5px;
   padding: 2px 8px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
 }
@@ -1411,13 +1411,13 @@
   height: 5px;
   background: var(--page);
   border: 1px solid var(--subtle-line);
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   overflow: hidden;
 }
 
 .streakFill {
   height: 100%;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: linear-gradient(90deg, var(--accent-strong), var(--accent));
   box-shadow: 0 0 8px var(--accent-dim);
   transition: width 800ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -1455,7 +1455,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.45rem 0.55rem;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   border: 1px solid transparent;
   transition: background 150ms ease, border-color 150ms ease;
@@ -1491,7 +1491,7 @@
 .friendAvatar {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   overflow: hidden;
   background: var(--elevated);
   border: 1px solid var(--subtle-line);

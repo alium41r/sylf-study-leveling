@@ -229,9 +229,14 @@ describe("Spaces switcher", () => {
 });
 
 describe("Rail foot", () => {
-  it("keeps the companion toggle, notifications and the System Hub", async () => {
+  it("keeps the companion slide switch, notifications and the System Hub", async () => {
     await renderSidebar();
-    expect(screen.getByRole("button", { name: "Hide companion" })).toHaveAttribute("aria-pressed", "true");
+    const companionSwitch = screen.getByRole("switch", { name: "Hide companion" });
+    expect(companionSwitch).toHaveAttribute("aria-checked", "true");
+    await act(async () => {
+      fireEvent.click(companionSwitch);
+    });
+    expect(mockToggleCompanion).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Open System Hub" }));

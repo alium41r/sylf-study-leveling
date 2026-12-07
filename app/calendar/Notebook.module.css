@@ -3,7 +3,7 @@
   height: min(920px, calc(100dvh - 32px));
   max-height: calc(100dvh - 32px);
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
 }
 .expanded {
   width: calc(100% - 16px);
@@ -30,7 +30,7 @@
   min-width: 36px;
   padding: 7px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -74,8 +74,7 @@
 }
 .bookTitle h2 {
   font:
-    700 23px "Rajdhani",
-    sans-serif;
+    700 23px var(--aloft-font-interface);
   white-space: nowrap;
 }
 .saveStatus {
@@ -98,10 +97,10 @@
   background: transparent;
   color: var(--text-primary);
   padding: 5px;
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
 }
 .meta input:first-child {
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 23px;
   font-weight: 600;
   flex: 1;
@@ -186,7 +185,7 @@
   margin: auto;
   background: var(--surface-1);
   border: 1px solid var(--border-subtle);
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   box-shadow: 0 5px 24px #00000009;
   overflow: hidden;
 }
@@ -249,14 +248,14 @@
   right: 36px;
   text-align: center;
   color: var(--text-secondary);
-  font-family: "Rajdhani", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 20px;
   pointer-events: none;
   opacity: 0.7;
 }
 .paperHint span {
   display: block;
-  font-family: Arial, sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 11px;
   margin-top: 8px;
 }
@@ -324,7 +323,7 @@
   max-width: 100%;
   margin-top: 8px;
   color: var(--text-primary);
-  border-radius: 5px;
+  border-radius: var(--aloft-radius-xs);
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
 }
@@ -375,14 +374,14 @@
   padding: 12px 14px;
   border: 1px solid var(--border-subtle);
   background: var(--surface-1);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   margin-bottom: 16px;
   color: var(--text-secondary);
   font-size: 12px;
 }
 .recoveryBar button {
   border: 1px solid var(--border-subtle);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   padding: 7px 10px;
   background: var(--surface-2);
   color: var(--text-primary);
@@ -545,7 +544,7 @@
   gap: 6px;
   padding: 8px 10px;
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   background: var(--surface-2);
   color: var(--text-primary);
   min-height: 36px;
@@ -560,7 +559,7 @@
   background: var(--surface-1);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   padding: 10px;
 }
 .recognitionSaved {

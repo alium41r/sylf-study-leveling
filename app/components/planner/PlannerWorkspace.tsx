@@ -227,7 +227,7 @@ export default function PlannerWorkspace({
                 type="button"
                 onClick={() => setMode(null)}
                 aria-label="Choose a different plan"
-                className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-semibold font-['Rajdhani'] text-text-secondary hover:text-text-primary transition-all active:scale-95"
+                className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-semibold font-sans text-text-secondary hover:text-text-primary transition-all active:scale-95"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Plans</span>
@@ -237,7 +237,7 @@ export default function PlannerWorkspace({
                 <span className={`p-1 rounded-md ${meta.iconBg} ${meta.accentColor}`}>
                   <ModeIcon className="w-4 h-4" />
                 </span>
-                <span className="text-sm font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary truncate">
+                <span className="text-sm font-bold font-sans uppercase tracking-wider text-text-primary truncate">
                   {meta.title}
                 </span>
               </div>
@@ -250,7 +250,7 @@ export default function PlannerWorkspace({
                   type="button"
                   onClick={() => setAdvanced(false)}
                   aria-label={advanced ? "Back to Quick Plan" : "Quick Plan"}
-                  className={`px-3 py-1 rounded-lg text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all ${
+                  className={`px-3 py-1 rounded-lg text-xs font-sans font-bold uppercase tracking-wider transition-all ${
                     !advanced
                       ? "bg-accent-primary text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -262,7 +262,7 @@ export default function PlannerWorkspace({
                   type="button"
                   onClick={() => setAdvanced(true)}
                   aria-label="Advanced setup"
-                  className={`px-3 py-1 rounded-lg text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all ${
+                  className={`px-3 py-1 rounded-lg text-xs font-sans font-bold uppercase tracking-wider transition-all ${
                     advanced
                       ? "bg-accent-primary text-white shadow-sm"
                       : "text-text-muted hover:text-text-primary"
@@ -277,7 +277,7 @@ export default function PlannerWorkspace({
                   type="button"
                   onClick={onExitToClassic}
                   aria-label="Classic Planner"
-                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-['Rajdhani'] text-text-muted hover:text-text-secondary"
+                  className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold font-sans text-text-muted hover:text-text-secondary"
                 >
                   Classic Planner
                 </button>
@@ -322,7 +322,7 @@ export default function PlannerWorkspace({
     <section className={s.root} aria-label="Planner Modes">
       {/* Header */}
       <div className="mb-5">
-        <h2 className="text-xl sm:text-2xl font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase">
+        <h2 className="text-xl sm:text-2xl font-bold font-serif tracking-wide text-text-primary uppercase">
           What are you planning?
         </h2>
       </div>
@@ -331,7 +331,7 @@ export default function PlannerWorkspace({
       <div className="p-4 sm:p-5 rounded-2xl border border-accent-primary/25 bg-accent-primary/[0.04] mb-6 shadow-sm">
         <div className="flex items-center gap-2 mb-1.5">
           <Sparkles className="w-4 h-4 text-accent-text-light" />
-          <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-accent-text-light">
+          <span className="text-xs font-bold font-sans uppercase tracking-wider text-accent-text-light">
             Ask Sylf · Plan Recommendation
           </span>
         </div>
@@ -350,7 +350,7 @@ export default function PlannerWorkspace({
           <button
             type="submit"
             disabled={!entryQuery.trim()}
-            className="min-h-10 px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-['Rajdhani'] uppercase tracking-wider hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="min-h-10 px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-sans uppercase tracking-wider hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
           >
             Ask Sylf
           </button>
@@ -380,7 +380,7 @@ export default function PlannerWorkspace({
                         entryRecommendation.prefill
                       )
                     }
-                    className="px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-['Rajdhani'] uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-sm"
+                    className="px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-sans uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-sm"
                   >
                     Use {MODE_META[entryRecommendation.mode].title}
                   </button>
@@ -401,7 +401,7 @@ export default function PlannerWorkspace({
       {/* Manual Mode Chooser */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-muted">
+          <h3 className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted">
             Or choose a planner manually
           </h3>
           {onExitToClassic && (
@@ -423,11 +423,11 @@ export default function PlannerWorkspace({
                 <span className="p-2.5 rounded-xl bg-violet-500/10 border border-violet-500/30 text-violet-400 group-hover:scale-105 transition-transform duration-200">
                   <Target className="w-5 h-5" />
                 </span>
-                <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300">
+                <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-violet-300">
                   Sprint
                 </span>
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase mb-1.5">
+              <h3 className="text-base font-bold font-sans tracking-wide text-text-primary uppercase mb-1.5">
                 Prepare for an Exam
               </h3>
               <p className="text-xs text-text-secondary leading-relaxed mb-4">
@@ -450,7 +450,7 @@ export default function PlannerWorkspace({
                   <BookOpen className="w-5 h-5" />
                 </span>
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase mb-1.5">
+              <h3 className="text-base font-bold font-sans tracking-wide text-text-primary uppercase mb-1.5">
                 Map a Course or Syllabus
               </h3>
               <p className="text-xs text-text-secondary leading-relaxed mb-4">
@@ -472,11 +472,11 @@ export default function PlannerWorkspace({
                 <span className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 group-hover:scale-105 transition-transform duration-200">
                   <GraduationCap className="w-5 h-5" />
                 </span>
-                <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                <span className="text-[10px] font-bold font-sans uppercase tracking-wider px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
                   Progression
                 </span>
               </div>
-              <h3 className="text-base font-bold font-['Rajdhani'] tracking-wide text-text-primary uppercase mb-1.5">
+              <h3 className="text-base font-bold font-sans tracking-wide text-text-primary uppercase mb-1.5">
                 Master a Chapter or Unit
               </h3>
               <p className="text-xs text-text-secondary leading-relaxed mb-4">

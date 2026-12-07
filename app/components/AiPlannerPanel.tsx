@@ -297,10 +297,10 @@ export default function AiPlannerPanel({
         </div>
 
         <div className="space-y-2 max-w-md">
-          <h3 className="text-xl font-bold font-['Rajdhani'] text-text-primary tracking-wide">
+          <h3 className="text-xl font-bold font-sans text-text-primary tracking-wide">
             Study Plan Generated
           </h3>
-          <p className="text-xs text-text-secondary font-['Rajdhani'] leading-relaxed">
+          <p className="text-xs text-text-secondary font-sans leading-relaxed">
             Your adaptive syllabus and scheduled quests are ready. The full breakdown was posted
             into a Sylvie conversation
             {successResult?.sessionId ? ` (thread #${successResult.sessionId})` : ""}.
@@ -314,7 +314,7 @@ export default function AiPlannerPanel({
               onClick={onViewConversation}
               className="py-2.5 px-5 rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-all hover:brightness-105 active:scale-95"
               style={{
-                fontFamily: "'Rajdhani', sans-serif",
+                fontFamily: "var(--aloft-font-interface)",
                 fontWeight: 700,
                 background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
                 color: "#ffffff",
@@ -330,7 +330,7 @@ export default function AiPlannerPanel({
           <button
             type="button"
             onClick={resetForm}
-            className="py-2.5 px-5 rounded-xl bg-bg-panel hover:bg-bg-shadow border border-border-subtle hover:border-accent-primary text-xs font-['Rajdhani'] font-bold text-text-primary uppercase tracking-wider transition-all flex items-center gap-2"
+            className="py-2.5 px-5 rounded-xl bg-bg-panel hover:bg-bg-shadow border border-border-subtle hover:border-accent-primary text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-all flex items-center gap-2"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Create Another</span>
@@ -357,10 +357,10 @@ export default function AiPlannerPanel({
         </div>
 
         <div className="space-y-2 max-w-md relative z-10">
-          <h3 className="text-xl sm:text-2xl font-bold font-['Rajdhani'] text-text-primary tracking-wide uppercase">
+          <h3 className="text-xl sm:text-2xl font-bold font-sans text-text-primary tracking-wide uppercase">
             Weekly Planner Quota Reached
           </h3>
-          <p className="text-xs sm:text-sm text-text-secondary font-['Rajdhani'] leading-relaxed">
+          <p className="text-xs sm:text-sm text-text-secondary font-sans leading-relaxed">
             You have already used your{" "}
             <span className="text-amber-400 font-bold">1 free AI Study Plan</span> for this week. Free
             tier accounts receive 1 comprehensive multi-week syllabus generation per week.
@@ -368,7 +368,7 @@ export default function AiPlannerPanel({
         </div>
 
         {/* Reset Information Card */}
-        <div className="w-full max-w-sm p-4 rounded-xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-center justify-between text-xs font-['Rajdhani'] relative z-10 shadow-sm">
+        <div className="w-full max-w-sm p-4 rounded-xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-center justify-between text-xs font-sans relative z-10 shadow-sm">
           <div className="flex items-center gap-2.5 text-text-muted">
             <Clock className="w-4 h-4 text-accent-text-light" />
             <span className="font-semibold text-text-secondary">Quota Reset:</span>
@@ -383,7 +383,7 @@ export default function AiPlannerPanel({
             <button
               type="button"
               onClick={() => (onClose ? onClose() : resetForm())}
-              className="w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-['Rajdhani'] font-bold text-text-primary uppercase tracking-wider transition-all shadow-sm active:scale-98"
+              className="w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-all shadow-sm active:scale-98"
             >
               Close Planner
             </button>
@@ -444,7 +444,7 @@ export default function AiPlannerPanel({
   return (
     <div className="space-y-5">
       {error && (
-        <div className="p-3.5 bg-rose-500/15 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-['Rajdhani'] font-bold flex items-center gap-2.5">
+        <div className="p-3.5 bg-rose-500/15 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-sans font-bold flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -452,7 +452,7 @@ export default function AiPlannerPanel({
 
       {/* Subject / Master Topic */}
       <div>
-        <label className="block text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1.5">
+        <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1.5">
           What do you want to master?
         </label>
         <input
@@ -460,14 +460,14 @@ export default function AiPlannerPanel({
           value={goalTitle}
           onChange={(e) => setGoalTitle(e.target.value)}
           placeholder="e.g., AP Physics 1, AWS Cloud Practitioner, Quantum Mechanics..."
-          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
+          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
         />
       </div>
 
       {/* Custom In-App Calendar Date Picker */}
       <div>
         <div className="flex justify-between items-center mb-1.5">
-          <label className="block text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+          <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
             Deadline / Exam Date (Optional)
           </label>
           {targetDate && (
@@ -486,7 +486,7 @@ export default function AiPlannerPanel({
 
       {/* Syllabus / Topics */}
       <div>
-        <label className="block text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary mb-1.5">
+        <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1.5">
           Syllabus / Topics (Optional)
         </label>
         <textarea
@@ -494,17 +494,17 @@ export default function AiPlannerPanel({
           onChange={(e) => setSyllabusText(e.target.value)}
           placeholder="Paste your chapters, topics, or course outline here..."
           rows={3}
-          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-['Rajdhani'] text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-accent-primary transition-all shadow-inner leading-relaxed"
+          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-accent-primary transition-all shadow-inner leading-relaxed"
         />
       </div>
 
       {/* Target Effort Level Slider */}
       <div>
         <div className="flex justify-between items-center mb-2">
-          <label className="block text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+          <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
             Target Effort
           </label>
-          <span className="text-xs text-accent-text-light font-bold font-['Rajdhani'] bg-accent-primary-dim px-3 py-1 rounded-full border border-accent-primary-mid">
+          <span className="text-xs text-accent-text-light font-bold font-sans bg-accent-primary-dim px-3 py-1 rounded-full border border-accent-primary-mid">
             {effortLevel} hrs / week
           </span>
         </div>
@@ -517,7 +517,7 @@ export default function AiPlannerPanel({
           className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-bg-void border border-border-subtle"
           style={{ accentColor: "var(--accent-primary)" }}
         />
-        <div className="flex justify-between text-[10px] text-text-muted mt-1.5 font-['Rajdhani'] font-medium">
+        <div className="flex justify-between text-[10px] text-text-muted mt-1.5 font-sans font-medium">
           <span>1 hr / wk</span>
           <span>40 hrs / wk</span>
         </div>
@@ -527,7 +527,7 @@ export default function AiPlannerPanel({
       <button
         type="button"
         onClick={handleGenerate}
-        className="w-full py-3.5 rounded-xl text-xs font-['Rajdhani'] font-bold uppercase tracking-wider mt-2 flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer hover:brightness-105 active:scale-[0.99]"
+        className="w-full py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-2 flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer hover:brightness-105 active:scale-[0.99]"
         style={{
           background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
           color: "#ffffff",

@@ -11,7 +11,7 @@
   min-height: 40px;
   padding: 7px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   background: transparent;
   color: var(--text-secondary);
   font-size: 12px;
@@ -99,7 +99,7 @@
   background: var(--surface-2);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 6px;
+  border-radius: var(--aloft-radius-sm);
   padding: 4px;
   font-size: 11px;
   appearance: textfield;
@@ -117,7 +117,7 @@
   min-height: 40px;
   min-width: 40px;
   padding: 7px;
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   cursor: pointer;
   list-style: none;
   font-size: 11px;
@@ -140,7 +140,7 @@
   gap: 7px;
   padding: 12px;
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: var(--aloft-radius-lg);
   background: var(--surface-1);
   box-shadow: 0 16px 40px #0003;
   color: var(--text-primary);
@@ -176,7 +176,7 @@
   height: 40px;
   border: 1px solid var(--border-subtle);
   background: transparent;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
 }
 .optionsPanel input[type="range"] {
   width: 140px;
@@ -254,7 +254,7 @@
   height: 132px;
   overflow: hidden;
   background: #fff;
-  border-radius: 3px;
+  border-radius: var(--aloft-radius-xs);
   box-shadow: 0 1px 5px #0002;
   pointer-events: none;
   position: relative;
@@ -279,7 +279,7 @@
   width: 100%;
   padding: 9px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--surface-2);
   color: var(--text-primary);
   font-size: 13px;
@@ -421,7 +421,7 @@
   word-break: normal;
   overflow-wrap: anywhere;
   line-height: 1.25;
-  font-family: Arial, sans-serif;
+  font-family: var(--aloft-font-interface);
 }
 .mark[data-kind="text"],
 .mark[data-kind="comment"] {
@@ -451,7 +451,7 @@
   max-width: calc(100% - 24px);
   padding: 7px 10px;
   background: #fffffff0;
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 11px;
   color: #30343b;
   z-index: 5;
@@ -579,7 +579,7 @@
   background: var(--surface-2);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   font: inherit;
   resize: vertical;
 }
@@ -653,7 +653,7 @@
   width: 300px;
   max-height: 65dvh;
   overflow: auto;
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
 }
 .footer {
   padding: 5px 16px;

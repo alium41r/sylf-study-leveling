@@ -121,7 +121,7 @@ const LandscapeTelemetryRow = memo(function LandscapeTelemetryRow({
     >
       <div>
         {isPaused ? (
-          <span className="text-amber-400 font-bold font-['Rajdhani'] tracking-widest uppercase text-xs animate-pulse">
+          <span className="text-amber-400 font-bold font-sans tracking-widest uppercase text-xs animate-pulse">
             {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
           </span>
         ) : liveElapsed ? (
@@ -209,7 +209,7 @@ const LandscapeStretchNudgeButton = memo(function LandscapeStretchNudgeButton({
   return (
     <button
       onClick={stretchNudge.onAction}
-      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
     >
       <Coffee className="w-3.5 h-3.5" />
       <span>{message}</span>
@@ -292,7 +292,7 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               data-testid="my-timer-badge"
               className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md border border-white/10 bg-black/30 shadow-sm"
               style={{
-                fontFamily: "'Rajdhani', sans-serif",
+                fontFamily: "var(--aloft-font-interface)",
                 color: phaseColor,
               }}
             >
@@ -321,7 +321,7 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               <span
                 className={`text-xs font-medium ${
                   hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
-                } tracking-wide uppercase font-['Rajdhani']`}
+                } tracking-wide uppercase font-sans`}
               >
                 {phaseLabel}
               </span>
@@ -414,7 +414,7 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               }
               onClick={primaryAction.onClick}
               disabled={primaryAction.disabled || primaryAction.isLoading}
-              className={`flex items-center gap-2 px-5 py-2 rounded-full active:scale-95 border text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all shadow-md cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center gap-2 px-5 py-2 rounded-full active:scale-95 border text-xs font-bold uppercase tracking-wider font-sans transition-all shadow-md cursor-pointer disabled:opacity-50 ${
                 isPaused
                   ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-300"
                   : hasScenicBackdrop
@@ -452,7 +452,7 @@ export const LandscapeTimerDock = memo(function LandscapeTimerDock({
               data-testid={sec.testId}
               onClick={sec.onClick}
               disabled={sec.disabled || sec.isLoading}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-all cursor-pointer disabled:opacity-50 ${
                 sec.variant === "end"
                   ? hasScenicBackdrop
                     ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"

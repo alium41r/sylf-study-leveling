@@ -209,7 +209,7 @@ export default function DangerZone() {
           >
             <button 
               onClick={() => handleOpenModal(action.id)} 
-              className="px-3.5 py-1.5 rounded-xl font-['Rajdhani'] font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white shrink-0"
+              className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all border border-red-500/30 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white shrink-0"
             >
               {action.actionText}
             </button>
@@ -269,7 +269,7 @@ export default function DangerZone() {
             </div>
 
             {feedback && (
-              <p className={`text-xs font-['Rajdhani'] font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
+              <p className={`text-xs font-sans font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
                 {feedback.message}
               </p>
             )}
@@ -356,7 +356,7 @@ export default function DangerZone() {
             )}
 
             {feedback && (
-              <p className={`text-xs font-['Rajdhani'] font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
+              <p className={`text-xs font-sans font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
                 {feedback.message}
               </p>
             )}
@@ -451,7 +451,7 @@ export default function DangerZone() {
             )}
 
             {feedback && (
-              <p className={`text-xs font-['Rajdhani'] font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
+              <p className={`text-xs font-sans font-bold ${feedback.type === "success" ? "text-emerald-500" : "text-rose-500"}`}>
                 {feedback.message}
               </p>
             )}
@@ -497,7 +497,7 @@ function ModalWrapper({
           <X className="w-5 h-5" />
         </button>
         <h2
-          className={`text-lg sm:text-xl font-bold mb-4 font-['Rajdhani'] uppercase tracking-wider ${
+          className={`text-lg sm:text-xl font-bold mb-4 font-sans uppercase tracking-wider ${
             danger ? "text-red-500" : "text-[var(--ink)]"
           }`}
         >

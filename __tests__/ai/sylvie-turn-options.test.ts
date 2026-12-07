@@ -47,5 +47,7 @@ describe("what to make in this reply", () => {
     expect(window).toMatch(/^THE STUDENT'S CHOICE FOR THIS REPLY: they asked for a quiz about what they asked\. Include it, made well, written as ```quiz holding/);
     expect(skillsInstruction(["table", "chart", "plot"], "canvas")).toContain("a table, a chart and a graph to explore");
     expect(window.split("\n")).toHaveLength(1);
+    // The website's chat has the fence list in its own instructions, as the canvas does.
+    expect(skillsInstruction(["diagram", "flashcards"], "chat")).toBe(canvas);
   });
 });

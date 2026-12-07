@@ -1495,7 +1495,7 @@ function FocusContent() {
             exit={{ opacity: 0, y: -8 }}
             className="fixed bottom-36 left-1/2 -translate-x-1/2 z-30 max-w-md w-[calc(100%-2rem)] px-4 py-3 rounded-xl border border-border-subtle bg-bg-panel backdrop-blur-xl text-center pointer-events-none"
           >
-            <p className="text-xs font-['Rajdhani'] font-semibold text-text-primary leading-relaxed">
+            <p className="text-xs font-sans font-semibold text-text-primary leading-relaxed">
               {endError}
             </p>
           </motion.div>
@@ -1531,10 +1531,10 @@ function FocusContent() {
               transition={{ type: "spring", damping: 28, stiffness: 380 }}
               className="relative z-10 bg-bg-abyss border border-border-subtle p-8 rounded-2xl text-center max-w-md w-full shadow-2xl mx-4"
             >
-              <h2 className="text-3xl font-bold text-accent-text-light mb-2" style={{ fontFamily: "'Rajdhani', sans-serif" }}>TIME&apos;S UP</h2>
+              <h2 className="text-3xl font-bold text-accent-text-light mb-2" style={{ fontFamily: "var(--aloft-font-interface)" }}>TIME&apos;S UP</h2>
               <p className="text-text-primary mb-8 font-medium">{questData.title}</p>
               
-              <p className="text-sm text-amber-500 dark:text-yellow-400 mb-6 animate-pulse font-['Rajdhani'] font-bold tracking-wider uppercase">Did you successfully complete this quest?</p>
+              <p className="text-sm text-amber-500 dark:text-yellow-400 mb-6 animate-pulse font-sans font-bold tracking-wider uppercase">Did you successfully complete this quest?</p>
 
               <div className="flex flex-col gap-3">
                 <button

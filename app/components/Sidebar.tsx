@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Sparkles, NotebookPen, LogOut, UserRound } from "lucide-react";
+import { Bell, NotebookPen, LogOut, UserRound } from "lucide-react";
 import { SylvieIcon, ObjectiveTargetIcon } from "@/app/components/icons";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -106,7 +106,7 @@ function RailTooltip({ children, tone = "default" }: { children: ReactNode; tone
   return (
     <div
       role="tooltip"
-      className={`absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-['Rajdhani'] font-bold tracking-wider uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:translate-x-0 group-focus-within:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border ${
+      className={`absolute left-full ml-3 top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-xl liquid-glass-sidebar text-xs font-sans font-bold tracking-wider uppercase pointer-events-none opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 group-hover:translate-x-0 group-focus-within:translate-x-0 -translate-x-2 transition-all duration-200 whitespace-nowrap z-[70] shadow-2xl border ${
         tone === "danger" ? "text-rose-500 dark:text-rose-400 border-rose-500/30" : "text-text-primary border-[var(--border-subtle)]"
       }`}
     >
@@ -186,7 +186,7 @@ function SpaceRail({
                 <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
               ) : null}
             </span>
-            <span className="max-w-full truncate px-1 font-['Rajdhani'] text-[11px] font-bold leading-none tracking-wide">
+            <span className="max-w-full truncate px-1 font-sans text-[11px] font-bold leading-none tracking-wide">
               {destination.label}
               {destination.adminOnly ? <span className="sr-only"> (admin)</span> : null}
             </span>
@@ -533,7 +533,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
       {user.avatarUrl ? (
         <img src={user.avatarUrl} alt="" className="w-full h-full object-cover" />
       ) : (
-        <span className={`font-bold font-['Rajdhani'] text-emerald-400 ${textClass}`}>{avatarInitial}</span>
+        <span className={`font-bold font-sans text-emerald-400 ${textClass}`}>{avatarInitial}</span>
       )}
     </span>
   );
@@ -616,7 +616,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 6 }}
             transition={MOTION_SPRING.popover}
-            className="absolute bottom-0 left-full ml-3 w-80 max-h-96 overflow-y-auto rounded-[24px] p-4 custom-scrollbar z-[100] border border-[var(--border-subtle)]"
+            className="absolute bottom-0 left-full ml-3 w-80 max-h-96 overflow-y-auto rounded-[var(--aloft-radius-xl)] p-4 custom-scrollbar z-[100] border border-[var(--border-subtle)]"
             style={{
               transformOrigin: "bottom left",
               backgroundColor: "var(--surface-1)",
@@ -624,11 +624,11 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             }}
           >
             <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle">
-              <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">SYSTEM NOTIFICATIONS</h3>
+              <h3 className="text-xs tracking-widest text-accent-light font-sans font-bold uppercase">SYSTEM NOTIFICATIONS</h3>
               {notifications.length > 0 && (
                 <button
                   onClick={handleClearNotifications}
-                  className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-['Rajdhani']"
+                  className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-sans"
                 >
                   CLEAR ALL
                 </button>
@@ -657,7 +657,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
     return (
       <aside
         data-spaces-drawer
-        className="relative flex h-full w-full flex-col overflow-y-auto liquid-glass-sidebar border border-[var(--sidebar-border,var(--border-subtle))] shadow-2xl rounded-[28px] py-5 px-3"
+        className="relative flex h-full w-full flex-col overflow-y-auto liquid-glass-sidebar border border-[var(--sidebar-border,var(--border-subtle))] shadow-2xl rounded-[calc(var(--aloft-radius-xl)_*_1.5)] py-5 px-3"
       >
         {/* Specular Liquid Glass Top Rim Highlight */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-white/12 via-white/5 to-transparent" />
@@ -718,7 +718,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                 }`}
               >
                 <SpaceGlyph name={SPACE_GLYPH[id]} size={18} active={id === spaces.space} />
-                <span className="font-['Rajdhani'] text-xs font-bold tracking-wide">{SPACE_LABELS[id]}</span>
+                <span className="font-sans text-xs font-bold tracking-wide">{SPACE_LABELS[id]}</span>
                 {id === spaces.space ? <span className="sr-only"> (current)</span> : null}
               </button>
             );
@@ -765,7 +765,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                   <span className={`flex h-6 w-6 items-center justify-center ${selected ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))]"}`}>
                     {DESTINATION_ICONS[destination.id]}
                   </span>
-                  <span className="flex-1 truncate font-['Rajdhani'] text-sm font-semibold tracking-wide">{destination.label}</span>
+                  <span className="flex-1 truncate font-sans text-sm font-semibold tracking-wide">{destination.label}</span>
                   {destination.adminOnly ? (
                     <span className="text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/20 text-amber-600 dark:text-amber-300">ADMIN</span>
                   ) : null}
@@ -780,24 +780,37 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         <div className="relative z-10 mt-3 flex flex-col gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
           <button
             type="button"
+            role="switch"
+            aria-checked={companionVisible}
             onClick={() => {
               toggleCompanion();
               onCloseMobile?.();
             }}
             aria-label={companionLabel}
-            aria-pressed={companionVisible}
             title={companionLabel}
-            className={`flex h-11 w-full items-center rounded-2xl border transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-              companionVisible
-                ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text)]"
-                : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)]"
-            }`}
+            className="group flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 text-[var(--sidebar-fg,var(--text-primary))] transition-colors duration-200 hover:border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] motion-reduce:transition-none"
           >
-            <span className="w-11 h-11 shrink-0 flex items-center justify-center">
-              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
+            <span className="truncate font-sans text-sm font-semibold tracking-wide">{companionLabel}</span>
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full border p-[3px] ${
+                reduced ? "" : "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
+              } ${
+                companionVisible
+                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] group-hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
+              }`}
+            >
+              <span
+                className={`block h-4 w-4 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.3)] ${
+                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
+                } ${
+                  companionVisible
+                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
+                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))]"
+                }`}
+              />
             </span>
-            <span className="truncate font-['Rajdhani'] font-semibold tracking-wide text-sm">{companionLabel}</span>
-            <span aria-hidden="true" className={`ml-auto mr-3 h-1.5 w-1.5 shrink-0 rounded-full ${companionVisible ? "bg-[var(--accent-text)]" : "bg-[var(--text-muted)]"}`} />
           </button>
           <button
             type="button"
@@ -808,7 +821,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             <span className="w-11 h-11 shrink-0 flex items-center justify-center">
               <LogOut size={20} strokeWidth={1.7} aria-hidden="true" />
             </span>
-            <span className="font-['Rajdhani'] font-semibold tracking-wide">Logout</span>
+            <span className="font-sans font-semibold tracking-wide">Logout</span>
           </button>
         </div>
 
@@ -827,7 +840,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                   <button
                     type="button"
                     onClick={() => setShowNotifications(false)}
-                    className="p-1.5 rounded-lg bg-bg-abyss border border-border-subtle text-text-secondary hover:text-text-primary hover:border-border-active transition-colors flex items-center gap-1.5 text-xs font-bold font-['Rajdhani']"
+                    className="p-1.5 rounded-lg bg-bg-abyss border border-border-subtle text-text-secondary hover:text-text-primary hover:border-border-active transition-colors flex items-center gap-1.5 text-xs font-bold font-sans"
                     title="Back to Menu"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -835,12 +848,12 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                     </svg>
                     <span>BACK</span>
                   </button>
-                  <h3 className="text-xs tracking-widest text-accent-light font-['Rajdhani'] font-bold uppercase">NOTIFICATIONS</h3>
+                  <h3 className="text-xs tracking-widest text-accent-light font-sans font-bold uppercase">NOTIFICATIONS</h3>
                 </div>
                 {notifications.length > 0 && (
                   <button
                     onClick={handleClearNotifications}
-                    className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-['Rajdhani']"
+                    className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-sans"
                   >
                     CLEAR ALL
                   </button>
@@ -852,7 +865,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                     <div className="w-12 h-12 rounded-xl bg-bg-abyss border border-border-subtle flex items-center justify-center text-xl mb-2 text-text-muted">
                       <Bell className="w-6 h-6 text-text-muted" />
                     </div>
-                    <p className="text-sm font-['Rajdhani'] font-bold text-text-muted uppercase tracking-wider">No Recent Messages</p>
+                    <p className="text-sm font-sans font-bold text-text-muted uppercase tracking-wider">No Recent Messages</p>
                     <p className="text-xs text-text-muted/70 mt-1">You&apos;re all caught up!</p>
                   </div>
                 ) : (
@@ -894,15 +907,31 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
 
         {/* ─── Foot: companion, notifications, System Hub and the account ─── */}
         <div className="relative z-10 mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
-          <div className="relative group">
+          <div className="relative group flex h-10 w-full items-center justify-center">
             <button
               type="button"
-              onClick={toggleCompanion}
+              role="switch"
+              aria-checked={companionVisible}
               aria-label={companionLabel}
-              aria-pressed={companionVisible}
-              className={footButton(companionVisible)}
+              onClick={toggleCompanion}
+              className={`relative inline-flex h-[26px] w-11 shrink-0 cursor-pointer items-center rounded-full border p-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-1)] active:scale-95 ${
+                reduced ? "" : "transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none"
+              } ${
+                companionVisible
+                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_-2px_var(--accent-primary-dim)]"
+                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
+              }`}
             >
-              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none block h-[18px] w-[18px] rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.32)] ${
+                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
+                } ${
+                  companionVisible
+                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
+                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))] group-hover:bg-[var(--text-primary)]"
+                }`}
+              />
             </button>
             <RailTooltip>{companionLabel}</RailTooltip>
           </div>
@@ -948,7 +977,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95, y: 6 }}
                   transition={MOTION_SPRING.popover}
-                  className="absolute bottom-0 left-full z-[100] ml-3 w-64 rounded-[22px] border border-[var(--border-subtle)] p-2"
+                  className="absolute bottom-0 left-full z-[100] ml-3 w-64 rounded-[var(--aloft-radius-xl)] border border-[var(--border-subtle)] p-2"
                   style={{
                     transformOrigin: "bottom left",
                     backgroundColor: "var(--surface-1)",

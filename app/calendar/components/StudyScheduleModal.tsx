@@ -171,7 +171,7 @@ export default function StudyScheduleModal({
           {/* Section 1: Daily Focus Target */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-['Rajdhani'] flex items-center gap-2">
+              <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-sans flex items-center gap-2">
                 <svg
                   className="w-4 h-4 text-accent-light"
                   fill="none"
@@ -228,7 +228,7 @@ export default function StudyScheduleModal({
           {/* Section 2: Designated Rest Days */}
           <div className="space-y-3 pt-2">
             <div className="flex items-center justify-between">
-              <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-['Rajdhani'] flex items-center gap-2">
+              <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-sans flex items-center gap-2">
                 <svg
                   className="w-4 h-4 text-accent-light"
                   fill="none"
@@ -244,7 +244,7 @@ export default function StudyScheduleModal({
                 </svg>
                 Designated Rest Days
               </label>
-              <span className="text-xs text-text-muted font-['Rajdhani']">
+              <span className="text-xs text-text-muted font-sans">
                 {restDays.length} {restDays.length === 1 ? "day" : "days"}{" "}
                 selected
               </span>
@@ -272,7 +272,7 @@ export default function StudyScheduleModal({
                         : "bg-bg-shadow hover:bg-bg-abyss border-border-subtle text-text-muted hover:text-text-primary"
                     }`}
                   >
-                    <span className="text-xs uppercase tracking-wider font-['Rajdhani']">
+                    <span className="text-xs uppercase tracking-wider font-sans">
                       {d.label}
                     </span>
                     <div className="mt-1 flex items-center justify-center">
@@ -316,7 +316,7 @@ export default function StudyScheduleModal({
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-text-primary font-['Rajdhani'] flex items-center gap-2">
+                  <p className="text-sm font-bold text-text-primary font-sans flex items-center gap-2">
                     HP Penalty Engine
                     <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-red-500/15 text-red-400 border border-red-500/30 uppercase">
                       Always Active

@@ -299,7 +299,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   <h2
                     id="focus-bg-picker-title"
                     className="text-lg sm:text-xl font-bold tracking-wider text-text-primary uppercase leading-tight"
-                    style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                    style={{ fontFamily: "var(--aloft-font-interface)" }}
                   >
                     Backdrops
                   </h2>
@@ -324,7 +324,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
 
             {/* Error Message Toast */}
             {loadError && (
-              <div className="mx-6 mt-3 px-4 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 flex items-center gap-2 text-xs font-['Rajdhani'] font-semibold">
+              <div className="mx-6 mt-3 px-4 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-300 flex items-center gap-2 text-xs font-sans font-semibold">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{loadError}</span>
               </div>
@@ -353,7 +353,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                     tabIndex={isSelectedTab ? 0 : -1}
                     onKeyDown={(e) => handleTabKeyDown(e, cat.slug)}
                     onClick={() => setSelectedCategorySlug(cat.slug)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-['Rajdhani'] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-sans font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
                       isSelectedTab
                         ? "bg-accent-primary text-white shadow-md shadow-accent-primary/20 scale-[1.02]"
                         : "bg-white/5 text-text-secondary hover:bg-white/10 hover:text-text-primary border border-white/5"
@@ -386,7 +386,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   tabIndex={isMyBackgroundsTab ? 0 : -1}
                   onKeyDown={(e) => handleTabKeyDown(e, MY_BACKGROUNDS_SLUG)}
                   onClick={() => setSelectedCategorySlug(MY_BACKGROUNDS_SLUG)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-['Rajdhani'] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-sans font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer ${
                     isMyBackgroundsTab
                       ? "bg-accent-primary text-white shadow-md shadow-accent-primary/20 scale-[1.02]"
                       : "bg-white/5 text-text-secondary hover:bg-white/10 hover:text-text-primary border border-white/5"
@@ -425,7 +425,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                     </div>
                     <h3
                       className="text-base font-bold text-text-primary uppercase tracking-wider mb-1"
-                      style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                      style={{ fontFamily: "var(--aloft-font-interface)" }}
                     >
                       No Personal Backgrounds
                     </h3>
@@ -436,7 +436,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                     <Link
                       href="/settings/focus-backgrounds"
                       onClick={onClose}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-primary hover:bg-accent-primary/80 text-white text-xs font-bold font-['Rajdhani'] uppercase tracking-wider transition-all shadow-md shadow-accent-primary/20"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-primary hover:bg-accent-primary/80 text-white text-xs font-bold font-sans uppercase tracking-wider transition-all shadow-md shadow-accent-primary/20"
                     >
                       <span>Manage Environments</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
@@ -451,7 +451,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       <Link
                         href="/settings/focus-backgrounds"
                         onClick={onClose}
-                        className="text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-accent-light hover:text-white flex items-center gap-1 transition-colors"
+                        className="text-xs font-sans font-bold uppercase tracking-wider text-accent-light hover:text-white flex items-center gap-1 transition-colors"
                       >
                         <span>Manage Environments</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -533,13 +533,13 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                             <div className="flex items-center justify-between mt-2.5 px-1 pb-1">
                               <h4
                                 className="font-bold text-sm tracking-wide text-text-primary truncate"
-                                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                                style={{ fontFamily: "var(--aloft-font-interface)" }}
                               >
                                 {bg.name}
                               </h4>
 
                               {isSelected && (
-                                <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-emerald-400 shrink-0 ml-2">
+                                <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-emerald-400 shrink-0 ml-2">
                                   Applied
                                 </span>
                               )}
@@ -581,7 +581,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       />
                       <span
                         className="text-3xl font-mono font-bold text-text-muted/40 group-hover:text-text-primary/60 transition-colors"
-                        style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                        style={{ fontFamily: "var(--aloft-font-interface)" }}
                       >
                         25:00
                       </span>
@@ -598,7 +598,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       <div>
                         <h3
                           className="font-bold text-sm tracking-wide text-text-primary"
-                          style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                          style={{ fontFamily: "var(--aloft-font-interface)" }}
                         >
                           Classic Sylf
                         </h3>
@@ -608,7 +608,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       </div>
 
                       {isClassic && (
-                        <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+                        <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
                           Active
                         </span>
                       )}
@@ -619,7 +619,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                 /* Empty category state */
                 <div className="py-16 text-center text-text-muted">
                   <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm font-['Rajdhani'] font-semibold">
+                  <p className="text-sm font-sans font-semibold">
                     No atmospheres released in {currentCategory.name} yet.
                   </p>
                   <p className="text-xs text-text-muted mt-1">
@@ -689,13 +689,13 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                         <div className="flex items-center justify-between mt-2.5 px-1 pb-1">
                           <h4
                             className="font-bold text-sm tracking-wide text-text-primary truncate"
-                            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                            style={{ fontFamily: "var(--aloft-font-interface)" }}
                           >
                             {bg.name}
                           </h4>
 
                           {isSelected && (
-                            <span className="text-[10px] font-bold font-['Rajdhani'] uppercase tracking-wider text-emerald-400 shrink-0 ml-2">
+                            <span className="text-[10px] font-bold font-sans uppercase tracking-wider text-emerald-400 shrink-0 ml-2">
                               Applied
                             </span>
                           )}
@@ -711,7 +711,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
             <div className="flex items-center justify-between px-6 py-3 border-t border-white/10 bg-white/[0.02]">
               <div className="text-xs text-text-muted flex items-center gap-2">
                 <span>Active:</span>
-                <span className="font-semibold text-text-primary font-['Rajdhani']">
+                <span className="font-semibold text-text-primary font-sans">
                   {isClassic
                     ? "Classic Sylf"
                     : activeSource === "custom"
@@ -722,7 +722,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
 
               <button
                 onClick={onClose}
-                className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-text-primary text-xs font-bold uppercase tracking-wider font-['Rajdhani'] transition-all hover:scale-105 active:scale-95 border border-white/10 cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-text-primary text-xs font-bold uppercase tracking-wider font-sans transition-all hover:scale-105 active:scale-95 border border-white/10 cursor-pointer"
               >
                 Done
               </button>

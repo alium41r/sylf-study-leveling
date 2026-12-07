@@ -41,7 +41,7 @@ export default function LogoutSettingsPage() {
               <LogOut className="w-8 h-8" />
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-['Rajdhani'] uppercase tracking-wider text-[var(--ink)] mb-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)] mb-2">
               Terminate Scholar Session?
             </h1>
 
@@ -53,11 +53,11 @@ export default function LogoutSettingsPage() {
             {user && (
               <div className="p-4 rounded-xl border border-[var(--sub-border)] bg-[var(--sub-surface)] flex items-center justify-between gap-3 text-left mb-6">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--accent-dim)] border border-[var(--line)] flex items-center justify-center font-['Rajdhani'] font-extrabold text-base text-[var(--accent)] shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--accent-dim)] border border-[var(--line)] flex items-center justify-center font-sans font-extrabold text-base text-[var(--accent)] shrink-0">
                     {user.hunterRank || "E"}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-['Rajdhani'] font-bold text-sm text-[var(--ink)] truncate">
+                    <div className="font-sans font-bold text-sm text-[var(--ink)] truncate">
                       {user.name || user.username}
                     </div>
                     <div className="text-xs text-[var(--muted)] truncate font-mono">
@@ -66,7 +66,7 @@ export default function LogoutSettingsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-['Rajdhani'] font-bold shrink-0">
+                <div className="flex items-center gap-1.5 text-xs text-emerald-500 font-sans font-bold shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>Synced</span>
                 </div>

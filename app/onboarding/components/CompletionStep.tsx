@@ -25,7 +25,7 @@ export function CompletionStep({
           <div className="w-16 h-16 rounded-2xl bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 mb-2">
             <AlertCircle className="w-8 h-8" aria-hidden="true" />
           </div>
-          <span className="text-red-400 font-['Rajdhani'] font-bold text-sm tracking-wider uppercase">
+          <span className="text-red-400 font-sans font-bold text-sm tracking-wider uppercase">
             Initialization Incomplete
           </span>
           <h1 className={styles.stepTitle}>Could Not Finalize System</h1>

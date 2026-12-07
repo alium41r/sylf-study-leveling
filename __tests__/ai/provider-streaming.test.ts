@@ -88,4 +88,20 @@ describe("provider text streaming preserves dispatch accounting", () => {
     await expect(withAiRequest({ userId: 7, feature: "chat", workload: "test" }, () => new DeepSeekAdapter("synthetic").generateResponse(message, "Instructions", [], { onTextDelta: () => {} }))).rejects.toThrow();
     expect(wire.upsert).toHaveBeenLastCalledWith(expect.objectContaining({ update: expect.objectContaining({ usageKnown: false, estimatedCostUsd: null, outcome: "FAILED" }) }));
   });
+
+  it("merges streamed tool-call continuation chunks without index, rescues LaTeX escapes in tool args, and does not retry after emitting text", async () => {
+    const raw = [
+      { model: "deepseek-flash", choices: [{ delta: { tool_calls: [{ id: "call_1", type: "function", function: { name: "askStudent", arguments: String.raw`{"id":"q","question":"Find $\sqrt{x}` } }] } }] },
+      { model: "deepseek-flash", choices: [{ delta: { tool_calls: [{ function: { arguments: String.raw` + \frac{1}{2}$ for \theta?"}` } }] }, finish_reason: "tool_calls" }], usage: { prompt_tokens: 4, completion_tokens: 6 } },
+    ].map(value => `data: ${JSON.stringify(value)}\n\n`).join("") + "data: [DONE]\n\n";
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(raw)));
+    const tools = [{ name: "askStudent", description: "Ask", parameters: { type: "object", properties: {} } }];
+    const result = await new DeepSeekAdapter("synthetic").generateResponse(message, "Instructions", tools, { onTextDelta: () => {}, streamTools: true, singleAttempt: true, telemetry: false });
+    expect(result.toolCalls).toEqual([{ id: "call_1", name: "askStudent", args: { id: "q", question: String.raw`Find $\sqrt{x} + \frac{1}{2}$ for \theta?` } }]);
+
+    const retryFetch = vi.fn(async () => new Response('data: {"choices":[{"delta":{"content":"already shown"}}]}\n\n'));
+    vi.stubGlobal("fetch", retryFetch);
+    await expect(new DeepSeekAdapter("synthetic").generateResponse(message, "Instructions", tools, { onTextDelta: () => {}, streamTools: true, telemetry: false })).rejects.toThrow();
+    expect(retryFetch).toHaveBeenCalledTimes(1);
+  });
 });

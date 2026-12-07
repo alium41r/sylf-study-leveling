@@ -166,7 +166,7 @@ const ClassicSubTimersReadout = memo(function ClassicSubTimersReadout({
           </p>
         )}
         {isPaused && (
-          <p className="mt-1.5 font-mono text-xs sm:text-sm text-accent-gold/90 font-['Rajdhani'] font-bold uppercase tracking-wider">
+          <p className="mt-1.5 font-mono text-xs sm:text-sm text-accent-gold/90 font-sans font-bold uppercase tracking-wider">
             {pauseReason === "break-over"
               ? "Break over — press Resume to continue focusing"
               : "Session paused — press Resume to continue"}
@@ -192,7 +192,7 @@ const ClassicSubTimersReadout = memo(function ClassicSubTimersReadout({
       )}
 
       {isPaused && (
-        <p className="text-accent-gold/80 font-['Rajdhani'] font-bold uppercase tracking-wider">
+        <p className="text-accent-gold/80 font-sans font-bold uppercase tracking-wider">
           {pauseReason === "break-over"
             ? "Break over — press Resume to continue focusing"
             : "Session paused — press Resume to continue"}
@@ -236,7 +236,7 @@ const ClassicTelemetryReadout = memo(function ClassicTelemetryReadout({
     <div className={containerClassName}>
       {liveSubject && (
         <div className="flex flex-col items-center">
-          <span className="text-[10px] tracking-widest uppercase mb-0.5 text-text-muted font-bold font-['Rajdhani']">
+          <span className="text-[10px] tracking-widest uppercase mb-0.5 text-text-muted font-bold font-sans">
             Today&apos;s Subject
           </span>
           <span className="font-bold text-text-primary tabular-nums">
@@ -253,7 +253,7 @@ const ClassicTelemetryReadout = memo(function ClassicTelemetryReadout({
       )}
       {liveDaily && (
         <div className="flex flex-col items-center">
-          <span className="text-[10px] tracking-widest uppercase mb-0.5 text-text-muted font-bold font-['Rajdhani']">
+          <span className="text-[10px] tracking-widest uppercase mb-0.5 text-text-muted font-bold font-sans">
             Daily Cumulative
           </span>
           <span className="font-bold text-text-primary tabular-nums">
@@ -355,7 +355,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
           data-testid="my-timer-badge"
           className="text-[10px] sm:text-xs tracking-[0.2em] uppercase font-bold px-3 py-0.5 rounded-full border shadow-sm transition-colors"
           style={{
-            fontFamily: "'Rajdhani', sans-serif",
+            fontFamily: "var(--aloft-font-interface)",
             color: phaseColor,
             backgroundColor: "var(--accent-primary-dim)",
             borderColor: "var(--accent-primary-mid)",
@@ -371,7 +371,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
           <div className={`h-px flex-1 bg-gradient-to-r from-transparent ${hairlineTo}`} />
           <h2
             className="text-xs sm:text-sm font-bold tracking-widest text-text-primary uppercase line-clamp-1"
-            style={{ fontFamily: "'Rajdhani', sans-serif" }}
+            style={{ fontFamily: "var(--aloft-font-interface)" }}
           >
             {title || subtitle}
           </h2>
@@ -410,7 +410,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         <ClassicStretchNudgeButton
           fallbackClock={fallbackClock}
           stretchNudge={stretchNudge}
-          className="mt-3 w-full px-4 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-400/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="mt-3 w-full px-4 py-2 rounded-xl border border-amber-400/40 bg-amber-400/10 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-400/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
           formatTime={liveFormatTime}
         />
       )}
@@ -473,7 +473,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
                 <svg className="w-4 h-4 text-cyan-400" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
                 </svg>
-                <span className="text-xs sm:text-sm uppercase tracking-wider font-bold font-['Rajdhani']">
+                <span className="text-xs sm:text-sm uppercase tracking-wider font-bold font-sans">
                   {primaryAction.label}
                 </span>
               </>
@@ -482,7 +482,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
                 <svg className="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
                 </svg>
-                <span className="text-xs sm:text-sm uppercase tracking-wider font-bold font-['Rajdhani']">
+                <span className="text-xs sm:text-sm uppercase tracking-wider font-bold font-sans">
                   {primaryAction.label}
                 </span>
               </>
@@ -638,7 +638,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
               <div className={`h-px flex-1 bg-gradient-to-r from-transparent ${hairlineTo}`} />
               <span
                 className="text-[10px] sm:text-xs font-bold tracking-[0.2em] text-cyan-500 dark:text-cyan-400/80 uppercase"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 {modeDisplayName}
               </span>
@@ -676,7 +676,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
                   message: `You've focused ${safeFormatTime(elapsedSeconds)} — stretch break?`,
                   onAction: onTakeFlowBreak,
                 }}
-                className="mt-3 px-5 py-2 rounded-full border border-amber-400/50 bg-amber-400/10 text-amber-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider hover:bg-amber-400/20 transition-all cursor-pointer"
+                className="mt-3 px-5 py-2 rounded-full border border-amber-400/50 bg-amber-400/10 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-400/20 transition-all cursor-pointer"
                 formatTime={safeFormatTime}
               />
             )}
@@ -739,7 +739,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
                 </svg>
                 <span
                   className="text-sm uppercase tracking-wider font-bold"
-                  style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                  style={{ fontFamily: "var(--aloft-font-interface)" }}
                 >
                   Resume
                 </span>
@@ -751,7 +751,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
                 </svg>
                 <span
                   className="text-sm uppercase tracking-wider font-bold"
-                  style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                  style={{ fontFamily: "var(--aloft-font-interface)" }}
                 >
                   Pause
                 </span>
@@ -768,7 +768,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
           >
             <span
               className="text-sm uppercase tracking-wider font-bold"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Take a Break
             </span>
@@ -781,7 +781,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
           >
             <span
               className="text-sm uppercase tracking-wider font-bold"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Skip Break → Focus
             </span>
@@ -805,7 +805,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
               </svg>
               <span
                 className="text-sm sm:text-base uppercase tracking-wider font-bold text-text-primary"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 End Session
               </span>
@@ -824,7 +824,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
             <CheckCircle2 className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-200" />
             <span
               className="text-sm sm:text-base uppercase tracking-wider font-bold"
-              style={{ fontFamily: "'Rajdhani', sans-serif" }}
+              style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               Complete Quest
             </span>

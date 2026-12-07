@@ -201,7 +201,7 @@ export function SubjectsStep({
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="text-xs font-['Rajdhani'] font-bold uppercase tracking-wider text-muted hover:text-ink transition-colors flex items-center gap-1 cursor-pointer py-1"
+            className="text-xs font-sans font-bold uppercase tracking-wider text-muted hover:text-ink transition-colors flex items-center gap-1 cursor-pointer py-1"
           >
             <span>{showAdvanced ? "Hide Advanced Options" : "+ More details (Exam board, level, book details, color)"}</span>
             {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

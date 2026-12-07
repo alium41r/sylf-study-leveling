@@ -16,14 +16,29 @@ interface MarkdownRendererProps {
   content: string;
   className?: string;
   compact?: boolean;
+  /** Phrasing content only (a span, paragraphs as spans), for words inside a button such as a quiz choice. */
+  inline?: boolean;
 }
+
+const inlineComponents = { p: ({ children }: { children?: React.ReactNode }) => <span>{children}</span> };
 
 export default function MarkdownRenderer({
   content,
   className = "",
   compact = false,
+  inline = false,
 }: MarkdownRendererProps) {
   const processedContent = normalizeMathMarkdown(content);
+
+  if (inline) {
+    return (
+      <span className={`${styles.content} break-words ${className}`}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={[[rehypeKatex, katexOptions]]} skipHtml components={inlineComponents}>
+          {processedContent}
+        </ReactMarkdown>
+      </span>
+    );
+  }
 
   if (compact) {
     return (
@@ -63,7 +78,7 @@ export default function MarkdownRenderer({
         prose-p:my-1.5 prose-p:leading-relaxed 
         prose-ul:my-1.5 prose-ul:pl-4 prose-ol:my-1.5 prose-ol:pl-4 
         prose-li:my-0.5 prose-li:text-text-secondary 
-        prose-headings:font-['Rajdhani'] prose-headings:font-bold prose-headings:text-text-primary 
+        prose-headings:font-sans prose-headings:font-bold prose-headings:text-text-primary 
         prose-h1:text-xl prose-h1:mt-3 prose-h1:mb-1.5 
         prose-h2:text-lg prose-h2:mt-2.5 prose-h2:mb-1 
         prose-h3:text-base prose-h3:mt-2 prose-h3:mb-1 prose-h3:text-accent-text-light 

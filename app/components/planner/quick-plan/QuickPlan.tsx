@@ -289,7 +289,7 @@ export default function QuickPlan({
       {/* Compact Header with On-Demand Assistant trigger */}
       <div className="flex items-center justify-between gap-4 mb-4 pb-3 border-b border-white/[0.08]">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary">
+          <h2 className="text-xl sm:text-2xl font-bold font-serif uppercase tracking-wider text-text-primary">
             {copy.heading}
           </h2>
         </div>
@@ -304,7 +304,7 @@ export default function QuickPlan({
           aria-label={isAssistantOpen ? "Close Sylf Assistant" : "Ask Sylf Assistant"}
           aria-expanded={isAssistantOpen}
           disabled={assistantBusy}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold font-['Rajdhani'] uppercase tracking-wider transition-all active:scale-95 ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold font-sans uppercase tracking-wider transition-all active:scale-95 ${
             isAssistantOpen
               ? "border-accent-primary bg-accent-primary/20 text-accent-text-light shadow-[0_0_12px_rgba(124,58,237,0.3)]"
               : "border-white/10 bg-white/[0.03] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"
@@ -324,7 +324,7 @@ export default function QuickPlan({
             <button
               type="button"
               onClick={() => void session.reload()}
-              className="mt-4 px-4 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-text-primary hover:bg-white/[0.08]"
+              className="mt-4 px-4 py-2 rounded-xl border border-white/10 bg-white/[0.04] text-xs font-bold font-sans uppercase tracking-wider text-text-primary hover:bg-white/[0.08]"
             >
               Try again
             </button>
@@ -769,7 +769,7 @@ export default function QuickPlan({
           <details className={s.makeSharperSection}>
             <summary className={s.makeSharperSummary}>
               <div className="flex items-center gap-2">
-                <span className="font-bold font-['Rajdhani'] uppercase tracking-wider text-sm text-text-primary">
+                <span className="font-bold font-sans uppercase tracking-wider text-sm text-text-primary">
                   Make it sharper (optional)
                 </span>
                 <span className="text-xs text-text-muted">— Background curriculum & prior knowledge</span>
@@ -909,7 +909,7 @@ export default function QuickPlan({
                 <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle shrink-0">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-accent-primary" />
-                    <span className="font-['Rajdhani'] font-bold text-sm uppercase tracking-wider text-text-primary">Sylf Assistant</span>
+                    <span className="font-sans font-bold text-sm uppercase tracking-wider text-text-primary">Sylf Assistant</span>
                   </div>
                   <button
                     type="button"

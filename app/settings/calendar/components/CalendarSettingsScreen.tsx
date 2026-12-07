@@ -28,7 +28,7 @@ export function CalendarSettingsScreen() {
           </svg>
         </div>
         
-        <h2 style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "12px" }}>
+        <h2 style={{ fontFamily: "var(--aloft-font-interface)", fontSize: "1.5rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "12px" }}>
           Calendar Customization
         </h2>
         
@@ -42,9 +42,9 @@ export function CalendarSettingsScreen() {
               background: "rgba(255,255,255,0.03)",
               border: "1px solid var(--border-subtle)",
               padding: "6px 12px",
-              borderRadius: "20px",
+              borderRadius: "var(--aloft-radius-xl)",
               fontSize: "0.8rem",
-              fontFamily: "'Rajdhani', sans-serif",
+              fontFamily: "var(--aloft-font-interface)",
               color: "var(--text-muted)",
               letterSpacing: "0.05em"
             }}>

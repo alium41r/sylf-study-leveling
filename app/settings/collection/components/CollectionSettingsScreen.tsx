@@ -6,7 +6,6 @@ import Image from "next/image";
 import {
   ArrowUpRight,
   Check,
-  Coins,
   Headphones,
   ImageIcon,
   Layers,
@@ -15,6 +14,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
+import { SylphIcon } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import { CustomAudioContext } from "@/app/components/CustomAudioContext";
 import { COSMETICS_CATALOG } from "@/lib/cosmetics-catalog";
@@ -122,7 +122,7 @@ const SECTIONS = [
   {
     id: "economy",
     title: "Currency ledger",
-    icon: Coins,
+    icon: SylphIcon,
     href: "/settings/stats",
     action: "View statistics",
     note: "Your Sylph balance and recorded activity.",

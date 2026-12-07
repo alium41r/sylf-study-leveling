@@ -18,7 +18,7 @@
 .pixel { position:absolute; inset:auto -3px -3px auto; inline-size:6px; block-size:6px; background:var(--accent-primary); }
 .root strong { font-size:14px; line-height:1.25; font-weight:650; }
 .root p { margin:0; color:var(--text-secondary); font-size:11px; line-height:1.55; }
-.action { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:44px; padding:7px 11px; margin-top:3px; border:1px solid var(--border-subtle); border-radius:8px; background:var(--surface-raised); color:var(--text-primary); font-size:11px; font-weight:650; text-decoration:none; cursor:pointer; transition:transform .12s ease, background .18s ease, border-color .18s ease; }
+.action { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:44px; padding:7px 11px; margin-top:3px; border:1px solid var(--border-subtle); border-radius: var(--aloft-radius-sm); background:var(--surface-raised); color:var(--text-primary); font-size:11px; font-weight:650; text-decoration:none; cursor:pointer; transition:transform .12s ease, background .18s ease, border-color .18s ease; }
 .action:hover { border-color:var(--accent-primary); background:color-mix(in srgb,var(--accent-primary) 12%,var(--surface-raised)); }
 .action:active { transform:translateY(1px); }
 .action:focus-visible { outline:2px solid var(--accent-primary); outline-offset:3px; }

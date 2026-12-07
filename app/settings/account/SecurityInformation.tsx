@@ -119,7 +119,7 @@ export default function SecurityInformation() {
           label={
             <span className="flex items-center gap-2">
               <span>Two-Factor Authentication (2FA)</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-['Rajdhani'] font-bold uppercase tracking-wider ${styles.chip}`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wider ${styles.chip}`}>
                 Off
               </span>
             </span>
@@ -156,14 +156,14 @@ export default function SecurityInformation() {
               <div className="w-8 h-8 rounded-lg bg-[var(--accent-dim)] border border-[var(--accent-mid)] text-[var(--accent)] flex items-center justify-center shrink-0">
                 <Lock className="w-4 h-4" />
               </div>
-              <h2 className="text-xl font-extrabold font-['Rajdhani'] uppercase tracking-wider text-[var(--ink)]">
+              <h2 className="text-xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
                 Update Password
               </h2>
             </div>
 
             {status.message && (
               <div
-                className={`mb-4 p-3 rounded-xl border text-xs font-['Rajdhani'] font-bold ${
+                className={`mb-4 p-3 rounded-xl border text-xs font-sans font-bold ${
                   status.type === 'success'
                     ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500'
                     : 'bg-rose-500/10 border-rose-500/30 text-rose-500'
@@ -248,7 +248,7 @@ export default function SecurityInformation() {
             <p className="text-sm text-[var(--muted)] leading-relaxed">
               Enabling 2FA will require you to use an authenticator app (like Google Authenticator or 1Password) each time you log in.
             </p>
-            <div className="p-3.5 bg-[var(--sub-surface)] border border-[var(--sub-border)] rounded-xl text-center text-xs text-[var(--muted)] font-['Rajdhani']">
+            <div className="p-3.5 bg-[var(--sub-surface)] border border-[var(--sub-border)] rounded-xl text-center text-xs text-[var(--muted)] font-sans">
               <span>2FA Backend architecture initialized. Full multi-factor rollout scheduled in next milestone.</span>
             </div>
           </div>

@@ -2,6 +2,8 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../lib/aloft";
+import { ALOFT_BOOT_SCRIPT } from "../lib/aloft/boot";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,6 +46,30 @@ function serverGuardPlugin(): Plugin {
   };
 }
 
+/**
+ * The same first paint as the web layout: bundled Aloft fonts (no network), Sylf Signature as the default stylesheet, and
+ * the pre-paint script that puts the person's last theme on the document before React mounts.
+ */
+function aloftShellPlugin(): Plugin {
+  const declarations = (mode: "light" | "dark") =>
+    Object.entries(compileTheme(THEME_PRESETS.signature.axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
+  return {
+    name: "sylf-mobile-aloft-shell",
+    transformIndexHtml() {
+      return [
+        { tag: "style", attrs: { id: "aloft-fonts" }, children: aloftFontFaceCss(), injectTo: "head-prepend" },
+        {
+          tag: "style",
+          attrs: { id: "aloft-defaults" },
+          children: `html[data-surface-polarity="light"]{${declarations("light")}}html[data-surface-polarity="dark"]{${declarations("dark")}}`,
+          injectTo: "head-prepend",
+        },
+        { tag: "script", attrs: { id: "sylf-theme-init" }, children: ALOFT_BOOT_SCRIPT, injectTo: "head-prepend" },
+      ];
+    },
+  };
+}
+
 function mockManifestPlugin(isMockEnabled: boolean): Plugin {
   return {
     name: "sylf-mobile-mock-manifest",
@@ -70,7 +96,7 @@ const isMockEnabled = process.env.VITE_ENABLE_MOCK_API === "true";
 export default defineConfig({
   root: __dirname,
   publicDir: path.resolve(ROOT_DIR, "public"),
-  plugins: [react(), serverGuardPlugin(), mockManifestPlugin(isMockEnabled)],
+  plugins: [react(), serverGuardPlugin(), aloftShellPlugin(), mockManifestPlugin(isMockEnabled)],
   resolve: {
     alias: {
       "@": ROOT_DIR,

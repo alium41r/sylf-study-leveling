@@ -23,7 +23,7 @@ export function SettingsRow({ label, description, icon, children, danger = false
         )}
         <div className="flex-1 min-w-0">
           <h4
-            className={`font-['Rajdhani'] font-bold text-sm tracking-wide flex items-center gap-2 ${
+            className={`font-sans font-bold text-sm tracking-wide flex items-center gap-2 ${
               danger ? "text-red-500" : "text-[var(--ink)]"
             }`}
           >

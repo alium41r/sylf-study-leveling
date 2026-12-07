@@ -127,7 +127,7 @@ export function IdentityTab() {
 
   if (!user) {
     return (
-      <div className="p-12 text-center text-text-muted font-['Rajdhani'] animate-pulse">
+      <div className="p-12 text-center text-text-muted font-sans animate-pulse">
         Accessing Scholar Identity Hub...
       </div>
     );
@@ -198,7 +198,7 @@ export function IdentityTab() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-['Rajdhani'] font-bold flex items-center justify-between shadow-lg"
+            className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-sans font-bold flex items-center justify-between shadow-lg"
           >
             <div className="flex items-center gap-2">
               <Check className="w-4 h-4 text-emerald-400" />

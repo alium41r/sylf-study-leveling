@@ -16,10 +16,10 @@ import { resolveCheapAnswer } from "@/lib/ai/cheap-answers";
 import { logAiUsage } from "@/lib/ai/usage-logger";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
-import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions } from "@/lib/ai/prompts";
+import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions, chatInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
 import { canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, SYLVIE_TURN_WEIGHT, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, CHAT_TOOLS, SYLVIE_TURN_WEIGHT, usesCanvasRuntime, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { focusRecap, formatSylvieFocusContext, resolveFocusContext } from "@/lib/ai/sylvie/focus-context";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
@@ -163,7 +163,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     let contextOverride: Record<string, unknown> | null = null;
     let pageInput: unknown;
     let confirmationToken: unknown;
-    // Sylf Native's canvas (opt-in). Without these fields a request is exactly what it always was.
+    // Sylf Native's canvas and the website's chat (opt-in). Without these fields a request is exactly what it always was.
     let surfaceInput: unknown;
     let answeringInput: unknown;
     let workspaceInput: unknown;
@@ -217,6 +217,9 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     }
     const surface = parseSylvieSurface(surfaceInput);
     const canvas = surface === "canvas";
+    // The canvas and the website's chat share one runtime (display tools, research, every round's words, trailers). Only the canvas has a
+    // Workspace (shared windows, `openWindow`, `canvas.md`); the chat has `chat.md` instead. A window turn has neither.
+    const rich = usesCanvasRuntime(surface);
     // The id of the question this message answers. Checked against the conversation below; an answer never takes a shortcut.
     const answering = parseAnswering(answeringInput);
     // What the student's open windows show, sent only with their consent (its presence is the consent), on the canvas only. Checked and
@@ -524,17 +527,18 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // The canvas adds its display tools (steps, a question, bringing a window forward) and its web research (`searchWeb`, `readWebPage`);
     // none is a mutation tool and none reaches the executor. The window's `googleSearch` (a Gemini summary with no pages behind it) is left
     // out there: on the canvas every finding comes from a page she can show as a source.
-    const toolsForTurn = canvas
-      ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page).filter((tool) => tool.name !== "googleSearch"), ...CANVAS_TOOLS, ...RESEARCH_TOOLS]
+    // The website's chat has every display tool except `openWindow` (it has no Workspace), and the same research.
+    const toolsForTurn = rich
+      ? [...selectSylvieTools(currentAgent, messageText, normalizedHistory, page).filter((tool) => tool.name !== "googleSearch"), ...(canvas ? CANVAS_TOOLS : CHAT_TOOLS), ...RESEARCH_TOOLS]
       : selectSylvieTools(currentAgent, messageText, normalizedHistory, page);
     // The pages she may read before she searches: links in the student's message and the sources of her earlier replies here. Any other
     // address (one a page or a note suggests) is refused. Searches and pages are counted across fallback attempts.
     // The student's own links count from their earlier messages in this conversation too, so "Try again" on a step that read one can read it
     // again (Stage 6 live run: the retry could not reach the link the student had given one message earlier).
-    const knownPages = canvas ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type === "USER").slice(-12).flatMap((turn) => linksIn(turn.content ?? "")), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
+    const knownPages = rich ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type === "USER").slice(-12).flatMap((turn) => linksIn(turn.content ?? "")), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
     const researchBudget: ResearchBudget = { searches: 0, pages: 0 };
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
-    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : "")
+    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : surface === "chat" ? `\n\n${chatInstructions()}` : "")
       // What the student asked her to make in this reply: one fixed line, built only from allowlisted names.
       + (skills ? `\n\n${skillsInstruction(skills, surface)}` : "");
     const pendingOperations: SylvieOperation[] = [];
@@ -572,7 +576,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
     // Per-workload generation budget: hard output cap + optional DeepSeek
     // thinking toggle (disabled tiers skip reasoning-token spend).
-    const baseOutputCap = canvas ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
+    const baseOutputCap = rich ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
     const baseMaxTokens = /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
       ? Math.max(baseOutputCap, 16384) : baseOutputCap;
     // The student's choice (Sylf Native sends one with every message, Low unless they pick more); without one, the route's own, as before.
@@ -612,12 +616,14 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
       // ── Canvas surface: her words from every round are streamed and kept, she can show steps and ask one question, and a round that
       //    runs out of time or fails after she started ends the turn with what she finished rather than failing it. ──
-      const canvasTurn = canvas ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label, action: stream.action, source: stream.source } : null, { documents: workspaceDocuments(workspace) }) : null;
+      const canvasTurn = rich ? createCanvasTurn(stream ? { step: stream.step, question: stream.question, label: stream.label, action: stream.action, source: stream.source } : null, { documents: workspaceDocuments(workspace) }) : null;
       canvasTurnForReply = canvasTurn;
       const research = canvasTurn ? createCanvasResearch(canvasTurn, { known: knownPages, budget: researchBudget }) : null;
       let collected = "";
       let streamed = "";
       let roundStreamed = false;
+      let roundBuffer = "";
+      let recoveredInvalidTool = false;
       // A round after she has written something starts "deciding": its first words wait (a sentence's start) until `repeatsEarlier` can say
       // whether it restates what is already on the canvas (Stage 6 live run: her whole answer twice). A repeat is neither shown nor kept.
       let roundState: "deciding" | "new" | "repeat" = "new";
@@ -640,6 +646,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           streamed += gap;
         }
         roundStreamed = true;
+        roundBuffer += text;
         streamed += text;
         stream?.delta(text);
       };
@@ -651,32 +658,64 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         // An adapter that could not stream this round sends its words now, whole.
         if (!repeat && !roundStreamed && words) canvasDelta(words);
         roundStreamed = false;
+        roundBuffer = "";
         if (words && !repeat) collected = collected ? `${collected}\n\n${words}` : words;
         held = "";
         roundState = streamed.trim() ? "deciding" : "new";
       };
-      const roundOptions = (stage: "first" | "followup") => (canvas ? {
-        telemetryStage: stage === "first" ? "sylvie_canvas" : "sylvie_canvas_followup",
+      const firstStage = canvas ? "sylvie_canvas" : "sylvie_chat";
+      const followupStage = canvas ? "sylvie_canvas_followup" : "sylvie_chat_followup";
+      const roundOptions = (stage: "first" | "followup") => (rich ? {
+        telemetryStage: stage === "first" ? firstStage : followupStage,
         onTextDelta: canvasDelta,
         streamTools: true,
         // A round with thinking on gets a little longer (`canvasRoundMs`); without the student's choice it is `CANVAS_LIMITS.roundMs`, as before.
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(canvasRoundMs(thinkingLevel))]) : AbortSignal.timeout(canvasRoundMs(thinkingLevel)),
       } : null);
-      const maxIterations = canvas ? CANVAS_LIMITS.iterations : MAX_TOOL_ITERATIONS;
+      const maxIterations = rich ? CANVAS_LIMITS.iterations : MAX_TOOL_ITERATIONS;
       const proposalText = "Review the proposed change below. Nothing has been changed yet.";
 
       let iterations = 0;
       const run = async (): Promise<{ text: string; usage: LLMUsage; truncated?: boolean }> => {
       // Web pages need more room than the window's reads: the canvas reads up to `CANVAS_LIMITS.toolContext` characters a turn.
-      let toolContextRemaining = canvas ? CANVAS_LIMITS.toolContext : 24000;
+      let toolContextRemaining = rich ? CANVAS_LIMITS.toolContext : 24000;
       const providedReads = new Set<string>();
       const allowedToolNames = new Set(tools.map((tool) => tool.name));
-      let response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
-        ...genOptions, retryIndex: engineAttempt, telemetryStage: "sylvie",
-        onTextDelta: tools.length === 0 ? stream?.delta : undefined,
-        signal,
-        ...roundOptions("first"),
-      });
+      const generateRichRound = async (stage: "first" | "followup") => {
+        try {
+          return await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
+            ...genOptions,
+            retryIndex: engineAttempt,
+            telemetryStage: stage === "first" ? "sylvie" : "sylvie_tool_followup",
+            ...(stage === "first" ? { onTextDelta: tools.length === 0 ? stream?.delta : undefined } : {}),
+            signal,
+            ...roundOptions(stage),
+          });
+        } catch (error) {
+          // If a tool-calling round emitted malformed JSON arguments on a rich turn, recover once without tools so Sylvie finishes writing her answer.
+          if (!canvasTurn || recoveredInvalidTool || clientCancelled() || signal?.aborted || !(error instanceof LLMProviderError) || error.code !== "invalid_json") {
+            throw error;
+          }
+          recoveredInvalidTool = true;
+          const partialRound = roundWords(stripCanvasTrailers(roundBuffer));
+          const hadPartial = roundStreamed && Boolean(partialRound);
+          if (hadPartial) keepRound({ text: partialRound });
+          else { roundStreamed = false; roundBuffer = ""; held = ""; }
+          const recoveryHistory = hadPartial && stage === "first" && runHistory.at(-1)?.role === "user"
+            ? [...runHistory, { role: "assistant" as const, content: partialRound }, { role: "user" as const, content: "Continue from where you stopped without repeating what you already wrote." }]
+            : runHistory;
+          const recoveryInstruction = `${activeSystemInstruction}\n\nTools are unavailable for this final step. Finish the reply directly in Markdown, writing any visual or interactive block as a fenced code block without repeating what you already wrote.`;
+          return await adapter.generateResponse(recoveryHistory, recoveryInstruction, [], {
+            ...genOptions,
+            retryIndex: engineAttempt,
+            telemetryStage: followupStage,
+            signal: roundOptions("followup")!.signal,
+            onTextDelta: canvasDelta,
+          });
+        }
+      };
+
+      let response = await generateRichRound("first");
       addUsage(response.usage);
       if (canvasTurn) keepRound(response);
 
@@ -687,6 +726,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
 
         runHistory.push({
           role: "assistant",
+          ...(canvasTurn && response.text ? { content: response.text } : {}),
           toolCalls: response.toolCalls,
           rawParts: response.rawCandidateParts,
         });
@@ -738,7 +778,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
             else if (toolContextRemaining < 512) result = { contextTruncated: true, error: "Reference context limit reached. Ask for a narrower request." };
             else if (readCache.has(key)) result = boundSylvieToolResult(readCache.get(key), Math.min(8000, toolContextRemaining));
             else {
-              try { result = boundSylvieToolResult(await (canvas ? readWithin(executeChatTool(tc.name, tc.args, userId), CANVAS_LIMITS.toolMs) : executeChatTool(tc.name, tc.args, userId)), Math.min(8000, toolContextRemaining)); }
+              try { result = boundSylvieToolResult(await (rich ? readWithin(executeChatTool(tc.name, tc.args, userId), CANVAS_LIMITS.toolMs) : executeChatTool(tc.name, tc.args, userId)), Math.min(8000, toolContextRemaining)); }
               catch (error) {
                 result = error === READ_TIMED_OUT
                   ? { error: "This took too long and was stopped. If it was part of a step, mark that step failed and carry on.", timedOut: true }
@@ -773,12 +813,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           return { text: collected || question.text, usage };
         }
 
-        response = await adapter.generateResponse(runHistory, activeSystemInstruction, tools, {
-          ...genOptions,
-          retryIndex: engineAttempt, telemetryStage: "sylvie_tool_followup",
-          signal,
-          ...roundOptions("followup"),
-        });
+        response = await generateRichRound("followup");
         addUsage(response.usage);
         if (canvasTurn) keepRound(response);
       }
@@ -794,7 +829,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
             runHistory,
             activeSystemInstruction,
             [],
-            { ...genOptions, retryIndex: engineAttempt, telemetryStage: canvas ? "sylvie_canvas_followup" : "sylvie_final", signal: canvas ? roundOptions("followup")!.signal : signal, onTextDelta: canvas ? canvasDelta : stream?.delta }
+            { ...genOptions, retryIndex: engineAttempt, telemetryStage: rich ? followupStage : "sylvie_final", signal: rich ? roundOptions("followup")!.signal : signal, onTextDelta: rich ? canvasDelta : stream?.delta }
           );
           addUsage(forced.usage);
           response = forced;
@@ -891,7 +926,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       attemptRef.controller = new AbortController();
       // Long reasoning/image solutions need time to use their completion budget.
       // All attempts still share the request deadline; ordinary turns stay bounded.
-      const attemptBudget = canvas ? CANVAS_LIMITS.attemptMs : genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
+      const attemptBudget = rich ? CANVAS_LIMITS.attemptMs : genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
       attemptRef.timeout = setTimeout(
         () => attemptRef.controller?.abort(),
         attemptBudget
@@ -1016,11 +1051,11 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     }
 
     // ── Save AI response to DB ──────────────────────────────
-    // On the canvas, a Markdown image in her words becomes a link (the website would load it unasked), and what she showed (steps, the
+    // On the canvas and the website's chat, a Markdown image in her words becomes a link (the website would load it unasked), and what she showed (steps, the
     // pages she found, the question she ended on) is kept after her words as fenced trailers.
-    if (canvas) aiResponseText = neutralizeMarkdownImages(aiResponseText);
+    if (rich) aiResponseText = neutralizeMarkdownImages(aiResponseText);
     const finalCanvasTurn = canvasTurnForReply as CanvasTurn | null;
-    const replyContent = canvas && generationSucceeded && finalCanvasTurn
+    const replyContent = rich && generationSucceeded && finalCanvasTurn
       ? attachCanvasTrailers(aiResponseText, { steps: finalCanvasTurn.steps(), question: finalCanvasTurn.question(), sources: finalCanvasTurn.sources() })
       : aiResponseText;
     const aiMessage = await prisma.systemMessage.create({

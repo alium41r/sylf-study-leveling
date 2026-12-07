@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import { FocusToolsProvider, useFocusTools } from "@/app/focus/components/FocusToolsContext";
 import FocusToolsDock from "@/app/focus/components/FocusToolsDock";
 import FocusToolWindow from "@/app/focus/components/FocusToolWindow";
@@ -895,6 +895,8 @@ describe("Focus Tools Dock & Expandable Window System", () => {
         body: JSON.stringify({
           message: "Explain Snell's law briefly",
           pageContext: { path: "/focus", subject: "Physics" },
+          // The Focus window is the website's Sylvie conversation: it runs on the chat surface. Thinking is Auto, so no level is sent.
+          surface: "chat",
         }),
       }));
     });
@@ -995,14 +997,16 @@ describe("Focus Tools Dock & Expandable Window System", () => {
       );
 
       // Now Playing controls
+      expect(screen.getByRole("region", { name: "Now playing" })).toBeDefined();
       expect(screen.getByTitle(/Play Audio/i)).toBeDefined();
-      expect(screen.getByTitle(/Previous Track/i)).toBeDefined();
-      expect(screen.getByTitle(/Next Track/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Previous track" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Next track" })).toBeDefined();
+      expect(screen.getByRole("slider", { name: "Volume" })).toBeDefined();
 
-      // Locker Soundscape tracks
+      // Locker Soundscape tracks, each a single play button
       expect(screen.getAllByText(/Forest Wind & Leaves/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/Ocean Waves & Surf/i)).toBeDefined();
-      expect(screen.getByText(/Running Mountain Stream/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Play Ocean Waves & Surf" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Play Running Mountain Stream" })).toBeDefined();
     });
 
     it("renders category filter buttons and filters soundscape tracks", () => {
@@ -1012,75 +1016,60 @@ describe("Focus Tools Dock & Expandable Window System", () => {
         </FocusToolsProvider>
       );
 
-      // Verify category buttons
-      expect(screen.getByRole("button", { name: /Category filter: ALL/i })).toBeDefined();
-      expect(screen.getByRole("button", { name: /Category filter: NATURE/i })).toBeDefined();
-      expect(screen.getByRole("button", { name: /Category filter: AMBIENT/i })).toBeDefined();
-      expect(screen.getByRole("button", { name: /Category filter: NOISE/i })).toBeDefined();
+      const categories = screen.getByRole("group", { name: "Sound categories" });
+      for (const name of [/^All/, /^Nature/, /^Ambient/, /^Noise/]) {
+        expect(within(categories).getByRole("button", { name })).toBeDefined();
+      }
+      expect(within(categories).getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
 
       // Click NOISE filter
-      const noiseBtn = screen.getByRole("button", { name: /Category filter: NOISE/i });
+      const noiseBtn = within(categories).getByRole("button", { name: /^Noise/ });
       fireEvent.click(noiseBtn);
+      expect(noiseBtn.getAttribute("aria-pressed")).toBe("true");
 
       // Verify noise tracks are displayed and nature tracks are filtered
       expect(screen.getByText(/Studio White Noise/i)).toBeDefined();
       expect(screen.queryByText(/Ocean Waves & Surf/i)).toBeNull();
     });
 
-    it("switches to Ambient Mixer mode and displays independent channels", () => {
+    it("switches to the ambient layers view and drives each layer through the context", () => {
       render(
         <FocusToolsProvider>
           <AudioMixerTool />
         </FocusToolsProvider>
       );
 
-      // Switch to Ambient Mixer
-      const layersTab = screen.getByRole("button", { name: /Ambient Mixer/i });
-      fireEvent.click(layersTab);
+      const views = screen.getByRole("group", { name: "Sound view" });
+      fireEvent.click(within(views).getByRole("button", { name: /^Layers/ }));
 
-      // Ambient channel labels
-      expect(screen.getByText(/Rain & Thunder/i)).toBeDefined();
-      expect(screen.getByText(/Cafe Atmosphere/i)).toBeDefined();
-      expect(screen.getByText(/Mechanical Keystrokes/i)).toBeDefined();
-      expect(screen.getByText(/Deep Brown Noise/i)).toBeDefined();
-      expect(screen.getByText(/White Noise/i)).toBeDefined();
+      // Ambient channel labels, each with a toggle and a level slider; the mock has rain at 20%
+      expect(screen.getByRole("button", { name: "Rain & Thunder on" }).getAttribute("aria-pressed")).toBe("true");
+      for (const label of ["Cafe Murmur", "Keyboard", "Brown Noise", "White Noise"]) {
+        expect(screen.getByRole("button", { name: `${label} off` }).getAttribute("aria-pressed")).toBe("false");
+      }
+      for (const label of ["Rain & Thunder", "Cafe Murmur", "Keyboard", "Brown Noise", "White Noise"]) {
+        expect(screen.getByRole("slider", { name: `${label} level` })).toBeDefined();
+      }
+      expect((screen.getByRole("slider", { name: "Rain & Thunder level" }) as HTMLInputElement).value).toBe("20");
+      // Category filters belong to the sounds view only
+      expect(screen.queryByRole("group", { name: "Sound categories" })).toBeNull();
     });
 
-    it("renders Custom Audio tab, switches view, and shows empty state with import button", () => {
+    it("renders the My audio view with an empty state and import button", () => {
       render(
         <FocusToolsProvider>
           <AudioMixerTool />
         </FocusToolsProvider>
       );
 
-      // Verify Custom Audio tab exists
-      const customTab = screen.getByRole("button", { name: /^Custom Audio/i });
-      expect(customTab).toBeDefined();
-
-      // Switch to Custom Audio tab
+      const views = screen.getByRole("group", { name: "Sound view" });
+      const customTab = within(views).getByRole("button", { name: /^My audio/ });
       fireEvent.click(customTab);
+      expect(customTab.getAttribute("aria-pressed")).toBe("true");
 
       // Verify empty state and import button
-      expect(screen.getByText(/No Local Audio Added Yet/i)).toBeDefined();
-      expect(screen.getByText(/Local Audio Files \(0\)/i)).toBeDefined();
+      expect(screen.getByText(/No audio yet/i)).toBeDefined();
       expect(screen.getAllByRole("button", { name: /Import Audio/i }).length).toBeGreaterThanOrEqual(1);
-    });
-
-    it("switches to Custom Audio view when clicking CUSTOM category filter under soundscapes", () => {
-      render(
-        <FocusToolsProvider>
-          <AudioMixerTool />
-        </FocusToolsProvider>
-      );
-
-      // Find and click CUSTOM filter button
-      const customPill = screen.getByRole("button", { name: /Category filter: CUSTOM/i });
-      expect(customPill).toBeDefined();
-      fireEvent.click(customPill);
-
-      // View should have switched to Custom Audio view
-      expect(screen.getByText(/No Local Audio Added Yet/i)).toBeDefined();
-      expect(screen.getByText(/Local Audio Files \(0\)/i)).toBeDefined();
     });
 
     it("renders imported custom audio tracks, format badge, and active state when library is populated", () => {
@@ -1142,16 +1131,22 @@ describe("Focus Tools Dock & Expandable Window System", () => {
 
       // Active custom track should be displayed in the top Now Playing deck
       expect(screen.getByText("Lofi Rain Beats")).toBeDefined();
-      expect(screen.getByText(/MP3/i)).toBeDefined();
+      expect(screen.getAllByText(/MP3/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByTitle("Pause Custom Audio")).toBeDefined();
+      expect(screen.getByRole("slider", { name: "Seek position in track" })).toBeDefined();
 
-      // Switch to Custom Audio view
-      const customTab = screen.getByRole("button", { name: /^Custom Audio/i });
-      fireEvent.click(customTab);
+      // Switch to My audio view
+      const views = screen.getByRole("group", { name: "Sound view" });
+      fireEvent.click(within(views).getByRole("button", { name: /^My audio/ }));
 
-      // Track item should be listed in the library
-      expect(screen.getByText("Local Audio Files (1)")).toBeDefined();
-      expect(screen.getAllByText("Lofi Rain Beats").length).toBeGreaterThanOrEqual(1);
+      // Track item should be listed in the library as the playing entry
+      expect(screen.getByText(/On this device/)).toBeDefined();
+      const row = within(screen.getByRole("list")).getByRole("button", { name: "Pause Lofi Rain Beats" });
+      expect(row.getAttribute("aria-pressed")).toBe("true");
+
+      // The row drives the existing custom audio context
+      fireEvent.click(row);
+      expect(mockCustomContext.togglePlay).toHaveBeenCalledTimes(1);
     });
   });
 });

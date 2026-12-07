@@ -33,7 +33,7 @@
   justify-content: flex-start;
   padding: 1.5rem 1rem 3rem;
   color: var(--ink);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--aloft-font-instrument);
   color-scheme: dark;
   overflow-x: hidden;
   overflow-y: auto;
@@ -78,8 +78,8 @@
   inset: 0;
   opacity: 0.25;
   background-image:
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px),
-    radial-gradient(circle, #a5b6d6 1px, transparent 1.3px);
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px),
+    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px);
   background-size: 277px 213px, 367px 301px;
   background-position: 31px 37px, 147px 73px;
   mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 40%, transparent 95%);
@@ -111,7 +111,7 @@
 .stepCard {
   background: var(--surface);
   border: 1px solid var(--subtle-line);
-  border-radius: 1.5rem;
+  border-radius: var(--aloft-radius-xl);
   padding: 1.5rem;
   box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.35);
   display: flex;
@@ -137,7 +137,7 @@
   justify-content: center;
   gap: 0.75rem;
   padding: 0.35rem 0.75rem;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -149,7 +149,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
@@ -169,7 +169,7 @@
 .progressDot {
   width: 0.55rem;
   height: 0.55rem;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   background: var(--line);
   transition: all 0.2s ease;
 }
@@ -200,7 +200,7 @@
 }
 
 .stepEyebrow {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.18em;
@@ -209,7 +209,7 @@
 }
 
 .stepTitle {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 1.75rem;
   line-height: 1.2;
@@ -250,7 +250,7 @@
 .loopCard {
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 1.15rem 1rem;
   display: flex;
   flex-direction: column;
@@ -268,7 +268,7 @@
 .loopIconBox {
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 0.75rem;
+  border-radius: var(--aloft-radius-md);
   background: var(--accent-dim);
   border: 1px solid var(--accent-mid);
   display: flex;
@@ -279,7 +279,7 @@
 }
 
 .loopTitle {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 1rem;
   letter-spacing: 0.05em;
@@ -310,14 +310,14 @@
 .btnPrimary {
   min-height: 46px;
   padding: 0 1.75rem;
-  border-radius: 0.875rem;
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  border-radius: var(--aloft-radius-lg);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.95rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   background: linear-gradient(135deg, var(--accent-strong) 0%, #6366f1 100%);
-  color: #ffffff;
+  color: var(--accent-contrast);
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 4px 18px var(--accent-dim);
   transition: opacity 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
@@ -348,8 +348,8 @@
 .btnSecondary {
   min-height: 46px;
   padding: 0 1.35rem;
-  border-radius: 0.875rem;
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  border-radius: var(--aloft-radius-lg);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.875rem;
   letter-spacing: 0.08em;
@@ -386,7 +386,7 @@
 }
 
 .label {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.06em;
@@ -398,7 +398,7 @@
 }
 
 .labelOptional {
-  font-family: "Inter", sans-serif;
+  font-family: var(--aloft-font-interface);
   font-weight: 400;
   font-size: 0.75rem;
   text-transform: none;
@@ -409,7 +409,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0.65rem 0.875rem;
-  border-radius: 0.75rem;
+  border-radius: var(--aloft-radius-md);
   font-size: 1rem;
   background: var(--page);
   color: var(--ink);
@@ -428,7 +428,7 @@
   width: 100%;
   min-height: 72px;
   padding: 0.65rem 0.875rem;
-  border-radius: 0.75rem;
+  border-radius: var(--aloft-radius-md);
   font-size: 0.9rem;
   background: var(--page);
   color: var(--ink);
@@ -449,7 +449,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0.65rem 0.875rem;
-  border-radius: 0.75rem;
+  border-radius: var(--aloft-radius-md);
   font-size: 0.95rem;
   background: var(--page);
   color: var(--ink);
@@ -473,7 +473,7 @@
 }
 
 .quickAddLabel {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
@@ -490,8 +490,8 @@
 .quickAddChip {
   min-height: 38px;
   padding: 0.4rem 0.875rem;
-  border-radius: 9999px;
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  border-radius: var(--aloft-radius-full);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 0.85rem;
   letter-spacing: 0.04em;
@@ -529,7 +529,7 @@
 .subjectCard {
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
-  border-radius: 0.875rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 0.75rem 1rem;
   display: flex;
   align-items: center;
@@ -569,7 +569,7 @@
 }
 
 .subjectName {
-  font-family: var(--font-rajdhani, 'Rajdhani', sans-serif);
+  font-family: var(--aloft-font-interface);
   font-weight: 700;
   font-size: 1rem;
   color: var(--ink);
@@ -580,11 +580,11 @@
 }
 
 .subjectCodeBadge {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--aloft-font-instrument);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 0.15rem 0.45rem;
-  border-radius: 0.35rem;
+  border-radius: var(--aloft-radius-sm);
   text-transform: uppercase;
 }
 
@@ -599,7 +599,7 @@
   height: 36px;
   min-width: 36px;
   min-height: 36px;
-  border-radius: 0.5rem;
+  border-radius: var(--aloft-radius-sm);
   background: transparent;
   border: 1px solid var(--subtle-line);
   color: var(--quiet);
@@ -634,7 +634,7 @@
 .modeCard {
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 1rem;
   display: flex;
   align-items: center;
@@ -667,7 +667,7 @@
 .swatchBtn {
   width: 44px;
   height: 44px;
-  border-radius: 9999px;
+  border-radius: var(--aloft-radius-full);
   border: 2px solid transparent;
   display: flex;
   align-items: center;
@@ -692,7 +692,7 @@
 .previewBox {
   background: var(--elevated);
   border: 1px solid var(--subtle-line);
-  border-radius: 1rem;
+  border-radius: var(--aloft-radius-lg);
   padding: 1rem;
   display: flex;
   align-items: center;

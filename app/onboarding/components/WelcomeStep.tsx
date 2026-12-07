@@ -90,7 +90,7 @@ export function WelcomeStep({
       {isGoogleSignup && (
         <div className="pt-2 border-t border-[var(--subtle-line)]">
           <div className="mb-3 text-left">
-            <h3 className="font-['Rajdhani'] font-bold text-base text-ink uppercase tracking-wide m-0">
+            <h3 className="font-sans font-bold text-base text-ink uppercase tracking-wide m-0">
               Confirm Your Scholar Handle
             </h3>
             <p className="text-xs text-muted m-0">

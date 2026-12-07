@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Award,
   Check,
-  Coins,
   LockKeyhole,
   Search,
   Sparkles,
   Trophy,
   Zap,
 } from "lucide-react";
+import { SylphIcon } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import {
   ACHIEVEMENT_CATEGORIES,
@@ -283,7 +283,7 @@ function AchievementsContent() {
             className={`${styles.reward} ${entry.reward.type === "SYLPH" ? styles.rewardCurrency : ""}`}
           >
             {entry.reward.type === "SYLPH" ? (
-              <Coins size={14} />
+              <SylphIcon size={14} className="shrink-0" />
             ) : (
               <Zap size={14} />
             )}

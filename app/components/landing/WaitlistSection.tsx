@@ -193,13 +193,13 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
           {!waitlistPass ? (
             /* Form View */
             <div className="text-center">
-              <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-['Rajdhani'] border border-border-subtle bg-bg-abyss/80 text-text-secondary">
+              <div className="inline-flex items-center gap-2 mb-3 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase font-sans border border-border-subtle bg-bg-abyss/80 text-text-secondary">
                 <span>Early Access Beta</span>
               </div>
 
               <h2
                 className="text-3xl sm:text-4xl font-extrabold text-text-primary mb-3 tracking-tight"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 Join the Early Access Waitlist
               </h2>
@@ -212,7 +212,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                 <div>
                   <label
                     htmlFor="waitlist-email"
-                    className="block text-xs uppercase font-bold text-text-muted tracking-wider font-['Rajdhani'] mb-1"
+                    className="block text-xs uppercase font-bold text-text-muted tracking-wider font-sans mb-1"
                   >
                     Student Email Address *
                   </label>
@@ -235,7 +235,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                   <div>
                     <label
                       htmlFor="waitlist-name"
-                      className="block text-xs uppercase font-bold text-text-muted tracking-wider font-['Rajdhani'] mb-1"
+                      className="block text-xs uppercase font-bold text-text-muted tracking-wider font-sans mb-1"
                     >
                       Name or Handle (Optional)
                     </label>
@@ -255,7 +255,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                   <div>
                     <label
                       htmlFor="waitlist-target-exam"
-                      className="block text-xs uppercase font-bold text-text-muted tracking-wider font-['Rajdhani'] mb-1"
+                      className="block text-xs uppercase font-bold text-text-muted tracking-wider font-sans mb-1"
                     >
                       Target Exam / Field
                     </label>
@@ -286,7 +286,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="btn-primary w-full py-3 rounded-lg text-sm font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60 font-['Rajdhani'] mt-2"
+                  className="btn-primary w-full py-3 rounded-lg text-sm font-bold tracking-wider uppercase flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60 font-sans mt-2"
                 >
                   {isSubmitting ? (
                     <>
@@ -318,13 +318,13 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                 <CheckCircle2 className="w-5 h-5" />
               </div>
 
-              <span className="text-xs uppercase font-bold tracking-wider text-emerald-400 font-['Rajdhani'] block mb-1">
+              <span className="text-xs uppercase font-bold tracking-wider text-emerald-400 font-sans block mb-1">
                 {waitlistPass.alreadyRegistered ? "WELCOME BACK" : "ACCESS PASS INITIALIZED"}
               </span>
 
               <h3
                 className="text-2xl font-extrabold text-text-primary mb-2"
-                style={{ fontFamily: "'Rajdhani', sans-serif" }}
+                style={{ fontFamily: "var(--aloft-font-interface)" }}
               >
                 You Are #{waitlistPass.position} on the Waitlist
               </h3>
@@ -336,7 +336,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
               {/* Scholar Digital Pass Card */}
               <div className="p-4 rounded-xl border border-border-subtle bg-bg-void/90 text-left mb-5 font-mono text-xs shadow-inner">
                 <div className="flex justify-between items-center pb-2.5 mb-2.5 border-b border-border-subtle">
-                  <span className="text-accent-primary-light font-bold font-['Rajdhani'] uppercase tracking-wider">
+                  <span className="text-accent-primary-light font-bold font-sans uppercase tracking-wider">
                     SYLF SCHOLAR PASS
                   </span>
                   <span className="text-emerald-400 font-semibold">STATUS: CONFIRMED</span>
@@ -373,7 +373,7 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                   />
                   <button
                     onClick={handleCopyLink}
-                    className="btn-primary py-2 px-3.5 rounded-lg text-xs font-bold font-['Rajdhani'] uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer"
+                    className="btn-primary py-2 px-3.5 rounded-lg text-xs font-bold font-sans uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>{copySuccess ? "Copied" : "Copy"}</span>
@@ -383,13 +383,13 @@ export default function WaitlistSection({ initialPass, initialCode }: WaitlistSe
                 <div className="flex items-center justify-center gap-2.5 pt-1">
                   <button
                     onClick={handleShareTwitter}
-                    className="px-3.5 py-1.5 rounded-lg border border-border-subtle bg-bg-void hover:border-accent-primary text-text-secondary hover:text-text-primary text-xs font-semibold font-['Rajdhani'] uppercase tracking-wider transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg border border-border-subtle bg-bg-void hover:border-accent-primary text-text-secondary hover:text-text-primary text-xs font-semibold font-sans uppercase tracking-wider transition-colors cursor-pointer"
                   >
                     Share on X
                   </button>
                   <button
                     onClick={handleShareWhatsApp}
-                    className="px-3.5 py-1.5 rounded-lg border border-border-subtle bg-bg-void hover:border-emerald-500/40 text-text-secondary hover:text-text-primary text-xs font-semibold font-['Rajdhani'] uppercase tracking-wider transition-colors cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg border border-border-subtle bg-bg-void hover:border-emerald-500/40 text-text-secondary hover:text-text-primary text-xs font-semibold font-sans uppercase tracking-wider transition-colors cursor-pointer"
                   >
                     Share on WhatsApp
                   </button>

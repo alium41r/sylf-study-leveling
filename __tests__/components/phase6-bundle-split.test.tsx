@@ -176,8 +176,10 @@ describe("Phase 6: Bundle Splitting & Eager Import Hygiene", () => {
     expect(markdownRenderer).toContain("katex/dist/katex.min.css");
 
     const layoutTsx = readSource("app/layout.tsx");
-    expect(layoutTsx).toContain('rel="preconnect"');
-    expect(layoutTsx).toContain("https://fonts.googleapis.com");
+    // Aloft bundles its fonts (public/fonts/aloft), so the document makes no font request to a third party at all.
+    expect(layoutTsx).not.toContain("fonts.googleapis.com");
+    expect(layoutTsx).not.toContain("fonts.gstatic.com");
+    expect(layoutTsx).toContain("aloftFontFaceCss");
   });
 
   it("AuthProvider has no static @/lib/notes/session import and dynamically imports prepareNotesLogout", () => {

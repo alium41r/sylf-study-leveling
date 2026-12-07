@@ -83,7 +83,7 @@ export function AppearanceStep({
                 <Moon className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-['Rajdhani'] font-bold text-sm text-ink m-0">Dark Mode (Default)</h3>
+                <h3 className="font-sans font-bold text-sm text-ink m-0">Dark Mode (Default)</h3>
                 <p className="text-xs text-muted m-0">Stealth atmosphere & focused contrast</p>
               </div>
             </div>
@@ -108,7 +108,7 @@ export function AppearanceStep({
                 <Sun className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-['Rajdhani'] font-bold text-sm text-ink m-0">Light Mode</h3>
+                <h3 className="font-sans font-bold text-sm text-ink m-0">Light Mode</h3>
                 <p className="text-xs text-muted m-0">Clean daylight & high readability</p>
               </div>
             </div>
@@ -171,7 +171,7 @@ export function AppearanceStep({
                 className={`${styles.modeCard} ${isSelected ? styles.modeCardSelected : ""}`}
               >
                 <div>
-                  <h3 className="font-['Rajdhani'] font-bold text-sm text-ink m-0">{bg.name}</h3>
+                  <h3 className="font-sans font-bold text-sm text-ink m-0">{bg.name}</h3>
                   <p className="text-xs text-muted m-0">{bg.desc}</p>
                 </div>
                 <div
@@ -196,11 +196,11 @@ export function AppearanceStep({
             color: "var(--accent-foreground, #ffffff)",
           }}
         >
-          <span className="font-['Rajdhani'] font-bold text-sm">Lv.1</span>
+          <span className="font-sans font-bold text-sm">Lv.1</span>
         </div>
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-['Rajdhani'] font-bold text-sm text-ink truncate">
+            <span className="font-sans font-bold text-sm text-ink truncate">
               Preview: Daily Quest Complete
             </span>
             <span

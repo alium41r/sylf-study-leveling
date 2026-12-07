@@ -48,7 +48,7 @@ export function Phase1ATimerProof() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-text-secondary font-bold font-['Rajdhani'] uppercase tracking-wider text-[12px]">
+          <span className="text-text-secondary font-bold font-[family-name:var(--aloft-font-interface)] uppercase tracking-wider text-[12px]">
             Timer Engine Proof (Phase 1A)
           </span>
           <span className="text-emerald-400 font-mono font-bold text-sm">

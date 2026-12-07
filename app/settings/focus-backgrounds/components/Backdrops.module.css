@@ -27,7 +27,7 @@
   width: 100%;
   aspect-ratio: 16/9;
   border: 1px solid var(--hub-line);
-  border-radius: 17px;
+  border-radius: var(--aloft-radius-xl);
   overflow: hidden;
   background: var(--surface-2);
   isolation: isolate;
@@ -66,7 +66,7 @@
   color: #fff;
   border: 1px solid #ffffff2b;
   backdrop-filter: blur(12px);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -137,7 +137,7 @@
   height: 42px;
   flex: none;
   border: 1px solid var(--hub-line);
-  border-radius: 10px;
+  border-radius: var(--aloft-radius-md);
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
@@ -193,7 +193,7 @@
   width: 230px;
   padding: 10px 12px;
   border: 1px solid var(--hub-line);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   color: var(--text-secondary);
 }
 .search input {
@@ -222,7 +222,7 @@
   flex: none;
   border: 1px solid var(--hub-line);
   padding: 8px 13px;
-  border-radius: 20px;
+  border-radius: var(--aloft-radius-xl);
   background: transparent;
   color: var(--text-secondary);
   font-size: 11px;
@@ -258,7 +258,7 @@
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--hub-line);
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   background-color: var(--surface-1);
   color: var(--text-secondary);
   transition:
@@ -339,7 +339,7 @@
   width: 160px;
   height: 4px;
   background: var(--hub-soft);
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   overflow: hidden;
   flex: none;
 }
@@ -375,7 +375,7 @@
   padding: 12px 15px;
   border: 1px solid var(--hub-line);
   border-left: 2px solid var(--hub-accent);
-  border-radius: 7px;
+  border-radius: var(--aloft-radius-sm);
   background: var(--hub-soft);
   color: var(--text-primary);
   font-size: 12px;
@@ -418,7 +418,7 @@
   gap: 16px;
   background: var(--hub-soft);
   border: 1px dashed var(--hub-line);
-  border-radius: 13px;
+  border-radius: var(--aloft-radius-lg);
   color: var(--text-primary);
   cursor: pointer;
 }
@@ -442,7 +442,7 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
-  border-radius: 12px;
+  border-radius: var(--aloft-radius-md);
   border: 1px solid var(--hub-line);
   background: var(--surface-2);
   overflow: hidden;
@@ -545,7 +545,7 @@
   color: var(--text-primary);
   background: var(--surface-2);
   border: 1px solid var(--hub-line);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   font-size: 12px;
 }
 .fieldLabel {
@@ -563,7 +563,7 @@
 .styleOptions button {
   min-width: 0;
   border: 1px solid var(--hub-line);
-  border-radius: 9px;
+  border-radius: var(--aloft-radius-md);
   background: transparent;
   padding: 11px 10px;
   color: var(--text-secondary);
@@ -586,7 +586,7 @@
   height: 25px;
   border: 1px solid currentColor;
   opacity: 0.65;
-  border-radius: 4px;
+  border-radius: var(--aloft-radius-xs);
   margin: 0 auto 8px;
 }
 .positionOptions i::before {
@@ -597,7 +597,7 @@
   width: 12px;
   height: 9px;
   background: currentColor;
-  border-radius: 2px;
+  border-radius: var(--aloft-radius-xs);
 }
 .positionOptions [data-position="right"]::before {
   left: auto;
@@ -741,7 +741,7 @@
     width: 12px;
   }
   .artwork {
-    border-radius: 12px;
+    border-radius: var(--aloft-radius-md);
   }
   .previewBadge,
   .previewToggle {
@@ -805,7 +805,7 @@
     gap: 23px 12px;
   }
   .thumbnailImage {
-    border-radius: 9px;
+    border-radius: var(--aloft-radius-md);
   }
   .thumbnailCaption strong {
     font-size: 11px;

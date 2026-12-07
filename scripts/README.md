@@ -7,7 +7,7 @@ expect `process.cwd()` to be the root.
 | Directory | Purpose | Representative commands |
 | --- | --- | --- |
 | `build/` | Reproducible builds invoked by npm lifecycle scripts. | `npm run planner:worker:build`, `npm run calendar:recognition:build` |
-| `assets/` | Source-art pipelines and read-only image diagnostics. | `npm run sylv:vectorize`, `npm run sylv:optimize`, `node scripts/assets/prepare-pixel-companion-eyes.mjs` |
+| `assets/` | Source-art pipelines and read-only image diagnostics. | `node scripts/assets/prepare-pixel-companion-eyes.mjs`, `node scripts/assets/prepare-pixel-companion-base.mjs` |
 | `db/` | Migration application, disposable-data maintenance and local sync helpers. | `node scripts/db/apply-migration.mjs`, `node scripts/db/run-calendar-sync.mjs` |
 | `dev/` | Local development orchestration. | `npm run planner:dev` |
 | `qa/` | Browser/editor qualification harnesses and their fixtures. | `node scripts/qa/qa-planner-session.mjs` |
@@ -17,7 +17,7 @@ expect `process.cwd()` to be the root.
 
 ## Notes
 
-- Notes interface checks: [unified-page/browser harness](qa/notes-redesign/README.md), [creative-tools Phase 2](qa/notes-creative/README.md).
+- Notes interface checks: [creative-tools Phase 2](qa/notes-creative/README.md).
 
 - Database harnesses create disposable loopback databases and never read a hosted
   database URL. They are intentionally outside the default `npm test` run.

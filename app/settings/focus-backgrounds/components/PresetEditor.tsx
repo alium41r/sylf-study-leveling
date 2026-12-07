@@ -79,18 +79,7 @@ export function PresetEditor({
       <form onSubmit={submit} className={styles.editorForm} data-testid="preset-editor">
         <div className={styles.editorBody}>
           <div className={styles.editorCanvas}>
-            <button
-              type="button"
-              className={`${styles.focalPreview} ${hasImage ? "" : styles.classic}`}
-              onClick={selectPoint}
-              onKeyDown={movePoint}
-              aria-label={
-                hasImage
-                  ? "Artwork focal point. Click or use arrow keys to reposition."
-                  : "Timer preview"
-              }
-              aria-describedby="preset-focal-coordinates"
-            >
+            <div className={`${styles.focalPreview} ${hasImage ? "" : styles.classic}`}>
               {hasImage ? (
                 <img
                   src={preset.url!}
@@ -109,11 +98,21 @@ export function PresetEditor({
                 subjectName="Your study session"
               />
               {hasImage && (
-                <i className={styles.reticle} style={{ left: `${focalX * 100}%`, top: `${focalY * 100}%` }}>
-                  <Crosshair size={18} />
-                </i>
+                <>
+                  <button
+                    type="button"
+                    className={styles.focalHit}
+                    onClick={selectPoint}
+                    onKeyDown={movePoint}
+                    aria-label="Artwork focal point. Click or use arrow keys to reposition."
+                    aria-describedby="preset-focal-coordinates"
+                  />
+                  <i className={styles.reticle} style={{ left: `${focalX * 100}%`, top: `${focalY * 100}%` }}>
+                    <Crosshair size={18} />
+                  </i>
+                </>
               )}
-            </button>
+            </div>
             <div className={styles.focalHelp}>
               <p>
                 {hasImage ? "Keep the important part in view." : "Classic Sylf has no artwork to frame."}

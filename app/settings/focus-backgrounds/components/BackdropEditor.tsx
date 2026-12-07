@@ -309,15 +309,9 @@ export function BackdropEditor({
         ) : (
           <div className={styles.editorBody}>
             <div className={styles.editorCanvas}>
-              <button
-                type="button"
-                className={styles.focalPreview}
-                onClick={selectPoint}
-                onKeyDown={movePoint}
-                disabled={busy}
-                aria-label="Artwork focal point. Click or use arrow keys to reposition."
-                aria-describedby="focal-point-coordinates"
-              >
+              {/* The timer preview has its own (inert) buttons, so the focal
+                  control is a transparent button laid over it, not a wrapper. */}
+              <div className={styles.focalPreview}>
                 {imageUrl ? (
                   <img
                     src={imageUrl}
@@ -327,7 +321,7 @@ export function BackdropEditor({
                     }}
                   />
                 ) : (
-                  <span>
+                  <span className={styles.focalEmpty}>
                     Image unavailable. You can still adjust its settings.
                   </span>
                 )}
@@ -338,13 +332,22 @@ export function BackdropEditor({
                   focalY={focalY}
                   subjectName={name || "Your study session"}
                 />
+                <button
+                  type="button"
+                  className={styles.focalHit}
+                  onClick={selectPoint}
+                  onKeyDown={movePoint}
+                  disabled={busy}
+                  aria-label="Artwork focal point. Click or use arrow keys to reposition."
+                  aria-describedby="focal-point-coordinates"
+                />
                 <i
                   className={styles.reticle}
                   style={{ left: `${focalX * 100}%`, top: `${focalY * 100}%` }}
                 >
                   <Crosshair size={18} />
                 </i>
-              </button>
+              </div>
               <div className={styles.focalHelp}>
                 <p>
                   Keep the important part in view.

@@ -136,24 +136,22 @@ export function getFocusTimerDockClasses(
   dockAlignment: string;
   margin: string;
 } {
-  const prefix = isPreview ? "" : "md:";
+  // Class names are written out in full: Tailwind only generates classes it
+  // finds literally in source, so `${prefix}items-start` would never exist.
   switch (position) {
     case "left":
-      return {
-        dockAlignment: `${prefix}items-start ${prefix}self-start`,
-        margin: `${prefix}ml-8 lg:${prefix}ml-14`,
-      };
+      return isPreview
+        ? { dockAlignment: "items-start self-start", margin: "ml-8 lg:ml-14" }
+        : { dockAlignment: "md:items-start md:self-start", margin: "md:ml-8 lg:md:ml-14" };
     case "right":
-      return {
-        dockAlignment: `${prefix}items-end ${prefix}self-end`,
-        margin: `${prefix}mr-8 lg:${prefix}mr-14`,
-      };
+      return isPreview
+        ? { dockAlignment: "items-end self-end", margin: "mr-8 lg:mr-14" }
+        : { dockAlignment: "md:items-end md:self-end", margin: "md:mr-8 lg:md:mr-14" };
     case "center":
     default:
-      return {
-        dockAlignment: `${prefix}items-center ${prefix}self-center`,
-        margin: "",
-      };
+      return isPreview
+        ? { dockAlignment: "items-center self-center", margin: "" }
+        : { dockAlignment: "md:items-center md:self-center", margin: "" };
   }
 }
 

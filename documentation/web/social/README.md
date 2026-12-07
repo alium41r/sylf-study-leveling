@@ -49,7 +49,7 @@
   - **Join** calls `enterFocus`, marks the auto-start hand-off and navigates straight to `/focus-party/[id]/focus`; **Return to room** navigates without re-entering; with no room yet, **Open a room** calls `createParty("<first name>'s room")` and navigates, where the room page's gate enters the session.
   - Pending invites (shown when you have no room) join the inviter's room in one click; secondary actions are Invite (hidden at 4/4), Leave room (`leaveParty`, confirmed) and, for the owner, Remove via a member's face (`kickMember`, confirmed).
   - The Focus Room row's green dot (sidebar and compact rail) shows only while a session is live, i.e. someone is in the room; the mobile tab is labelled **Room**.
-  - There is no lobby, drop-in countdown, campfire meter or personal target picker. `FocusPartyRoom` keeps its HUD: people on the left with live timers, the Solo-matched timer dock, play/pause, **Social** (back, staying in the room) and **Leave** (`leaveFocus`, banks time).
+  - There is no lobby, drop-in countdown, campfire meter or personal target picker. `FocusPartyRoom` keeps its HUD: people on the left with live timers, the Solo-matched timer dock docked at the bottom centre for every layout (centred on the screen above 1180px, beside the people panel below that), play/pause, **Social** (back, staying in the room) and **Leave** (`leaveFocus`, banks time).
 
 ## Verification
 

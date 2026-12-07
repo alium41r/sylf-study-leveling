@@ -446,6 +446,10 @@
 
 /* Left side panel: party header, squad and target in one glass card */
 .roomSide {
+  position: relative;
+  z-index: 1;
+  grid-column: 1;
+  grid-row: 1;
   align-self: start;
   display: flex;
   flex-direction: column;
@@ -480,12 +484,16 @@
   -webkit-backdrop-filter: none;
 }
 
-/* Stage: the timer dock, placed like Solo Focus places it */
+/* Stage: spans the whole room so the timer docks at the bottom centre of
+   the screen, as in Solo Focus; the people panel sits above it on the left. */
 .roomStage {
+  grid-column: 1 / -1;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: calc(100dvh - 90px);
+  pointer-events: none;
 }
 
 /* Auto-hide: everything but the timer fades when idle */
@@ -746,12 +754,24 @@
   .roomBody {
     grid-template-columns: 260px minmax(0, 1fr);
   }
+
+  /* Too narrow to centre on the screen without meeting the people panel:
+     centre the timer in the space beside it instead. */
+  .roomStage {
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 1023px) {
   .roomBody {
     grid-template-columns: minmax(0, 1fr);
     padding-top: 12px;
+  }
+
+  .roomSide,
+  .roomStage {
+    grid-column: auto;
+    grid-row: auto;
   }
 
   .roomStage {

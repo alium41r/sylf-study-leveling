@@ -6,7 +6,7 @@ import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRo
 import * as FocusPartyContextModule from "@/app/social/components/focus-party/FocusPartyContext";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
-import { resolvePartySafeTimerPosition } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
+import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
 
 // Mock the explicit target-owner Pixel presenter
 vi.mock("@/app/components/companion/TargetPixelCompanion", () => ({
@@ -412,15 +412,31 @@ describe("Focus Party & Solo Focus Background System Unification Rigorous Verifi
   });
 
   // ── Verification 7: Overlap Prevention & Safe Docking ──────────────────────
-  it("7. Every layout uses the backdrop's timer position, as in Solo Focus", () => {
-    // Explicit position wins for every layout
-    expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-    expect(resolvePartySafeTimerPosition("right", 0.2, "landscape")).toBe("right");
-    expect(resolvePartySafeTimerPosition("left", 0.75, "anime")).toBe("left");
-    expect(resolvePartySafeTimerPosition("right", 0.25, "fantasy")).toBe("right");
-    // Auto docks opposite the focal point
-    expect(resolvePartySafeTimerPosition("auto", 0.8, "classic")).toBe("left");
-    expect(resolvePartySafeTimerPosition("auto", 0.5, "landscape")).toBe("center");
+  it("7. Every layout docks the party timer at the bottom centre", () => {
+  for (const layoutKey of ["classic", "anime", "landscape", "fantasy"]) {
+    for (const background of [
+      { timerPosition: "left", focalX: 0.8 },
+      { timerPosition: "right", focalX: 0.2 },
+      { timerPosition: "auto", focalX: 0.75 },
+    ]) {
+      const { unmount } = render(
+        <FocusPartyTimerLayoutRouter
+          myTimerState="FOCUSING"
+          myLiveSeconds={90}
+          isActionLoading={false}
+          onAction={async () => {}}
+          layoutKey={layoutKey}
+          background={background as never}
+        />
+      );
+      const dock = screen.getByTestId("focus-party-timer-router");
+      expect(dock.getAttribute("data-timer-position")).toBe("bottom-center");
+      expect(dock.className).toContain("mt-auto");
+      expect(dock.className).toContain("md:self-center");
+      expect(dock.className).not.toMatch(/my-auto|self-start|self-end/);
+      unmount();
+    }
+  }
   });
 
   // ── Verification 8: Invariance of Party Mechanics ──────────────────────────

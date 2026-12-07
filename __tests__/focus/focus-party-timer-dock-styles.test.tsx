@@ -2,7 +2,7 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRoom";
-import { FocusPartyTimerLayoutRouter, resolvePartySafeTimerPosition } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
+import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
 import { ClassicTimerDock } from "@/app/focus/components/layouts/ClassicTimerLayout";
 import { AnimeTimerDock, AnimeTimerLayout } from "@/app/focus/components/layouts/AnimeTimerLayout";
 import { LandscapeTimerDock, LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
@@ -445,19 +445,31 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(timerRouter.contains(memberStage)).toBe(false);
     });
 
-    it("Party timer position matches Solo Focus for every layout", () => {
-      // Explicit backdrop position wins for every layout
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
-      expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
-
-      // Auto moves to negative space opposite the focal point
-      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("right");
-      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("right");
-      expect(resolvePartySafeTimerPosition("auto", 0.5, "classic")).toBe("center");
+    it("Party timer docks at the bottom centre for every layout and backdrop", () => {
+    for (const layoutKey of ["classic", "anime", "landscape", "fantasy"]) {
+      for (const background of [
+        { timerPosition: "left", focalX: 0.8 },
+        { timerPosition: "right", focalX: 0.2 },
+        { timerPosition: "auto", focalX: 0.75 },
+      ]) {
+        const { unmount } = render(
+          <FocusPartyTimerLayoutRouter
+            myTimerState="FOCUSING"
+            myLiveSeconds={90}
+            isActionLoading={false}
+            onAction={async () => {}}
+            layoutKey={layoutKey}
+            background={background as never}
+          />
+        );
+        const dock = screen.getByTestId("focus-party-timer-router");
+        expect(dock.getAttribute("data-timer-position")).toBe("bottom-center");
+        expect(dock.className).toContain("mt-auto");
+        expect(dock.className).toContain("md:self-center");
+        expect(dock.className).not.toMatch(/my-auto|self-start|self-end/);
+        unmount();
+      }
+    }
     });
   });
 

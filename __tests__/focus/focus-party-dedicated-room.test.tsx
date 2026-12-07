@@ -6,7 +6,7 @@ import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRo
 import * as FocusPartyContextModule from "@/app/social/components/focus-party/FocusPartyContext";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
-import { resolvePartySafeTimerPosition } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
+import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
 
 // Mock the explicit target-owner Pixel presenter
 vi.mock("@/app/components/companion/TargetPixelCompanion", () => ({
@@ -569,31 +569,31 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
   // 3. Safe-Zone Docking & Collision Prevention
   // ──────────────────────────────────────────────────────────────────────────
   describe("Party Safe-Zone Docking & Collision Prevention", () => {
-    it("resolves Classic like Solo Focus: explicit position, else opposite the focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("right");
-      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("left");
-    });
-
-    it("resolves Landscape like Solo Focus", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("right");
-    });
-
-    it("resolves Anime to negative space docking (left/right) when appropriate", () => {
-      // focalX 0.75 (subject on right) -> timer on left negative space
-      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("left");
-      // focalX 0.25 (subject on left) -> timer on right negative space
-      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("right");
-      // explicit admin position takes precedence
-      expect(resolvePartySafeTimerPosition("left", 0.25, "anime")).toBe("left");
-      expect(resolvePartySafeTimerPosition("right", 0.75, "anime")).toBe("right");
-    });
-
-    it("resolves Fantasy to negative space docking (left/right) when appropriate", () => {
-      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("left");
-      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("right");
-      expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
+    it("docks the timer at the bottom centre whatever the backdrop asks for", () => {
+    for (const layoutKey of ["classic", "anime", "landscape", "fantasy"]) {
+      for (const background of [
+        { timerPosition: "left", focalX: 0.8 },
+        { timerPosition: "right", focalX: 0.2 },
+        { timerPosition: "auto", focalX: 0.75 },
+      ]) {
+        const { unmount } = render(
+          <FocusPartyTimerLayoutRouter
+            myTimerState="FOCUSING"
+            myLiveSeconds={90}
+            isActionLoading={false}
+            onAction={async () => {}}
+            layoutKey={layoutKey}
+            background={background as never}
+          />
+        );
+        const dock = screen.getByTestId("focus-party-timer-router");
+        expect(dock.getAttribute("data-timer-position")).toBe("bottom-center");
+        expect(dock.className).toContain("mt-auto");
+        expect(dock.className).toContain("md:self-center");
+        expect(dock.className).not.toMatch(/my-auto|self-start|self-end/);
+        unmount();
+      }
+    }
     });
   });
 });

@@ -218,7 +218,6 @@ export function ChannelsSidebar({
   folders,
   servers,
   activeServer: activeServerProp,
-  hasActiveParty = false,
   isPartySessionLive = false,
   partyPendingInvitesCount = 0,
   allowDirectMessages,
@@ -620,13 +619,13 @@ export function ChannelsSidebar({
             type="button"
             onClick={onSelectFocusParty}
             className={`${styles.compactBtn} ${isPartyActive ? styles.compactBtnActive : ""}`}
-            title="Focus party"
-            aria-label="Focus party"
+            title="Focus Room"
+            aria-label="Focus Room"
             aria-current={isPartyActive ? "page" : undefined}
           >
             {isPartyActive && <span className={styles.aloftMarker} aria-hidden="true" />}
             <Flame size={17} />
-            {(isPartySessionLive || hasActiveParty) && (
+            {isPartySessionLive && (
               <span
                 className={styles.compactDot}
                 style={{ background: "var(--aloft-positive-mark, var(--accent-green))" }}
@@ -1004,13 +1003,13 @@ export function ChannelsSidebar({
           >
             {isPartyActive && <span className={styles.aloftMarker} aria-hidden="true" />}
             <Flame size={16} aria-hidden="true" />
-            <span className="flex-1 truncate">Focus party</span>
+            <span className="flex-1 truncate">Focus Room</span>
             {partyPendingInvitesCount > 0 ? (
               <span className={`${styles.unreadBadge} ${styles.instrumentReadout}`}>
                 {partyPendingInvitesCount}
               </span>
-            ) : (isPartySessionLive || hasActiveParty) ? (
-              <span className={styles.liveDot} aria-label="Live party active" />
+            ) : isPartySessionLive ? (
+              <span className={styles.liveDot} aria-label="People in the room now" />
             ) : null}
           </button>
         )}

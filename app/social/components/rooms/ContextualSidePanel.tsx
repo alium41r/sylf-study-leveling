@@ -139,7 +139,7 @@ export function ContextualSidePanel({
 
   const panelTitle =
     panelKind === "party"
-      ? "Squad summary"
+      ? "Focus Room"
       : panelKind === "chat"
         ? activeConversation?.isGroup
           ? "Group details"
@@ -327,7 +327,7 @@ export function ContextualSidePanel({
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
                     <Flame size={14} style={{ color: "var(--aloft-accent-ink, var(--accent-text-light))" }} />
-                    <span>{partySummary?.name || "Active Focus Party"}</span>
+                    <span>{partySummary?.name || "Focus Room"}</span>
                   </span>
                   {partySummary?.isSessionLive && (
                     <span className={styles.liveDot} aria-label="Live session" />
@@ -338,7 +338,7 @@ export function ContextualSidePanel({
                     className={`${styles.instrumentReadout} text-[11.5px]`}
                     style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                   >
-                    {partySummary.memberCount} in squad
+                    {partySummary.memberCount} in the room
                     {typeof partySummary.collectiveSeconds === "number"
                       ? ` · ${formatStudyHHMMSS(partySummary.collectiveSeconds)}`
                       : ""}
@@ -351,7 +351,7 @@ export function ContextualSidePanel({
                     className={styles.btnSecondary}
                     style={{ height: 30, fontSize: 12 }}
                   >
-                    Open Focus party
+                    Open Focus Room
                   </button>
                 )}
               </div>
@@ -469,8 +469,8 @@ export function ContextualSidePanel({
                           onClick={() => onInviteToParty(p.id)}
                           className={styles.iconBtn}
                           style={{ width: 26, height: 26 }}
-                          title="Invite to Focus Party"
-                          aria-label={`Invite ${display} to Focus Party`}
+                          title="Invite to Focus Room"
+                          aria-label={`Invite ${display} to Focus Room`}
                         >
                           <Sparkles size={12} />
                         </button>
@@ -676,7 +676,7 @@ export function ContextualSidePanel({
             <div className={styles.sideCard}>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[13.5px] font-semibold truncate">
-                  {partySummary?.name || "Focus Party"}
+                  {partySummary?.name || "Focus Room"}
                 </span>
                 {partySummary?.isSessionLive && (
                   <span className={styles.studyingChip}>
@@ -690,7 +690,7 @@ export function ContextualSidePanel({
                   className={`${styles.instrumentReadout} flex items-center justify-between text-[12px]`}
                   style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                 >
-                  <span>{partySummary.memberCount} / 4 scholars</span>
+                  <span>{partySummary.memberCount} / 4 members</span>
                   {typeof partySummary.collectiveSeconds === "number" && (
                     <span>{formatStudyHHMMSS(partySummary.collectiveSeconds)}</span>
                   )}
@@ -700,14 +700,14 @@ export function ContextualSidePanel({
                   className="text-[12.5px]"
                   style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                 >
-                  Start or join a Focus Party to study together in real time.
+                  Open a room or join a friend&apos;s to study together in real time.
                 </p>
               )}
             </div>
 
             {partySummary?.members && partySummary.members.length > 0 && (
               <div className="flex flex-col gap-1.5">
-                <span className={styles.sectionEyebrow}>Squadmates</span>
+                <span className={styles.sectionEyebrow}>Members</span>
                 {partySummary.members.map((member) => {
                   const display = member.name || member.username;
                   return (

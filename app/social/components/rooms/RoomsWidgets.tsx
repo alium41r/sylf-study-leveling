@@ -636,7 +636,7 @@ export function NowBoxWidget({
       className={`${styles.nowBoxWidget} ${isVertical ? styles.nowBoxVertical : ""}`}
       title={
         hasActiveParty
-          ? `Active Focus Party: ${activePartyName ?? "Squad"}`
+          ? `Focus Room: ${activePartyName ?? "Your room"}`
           : `${studyingFriendsCount} friends studying now`
       }
       onClick={() => {
@@ -653,7 +653,7 @@ export function NowBoxWidget({
           <Flame size={14} style={{ color: "var(--sr-accent-ink)", flexShrink: 0 }} />
           {!compact && (
             <span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 140 }}>
-              {activePartyName || "Focus Party"}
+              {activePartyName || "Focus Room"}
             </span>
           )}
           <span className={styles.tabular} style={{ fontSize: 11.5, color: "var(--sr-ink-soft)" }}>

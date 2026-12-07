@@ -337,7 +337,7 @@ function SocialRoomsWorkspace() {
   }, [activeView, conversations]);
 
   const stageTitle = useMemo(() => {
-    if (focusPartyView) return "Focus Party";
+    if (focusPartyView) return "Focus Room";
     if (activeView.kind === "dm") {
       return activeConversation?.name || "Messages";
     }
@@ -352,7 +352,7 @@ function SocialRoomsWorkspace() {
     const summary = focusParty.partySummary;
     const fullParty = focusParty.party;
     const id = summary?.id ?? fullParty?.party?.id;
-    const name = summary?.name ?? fullParty?.party?.name ?? "Focus Party";
+    const name = summary?.name ?? fullParty?.party?.name ?? "Focus Room";
     if (!id) return null;
 
     const members = fullParty?.members?.map((m) => ({
@@ -398,11 +398,30 @@ function SocialRoomsWorkspace() {
     return servers.find((s) => s.id === activeModal.serverId) ?? null;
   }, [activeModal, servers]);
 
+  const partyFriends = useMemo(
+    () =>
+      friends.map((f) => ({
+        id: f.id,
+        name: f.name,
+        username: f.username,
+        hunterRank: f.hunterRank ?? undefined,
+        level: f.level ?? undefined,
+        companion: f.companion,
+        avatarUrl: f.avatarUrl,
+        isOnline: f.isOnline,
+        isStudying: f.isStudying,
+      })),
+    [friends]
+  );
+
   const stageNode = useMemo(() => {
     if (focusPartyView) {
       return (
-        <div className="h-full min-h-0 overflow-y-auto p-4 sm:p-6">
-          <FocusPartySection />
+        <div
+          className="h-full min-h-0 overflow-y-auto"
+          style={{ background: "var(--aloft-plane, var(--surface-1))" }}
+        >
+          <FocusPartySection friends={partyFriends} />
         </div>
       );
     }
@@ -469,6 +488,7 @@ function SocialRoomsWorkspace() {
     );
   }, [
     focusPartyView,
+    partyFriends,
     activeView,
     activeServer,
     activeChannel,

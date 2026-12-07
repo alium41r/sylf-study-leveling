@@ -4,7 +4,7 @@
 // Dedicated Focus Room Page — Isolated Study Experience (Phase 4B)
 // ============================================================================
 // Fully isolated page rendered at /focus-party/[id]/focus: no social chrome or
-// sidebar, just the party HUD over the member's own focus background. Timers
+// sidebar, just the room HUD over the member's own focus background. Timers
 // are derived from epoch snapshots by the party context.
 // ============================================================================
 
@@ -51,7 +51,7 @@ function FocusPartyRoomGate({ partyId }: { partyId: number }) {
     if (!isPartyLoading && party && user) {
       const isMember = (party.members || []).some((m) => m.userId === user.id);
       if (!isMember) {
-        // Not a member of this squad, redirect to Social lobby
+        // Not a member of this room, send them back to Social
         router.replace("/social?tab=party");
         return;
       }
@@ -73,8 +73,8 @@ function FocusPartyRoomGate({ partyId }: { partyId: number }) {
           <span />
           <span />
         </span>
-        <h2 className={`${styles.display} ${styles.gateTitle}`}>Dropping in…</h2>
-        <p className={styles.eyebrow}>Syncing the squad&apos;s session</p>
+        <h2 className={`${styles.display} ${styles.gateTitle}`}>Joining the room…</h2>
+        <p className={styles.eyebrow}>Syncing everyone&apos;s timers</p>
       </main>
     );
   }
@@ -84,13 +84,13 @@ function FocusPartyRoomGate({ partyId }: { partyId: number }) {
     return (
       <main className={`${styles.root} ${styles.gate}`}>
         <AlertCircle size={40} style={{ color: "var(--status-red)" }} />
-        <h2 className={`${styles.display} ${styles.gateTitle}`}>Couldn&apos;t drop in</h2>
+        <h2 className={`${styles.display} ${styles.gateTitle}`}>Couldn&apos;t join the room</h2>
         <p className={styles.muted} style={{ maxWidth: 420, fontWeight: 600 }}>
           {error}
         </p>
         <button type="button" onClick={() => router.push("/social?tab=party")} className={styles.btnGhost}>
           <ArrowLeft size={16} />
-          <span>Back to the lobby</span>
+          <span>Back to Social</span>
         </button>
       </main>
     );
@@ -113,7 +113,7 @@ export default function FocusPartyFocusPage({ params }: FocusPartyFocusPageProps
   if (isNaN(partyId)) {
     return (
       <div className={`${styles.root} ${styles.gate}`}>
-        <p className={styles.eyebrow}>Invalid Focus Party ID</p>
+        <p className={styles.eyebrow}>This Focus Room link isn&apos;t valid</p>
       </div>
     );
   }

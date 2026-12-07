@@ -1,11 +1,11 @@
 "use client";
 
 // ============================================================================
-// FocusPartyInviteModal — invite friends into the party
+// FocusPartyInviteModal — invite friends into the Focus Room
 // ============================================================================
 // Searchable friend roster with each friend's companion, live status and a
 // one-tap Invite. Studying and online friends rise to the top. Shows seats
-// left and refuses invites once the party is full.
+// left and refuses invites once the room is full.
 // ============================================================================
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -13,12 +13,12 @@ import { AlertCircle, Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { backdropVariants, modalDialogVariants } from "@/lib/motion";
 import { useFocusParty } from "./FocusPartyContext";
-import type { LobbyFriend } from "./FocusPartyLobby";
+import type { FocusRoomFriend } from "./focus-room-hooks";
 import styles from "./FocusParty.module.css";
 import { PartyCharacter, cx } from "./PartyVisuals";
 
 interface FocusPartyInviteModalProps {
-  friends: LobbyFriend[];
+  friends: FocusRoomFriend[];
   onClose: () => void;
 }
 
@@ -88,9 +88,9 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
         exit="closed"
       >
         <div className={styles.modalBanner}>
-          <span className={styles.eyebrow}>{party?.party?.name ?? "Focus Party"}</span>
+          <span className={styles.eyebrow}>{party?.party?.name ?? "Focus Room"}</span>
           <h2 id="party-invite-title" className={cx(styles.display, styles.modalTitle)}>
-            Squad up
+            Invite friends
           </h2>
           <span className={styles.pill} style={{ marginTop: 8 }}>
             <span className={styles.pips} aria-hidden="true">
@@ -108,7 +108,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
         {isPartyFull && (
           <div className={cx(styles.notice, styles.noticeWarn)}>
             <AlertCircle size={16} />
-            <span>This Focus Party is at maximum capacity (4/4 members).</span>
+            <span>This room is full (4 of 4).</span>
           </div>
         )}
 
@@ -165,7 +165,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
                     </span>
                   </span>
                   {inParty ? (
-                    <span className={cx(styles.smallTag, styles.tagFocus)}>In Party</span>
+                    <span className={cx(styles.smallTag, styles.tagFocus)}>In room</span>
                   ) : invited ? (
                     <span className={styles.smallTag}>
                       <Check size={12} />

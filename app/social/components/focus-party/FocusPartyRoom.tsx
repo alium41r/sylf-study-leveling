@@ -4,28 +4,27 @@
 // FocusPartyRoom — the in-session HUD
 // ============================================================================
 // A light HUD over the member's own focus background:
-//   • Top bar — back to lobby; environment, Hide, immersive mode, Leave Focus.
-//   • Side panel (left) — party name, studying count and campfire, the squad
-//     with live timers, and your personal target.
+//   • Top bar — back to Social (you stay in the room); environment, Hide,
+//     immersive mode, Leave.
+//   • Side panel (left) — room name, studying count and campfire, and the
+//     people in the room with their live timers.
 //   • Stage — the timer dock from the Solo Focus layouts (Classic, Anime,
 //     Landscape, Fantasy) via FocusPartyTimerLayoutRouter, sized and placed
 //     as Solo Focus places it for the member's backdrop.
 //   • Feed toasts — squadmates' drop-ins, pauses and campfire tiers.
 // "Hide" fades everything but the timer after a few idle seconds.
-// Arriving through the lobby's Drop In starts the member's timer once.
+// Arriving through Join on the Social page starts the member's timer once.
 // Background preference stays personal and never syncs to the party.
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, Target, EyeOff } from "lucide-react";
+import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, EyeOff } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import { useFocusParty } from "./FocusPartyContext";
 import {
   consumePartyAutostart,
   formatFocusTime,
   getCampfireProgress,
-  readPartyTarget,
-  type PartyFocusTarget,
 } from "./focus-party-utils";
 import type { MemberTimerView, FocusPartyMemberView } from "@/lib/focus-party-types";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
@@ -36,7 +35,7 @@ import { FocusPartyTimerLayoutRouter } from "./FocusPartyTimerLayoutRouter";
 import styles from "./FocusParty.module.css";
 import { FeedLine, cx } from "./PartyVisuals";
 import { usePartyFeed } from "./usePartyFeed";
-import { useSafeRouter, useSafeUserId } from "./FocusPartyLobby";
+import { useSafeRouter, useSafeUserId } from "./focus-room-hooks";
 import { useIdleHide } from "./useIdleHide";
 
 const TOAST_MS = 6000;
@@ -66,21 +65,16 @@ export function FocusPartyRoom() {
 
   const focusBg = useFocusBackground();
   const [sessionEndingMessage, setSessionEndingMessage] = useState<string | null>(null);
-  // Read after mount: the target is device-local, so the server cannot render it.
-  const [target, setTarget] = useState<PartyFocusTarget>({ minutes: null, label: "" });
-  useEffect(() => {
-    queueMicrotask(() => setTarget(readPartyTarget(currentUserId)));
-  }, [currentUserId]);
   const [toastFloor, setToastFloor] = useState(() => Date.now());
   const autostartTriedRef = useRef(false);
   const autoHide = useIdleHide();
 
   const feed = usePartyFeed(party, session, collectiveSeconds, currentUserId);
 
-  // ─── Session ended while in the room → back to the lobby ────────────────
+  // ─── Session ended while in the room → back to Social ───────────────────
   useEffect(() => {
     if (!isLoading && party && !session && !sessionEndingMessage) {
-      queueMicrotask(() => setSessionEndingMessage("Study session concluded. Returning to lobby..."));
+      queueMicrotask(() => setSessionEndingMessage("The session ended. Taking you back to Social…"));
       const t = setTimeout(() => {
         setViewMode("lobby");
         router?.push("/social?tab=party");
@@ -89,7 +83,7 @@ export function FocusPartyRoom() {
     }
   }, [isLoading, party, session, sessionEndingMessage, router, setViewMode]);
 
-  // ─── Drop-in handoff: start the timer once on arrival ───────────────────
+  // ─── Join handoff: start the timer once on arrival ──────────────────────
   const partyId = party?.party?.id ?? null;
   useEffect(() => {
     if (autostartTriedRef.current || !partyId || !session || myTimerState !== "NOT_STARTED") return;
@@ -110,7 +104,7 @@ export function FocusPartyRoom() {
       return (
         <div className={cx(styles.root, styles.gate)}>
           <CheckCircle2 size={40} style={{ color: "var(--status-green)" }} />
-          <h3 className={cx(styles.display, styles.gateTitle)}>Session Ended</h3>
+          <h3 className={cx(styles.display, styles.gateTitle)}>Session ended</h3>
           <p className={styles.muted} style={{ fontWeight: 600 }}>
             {sessionEndingMessage}
           </p>
@@ -138,7 +132,7 @@ export function FocusPartyRoom() {
     else if (myTimerState === "PAUSED") await resumeTimer();
   };
 
-  const handleBackToLobby = () => {
+  const handleBackToSocial = () => {
     setViewMode("lobby");
     router?.push("/social?tab=party");
   };
@@ -169,9 +163,6 @@ export function FocusPartyRoom() {
 
   const campfire = getCampfireProgress(collectiveSeconds);
   const activeEnvName = focusBg.isClassic ? "Classic Sylf" : focusBg.activeBackground?.name || "Environment";
-  const targetSeconds = target.minutes ? target.minutes * 60 : 0;
-  const targetPct = targetSeconds ? Math.min(100, Math.round((myLiveSeconds / targetSeconds) * 100)) : 0;
-  const targetDone = targetSeconds > 0 && myLiveSeconds >= targetSeconds;
   const toasts = feed.filter((item) => !item.isSelf && item.at > toastFloor - TOAST_MS).slice(0, 3);
   const bannerError = error || focusBg.loadError || focusBg.syncError;
 
@@ -190,13 +181,13 @@ export function FocusPartyRoom() {
           <button
             type="button"
             data-testid="back-to-lobby-btn"
-            aria-label="Back to Lobby"
-            onClick={handleBackToLobby}
+            aria-label="Back to Social"
+            onClick={handleBackToSocial}
             className={styles.btnGhost}
-            title="Back to the lobby. Your timer keeps running."
+            title="Back to Social. You stay in the room and your timer keeps running."
           >
             <ArrowLeft size={16} />
-            <span className="hidden sm:inline">Lobby</span>
+            <span className="hidden sm:inline">Social</span>
           </button>
         </div>
 
@@ -227,14 +218,14 @@ export function FocusPartyRoom() {
           <button
             type="button"
             data-testid="leave-focus-room-btn"
-            aria-label="Leave Focus"
+            aria-label="Leave the room"
             onClick={handleConfirmLeaveFocus}
             disabled={isActionLoading}
             className={cx(styles.btnGhost, styles.btnDanger)}
-            title="Bank your study time and leave the session"
+            title="Bank your study time and leave the room"
           >
             {isActionLoading ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
-            <span className="hidden sm:inline">Leave Focus</span>
+            <span className="hidden sm:inline">Leave</span>
           </button>
         </div>
       </header>
@@ -263,7 +254,7 @@ export function FocusPartyRoom() {
       )}
 
       <div className={styles.roomBody} data-testid="focus-party-room-body">
-        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="Party">
+        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="People in the room">
           <div className={styles.sideHead}>
             <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
             <span className="sr-only">ACTIVE FOCUS ROOM</span>
@@ -284,27 +275,6 @@ export function FocusPartyRoom() {
 
           <FocusPartyMemberStage participants={participants} maxCapacity={4} />
 
-          {(target.minutes || target.label) && (
-            <div className={styles.targetCard} data-testid="party-target-card">
-              <div className={styles.targetCardRow}>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Target size={14} />
-                  {targetDone ? <span className={styles.targetDone}>Target cleared</span> : "Target"}
-                </span>
-                {target.minutes ? (
-                  <span style={{ fontFamily: "var(--font-geist-mono), monospace", letterSpacing: 0 }}>
-                    {Math.floor(myLiveSeconds / 60)}/{target.minutes} min
-                  </span>
-                ) : null}
-              </div>
-              {target.label && <div className={cx(styles.targetCardRow, styles.targetCardLabel)}>{target.label}</div>}
-              {target.minutes ? (
-                <div className={styles.targetBar} aria-hidden="true">
-                  <div className={styles.targetBarFill} style={{ width: `${targetPct}%` }} />
-                </div>
-              ) : null}
-            </div>
-          )}
         </aside>
 
         <div className={styles.roomStage}>

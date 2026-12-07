@@ -470,7 +470,7 @@ export function RoomsShell({
                 size={18}
                 style={hasActiveParty ? { color: "var(--sr-accent-ink)" } : undefined}
               />
-              <span>Party</span>
+              <span>Room</span>
             </button>
 
             <button

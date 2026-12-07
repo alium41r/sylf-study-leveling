@@ -666,7 +666,7 @@ export function YourPeopleStage({
                             onClick={() => onInviteToParty(friend.id)}
                             className={styles.btnAccent}
                             style={{ height: 32, padding: "0 10px", fontSize: 12.5 }}
-                            title="Invite to Focus Party"
+                            title="Invite to Focus Room"
                           >
                             {isInvited ? (
                               <>

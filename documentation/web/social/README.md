@@ -1,4 +1,4 @@
-# Social: Rooms, Classic, Messages, Groups, and Focus Party (web)
+# Social: Rooms, Classic, Messages, Groups, and Focus Room (web)
 
 **Current contract** for `/social` (`SocialScreen`), `/social/chat/[conversationId]` (`ChatThreadPanel`), and the pure engine in `lib/social-rooms/`. Source wins over this page: inspect `lib/social-rooms/`, `app/social/components/rooms/`, `app/social/components/ChatThreadPanel.tsx`, and `app/social/components/focus-party/`.
 
@@ -31,7 +31,7 @@
 
 ## Channels, Folders, Stories, and Study Servers
 
-- **ChannelsSidebar**: Houses `Find a chat` (`Cmd/Ctrl+K`), `Your people`, `Focus Party`, collapsible `Folders` (`ChatFolder` persisted per-user), `Direct Messages`, and `Study Servers` (categories + `text`/`voice`/`focus` channels).
+- **ChannelsSidebar**: Houses `Find a chat` (`Cmd/Ctrl+K`), `Your people`, `Focus Room`, collapsible `Folders` (`ChatFolder` persisted per-user), `Direct Messages`, and `Study Servers` (categories + `text`/`voice`/`focus` channels).
 - **Stories**: `StoryModal` (`Picture` with WebP canvas downscale `<=720px`, `Text` with 6 gradient backgrounds, `Share` event) and `StoryViewerModal` with 24-hour TTL (`STORY_TTL_MS`) and user-scoped storage caps.
 - **Study Servers & DSL (`lib/social-rooms/server-dsl.ts`)**: `ServerModal` supports `Start fresh` (`# general` + `Study lounge` focus channel), `From code` (live syntax-highlighted DSL editor with line-numbered `DslDiagnostic`s and `.sylf`/`.txt` file upload), and `Join` (`encodeServerInvite` / `decodeServerInvite` supporting bare `sylf1_...` tokens or `?invite=` / `/invite/` links).
 
@@ -42,12 +42,16 @@
 - Provides 8 solid themes (`dark`, `light`, `midnight`, `dim`, `ocean`, `forest`, `rose`, `paper`) + `match-system` + `Make your own` custom ground, 6 backdrop gradients (`aurora`, `sunset`, `lagoon`, `grape`, `ember`, `mint`), 14 accent swatches, 7 two-tone profile card color pairs, and a WCAG solver (`solveOnAccentColor`, `solveAccentTextColor`) guaranteeing `>= 4.5:1` contrast across all theme/accent combinations.
 - Modals use native `<dialog>` (`showModal()`, `closedby="any"` + bounding-rect fallback, `overscroll-behavior: contain`); popovers use `[popover]` with corner-tucked Aloft radii; animations respect `prefers-reduced-motion: reduce`, `[data-motion="off"]`, and `[data-aloft-motion-reduced="true"]`.
 
-## Chat Threads & Focus Party (Preserved Contracts)
+## Chat Threads & Focus Room
 
 - **Chat Threads (`ChatThreadPanel`)**: Shared by embedded Rooms DM/Group views and standalone `/social/chat/[conversationId]`. Preserves Supabase Realtime `postgres_changes`, visibility-aware polling fallback, optimistic send/edit/delete, cursor pagination, in-chat search, and `ChatDetailsDrawer`.
-- **Focus Party**: `FocusPartyContext` (`useFocusParty`), `FocusPartySection`, `FocusPartyLobby`, and `/focus-party/[id]/focus` (`FocusPartyRoom`) retain their exact state ownership, campfire tiers, personal targets, derived squad feed, and auto-start hand-off.
+- **Focus Room** (user-facing name of Focus Party; code, APIs and routes keep the `focus-party` names): works like a voice channel. `FocusPartySection` renders `FocusRoomEntry` (`FocusRoom.module.css`, Aloft tokens and the `ChannelsStage` controls): the room name, the faces and count of session participants who have not left (all members, faded, when nobody is inside), and one centred button.
+  - **Join** calls `enterFocus`, marks the auto-start hand-off and navigates straight to `/focus-party/[id]/focus`; **Return to room** navigates without re-entering; with no room yet, **Open a room** calls `createParty("<first name>'s room")` and navigates, where the room page's gate enters the session.
+  - Pending invites (shown when you have no room) join the inviter's room in one click; secondary actions are Invite (hidden at 4/4), Leave room (`leaveParty`, confirmed) and, for the owner, Remove via a member's face (`kickMember`, confirmed).
+  - The Focus Room row's green dot (sidebar and compact rail) shows only while a session is live, i.e. someone is in the room; the mobile tab is labelled **Room**.
+  - There is no lobby, drop-in countdown, campfire meter or personal target picker. `FocusPartyRoom` keeps its HUD: people on the left with live timers, the Solo-matched timer dock, play/pause, **Social** (back, staying in the room) and **Leave** (`leaveFocus`, banks time).
 
 ## Verification
 
 - `__tests__/social/social-rooms-engine.test.ts` covers layout presets/13 slots/ordering/fallbacks, WCAG `>= 4.5:1` contrast across all themes/accents/gradients/custom grounds, Server DSL parsing/diagnostics/roundtrip/invites, and user-scoped stores (folders, 24h story expiry).
-- `__tests__/focus/focus-party-*.test.tsx` and `__tests__/security/s3-social-authz.test.ts` cover Focus Party flows and social authorization invariants.
+- `__tests__/focus/focus-party-*.test.tsx` and `__tests__/security/s3-social-authz.test.ts` cover Focus Room flows and social authorization invariants.

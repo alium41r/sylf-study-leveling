@@ -137,17 +137,17 @@ export function FocusPartyProvider({
 
     try {
       const res = await fetchWithTimeout(fetch, "/api/focus-party", { credentials: "include", cache: "no-store" });
-      const { data, error: parseErr } = await parseSafeJson(res, "Failed to load focus party");
+      const { data, error: parseErr } = await parseSafeJson(res, "Failed to load the Focus Room");
       if (generation !== overviewGenerationRef.current) return;
       if (res.ok && data) {
         setPartySummary(data.activeParty || null);
         setPendingInvites(Array.isArray(data.pendingInvites) ? data.pendingInvites : []);
         setActionError(null);
       } else {
-        setActionError(data?.error || parseErr || "Failed to load focus party");
+        setActionError(data?.error || parseErr || "Failed to load the Focus Room");
       }
     } catch (err) {
-      if (generation === overviewGenerationRef.current) setActionError(err instanceof Error ? err.message : "Network error loading focus party");
+      if (generation === overviewGenerationRef.current) setActionError(err instanceof Error ? err.message : "Network error loading the Focus Room");
     } finally {
       if (generation === overviewGenerationRef.current) setIsInitialLoading(false);
     }
@@ -293,11 +293,11 @@ export function FocusPartyProvider({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ name: name || "Focus Party" }),
+          body: JSON.stringify({ name: name || "Focus Room" }),
         });
-        const { data, error: parseErr } = await parseSafeJson(response, "Failed to create Focus Party");
+        const { data, error: parseErr } = await parseSafeJson(response, "Failed to open a Focus Room");
         if (!response.ok || !data) {
-          throw new Error(data?.error || parseErr || "Failed to create Focus Party");
+          throw new Error(data?.error || parseErr || "Failed to open a Focus Room");
         }
         return data as { success: boolean; partyId: number; leaderId: number; name: string };
       });
@@ -319,9 +319,9 @@ export function FocusPartyProvider({
           method: "POST",
           credentials: "include",
         });
-        const { data, error: parseErr } = await parseSafeJson(response, "Failed to join Focus Party");
+        const { data, error: parseErr } = await parseSafeJson(response, "Failed to join the Focus Room");
         if (!response.ok || !data) {
-          throw new Error(data?.error || parseErr || "Failed to join Focus Party");
+          throw new Error(data?.error || parseErr || "Failed to join the Focus Room");
         }
         return data;
       });

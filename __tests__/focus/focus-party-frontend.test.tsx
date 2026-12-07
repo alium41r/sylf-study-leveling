@@ -7,8 +7,7 @@ import {
   getRankBadgeStyles,
   getTimerStateBadgeStyles,
 } from "@/app/social/components/focus-party/focus-party-utils";
-import { FocusPartyEmptyState } from "@/app/social/components/focus-party/FocusPartyEmptyState";
-import { FocusPartyLobby } from "@/app/social/components/focus-party/FocusPartyLobby";
+import { FocusRoomEntry } from "@/app/social/components/focus-party/FocusRoomEntry";
 import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRoom";
 import { FocusPartyInviteModal } from "@/app/social/components/focus-party/FocusPartyInviteModal";
 import { FocusPartySection } from "@/app/social/components/focus-party/FocusPartySection";
@@ -21,6 +20,11 @@ vi.mock("@/app/components/companion/TargetPixelCompanion", () => ({
       Pixel companion ({companion?.ownerId ?? "unavailable"})
     </div>
   ),
+}));
+
+const { mockRouterPush } = vi.hoisted(() => ({ mockRouterPush: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: mockRouterPush, replace: vi.fn() }),
 }));
 
 // Mock AuthProvider
@@ -67,85 +71,137 @@ describe("Focus Party: Pure Frontend Utilities", () => {
   });
 });
 
-describe("Focus Party: Empty State & Invitations", () => {
-  const mockCreateParty = vi.fn();
-  const mockRespondToInvite = vi.fn();
-  const mockClearError = vi.fn();
+function baseContext(
+  overrides: Partial<FocusPartyContextModule.FocusPartyContextValue> = {}
+): FocusPartyContextModule.FocusPartyContextValue {
+  return {
+    partySummary: null,
+    party: null,
+    session: null,
+    timerViews: {},
+    collectiveSeconds: 0,
+    connectionState: "disconnected",
+    pendingInvites: [],
+    viewMode: "lobby",
+    setViewMode: vi.fn(),
+    isLoading: false,
+    isActionLoading: false,
+    error: null,
+    hasActiveParty: false,
+    isLeader: false,
+    isInFocus: false,
+    myParticipant: null,
+    myTimerView: null,
+    myTimerState: "NOT_STARTED",
+    myLiveSeconds: 0,
+    refresh: vi.fn(),
+    createParty: vi.fn(),
+    joinParty: vi.fn(),
+    leaveParty: vi.fn(),
+    kickMember: vi.fn(),
+    inviteFriend: vi.fn(),
+    respondToInvite: vi.fn(),
+    enterFocus: vi.fn(),
+    startTimer: vi.fn(),
+    pauseTimer: vi.fn(),
+    resumeTimer: vi.fn(),
+    leaveFocus: vi.fn(),
+    clearError: vi.fn(),
+    ...overrides,
+  };
+}
 
+const roomParty = {
+  party: {
+    id: 10,
+    name: "Solitary Grind",
+    leaderId: 1,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    disbandedAt: null,
+    isCurrentUserLeader: true,
+    memberCount: 3,
+  },
+  members: [
+    { userId: 1, name: "Ali", username: "ali", hunterRank: "S", avatarUrl: null, characterConfig: null, joinedAt: new Date().toISOString(), isLeader: true },
+    { userId: 2, name: "Dark", username: "dark", hunterRank: "A", avatarUrl: null, characterConfig: null, joinedAt: new Date().toISOString(), isLeader: false },
+    { userId: 3, name: "Sara", username: "sara", hunterRank: "B", avatarUrl: null, characterConfig: null, joinedAt: new Date().toISOString(), isLeader: false },
+  ],
+  activeSession: null,
+};
+
+const timer = (userId: number, timerState: "NOT_STARTED" | "FOCUSING" | "PAUSED" | "LEFT") => ({
+  userId,
+  timerState,
+  accumulatedSeconds: 0,
+  currentStartedAt: null,
+  liveSeconds: 0,
+  isFocusing: timerState === "FOCUSING",
+});
+
+const liveSession = {
+  id: 99,
+  startedAt: new Date().toISOString(),
+  collectiveSeconds: 0,
+  members: [timer(2, "FOCUSING"), timer(3, "LEFT")],
+};
+
+const withRoom = (overrides: Partial<FocusPartyContextModule.FocusPartyContextValue> = {}) =>
+  baseContext({
+    partySummary: roomParty.party,
+    party: roomParty,
+    connectionState: "connected",
+    hasActiveParty: true,
+    isLeader: true,
+    ...overrides,
+  });
+
+describe("Focus Room: entry without a room", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
   });
 
-  const setupEmptyContext = (pendingInvites: any[] = [], error: string | null = null) => {
-    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue({
-      partySummary: null,
-      party: null,
-      session: null,
-      timerViews: {},
-      collectiveSeconds: 0,
-      connectionState: "disconnected",
-      pendingInvites,
-      viewMode: "lobby",
-      setViewMode: vi.fn(),
-      isLoading: false,
-      isActionLoading: false,
-      error,
-      hasActiveParty: false,
-      isLeader: false,
-      isInFocus: false,
-      myParticipant: null,
-      myTimerView: null,
-      myTimerState: "NOT_STARTED",
-      myLiveSeconds: 0,
-      refresh: vi.fn(),
-      createParty: mockCreateParty,
-      joinParty: vi.fn(),
-      leaveParty: vi.fn(),
-      kickMember: vi.fn(),
-      inviteFriend: vi.fn(),
-      respondToInvite: mockRespondToInvite,
-      enterFocus: vi.fn(),
-      startTimer: vi.fn(),
-      pauseTimer: vi.fn(),
-      resumeTimer: vi.fn(),
-      leaveFocus: vi.fn(),
-      clearError: mockClearError,
+  it("shows one centred button and none of the old lobby", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(baseContext());
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "Focus Room" })).toBeInTheDocument();
+    expect(screen.getByTestId("enter-focus-btn")).toHaveTextContent("Open a room");
+    expect(screen.queryByPlaceholderText(/Party name/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Drop in/i)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("leave-party-btn")).not.toBeInTheDocument();
+  });
+
+  it("opens a room named after the user and goes straight to the timer page", async () => {
+    const createParty = vi.fn().mockResolvedValue({ success: true, partyId: 77 });
+    const setViewMode = vi.fn();
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(baseContext({ createParty, setViewMode }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("enter-focus-btn"));
     });
-  };
 
-  it("1. renders no-party empty state with Create Party button", () => {
-    setupEmptyContext();
-    render(<FocusPartyEmptyState />);
-
-    expect(screen.getByText("Focus Party")).toBeInTheDocument();
-    // The hub keeps copy to titles and buttons
-    expect(screen.queryByText(/MULTIPLAYER STUDY SESSIONS/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/How it plays/i)).not.toBeInTheDocument();
-    expect(screen.getByTestId("create-party-btn")).toBeInTheDocument();
+    expect(createParty).toHaveBeenCalledWith("Ali's room");
+    expect(setViewMode).toHaveBeenCalledWith("room");
+    expect(mockRouterPush).toHaveBeenCalledWith("/focus-party/77/focus");
+    expect(sessionStorage.length).toBeGreaterThan(0);
   });
 
-  it("renders the party name input and dispatches createParty", async () => {
-    setupEmptyContext();
-    render(<FocusPartyEmptyState />);
+  it("stays put when opening a room fails", async () => {
+    const createParty = vi.fn().mockResolvedValue({ success: false, error: "nope" });
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(baseContext({ createParty }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
 
-    const input = screen.getByPlaceholderText(/Party name/i);
-    fireEvent.change(input, { target: { value: "Midnight Scholar" } });
-
-    fireEvent.click(screen.getByTestId("create-party-btn"));
-    expect(mockCreateParty).toHaveBeenCalledWith("Midnight Scholar");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("enter-focus-btn"));
+    });
+    expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it("rolls a party name with the dice button", async () => {
-    setupEmptyContext();
-    render(<FocusPartyEmptyState />);
-
-    const input = screen.getByPlaceholderText(/Party name/i) as HTMLInputElement;
-    expect(input.value).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: /random party name/i }));
-    expect(input.value.length).toBeGreaterThan(0);
-  });
-
-  it("renders pending invitations and allows accepting / declining", async () => {
+  it("joins a friend's room from an invite in one click, or declines it", async () => {
+    const respondToInvite = vi.fn().mockResolvedValue({ success: true });
     const invites = [
       {
         id: 101,
@@ -159,178 +215,178 @@ describe("Focus Party: Empty State & Invitations", () => {
         status: "PENDING" as const,
       },
     ];
-    setupEmptyContext(invites);
-    render(<FocusPartyEmptyState />);
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(
+      baseContext({ pendingInvites: invites, respondToInvite })
+    );
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
 
-    expect(screen.getByText(/Party Invitations \(1\)/i)).toBeInTheDocument();
     expect(screen.getByText("Midnight Grind")).toBeInTheDocument();
-    expect(screen.getByText("Dark")).toBeInTheDocument();
+    expect(screen.getByText("from Dark")).toBeInTheDocument();
 
-    // Accept
-    await act(async () => {
-      fireEvent.click(screen.getByTestId("accept-invite-101"));
-    });
-    expect(mockRespondToInvite).toHaveBeenCalledWith(101, "ACCEPTED");
-
-    // Decline
     await act(async () => {
       fireEvent.click(screen.getByTestId("decline-invite-101"));
     });
-    expect(mockRespondToInvite).toHaveBeenCalledWith(101, "DECLINED");
+    expect(respondToInvite).toHaveBeenCalledWith(101, "DECLINED");
+    expect(mockRouterPush).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("accept-invite-101"));
+    });
+    expect(respondToInvite).toHaveBeenCalledWith(101, "ACCEPTED");
+    expect(mockRouterPush).toHaveBeenCalledWith("/focus-party/5/focus");
+  });
+
+  it("shows and dismisses errors", () => {
+    const clearError = vi.fn();
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(baseContext({ error: "Network down", clearError }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Network down");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss error" }));
+    expect(clearError).toHaveBeenCalled();
   });
 });
 
-describe("Focus Party: Lobby Component", () => {
-  const mockEnterFocus = vi.fn();
-  const mockLeaveParty = vi.fn();
-  const mockKickMember = vi.fn();
-  const mockSetViewMode = vi.fn();
-  const mockOpenInvite = vi.fn();
+describe("Focus Room: entry with a room", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
 
+  it("shows members faded with nobody inside when no session is live", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom());
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    expect(screen.getByRole("heading", { name: "Solitary Grind" })).toBeInTheDocument();
+    expect(screen.getByTestId("focus-room-count")).toHaveTextContent("No one's in the room");
+    expect(screen.getByRole("list", { name: "Room members" }).children).toHaveLength(3);
+    expect(screen.getByTestId("enter-focus-btn")).toHaveTextContent("Join");
+    expect(screen.queryByText("Live")).not.toBeInTheDocument();
+  });
+
+  it("shows only who is in the room and how many", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(
+      withRoom({ session: liveSession, timerViews: { 2: timer(2, "FOCUSING"), 3: timer(3, "LEFT") } })
+    );
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    const faces = screen.getByRole("list", { name: "In the room" });
+    expect(faces.children).toHaveLength(1);
+    expect(faces).toHaveTextContent("D");
+    expect(screen.getByTestId("focus-room-count")).toHaveTextContent("1 in the room");
+    expect(screen.getByText("Live")).toBeInTheDocument();
+  });
+
+  it("joins the session and goes straight to the timer page", async () => {
+    const enterFocus = vi.fn().mockResolvedValue({ success: true });
+    const setViewMode = vi.fn();
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ enterFocus, setViewMode }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("enter-focus-btn"));
+    });
+
+    expect(enterFocus).toHaveBeenCalled();
+    expect(setViewMode).toHaveBeenCalledWith("room");
+    expect(mockRouterPush).toHaveBeenCalledWith("/focus-party/10/focus");
+    expect(sessionStorage.length).toBeGreaterThan(0);
+  });
+
+  it("does not navigate when joining fails", async () => {
+    const enterFocus = vi.fn().mockResolvedValue({ success: false, error: "Full" });
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ enterFocus }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("enter-focus-btn"));
+    });
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it("returns to the room without re-joining when already inside", async () => {
+    const enterFocus = vi.fn();
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ isInFocus: true, enterFocus }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    expect(screen.getByTestId("enter-focus-btn")).toHaveTextContent("Return to room");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("enter-focus-btn"));
+    });
+    expect(enterFocus).not.toHaveBeenCalled();
+    expect(mockRouterPush).toHaveBeenCalledWith("/focus-party/10/focus");
+  });
+
+  it("opens invites and leaves the room after confirming", async () => {
+    const onOpenInvite = vi.fn();
+    const leaveParty = vi.fn().mockResolvedValue({ success: true });
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ leaveParty }));
+    render(<FocusRoomEntry onOpenInvite={onOpenInvite} />);
+
+    fireEvent.click(screen.getByTestId("lobby-invite-btn"));
+    expect(onOpenInvite).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("leave-party-btn"));
+    expect(screen.getByText("Leave this room?")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("confirm-leave-party-btn"));
+    });
+    expect(leaveParty).toHaveBeenCalled();
+  });
+
+  it("hides Invite when the room is full", () => {
+    const full = {
+      ...roomParty,
+      members: [
+        ...roomParty.members,
+        { ...roomParty.members[2], userId: 4, name: "Omar", username: "omar" },
+      ],
+    };
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ party: full }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+    expect(screen.queryByTestId("lobby-invite-btn")).not.toBeInTheDocument();
+  });
+
+  it("lets the owner remove someone, but not themselves", async () => {
+    const kickMember = vi.fn().mockResolvedValue({ success: true });
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ kickMember }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+
+    expect(screen.queryByRole("button", { name: "Manage Ali" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manage Dark" }));
+    expect(screen.getByText("Remove Dark from the room?")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("kick-member-2"));
+    });
+    expect(kickMember).toHaveBeenCalledWith(2);
+  });
+
+  it("gives other members no remove controls", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ isLeader: false }));
+    render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /^Manage / })).not.toBeInTheDocument();
+  });
+});
+
+describe("Focus Room: section", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  const mockPartyData = {
-    party: {
-      id: 10,
-      name: "Solitary Grind",
-      leaderId: 1,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      disbandedAt: null,
-      isCurrentUserLeader: true,
-      memberCount: 2,
-    },
-    members: [
-      {
-        userId: 1,
-        name: "Ali",
-        username: "ali",
-        hunterRank: "S",
-        avatarUrl: null,
-        characterConfig: null,
-        joinedAt: new Date().toISOString(),
-        isLeader: true,
-      },
-      {
-        userId: 2,
-        name: "Dark",
-        username: "dark",
-        hunterRank: "A",
-        avatarUrl: null,
-        characterConfig: null,
-        joinedAt: new Date().toISOString(),
-        isLeader: false,
-      },
-    ],
-    activeSession: null,
-  };
-
-  const setupLobbyContext = (overrides: Partial<FocusPartyContextModule.FocusPartyContextValue> = {}) => {
-    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue({
-      partySummary: mockPartyData.party,
-      party: mockPartyData,
-      session: null,
-      timerViews: {},
-      collectiveSeconds: 0,
-      connectionState: "connected",
-      pendingInvites: [],
-      viewMode: "lobby",
-      setViewMode: mockSetViewMode,
-      isLoading: false,
-      isActionLoading: false,
-      error: null,
-      hasActiveParty: true,
-      isLeader: true,
-      isInFocus: false,
-      myParticipant: null,
-      myTimerView: null,
-      myTimerState: "NOT_STARTED",
-      myLiveSeconds: 0,
-      refresh: vi.fn(),
-      createParty: vi.fn(),
-      joinParty: vi.fn(),
-      leaveParty: mockLeaveParty,
-      kickMember: mockKickMember,
-      inviteFriend: vi.fn(),
-      respondToInvite: vi.fn(),
-      enterFocus: mockEnterFocus,
-      startTimer: vi.fn(),
-      pauseTimer: vi.fn(),
-      resumeTimer: vi.fn(),
-      leaveFocus: vi.fn(),
-      clearError: vi.fn(),
-      ...overrides,
-    });
-  };
-
-  it("2 & 3. renders party lobby with active members and details", () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    expect(screen.getByText("Solitary Grind")).toBeInTheDocument();
-    expect(screen.getByText("2 / 4")).toBeInTheDocument();
-    expect(screen.getByTestId("lobby-member-1")).toBeInTheDocument();
-    expect(screen.getByTestId("lobby-member-2")).toBeInTheDocument();
-    expect(screen.getByText("Live Sync")).toBeInTheDocument();
+  it("shows a quiet loading state", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(baseContext({ isLoading: true }));
+    render(<FocusPartySection />);
+    expect(screen.getByTestId("focus-party-loading")).toHaveTextContent("Loading the room");
   });
 
-  it("4. represents leader correctly with Leader crown badge", () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
+  it("renders the entry and opens the invite dialog", () => {
+    vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom());
+    render(<FocusPartySection friends={[{ id: 9, name: "Zed", username: "zed" }]} />);
 
-    const leaderBadge = screen.getByText("Leader");
-    expect(leaderBadge).toBeInTheDocument();
-  });
-
-  it("renders empty slots up to 4 and opens invite modal", () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    expect(screen.getByTestId("empty-lobby-slot-0")).toBeInTheDocument();
-    expect(screen.getByTestId("empty-lobby-slot-1")).toBeInTheDocument();
-
+    expect(screen.getByTestId("focus-room-entry")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("lobby-invite-btn"));
-    expect(mockOpenInvite).toHaveBeenCalled();
-  });
-
-  it("6. enters focus when Enter Focus button is clicked", async () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    fireEvent.click(screen.getByTestId("enter-focus-btn"));
-    expect(mockEnterFocus).toHaveBeenCalled();
-  });
-
-  it("switches to room view if user is already in focus", async () => {
-    setupLobbyContext({ isInFocus: true });
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    fireEvent.click(screen.getByTestId("enter-focus-btn"));
-    expect(mockSetViewMode).toHaveBeenCalledWith("room");
-  });
-
-  it("15. allows leaving the party with confirmation", async () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    fireEvent.click(screen.getByTestId("leave-party-btn"));
-    expect(screen.getByText("Leave party?")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("confirm-leave-party-btn"));
-    expect(mockLeaveParty).toHaveBeenCalled();
-  });
-
-  it("allows leader to kick non-leader member", async () => {
-    setupLobbyContext();
-    render(<FocusPartyLobby onOpenInvite={mockOpenInvite} />);
-
-    fireEvent.click(screen.getByTestId("kick-member-2"));
-    expect(screen.getByText("Confirm")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Confirm"));
-    expect(mockKickMember).toHaveBeenCalledWith(2);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Invite friends");
+    expect(screen.getByTestId("invite-friend-row-9")).toBeInTheDocument();
   });
 });
 
@@ -581,18 +637,18 @@ describe("Focus Party: Invite Friends Modal", () => {
     });
   });
 
-  it("marks already-present members as In Party", () => {
+  it("marks already-present members as In room", () => {
     setupInviteContext([1, 2]); // Dark (id 2) is already in party
     render(<FocusPartyInviteModal friends={friendsList} onClose={vi.fn()} />);
 
-    expect(screen.getByText("In Party")).toBeInTheDocument();
+    expect(screen.getByText("In room")).toBeInTheDocument();
   });
 
   it("disables invite buttons when party capacity is full (4/4)", () => {
     setupInviteContext([1, 5, 6, 7]); // 4 members
     render(<FocusPartyInviteModal friends={friendsList} onClose={vi.fn()} />);
 
-    expect(screen.getByText(/maximum capacity/i)).toBeInTheDocument();
+    expect(screen.getByText(/This room is full/i)).toBeInTheDocument();
     const buttons = screen.getAllByRole("button", { name: /Invite/i });
     buttons.forEach((btn) => {
       expect(btn).toBeDisabled();

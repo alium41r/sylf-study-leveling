@@ -152,9 +152,9 @@ export function QuickSearchModal({
       items.push({
         id: "nav-party",
         category: "Navigation",
-        label: "Focus party",
-        subtitle: "Multiplayer study lobby",
-        keywords: "focus party squad voice study room",
+        label: "Focus Room",
+        subtitle: "Study together with friends",
+        keywords: "focus room party squad voice study together",
         icon: <Flame size={15} />,
         onSelect: () => onSelectFocusParty(),
       });

@@ -445,6 +445,20 @@ export const BACKGROUND_EFFECT_OPTIONS = [
   { id: "ripple-rings", label: "Ripple Rings", description: "Concentric rings from the avatar", swatch: "#14b8a6", category: "pattern" },
   { id: "orbit-rings", label: "Orbit Rings", description: "Tilted orbital ellipses", swatch: "#8b5cf6", category: "pattern" },
   { id: "sunburst", label: "Sunburst", description: "Rays fanning from the top", swatch: "#eab308", category: "pattern" },
+  { id: "twilight", label: "Twilight", description: "Your accent fading down like dusk", swatch: "#7c3aed", category: "glow" },
+  { id: "halo", label: "Halo", description: "A breathing ring of light behind your avatar", swatch: "#a78bfa", category: "glow" },
+  { id: "candlelight", label: "Candlelight", description: "Warm flickering glow from below", swatch: "#f59e0b", category: "glow" },
+  { id: "lava-lamp", label: "Lava Lamp", description: "Soft blobs rising and merging", swatch: "#ec4899", category: "glow" },
+  { id: "god-rays", label: "God Rays", description: "Beams of light swaying from above", swatch: "#fde68a", category: "glow" },
+  { id: "watercolour", label: "Watercolour", description: "Pigment blooms soaked into paper", swatch: "#f472b6", category: "texture" },
+  { id: "linen", label: "Linen", description: "Fine woven threads", swatch: "#a8a29e", category: "texture" },
+  { id: "brushed-metal", label: "Brushed Metal", description: "Hairline grain with a sheen", swatch: "#94a3b8", category: "texture" },
+  { id: "topographic", label: "Topography", description: "Contour lines of a quiet hill", swatch: "#14b8a6", category: "pattern" },
+  { id: "pinstripe", label: "Pinstripe", description: "Tailored diagonal stripes", swatch: "#64748b", category: "pattern" },
+  { id: "honeycomb", label: "Honeycomb", description: "Hex cells fading from the corner", swatch: "#f59e0b", category: "pattern" },
+  { id: "rainfall", label: "Rainfall", description: "Thin streaks falling past", swatch: "#38bdf8", category: "pattern" },
+  { id: "scanlines", label: "Scanlines", description: "Slow-rolling CRT lines", swatch: "#22d3ee", category: "pattern" },
+  { id: "confetti", label: "Confetti", description: "Scattered celebratory dots", swatch: "#f472b6", category: "pattern" },
 ] as const satisfies readonly ProfileStyleOptionMeta[];
 
 export type BackgroundEffectId = (typeof BACKGROUND_EFFECT_OPTIONS)[number]["id"];
@@ -489,6 +503,25 @@ export const NAME_EFFECT_OPTIONS = [
   { id: "vaporwave", label: "Vaporwave", description: "Pink-cyan aesthetic", swatch: "linear-gradient(90deg,#f472b6,#22d3ee)", category: "retro" },
   { id: "glitch", label: "Glitch", description: "Chromatic split jitter", swatch: "linear-gradient(90deg,#22d3ee,#f0547b)", category: "retro", usesColors: true },
   { id: "retro-3d", label: "Retro 3D", description: "Stacked arcade shadow", swatch: "#f472b6", category: "retro", usesColors: true },
+  { id: "split-ink", label: "Split Ink", description: "Two inks meeting at the waist", swatch: "linear-gradient(180deg,#e9d5ff 0 54%,#f472b6 54%)", category: "custom", usesColors: true },
+  { id: "tide", label: "Tide", description: "Your colours rolling back and forth", swatch: "linear-gradient(90deg,#a78bfa,#5eead4,#a78bfa)", category: "custom", usesColors: true },
+  { id: "spotlight", label: "Spotlight", description: "A pool of light drifting over the letters", swatch: "radial-gradient(circle,#f9a8d4,#a78bfa)", category: "custom", usesColors: true },
+  { id: "heartbeat", label: "Heartbeat", description: "A gradient that beats twice and rests", swatch: "linear-gradient(90deg,#fb7185,#f472b6)", category: "custom", usesColors: true },
+  { id: "lifted", label: "Lifted", description: "Floats on a soft coloured shadow", swatch: "#c4b5fd", category: "custom", usesColors: true },
+  { id: "letterpress", label: "Letterpress", description: "Pressed into the card", swatch: "#e2e8f0", category: "custom", usesColors: true },
+  { id: "arcade", label: "Arcade", description: "Pixel shadow that blinks like a cabinet", swatch: "#fde047", category: "retro", usesColors: true },
+  { id: "prism", label: "Prism", description: "Hard spectrum bands sliding through", swatch: "linear-gradient(90deg,#f472b6,#facc15,#4ade80,#38bdf8,#a78bfa)", category: "spectrum" },
+  { id: "opal", label: "Opal", description: "Milky iridescence with a pink fire", swatch: "linear-gradient(120deg,#fdf4ff,#c7d2fe,#99f6e4,#fbcfe8)", category: "spectrum" },
+  { id: "nebula", label: "Nebula", description: "Magenta and blue clouds drifting", swatch: "linear-gradient(90deg,#c026d3,#3b82f6)", category: "spectrum" },
+  { id: "rose-gold", label: "Rose Gold", description: "Blush metal with a passing glint", swatch: "linear-gradient(180deg,#ffe4e6,#e8a0a8,#b76e79)", category: "metal" },
+  { id: "platinum", label: "Platinum", description: "Cool polished silver, glinting", swatch: "linear-gradient(180deg,#f8fafc,#94a3b8,#e2e8f0)", category: "metal" },
+  { id: "bronze", label: "Bronze", description: "Warm cast bronze", swatch: "linear-gradient(180deg,#fed7aa,#b45309,#fdba74)", category: "metal" },
+  { id: "magma", label: "Magma", description: "Glowing cracks flowing through rock", swatch: "linear-gradient(90deg,#f87171,#fde047,#f87171)", category: "elemental" },
+  { id: "electric", label: "Electric", description: "Flickering charged cyan", swatch: "#67e8f9", category: "elemental" },
+  { id: "verdant", label: "Verdant", description: "Fresh leaf greens in the breeze", swatch: "linear-gradient(90deg,#bbf7d0,#4ade80,#a3e635)", category: "elemental" },
+  { id: "moonlight", label: "Moonlight", description: "Pale silver under a soft halo", swatch: "#e0e7ff", category: "elemental" },
+  { id: "synthwave", label: "Synthwave", description: "Sunset chrome split by a horizon", swatch: "linear-gradient(180deg,#fef08a,#f472b6,#818cf8)", category: "retro" },
+  { id: "y2k", label: "Y2K Chrome", description: "Glossy bubble-blue chrome", swatch: "linear-gradient(180deg,#e0f2fe,#0284c7,#f0f9ff)", category: "retro" },
 ] as const satisfies readonly ProfileStyleOptionMeta[];
 
 export type NameEffectId = (typeof NAME_EFFECT_OPTIONS)[number]["id"];
@@ -504,6 +537,14 @@ export const NAME_FONT_OPTIONS = [
   { id: "rounded", label: "Rounded", description: "Friendly soft corners", swatch: "#e2e8f0" },
   { id: "mono", label: "Instrument", description: "Technical fixed-width", swatch: "#e2e8f0" },
   { id: "typewriter", label: "Typewriter", description: "Inked slab keys", swatch: "#e2e8f0" },
+  { id: "airy", label: "Airy", description: "Light weight, open tracking", swatch: "#e2e8f0" },
+  { id: "poster", label: "Poster", description: "Tight uppercase headline", swatch: "#e2e8f0" },
+  { id: "inscription", label: "Inscription", description: "Carved serif capitals", swatch: "#e2e8f0" },
+  { id: "flourish", label: "Flourish", description: "Bold serif italic", swatch: "#e2e8f0" },
+  { id: "couture", label: "Couture", description: "High-contrast fashion serif", swatch: "#e2e8f0" },
+  { id: "terminal", label: "Terminal", description: "Uppercase console type", swatch: "#e2e8f0" },
+  { id: "handwritten", label: "Handwritten", description: "Casual marker hand", swatch: "#e2e8f0" },
+  { id: "calligraphy", label: "Calligraphy", description: "Formal flowing script", swatch: "#e2e8f0" },
 ] as const satisfies readonly ProfileStyleOptionMeta[];
 
 export type NameFontId = (typeof NAME_FONT_OPTIONS)[number]["id"];
@@ -1354,6 +1395,14 @@ const NAME_FONT_SPECS: Record<NameFontId, NameFontSpec> = {
   rounded: { family: "'Nunito', 'Quicksand', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif", weight: "800", tracking: "0", transform: "none", fontStyle: "normal", variant: "normal" },
   mono: { family: INSTRUMENT, weight: "600", tracking: "0", transform: "none", fontStyle: "normal", variant: "normal" },
   typewriter: { family: "'Courier Prime', 'Courier New', Courier, ui-monospace, monospace", weight: "700", tracking: "0.02em", transform: "none", fontStyle: "normal", variant: "normal" },
+  airy: { family: INTERFACE, weight: "300", tracking: "0.06em", transform: "none", fontStyle: "normal", variant: "normal" },
+  poster: { family: INTERFACE, weight: "900", tracking: "-0.01em", transform: "uppercase", fontStyle: "normal", variant: "normal" },
+  inscription: { family: VOICE, weight: "600", tracking: "0.14em", transform: "uppercase", fontStyle: "normal", variant: "normal" },
+  flourish: { family: VOICE, weight: "800", tracking: "-0.01em", transform: "none", fontStyle: "italic", variant: "normal" },
+  couture: { family: "'Didot', 'Bodoni 72', 'Bodoni MT', 'Playfair Display', " + VOICE, weight: "700", tracking: "0.01em", transform: "none", fontStyle: "normal", variant: "normal" },
+  terminal: { family: INSTRUMENT, weight: "700", tracking: "0.08em", transform: "uppercase", fontStyle: "normal", variant: "normal" },
+  handwritten: { family: "'Bradley Hand', 'Segoe Print', 'Chalkboard SE', 'Comic Neue', cursive", weight: "700", tracking: "0", transform: "none", fontStyle: "normal", variant: "normal" },
+  calligraphy: { family: "'Snell Roundhand', 'Apple Chancery', 'Segoe Script', 'Brush Script MT', cursive", weight: "700", tracking: "0", transform: "none", fontStyle: "normal", variant: "normal" },
 };
 
 export function bannerGradientCss(gradient: BannerGradientConfig): string {

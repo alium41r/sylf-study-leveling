@@ -1618,7 +1618,8 @@ export function ProfileCustomizationStudio({
             role="tabpanel"
             aria-labelledby={`studio-tab-${activeTab}`}
           >
-            {panels[activeTab]}
+            {/* Keyed so each tab mounts fresh instead of reusing another tab's inputs and gallery state. */}
+            <React.Fragment key={activeTab}>{panels[activeTab]}</React.Fragment>
           </div>
 
           {isDirty && (

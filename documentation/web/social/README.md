@@ -60,9 +60,9 @@
   | Animated banner scenes | 38 |
   | Gradient presets | 24 |
   | Banner patterns | 27, with strength and drift |
-  | Background effects | 22 |
-  | Name effects | 23 |
-  | Name fonts | 10 |
+  | Background effects | 36 |
+  | Name effects | 42 |
+  | Name fonts | 18 |
   | Two-tone pairs | 47, in 7 families |
   | Accent swatches | 24 dark + 24 light |
   | Tag icons | 36 |

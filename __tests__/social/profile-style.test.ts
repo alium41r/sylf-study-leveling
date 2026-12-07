@@ -41,9 +41,9 @@ describe("lib/profile-style", () => {
     expect(BANNER_ANIMATED_OPTIONS).toHaveLength(38);
     expect(BANNER_GRADIENT_PRESETS).toHaveLength(24);
     expect(BANNER_PATTERN_OPTIONS).toHaveLength(27);
-    expect(BACKGROUND_EFFECT_OPTIONS).toHaveLength(22);
-    expect(NAME_EFFECT_OPTIONS).toHaveLength(23);
-    expect(NAME_FONT_OPTIONS).toHaveLength(10);
+    expect(BACKGROUND_EFFECT_OPTIONS).toHaveLength(36);
+    expect(NAME_EFFECT_OPTIONS).toHaveLength(42);
+    expect(NAME_FONT_OPTIONS).toHaveLength(18);
     expect(CARD_RADIUS_OPTIONS).toHaveLength(4);
     expect(CUSTOM_TAG_ICONS).toHaveLength(36);
     expect(ACCENT_SWATCHES_DARK).toHaveLength(24);

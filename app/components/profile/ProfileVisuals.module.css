@@ -341,10 +341,10 @@
 
 .bgWaveLines {
   -webkit-mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E"),
     linear-gradient(180deg, transparent 20%, #000 60%, transparent 100%);
   mask-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E"),
     linear-gradient(180deg, transparent 20%, #000 60%, transparent 100%);
   animation: pvWaveDrift calc(20s * var(--ps-speed, 1)) linear infinite;
 }
@@ -417,6 +417,230 @@
   );
   -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 0%, #000 10%, transparent 75%);
   mask-image: radial-gradient(ellipse 90% 80% at 50% 0%, #000 10%, transparent 75%);
+}
+
+/* Second wave */
+
+.bgTwilight {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, var(--ps-accent, #7c3aed) 26%, transparent) 0%, transparent 55%),
+    linear-gradient(0deg, color-mix(in oklab, var(--ps-name-color-end, #ec4899) 10%, transparent) 0%, transparent 35%);
+}
+
+.bgHalo {
+  background:
+    radial-gradient(circle at 20% 34%, transparent 0 34px, color-mix(in oklab, var(--ps-accent, #a78bfa) 34%, transparent) 40px, transparent 64px),
+    radial-gradient(circle at 20% 34%, color-mix(in oklab, var(--ps-accent, #a78bfa) 14%, transparent), transparent 46%);
+  animation: pvHalo calc(5s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvHalo {
+  from {
+    opacity: 0.55;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.bgCandlelight {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 105%, rgba(251, 191, 36, 0.3), transparent 70%),
+    radial-gradient(ellipse 40% 30% at 50% 100%, rgba(249, 115, 22, 0.28), transparent 70%);
+  transform-origin: 50% 100%;
+  animation: pvCandle calc(3.2s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes pvCandle {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: scaleY(1);
+  }
+  23% {
+    opacity: 1;
+    transform: scaleY(1.04);
+  }
+  41% {
+    opacity: 0.78;
+    transform: scaleY(0.98);
+  }
+  67% {
+    opacity: 0.95;
+    transform: scaleY(1.02);
+  }
+}
+
+.bgLavaLamp {
+  inset: -10%;
+  background:
+    radial-gradient(circle at 30% 80%, color-mix(in oklab, var(--ps-accent, #ec4899) 34%, transparent) 0 18%, transparent 30%),
+    radial-gradient(circle at 72% 60%, color-mix(in oklab, var(--ps-name-color-end, #8b5cf6) 30%, transparent) 0 14%, transparent 26%),
+    radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--ps-accent, #ec4899) 20%, transparent) 0 10%, transparent 22%);
+  background-size: 100% 200%, 100% 200%, 100% 200%;
+  filter: blur(14px);
+  animation: pvLava calc(18s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvLava {
+  from {
+    background-position: 0 100%, 0 80%, 0 60%;
+  }
+  to {
+    background-position: 0 0%, 0 20%, 0 40%;
+  }
+}
+
+.bgGodRays {
+  inset: -40% -20% 0;
+  background: repeating-conic-gradient(
+    from 200deg at 85% 0%,
+    color-mix(in oklab, var(--ps-name-color, #fde68a) 22%, transparent) 0deg 3deg,
+    transparent 3deg 9deg,
+    color-mix(in oklab, var(--ps-accent, #fde68a) 14%, transparent) 9deg 11deg,
+    transparent 11deg 18deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 80% 90% at 85% 0%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 80% 90% at 85% 0%, #000 0%, transparent 72%);
+  transform-origin: 85% 0%;
+  animation: pvRays calc(14s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvRays {
+  from {
+    transform: rotate(-4deg);
+    opacity: 0.75;
+  }
+  to {
+    transform: rotate(4deg);
+    opacity: 1;
+  }
+}
+
+.bgWatercolour {
+  inset: -8%;
+  background:
+    radial-gradient(ellipse 34% 28% at 18% 22%, color-mix(in oklab, var(--ps-accent, #f472b6) 26%, transparent), transparent 70%),
+    radial-gradient(ellipse 30% 36% at 84% 30%, color-mix(in oklab, var(--ps-name-color-end, #60a5fa) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 40% 26% at 60% 86%, color-mix(in oklab, var(--ps-accent, #f472b6) 18%, transparent), transparent 72%),
+    radial-gradient(ellipse 22% 20% at 36% 62%, color-mix(in oklab, var(--ps-name-color, #a78bfa) 14%, transparent), transparent 70%);
+  filter: blur(10px) saturate(1.1);
+}
+
+.bgLinen {
+  background-image:
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--ps-ink, #fff) 5%, transparent) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--ps-ink, #fff) 4%, transparent) 0 1px, transparent 1px 4px);
+}
+
+.bgBrushedMetal {
+  background:
+    linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--ps-ink, #fff) 9%, transparent) 45%, transparent 60%),
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--ps-ink, #fff) 4%, transparent) 0 1px, transparent 1px 2px);
+  background-size: 260% 100%, 100% 100%;
+  animation: pvBrushed calc(9s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvBrushed {
+  from {
+    background-position: 100% 0, 0 0;
+  }
+  to {
+    background-position: 0% 0, 0 0;
+  }
+}
+
+.bgTopographic {
+  background:
+    repeating-radial-gradient(ellipse 120% 80% at 80% 20%, transparent 0 13px, color-mix(in oklab, var(--ps-accent, #14b8a6) 22%, transparent) 13px 14px),
+    repeating-radial-gradient(ellipse 90% 70% at 10% 95%, transparent 0 17px, color-mix(in oklab, var(--ps-ink, #fff) 9%, transparent) 17px 18px);
+  -webkit-mask-image: linear-gradient(200deg, #000 0%, transparent 60%, #000 100%);
+  mask-image: linear-gradient(200deg, #000 0%, transparent 60%, #000 100%);
+}
+
+.bgPinstripe {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--ps-ink, #fff) 7%, transparent) 0 1px,
+    transparent 1px 9px
+  );
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%);
+  mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+
+.bgHoneycomb {
+  background-color: color-mix(in oklab, var(--ps-accent, #f59e0b) 55%, transparent);
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, transparent 70%);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, transparent 70%);
+  -webkit-mask-size: 28px 48px, 100% 100%;
+  mask-size: 28px 48px, 100% 100%;
+  -webkit-mask-repeat: repeat, no-repeat;
+  mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.bgRainfall {
+  background-image:
+    repeating-linear-gradient(100deg, transparent 0 22px, color-mix(in oklab, var(--ps-accent, #38bdf8) 26%, transparent) 22px 23px, transparent 23px 47px),
+    repeating-linear-gradient(100deg, transparent 0 35px, color-mix(in oklab, var(--ps-ink, #fff) 12%, transparent) 35px 36px, transparent 36px 61px);
+  background-size: 100% 90px, 100% 140px;
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent 90%);
+  mask-image: linear-gradient(180deg, #000 10%, transparent 90%);
+  animation: pvRain calc(1.8s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvRain {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: -16px 90px, -24px 140px;
+  }
+}
+
+.bgScanlines {
+  background: repeating-linear-gradient(
+    0deg,
+    color-mix(in oklab, var(--ps-accent, #22d3ee) 10%, transparent) 0 1px,
+    transparent 1px 4px
+  );
+  background-size: 100% 4px;
+  animation: pvScan calc(2s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvScan {
+  to {
+    background-position: 0 8px;
+  }
+}
+
+.bgConfetti {
+  background:
+    radial-gradient(circle at 8% 14%, color-mix(in oklab, var(--ps-accent, #f472b6) 60%, transparent) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 26% 6%, color-mix(in oklab, var(--ps-name-color-end, #facc15) 55%, transparent) 0 1.6px, transparent 2px),
+    radial-gradient(circle at 44% 18%, color-mix(in oklab, var(--ps-name-color, #38bdf8) 50%, transparent) 0 2.2px, transparent 2.7px),
+    radial-gradient(circle at 63% 9%, color-mix(in oklab, var(--ps-accent, #f472b6) 55%, transparent) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 81% 22%, color-mix(in oklab, var(--ps-name-color-end, #facc15) 55%, transparent) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 93% 8%, color-mix(in oklab, var(--ps-name-color, #38bdf8) 50%, transparent) 0 1.4px, transparent 1.9px),
+    radial-gradient(circle at 70% 40%, color-mix(in oklab, var(--ps-accent, #f472b6) 40%, transparent) 0 1.4px, transparent 1.9px),
+    radial-gradient(circle at 90% 55%, color-mix(in oklab, var(--ps-name-color-end, #facc15) 40%, transparent) 0 1.8px, transparent 2.3px);
+  animation: pvConfetti calc(6s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvConfetti {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(6px);
+  }
 }
 
 /* ─── Display name ─── */
@@ -823,6 +1047,416 @@
     2px 2px 0 color-mix(in oklab, var(--ps-name-color-end, #0e7490) 40%, #fff),
     3px 3px 0 color-mix(in oklab, var(--ps-name-color-end, #0e7490) 28%, #fff),
     4px 4px 5px rgba(15, 23, 42, 0.12);
+}
+
+/* ─── Name styles, second wave ─── */
+
+.nameSplit,
+.nameTide,
+.nameSpotlight,
+.nameHeartbeat,
+.namePrism,
+.nameOpal,
+.nameNebula,
+.nameRoseGold,
+.namePlatinum,
+.nameBronze,
+.nameMagma,
+.nameVerdant,
+.nameSynthwave,
+.nameY2k {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.nameSplit {
+  background-image: linear-gradient(
+    180deg,
+    var(--ps-name-color, #e9d5ff) 0 54%,
+    var(--ps-name-color-end, #f472b6) 54% 100%
+  );
+}
+
+.nameTide {
+  background-image: linear-gradient(
+    90deg,
+    var(--ps-name-color, #a78bfa),
+    var(--ps-name-color-end, #5eead4),
+    var(--ps-name-color, #a78bfa),
+    var(--ps-name-color-end, #5eead4)
+  );
+  background-size: 300% 100%;
+  animation: pvTide calc(6s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvTide {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+.nameSpotlight {
+  background-image:
+    radial-gradient(28% 140% at 50% 50%, var(--ps-name-color-end, #f9a8d4) 0%, transparent 100%),
+    linear-gradient(var(--ps-name-color, #a78bfa), var(--ps-name-color, #a78bfa));
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  animation: pvSpotlight calc(5.5s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvSpotlight {
+  from {
+    background-position: 100% 0, 0 0;
+  }
+  to {
+    background-position: 0% 0, 0 0;
+  }
+}
+
+.nameHeartbeat {
+  display: inline-block;
+  background-image: linear-gradient(90deg, var(--ps-name-color, #fb7185), var(--ps-name-color-end, #f472b6));
+  transform-origin: 50% 60%;
+  animation: pvHeartbeat calc(2.4s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes pvHeartbeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  10%,
+  30% {
+    transform: scale(1.045);
+  }
+  20% {
+    transform: scale(1.01);
+  }
+}
+
+.nameLifted {
+  color: var(--ps-name-color, #c4b5fd);
+  text-shadow:
+    0 1px 0 color-mix(in oklab, var(--ps-name-color, #c4b5fd) 60%, #000),
+    0 6px 14px color-mix(in oklab, var(--ps-name-color-end, #7c3aed) 55%, transparent);
+}
+
+.nameLetterpress {
+  color: var(--ps-name-color, #e2e8f0);
+  text-shadow:
+    0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.nameArcade {
+  color: var(--ps-name-color, #fde047);
+  animation: pvArcade calc(1.6s * var(--ps-speed, 1)) steps(1, end) infinite;
+}
+
+@keyframes pvArcade {
+  0%,
+  100% {
+    text-shadow:
+      2px 0 0 var(--ps-name-color-end, #f97316),
+      0 2px 0 var(--ps-name-color-end, #f97316),
+      2px 2px 0 color-mix(in oklab, var(--ps-name-color-end, #f97316) 70%, #000);
+  }
+  50% {
+    text-shadow:
+      3px 0 0 var(--ps-name-color-end, #f97316),
+      0 3px 0 var(--ps-name-color-end, #f97316),
+      3px 3px 0 color-mix(in oklab, var(--ps-name-color-end, #f97316) 70%, #000);
+  }
+}
+
+.namePrism {
+  background-image: repeating-linear-gradient(
+    100deg,
+    #f472b6 0 18px,
+    #facc15 18px 36px,
+    #4ade80 36px 54px,
+    #38bdf8 54px 72px,
+    #a78bfa 72px 90px
+  );
+  background-size: 90px 100%;
+  animation: pvNamePrism calc(4s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 5px rgba(167, 139, 250, 0.35));
+}
+
+@keyframes pvNamePrism {
+  to {
+    background-position: 90px 0;
+  }
+}
+
+.nameOpal {
+  background-image: linear-gradient(120deg, #fdf4ff, #c7d2fe, #99f6e4, #fbcfe8, #fef3c7, #fdf4ff);
+  background-size: 300% 100%;
+  animation: pvTextFlow calc(10s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 6px rgba(244, 114, 182, 0.35));
+}
+
+.nameNebula {
+  background-image:
+    radial-gradient(circle at 20% 50%, #f0abfc 0%, transparent 45%),
+    radial-gradient(circle at 75% 40%, #93c5fd 0%, transparent 45%),
+    linear-gradient(90deg, #a855f7, #ec4899, #6366f1, #a855f7);
+  background-size: 200% 100%, 220% 100%, 300% 100%;
+  animation: pvNebulaText calc(11s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.4));
+}
+
+@keyframes pvNebulaText {
+  from {
+    background-position: 0% 0, 100% 0, 0% 0;
+  }
+  to {
+    background-position: 100% 0, 0% 0, 100% 0;
+  }
+}
+
+.nameRoseGold,
+.namePlatinum {
+  background-size: 250% 100%, 100% 100%;
+  animation: pvGoldGlint calc(4.8s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+.nameRoseGold {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.85) 50%, transparent 60%),
+    linear-gradient(180deg, #ffe4e6 0%, #f4b4b4 40%, #9f5260 52%, #c98a8f 66%, #fde2e4 100%);
+  filter: drop-shadow(0 1px 0 rgba(76, 5, 25, 0.45));
+}
+
+.namePlatinum {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%),
+    linear-gradient(180deg, #f8fafc 0%, #e2e8f0 40%, #64748b 52%, #cbd5e1 66%, #f1f5f9 100%);
+  filter: drop-shadow(0 1px 0 rgba(15, 23, 42, 0.45));
+}
+
+.nameBronze {
+  background-image: linear-gradient(180deg, #fed7aa 0%, #f59e0b 40%, #92400e 52%, #d97706 66%, #fdba74 100%);
+  filter: drop-shadow(0 1px 0 rgba(69, 26, 3, 0.5));
+}
+
+.nameMagma {
+  background-image: linear-gradient(
+    90deg,
+    #f87171 0%,
+    #fb923c 18%,
+    #fde047 24%,
+    #fb923c 30%,
+    #ef4444 46%,
+    #f87171 60%,
+    #fde047 70%,
+    #f87171 80%,
+    #f87171 100%
+  );
+  background-size: 250% 100%;
+  animation: pvTextFlow calc(9s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.45));
+}
+
+.nameElectric {
+  color: #a5f3fc;
+  animation: pvElectric calc(3.2s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvElectric {
+  0%,
+  18%,
+  22%,
+  60%,
+  64%,
+  100% {
+    text-shadow: 0 0 4px rgba(103, 232, 249, 0.8), 0 0 14px rgba(34, 211, 238, 0.55);
+  }
+  20%,
+  62% {
+    text-shadow: 0 0 1px rgba(103, 232, 249, 0.4);
+  }
+  21% {
+    text-shadow: 0 0 6px #fff, 0 0 22px rgba(34, 211, 238, 0.9);
+  }
+}
+
+.nameVerdant {
+  background-image: linear-gradient(90deg, #bbf7d0, #4ade80, #a3e635, #86efac, #bbf7d0);
+  background-size: 300% 100%;
+  animation: pvTextFlow calc(9s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 5px rgba(74, 222, 128, 0.3));
+}
+
+.nameMoonlight {
+  color: #e0e7ff;
+  animation: pvMoonlight calc(5s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvMoonlight {
+  from {
+    text-shadow: 0 0 6px rgba(199, 210, 254, 0.35), 0 0 18px rgba(129, 140, 248, 0.18);
+  }
+  to {
+    text-shadow: 0 0 10px rgba(224, 231, 255, 0.7), 0 0 28px rgba(129, 140, 248, 0.4);
+  }
+}
+
+.nameSynthwave {
+  background-image: linear-gradient(
+    180deg,
+    #fef08a 0%,
+    #fb923c 38%,
+    #f472b6 50%,
+    #fdf4ff 50% 54%,
+    #c084fc 54%,
+    #818cf8 100%
+  );
+  filter: drop-shadow(0 0 6px rgba(244, 114, 182, 0.45));
+}
+
+.nameY2k {
+  background-image: linear-gradient(180deg, #f0f9ff 0%, #7dd3fc 44%, #0284c7 50%, #38bdf8 62%, #e0f2fe 100%);
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.6)) drop-shadow(0 2px 4px rgba(2, 132, 199, 0.45));
+}
+
+/* Light cards: deeper palettes for the second wave. */
+.nameLifted[data-surface="light"] {
+  text-shadow:
+    0 1px 0 color-mix(in oklab, var(--ps-name-color, #5b21b6) 40%, #fff),
+    0 6px 12px color-mix(in oklab, var(--ps-name-color-end, #7c3aed) 30%, transparent);
+}
+
+.nameLetterpress[data-surface="light"] {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85),
+    0 -1px 0 rgba(15, 23, 42, 0.18);
+}
+
+.namePrism[data-surface="light"] {
+  background-image: repeating-linear-gradient(
+    100deg,
+    #be185d 0 18px,
+    #a16207 18px 36px,
+    #15803d 36px 54px,
+    #0369a1 54px 72px,
+    #6d28d9 72px 90px
+  );
+  filter: drop-shadow(0 0 3px rgba(109, 40, 217, 0.15));
+}
+
+.nameOpal[data-surface="light"] {
+  background-image: linear-gradient(120deg, #7e22ce, #3730a3, #0f766e, #be185d, #a16207, #7e22ce);
+  filter: drop-shadow(0 0 4px rgba(190, 24, 93, 0.15));
+}
+
+.nameNebula[data-surface="light"] {
+  background-image:
+    radial-gradient(circle at 20% 50%, #a21caf 0%, transparent 45%),
+    radial-gradient(circle at 75% 40%, #1d4ed8 0%, transparent 45%),
+    linear-gradient(90deg, #6b21a8, #9d174d, #3730a3, #6b21a8);
+  filter: drop-shadow(0 0 4px rgba(107, 33, 168, 0.18));
+}
+
+.nameRoseGold[data-surface="light"] {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%),
+    linear-gradient(180deg, #9f1239 0%, #881337 40%, #4c0519 52%, #7f1d3a 66%, #9f1239 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6));
+}
+
+.namePlatinum[data-surface="light"] {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.7) 50%, transparent 60%),
+    linear-gradient(180deg, #475569 0%, #334155 40%, #0f172a 52%, #1e293b 66%, #475569 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7));
+}
+
+.nameBronze[data-surface="light"] {
+  background-image: linear-gradient(180deg, #92400e 0%, #78350f 40%, #451a03 52%, #7c2d12 66%, #92400e 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6));
+}
+
+.nameMagma[data-surface="light"] {
+  background-image: linear-gradient(
+    90deg,
+    #991b1b 0%,
+    #c2410c 18%,
+    #b45309 24%,
+    #c2410c 30%,
+    #7f1d1d 46%,
+    #991b1b 60%,
+    #b45309 70%,
+    #991b1b 80%,
+    #991b1b 100%
+  );
+  filter: drop-shadow(0 0 4px rgba(194, 65, 12, 0.2));
+}
+
+.nameElectric[data-surface="light"] {
+  color: #0e7490;
+  animation-name: pvElectricLight;
+}
+
+@keyframes pvElectricLight {
+  0%,
+  18%,
+  22%,
+  60%,
+  64%,
+  100% {
+    text-shadow: 0 0 6px rgba(14, 116, 144, 0.3);
+  }
+  20%,
+  62% {
+    text-shadow: none;
+  }
+  21% {
+    text-shadow: 0 0 10px rgba(6, 182, 212, 0.55);
+  }
+}
+
+.nameVerdant[data-surface="light"] {
+  background-image: linear-gradient(90deg, #166534, #15803d, #3f6212, #14532d, #166534);
+  filter: drop-shadow(0 0 3px rgba(21, 128, 61, 0.15));
+}
+
+.nameMoonlight[data-surface="light"] {
+  color: #3730a3;
+  animation-name: pvMoonlightLight;
+}
+
+@keyframes pvMoonlightLight {
+  from {
+    text-shadow: 0 0 4px rgba(99, 102, 241, 0.15);
+  }
+  to {
+    text-shadow: 0 0 10px rgba(99, 102, 241, 0.35);
+  }
+}
+
+.nameSynthwave[data-surface="light"] {
+  background-image: linear-gradient(
+    180deg,
+    #b45309 0%,
+    #c2410c 38%,
+    #be185d 50%,
+    #4c1d95 50% 54%,
+    #7e22ce 54%,
+    #4338ca 100%
+  );
+  filter: drop-shadow(0 0 3px rgba(190, 24, 93, 0.2));
+}
+
+.nameY2k[data-surface="light"] {
+  background-image: linear-gradient(180deg, #0369a1 0%, #075985 44%, #082f49 50%, #0c4a6e 62%, #0369a1 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.75)) drop-shadow(0 2px 3px rgba(3, 105, 161, 0.2));
 }
 
 /* ─── Custom tag ─── */

@@ -1,0 +1,536 @@
+/* ============================================================================
+   Sylf Avatar Decorations — layered SVG motion
+   Every animated node reads --d (base duration) × --ps-speed (Motion speed)
+   and --dl (delay), so one profile setting paces the whole decoration.
+   ============================================================================ */
+
+.layer {
+  position: absolute;
+  inset: -22%;
+  width: 144%;
+  height: 144%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+  filter: drop-shadow(0 0 var(--dec-glow-size, 1.6px) var(--dec-glow, transparent));
+}
+
+.compact .fine {
+  display: none;
+}
+
+/* ─── Rotation ─── */
+
+.spin,
+.spinRev {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: decSpin calc(var(--d, 24s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+.spinRev {
+  animation-direction: reverse;
+}
+
+.spinLocal {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decSpin calc(var(--d, 12s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+@keyframes decSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ─── Breathing & hovering ─── */
+
+.pulse {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: decPulse calc(var(--d, 3.2s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.975);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
+
+.breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: decBreathe calc(var(--d, 4s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decBreathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.float {
+  animation: decFloat calc(var(--d, 3.6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.4px);
+  }
+}
+
+.twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decTwinkle calc(var(--d, 2.4s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decTwinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.45) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1) rotate(45deg);
+  }
+}
+
+.blink {
+  animation: decBlink calc(var(--d, 2.6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decBlink {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.flicker {
+  animation: decFlicker calc(var(--d, 3s) * var(--ps-speed, 1)) steps(1, end) var(--dl, 0s) infinite;
+}
+
+@keyframes decFlicker {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  8% {
+    opacity: 0.35;
+  }
+  10% {
+    opacity: 1;
+  }
+  46% {
+    opacity: 0.7;
+  }
+  48% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.55;
+  }
+  74% {
+    opacity: 0.95;
+  }
+}
+
+.beat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decBeat calc(var(--d, 1.6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decBeat {
+  0%,
+  40%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.22);
+  }
+  28% {
+    transform: scale(1.06);
+  }
+}
+
+.pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decPop calc(var(--d, 3s) * var(--ps-speed, 1)) cubic-bezier(0.16, 1, 0.3, 1) var(--dl, 0s) infinite;
+}
+
+@keyframes decPop {
+  0%,
+  100% {
+    transform: scale(0.2) rotate(-20deg);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.18) rotate(8deg);
+    opacity: 1;
+  }
+  30%,
+  70% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+/* ─── Organic sway ─── */
+
+.flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: decFlame calc(var(--d, 1.4s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+@keyframes decFlame {
+  0% {
+    transform: scale(0.94, 0.78) skewX(-4deg);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.04, 1.08) skewX(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.98, 1.16) skewX(-2deg);
+    opacity: 0.9;
+  }
+}
+
+.sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: decSway calc(var(--d, 3.4s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+.swayTop {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: decSway calc(var(--d, 2.6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+@keyframes decSway {
+  from {
+    transform: rotate(calc(var(--sw, 7deg) * -1));
+  }
+  to {
+    transform: rotate(var(--sw, 7deg));
+  }
+}
+
+.twitch {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: decTwitch calc(var(--d, 4.5s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decTwitch {
+  0%,
+  78%,
+  100% {
+    transform: rotate(0deg);
+  }
+  82% {
+    transform: rotate(var(--tw, -9deg));
+  }
+  86% {
+    transform: rotate(calc(var(--tw, -9deg) * -0.4));
+  }
+  90% {
+    transform: rotate(var(--tw, -9deg));
+  }
+}
+
+.flap {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decFlap calc(var(--d, 0.5s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+@keyframes decFlap {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.28);
+  }
+}
+
+.wingL,
+.wingR {
+  transform-box: fill-box;
+  animation: decWing calc(var(--d, 2.4s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+.wingL {
+  transform-origin: 100% 60%;
+}
+
+.wingR {
+  transform-origin: 0% 60%;
+  --wing: -1;
+}
+
+@keyframes decWing {
+  0%,
+  100% {
+    transform: rotate(calc(var(--wing, 1) * 4deg)) scaleY(1);
+  }
+  45% {
+    transform: rotate(calc(var(--wing, 1) * -16deg)) scaleY(0.82);
+  }
+}
+
+/* ─── Travel ─── */
+
+.rise {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decRise calc(var(--d, 3.6s) * var(--ps-speed, 1)) ease-out var(--dl, 0s) infinite;
+}
+
+@keyframes decRise {
+  0% {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--rx, 2px), calc(var(--ry, 16px) * -1)) scale(1.05);
+    opacity: 0;
+  }
+}
+
+.fall {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: decFall calc(var(--d, 4.4s) * var(--ps-speed, 1)) ease-in var(--dl, 0s) infinite;
+}
+
+@keyframes decFall {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--fx, 6px), var(--fy, 20px)) rotate(var(--fr, 220deg));
+    opacity: 0;
+  }
+}
+
+.oscX {
+  animation: decOscX calc(var(--d, 6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+.oscY {
+  animation: decOscY calc(var(--d, 6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite alternate;
+}
+
+@keyframes decOscX {
+  from {
+    transform: translateX(calc(var(--ax, 40px) * -1));
+  }
+  to {
+    transform: translateX(var(--ax, 40px));
+  }
+}
+
+@keyframes decOscY {
+  from {
+    transform: translateY(calc(var(--ay, 14px) * -1));
+  }
+  to {
+    transform: translateY(var(--ay, 14px));
+  }
+}
+
+.scan {
+  animation: decScan calc(var(--d, 2.8s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+@keyframes decScan {
+  from {
+    transform: translateY(-34px);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(34px);
+    opacity: 0;
+  }
+}
+
+.ping {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+  animation: decPing calc(var(--d, 2.8s) * var(--ps-speed, 1)) cubic-bezier(0.2, 0.7, 0.3, 1) var(--dl, 0s) infinite;
+}
+
+@keyframes decPing {
+  from {
+    transform: scale(0.86);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+/* ─── Stroke motion ─── */
+
+.dashFlow {
+  animation: decDash calc(var(--d, 2s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+@keyframes decDash {
+  to {
+    stroke-dashoffset: calc(var(--dash, 24) * -1);
+  }
+}
+
+.sweep {
+  animation: decSweep calc(var(--d, 8s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+@keyframes decSweep {
+  from {
+    stroke-dashoffset: var(--circ, 245);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.draw {
+  animation: decDraw calc(var(--d, 6s) * var(--ps-speed, 1)) ease-in-out var(--dl, 0s) infinite;
+}
+
+@keyframes decDraw {
+  0% {
+    stroke-dashoffset: var(--len, 300);
+  }
+  45%,
+  80% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: calc(var(--len, 300) * -1);
+  }
+}
+
+/* ─── Glitch & lightning ─── */
+
+.glitch {
+  animation: decGlitch calc(var(--d, 2.2s) * var(--ps-speed, 1)) steps(1, end) var(--dl, 0s) infinite;
+}
+
+@keyframes decGlitch {
+  0%,
+  86%,
+  100% {
+    transform: translate(0, 0);
+  }
+  88% {
+    transform: translate(-1.6px, 0.6px);
+  }
+  91% {
+    transform: translate(1.8px, -0.6px);
+  }
+  94% {
+    transform: translate(-0.8px, 0);
+  }
+}
+
+.strike {
+  animation: decStrike calc(var(--d, 3.4s) * var(--ps-speed, 1)) linear var(--dl, 0s) infinite;
+}
+
+@keyframes decStrike {
+  0%,
+  62%,
+  100% {
+    opacity: 0;
+  }
+  64% {
+    opacity: 1;
+  }
+  67% {
+    opacity: 0.2;
+  }
+  70% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0;
+  }
+}
+
+.glitchBar {
+  animation: decGlitchBar calc(var(--d, 2.6s) * var(--ps-speed, 1)) steps(1, end) var(--dl, 0s) infinite;
+}
+
+@keyframes decGlitchBar {
+  0%,
+  70%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  72% {
+    opacity: 0.9;
+    transform: translateX(-3px);
+  }
+  76% {
+    opacity: 0.6;
+    transform: translateX(4px);
+  }
+  80% {
+    opacity: 0;
+  }
+}
+
+/* ─── Reduced motion ─── */
+
+@media (prefers-reduced-motion: reduce) {
+  .layer * {
+    animation: none !important;
+  }
+}
+
+:global([data-motion="off"]) .layer *,
+:global([data-aloft-motion-reduced="true"]) .layer * {
+  animation: none !important;
+}

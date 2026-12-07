@@ -27,6 +27,7 @@ import {
   ProfileBackgroundLayer,
   ProfileBanner,
   ProfileEffectLayer,
+  profileCardSkinClass,
   StatusThoughtBubble,
   StyledDisplayName,
   type VisualPresence,
@@ -251,42 +252,6 @@ function AttributeRadar({ values }: { values: Record<CognitiveStatKey, number> }
       })}
     </svg>
   );
-}
-
-/* ─── Card Class Helpers ─────────────────────────────────────────────────── */
-
-function cardStyleClass(style: ProfileStyleConfig["cardStyle"]): string {
-  switch (style) {
-    case "gradient":
-      return styles.cardGradient;
-    case "glass":
-      return styles.cardGlass;
-    case "frosted":
-      return styles.cardFrosted;
-    case "velvet":
-      return styles.cardVelvet;
-    case "midnight":
-      return styles.cardMidnight;
-    default:
-      return styles.cardSolid;
-  }
-}
-
-function borderStyleClass(style: ProfileStyleConfig["borderStyle"]): string {
-  switch (style) {
-    case "glow":
-      return styles.borderGlow;
-    case "gradient":
-      return styles.borderGradient;
-    case "prismatic":
-      return styles.borderPrismatic;
-    case "neon":
-      return styles.borderNeon;
-    case "double":
-      return styles.borderDouble;
-    default:
-      return styles.borderSubtle;
-  }
 }
 
 const FEATURED_BADGE_LABELS: Record<string, string> = {
@@ -983,13 +948,6 @@ function DiscordProfileCard({
   const statCap = getStatCap(dossier.level ?? 1);
   const nextRank = getNextRank(dossier.level ?? 1);
 
-  const avatarFrameShapeClass =
-    style.avatarShape === "hex"
-      ? styles.avatarRingHex
-      : style.avatarShape === "squircle"
-        ? styles.avatarRingSquircle
-        : "";
-
   const displayName = dossier.name || dossier.username || "Scholar";
 
   // Merge connectedAccounts + socialLinks into clean clickable items
@@ -1020,13 +978,13 @@ function DiscordProfileCard({
 
   return (
     <div
-      className={`${styles.profileCard} ${cardStyleClass(style.cardStyle)} ${borderStyleClass(style.borderStyle)} ${
+      className={`${styles.profileCard} ${profileCardSkinClass(style)} ${
         previewMode ? styles.cardPreview : ""
       }`}
       style={compiledVars as React.CSSProperties}
     >
       <ProfileBackgroundLayer style={style} />
-      <ProfileEffectLayer effect={style.profileEffect} />
+      <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} />
 
       {/* Floating Hero Controls */}
       {!previewMode && (
@@ -1208,7 +1166,7 @@ function DiscordProfileCard({
             previewMode ? styles.avatarIdentityHeaderPreview : ""
           }`}
         >
-          <div className={`${styles.avatarRingFrame} ${avatarFrameShapeClass}`}>
+          <div className={styles.avatarRingFrame}>
             <DecoratedAvatar
               avatarUrl={dossier.avatarUrl}
               name={dossier.name}
@@ -1216,6 +1174,8 @@ function DiscordProfileCard({
               size={avatarSize}
               style={style}
               presence={presence}
+              plate
+              plateWidth={5}
             />
           </div>
 

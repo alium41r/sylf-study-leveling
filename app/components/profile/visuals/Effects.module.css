@@ -1,0 +1,692 @@
+/* ============================================================================
+   Sylf Profile Effects — particle tracks + ambient light layers
+   A particle is four nested spans:
+     .track   travels across the layer (translate % = % of the layer)
+     .anchor  start position inside the track
+     .sway    secondary lateral motion (sway or wander)
+     .spin    rotation (spin, tumble, rock)
+     .shape   the drawn particle (optional twinkle)
+   Durations multiply by --ps-speed (the profile's Motion speed).
+   ============================================================================ */
+
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 4;
+  border-radius: inherit;
+}
+
+.track {
+  position: absolute;
+  inset: 0;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+  will-change: transform, opacity;
+}
+
+.anchor {
+  position: absolute;
+  display: block;
+}
+
+.sway,
+.spin,
+.shape {
+  display: block;
+  animation-iteration-count: infinite;
+}
+
+.shape {
+  position: relative;
+  line-height: 0;
+}
+
+.shape svg {
+  display: block;
+  overflow: visible;
+}
+
+/* ─── Track motions ─── */
+
+.mFall {
+  animation-name: fxFall;
+}
+
+.mFallSlant {
+  animation-name: fxFallSlant;
+}
+
+.mRise {
+  animation-name: fxRise;
+}
+
+.mDriftRight {
+  animation-name: fxDriftRight;
+}
+
+.mDriftLeft {
+  animation-name: fxDriftLeft;
+}
+
+.mStreak {
+  animation-name: fxStreak;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1);
+}
+
+@keyframes fxFall {
+  0% {
+    transform: translate3d(0, -12%, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 108%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fxFallSlant {
+  0% {
+    transform: translate3d(-12%, -12%, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(22%, 108%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fxRise {
+  0% {
+    transform: translate3d(0, 108%, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -14%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fxDriftRight {
+  0% {
+    transform: translate3d(-14%, 0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(112%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fxDriftLeft {
+  0% {
+    transform: translate3d(112%, 0, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-14%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fxStreak {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  22% {
+    transform: translate3d(var(--sx, 260px), var(--sy, 166px), 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(var(--sx, 260px), var(--sy, 166px), 0);
+    opacity: 0;
+  }
+}
+
+/* ─── Secondary motion ─── */
+
+.swaying {
+  animation-name: fxSway;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes fxSway {
+  from {
+    transform: translateX(calc(var(--sw, 16px) * -1));
+  }
+  to {
+    transform: translateX(var(--sw, 16px));
+  }
+}
+
+.wandering {
+  animation-name: fxWander;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes fxWander {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(var(--wx, 12px), calc(var(--wy, 10px) * -1));
+  }
+  50% {
+    transform: translate(calc(var(--wx, 12px) * 0.4), calc(var(--wy, 10px) * -1.6));
+  }
+  75% {
+    transform: translate(calc(var(--wx, 12px) * -0.8), calc(var(--wy, 10px) * -0.6));
+  }
+}
+
+.spinning {
+  animation-name: fxSpin;
+  animation-timing-function: linear;
+}
+
+@keyframes fxSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tumbling {
+  animation-name: fxTumble;
+  animation-timing-function: linear;
+}
+
+@keyframes fxTumble {
+  0% {
+    transform: rotate(0deg) scaleX(1);
+  }
+  25% {
+    transform: rotate(90deg) scaleX(0.25);
+  }
+  50% {
+    transform: rotate(180deg) scaleX(-1);
+  }
+  75% {
+    transform: rotate(270deg) scaleX(-0.25);
+  }
+  100% {
+    transform: rotate(360deg) scaleX(1);
+  }
+}
+
+.rocking {
+  animation-name: fxRock;
+  animation-direction: alternate;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes fxRock {
+  from {
+    transform: rotate(-28deg);
+  }
+  to {
+    transform: rotate(28deg);
+  }
+}
+
+.twinkling {
+  animation-name: fxTwinkle;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes fxTwinkle {
+  0%,
+  100% {
+    transform: scale(0.45);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+/* ─── Shapes ─── */
+
+.round {
+  border-radius: 999px;
+}
+
+.streak {
+  border-radius: 999px;
+  transform-origin: 100% 50%;
+}
+
+.streak::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 8px 2px var(--c, #ffffff);
+}
+
+.comet::after {
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  right: -4px;
+  box-shadow: 0 0 18px 6px var(--c, #67e8f9), 0 0 4px 1px #ffffff;
+}
+
+.glyph {
+  font-family: var(--aloft-font-instrument, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wingFlap {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fxWingFlap 0.34s ease-in-out infinite alternate;
+}
+
+@keyframes fxWingFlap {
+  to {
+    transform: scaleX(0.24);
+  }
+}
+
+/* ─── Ambient layers ─── */
+
+.ambient {
+  position: absolute;
+  pointer-events: none;
+}
+
+.aurora {
+  inset: -20% -20% auto;
+  height: 70%;
+  background:
+    linear-gradient(112deg, transparent 14%, rgba(53, 226, 181, 0.24) 32%, rgba(64, 186, 251, 0.16) 46%, transparent 62%),
+    linear-gradient(98deg, transparent 38%, rgba(127, 104, 236, 0.24) 58%, rgba(219, 89, 247, 0.14) 70%, transparent 86%);
+  filter: blur(20px);
+  transform-origin: 50% 0;
+  animation: fxAurora calc(11s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+.aurora2 {
+  inset: -10% -30% auto;
+  height: 50%;
+  background: linear-gradient(120deg, transparent 20%, rgba(167, 243, 208, 0.16) 40%, transparent 55%, rgba(196, 181, 253, 0.18) 72%, transparent 88%);
+  filter: blur(14px);
+  animation: fxAurora calc(15s * var(--ps-speed, 1)) ease-in-out -4s infinite alternate-reverse;
+}
+
+@keyframes fxAurora {
+  0% {
+    transform: translateX(-8%) skewX(-8deg) scaleY(0.9);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateX(4%) skewX(6deg) scaleY(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(10%) skewX(-4deg) scaleY(1);
+    opacity: 0.8;
+  }
+}
+
+.prism {
+  inset: -40%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.12) 45%,
+    rgba(240, 84, 123, 0.12) 47%,
+    rgba(242, 204, 31, 0.12) 49%,
+    rgba(77, 239, 119, 0.12) 51%,
+    rgba(64, 186, 251, 0.14) 53%,
+    rgba(219, 89, 247, 0.12) 55%,
+    transparent 62%
+  );
+  animation: fxSweep calc(6.5s * var(--ps-speed, 1)) cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+@keyframes fxSweep {
+  0% {
+    transform: translateX(-46%);
+  }
+  60%,
+  100% {
+    transform: translateX(46%);
+  }
+}
+
+.holo {
+  inset: 0;
+  background:
+    linear-gradient(125deg, rgba(255, 0, 128, 0.1), rgba(255, 220, 0, 0.1), rgba(0, 255, 170, 0.1), rgba(0, 170, 255, 0.12), rgba(190, 0, 255, 0.1), rgba(255, 0, 128, 0.1));
+  background-size: 300% 300%;
+  mix-blend-mode: screen;
+  animation: fxHolo calc(8s * var(--ps-speed, 1)) linear infinite;
+}
+
+.holoGlint {
+  inset: -50%;
+  background: repeating-linear-gradient(115deg, transparent 0 18px, rgba(255, 255, 255, 0.06) 18px 20px, transparent 20px 34px);
+  animation: fxSweep calc(9s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes fxHolo {
+  to {
+    background-position: 300% 300%;
+  }
+}
+
+.rays {
+  left: -30%;
+  right: -30%;
+  top: -40%;
+  height: 120%;
+  background: repeating-conic-gradient(
+    from 160deg at 50% 0%,
+    var(--ray, rgba(253, 230, 138, 0.16)) 0deg 4deg,
+    transparent 4deg 13deg
+  );
+  mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 0%, #000 20%, transparent 72%);
+  transform-origin: 50% 0%;
+  animation: fxRays calc(14s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes fxRays {
+  from {
+    transform: rotate(-6deg);
+    opacity: 0.6;
+  }
+  to {
+    transform: rotate(6deg);
+    opacity: 1;
+  }
+}
+
+.fog {
+  left: -60%;
+  right: -60%;
+  height: 46%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(226, 232, 240, 0.22), transparent 65%);
+  filter: blur(10px);
+  animation: fxFog calc(18s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes fxFog {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(12%);
+  }
+}
+
+.flash {
+  inset: 0;
+  background: radial-gradient(ellipse at 30% 0%, rgba(224, 231, 255, 0.55), rgba(199, 210, 254, 0.12) 60%, transparent);
+  opacity: 0;
+  animation: fxFlash calc(7s * var(--ps-speed, 1)) linear infinite;
+}
+
+.bolt {
+  top: 0;
+  left: 22%;
+  width: 26%;
+  height: 46%;
+  opacity: 0;
+  animation: fxFlash calc(7s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 6px rgba(199, 210, 254, 0.9));
+}
+
+@keyframes fxFlash {
+  0%,
+  60%,
+  100% {
+    opacity: 0;
+  }
+  61% {
+    opacity: 1;
+  }
+  63% {
+    opacity: 0.15;
+  }
+  65% {
+    opacity: 0.9;
+  }
+  72% {
+    opacity: 0;
+  }
+}
+
+.scanlines {
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px);
+}
+
+.scanBand {
+  left: 0;
+  right: 0;
+  height: 18%;
+  background: linear-gradient(180deg, transparent, rgba(34, 211, 238, 0.12), transparent);
+  animation: fxScanBand calc(4.5s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes fxScanBand {
+  from {
+    transform: translateY(-120%);
+  }
+  to {
+    transform: translateY(620%);
+  }
+}
+
+.glitchBar {
+  left: 0;
+  right: 0;
+  height: 3%;
+  background: linear-gradient(90deg, transparent, rgba(240, 84, 123, 0.4), rgba(34, 211, 238, 0.4), transparent);
+  opacity: 0;
+  animation: fxGlitchBar calc(3.4s * var(--ps-speed, 1)) steps(1, end) infinite;
+}
+
+@keyframes fxGlitchBar {
+  0%,
+  78%,
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(-6%);
+  }
+  84% {
+    opacity: 0.6;
+    transform: translateX(8%);
+  }
+  88% {
+    opacity: 0;
+  }
+}
+
+.nebula {
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(26px);
+  opacity: 0.55;
+  animation: fxNebula calc(20s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes fxNebula {
+  0% {
+    transform: translate(-6%, 0) scale(0.92);
+  }
+  50% {
+    transform: translate(8%, -6%) scale(1.1);
+  }
+  100% {
+    transform: translate(-2%, 8%) scale(1);
+  }
+}
+
+.ripple {
+  left: 50%;
+  top: 30%;
+  width: 60%;
+  aspect-ratio: 1;
+  margin-left: -30%;
+  margin-top: -30%;
+  border-radius: 50%;
+  border: 1.5px solid var(--rc, rgba(94, 234, 212, 0.35));
+  opacity: 0;
+  animation: fxRipple calc(7.5s * var(--ps-speed, 1)) cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+@keyframes fxRipple {
+  from {
+    transform: scale(0.2);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+.ink {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 46% 54% 60% 40%;
+  filter: blur(16px);
+  opacity: 0;
+  animation: fxInk calc(12s * var(--ps-speed, 1)) ease-out infinite;
+}
+
+@keyframes fxInk {
+  0% {
+    transform: scale(0.2) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2) rotate(80deg);
+    opacity: 0;
+  }
+}
+
+.bokeh {
+  border-radius: 50%;
+  filter: blur(8px);
+  animation: fxBokeh calc(6s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes fxBokeh {
+  from {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0.75;
+    transform: scale(1.08);
+  }
+}
+
+.beam {
+  top: -30%;
+  left: 8%;
+  width: 34%;
+  height: 160%;
+  background: linear-gradient(90deg, transparent, rgba(253, 230, 138, 0.16), rgba(255, 251, 235, 0.22), rgba(253, 230, 138, 0.12), transparent);
+  transform: rotate(-24deg);
+  filter: blur(6px);
+  animation: fxBeam calc(9s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes fxBeam {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.heat {
+  inset: auto 0 0;
+  height: 45%;
+  background: repeating-linear-gradient(0deg, rgba(249, 115, 22, 0.08) 0 6px, transparent 6px 14px);
+  filter: blur(3px);
+  mask-image: linear-gradient(0deg, #000, transparent);
+  -webkit-mask-image: linear-gradient(0deg, #000, transparent);
+  animation: fxHeat calc(3s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes fxHeat {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-14px);
+  }
+}
+
+/* ─── Reduced motion: freeze in place, keep the composition ─── */
+
+@media (prefers-reduced-motion: reduce) {
+  .layer * {
+    animation-play-state: paused !important;
+  }
+}
+
+:global([data-motion="off"]) .layer *,
+:global([data-aloft-motion-reduced="true"]) .layer * {
+  animation-play-state: paused !important;
+}

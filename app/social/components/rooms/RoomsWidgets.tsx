@@ -361,7 +361,7 @@ export function UserProfilePopover({
       }}
     >
       <ProfileBackgroundLayer style={profileStyle} />
-      <ProfileEffectLayer effect={profileStyle.profileEffect} />
+      <ProfileEffectLayer effect={profileStyle.profileEffect} density={profileStyle.effectDensity} />
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <ProfileBanner bannerUrl={user?.bannerUrl} style={profileStyle} height={72} />
@@ -391,14 +391,7 @@ export function UserProfilePopover({
               marginTop: -28,
             }}
           >
-            <div
-              style={{
-                borderRadius: 999,
-                padding: 3,
-                background: "var(--ps-primary, var(--sr-plane))",
-                flexShrink: 0,
-              }}
-            >
+            <div style={{ padding: 3, flexShrink: 0 }}>
               <DecoratedAvatar
                 avatarUrl={user?.avatarUrl}
                 name={user?.name}
@@ -406,6 +399,8 @@ export function UserProfilePopover({
                 size={54}
                 style={profileStyle}
                 presence={effectiveStatus}
+                plate
+                plateWidth={3}
               />
             </div>
 

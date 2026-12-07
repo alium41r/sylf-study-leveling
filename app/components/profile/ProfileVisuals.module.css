@@ -1,6 +1,11 @@
 /* ============================================================================
-   Sylf Profile Visuals — Discord-grade Avatar Decorations, Effects, Banners
+   Sylf Profile Visuals — avatar plate & shapes, banner shell, card
+   backgrounds, display-name styles, status bubble and the mini card.
+   Decorations, particle effects, banner scenes and card skins live in
+   ./visuals/*.module.css.
    ============================================================================ */
+
+/* ─── Avatar ─── */
 
 .avatarRoot {
   position: relative;
@@ -11,8 +16,16 @@
   vertical-align: middle;
 }
 
+.avatarPlate {
+  position: absolute;
+  background: var(--ps-primary, var(--aloft-plane, #201b38));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  z-index: 0;
+}
+
 .avatarMask {
   position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
   display: flex;
@@ -22,25 +35,10 @@
   background: var(--ps-secondary, var(--aloft-raised, var(--surface-2, #1a1726)));
 }
 
-.shapeCircle {
-  border-radius: 999px;
-}
-
-.shapeSquircle {
-  border-radius: 26%;
-}
-
-.shapeHex {
-  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
-}
-
-.decorationLayer {
-  position: absolute;
-  inset: -22%;
-  width: 144%;
-  height: 144%;
-  pointer-events: none;
-  z-index: 2;
+.avatarMask > * {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 0 !important;
 }
 
 .presenceBadge {
@@ -59,54 +57,14 @@
 .presenceDnd { background: #ef4444; }
 .presenceInvisible { background: #8a94aa; }
 
-/* Decoration Keyframes */
-.decSpinSlow {
-  transform-origin: 50px 50px;
-  animation: pvSpin 14s linear infinite;
-}
-
-.decPulse {
-  transform-origin: 50px 50px;
-  animation: pvPulse 2.8s ease-in-out infinite;
-}
-
-.decFloat {
-  transform-origin: 50px 50px;
-  animation: pvFloat 3.4s ease-in-out infinite;
-}
-
-.decGlitch {
-  animation: pvGlitch 2.4s steps(2, end) infinite;
-}
-
-@keyframes pvSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes pvPulse {
-  0%, 100% { opacity: 0.78; transform: scale(0.98); }
-  50% { opacity: 1; transform: scale(1.03); }
-}
-
-@keyframes pvFloat {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-2.5px); }
-}
-
-@keyframes pvGlitch {
-  0%, 88%, 100% { transform: translate(0, 0); }
-  90% { transform: translate(-1.5px, 0.5px); }
-  94% { transform: translate(1.5px, -0.5px); }
-}
-
-/* ─── Banner ─────────────────────────────────────────────────── */
+/* ─── Banner shell ─── */
 
 .bannerRoot {
   position: relative;
   width: 100%;
   overflow: hidden;
   flex-shrink: 0;
+  isolation: isolate;
   background: var(--ps-banner-gradient, linear-gradient(135deg, #31245c, #18132d));
 }
 
@@ -119,95 +77,7 @@
   display: block;
 }
 
-.bannerAnimatedLayer {
-  position: absolute;
-  inset: 0;
-  background-size: 220% 220%;
-  animation: pvBannerShift 12s ease-in-out infinite;
-}
-
-.bannerAurora {
-  background-image: linear-gradient(125deg, #15655a, #09434e, #1e3a8a, #5b21b6);
-}
-.bannerStarfield {
-  background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.65) 1px, transparent 1.5px),
-    radial-gradient(circle at 75% 25%, rgba(199,210,254,0.7) 1.2px, transparent 1.8px),
-    radial-gradient(circle at 48% 70%, rgba(255,255,255,0.5) 1px, transparent 1.5px),
-    linear-gradient(135deg, #090d1f, #1e1b4b, #312e81);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 200% 200%;
-}
-.bannerSilk {
-  background-image: linear-gradient(135deg, #3b0764, #6d28d9, #4c1d95, #1e1b4b);
-}
-.bannerSunset {
-  background-image: linear-gradient(135deg, #9f1239, #e11d48, #ea580c, #f59e0b);
-}
-.bannerCyber {
-  background-image:
-    linear-gradient(to right, rgba(34, 211, 238, 0.16) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(217, 70, 239, 0.16) 1px, transparent 1px),
-    linear-gradient(135deg, #083344, #1e1b4b, #701a75);
-  background-size: 20px 20px, 20px 20px, 200% 200%;
-}
-.bannerEmber {
-  background-image: linear-gradient(135deg, #451a03, #9a3412, #ea580c, #1c1917);
-}
-.bannerSakura {
-  background-image: linear-gradient(135deg, #500724, #9d174d, #f472b6, #3b0764);
-}
-.bannerPrism {
-  background-image: linear-gradient(120deg, #2563eb, #7c3aed, #db2777, #06b6d4);
-}
-.bannerOcean {
-  background-image: linear-gradient(135deg, #0c4a6e, #0e7490, #0d9488, #164e63);
-}
-.bannerVoid {
-  background-image: linear-gradient(135deg, #090714, #2e1065, #581c87, #0f172a);
-}
-
-@keyframes pvBannerShift {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-.bannerPattern {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.34;
-}
-
-.patternDots {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
-  background-size: 12px 12px;
-}
-
-.patternGrid {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.22) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 1px, transparent 1px);
-  background-size: 18px 18px;
-}
-
-.patternDiagonal {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    rgba(255, 255, 255, 0.18) 0px,
-    rgba(255, 255, 255, 0.18) 1px,
-    transparent 1px,
-    transparent 10px
-  );
-}
-
-.patternStars {
-  background-image:
-    radial-gradient(circle at 15% 28%, rgba(255,255,255,0.7) 1px, transparent 1.5px),
-    radial-gradient(circle at 42% 65%, rgba(255,255,255,0.55) 1px, transparent 1.5px),
-    radial-gradient(circle at 72% 24%, rgba(255,255,255,0.75) 1.3px, transparent 1.8px),
-    radial-gradient(circle at 88% 72%, rgba(255,255,255,0.5) 1px, transparent 1.5px);
-}
-
-/* ─── Card Background Layer ──────────────────────────────────── */
+/* ─── Card background layer ─── */
 
 .bgLayer {
   position: absolute;
@@ -215,6 +85,12 @@
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
+  border-radius: inherit;
+}
+
+.bgFill {
+  position: absolute;
+  inset: 0;
 }
 
 .bgImg {
@@ -233,242 +109,306 @@
   opacity: var(--ps-bg-dim, 0.6);
 }
 
+/* Glow family */
+
 .bgMeshGlow {
   background:
-    radial-gradient(circle at 12% 14%, color-mix(in oklab, var(--ps-accent, #7f68ec) 30%, transparent), transparent 52%),
-    radial-gradient(circle at 88% 82%, color-mix(in oklab, var(--ps-name-color-end, #e653ae) 24%, transparent), transparent 55%);
-}
-
-.bgStarlight {
-  background-image:
-    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.35) 1px, transparent 1.6px),
-    radial-gradient(circle at 64% 18%, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px),
-    radial-gradient(circle at 82% 48%, rgba(255, 255, 255, 0.32) 1.2px, transparent 1.8px),
-    radial-gradient(circle at 28% 74%, rgba(255, 255, 255, 0.26) 1px, transparent 1.6px),
-    radial-gradient(circle at 55% 86%, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px);
-}
-
-.bgGridFade {
-  background-image:
-    linear-gradient(to right, var(--ps-line, rgba(255, 255, 255, 0.09)) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--ps-line, rgba(255, 255, 255, 0.09)) 1px, transparent 1px);
-  background-size: 22px 22px;
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 85%);
-}
-
-.bgAuroraVeil {
-  background: linear-gradient(
-    180deg,
-    rgba(53, 226, 181, 0.14) 0%,
-    rgba(127, 104, 236, 0.12) 48%,
-    transparent 90%
-  );
-}
-
-.bgGrainSilk {
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.025) 0px,
-    rgba(255, 255, 255, 0.025) 1px,
-    transparent 1px,
-    transparent 3px
-  );
+    radial-gradient(circle at 10% 12%, color-mix(in oklab, var(--ps-accent, #7f68ec) 32%, transparent), transparent 50%),
+    radial-gradient(circle at 92% 22%, color-mix(in oklab, var(--ps-name-color-end, #e653ae) 20%, transparent), transparent 46%),
+    radial-gradient(circle at 80% 88%, color-mix(in oklab, var(--ps-name-color-end, #e653ae) 26%, transparent), transparent 54%),
+    radial-gradient(circle at 18% 92%, color-mix(in oklab, var(--ps-accent, #7f68ec) 16%, transparent), transparent 48%);
 }
 
 .bgSpotlight {
-  background: radial-gradient(
-    circle at 50% 18%,
-    color-mix(in oklab, var(--ps-accent, #f59e0b) 24%, transparent),
-    transparent 62%
+  background:
+    radial-gradient(ellipse 55% 34% at 22% 30%, color-mix(in oklab, var(--ps-accent, #f59e0b) 28%, transparent), transparent 72%),
+    radial-gradient(ellipse 90% 60% at 50% 0%, var(--ps-sheen, rgba(255, 255, 255, 0.08)), transparent 70%);
+}
+
+.bgEdgeGlow {
+  box-shadow:
+    inset 0 0 40px color-mix(in oklab, var(--ps-accent, #7c3aed) 34%, transparent),
+    inset 0 0 110px color-mix(in oklab, var(--ps-name-color-end, #7c3aed) 16%, transparent);
+}
+
+.bgLightLeak {
+  inset: -30%;
+  background:
+    radial-gradient(ellipse 30% 40% at 12% 18%, rgba(251, 146, 60, 0.4), transparent 70%),
+    radial-gradient(ellipse 24% 30% at 22% 8%, rgba(244, 63, 94, 0.32), transparent 70%),
+    radial-gradient(ellipse 30% 22% at 92% 90%, rgba(253, 224, 71, 0.18), transparent 70%);
+  filter: blur(8px);
+  mix-blend-mode: screen;
+  animation: pvLeak calc(14s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvLeak {
+  from {
+    transform: translate3d(-4%, -3%, 0) rotate(-3deg);
+    opacity: 0.75;
+  }
+  to {
+    transform: translate3d(6%, 4%, 0) rotate(4deg);
+    opacity: 1;
+  }
+}
+
+.bgAuroraVeil {
+  background:
+    linear-gradient(180deg, rgba(53, 226, 181, 0.2), transparent 42%),
+    linear-gradient(200deg, rgba(127, 104, 236, 0.24), transparent 52%),
+    linear-gradient(160deg, rgba(64, 186, 251, 0.14), transparent 48%);
+  background-size: 200% 100%, 220% 100%, 180% 100%;
+  animation: pvVeil calc(16s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvVeil {
+  from {
+    background-position: 0% 0, 100% 0, 50% 0;
+  }
+  to {
+    background-position: 100% 0, 0% 0, 0% 0;
+  }
+}
+
+.bgNebula {
+  inset: -25%;
+  background:
+    radial-gradient(ellipse 34% 26% at 30% 30%, color-mix(in oklab, var(--ps-accent, #a21caf) 34%, transparent), transparent 70%),
+    radial-gradient(ellipse 30% 24% at 70% 60%, color-mix(in oklab, var(--ps-name-color-end, #6366f1) 30%, transparent), transparent 70%),
+    radial-gradient(ellipse 26% 20% at 40% 80%, rgba(236, 72, 153, 0.18), transparent 70%);
+  filter: blur(16px);
+  animation: pvNebula calc(30s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvNebula {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.12);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.bgPrismVeil {
+  background: linear-gradient(
+    120deg,
+    transparent 20%,
+    rgba(240, 84, 123, 0.12) 30%,
+    rgba(242, 204, 31, 0.1) 38%,
+    rgba(77, 239, 119, 0.1) 46%,
+    rgba(64, 186, 251, 0.12) 54%,
+    rgba(219, 89, 247, 0.12) 62%,
+    transparent 72%
   );
+  background-size: 240% 240%;
+  animation: pvPrism calc(12s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvPrism {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
 }
 
 .bgBokeh {
   background:
-    radial-gradient(circle at 22% 35%, rgba(244, 114, 182, 0.16) 0%, transparent 18%),
-    radial-gradient(circle at 76% 28%, rgba(96, 165, 250, 0.16) 0%, transparent 22%),
-    radial-gradient(circle at 46% 78%, rgba(167, 139, 250, 0.15) 0%, transparent 24%);
+    radial-gradient(circle at 14% 22%, color-mix(in oklab, var(--ps-accent, #db2777) 30%, transparent) 0 26px, transparent 30px),
+    radial-gradient(circle at 82% 16%, color-mix(in oklab, var(--ps-name-color-end, #f472b6) 22%, transparent) 0 18px, transparent 22px),
+    radial-gradient(circle at 72% 72%, color-mix(in oklab, var(--ps-accent, #db2777) 18%, transparent) 0 36px, transparent 42px),
+    radial-gradient(circle at 26% 84%, color-mix(in oklab, var(--ps-name-color-end, #f472b6) 20%, transparent) 0 22px, transparent 26px),
+    radial-gradient(circle at 48% 48%, color-mix(in oklab, var(--ps-accent, #db2777) 12%, transparent) 0 14px, transparent 18px);
+  filter: blur(3px);
+  animation: pvBokeh calc(10s * var(--ps-speed, 1)) ease-in-out infinite alternate;
 }
 
-/* ─── Profile Effects Overlay (12 effects) ───────────────────── */
-
-.effectLayer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 4;
+@keyframes pvBokeh {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate3d(0, -10px, 0);
+    opacity: 1;
+  }
 }
 
-.particle {
-  position: absolute;
-  top: -12%;
-  will-change: transform, opacity;
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
+/* Texture family */
+
+.bgVignette {
+  background: radial-gradient(ellipse 110% 90% at 50% 40%, transparent 50%, var(--ps-shade, rgba(0, 0, 0, 0.45)));
 }
 
-.petal {
-  width: 9px;
-  height: 6px;
-  border-radius: 70% 30% 70% 30%;
-  background: rgba(244, 114, 182, 0.8);
-  animation-name: pvFallSway;
+.bgGrainSilk {
+  background:
+    repeating-linear-gradient(135deg, var(--ps-sheen, rgba(255, 255, 255, 0.05)) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 5px);
+  opacity: 0.8;
 }
 
-.snow {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(248, 250, 252, 0.85);
-  box-shadow: 0 0 6px rgba(226, 232, 240, 0.6);
-  animation-name: pvFallSway;
+.bgPaperFibre {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
 }
 
-.confetti {
-  width: 7px;
-  height: 4px;
-  border-radius: 1px;
-  animation-name: pvFallSpin;
-}
-
-.rainDrop {
-  width: 1.5px;
-  height: 16px;
-  border-radius: 999px;
-  background: linear-gradient(to bottom, transparent, rgba(56, 189, 248, 0.78));
-  animation-name: pvFallStraight;
-}
-
-.glassDrop {
-  width: 4px;
-  height: 9px;
-  border-radius: 999px;
-  background: linear-gradient(to bottom, rgba(255,255,255,0.12), rgba(186, 230, 253, 0.55));
-  animation-name: pvFallStraight;
-}
-
-.ember {
-  top: auto;
-  bottom: -8%;
-  width: 4px;
-  height: 4px;
-  border-radius: 999px;
-  background: #fb923c;
-  box-shadow: 0 0 8px #f97316;
-  animation-name: pvRiseSway;
-}
-
-.firefly {
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: #fde047;
-  box-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
-  animation-name: pvFirefly;
-  animation-timing-function: ease-in-out;
-}
-
-.sparkle {
-  width: 6px;
-  height: 6px;
-  background: #fef08a;
-  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
-  animation-name: pvTwinkle;
-  animation-timing-function: ease-in-out;
-}
-
-.shootingStar {
-  width: 54px;
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95));
-  transform: rotate(32deg);
-  animation-name: pvShoot;
-}
-
-.auroraCurtain {
-  position: absolute;
-  inset: -20% -10% auto;
-  height: 58%;
+.bgHoloSheen {
   background: linear-gradient(
-    115deg,
-    transparent 10%,
-    rgba(53, 226, 181, 0.16) 35%,
-    rgba(127, 104, 236, 0.18) 60%,
-    transparent 88%
+    110deg,
+    transparent 30%,
+    rgba(165, 243, 252, 0.16) 40%,
+    rgba(251, 207, 232, 0.18) 48%,
+    rgba(253, 230, 138, 0.14) 56%,
+    transparent 66%
   );
-  filter: blur(18px);
-  animation: pvAuroraDrift 8s ease-in-out infinite;
+  background-size: 300% 100%;
+  animation: pvSheen calc(6s * var(--ps-speed, 1)) ease-in-out infinite;
 }
 
-.prismShimmer {
-  position: absolute;
-  inset: -30%;
-  background: linear-gradient(
-    115deg,
-    transparent 38%,
-    rgba(255, 255, 255, 0.11) 48%,
-    rgba(219, 89, 247, 0.12) 52%,
-    transparent 62%
+@keyframes pvSheen {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+
+.bgCrosshatch {
+  background:
+    repeating-linear-gradient(45deg, color-mix(in oklab, var(--ps-ink, #fff) 9%, transparent) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(-45deg, color-mix(in oklab, var(--ps-ink, #fff) 7%, transparent) 0 1px, transparent 1px 9px);
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 75%);
+  mask-image: linear-gradient(180deg, #000, transparent 75%);
+}
+
+/* Pattern family (ink-tinted so they read on light and dark cards) */
+
+.bgStarlight {
+  background-image:
+    radial-gradient(1.4px 1.4px at 10% 14%, color-mix(in oklab, var(--ps-ink, #fff) 70%, transparent), transparent),
+    radial-gradient(1px 1px at 28% 46%, color-mix(in oklab, var(--ps-ink, #fff) 55%, transparent), transparent),
+    radial-gradient(1.6px 1.6px at 66% 22%, color-mix(in oklab, var(--ps-ink, #fff) 70%, transparent), transparent),
+    radial-gradient(1px 1px at 84% 58%, color-mix(in oklab, var(--ps-ink, #fff) 50%, transparent), transparent),
+    radial-gradient(1.2px 1.2px at 46% 78%, color-mix(in oklab, var(--ps-ink, #fff) 55%, transparent), transparent),
+    radial-gradient(1px 1px at 92% 88%, color-mix(in oklab, var(--ps-ink, #fff) 45%, transparent), transparent),
+    radial-gradient(1px 1px at 6% 66%, color-mix(in oklab, var(--ps-ink, #fff) 45%, transparent), transparent);
+  background-size: 260px 260px;
+  animation: pvTwinkleBg calc(5s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvTwinkleBg {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.bgConstellation,
+.bgWaveLines,
+.bgOrbitRings {
+  background: color-mix(in oklab, var(--ps-ink, #fff) 20%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+.bgConstellation {
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cg fill='none' stroke='%23000' stroke-width='0.8' stroke-dasharray='3 2'%3E%3Cpath d='M14 22L46 36L72 18L104 44L136 30L162 52M72 18L82 76L118 92L150 84'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Ccircle cx='14' cy='22' r='2'/%3E%3Ccircle cx='46' cy='36' r='1.4'/%3E%3Ccircle cx='72' cy='18' r='2.4'/%3E%3Ccircle cx='104' cy='44' r='1.6'/%3E%3Ccircle cx='136' cy='30' r='2'/%3E%3Ccircle cx='162' cy='52' r='1.4'/%3E%3Ccircle cx='82' cy='76' r='1.4'/%3E%3Ccircle cx='118' cy='92' r='2'/%3E%3Ccircle cx='150' cy='84' r='1.2'/%3E%3Ccircle cx='30' cy='110' r='1'/%3E%3Ccircle cx='170' cy='124' r='1'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, #000 10%, transparent 85%);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cg fill='none' stroke='%23000' stroke-width='0.8' stroke-dasharray='3 2'%3E%3Cpath d='M14 22L46 36L72 18L104 44L136 30L162 52M72 18L82 76L118 92L150 84'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Ccircle cx='14' cy='22' r='2'/%3E%3Ccircle cx='46' cy='36' r='1.4'/%3E%3Ccircle cx='72' cy='18' r='2.4'/%3E%3Ccircle cx='104' cy='44' r='1.6'/%3E%3Ccircle cx='136' cy='30' r='2'/%3E%3Ccircle cx='162' cy='52' r='1.4'/%3E%3Ccircle cx='82' cy='76' r='1.4'/%3E%3Ccircle cx='118' cy='92' r='2'/%3E%3Ccircle cx='150' cy='84' r='1.2'/%3E%3Ccircle cx='30' cy='110' r='1'/%3E%3Ccircle cx='170' cy='124' r='1'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, #000 10%, transparent 85%);
+}
+
+.bgWaveLines {
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, transparent 20%, #000 60%, transparent 100%);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28'%3E%3Cpath d='M0 14C20 4 40 4 60 14S100 24 120 14S150 6 160 14' fill='none' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, transparent 20%, #000 60%, transparent 100%);
+  animation: pvWaveDrift calc(20s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvWaveDrift {
+  from {
+    -webkit-mask-position: 0 0, 0 0;
+    mask-position: 0 0, 0 0;
+  }
+  to {
+    -webkit-mask-position: 160px 0, 0 0;
+    mask-position: 160px 0, 0 0;
+  }
+}
+
+.bgOrbitRings {
+  -webkit-mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.1'%3E%3Cellipse cx='120' cy='160' rx='150' ry='54' transform='rotate(-18 120 160)'/%3E%3Cellipse cx='120' cy='160' rx='230' ry='88' transform='rotate(-18 120 160)'/%3E%3Cellipse cx='120' cy='160' rx='320' ry='126' transform='rotate(-18 120 160)' stroke-dasharray='4 6'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Ccircle cx='262' cy='112' r='3'/%3E%3Ccircle cx='-66' cy='262' r='2.4'/%3E%3Ccircle cx='330' cy='70' r='2'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(#000, #000);
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.1'%3E%3Cellipse cx='120' cy='160' rx='150' ry='54' transform='rotate(-18 120 160)'/%3E%3Cellipse cx='120' cy='160' rx='230' ry='88' transform='rotate(-18 120 160)'/%3E%3Cellipse cx='120' cy='160' rx='320' ry='126' transform='rotate(-18 120 160)' stroke-dasharray='4 6'/%3E%3C/g%3E%3Cg fill='%23000'%3E%3Ccircle cx='262' cy='112' r='3'/%3E%3Ccircle cx='-66' cy='262' r='2.4'/%3E%3Ccircle cx='330' cy='70' r='2'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(#000, #000);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 600px 600px, 100% 100%;
+  mask-size: 600px 600px, 100% 100%;
+}
+
+.bgGridFade {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--ps-ink, #fff) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--ps-ink, #fff) 9%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+  mask-image: linear-gradient(180deg, #000 0%, transparent 78%);
+}
+
+.bgDotFade {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--ps-ink, #fff) 22%, transparent) 1.1px, transparent 1.6px);
+  background-size: 12px 12px;
+  -webkit-mask-image: linear-gradient(160deg, #000 0%, transparent 70%);
+  mask-image: linear-gradient(160deg, #000 0%, transparent 70%);
+}
+
+.bgRippleRings {
+  background: repeating-radial-gradient(
+    circle at 18% 26%,
+    transparent 0 22px,
+    color-mix(in oklab, var(--ps-accent, #14b8a6) 26%, transparent) 22px 23px
   );
-  animation: pvPrismSweep 5.5s ease-in-out infinite;
+  -webkit-mask-image: radial-gradient(circle at 18% 26%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(circle at 18% 26%, #000 10%, transparent 70%);
+  animation: pvRipple calc(6s * var(--ps-speed, 1)) ease-in-out infinite alternate;
 }
 
-@keyframes pvFallSway {
-  0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 0; }
-  12% { opacity: 0.95; }
-  88% { opacity: 0.9; }
-  100% { transform: translate3d(26px, 420px, 0) rotate(220deg); opacity: 0; }
+@keyframes pvRipple {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-@keyframes pvFallSpin {
-  0% { transform: translate3d(0, -16px, 0) rotate(0deg); opacity: 0; }
-  12% { opacity: 1; }
-  100% { transform: translate3d(-18px, 420px, 0) rotate(540deg); opacity: 0; }
+.bgSunburst {
+  background: repeating-conic-gradient(
+    from 0deg at 50% -6%,
+    color-mix(in oklab, var(--ps-accent, #eab308) 16%, transparent) 0deg 4deg,
+    transparent 4deg 11deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 0%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 0%, #000 10%, transparent 75%);
 }
 
-@keyframes pvFallStraight {
-  0% { transform: translate3d(0, -20px, 0); opacity: 0; }
-  15% { opacity: 0.85; }
-  100% { transform: translate3d(0, 440px, 0); opacity: 0; }
-}
-
-@keyframes pvRiseSway {
-  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
-  15% { opacity: 0.95; }
-  100% { transform: translate3d(-18px, -360px, 0) scale(0.45); opacity: 0; }
-}
-
-@keyframes pvFirefly {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0.2; }
-  50% { transform: translate3d(14px, -18px, 0) scale(1.15); opacity: 1; }
-}
-
-@keyframes pvTwinkle {
-  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
-  50% { transform: scale(1.15) rotate(45deg); opacity: 1; }
-}
-
-@keyframes pvShoot {
-  0% { transform: translate3d(-80px, -40px, 0) rotate(32deg); opacity: 0; }
-  12% { opacity: 1; }
-  45% { transform: translate3d(260px, 175px, 0) rotate(32deg); opacity: 0; }
-  100% { transform: translate3d(260px, 175px, 0) rotate(32deg); opacity: 0; }
-}
-
-@keyframes pvAuroraDrift {
-  0%, 100% { transform: translateX(-6%) scaleY(1); opacity: 0.7; }
-  50% { transform: translateX(6%) scaleY(1.12); opacity: 1; }
-}
-
-@keyframes pvPrismSweep {
-  0% { transform: translateX(-45%); }
-  50% { transform: translateX(45%); }
-  100% { transform: translateX(-45%); }
-}
-
-/* ─── Styled Display Name & Clan Tag ─────────────────────────── */
+/* ─── Display name ─── */
 
 .displayNameWrap {
   display: inline-flex;
@@ -479,73 +419,291 @@
 }
 
 .displayNameText {
+  position: relative;
   font-family: var(--ps-name-font, inherit);
-  font-weight: 700;
+  font-weight: var(--ps-name-weight, 700);
+  letter-spacing: var(--ps-name-tracking, normal);
+  text-transform: var(--ps-name-transform, none);
+  font-style: var(--ps-name-style, normal);
+  font-variant: var(--ps-name-variant, normal);
   line-height: 1.15;
   color: var(--ps-name-color, var(--ps-ink, #f8fafc));
 }
 
-.nameGradient {
-  background-image: linear-gradient(
-    90deg,
-    var(--ps-name-color, #a78bfa),
-    var(--ps-name-color-end, #f472b6)
-  );
+.clip,
+.nameGradient,
+.nameShimmer,
+.nameRainbow,
+.nameHolo,
+.nameAurora,
+.nameGalaxy,
+.nameCandy,
+.nameChrome,
+.nameGold,
+.nameEmber,
+.nameInferno,
+.nameFrost,
+.nameOcean,
+.nameSakura,
+.nameSunset,
+.nameVapor {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.nameSolid {
+  color: var(--ps-name-color, var(--ps-ink, #f8fafc));
+}
+
+.nameGradient {
+  background-image: linear-gradient(90deg, var(--ps-name-color, #a78bfa), var(--ps-name-color-end, #f472b6));
 }
 
 .nameShimmer {
   background-image: linear-gradient(
-    90deg,
+    100deg,
     var(--ps-name-color, #e2e8f0) 0%,
-    #ffffff 48%,
+    var(--ps-name-color, #e2e8f0) 38%,
+    #ffffff 50%,
+    var(--ps-name-color-end, #a78bfa) 62%,
     var(--ps-name-color-end, #a78bfa) 100%
   );
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: pvBannerShift 4s linear infinite;
+  background-size: 250% 100%;
+  animation: pvTextSweep calc(3.6s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes pvTextSweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
 }
 
 .nameNeon {
-  color: var(--ps-name-color, #35e2b5);
+  color: color-mix(in oklab, var(--ps-name-color, #35e2b5) 70%, #fff);
   text-shadow:
-    0 0 10px color-mix(in oklab, var(--ps-name-color, #35e2b5) 65%, transparent),
-    0 0 22px color-mix(in oklab, var(--ps-name-color-end, #35e2b5) 45%, transparent);
+    0 0 4px color-mix(in oklab, var(--ps-name-color, #35e2b5) 80%, transparent),
+    0 0 12px color-mix(in oklab, var(--ps-name-color, #35e2b5) 65%, transparent),
+    0 0 26px color-mix(in oklab, var(--ps-name-color-end, #35e2b5) 45%, transparent);
+}
+
+.namePulseGlow {
+  color: var(--ps-name-color, #a78bfa);
+  animation: pvPulseGlow calc(2.8s * var(--ps-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes pvPulseGlow {
+  0%,
+  100% {
+    text-shadow: 0 0 2px color-mix(in oklab, var(--ps-name-color, #a78bfa) 40%, transparent);
+  }
+  50% {
+    text-shadow:
+      0 0 10px color-mix(in oklab, var(--ps-name-color, #a78bfa) 75%, transparent),
+      0 0 24px color-mix(in oklab, var(--ps-name-color-end, #a78bfa) 55%, transparent);
+  }
+}
+
+.nameOutline {
+  color: transparent;
+  -webkit-text-fill-color: color-mix(in oklab, var(--ps-name-color, #f8fafc) 10%, transparent);
+  -webkit-text-stroke: 1.1px var(--ps-name-color, #f8fafc);
+  paint-order: stroke fill;
 }
 
 .nameRainbow {
-  background-image: linear-gradient(90deg, #f0547b, #f2cc1f, #4def77, #40bafb, #db59f7);
-  background-size: 200% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: pvBannerShift 6s linear infinite;
+  background-image: linear-gradient(90deg, #f0547b, #f2cc1f, #4def77, #40bafb, #db59f7, #f0547b);
+  background-size: 200% 100%;
+  animation: pvTextFlow calc(5s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvTextFlow {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+
+.nameHolo {
+  background-image: linear-gradient(110deg, #a5f3fc, #c4b5fd, #fbcfe8, #fde68a, #bbf7d0, #a5f3fc);
+  background-size: 300% 100%;
+  animation: pvTextFlow calc(7s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 6px rgba(196, 181, 253, 0.45));
+}
+
+.nameAurora {
+  background-image: linear-gradient(90deg, #5eead4, #818cf8, #c084fc, #5eead4);
+  background-size: 300% 100%;
+  animation: pvTextFlow calc(8s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 8px rgba(94, 234, 212, 0.35));
+}
+
+.nameGalaxy {
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 60% 70%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 80% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 40% 80%, #fff, transparent),
+    linear-gradient(90deg, #6366f1, #c026d3, #f0abfc, #6366f1);
+  background-size: 40px 100%, 52px 100%, 36px 100%, 46px 100%, 300% 100%;
+  animation: pvGalaxyText calc(9s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 0 8px rgba(192, 38, 211, 0.4));
+}
+
+@keyframes pvGalaxyText {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0, 0% 0;
+  }
+  to {
+    background-position: 40px 0, -52px 0, 36px 0, -46px 0, 300% 0;
+  }
+}
+
+.nameCandy {
+  background-image: repeating-linear-gradient(
+    120deg,
+    #f9a8d4 0 10px,
+    #fde68a 10px 20px,
+    #a5f3fc 20px 30px,
+    #c4b5fd 30px 40px
+  );
+  background-size: 46.2px 100%;
+  animation: pvCandy calc(3s * var(--ps-speed, 1)) linear infinite;
+}
+
+@keyframes pvCandy {
+  to {
+    background-position: 46.2px 0;
+  }
+}
+
+.nameChrome {
+  background-image: linear-gradient(180deg, #ffffff 0%, #e2e8f0 42%, #475569 50%, #cbd5e1 62%, #f8fafc 100%);
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35));
+}
+
+.nameGold {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.9) 50%, transparent 60%),
+    linear-gradient(180deg, #fef3c7 0%, #fcd34d 40%, #a16207 52%, #ca8a04 66%, #fde68a 100%);
+  background-size: 250% 100%, 100% 100%;
+  animation: pvGoldGlint calc(4.5s * var(--ps-speed, 1)) ease-in-out infinite;
+  filter: drop-shadow(0 1px 0 rgba(66, 32, 6, 0.45));
+}
+
+@keyframes pvGoldGlint {
+  0% {
+    background-position: 130% 0, 0 0;
+  }
+  60%,
+  100% {
+    background-position: -40% 0, 0 0;
+  }
 }
 
 .nameEmber {
   background-image: linear-gradient(90deg, #fde047, #f97316, #ef4444);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.35));
+}
+
+.nameInferno {
+  background-image: linear-gradient(0deg, #b91c1c 0%, #f97316 35%, #fde047 60%, #f97316 80%, #b91c1c 100%);
+  background-size: 100% 250%;
+  animation: pvInferno calc(2.2s * var(--ps-speed, 1)) linear infinite;
+  filter: drop-shadow(0 -2px 6px rgba(249, 115, 22, 0.5));
+}
+
+@keyframes pvInferno {
+  from {
+    background-position: 0 0%;
+  }
+  to {
+    background-position: 0 -250%;
+  }
 }
 
 .nameFrost {
-  background-image: linear-gradient(90deg, #e0f2fe, #7dd3fc, #38bdf8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  background-image: linear-gradient(90deg, #f0f9ff, #7dd3fc, #38bdf8, #e0f2fe);
+  filter: drop-shadow(0 0 6px rgba(125, 211, 252, 0.45));
+}
+
+.nameOcean {
+  background-image: linear-gradient(90deg, #0ea5e9, #2dd4bf, #a5f3fc, #2dd4bf, #0ea5e9);
+  background-size: 200% 100%;
+  animation: pvTextFlow calc(4.5s * var(--ps-speed, 1)) linear infinite;
+}
+
+.nameToxic {
+  color: #bef264;
+  animation: pvToxic calc(2.4s * var(--ps-speed, 1)) ease-in-out infinite alternate;
+}
+
+@keyframes pvToxic {
+  from {
+    text-shadow: 0 0 4px rgba(163, 230, 53, 0.6), 0 0 10px rgba(132, 204, 22, 0.35);
+  }
+  to {
+    text-shadow: 0 0 8px rgba(190, 242, 100, 0.9), 0 0 22px rgba(132, 204, 22, 0.6);
+  }
+}
+
+.nameSakura {
+  background-image: linear-gradient(90deg, #fbcfe8, #f472b6, #fda4af, #fbcfe8);
+  background-size: 200% 100%;
+  animation: pvTextFlow calc(7s * var(--ps-speed, 1)) linear infinite;
 }
 
 .nameSunset {
   background-image: linear-gradient(90deg, #fb7185, #f472b6, #fbbf24);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
+
+.nameVapor {
+  background-image: linear-gradient(90deg, #f472b6, #c084fc, #22d3ee);
+  filter: drop-shadow(1.5px 1.5px 0 rgba(34, 211, 238, 0.45)) drop-shadow(-1px -1px 0 rgba(244, 114, 182, 0.35));
+}
+
+.nameGlitch {
+  color: var(--ps-name-color, #f8fafc);
+  animation: pvGlitchText calc(2.6s * var(--ps-speed, 1)) steps(1, end) infinite;
+}
+
+@keyframes pvGlitchText {
+  0%,
+  86%,
+  100% {
+    text-shadow: 1px 0 rgba(34, 211, 238, 0.7), -1px 0 rgba(240, 84, 123, 0.7);
+    transform: none;
+  }
+  88% {
+    text-shadow: 3px 0 rgba(34, 211, 238, 0.9), -3px 0 rgba(240, 84, 123, 0.9);
+    transform: translateX(1px) skewX(-6deg);
+  }
+  92% {
+    text-shadow: -2px 1px rgba(34, 211, 238, 0.9), 2px -1px rgba(240, 84, 123, 0.9);
+    transform: translateX(-1px);
+  }
+  95% {
+    text-shadow: 1px 0 rgba(34, 211, 238, 0.7), -1px 0 rgba(240, 84, 123, 0.7);
+    transform: skewX(4deg);
+  }
+}
+
+.nameRetro {
+  color: var(--ps-name-color, #f472b6);
+  text-shadow:
+    1px 1px 0 var(--ps-name-color-end, #22d3ee),
+    2px 2px 0 var(--ps-name-color-end, #22d3ee),
+    3px 3px 0 color-mix(in oklab, var(--ps-name-color-end, #22d3ee) 70%, #000),
+    4px 4px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* ─── Custom tag ─── */
 
 .customTagPill {
   display: inline-flex;
@@ -556,10 +714,14 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.03em;
-  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.1));
-  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.16));
+  background: color-mix(in oklab, var(--ps-accent, #7f68ec) 16%, var(--ps-pill-bg, rgba(255, 255, 255, 0.1)));
+  border: 1px solid color-mix(in oklab, var(--ps-accent, #7f68ec) 32%, var(--ps-line, rgba(255, 255, 255, 0.16)));
   color: var(--ps-ink, #f8fafc);
   white-space: nowrap;
+}
+
+.customTagPill svg {
+  color: var(--ps-accent, currentColor);
 }
 
 .customTagMd {
@@ -567,7 +729,7 @@
   font-size: 12px;
 }
 
-/* ─── Status Thought Bubble ──────────────────────────────────── */
+/* ─── Status thought bubble ─── */
 
 .thoughtWrap {
   position: relative;
@@ -589,6 +751,14 @@
   line-height: 1.25;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   max-width: 180px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.thoughtText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .thoughtCompact {
@@ -597,64 +767,105 @@
   max-width: 148px;
 }
 
-.thoughtDotLarge {
+.thoughtDotLarge,
+.thoughtDotSmall {
   position: absolute;
+  border-radius: 999px;
+  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
+  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
+}
+
+.thoughtDotLarge {
   left: -7px;
   bottom: -4px;
   width: 7px;
   height: 7px;
-  border-radius: 999px;
-  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
-  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
 }
 
 .thoughtDotSmall {
-  position: absolute;
   left: -12px;
   bottom: -8px;
   width: 4px;
   height: 4px;
-  border-radius: 999px;
-  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
-  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
 }
 
-/* ─── Reduced Motion Compliance ──────────────────────────────── */
+/* ─── Mini card ─── */
+
+.miniCard {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  min-height: 104px;
+  color: var(--ps-ink, #f8fafc);
+  font-family: var(--aloft-font-interface, system-ui, sans-serif);
+  border-radius: min(var(--ps-radius, 20px), 16px);
+}
+
+.miniBanner {
+  position: relative;
+  z-index: 1;
+}
+
+.miniBody {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 10px 10px;
+  margin-top: -18px;
+}
+
+.miniRow {
+  min-height: 0;
+}
+
+.miniRow .miniBody {
+  align-items: center;
+  margin-top: 0;
+  padding: 9px 11px;
+}
+
+.miniText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding-bottom: 1px;
+}
+
+.miniName {
+  font-size: 13.5px;
+  max-width: 100%;
+}
+
+.miniName > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.miniCaption {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: var(--ps-ink-muted, rgba(255, 255, 255, 0.6));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Reduced motion ─── */
 
 @media (prefers-reduced-motion: reduce) {
-  .decSpinSlow,
-  .decPulse,
-  .decFloat,
-  .decGlitch,
-  .bannerAnimatedLayer,
-  .particle,
-  .auroraCurtain,
-  .prismShimmer,
-  .nameShimmer,
-  .nameRainbow {
-    animation: none !important;
+  .bgFill,
+  .displayNameText {
+    animation-play-state: paused !important;
   }
 }
 
-:global([data-motion="off"]) .decSpinSlow,
-:global([data-motion="off"]) .decPulse,
-:global([data-motion="off"]) .decFloat,
-:global([data-motion="off"]) .decGlitch,
-:global([data-motion="off"]) .bannerAnimatedLayer,
-:global([data-motion="off"]) .particle,
-:global([data-motion="off"]) .auroraCurtain,
-:global([data-motion="off"]) .prismShimmer,
-:global([data-motion="off"]) .nameShimmer,
-:global([data-motion="off"]) .nameRainbow,
-:global([data-aloft-motion-reduced="true"]) .decSpinSlow,
-:global([data-aloft-motion-reduced="true"]) .decPulse,
-:global([data-aloft-motion-reduced="true"]) .decFloat,
-:global([data-aloft-motion-reduced="true"]) .decGlitch,
-:global([data-aloft-motion-reduced="true"]) .bannerAnimatedLayer,
-:global([data-aloft-motion-reduced="true"]) .particle,
-:global([data-aloft-motion-reduced="true"]) .auroraCurtain,
-:global([data-aloft-motion-reduced="true"]) .prismShimmer,
-:global([data-aloft-motion-reduced="true"]) .nameShimmer,
-:global([data-aloft-motion-reduced="true"]) .nameRainbow {
-  animation: none !important;
+:global([data-motion="off"]) .bgFill,
+:global([data-motion="off"]) .displayNameText,
+:global([data-aloft-motion-reduced="true"]) .bgFill,
+:global([data-aloft-motion-reduced="true"]) .displayNameText {
+  animation-play-state: paused !important;
 }

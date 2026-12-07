@@ -12,12 +12,17 @@ import st from "./ProfileCustomizationStudio.module.css";
  */
 export function LazyMount({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
+  // Starts hidden on server and client alike so hydration matches.
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (visible) return;
     const el = ref.current;
     if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      const id = setTimeout(() => setVisible(true), 0);
+      return () => clearTimeout(id);
+    }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {

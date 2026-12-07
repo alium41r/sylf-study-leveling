@@ -302,7 +302,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 18px 20px 96px;
+  padding: 18px 20px 112px;
   display: flex;
   flex-direction: column;
   gap: 26px;
@@ -1336,7 +1336,7 @@
 
 .pairsGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
   gap: 8px;
 }
 

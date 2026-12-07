@@ -23,6 +23,17 @@
   z-index: 0;
 }
 
+/* Letter placeholder tinted by the profile's own card colours, not the app theme. */
+.avatarMask .avatarFallback {
+  background: radial-gradient(
+    circle at 32% 26%,
+    color-mix(in srgb, var(--ps-accent, var(--aloft-accent, #a78bfa)) 30%, var(--ps-secondary, var(--aloft-sunken, #141122))),
+    var(--ps-secondary, var(--aloft-sunken, #141122)) 72%
+  );
+  color: var(--ps-accent, var(--aloft-accent, #a78bfa));
+  border-color: transparent;
+}
+
 .avatarMask {
   position: relative;
   z-index: 1;

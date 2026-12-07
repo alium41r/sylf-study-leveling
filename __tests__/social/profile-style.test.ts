@@ -183,6 +183,23 @@ describe("lib/profile-style", () => {
     expect(legacy.bannerPatternMotion).toBe(false);
   });
 
+  it("keeps accent and name inks at >= 4.5:1 on mid-tone custom card colours", () => {
+    for (const primary of ["#7a7a7a", "#808080", "#6b7280", "#c2410c", "#0e7490", "#a21caf", "#ca8a04"]) {
+      for (const accentColor of [null, "#c4b5fd", "#5b21b6", "#ffffff"]) {
+        const vars = compileProfileStyleVars({
+          ...DEFAULT_PROFILE_STYLE,
+          primaryColor: primary,
+          accentColor,
+          nameColor: accentColor,
+        });
+        expect(getContrastRatio(vars["--ps-ink"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-accent"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-name-color"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-name-color-end"], primary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("compiles radius, speed and pattern-strength vars", () => {
     const vars = compileProfileStyleVars({
       ...DEFAULT_PROFILE_STYLE,

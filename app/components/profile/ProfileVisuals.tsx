@@ -171,7 +171,7 @@ export const DecoratedAvatar = memo(function DecoratedAvatar({
           username={username}
           size={size}
           shape={style.avatarShape === "circle" ? "circle" : "rounded"}
-          fallbackClassName={fallbackClassName}
+          fallbackClassName={fallbackClassName ?? styles.avatarFallback}
           className="border-0 shadow-none"
         />
       </span>

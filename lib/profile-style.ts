@@ -1,5 +1,6 @@
 import {
   getContrastRatio,
+  getSafeAccentText,
   isDarkColor,
   isValidHex,
   normalizeHex,
@@ -1304,11 +1305,16 @@ function solveContrastInk(surfaceHex: string, lightPreferred: string, darkPrefer
     : "#000000";
 }
 
+/**
+ * Picks a readable ink for names and accents: the chosen colour when it
+ * already reads at 4.5:1, otherwise the same hue walked lighter or darker
+ * until it does. Mid-tone surfaces need this, where no fixed fallback passes.
+ */
 function solveNameInk(candidateHex: string | null, surfaceHex: string, fallbackInk: string): string {
-  if (!candidateHex || !isValidHex(candidateHex)) return fallbackInk;
-  const norm = normalizeHex(candidateHex, fallbackInk);
-  if (getContrastRatio(norm, surfaceHex) >= 4.5) return norm;
-  return fallbackInk;
+  const base =
+    candidateHex && isValidHex(candidateHex) ? normalizeHex(candidateHex, fallbackInk) : fallbackInk;
+  if (getContrastRatio(base, surfaceHex) >= 4.5) return base;
+  return getSafeAccentText(base, surfaceHex);
 }
 
 const CARD_RADIUS_PX: Record<CardRadius, number> = {

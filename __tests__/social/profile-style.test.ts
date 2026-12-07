@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { getContrastRatio } from "@/lib/color-utils";
 import {
+  ACCENT_SWATCHES_DARK,
+  ACCENT_SWATCHES_LIGHT,
   AVATAR_DECORATION_OPTIONS,
   BACKGROUND_EFFECT_OPTIONS,
   BANNER_ANIMATED_OPTIONS,
+  BANNER_GRADIENT_PRESETS,
   BANNER_MODE_OPTIONS,
   BANNER_PATTERN_OPTIONS,
+  CARD_RADIUS_OPTIONS,
   CUSTOM_TAG_ICONS,
   DEFAULT_PROFILE_STYLE,
   NAME_EFFECT_OPTIONS,
@@ -14,8 +18,10 @@ import {
   PROFILE_BORDER_STYLE_OPTIONS,
   PROFILE_CARD_STYLE_OPTIONS,
   PROFILE_EFFECT_OPTIONS,
+  PROFILE_PRESET_COLLECTIONS,
   PROFILE_STYLE_PRESETS,
   PROFILE_TWO_TONE_PAIRS,
+  applyProfilePreset,
   compileProfileStyleVars,
   extractProfileStyle,
   mergeProfileStyleIntoCharacterConfig,
@@ -24,25 +30,58 @@ import {
 } from "@/lib/profile-style";
 
 describe("lib/profile-style", () => {
-  it("exports complete option catalogs and 10 curated presets", () => {
-    expect(PROFILE_TWO_TONE_PAIRS).toHaveLength(14);
-    expect(PROFILE_CARD_STYLE_OPTIONS).toHaveLength(6);
-    expect(PROFILE_BORDER_STYLE_OPTIONS).toHaveLength(6);
-    expect(PROFILE_AVATAR_SHAPE_OPTIONS).toHaveLength(3);
-    expect(AVATAR_DECORATION_OPTIONS).toHaveLength(16);
-    expect(PROFILE_EFFECT_OPTIONS).toHaveLength(12);
+  it("exports the expanded option catalogs and 40 curated presets", () => {
+    expect(PROFILE_TWO_TONE_PAIRS).toHaveLength(47);
+    expect(PROFILE_CARD_STYLE_OPTIONS).toHaveLength(14);
+    expect(PROFILE_BORDER_STYLE_OPTIONS).toHaveLength(17);
+    expect(PROFILE_AVATAR_SHAPE_OPTIONS).toHaveLength(9);
+    expect(AVATAR_DECORATION_OPTIONS).toHaveLength(52);
+    expect(PROFILE_EFFECT_OPTIONS).toHaveLength(46);
     expect(BANNER_MODE_OPTIONS).toHaveLength(3);
-    expect(BANNER_ANIMATED_OPTIONS).toHaveLength(10);
-    expect(BANNER_PATTERN_OPTIONS).toHaveLength(8);
-    expect(BACKGROUND_EFFECT_OPTIONS).toHaveLength(8);
-    expect(NAME_EFFECT_OPTIONS).toHaveLength(8);
-    expect(NAME_FONT_OPTIONS).toHaveLength(5);
-    expect(PROFILE_STYLE_PRESETS).toHaveLength(10);
-    expect(CUSTOM_TAG_ICONS.length).toBeGreaterThanOrEqual(8);
+    expect(BANNER_ANIMATED_OPTIONS).toHaveLength(38);
+    expect(BANNER_GRADIENT_PRESETS).toHaveLength(24);
+    expect(BANNER_PATTERN_OPTIONS).toHaveLength(27);
+    expect(BACKGROUND_EFFECT_OPTIONS).toHaveLength(22);
+    expect(NAME_EFFECT_OPTIONS).toHaveLength(23);
+    expect(NAME_FONT_OPTIONS).toHaveLength(10);
+    expect(CARD_RADIUS_OPTIONS).toHaveLength(4);
+    expect(CUSTOM_TAG_ICONS).toHaveLength(36);
+    expect(ACCENT_SWATCHES_DARK).toHaveLength(24);
+    expect(ACCENT_SWATCHES_LIGHT).toHaveLength(24);
+    expect(PROFILE_STYLE_PRESETS).toHaveLength(40);
 
     expect(DEFAULT_PROFILE_STYLE.primaryColor).toBe("#201b38");
     expect(DEFAULT_PROFILE_STYLE.secondaryColor).toBe("#141122");
     expect(DEFAULT_PROFILE_STYLE.surfaceOpacity).toBe(94);
+  });
+
+  it("keeps catalog ids unique and every categorised option in a declared category", () => {
+    const catalogs = [
+      PROFILE_TWO_TONE_PAIRS,
+      PROFILE_CARD_STYLE_OPTIONS,
+      PROFILE_BORDER_STYLE_OPTIONS,
+      PROFILE_AVATAR_SHAPE_OPTIONS,
+      AVATAR_DECORATION_OPTIONS,
+      PROFILE_EFFECT_OPTIONS,
+      BANNER_ANIMATED_OPTIONS,
+      BANNER_GRADIENT_PRESETS,
+      BANNER_PATTERN_OPTIONS,
+      BACKGROUND_EFFECT_OPTIONS,
+      NAME_EFFECT_OPTIONS,
+      NAME_FONT_OPTIONS,
+      PROFILE_STYLE_PRESETS,
+    ] as const;
+    for (const catalog of catalogs) {
+      const ids = catalog.map((item: { id: string }) => item.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+
+    const collectionIds = new Set(PROFILE_PRESET_COLLECTIONS.map((c) => c.id));
+    for (const preset of PROFILE_STYLE_PRESETS) {
+      expect(collectionIds.has(preset.collection)).toBe(true);
+      expect(preset.style.presetId).toBe(preset.id);
+      expect(sanitizeProfileStyle(preset.style)).toEqual(preset.style);
+    }
   });
 
   it("sanitizes invalid enums, hexes, numbers, XSS text, and unsafe URLs", () => {
@@ -83,6 +122,12 @@ describe("lib/profile-style", () => {
       statusText: "  <b>Focusing</b> " + "a".repeat(120),
       featuredBadges: ["badge_1", "badge_1", "<bad>", "b2", "b3", "b4", "b5", "b6", "b7"],
       layoutDensity: "wide",
+      accentColor: "url(evil)",
+      cardRadius: "huge",
+      effectDensity: "max",
+      motionSpeed: "ludicrous",
+      bannerPatternOpacity: 500,
+      bannerPatternMotion: "yes",
     });
 
     expect(sanitized.presetId).toBeNull();
@@ -114,6 +159,80 @@ describe("lib/profile-style", () => {
     expect(sanitized.statusText).not.toContain("<");
     expect(sanitized.featuredBadges).toHaveLength(6);
     expect(sanitized.layoutDensity).toBe("spacious");
+    expect(sanitized.accentColor).toBeNull();
+    expect(sanitized.cardRadius).toBe(DEFAULT_PROFILE_STYLE.cardRadius);
+    expect(sanitized.effectDensity).toBe("balanced");
+    expect(sanitized.motionSpeed).toBe("normal");
+    expect(sanitized.bannerPatternOpacity).toBe(80);
+    expect(sanitized.bannerPatternMotion).toBe(false);
+  });
+
+  it("fills new fields with defaults for styles saved before the redesign", () => {
+    const legacy = sanitizeProfileStyle({
+      primaryColor: "#0f2a2e",
+      secondaryColor: "#081719",
+      cardStyle: "glass",
+      borderStyle: "glow",
+    });
+    expect(legacy.primaryColor).toBe("#0f2a2e");
+    expect(legacy.accentColor).toBeNull();
+    expect(legacy.cardRadius).toBe("round");
+    expect(legacy.effectDensity).toBe("balanced");
+    expect(legacy.motionSpeed).toBe("normal");
+    expect(legacy.bannerPatternOpacity).toBe(DEFAULT_PROFILE_STYLE.bannerPatternOpacity);
+    expect(legacy.bannerPatternMotion).toBe(false);
+  });
+
+  it("keeps accent and name inks at >= 4.5:1 on mid-tone custom card colours", () => {
+    for (const primary of ["#7a7a7a", "#808080", "#6b7280", "#c2410c", "#0e7490", "#a21caf", "#ca8a04"]) {
+      for (const accentColor of [null, "#c4b5fd", "#5b21b6", "#ffffff"]) {
+        const vars = compileProfileStyleVars({
+          ...DEFAULT_PROFILE_STYLE,
+          primaryColor: primary,
+          accentColor,
+          nameColor: accentColor,
+        });
+        expect(getContrastRatio(vars["--ps-ink"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-accent"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-name-color"], primary)).toBeGreaterThanOrEqual(4.5);
+        expect(getContrastRatio(vars["--ps-name-color-end"], primary)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("compiles radius, speed and pattern-strength vars", () => {
+    const vars = compileProfileStyleVars({
+      ...DEFAULT_PROFILE_STYLE,
+      cardRadius: "plush",
+      motionSpeed: "calm",
+      bannerPatternOpacity: 40,
+    });
+    expect(vars["--ps-radius"]).toBe("30px");
+    expect(vars["--ps-speed"]).toBe("1.6");
+    expect(vars["--ps-pattern-opacity"]).toBe("0.40");
+  });
+
+  it("applies a preset's look while keeping the user's identity fields", () => {
+    const current = {
+      ...DEFAULT_PROFILE_STYLE,
+      pronouns: "they/them",
+      statusEmoji: "📚",
+      statusText: "Revising",
+      customTag: { icon: "sparkles" as const, text: "MATHS" },
+      featuredBadges: ["b1"],
+      layoutDensity: "compact" as const,
+    };
+    const preset = PROFILE_STYLE_PRESETS.find((p) => p.id === "midnight-sakura");
+    expect(preset).toBeDefined();
+    const applied = applyProfilePreset(preset!.style, current);
+    expect(applied.primaryColor).toBe(preset!.style.primaryColor);
+    expect(applied.cardStyle).toBe(preset!.style.cardStyle);
+    expect(applied.pronouns).toBe("they/them");
+    expect(applied.statusText).toBe("Revising");
+    expect(applied.customTag).toEqual({ icon: "sparkles", text: "MATHS" });
+    expect(applied.featuredBadges).toEqual(["b1"]);
+    expect(applied.layoutDensity).toBe("compact");
+    expect(applied.bannerGradient).not.toBe(preset!.style.bannerGradient);
   });
 
   it("accepts safe https and data:image URLs for backgroundImageUrl", () => {
@@ -162,8 +281,13 @@ describe("lib/profile-style", () => {
   });
 
   it("produces valid randomized styles and WCAG >= 4.5:1 contrast vars across presets", () => {
-    const random = randomizeProfileStyle();
-    expect(sanitizeProfileStyle(random)).toEqual(random);
+    for (let i = 0; i < 25; i += 1) {
+      const random = randomizeProfileStyle();
+      expect(sanitizeProfileStyle(random)).toEqual(random);
+      const vars = compileProfileStyleVars(random);
+      expect(getContrastRatio(vars["--ps-ink"], vars["--ps-primary"])).toBeGreaterThanOrEqual(4.5);
+      expect(getContrastRatio(vars["--ps-accent"], vars["--ps-primary"])).toBeGreaterThanOrEqual(4.5);
+    }
 
     for (const preset of PROFILE_STYLE_PRESETS) {
       const vars = compileProfileStyleVars(preset.style);

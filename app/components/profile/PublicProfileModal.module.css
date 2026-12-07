@@ -52,7 +52,7 @@
   width: 100%;
   min-height: 0;
   flex: 1;
-  border-radius: var(--aloft-radius-xl, 20px);
+  border-radius: var(--ps-radius, var(--aloft-radius-xl, 20px));
   overflow: hidden;
   color: var(--ps-ink, var(--aloft-ink, var(--text-primary, #f2f4f8)));
   font-family: var(--aloft-font-interface, var(--font-sans, system-ui, sans-serif));
@@ -60,84 +60,17 @@
 }
 
 .cardPreview {
-  border-radius: 16px;
   flex: 0 0 auto;
   box-shadow: 0 18px 46px -14px rgba(0, 0, 0, 0.52);
 }
 
+/* Loading / error shells use the plain Aloft card. */
 .cardSolid {
-  background: var(--ps-primary, #201b38);
+  background: var(--ps-primary, var(--aloft-plane, #201b38));
 }
 
-.cardGradient {
-  background: linear-gradient(165deg, var(--ps-primary, #201b38) 0%, var(--ps-secondary, #141122) 100%);
-}
-
-.cardGlass {
-  background: color-mix(in oklab, var(--ps-primary, #201b38) calc(var(--ps-surface-opacity, 0.94) * 86%), transparent);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-}
-
-.cardFrosted {
-  background: linear-gradient(
-    165deg,
-    color-mix(in oklab, var(--ps-primary, #201b38) 84%, rgba(255, 255, 255, 0.16)) 0%,
-    color-mix(in oklab, var(--ps-secondary, #141122) 86%, rgba(215, 226, 255, 0.12)) 100%
-  );
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-}
-
-.cardVelvet {
-  background:
-    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.08), transparent 62%),
-    linear-gradient(170deg, var(--ps-primary, #201b38) 0%, color-mix(in oklab, var(--ps-secondary, #141122) 85%, #000) 100%);
-}
-
-.cardMidnight {
-  background: linear-gradient(175deg, color-mix(in oklab, var(--ps-primary, #201b38) 65%, #08070d) 0%, #07060b 100%);
-}
-
-/* Borders */
 .borderSubtle {
-  border: 1px solid var(--ps-line-strong, rgba(255, 255, 255, 0.16));
-}
-
-.borderGlow {
-  border: 1.5px solid color-mix(in oklab, var(--ps-accent, #7f68ec) 65%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--ps-accent, #7f68ec) 25%, transparent),
-    0 0 32px -4px color-mix(in oklab, var(--ps-accent, #7f68ec) 42%, transparent);
-}
-
-.borderGradient {
-  border: 2px solid transparent;
-  background-image:
-    linear-gradient(165deg, var(--ps-primary, #201b38), var(--ps-secondary, #141122)),
-    linear-gradient(135deg, var(--ps-accent, #7f68ec), var(--ps-name-color-end, #e653ae));
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-}
-
-.borderPrismatic {
-  border: 2px solid transparent;
-  background-image:
-    linear-gradient(165deg, var(--ps-primary, #201b38), var(--ps-secondary, #141122)),
-    conic-gradient(from 45deg, #7f68ec, #40bafb, #4def77, #f2cc1f, #f0547b, #7f68ec);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-}
-
-.borderNeon {
-  border: 1.5px solid var(--ps-accent, #35e2b5);
-  box-shadow:
-    0 0 18px color-mix(in oklab, var(--ps-accent, #35e2b5) 55%, transparent),
-    inset 0 0 14px color-mix(in oklab, var(--ps-accent, #35e2b5) 18%, transparent);
-}
-
-.borderDouble {
-  border: 3px double color-mix(in oklab, var(--ps-accent, #eab308) 70%, var(--ps-line-strong, rgba(255, 255, 255, 0.2)));
+  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.16)));
 }
 
 /* ─── Hero Banner & Floating Controls ───────────────────────────────────── */
@@ -291,17 +224,6 @@
   position: relative;
   display: inline-flex;
   padding: 5px;
-  border-radius: 999px;
-  background: var(--ps-primary, #201b38);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-}
-
-.avatarRingSquircle {
-  border-radius: 28%;
-}
-
-.avatarRingHex {
-  border-radius: 20px;
 }
 
 .thoughtAnchor {

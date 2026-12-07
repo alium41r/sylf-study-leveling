@@ -42,6 +42,48 @@
 - Provides 8 solid themes (`dark`, `light`, `midnight`, `dim`, `ocean`, `forest`, `rose`, `paper`) + `match-system` + `Make your own` custom ground, 6 backdrop gradients (`aurora`, `sunset`, `lagoon`, `grape`, `ember`, `mint`), 14 accent swatches, 7 two-tone profile card color pairs, and a WCAG solver (`solveOnAccentColor`, `solveAccentTextColor`) guaranteeing `>= 4.5:1` contrast across all theme/accent combinations.
 - Modals use native `<dialog>` (`showModal()`, `closedby="any"` + bounding-rect fallback, `overscroll-behavior: contain`); popovers use `[popover]` with corner-tucked Aloft radii; animations respect `prefers-reduced-motion: reduce`, `[data-motion="off"]`, and `[data-aloft-motion-reduced="true"]`.
 
+## Profile Studio & profile cards
+
+`ProfileCustomizationStudio` (`app/components/profile/`) edits one `ProfileStyleConfig`, which is stored in `characterConfig.profileStyle` and sanitised by `lib/profile-style.ts` (the catalogs, presets, `sanitizeProfileStyle`, `applyProfilePreset`, `randomizeProfileStyle` and `compileProfileStyleVars`). The same style renders in `PublicProfileModal`, the Rooms `You` widget (`RoomsWidgets`) and the studio preview.
+
+- **Catalogs**:
+
+  | Category | Options |
+  | --- | --- |
+  | Presets | 40, in 7 collections |
+  | Card materials | 14 |
+  | Frames | 17 |
+  | Corner radii | 4 |
+  | Avatar shapes | 9 |
+  | Avatar decorations | 52 |
+  | Profile effects | 46, with density and motion speed |
+  | Animated banner scenes | 38 |
+  | Gradient presets | 24 |
+  | Banner patterns | 27, with strength and drift |
+  | Background effects | 22 |
+  | Name effects | 23 |
+  | Name fonts | 10 |
+  | Two-tone pairs | 47, in 7 families |
+  | Accent swatches | 24 dark + 24 light |
+  | Tag icons | 36 |
+
+  Fields added after the original studio (`accentColor`, `cardRadius`, `effectDensity`, `motionSpeed`, `bannerPatternOpacity`, `bannerPatternMotion`) fall back to defaults when a saved style lacks them.
+- **Rendering** (`app/components/profile/visuals/`):
+  - `AvatarDecorations` draws decorations as SVG.
+  - `ProfileEffects` drives effects with a seeded particle engine. Density sets the particle count, and `--ps-speed` scales every duration.
+  - `BannerScenes` builds animated banners from layered, seamlessly looping SVG scenes. Patterns are SVG tiles whose ink turns dark on light banners.
+  - `Cards.module.css` provides card materials (`::before`) and frames (`::after`).
+  - `profileCardSkinClass(style)` composes the card from those materials and frames.
+  - `DecoratedAvatar` with `plate` cuts the backing plate to the avatar shape.
+- **Studio UI**:
+  - Six tabs: Presets, Identity, Decorations, Effects, Banner & BG, Colours & Card. Each tab uses the shared `StudioGallery` (search, category chips, `LazyMount` previews that animate only on hover, focus or selection).
+  - Undo and redo coalesce edits made within 450 ms (`⌘Z` / `⇧⌘Z`).
+  - **Surprise me** builds a coherent random look, and a contrast readout shows the WCAG ratio.
+  - The live preview has a motion pause toggle (`data-motion="off"`) and an "Elsewhere in Sylf" row of mini cards.
+- **Contrast and motion**:
+  - `compileProfileStyleVars` solves ink, accent and name colours to `>= 4.5:1` against the card colour.
+  - All animation stops under `prefers-reduced-motion: reduce`, `[data-motion="off"]` and `[data-aloft-motion-reduced="true"]`.
+
 ## Chat Threads & Focus Room
 
 - **Chat Threads (`ChatThreadPanel`)**: Shared by embedded Rooms DM/Group views and standalone `/social/chat/[conversationId]`. Preserves Supabase Realtime `postgres_changes`, visibility-aware polling fallback, optimistic send/edit/delete, cursor pagination, in-chat search, and `ChatDetailsDrawer`.
@@ -55,4 +97,5 @@
 ## Verification
 
 - `__tests__/social/social-rooms-engine.test.ts` covers layout presets/13 slots/ordering/fallbacks, WCAG `>= 4.5:1` contrast across all themes/accents/gradients/custom grounds, Server DSL parsing/diagnostics/roundtrip/invites, and user-scoped stores (folders, 24h story expiry).
+- `__tests__/social/profile-style.test.ts` covers profile catalogs and their uniqueness, sanitisation of every field, including legacy styles, preset application, compiled vars, and `>= 4.5:1` contrast across presets and random styles. Test 9 of `__tests__/social/social-rooms-ui.test.tsx` drives the Profile Studio flow.
 - `__tests__/focus/focus-party-*.test.tsx` and `__tests__/security/s3-social-authz.test.ts` cover Focus Room flows and social authorization invariants.

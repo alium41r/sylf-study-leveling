@@ -82,7 +82,8 @@
   - The live preview has a motion pause toggle (`data-motion="off"`) and an "Elsewhere in Sylf" row of mini cards.
 - **Contrast and motion**:
   - `compileProfileStyleVars` solves ink, accent and name colours to `>= 4.5:1` against the card colour. A colour that falls short is walked lighter or darker in its own hue (`getSafeAccentText`).
-  - On light cards (`profileSurfaceTone`), names carry `data-surface="light"`, so fixed-palette name effects swap to deeper palettes. `ProfileEffectLayer surface="light"` deepens luminous particles and outlines them in the card accent.
+  - On light cards (`profileSurfaceTone`), names carry `data-surface="light"`, so fixed-palette name effects swap to deeper palettes. `ProfileEffectLayer surface="light"` passes every particle colour through `deepenParticleColor(hex, accent)`, which walks it down in its own hue to `>= 3.2:1` against white (colourless whites borrow the `accent` prop's hue), swaps the ambient layers (rays, fog, flash, bolts) for deep variants, and outlines particles in the card accent.
+  - Secondary studio text uses `--studio-ink-quiet`, a mix of the Aloft soft and faint inks that holds `>= 4.5:1` in light mode, dark mode and with custom accents.
   - Name swatches follow the card's polarity, like the accent swatches.
   - All animation stops under `prefers-reduced-motion: reduce`, `[data-motion="off"]` and `[data-aloft-motion-reduced="true"]`. The studio's **Pause motion** sets `data-motion="off"` on the studio root, freezing the preview, gallery tiles and chrome.
 

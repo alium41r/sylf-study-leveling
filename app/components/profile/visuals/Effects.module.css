@@ -691,9 +691,27 @@
   animation-play-state: paused !important;
 }
 
-/* Light cards: deepen luminous particles and outline them in the card accent. */
+/*
+ * Light cards: particle colours are deepened in JS (deepenParticleColor); here
+ * the pale ambient layers get deep counterparts and a soft accent halo keeps
+ * thin shapes (streaks, rain) crisp against pastel grounds.
+ */
 .onLight {
-  filter: saturate(1.8) brightness(0.82)
-    drop-shadow(0 0 0.8px color-mix(in srgb, var(--ps-accent, #6d28d9) 85%, transparent))
-    drop-shadow(0 0 3px color-mix(in srgb, var(--ps-accent, #6d28d9) 32%, transparent));
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--ps-accent, #6d28d9) 30%, transparent));
+}
+
+.onLight .raysSilver {
+  --ray: rgba(67, 56, 202, 0.09) !important;
+}
+
+.onLight .fog {
+  background: radial-gradient(ellipse at center, rgba(71, 85, 105, 0.16), transparent 65%);
+}
+
+.onLight .flash {
+  background: radial-gradient(ellipse at 30% 0%, rgba(67, 56, 202, 0.22), rgba(67, 56, 202, 0.06) 60%, transparent);
+}
+
+.onLight .bolt path {
+  fill: #4338ca;
 }

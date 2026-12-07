@@ -985,7 +985,7 @@ function DiscordProfileCard({
       style={compiledVars as React.CSSProperties}
     >
       <ProfileBackgroundLayer style={style} />
-      <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} surface={profileSurfaceTone(style)} />
+      <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} surface={profileSurfaceTone(style)} accent={style.accentColor ?? style.nameColor} />
 
       {/* Floating Hero Controls */}
       {!previewMode && (

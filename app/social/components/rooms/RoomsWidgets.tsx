@@ -362,7 +362,7 @@ export function UserProfilePopover({
       }}
     >
       <ProfileBackgroundLayer style={profileStyle} />
-      <ProfileEffectLayer effect={profileStyle.profileEffect} density={profileStyle.effectDensity} surface={profileSurfaceTone(profileStyle)} />
+      <ProfileEffectLayer effect={profileStyle.profileEffect} density={profileStyle.effectDensity} surface={profileSurfaceTone(profileStyle)} accent={profileStyle.accentColor ?? profileStyle.nameColor} />
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <ProfileBanner bannerUrl={user?.bannerUrl} style={profileStyle} height={72} />

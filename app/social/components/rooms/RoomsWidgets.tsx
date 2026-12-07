@@ -22,6 +22,7 @@ import {
   ProfileBackgroundLayer,
   ProfileBanner,
   ProfileEffectLayer,
+  profileSurfaceTone,
   StatusThoughtBubble,
   StyledDisplayName,
 } from "@/app/components/profile/ProfileVisuals";
@@ -361,7 +362,7 @@ export function UserProfilePopover({
       }}
     >
       <ProfileBackgroundLayer style={profileStyle} />
-      <ProfileEffectLayer effect={profileStyle.profileEffect} density={profileStyle.effectDensity} />
+      <ProfileEffectLayer effect={profileStyle.profileEffect} density={profileStyle.effectDensity} surface={profileSurfaceTone(profileStyle)} />
 
       <div style={{ position: "relative", zIndex: 2 }}>
         <ProfileBanner bannerUrl={user?.bannerUrl} style={profileStyle} height={72} />

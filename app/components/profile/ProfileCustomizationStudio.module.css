@@ -252,10 +252,23 @@
   flex-shrink: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  container-type: inline-size;
 }
 
 .tabBar::-webkit-scrollbar {
   display: none;
+}
+
+/* Narrow editor: stack icon over label so all six tabs fit without scrolling. */
+@container (max-width: 700px) {
+  .tabBtn {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 6px;
+    font-size: 11.5px;
+  }
 }
 
 .tabBtn {
@@ -1377,10 +1390,14 @@
 .pairLabel {
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--aloft-ink-soft, #cbd5e1);
-  white-space: nowrap;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .contrastRow {
@@ -1539,9 +1556,16 @@
   animation: studioBreathe 2.4s ease-in-out infinite;
 }
 
-.previewCol[data-motion="off"] .liveDot {
+.studioRoot[data-motion="off"] .liveDot {
   background: var(--aloft-ink-faint, #8a94aa);
   box-shadow: none;
+}
+
+/* "Pause motion" freezes the whole studio: preview, selected tiles and chrome. */
+.studioRoot[data-motion="off"] *,
+.studioRoot[data-motion="off"] *::before,
+.studioRoot[data-motion="off"] *::after {
+  animation-play-state: paused !important;
 }
 
 .previewStage {

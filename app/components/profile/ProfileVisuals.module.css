@@ -714,6 +714,117 @@
     4px 4px 6px rgba(0, 0, 0, 0.35);
 }
 
+/*
+ * Light cards: the fixed palettes above are tuned for dark cards, so on a light
+ * card each effect swaps to a deeper palette whose stops read at >= 4.5:1.
+ */
+.nameNeon[data-surface="light"] {
+  color: var(--ps-name-color, #047857);
+  text-shadow:
+    0 0 6px color-mix(in oklab, var(--ps-name-color, #047857) 35%, transparent),
+    0 0 14px color-mix(in oklab, var(--ps-name-color-end, #047857) 25%, transparent);
+}
+
+.nameRainbow[data-surface="light"] {
+  background-image: linear-gradient(90deg, #be123c, #b45309, #15803d, #0369a1, #7e22ce, #be123c);
+}
+
+.nameHolo[data-surface="light"] {
+  background-image: linear-gradient(110deg, #0e7490, #6d28d9, #be185d, #a16207, #15803d, #0e7490);
+  filter: drop-shadow(0 0 4px rgba(109, 40, 217, 0.18));
+}
+
+.nameAurora[data-surface="light"] {
+  background-image: linear-gradient(90deg, #0f766e, #4338ca, #7e22ce, #0f766e);
+  filter: drop-shadow(0 0 5px rgba(15, 118, 110, 0.2));
+}
+
+.nameGalaxy[data-surface="light"] {
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 60% 70%, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 80% 20%, #fff, transparent),
+    radial-gradient(1px 1px at 40% 80%, #fff, transparent),
+    linear-gradient(90deg, #4338ca, #a21caf, #7e22ce, #4338ca);
+  filter: drop-shadow(0 0 5px rgba(162, 28, 175, 0.2));
+}
+
+.nameCandy[data-surface="light"] {
+  background-image: repeating-linear-gradient(
+    120deg,
+    #be185d 0 10px,
+    #b45309 10px 20px,
+    #0e7490 20px 30px,
+    #6d28d9 30px 40px
+  );
+}
+
+.nameChrome[data-surface="light"] {
+  background-image: linear-gradient(180deg, #475569 0%, #1e293b 42%, #64748b 50%, #334155 62%, #0f172a 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.7));
+}
+
+.nameGold[data-surface="light"] {
+  background-image:
+    linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%),
+    linear-gradient(180deg, #a16207 0%, #854d0e 40%, #422006 52%, #713f12 66%, #a16207 100%);
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6));
+}
+
+.nameEmber[data-surface="light"] {
+  background-image: linear-gradient(90deg, #c2410c, #b91c1c, #9f1239);
+  filter: drop-shadow(0 0 4px rgba(194, 65, 12, 0.18));
+}
+
+.nameInferno[data-surface="light"] {
+  background-image: linear-gradient(0deg, #7f1d1d 0%, #c2410c 35%, #b45309 60%, #c2410c 80%, #7f1d1d 100%);
+  filter: drop-shadow(0 -1px 4px rgba(194, 65, 12, 0.22));
+}
+
+.nameFrost[data-surface="light"] {
+  background-image: linear-gradient(90deg, #0c4a6e, #0369a1, #0e7490, #075985);
+  filter: drop-shadow(0 0 4px rgba(3, 105, 161, 0.18));
+}
+
+.nameOcean[data-surface="light"] {
+  background-image: linear-gradient(90deg, #075985, #0f766e, #0e7490, #0f766e, #075985);
+}
+
+.nameToxic[data-surface="light"] {
+  color: #3f6212;
+  animation-name: pvToxicLight;
+}
+
+@keyframes pvToxicLight {
+  from {
+    text-shadow: 0 0 3px rgba(132, 204, 22, 0.3);
+  }
+  to {
+    text-shadow: 0 0 8px rgba(132, 204, 22, 0.5);
+  }
+}
+
+.nameSakura[data-surface="light"] {
+  background-image: linear-gradient(90deg, #9d174d, #be185d, #be123c, #9d174d);
+}
+
+.nameSunset[data-surface="light"] {
+  background-image: linear-gradient(90deg, #be123c, #a21caf, #b45309);
+}
+
+.nameVapor[data-surface="light"] {
+  background-image: linear-gradient(90deg, #be185d, #7e22ce, #0e7490);
+  filter: drop-shadow(1px 1px 0 rgba(14, 116, 144, 0.25)) drop-shadow(-1px -1px 0 rgba(190, 24, 93, 0.2));
+}
+
+.nameRetro[data-surface="light"] {
+  text-shadow:
+    1px 1px 0 color-mix(in oklab, var(--ps-name-color-end, #0e7490) 40%, #fff),
+    2px 2px 0 color-mix(in oklab, var(--ps-name-color-end, #0e7490) 40%, #fff),
+    3px 3px 0 color-mix(in oklab, var(--ps-name-color-end, #0e7490) 28%, #fff),
+    4px 4px 5px rgba(15, 23, 42, 0.12);
+}
+
 /* ─── Custom tag ─── */
 
 .customTagPill {
@@ -843,6 +954,11 @@
   gap: 1px;
   min-width: 0;
   padding-bottom: 1px;
+}
+
+/* The avatar overlaps the banner; the name sits just below it so it always reads on the card colour. */
+.miniCard:not(.miniRow) .miniText {
+  padding-top: 21px;
 }
 
 .miniName {

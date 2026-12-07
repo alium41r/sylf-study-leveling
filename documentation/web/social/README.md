@@ -81,8 +81,10 @@
   - **Surprise me** builds a coherent random look, and a contrast readout shows the WCAG ratio.
   - The live preview has a motion pause toggle (`data-motion="off"`) and an "Elsewhere in Sylf" row of mini cards.
 - **Contrast and motion**:
-  - `compileProfileStyleVars` solves ink, accent and name colours to `>= 4.5:1` against the card colour.
-  - All animation stops under `prefers-reduced-motion: reduce`, `[data-motion="off"]` and `[data-aloft-motion-reduced="true"]`.
+  - `compileProfileStyleVars` solves ink, accent and name colours to `>= 4.5:1` against the card colour. A colour that falls short is walked lighter or darker in its own hue (`getSafeAccentText`).
+  - On light cards (`profileSurfaceTone`), names carry `data-surface="light"`, so fixed-palette name effects swap to deeper palettes. `ProfileEffectLayer surface="light"` deepens luminous particles and outlines them in the card accent.
+  - Name swatches follow the card's polarity, like the accent swatches.
+  - All animation stops under `prefers-reduced-motion: reduce`, `[data-motion="off"]` and `[data-aloft-motion-reduced="true"]`. The studio's **Pause motion** sets `data-motion="off"` on the studio root, freezing the preview, gallery tiles and chrome.
 
 ## Chat Threads & Focus Room
 
@@ -97,5 +99,5 @@
 ## Verification
 
 - `__tests__/social/social-rooms-engine.test.ts` covers layout presets/13 slots/ordering/fallbacks, WCAG `>= 4.5:1` contrast across all themes/accents/gradients/custom grounds, Server DSL parsing/diagnostics/roundtrip/invites, and user-scoped stores (folders, 24h story expiry).
-- `__tests__/social/profile-style.test.ts` covers profile catalogs and their uniqueness, sanitisation of every field, including legacy styles, preset application, compiled vars, and `>= 4.5:1` contrast across presets and random styles. Test 9 of `__tests__/social/social-rooms-ui.test.tsx` drives the Profile Studio flow.
+- `__tests__/social/profile-style.test.ts` covers profile catalogs and their uniqueness, sanitisation of every field, including legacy styles, preset application, compiled vars, and `>= 4.5:1` contrast across presets and random styles. Test 9 of `__tests__/social/social-rooms-ui.test.tsx` drives the Profile Studio flow, and `__tests__/social/profile-visuals-surface.test.tsx` covers the light-card treatment of names and effects.
 - `__tests__/focus/focus-party-*.test.tsx` and `__tests__/security/s3-social-authz.test.ts` cover Focus Room flows and social authorization invariants.

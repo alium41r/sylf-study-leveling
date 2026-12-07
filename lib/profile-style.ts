@@ -67,7 +67,7 @@ export const PROFILE_BORDER_STYLE_OPTIONS = [
   { id: "neon", label: "Neon", description: "Crisp high-energy tube light", swatch: "#35e2b5", accentPreview: "#35e2b5", category: "luminous" },
   { id: "pulse", label: "Pulse", description: "Glow that breathes with you", swatch: "#a78bfa", accentPreview: "#a78bfa", category: "luminous" },
   { id: "gradient", label: "Gradient", description: "Two-tone edge sweep", swatch: "linear-gradient(135deg,#7f68ec,#e653ae)", category: "colour" },
-  { id: "dual-tone", label: "Dual Tone", description: "Split accent corners", swatch: "linear-gradient(135deg,#7f68ec 50%,#f472b6 50%)", category: "colour" },
+  { id: "dual-tone", label: "Dual Tone", description: "Diagonal two-colour rim", swatch: "linear-gradient(135deg,#7f68ec 50%,#f472b6 50%)", category: "colour" },
   { id: "prismatic", label: "Prismatic", description: "Iridescent conic shimmer", swatch: "conic-gradient(#7f68ec,#40bafb,#4def77,#f2cc1f,#f0547b,#7f68ec)", category: "colour" },
   { id: "spectrum", label: "Spectrum", description: "Rainbow light circling the frame", swatch: "conic-gradient(#f0547b,#f2cc1f,#4def77,#40bafb,#db59f7,#f0547b)", category: "colour" },
   { id: "gilded", label: "Gilded", description: "Polished gold leaf with glints", swatch: "linear-gradient(135deg,#a16207,#fde68a,#ca8a04,#fef3c7)", category: "metal" },

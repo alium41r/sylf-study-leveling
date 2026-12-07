@@ -361,14 +361,12 @@
 
 .skin.bDualTone::after {
   --ring: 2.5px;
-  background:
-    conic-gradient(
-      from -45deg,
-      var(--ps-accent, #7f68ec) 0 25%,
-      var(--ps-line, rgba(255, 255, 255, 0.14)) 25% 50%,
-      var(--ps-name-color-end, #f472b6) 50% 75%,
-      var(--ps-line, rgba(255, 255, 255, 0.14)) 75% 100%
-    );
+  background: linear-gradient(
+    135deg,
+    var(--ps-accent, #7f68ec) 0 46%,
+    color-mix(in oklab, var(--ps-accent, #7f68ec) 50%, var(--ps-name-color-end, #f472b6)) 50%,
+    var(--ps-name-color-end, #f472b6) 54% 100%
+  );
 }
 
 .skin.bPrismatic::after {

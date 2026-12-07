@@ -1,6 +1,6 @@
 # Sylf Notes PDF contract
 
-**Current implementation: Phase 5, 21 October 2026.** Extends the [document foundation](foundation.md), [workspace/Drive contract](workspace.md) and [handwriting contract](ink.md). See the [implementation report](reports/phase-5/report.md) for measured qualification and open release gates.
+**Current implementation: Phase 5, 21 October 2026.** Extends the [document foundation](foundation.md), [workspace/Drive contract](workspace.md) and [handwriting contract](ink.md). See the implementation report for measured qualification and open release gates.
 
 ## Ownership and format
 

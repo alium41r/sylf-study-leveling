@@ -41,7 +41,6 @@
     "tools",
     "archive",
     "scratch",
-    "native",
-    "documentation/**/evidence/executed-sources/**"
+    "native"
   ]
 }

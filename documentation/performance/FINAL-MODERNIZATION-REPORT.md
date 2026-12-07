@@ -1,7 +1,7 @@
 # Sylf — Final Performance Optimization & Modernization Report
 
-- **Phase 2 & Final Stabilization Report:** [`documentation/performance/reports/2026-11-02-phase-2/report.md`](reports/2026-11-02-phase-2/report.md) ([evidence](reports/2026-11-02-phase-2/evidence/))
-- **Phase 1 Report:** [`documentation/performance/reports/2026-11-01-modernization/report.md`](reports/2026-11-01-modernization/report.md) ([evidence](reports/2026-11-01-modernization/evidence/))
+- **Phase 2 & Final Stabilization Report:** `documentation/performance/reports/2026-11-02-phase-2/report.md` (evidence)
+- **Phase 1 Report:** `documentation/performance/reports/2026-11-01-modernization/report.md` (evidence)
 - **Historical Audit Baseline (Sept 2026):** [`documentation/performance/phase-0/MASTER-MODERNIZATION-REPORT.md`](phase-0/MASTER-MODERNIZATION-REPORT.md)
 
 ---
@@ -79,8 +79,8 @@ Every finding from [`documentation/performance/phase-0/MASTER-MODERNIZATION-REPO
 
 ### 3.1 Static Route JavaScript Bundle Sizes (Production Build)
 
-- Baseline evidence: [`reports/2026-11-01-modernization/evidence/baseline/bundle-assets.json`](reports/2026-11-01-modernization/evidence/baseline/bundle-assets.json)
-- Final post-optimization evidence: [`reports/2026-11-02-phase-2/evidence/after/bundle-assets.json`](reports/2026-11-02-phase-2/evidence/after/bundle-assets.json)
+- Baseline evidence: `reports/2026-11-01-modernization/evidence/baseline/bundle-assets.json`
+- Final post-optimization evidence: `reports/2026-11-02-phase-2/evidence/after/bundle-assets.json`
 
 | Route | Before Raw JS (Bytes) | Final Raw JS (Bytes) | Raw Delta | Before Gzip (Bytes) | Final Gzip (Bytes) | Gzip Delta | Chunks (Before → Final) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |

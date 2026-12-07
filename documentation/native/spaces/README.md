@@ -1,6 +1,6 @@
 # Sylf Spaces shell
 
-**Phases 5 and 10, 31 October 2026.** The current contract for global navigation and the study session in Sylf Native. Source wins if anything here disagrees: [`native/packages/spaces`](../../../native/packages/spaces/) and [`native/apps/sylf/src/shell`](../../../native/apps/sylf/src/shell/). Decisions are in [ADR 0004](../decisions/0004-global-spaces-shell.md) and [ADR 0008](../decisions/0008-study-session-and-timer-dock.md), and the evidence is in the [Phase 5](../reports/phase-5/report.md) and [Phase 10](../reports/phase-10/report.md) reports.
+**Phases 5 and 10, 31 October 2026.** The current contract for global navigation and the study session in Sylf Native. Source wins if anything here disagrees: [`native/packages/spaces`](../../../native/packages/spaces/) and [`native/apps/sylf/src/shell`](../../../native/apps/sylf/src/shell/). Decisions are in [ADR 0004](../decisions/0004-global-spaces-shell.md) and [ADR 0008](../decisions/0008-study-session-and-timer-dock.md), and the evidence is in the Phase 5 and Phase 10 reports.
 
 Labels: **Confirmed** came from the owner's brief or master plan. **Proposed** is a Phase 5 decision the owner can still change.
 

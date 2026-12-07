@@ -4,7 +4,7 @@
 
 **Date: 2 October 2026.** This document consolidates the complete target plan and the required corrections from the pre-implementation review. It supersedes conflicting design proposals in older Planner reports; it does not describe capabilities already implemented.
 
-Primary evidence: [end-to-end audit](reports/2026-10-02-end-to-end-audit/AUDIT.md). Final readiness assessment: [Final Planner V2 Architecture Review](reports/2026-10-02-final-architecture-review/REVIEW.md).
+Primary evidence: end-to-end audit. Final readiness assessment: Final Planner V2 Architecture Review.
 
 ## 1. Product decision
 

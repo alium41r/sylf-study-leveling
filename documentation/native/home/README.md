@@ -1,6 +1,6 @@
 # Sylf Home
 
-**Phases 6 and 10, 31 October 2026.** The current contract for the Home Space in Sylf Native. Source wins if anything here disagrees: [`native/apps/sylf/src/spaces/home`](../../../native/apps/sylf/src/spaces/home/) and [`native/packages/spaces/src/home.ts`](../../../native/packages/spaces/src/home.ts). Decisions are in [ADR 0005](../decisions/0005-home-interface-template.md), and the evidence is in the [Phase 6 report](../reports/phase-6/report.md).
+**Phases 6 and 10, 31 October 2026.** The current contract for the Home Space in Sylf Native. Source wins if anything here disagrees: [`native/apps/sylf/src/spaces/home`](../../../native/apps/sylf/src/spaces/home/) and [`native/packages/spaces/src/home.ts`](../../../native/packages/spaces/src/home.ts). Decisions are in [ADR 0005](../decisions/0005-home-interface-template.md), and the evidence is in the Phase 6 report.
 
 Labels: **Confirmed** came from the owner's brief or master plan. **Proposed** is a Phase 6 decision the owner can still change.
 
@@ -103,14 +103,14 @@ A snapshot is `{ destination, scroll: { today, plan, focus, circle, progress } }
 
 ## 6. Mounting and memory
 
-A destination mounts on its first visit and stays mounted and hidden until Home itself leaves. This is the opposite of Spaces, which mount one at a time, and the reason is [risk R15](../master-plan.md#81-major-technical-risks): mounting costs native memory that is not all returned. Going back and forth should mount nothing. Over 240 destination changes on the tablet, this held native heap flat at about 55 MB. A build that remounted each page held 73 to 94 MB, with no growth without limit, but higher and less steady ([report](../reports/phase-6/report.md#5-memory)).
+A destination mounts on its first visit and stays mounted and hidden until Home itself leaves. This is the opposite of Spaces, which mount one at a time, and the reason is [risk R15](../master-plan.md#81-major-technical-risks): mounting costs native memory that is not all returned. Going back and forth should mount nothing. Over 240 destination changes on the tablet, this held native heap flat at about 55 MB. A build that remounted each page held 73 to 94 MB, with no growth without limit, but higher and less steady (report).
 
 - **Hidden means gone for every purpose but memory:** opacity 0, no touches, out of the accessibility tree (`importantForAccessibility`, `aria-hidden`), and on web `visibility: hidden`, which also removes it from the tab order. Not `display: none`: Fabric drops the native views of a `display: none` subtree, so showing it again would rebuild them.
 - **The old page goes at once and the new one arrives.** Two pages crossing over each other is harder to read than either.
 - **No `breathing` Marker and no looping animation in a settled Home.** It would drain battery, and `uiautomator` could not read the screen (Phase 5 rule 5). Only the loading state pulses. **One exception since 12 November 2026:** the island on Today, which the owner asked for. It is paused whenever the dashboard is not on screen and absent with reduced motion ([Today](#today)). Its effect on `uiautomator` and on battery has not been measured on a device.
 - **No full-window SVG, and no shadow on anything that changes size** (Phase 5 rules 1 and 2). The ring in Circle is a bordered view, and the chart is plain views.
 
-Measured figures are in the [Phase 6 report](../reports/phase-6/report.md#5-memory). `npm run android:memory-check -- --sweep=destinations --budget-native=<mb>` keeps this a regression check.
+Measured figures are in the Phase 6 report. `npm run android:memory-check -- --sweep=destinations --budget-native=<mb>` keeps this a regression check.
 
 ## 7. Data
 
@@ -136,11 +136,11 @@ New log line: `SYLF_HOME_MOUNT <destination> <ms>`, once per destination per Hom
 
 ## Part 5 (5 November 2026)
 
-Today gained a status line, the weekly focus quest, a real "What's ahead" list and Sylvie's insights; the Sylvie sheet continues earlier conversations. See the [Part 5 report](../reports/expansion-part-5/report.md) for the parity table against Web.
+Today gained a status line, the weekly focus quest, a real "What's ahead" list and Sylvie's insights; the Sylvie sheet continues earlier conversations. See the Part 5 report for the parity table against Web.
 
 ## Today
 
-**Redesigned 12 November 2026.** Today is a dashboard of four parts. None has a card, panel, fill, border or shadow: a part is set apart by air, by where its heading sits, and by one hairline between the rows. Decisions, the island's measurement and the screenshots are in the [Home redesign report](../reports/2026-11-12-home-redesign/README.md).
+**Redesigned 12 November 2026.** Today is a dashboard of four parts. None has a card, panel, fill, border or shadow: a part is set apart by air, by where its heading sits, and by one hairline between the rows. Decisions, the island's measurement and the screenshots are in the Home redesign report.
 
 | Part | Where (desktop) | Shows | Reads |
 | --- | --- | --- | --- |

@@ -33,7 +33,7 @@ Stage 3 made Native a real client over a small part of the backend: 26 of 155 ro
 
 ## Consequences
 
-- Phase 14 starts later. Its requirements stay in the [Stage 3 handoff](../handoffs/stage-3.md#7-requirements-for-phase-14) until `handoffs/expansion.md` restates them.
+- Phase 14 starts later. Its requirements stay in the Stage 3 handoff until `handoffs/expansion.md` restates them.
 - The next stage handoff after Stage 3 is written at the end of Part 4. Stage 4's stays after Phase 15.
 - Web is touched where logic is extracted or a defect is repaired, under `AGENTS.md`'s rules. Its visible behavior does not change unless the owner approves a repair that does.
 - Risks R16 to R24 join the [master plan](../master-plan.md#81-major-technical-risks).

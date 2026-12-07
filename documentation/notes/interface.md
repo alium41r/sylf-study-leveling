@@ -1,6 +1,6 @@
 # Notes interface and unified pages
 
-Current implementation: interface redesign Phases 1–3, 24 October 2026. See the [Phase 3 report](reports/2026-10-24-fluid-phase-3/report.md) for the continuous viewport, manipulation and print qualification. See the [Phase 1 report](reports/2026-10-23-interface-phase-1/report.md) and [Phase 2 report](reports/2026-10-23-creative-phase-2/report.md) for verification and limits. The [workspace](workspace.md), [ink](ink.md), [PDF](pdf.md), and [foundation](foundation.md) contracts remain the authorities for storage, authentication, recovery and synchronization.
+Current implementation: interface redesign Phases 1–3, 24 October 2026. See the Phase 3 report for the continuous viewport, manipulation and print qualification. See the Phase 1 report and Phase 2 report for verification and limits. The [workspace](workspace.md), [ink](ink.md), [PDF](pdf.md), and [foundation](foundation.md) contracts remain the authorities for storage, authentication, recovery and synchronization.
 
 ## Library and editor
 
@@ -50,7 +50,7 @@ The native/database format versions are unchanged. Prepared layers require `page
 
 Readable PDFs combine ordered text/image boxes, backgrounds and native ink, using the application font stack, authored widths and browser shaping. Bounded sheet rasters retain that appearance; an aligned, invisible Unicode text layer with ToUnicode mappings makes typed content searchable/selectable, including surrogate pairs. Text projection and line measurements are cached across long-page tiles; canvas pixels, page count, characters and raster bytes remain bounded. Unusual large paper reduces raster scale to meet the pixel budget. The output is a readable derivative, not a tagged accessible PDF or an editable native archive. Prepared thumbnails use a smaller bounded derivative of that same renderer; ink previews yield between batches. Native source PDFs retain the existing source/vector export path and searchable original text. Typed PDF annotations use the same Unicode search layer, positioned through the source-page transform, while keeping their browser-rendered appearance. All existing export/page/byte limits apply; unsupported or oversized copies fail without replacing originals.
 
-Phase 3 verification, remaining limits and release readiness are in the [Phase 3 report](reports/2026-10-24-fluid-phase-3/report.md). Live Google acceptance, physical-device input and academic-year scale qualification remain separate release gates.
+Phase 3 verification, remaining limits and release readiness are in the Phase 3 report. Live Google acceptance, physical-device input and academic-year scale qualification remain separate release gates.
 
 ## Editing polish (24 October 2026)
 

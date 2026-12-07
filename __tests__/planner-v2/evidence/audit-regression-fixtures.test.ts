@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const corpus = JSON.parse(readFileSync(resolve("documentation/planner/reports/2026-10-02-phase-0/fixtures/audit-regressions.v2.json"), "utf8")) as {
+const corpus = JSON.parse(readFileSync(resolve("__tests__/planner-v2/fixtures/audit-regressions.v2.json"), "utf8")) as {
   schemaVersion: number;
   source: { path: string; sha256: string };
   findings: { id: string; source: { path: string; line: number }; observed: string; expectedInvariant: string; evidenceLevel: string; verificationStage: string }[];

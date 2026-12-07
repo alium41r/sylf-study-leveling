@@ -4,7 +4,7 @@ Sylf Native is the tablet-first native app (iPad, Android tablets), its Electron
 
 - Architecture and decisions: [ADR 0001](../documentation/native/decisions/0001-technology-stack.md) and [ADR 0002](../documentation/native/decisions/0002-native-workspace-foundation.md).
 - Product context: [master plan](../documentation/native/master-plan.md).
-- Current state and next steps: [Expansion stage plan](../documentation/native/expansion/README.md), [Stage 3 handoff](../documentation/native/handoffs/stage-3.md), [Stage 2 handoff](../documentation/native/handoffs/stage-2.md) (and the [Stage 1 handoff](../documentation/native/handoffs/stage-1.md) for the stack and this machine).
+- Current state and next steps: [Expansion stage plan](../documentation/native/expansion/README.md) and [tablet verification checklist](../documentation/native/handoffs/tablet-checklist.md).
 - Design: [design system guide](../documentation/native/design/README.md), [component reference](../documentation/native/design/components.md) and [ADR 0003](../documentation/native/decisions/0003-design-system-and-theme-engine.md).
 - Navigation: [Spaces shell guide](../documentation/native/spaces/README.md) and [ADR 0004](../documentation/native/decisions/0004-global-spaces-shell.md).
 - Home: [Home guide](../documentation/native/home/README.md) and [ADR 0005](../documentation/native/decisions/0005-home-interface-template.md).
@@ -12,7 +12,7 @@ Sylf Native is the tablet-first native app (iPad, Android tablets), its Electron
 - World: [World guide](../documentation/native/world/README.md) and [ADR 0007](../documentation/native/decisions/0007-world-lobby-and-host.md).
 - The study session and the timer dock: [Spaces guide §10](../documentation/native/spaces/README.md#10-the-study-session-and-the-timer-dock) and [ADR 0008](../documentation/native/decisions/0008-study-session-and-timer-dock.md).
 
-**Current Native worktree.** Home, Workspace and World open after sign-in. Set `SYLF_BACKEND_ORIGIN` when launching Electron and `EXPO_PUBLIC_SYLF_API_ORIGIN` when building for a device. Unconfigured builds open the connection screen. Notes, PDFs and boards use the signed-in account's library on this device. See the [frontend refinement report](../documentation/native/reports/2026-11-10-frontend-refinement/README.md).
+**Current Native worktree.** Home, Workspace and World open after sign-in. Set `SYLF_BACKEND_ORIGIN` when launching Electron and `EXPO_PUBLIC_SYLF_API_ORIGIN` when building for a device. Unconfigured builds open the connection screen. Notes, PDFs and boards use the signed-in account's library on this device.
 
 ## Layout
 
@@ -40,7 +40,7 @@ native/
 - Node 22.13+ or 24.3+ (the Sylf root pins 24.x).
 - **Android:** JDK 17 (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`). Gradle auto-installs compileSdk 37, build-tools 37.0.0 and NDK 27.1 on first build, with licenses accepted. A device needs USB debugging.
 - **iOS:** Xcode 26.4 or later on macOS plus CocoaPods, or EAS cloud builds. It was not available in Phase 3, so iOS is unverified.
-- **Desktop:** nothing extra. `npm install` fetches Electron through its approved install script (`allowScripts` in `package.json`). On slow GitHub CDN connections, see the Electron cache note in the [Phase 3 report](../documentation/native/reports/phase-3/report.md#electron-binary-on-slow-networks).
+- **Desktop:** nothing extra. `npm install` fetches Electron through its approved install script (`allowScripts` in `package.json`).
 
 ## Commands (run from `native/`)
 

@@ -1,6 +1,6 @@
 # ADR 0008 — The one study session and the Universal Timer Dock
 
-**Status: Accepted with Phase 10 (31 October 2026), subject to the owner's review.** This builds on [ADR 0004](0004-global-spaces-shell.md), [ADR 0006](0006-workspace-canvas-and-windows.md) and [ADR 0007](0007-world-lobby-and-host.md). The current contract is the [Spaces shell guide](../spaces/README.md#10-the-study-session-and-the-timer-dock), and the evidence is in the [Phase 10 report](../reports/phase-10/report.md).
+**Status: Accepted with Phase 10 (31 October 2026), subject to the owner's review.** This builds on [ADR 0004](0004-global-spaces-shell.md), [ADR 0006](0006-workspace-canvas-and-windows.md) and [ADR 0007](0007-world-lobby-and-host.md). The current contract is the [Spaces shell guide](../spaces/README.md#10-the-study-session-and-the-timer-dock), and the evidence is in the Phase 10 report.
 
 **Confirmed** came from the owner's brief or master plan. **Proposed** is a decision from this phase that the owner can still change.
 

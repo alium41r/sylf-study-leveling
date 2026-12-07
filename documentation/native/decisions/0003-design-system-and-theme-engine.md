@@ -1,6 +1,6 @@
 # ADR 0003 — Design system and theme engine
 
-**Status: Accepted with Phase 4 (30 October 2026), subject to the owner's Phase 4 review.** This builds on [ADR 0001](0001-technology-stack.md) and [ADR 0002](0002-native-workspace-foundation.md). The current contract is the [design system guide](../design/README.md), and the evidence is in the [Phase 4 report](../reports/phase-4/report.md).
+**Status: Accepted with Phase 4 (30 October 2026), subject to the owner's Phase 4 review.** This builds on [ADR 0001](0001-technology-stack.md) and [ADR 0002](0002-native-workspace-foundation.md). The current contract is the [design system guide](../design/README.md), and the evidence is in the Phase 4 report.
 
 Labels follow the master plan: **Confirmed** came from the owner's briefs, **Proposed** is a Phase 4 decision the owner can still change.
 

@@ -23,5 +23,4 @@ only on a trusted development/operations host. Client-to-pooler TLS verification
 does not establish encryption on Supabase's internal pooler-to-database hop. This
 helper does not change application pool options or hosted SSL enforcement.
 
-See [migration operations](../../scripts/README.md#database-migrations) and the
-[22 October audit](../../documentation/infrastructure/reports/2026-10-22-database-migrations/report.md).
+See [migration operations](../../scripts/README.md#database-migrations).

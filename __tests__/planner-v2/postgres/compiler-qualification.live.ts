@@ -20,7 +20,7 @@ import { LLMFactory } from '@/lib/ai/providers/factory';
 import { WORKLOAD_ROUTING_TABLE,type ModelRouteSpec } from '@/lib/ai/agent-router';
 import { TimezoneService } from '@/lib/timezone-service';
 import { qualityInstruction,verificationInstruction } from '@/lib/planner/v2/intelligence/quality';
-const corpusPath='documentation/planner/reports/2026-10-03-phase-2/DEVELOPMENT_CORPUS.json';
+const corpusPath='__tests__/planner-v2/fixtures/DEVELOPMENT_CORPUS.json';
 const corpusBytes=readFileSync(corpusPath);
 const corpus=JSON.parse(corpusBytes.toString()) as {cases:{id:string;policy:CanonicalIntentV2['policy'];outcome:string;scope:string[];expectation:string;dailyMinutes:number;deadlineDays:number;research:boolean}[]};
 const selectedIds=process.env.PLANNER_PHASE2_LIVE_CASES?.split(',');

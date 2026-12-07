@@ -1,12 +1,12 @@
 # Sylf production deployment checklist
 
-**Prepared 1 November 2026 from the working tree. Nothing here has been run against a hosted service.** The owner performs every step. Do not treat a local pass as proof of hosted state: the [Stage 3 handoff](../handoffs/stage-3.md) lists what has never run outside this Mac.
+**Prepared 1 November 2026 from the working tree. Nothing here has been run against a hosted service.** The owner performs every step. Do not treat a local pass as proof of hosted state: the Stage 3 handoff lists what has never run outside this Mac.
 
 ## Why this matters
 
 The OAuth takeover flaw (S-1) and seven high-severity defects are fixed only in uncommitted code, so **production still has them until this deploys.** In the old callback, a `link_user_id` cookie alone chose which account a provider attached to. The fix makes the verified session the only authority: a cookie that disagrees with it, or arrives with no session, links nothing and signs nobody in.
 
-**Added 1 November 2026.** [Expansion Part 1](../reports/expansion-part-1/urgent-issues.md) proved further open defects in production code: cosmetics are not checked, messages have no limits, email change needs no password, and stored image addresses are not validated. None is fixed yet, and none blocks this checklist. It also asks you to confirm that a scheduler calls `check-deadlines`, `cron/daily-briefing` and `cron/calendar-sync`, because the repository has none.
+**Added 1 November 2026.** Expansion Part 1 proved further open defects in production code: cosmetics are not checked, messages have no limits, email change needs no password, and stored image addresses are not validated. None is fixed yet, and none blocks this checklist. It also asks you to confirm that a scheduler calls `check-deadlines`, `cron/daily-briefing` and `cron/calendar-sync`, because the repository has none.
 
 ## 1. Before touching anything
 
@@ -78,7 +78,7 @@ Additive and scanned: none drops or rewrites data. The two matches for destructi
 
 ## Open decisions
 
-Password reset (G-4), whether an email change needs a password (S-12), a daily ceiling on credited study (I-2), and Electron's lack of a system proxy. Details are in [Stage 3 handoff §5](../handoffs/stage-3.md#5-for-the-owner-in-order).
+Password reset (G-4), whether an email change needs a password (S-12), a daily ceiling on credited study (I-2), and Electron's lack of a system proxy. Details are in Stage 3 handoff §5.
 
 
 ## Expansion Part 3 and 4 additions (5 November 2026, nothing here has been run on a hosted service)

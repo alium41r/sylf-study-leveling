@@ -7,9 +7,9 @@ previews are retired. Empty displays invite creation or show a neutral placehold
 The separate landing SVG illustration remains.
 
 Start with the [current contract](pixel-display-contract.md) and
-[authoring guide](authoring-guide.md). The [consolidation implementation report](reports/phase-2-consolidation/report.md)
+[authoring guide](authoring-guide.md). The consolidation implementation report
 records fixes, database protections, browser evidence and verification limits.
-The [approved audit](reports/phase-2-consolidation-audit/report.md) is the design input;
+The approved audit is the design input;
 its findings describe the pre-consolidation application.
 
 ## Current owners
@@ -35,26 +35,26 @@ its findings describe the pre-consolidation application.
 Use explicit target-user descriptors on foreign-user surfaces. Never substitute
 an Auth-backed own-library adapter for another person's companion.
 
-The [dashboard presentation report](reports/dashboard-presentation/report.md)
+The dashboard presentation report
 records the compact overview, segmented meters, responsive framing, and theme QA.
-The [Pixel Studio workspace report](reports/studio-workspace/report.md) records
+The Pixel Studio workspace report records
 the bounded canvas, persistent drawing controls, mobile settings drawer and QA.
 
-The [user artwork report](reports/user-artwork-only/report.md) records retirement
+The user artwork report records retirement
 of both built-in characters, empty-display onboarding, selection behavior and QA.
 
 ## Historical evidence
 
-[Engineering audit](reports/engineering-audit/report.md),
-[Phase 0](reports/phase-0/report.md), [Phase 1](reports/phase-1/report.md),
-[Phase 2](reports/phase-2/report.md), [Phase 3](reports/phase-3/report.md),
-[Phase 4](reports/phase-4/report.md), [Phase 5](reports/phase-5/report.md),
-[Phase 6](reports/phase-6/report.md), [Phase 7](reports/phase-7/report.md),
-[Phase 8](reports/phase-8/report.md). Reports describe their own run; current source,
+Engineering audit,
+Phase 0, Phase 1,
+Phase 2, Phase 3,
+Phase 4, Phase 5,
+Phase 6, Phase 7,
+Phase 8. Reports describe their own run; current source,
 tests and the current contract resolve discrepancies.
 
 The older [layered PNG contract](../pixel-companion/README.md) is historical.
-The [pre-implementation product vision](archive/sylf-pixel-display-vision.md) is
+The pre-implementation product vision is
 retained as design history; the current contract supersedes it.
 The [landing companion contract](../landing-companion/README.md) remains a separate
 active system. Keep reports/evidence under `reports/<task-or-phase>/`; preserve

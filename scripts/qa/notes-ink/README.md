@@ -33,4 +33,4 @@ Production module/fault tests:
 npx vitest run __tests__/notes
 ```
 
-The current [contract](../../../documentation/notes/ink.md) and [report](../../../documentation/notes/reports/phase-4/report.md) describe the measured limits and outstanding hardware/deployment/long-history gates. The 310-revision queue test demonstrates bounded-pass recovery without replaying an unchanged source page; it does not establish sustained long-session cloud throughput.
+The current [contract](../../../documentation/notes/ink.md) and report describe the measured limits and outstanding hardware/deployment/long-history gates. The 310-revision queue test demonstrates bounded-pass recovery without replaying an unchanged source page; it does not establish sustained long-session cloud throughput.

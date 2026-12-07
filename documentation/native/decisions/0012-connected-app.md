@@ -1,6 +1,6 @@
 # ADR 0012 — The connected app
 
-**Status: Proposed with Phase 13 (1 November 2026), for the owner to review.** It builds on [ADR 0008](0008-study-session-and-timer-dock.md), [ADR 0009](0009-native-authentication.md), [ADR 0010](0010-session-ownership-before-sign-in.md) and [ADR 0011](0011-shared-backend-foundation.md). The contract is the [backend guide](../backend/README.md). The evidence is the [Phase 13 report](../reports/phase-13/report.md).
+**Status: Proposed with Phase 13 (1 November 2026), for the owner to review.** It builds on [ADR 0008](0008-study-session-and-timer-dock.md), [ADR 0009](0009-native-authentication.md), [ADR 0010](0010-session-ownership-before-sign-in.md) and [ADR 0011](0011-shared-backend-foundation.md). The contract is the [backend guide](../backend/README.md). The evidence is the Phase 13 report.
 
 **Planned change, 1 November 2026.** The [Expansion stage](../expansion/README.md) will replace decision 16 (AI Planner V2 moves into Home's Plan), decision 17's surface (the account control opens a page, and stays in Home only) and decision 18 (Sylvie gets rich text and confirmation). Decision 19 changes when backgrounds return. This record still describes what is built.
 

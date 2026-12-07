@@ -1,6 +1,6 @@
 # Sylf Native design system
 
-**Phase 4, 30 October 2026.** This is the current contract for Sylf Native's visual language and theme engine. Source wins if anything here disagrees: [`native/packages/design-system`](../../../native/packages/design-system/). Decisions and their reasons are in [ADR 0003](../decisions/0003-design-system-and-theme-engine.md). Verification is in the [Phase 4 report](../reports/phase-4/report.md). The Liquid Glass theme and its material have their own guide: [Liquid Glass](liquid-glass.md) ([ADR 0020](../decisions/0020-liquid-glass.md)).
+**Phase 4, 30 October 2026.** This is the current contract for Sylf Native's visual language and theme engine. Source wins if anything here disagrees: [`native/packages/design-system`](../../../native/packages/design-system/). Decisions and their reasons are in [ADR 0003](../decisions/0003-design-system-and-theme-engine.md). Verification is in the Phase 4 report. The Liquid Glass theme and its material have their own guide: [Liquid Glass](liquid-glass.md) ([ADR 0020](../decisions/0020-liquid-glass.md)).
 
 Labels: **Confirmed** came from the owner's brief. **Proposed** is a Phase 4 decision the owner can still change.
 

@@ -1,6 +1,6 @@
 # Student Planner workspace
 
-Updated 2 November 2026. Original Phase 3 now exposes the implemented AI-first journey for manual inspection. Formal Phase C educational qualification is **deferred by the user**, not passed. Scripted tests establish mechanics, not real-model educational quality. The [implementation report](reports/2026-10-29-student-workspace/README.md) and [latest continuation](reports/2026-11-02-workflow-ui/README.md) record verification and limitations.
+Updated 2 November 2026. Original Phase 3 now exposes the implemented AI-first journey for manual inspection. Formal Phase C educational qualification is **deferred by the user**, not passed. Scripted tests establish mechanics, not real-model educational quality. The implementation report and latest continuation record verification and limitations.
 
 ## Entry and activation
 
@@ -160,11 +160,11 @@ receipts remain retained. Durable tool outcomes identify failed/empty reads or
 searches so a new rationale cannot hide the previous operation's result.
 Historical captures without this marker preserve their original prompt packets.
 
-See the [30 October efficiency/streaming report](reports/2026-10-30-research-efficiency/README.md).
+See the 30 October efficiency/streaming report.
 
 
 ### 3 November recovery correction
 
 New Research captures pin protocol 2. Prior validator/reviewer objections are historical feedback to independently reassess against the current proposal, not permanent additional student constraints. Older prompt packets remain unchanged. Research uses the same strict whole-response JSON parsing as role admission, including its bounded correction check; rejected suffixes are never silently stripped or accepted. Exact paid responses and receipts remain retained.
 
-Capacity excludes terminal FAILED legacy quests and withdrawn work, while V2 FAILED/OPEN work and actual study time remain counted. The stopped workspace names owned overdue tasks and offers a new-date control only for unstarted manual work through the existing Quest API. Started/linked work uses its existing review flow. New-request UI explicitly closes waiting work before fresh authorization; it does not reset a financial root or grant a new deadline to a continuation. Reserved calls remain visibly active; only actual READ actions count as reads. See the [current reliability report](reports/2026-11-02-workflow-ui/README.md).
+Capacity excludes terminal FAILED legacy quests and withdrawn work, while V2 FAILED/OPEN work and actual study time remain counted. The stopped workspace names owned overdue tasks and offers a new-date control only for unstarted manual work through the existing Quest API. Started/linked work uses its existing review flow. New-request UI explicitly closes waiting work before fresh authorization; it does not reset a financial root or grant a new deadline to a continuation. Reserved calls remain visibly active; only actual READ actions count as reads. See the current reliability report.

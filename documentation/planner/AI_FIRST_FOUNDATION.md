@@ -1,6 +1,6 @@
 # AI-first Planner foundation contract
 
-Updated 29 October 2026. Implements **Phase A and Phase B Steps 1–8**, technically qualified offline under the [approved handoff](AI_FIRST_PLANNER_HANDOFF.md) and [design rationale](reports/2026-10-25-ai-first-architecture-proposal/README.md). This amends the intelligence contracts of the [original V2 architecture](PLANNER_TARGET_ARCHITECTURE.md); its execution, consent, ownership, history, currentness and atomic ApplyService guarantees remain authoritative. The complete journey retains trusted opt-in admission. Original Phase 3 adds an explicitly gated [student workspace](STUDENT_WORKSPACE.md) using the same services and execution boundary. Production defaults/routing remain unchanged. The user has deferred formal Phase C educational-quality qualification for manual interface testing; it is not passed. The [completion report](reports/2026-10-27-ai-first-phase-b-steps6-8/README.md) records measured gates, preserved coverage and limits; offline qualification does not establish live-model educational excellence.
+Updated 29 October 2026. Implements **Phase A and Phase B Steps 1–8**, technically qualified offline under the [approved handoff](AI_FIRST_PLANNER_HANDOFF.md) and design rationale. This amends the intelligence contracts of the [original V2 architecture](PLANNER_TARGET_ARCHITECTURE.md); its execution, consent, ownership, history, currentness and atomic ApplyService guarantees remain authoritative. The complete journey retains trusted opt-in admission. Original Phase 3 adds an explicitly gated [student workspace](STUDENT_WORKSPACE.md) using the same services and execution boundary. Production defaults/routing remain unchanged. The user has deferred formal Phase C educational-quality qualification for manual interface testing; it is not passed. The completion report records measured gates, preserved coverage and limits; offline qualification does not establish live-model educational excellence.
 
 ## Authority and responsibilities
 
@@ -91,7 +91,7 @@ Stable root-scoped logical keys, exact input/prompt/policy digests and SQL uniqu
 
 Actual usage retains reasoning/cache subsets, reported effective model, nullable fingerprint, finish reason and known/unknown price. Missing identity/cache pricing detail stays unknown rather than zero. A reported alias is not an immutable model version. Late settlement changes finance only; stopped Attempt history stays immutable. Cost summaries exclude reserved/cancelled-before-dispatch receipts from actual request totals. SQL checks ownership, immutable policy/root, aggregate reservation plus downstream holdbacks, current dispatch fences, original deadlines, receipt transitions and complete-response acceptance. Profiled checkpoints additionally bind the actual retained role input and response, preventing fabricated saved text.
 
-Resource-only continuations preserve unchanged accepted instructions/targets and all financial history. Step 3 implements research understanding, consequential clarification and tool provenance below. Calendar, strategy, translation and educational approval remain later Phase B work. V2 compiler orchestration/publication/apply gates remain closed. See the [Step 2 completion report](reports/2026-10-26-ai-first-phase-b-step2/README.md).
+Resource-only continuations preserve unchanged accepted instructions/targets and all financial history. Step 3 implements research understanding, consequential clarification and tool provenance below. Calendar, strategy, translation and educational approval remain later Phase B work. V2 compiler orchestration/publication/apply gates remain closed. See the Step 2 completion report.
 
 ## Step 3: implemented Research & Understanding
 
@@ -103,7 +103,7 @@ Optional immutable `researchTools` policies supply finite search/fetch/extractio
 
 V2 research explicitly prefers DeepSeek Search through the existing search adapter, retaining the previous configured Serper/Brave/SearXNG backends as fallbacks. V1 selection and environment files are unchanged. Provider summaries/scores remain discovery hints. Existing safe direct fetch, redirect validation, original bytes/PDF extraction and owned storage remain the evidence path; external Markdown Fetch does not replace them. Live search quality remains unqualified.
 
-Migration `20261026010000_planner_understanding` adds research/history/tool guards and a claim capability fencing older Step 2 workers from profiled v2 interpretation. Worker readiness requires the matching guards. Existing migrations, Prisma fields and cache marker remain unchanged. The normal worker retains a completed dossier but returns a specific incomplete outcome at the pending downstream boundary. Production admission remains v1; publication/apply and later roles remain gated. See the [Step 3 report](reports/2026-10-26-ai-first-phase-b-step3/README.md) and [Step 4 handoff](reports/2026-10-26-ai-first-phase-b-step3/STEP_4_HANDOFF.md).
+Migration `20261026010000_planner_understanding` adds research/history/tool guards and a claim capability fencing older Step 2 workers from profiled v2 interpretation. Worker readiness requires the matching guards. Existing migrations, Prisma fields and cache marker remain unchanged. The normal worker retains a completed dossier but returns a specific incomplete outcome at the pending downstream boundary. Production admission remains v1; publication/apply and later roles remain gated. See the Step 3 report and Step 4 handoff.
 
 ## Calendar capacity
 
@@ -127,7 +127,7 @@ Daily available minutes are the minimum of (accepted daily ceiling − accepted 
 
 A snapshot lasts at most five minutes, less when its current-day geometry reaches the next minute boundary; included external freshness can expire sooner. Past current-day instants are rounded forward to a whole minute. `assertCurrent` is separate from historical inspection and rereads all canonical source/currentness inputs. `run` rechecks after retention before advancing. `refresh(token, expectedRef, signal)` explicitly appends a capacity version and corresponding dossier with CAS ancestry, preserving prior versions and all resource/deadline/intent bindings. Step 4 refuses refresh once strategy/translation/review has a non-cancelled reservation or retained artifact: later role-routed full revalidation must handle such changes without rebinding already dispatched responses. Learning/intent changes require a research continuation rather than a Calendar-only refresh.
 
-Migration `20261026020000_planner_calendar_capacity` adds the matching worker capability fence; readiness checks it. Earlier research/compiler guard meanings remain intact. No schema fields/cache marker or old migrations changed. No migration deployment, production admission/provider change, paid qualification, later role implementation or UI activation is included. See the [Step 4 report](reports/2026-10-26-ai-first-phase-b-step4/README.md) and [Step 5 handoff](reports/2026-10-26-ai-first-phase-b-step4/STEP_5_HANDOFF.md).
+Migration `20261026020000_planner_calendar_capacity` adds the matching worker capability fence; readiness checks it. Earlier research/compiler guard meanings remain intact. No schema fields/cache marker or old migrations changed. No migration deployment, production admission/provider change, paid qualification, later role implementation or UI activation is included. See the Step 4 report and Step 5 handoff.
 
 
 ## Step 5: natural strategy and faithful translation
@@ -144,7 +144,7 @@ Calendar-only changes after a **complete retained author response** use the narr
 
 Ready baseline capacity is checked before dispatch; complete responses survive elapsed Calendar freshness and are checked again before dependent work and after allocation retention. A concurrent change after a check remains possible: these are as-of feasibility witnesses, not published appointments or permission to execute. Step 7 must install the live transactional publication/apply guarantees. Reaching physical strategy/execution/archive limits fails explicitly, never clips or substitutes pedagogy. No long-range forecast is invented for omitted effort; meaningful strategic guidance remains in the natural document.
 
-Migration `20261026030000_planner_natural_learning` adds only the matching mixed-worker capability fence, including changed fences under the same worker identity. Worker readiness includes it. Earlier migrations, Prisma fields/cache version and compiler-v1 behavior stay unchanged. The compiler deliberately stops at `QUALITY_INCOMPLETE/REVIEW` after a feasible candidate. See the [Step 5 report](reports/2026-10-27-ai-first-phase-b-step5/README.md) and [Step 6 handoff](reports/2026-10-27-ai-first-phase-b-step5/STEP_6_HANDOFF.md). No production routing/admission change, migration deployment, paid qualification, UI, independent review/refinement or confirmation is included.
+Migration `20261026030000_planner_natural_learning` adds only the matching mixed-worker capability fence, including changed fences under the same worker identity. Worker readiness includes it. Earlier migrations, Prisma fields/cache version and compiler-v1 behavior stay unchanged. The compiler deliberately stops at `QUALITY_INCOMPLETE/REVIEW` after a feasible candidate. See the Step 5 report and Step 6 handoff. No production routing/admission change, migration deployment, paid qualification, UI, independent review/refinement or confirmation is included.
 
 ## Complete-journey review foundation (Steps 6–8)
 
@@ -180,7 +180,7 @@ Publication/confirmation acquire an account-scoped Calendar planning lock in the
 
 Ordinary Research/capacity captures remain as-of reads. A transaction retry preserves the original capture for the subsequent live stale check; it cannot silently replace that historical evidence. Remote-provider changes remain bounded by existing cache coverage/freshness, since remote calendars cannot be transactionally locked. Interval witnesses establish feasible study availability, not exact external appointments.
 
-**Steps 6–8 are technically qualified offline:** 618 required Planner PostgreSQL checks, 772 unit checks and 33 separate Calendar PostgreSQL checks pass, retaining every baseline case. Builds, typechecks, lint, source correspondence and preservation audits pass. The [completion report](reports/2026-10-27-ai-first-phase-b-steps6-8/README.md) and [overnight work log](reports/2026-10-27-ai-first-phase-b-steps6-8/WORK_LOG.md) distinguish production fixes, fixture corrections, intermediate failures and the still-required Phase C live educational-quality qualification.
+**Steps 6–8 are technically qualified offline:** 618 required Planner PostgreSQL checks, 772 unit checks and 33 separate Calendar PostgreSQL checks pass, retaining every baseline case. Builds, typechecks, lint, source correspondence and preservation audits pass. The completion report and overnight work log distinguish production fixes, fixture corrections, intermediate failures and the still-required Phase C live educational-quality qualification.
 
 ## Compatibility, runtime and rollout
 
@@ -198,7 +198,7 @@ Any separately authorized deployment requires the foundation, compiler-version, 
 
 **Runtime policy: Node 24.x for web, worker, builds and qualification**, matching `package.json` and `.node-version` (24.21.0). Worker guards previously required 26 despite that declaration; they now require 24. The exact 24.21.0 official macOS archive was obtained temporarily and checksum verified for this phase. No machine-wide Node installation, package version, hosted runtime or lockfile change is required. Node 26 development qualification is not inferred from the host's installed version. The shared usage logger's web alias was changed to an equivalent relative import. Shared telemetry state moved unchanged to `telemetry-runtime.ts`, with the existing Next entry retaining its `server-only` boundary; native provider adapters use the same Node runtime. This removes an existing ordinary-Node import failure without duplicating telemetry or accounting.
 
-See the [Phase A report and evidence](reports/2026-10-25-ai-first-phase-a/README.md), [Phase B Step 1 report](reports/2026-10-25-ai-first-phase-b-step1/README.md) and [dependency-ordered Phase B plan](reports/2026-10-25-ai-first-phase-a/PHASE_B_PLAN.md). Qualification results establish mechanics only, not exceptional model educational quality.
+See the Phase A report and evidence, Phase B Step 1 report and dependency-ordered Phase B plan. Qualification results establish mechanics only, not exceptional model educational quality.
 
 
 ### Phase C corrected Research verification context
@@ -207,7 +207,7 @@ Fresh Research captures pin `input.verificationVersion:2` inside their immutable
 
 For accepted GENERAL school-mock goals, private teacher-issued local learning contents use COURSE_OUTCOME and local format/resources use RESOURCE. Issuer authority remains UNKNOWN and `completeAssessedScope` stays false. Official ASSESSED_SCOPE/ASSESSMENT_STRUCTURE/WEIGHTING adoption and EXAM completeness rules are unchanged. No board, institution, permission or source fact is inferred from ownership or a packet title.
 
-Saved Research inputs without the marker retain the exact original prompt/packet bytes and receipt meanings; they are not silently upgraded during recovery. No database field/migration, compiler-v1 route, provider routing or public admission change accompanies this local correction. Matching source deployment is still a separate decision. See [corrected C01 preparation](reports/2026-10-28-phase-c-c01-corrected-preparation/README.md) for unpaid source/Calendar/recovery checks and the still-pending live approval.
+Saved Research inputs without the marker retain the exact original prompt/packet bytes and receipt meanings; they are not silently upgraded during recovery. No database field/migration, compiler-v1 route, provider routing or public admission change accompanies this local correction. Matching source deployment is still a separate decision. See corrected C01 preparation for unpaid source/Calendar/recovery checks and the still-pending live approval.
 
 ### Student workspace Research action recovery
 
@@ -232,7 +232,7 @@ interpretation. An explicit linked continuation can capture the new capability
 while preserving its parent's input, sources, permissions, spending and absolute
 deadline. This is a JSON contract extension, with no table, migration, alternate
 worker or provider route. See the [student workspace contract](STUDENT_WORKSPACE.md)
-and [manual recovery report](reports/2026-10-29-integration-bee-recovery/README.md).
+and manual recovery report.
 
 Research reading replaces extracted NUL glyphs and unpaired UTF-16 surrogates
 with visible U+FFFD markers before JSONB persistence. The original source-byte

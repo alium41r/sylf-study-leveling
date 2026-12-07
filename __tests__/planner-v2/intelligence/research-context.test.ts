@@ -5,7 +5,7 @@ import { understandingInstructions,understandingVerificationPacket } from '@/lib
 import { extractedClaims,verifyResearch } from '@/lib/planner/v2/intelligence/research-verification';
 import { canonicalJson } from '@/lib/planner/v2/server/database';
 import { researchFixture } from './research-fixtures';
-const folder='documentation/planner/reports/2026-10-28-phase-c-c01-live/evidence/live';
+const folder='__tests__/planner-v2/fixtures/c01-live';
 const historical=JSON.parse(readFileSync(`${folder}/journey.json`,'utf8'));
 const old=()=>readUnderstanding(historical.attempts[0].payload.understanding);
 const trace=(name:string)=>JSON.parse(readFileSync(`${folder}/calls/${name}.json`,'utf8'));

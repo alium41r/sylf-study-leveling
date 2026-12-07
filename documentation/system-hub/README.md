@@ -8,7 +8,7 @@ This area covers the **System Hub**, including Main, Appearance, Collection, Ach
 - [Rankings](../../app/settings/rankings/components/RankingsSettingsScreen.tsx) combines personal standing with the global or friends ladder. Level, focus hours, weekly streak, and quest ordering still use the existing API. Friends standing uses `friendRank`; the global ladder shows up to 50 entries while retaining personal standing outside that list. Loading and failed requests cannot display a previous sort's scores. Unranked accounts have no invented percentile.
 - [Modes](../../app/settings/modes/components/ModesSettingsScreen.tsx) retains all seven study modes and their timer setting keys, defaults, and ranges. Browsing a mode does not activate it. Configuration edits save automatically to the existing device-local `study_mode_config`; activation selects the mode for the next Focus session. The chooser sits beside settings on desktop and scrolls horizontally above settings on smaller screens. Failed storage writes are reported without claiming a successful save.
 
-These screens share [Main Hub navigation and controls](../../app/settings/components/MainHubLayout.tsx), with page-specific CSS Modules and existing appearance tokens. Appearance-category screens and their shared stylesheet are separate from the Main redesign. The [16 October redesign report](reports/main-redesign/report.md) includes verification, screenshot evidence, and known unrelated test failures.
+These screens share [Main Hub navigation and controls](../../app/settings/components/MainHubLayout.tsx), with page-specific CSS Modules and existing appearance tokens. Appearance-category screens and their shared stylesheet are separate from the Main redesign. The 16 October redesign report includes verification, screenshot evidence, and known unrelated test failures.
 
 ## Appearance category
 
@@ -19,13 +19,13 @@ These screens share [Main Hub navigation and controls](../../app/settings/compon
   - These settings are device-local: [`lib/focus-timer-customization.ts`](../../lib/focus-timer-customization.ts) normalises and stores them (`sylf_focus_timer_custom_v1`, with same-tab and `storage` events), and `useFocusBackground` exposes them (`timerCustomization`, `updateTimerCustomization`, `resolveBackdrop`) and applies preset overrides to the active backdrop. `FocusScreen` and `FocusPartyRoom` resolve placement with `resolveTimerPlacement` and pass it to the layouts, `FocusPartyTimerLayoutRouter` and `FocusBackgroundRenderer`.
 - Calendar remains outside this phase. Its existing page and the three Main pages are unchanged.
 
-These screens use [Appearance Hub navigation](../../app/settings/components/AppearanceHubLayout.tsx), the existing Main control tokens, and native modal dialogs with focus restoration. Backdrops is also the label in System Hub, Collection, and the timer picker. The [17 October implementation report](reports/appearance-backdrops/report.md) records responsive, appearance, interaction, and build verification.
+These screens use [Appearance Hub navigation](../../app/settings/components/AppearanceHubLayout.tsx), the existing Main control tokens, and native modal dialogs with focus restoration. Backdrops is also the label in System Hub, Collection, and the timer picker. The 17 October implementation report records responsive, appearance, interaction, and build verification.
 
 ## Collection, Achievements, and Archive
 
 Current entry points are [Collection](../../app/settings/collection/), [Achievements](../../app/settings/achievements/), [Archive](../../app/settings/archive/), [collection logic](../../lib/system-collection.ts), [achievement catalog](../../lib/achievements-catalog.ts), [archive catalog](../../lib/archive-catalog.ts), and [achievement API](../../app/api/achievements/route.ts).
 
-The [1 October refresh audit](reports/2026-10-01/system-hub-audit-2026-10-01.md) is a historical implementation/audit report. It records retired content, reward changes, coverage, and its test/build results; it is not a standalone current feature specification. No separately associated evidence files were found for this report.
+The 1 October refresh audit is a historical implementation/audit report. It records retired content, reward changes, coverage, and its test/build results; it is not a standalone current feature specification. No separately associated evidence files were found for this report.
 
 The `/system` conversation/Planner workspace is a distinct source area: [Sylvie screen](../../app/system/components/SystemScreen.tsx) and [Planner documentation](../planner/README.md).
 Its conversational runtime, selective Archive retrieval and confirmation/Planner boundaries are described in the [Sylvie contract](../sylvie/README.md).

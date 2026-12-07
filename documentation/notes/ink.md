@@ -1,6 +1,6 @@
 # Sylf Notes paper and handwriting contract
 
-**Phase 4, 20 October 2026.** This extends the [document foundation](foundation.md) and [workspace/Drive contract](workspace.md). It does not replace their ownership, authentication, encryption or acknowledgement rules. Run results and remaining release gates belong to the [Phase 4 report](reports/phase-4/report.md).
+**Phase 4, 20 October 2026.** This extends the [document foundation](foundation.md) and [workspace/Drive contract](workspace.md). It does not replace their ownership, authentication, encryption or acknowledgement rules. Run results and remaining release gates belong to the Phase 4 report.
 
 ## Authority and format
 
@@ -54,11 +54,11 @@ The existing synchronized Notes catalog owns page/viewport resume state. `notesR
 
 ## Release limits
 
-The [Phase 3 deployment/live checklist](reports/phase-3/setup.md) still applies. Notes key/origin configuration and a real authorized Drive grant were unavailable during this phase; neither deployment nor hosted migration/live OAuth was performed. Cold offline reopening remains locked, provider/cloud exports remain readable v1 (not E2EE), and key backups remain essential. Physical stylus/mobile/WebView/IME/accessibility and long-history/device-memory qualification are separate release gates. A 310-revision repeated synchronization stress attempt initially exceeded 60 seconds under concurrent test/build load; avoiding unchanged-page replay fixed the identified receipt-notification cost, and the 310-revision check now passes while asserting no source-page replay. Sustained minutes/hours of writing, discovery and real-provider throughput remain unqualified. The publishing time budget is checked between batches and cannot preempt an individual batch. Fine-grained ink journals make this existing ancestor/discovery cost more consequential; no source pruning was introduced to hide it. PDF annotation, OneDrive, OCR, native services and the separate Study Workspace were not implemented.
+The Phase 3 deployment/live checklist still applies. Notes key/origin configuration and a real authorized Drive grant were unavailable during this phase; neither deployment nor hosted migration/live OAuth was performed. Cold offline reopening remains locked, provider/cloud exports remain readable v1 (not E2EE), and key backups remain essential. Physical stylus/mobile/WebView/IME/accessibility and long-history/device-memory qualification are separate release gates. A 310-revision repeated synchronization stress attempt initially exceeded 60 seconds under concurrent test/build load; avoiding unchanged-page replay fixed the identified receipt-notification cost, and the 310-revision check now passes while asserting no source-page replay. Sustained minutes/hours of writing, discovery and real-provider throughput remain unqualified. The publishing time budget is checked between batches and cannot preempt an individual batch. Fine-grained ink journals make this existing ancestor/discovery cost more consequential; no source pruning was introduced to hide it. PDF annotation, OneDrive, OCR, native services and the separate Study Workspace were not implemented.
 
 ## Shared PDF surface
 
-Phase 5 reuses this vector format, brush, renderer and input controller inside the [PDF page adapter](pdf.md). PDF pages supply their nested ink map, transparent source overlay and canonical coordinate conversion. Their fixed viewport can change without replacing the native model, undo history or pending delta. Ordinary paper notebook defaults remain opaque and use the original top-level ink root. Phase 5 qualification of existing notebook behavior is recorded separately in its [report](reports/phase-5/report.md).
+Phase 5 reuses this vector format, brush, renderer and input controller inside the [PDF page adapter](pdf.md). PDF pages supply their nested ink map, transparent source overlay and canonical coordinate conversion. Their fixed viewport can change without replacing the native model, undo history or pending delta. Ordinary paper notebook defaults remain opaque and use the original top-level ink root. Phase 5 qualification of existing notebook behavior is recorded separately in its report.
 
 ## Unified page interface
 
@@ -66,4 +66,4 @@ The [current interface contract](interface.md) adds shared text/ink page layers,
 
 ## Creative tools interface update
 
-The [current interface contract](interface.md) describes Phase 2 brushes, immutable precision cuts, page templates/defaults and independent text/image boxes. The existing native adapters, encrypted catalog/repository, synchronization and recovery remain their owners. See the [Phase 2 report](reports/2026-10-23-creative-phase-2/report.md) for the exact local qualification.
+The [current interface contract](interface.md) describes Phase 2 brushes, immutable precision cuts, page templates/defaults and independent text/image boxes. The existing native adapters, encrypted catalog/repository, synchronization and recovery remain their owners. See the Phase 2 report for the exact local qualification.

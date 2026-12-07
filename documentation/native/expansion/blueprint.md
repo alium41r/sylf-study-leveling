@@ -6,7 +6,7 @@ Rules come from the [design guide](../design/README.md). Web is a reference for 
 
 ## 1. What the current screens taught
 
-Read from the [Phase 13 journey captures](../reports/phase-13/evidence/journey/), by eye.
+Read from the Phase 13 journey captures, by eye.
 
 | Screen | Works | Falls short |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # ADR 0006 — Workspace canvas and windows
 
-**Status: Accepted with Phases 7 and 8 (31 October 2026), subject to the owner's review.** This builds on [ADR 0004](0004-global-spaces-shell.md) and [ADR 0005](0005-home-interface-template.md). The current contract is the [Workspace guide](../workspace/README.md), and the evidence is in the [Phase 7](../reports/phase-7/report.md) and [Phase 8](../reports/phase-8/report.md) reports.
+**Status: Accepted with Phases 7 and 8 (31 October 2026), subject to the owner's review.** This builds on [ADR 0004](0004-global-spaces-shell.md) and [ADR 0005](0005-home-interface-template.md). The current contract is the [Workspace guide](../workspace/README.md), and the evidence is in the Phase 7 and Phase 8 reports.
 
 The owner's brief asked for reversible decisions to be made and documented overnight, so nothing here waited for an answer. **Confirmed** came from the owner's briefs. **Proposed** is a decision from these phases that the owner can still change.
 

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/purity */
 "use client";
 
-import { useEffect, useState, useRef, useCallback, Suspense } from "react";
+import { useEffect, useState, useRef, useCallback, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/components/AuthProvider";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,6 +22,10 @@ import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-s
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
+import {
+  DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  resolveTimerPlacement,
+} from "@/lib/focus-timer-customization";
 import {
   FocusClockProvider,
   createFocusClockStore,
@@ -89,6 +93,26 @@ function FocusContent() {
 
   // Focus Background Atmosphere Engine (Phase 2)
   const focusBg = useFocusBackground();
+  // The person's Focus timer layout from System Hub → Backdrops.
+  const soloSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).solo;
+  const soloPlacement = useMemo(
+    () =>
+      resolveTimerPlacement(soloSettings, {
+        layoutKey: focusBg.layoutKey,
+        position: focusBg.activeBackground?.timerPosition,
+        focalX: focusBg.activeBackground?.focalX,
+      }),
+    [soloSettings, focusBg.layoutKey, focusBg.activeBackground]
+  );
+  const soloTimerPlacement = useMemo(
+    () => ({
+      align: soloPlacement.align,
+      height: soloPlacement.height,
+      size: soloPlacement.size,
+      density: soloPlacement.density,
+    }),
+    [soloPlacement]
+  );
 
   const subjectId = searchParams.get("subjectId");
   const subjectName = searchParams.get("subjectName") || "Focus Session";
@@ -1389,8 +1413,11 @@ function FocusContent() {
         activeBackground={focusBg.activeBackground}
         isClassic={focusBg.isClassic}
         phase={phase}
-        layoutKey={focusBg.layoutKey}
+        layoutKey={soloPlacement.layoutKey}
         onImageError={focusBg.onImageDeliveryError}
+        dim={soloPlacement.dim}
+        blur={soloPlacement.blur}
+        timerAlign={soloPlacement.align}
       />
 
       {/* Mirror-tab notice: another tab is the single writer for this
@@ -1452,7 +1479,8 @@ function FocusContent() {
           onSkipFlowBreak={handleSkipFlowBreak}
           background={focusBg.activeBackground}
           category={focusBg.activeCategory}
-          layoutKey={focusBg.layoutKey}
+          layoutKey={soloPlacement.layoutKey}
+          placement={soloTimerPlacement}
           formatTime={formatTime}
         />
       </FocusClockProvider>

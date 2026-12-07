@@ -27,6 +27,7 @@
 import React, { memo } from "react";
 import { Play, Pause, Square, Coffee, FastForward, CheckCircle2, Loader2 } from "lucide-react";
 import { FocusTimerLayoutProps } from "../FocusTimerLayoutProps";
+import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
 import {
   useFocusClockLive,
@@ -864,16 +865,17 @@ export const FantasyTimerLayout = memo(function FantasyTimerLayout({
   onSkipFlowBreak,
   background,
   formatTime,
+  placement,
   isPreview = false,
 }: FocusTimerLayoutProps) {
   // 1. Resolve Effective Docking Position (explicit admin setting wins over focalX)
-  const effectivePosition = resolveEffectiveTimerPosition(
-    background?.timerPosition,
-    background?.focalX
-  );
+  const effectivePosition =
+    placement?.align ??
+    resolveEffectiveTimerPosition(background?.timerPosition, background?.focalX);
 
   // Outer docking placement (controls screen positioning ONLY, not inner alignment)
   const dockClasses = getFocusTimerDockClasses(effectivePosition, isPreview);
+  const timerHeight = placement?.height ?? "middle";
 
   // 2. Derive Active State
   const isNotStarted = elapsedSeconds === 0 && !isPaused && !isBreak;
@@ -943,6 +945,11 @@ export const FantasyTimerLayout = memo(function FantasyTimerLayout({
   return (
     <div className="w-full flex-1 flex flex-col justify-between py-4 sm:py-6 px-4 md:px-8 z-10 select-none">
       {/* ─── Center / Docking Zone: Liquid-Glass Celestial Clock ──────── */}
+      <div
+        data-timer-height={timerHeight}
+        className={`w-full flex flex-col ${getTimerHeightClasses(timerHeight)} ${dockClasses.dockAlignment} ${dockClasses.margin}`}
+        style={getTimerScaleStyle(placement?.size)}
+      >
       <FantasyTimerDock
         formattedDisplayTime={formattedDisplayTime}
         phaseColor={phaseColor}
@@ -975,16 +982,17 @@ export const FantasyTimerLayout = memo(function FantasyTimerLayout({
         }
         primaryAction={primaryAction}
         secondaryActions={secondaryActions}
-        density="default"
+        density={placement?.density ?? "default"}
         context="solo"
         testId="solo-timer-dock-fantasy"
-        className={`w-full my-auto py-2 ${dockClasses.dockAlignment} ${dockClasses.margin}`}
+        className={`w-full ${dockClasses.dockAlignment}`}
         hasScenicBackdrop={Boolean(background)}
         clockFallback={fallbackClock}
         initialTotalSeconds={initialTotalSeconds}
         isBreak={isBreak}
         formatTime={safeFormatTime}
       />
+      </div>
 
       {/* ─── Bottom Spacer ───────────────────────────────────────────── */}
       <div className="w-full h-6 shrink-0" />

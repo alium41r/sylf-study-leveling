@@ -10,6 +10,19 @@ import {
   FocusBackgroundClient,
   FocusBackgroundCategoryClient,
 } from "@/lib/focus-background-client";
+import type {
+  TimerAlign,
+  TimerDensity,
+  TimerHeight,
+} from "@/lib/focus-timer-customization";
+
+/** Person-chosen placement from System Hub → Backdrops; unset keeps the backdrop's. */
+export interface FocusTimerPlacement {
+  align?: TimerAlign;
+  height?: TimerHeight;
+  size?: number;
+  density?: TimerDensity;
+}
 
 export interface FocusQuestPresentation {
   id: number;
@@ -62,6 +75,7 @@ export interface FocusTimerLayoutProps {
   background: FocusBackgroundClient | null;
   category: FocusBackgroundCategoryClient;
   layoutKey: string;
+  placement?: FocusTimerPlacement;
   isPreview?: boolean;
 
   // ── Formatting Helper ───────────────────────────────────────

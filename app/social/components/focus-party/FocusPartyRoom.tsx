@@ -9,8 +9,9 @@
 //   • Side panel (left) — room name, studying count and campfire, and the
 //     people in the room with their live timers.
 //   • Stage — the timer dock from the Solo Focus layouts (Classic, Anime,
-//     Landscape, Fantasy) via FocusPartyTimerLayoutRouter, sized and placed
-//     as Solo Focus places it for the member's backdrop.
+//     Landscape, Fantasy) via FocusPartyTimerLayoutRouter, styled, placed and
+//     sized by the member's Focus Room layout (System Hub → Backdrops; bottom
+//     centre by default), over the room's own backdrop or the Focus timer's.
 //   • Feed toasts — squadmates' drop-ins, pauses and campfire tiers.
 // "Hide" fades everything but the timer after a few idle seconds.
 // Arriving through Join on the Social page starts the member's timer once.
@@ -32,6 +33,10 @@ import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundR
 import FocusBackgroundPicker from "@/app/focus/components/FocusBackgroundPicker";
 import { FocusPartyMemberStage, FocusPartyStageParticipant } from "./FocusPartyMemberStage";
 import { FocusPartyTimerLayoutRouter } from "./FocusPartyTimerLayoutRouter";
+import {
+  DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  resolveTimerPlacement,
+} from "@/lib/focus-timer-customization";
 import styles from "./FocusParty.module.css";
 import { FeedLine, cx } from "./PartyVisuals";
 import { usePartyFeed } from "./usePartyFeed";
@@ -162,18 +167,38 @@ export function FocusPartyRoom() {
   });
 
   const campfire = getCampfireProgress(collectiveSeconds);
-  const activeEnvName = focusBg.isClassic ? "Classic Sylf" : focusBg.activeBackground?.name || "Environment";
+
+  // The member's Focus Room layout (System Hub → Backdrops): its own backdrop
+  // when chosen and still available, otherwise the Focus timer's.
+  const roomSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).room;
+  const ownBackdrop =
+    roomSettings.backdrop !== "same" ? focusBg.resolveBackdrop?.(roomSettings.backdrop) ?? null : null;
+  const roomBackground = ownBackdrop
+    ? ownBackdrop.background
+    : focusBg.activeSource === "custom"
+    ? ((focusBg.activeCustomBackground as never) ?? focusBg.activeBackground)
+    : focusBg.activeBackground;
+  const roomIsClassic = ownBackdrop ? ownBackdrop.isClassic : focusBg.isClassic;
+  const roomPlacement = resolveTimerPlacement(roomSettings, {
+    layoutKey: ownBackdrop ? ownBackdrop.layoutKey : focusBg.layoutKey,
+    position: roomBackground?.timerPosition,
+    focalX: roomBackground?.focalX,
+  });
+  const activeEnvName = roomIsClassic ? "Classic Sylf" : roomBackground?.name || "Environment";
   const toasts = feed.filter((item) => !item.isSelf && item.at > toastFloor - TOAST_MS).slice(0, 3);
   const bannerError = error || focusBg.loadError || focusBg.syncError;
 
   return (
     <div className={cx(styles.root, styles.room, autoHide.hidden && styles.hudHidden)} data-hud-hidden={autoHide.hidden || undefined}>
       <FocusBackgroundRenderer
-        activeBackground={focusBg.activeBackground}
-        isClassic={focusBg.isClassic}
+        activeBackground={ownBackdrop ? ownBackdrop.background : focusBg.activeBackground}
+        isClassic={roomIsClassic}
         phase={myTimerState === "PAUSED" ? "short-break" : "focus"}
-        layoutKey={focusBg.layoutKey}
+        layoutKey={roomPlacement.layoutKey}
         onImageError={focusBg.onImageDeliveryError}
+        dim={roomPlacement.dim}
+        blur={roomPlacement.blur}
+        timerAlign={roomPlacement.align}
       />
 
       <header className={cx(styles.hudTop, styles.hudFade)}>
@@ -196,9 +221,17 @@ export function FocusPartyRoom() {
             type="button"
             data-testid="env-selector-btn"
             aria-label={`Change study environment, current: ${activeEnvName}`}
-            onClick={focusBg.openPicker}
+            onClick={
+              ownBackdrop
+                ? () => router?.push("/settings/focus-backgrounds#timer-layout-room")
+                : focusBg.openPicker
+            }
             className={styles.btnGhost}
-            title="Change study environment"
+            title={
+              ownBackdrop
+                ? "This room has its own backdrop. Change it in System Hub → Backdrops."
+                : "Change study environment"
+            }
           >
             <Compass size={16} />
             <span className="hidden lg:inline">{activeEnvName}</span>
@@ -277,18 +310,15 @@ export function FocusPartyRoom() {
 
         </aside>
 
-        <div className={styles.roomStage}>
+        <div className={styles.roomStage} data-timer-align={roomPlacement.align}>
           <FocusPartyTimerLayoutRouter
             myTimerState={myTimerState}
             myLiveSeconds={myLiveSeconds}
             isActionLoading={isActionLoading}
             onAction={handleTimerAction}
-            layoutKey={focusBg.layoutKey}
-            background={
-              focusBg.activeSource === "custom"
-                ? (focusBg.activeCustomBackground as never)
-                : focusBg.activeBackground
-            }
+            layoutKey={roomPlacement.layoutKey}
+            background={roomBackground}
+            placement={roomPlacement}
           />
         </div>
 

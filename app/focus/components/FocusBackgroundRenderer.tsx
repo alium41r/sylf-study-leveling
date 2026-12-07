@@ -21,6 +21,12 @@ interface FocusBackgroundRendererProps {
   phase: TimerPhase;
   layoutKey?: string;
   onImageError?: (message: string) => void;
+  /** Extra darkening over image backdrops (0–0.7), from System Hub → Backdrops. */
+  dim?: number;
+  /** Image blur in CSS pixels (0–16), from System Hub → Backdrops. */
+  blur?: number;
+  /** The timer's chosen side, so the contrast glow follows it. */
+  timerAlign?: "left" | "center" | "right";
 }
 
 export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
@@ -29,6 +35,9 @@ export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
   phase,
   layoutKey = "classic",
   onImageError,
+  dim = 0,
+  blur = 0,
+  timerAlign,
 }: FocusBackgroundRendererProps) {
   const isBreak = isBreakPhase(phase);
   const imageUrl = (activeBackground as any)?.signedUrl || activeBackground?.publicUrl;
@@ -66,10 +75,9 @@ export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
   const imageKey = ((activeBackground as any)?.source ? `${(activeBackground as any).source}-` : "") + activeBackground.id;
 
   // Resolve docking position for localized contrast shadow
-  const effectivePosition = resolveEffectiveTimerPosition(
-    activeBackground.timerPosition,
-    activeBackground.focalX
-  );
+  const effectivePosition =
+    timerAlign ??
+    resolveEffectiveTimerPosition(activeBackground.timerPosition, activeBackground.focalX);
   const glowOrigin =
     effectivePosition === "right"
       ? "80% 50%"
@@ -86,6 +94,8 @@ export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
       aria-hidden="true"
       data-testid="focus-bg-image"
       data-layout-key={layoutKey}
+      data-dim={dim > 0 ? dim : undefined}
+      data-blur={blur > 0 ? blur : undefined}
     >
       {/* Simultaneous Crossfading Background Wallpaper Container */}
       <AnimatePresence initial={false}>
@@ -104,6 +114,8 @@ export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
             className="w-full h-full object-cover transition-all"
             style={{
               objectPosition: `${focalX * 100}% ${focalY * 100}%`,
+              // Blur bleeds transparent edges, so scale slightly past the frame.
+              ...(blur > 0 ? { filter: `blur(${blur}px)`, transform: "scale(1.06)" } : {}),
             }}
             loading="eager"
             decoding="async"
@@ -135,7 +147,16 @@ export const FocusBackgroundRenderer = memo(function FocusBackgroundRenderer({
         }}
       />
 
-      {/* 3. Localized backdrop contrast glow behind digital timer digits */}
+      {/* 3. The person's own dim, from System Hub → Backdrops */}
+      {dim > 0 && (
+        <div
+          className="absolute inset-0"
+          data-testid="focus-bg-dim"
+          style={{ background: `rgba(5, 7, 10, ${Math.min(0.7, dim)})` }}
+        />
+      )}
+
+      {/* 4. Localized backdrop contrast glow behind digital timer digits */}
       <div
         className="absolute inset-0 transition-all duration-500"
         style={{

@@ -17,7 +17,7 @@
 
 import React, { memo, useRef, useState, useEffect } from "react";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
-import { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
+import { FocusTimerLayoutProps, FocusTimerPlacement } from "./FocusTimerLayoutProps";
 import {
   FocusTimerPosition,
   FocusTimerLayoutKey,
@@ -32,6 +32,10 @@ export interface FocusTimerLayoutPreviewProps {
   subjectName?: string;
   formattedTime?: string;
   className?: string;
+  /** The person's timer placement (System Hub → Backdrops). */
+  placement?: FocusTimerPlacement;
+  /** False previews the Classic Sylf chassis (no scenic artwork behind it). */
+  scenic?: boolean;
 }
 
 const VIRTUAL_WIDTH = 1280;
@@ -52,6 +56,8 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
   subjectName = "Study Session",
   formattedTime = "25:00",
   className = "",
+  placement,
+  scenic = true,
 }: FocusTimerLayoutPreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState<number>(0.5);
@@ -121,7 +127,7 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
     onCompleteQuest: () => {},
     onTakeFlowBreak: () => {},
     onSkipFlowBreak: () => {},
-    background: {
+    background: scenic ? {
       id: -1,
       categoryId: 1,
       name: "Preview",
@@ -135,7 +141,7 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
       sortOrder: 0,
       isActive: true,
       publicUrl: "",
-    },
+    } : null,
     category: {
       id: 1,
       name: "Custom",
@@ -146,6 +152,7 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
       backgrounds: [],
     },
     layoutKey: normalizedKey,
+    placement,
     formatTime: previewFormatTime,
     isPreview: true, // Forces layout to render intended desktop composition regardless of host screen width
   };
@@ -159,7 +166,8 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
       className={`absolute inset-0 pointer-events-none overflow-hidden select-none z-10 ${className}`}
       data-testid="focus-timer-layout-preview"
       data-layout-key={normalizedKey}
-      data-timer-position={timerPosition}
+      data-timer-position={placement?.align ?? timerPosition}
+      data-timer-height={placement?.height}
     >
       {(isMeasured || scale > 0) && (
         <div

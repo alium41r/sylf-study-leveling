@@ -23,6 +23,7 @@ import {
   formatClockSeconds,
   type FocusClockSnapshot,
 } from "../FocusClockContext";
+import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
 
 interface LandscapeClockExtras {
@@ -516,16 +517,17 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
   onSkipFlowBreak,
   background,
   formatTime,
+  placement,
   isPreview = false,
 }: FocusTimerLayoutProps) {
   // 1. Resolve Effective Docking Position (explicit admin setting wins over focalX heuristic)
-  const effectivePosition = resolveEffectiveTimerPosition(
-    background?.timerPosition,
-    background?.focalX
-  );
+  const effectivePosition =
+    placement?.align ??
+    resolveEffectiveTimerPosition(background?.timerPosition, background?.focalX);
 
   // Outer docking placement (controls screen positioning ONLY, not inner alignment)
   const dockClasses = getFocusTimerDockClasses(effectivePosition, isPreview);
+  const timerHeight = placement?.height ?? "bottom";
 
   // Progress percentage for subtle cinematic bar
   const progressPercent =
@@ -588,7 +590,11 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
     <div className="w-full flex-1 flex flex-col justify-between pt-4 pb-4 sm:pb-6 px-4 md:px-8 z-10 select-none">
       {/* ─── Lower-Third Cinematic HUD ─────────────────────────────────── */}
       {/* Positioned towards bottom so scenic vista remains wide open above */}
-      <div className={`w-full flex flex-col mt-auto mb-3 sm:mb-6 md:mb-8 ${dockClasses.dockAlignment} ${dockClasses.margin}`}>
+      <div
+        data-timer-height={timerHeight}
+        className={`w-full flex flex-col ${getTimerHeightClasses(timerHeight)} ${dockClasses.dockAlignment} ${dockClasses.margin}`}
+        style={getTimerScaleStyle(placement?.size)}
+      >
         <LandscapeTimerDock
           formattedDisplayTime={formattedDisplayTime}
           phaseColor={phaseColor}
@@ -614,7 +620,7 @@ export const LandscapeTimerLayout = memo(function LandscapeTimerLayout({
           }
           primaryAction={primaryAction}
           secondaryActions={secondaryActions}
-          density="default"
+          density={placement?.density ?? "default"}
           context="solo"
           testId="solo-timer-dock-landscape"
           hasScenicBackdrop={Boolean(background)}

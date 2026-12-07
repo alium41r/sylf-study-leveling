@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,7 +30,16 @@ import {
   type FocusTimerPosition,
   type UserFocusBackgroundClient,
 } from "@/lib/focus-background-types";
+import {
+  DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  applyPresetOverride,
+  resolveTimerPlacement,
+  withPresetOverride,
+  type BackdropComposition,
+} from "@/lib/focus-timer-customization";
 import { BackdropEditor, broadcastBackdropChange } from "./BackdropEditor";
+import { PresetEditor, type PresetEditorTarget } from "./PresetEditor";
+import { TimerLayoutSettings } from "./TimerLayoutSettings";
 import hub from "../../components/MainHub.module.css";
 import styles from "./Backdrops.module.css";
 
@@ -48,6 +58,9 @@ interface BackdropChoice {
   height?: number;
   official?: FocusBackgroundClient;
   custom?: UserFocusBackgroundClient;
+  /** Built-in backdrops: Sylf's own composition, before the person's override. */
+  original?: BackdropComposition;
+  customised?: boolean;
 }
 
 export function FocusBackgroundsSettingsScreen() {
@@ -68,6 +81,27 @@ export function FocusBackgroundsSettingsScreen() {
   const [deleteError, setDeleteError] = useState("");
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [presetEditing, setPresetEditing] = useState<PresetEditorTarget | null>(null);
+  const customization = environment.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION;
+  // Built-in backdrops carry the person's preset overrides (device-local).
+  const preset = (
+    key: string,
+    original: BackdropComposition
+  ): Pick<BackdropChoice, "layout" | "position" | "focalX" | "focalY" | "original" | "customised"> => {
+    const override = customization.presets[key];
+    const current = applyPresetOverride(
+      { layoutKey: original.layoutKey, position: original.position, focalX: original.focalX, focalY: original.focalY },
+      override
+    );
+    return {
+      layout: current.layoutKey,
+      position: current.position,
+      focalX: current.focalX,
+      focalY: current.focalY,
+      original,
+      customised: Boolean(override),
+    };
+  };
   const classic: BackdropChoice = {
     key: "classic",
     name: "Classic Sylf",
@@ -75,10 +109,7 @@ export function FocusBackgroundsSettingsScreen() {
     category: "Sylf original",
     categorySlug: CANONICAL_CLASSIC_SLUG,
     url: null,
-    layout: "classic",
-    position: "center",
-    focalX: 0.5,
-    focalY: 0.5,
+    ...preset("classic", { layoutKey: "classic", position: "center", focalX: 0.5, focalY: 0.5 }),
   };
   const official: BackdropChoice[] = environment.catalog.categories.flatMap(
     (group) =>
@@ -89,10 +120,12 @@ export function FocusBackgroundsSettingsScreen() {
         category: group.name,
         categorySlug: group.slug,
         url: background.publicUrl,
-        layout: normalizeLayoutKey(group.layoutKey),
-        position: background.timerPosition,
-        focalX: background.focalX,
-        focalY: background.focalY,
+        ...preset(`official:${background.id}`, {
+          layoutKey: normalizeLayoutKey(group.layoutKey),
+          position: background.timerPosition,
+          focalX: background.focalX,
+          focalY: background.focalY,
+        }),
         width: background.width,
         height: background.height,
         official: background,
@@ -124,6 +157,18 @@ export function FocusBackgroundsSettingsScreen() {
         : "classic";
   const active = choices.find((item) => item.key === activeKey) ?? classic;
   const preview = choices.find((item) => item.key === previewKey) ?? active;
+  // The hero shows the backdrop as the Focus timer will draw it.
+  const heroPlacement = resolveTimerPlacement(customization.solo, {
+    layoutKey: preview.layout,
+    position: preview.position,
+    focalX: preview.focalX,
+  });
+  const soloOverridesBackdrop =
+    customization.solo.style !== "backdrop" || customization.solo.align !== "backdrop";
+  const savePreset = (key: string, name: string, override: Parameters<typeof withPresetOverride>[2]) => {
+    environment.updateTimerCustomization?.((current) => withPresetOverride(current, key, override));
+    setNotice(override ? `${name} is customised on this device.` : `${name} is back to Sylf’s original.`);
+  };
   const groups = environment.catalog.categories.filter(
     (group) => group.backgrounds.length > 0
   );
@@ -221,6 +266,9 @@ export function FocusBackgroundsSettingsScreen() {
                 onError={() => setBrokenUrl(preview.url)}
                 style={{
                   objectPosition: `${preview.focalX * 100}% ${preview.focalY * 100}%`,
+                  ...(heroPlacement.blur > 0
+                    ? { filter: `blur(${heroPlacement.blur / 2}px)`, transform: "scale(1.06)" }
+                    : {}),
                 }}
                 decoding="async"
               />
@@ -245,14 +293,23 @@ export function FocusBackgroundsSettingsScreen() {
             ) : (
               <div className={styles.classicAura} aria-hidden="true" />
             )}
+            {preview.url && !imageFailed && heroPlacement.dim > 0 && (
+              <div
+                className={styles.previewDim}
+                style={{ opacity: heroPlacement.dim }}
+                aria-hidden="true"
+              />
+            )}
             {showTimer &&
               !imageFailed &&
               (preview.source === "classic" || preview.url) && (
                 <FocusTimerLayoutPreview
-                  layoutKey={preview.layout}
+                  layoutKey={heroPlacement.layoutKey}
                   timerPosition={preview.position}
                   focalX={preview.focalX}
                   focalY={preview.focalY}
+                  placement={heroPlacement}
+                  scenic={Boolean(preview.url)}
                   subjectName="Your study session"
                 />
               )}
@@ -274,6 +331,12 @@ export function FocusBackgroundsSettingsScreen() {
               <span className={`${hub.pill} ${hub.accentPill}`}>
                 <Check size={11} />
                 Current backdrop
+              </span>
+            )}
+            {preview.customised && (
+              <span className={`${hub.pill} ${styles.customisedPill}`} data-testid="preset-customised">
+                <SlidersHorizontal size={11} />
+                Customised
               </span>
             )}
             <dl>
@@ -301,6 +364,11 @@ export function FocusBackgroundsSettingsScreen() {
                 </div>
               )}
             </dl>
+            {soloOverridesBackdrop && (
+              <p className={styles.overrideNote}>
+                Your <a href="#timer-layout">Timer layout</a> changes how the Focus timer draws this backdrop.
+              </p>
+            )}
             <div className={styles.sceneActions}>
               <button
                 className={hub.primaryButton}
@@ -348,6 +416,31 @@ export function FocusBackgroundsSettingsScreen() {
                   </button>
                 </div>
               )}
+              {preview.original && (
+                <button
+                  className={hub.secondaryButton}
+                  disabled={pending}
+                  data-testid="customise-preset-btn"
+                  onClick={() =>
+                    setPresetEditing({
+                      key: preview.key,
+                      name: preview.name,
+                      url: imageFailed ? null : preview.url,
+                      original: preview.original!,
+                      current: {
+                        layoutKey: preview.layout,
+                        position: preview.position,
+                        focalX: preview.focalX,
+                        focalY: preview.focalY,
+                      },
+                      customised: Boolean(preview.customised),
+                    })
+                  }
+                >
+                  <SlidersHorizontal size={13} />
+                  Customise
+                </button>
+              )}
             </div>
             <Link href="/timer" className={hub.textLink}>
               Open timer
@@ -361,6 +454,11 @@ export function FocusBackgroundsSettingsScreen() {
           {notice}
         </p>
       )}
+      <TimerLayoutSettings
+        environment={environment}
+        backdrops={choices}
+        activeKey={activeKey}
+      />
       <section className={styles.library} aria-label="Backdrop gallery">
         <div className={styles.libraryToolbar}>
           <div className={hub.segmented} aria-label="Backdrop source">
@@ -570,6 +668,14 @@ export function FocusBackgroundsSettingsScreen() {
             setQuery("");
             setPreviewKey(`custom:${id}`);
           }}
+        />
+      )}
+      {presetEditing && (
+        <PresetEditor
+          key={presetEditing.key}
+          preset={presetEditing}
+          onClose={() => setPresetEditing(null)}
+          onSave={(override) => savePreset(presetEditing.key, presetEditing.name, override)}
         />
       )}
       {deleting && (

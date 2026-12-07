@@ -496,6 +496,13 @@
   pointer-events: none;
 }
 
+/* A timer docked to the left sits beside the people panel, never on it. */
+@media (min-width: 1024px) {
+  .roomStage[data-timer-align="left"] {
+    grid-column: 2;
+  }
+}
+
 /* Auto-hide: everything but the timer fades when idle */
 .hudFade {
   transition: opacity 420ms ease, visibility 0s linear 0s;

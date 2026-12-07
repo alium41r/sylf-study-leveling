@@ -8,6 +8,8 @@ import { assertMayWear, CosmeticNotAllowedError, WEARER_SELECT, WORN_FIELDS } fr
 import { isClearOrSafeImageAddress } from "@/lib/image-address";
 import { rateLimit } from "@/lib/rate-limit";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
+import { invalidateRedisCache } from "@/lib/redis";
+import { mergeProfileStyleIntoCharacterConfig } from "@/lib/profile-style";
 
 export const dynamic = "force-dynamic";
 
@@ -58,10 +60,24 @@ async function handleCustomizationUpdate(req: NextRequest) {
     if (!isClearOrSafeImageAddress(data.bannerUrl) || !isClearOrSafeImageAddress(data.avatarUrl)) {
       return NextResponse.json({ error: IMAGE_MESSAGE, code: "IMAGE_ADDRESS_REFUSED" }, { status: 400 });
     }
+    const rawProfileStyle =
+      data.characterConfig &&
+      typeof data.characterConfig === "object" &&
+      !Array.isArray(data.characterConfig)
+        ? (data.characterConfig as Record<string, unknown>).profileStyle
+        : undefined;
+    if (
+      rawProfileStyle &&
+      typeof rawProfileStyle === "object" &&
+      !Array.isArray(rawProfileStyle) &&
+      !isClearOrSafeImageAddress((rawProfileStyle as Record<string, unknown>).backgroundImageUrl)
+    ) {
+      return NextResponse.json({ error: IMAGE_MESSAGE, code: "IMAGE_ADDRESS_REFUSED" }, { status: 400 });
+    }
     const limit = await rateLimit(`profile-write:${userId}`, { limit: 30, windowMs: 60_000 });
     if (!limit.allowed) return NextResponse.json({ error: "Too many changes. Please wait a moment." }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } });
 
-    const updateData: Record<string, any> = {};
+    const updateData: Record<string, unknown> = {};
     if (data.bannerUrl !== undefined) {
       const normalizedBanner = typeof data.bannerUrl === "string" ? (data.bannerUrl.trim() || null) : data.bannerUrl;
       if (!normalizedBanner || !normalizedBanner.startsWith(`/api/media/user/${userId}/banner`)) {
@@ -105,7 +121,35 @@ async function handleCustomizationUpdate(req: NextRequest) {
 
     const updatedUser = await prisma.$transaction(async tx => {
       await lockCompanionOwner(tx, userId);
-      await validateCompanionSelection(tx, userId, data.characterConfig);
+      let nextCharacterConfig: Record<string, unknown> | null | undefined = undefined;
+      if (data.characterConfig !== undefined) {
+        if (data.characterConfig === null) {
+          nextCharacterConfig = null;
+        } else {
+          const existingRow = await tx.user.findUnique({
+            where: { id: userId },
+            select: { characterConfig: true },
+          });
+          const existingCfg =
+            existingRow?.characterConfig &&
+            typeof existingRow.characterConfig === "object" &&
+            !Array.isArray(existingRow.characterConfig)
+              ? (existingRow.characterConfig as Record<string, unknown>)
+              : {};
+          const incomingCfg = data.characterConfig as Record<string, unknown>;
+          const { profileStyle: incomingStyle, ...incomingCompanionKeys } = incomingCfg;
+          let merged: Record<string, unknown> = {
+            ...existingCfg,
+            ...incomingCompanionKeys,
+          };
+          if (incomingStyle !== undefined) {
+            merged = mergeProfileStyleIntoCharacterConfig(merged, incomingStyle);
+          }
+          nextCharacterConfig = merged;
+          updateData.characterConfig = merged;
+        }
+      }
+      await validateCompanionSelection(tx, userId, nextCharacterConfig);
       const chosen = WORN_FIELDS.filter((field) => data[field] !== undefined);
       if (chosen.length) {
         const wearer = await tx.user.findUnique({ where: { id: userId }, select: WEARER_SELECT });
@@ -119,6 +163,9 @@ async function handleCustomizationUpdate(req: NextRequest) {
       });
     });
 
+    if (updatedUser.username) {
+      await invalidateRedisCache(`user-data:${updatedUser.username.toLowerCase()}`);
+    }
     try {
       if (updatedUser.username) {
         revalidateTag(`user-${updatedUser.username.toLowerCase()}`, "max");
@@ -138,7 +185,7 @@ async function handleCustomizationUpdate(req: NextRequest) {
         bannerUrl: toCompactUserMediaUrl(updatedUser.id, "banner", updatedUser.bannerUrl),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     if (error instanceof CosmeticNotAllowedError) return NextResponse.json({ error: error.message, code: error.code }, { status: 403 });
     if (error instanceof PixelCreationError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     console.error("Customization Route Error:", error);

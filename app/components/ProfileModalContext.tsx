@@ -2,10 +2,18 @@
 
 import React, { createContext, useContext, useState, useCallback } from "react";
 
+export type ProfileModalMode = "view" | "customize";
+
+export interface OpenProfileOptions {
+  mode?: ProfileModalMode;
+}
+
 interface ProfileModalContextType {
   isOpen: boolean;
   username: string | null;
-  openProfile: (username: string) => void;
+  mode: ProfileModalMode;
+  setMode: (mode: ProfileModalMode) => void;
+  openProfile: (username: string, options?: OpenProfileOptions) => void;
   closeProfile: () => void;
 }
 
@@ -14,19 +22,24 @@ const ProfileModalContext = createContext<ProfileModalContextType | undefined>(u
 export function ProfileModalProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
+  const [mode, setMode] = useState<ProfileModalMode>("view");
 
-  const openProfile = useCallback((name: string) => {
+  const openProfile = useCallback((name: string, options?: OpenProfileOptions) => {
     setUsername(name);
+    setMode(options?.mode ?? "view");
     setIsOpen(true);
   }, []);
 
   const closeProfile = useCallback(() => {
     setIsOpen(false);
     setUsername(null);
+    setMode("view");
   }, []);
 
   return (
-    <ProfileModalContext.Provider value={{ isOpen, username, openProfile, closeProfile }}>
+    <ProfileModalContext.Provider
+      value={{ isOpen, username, mode, setMode, openProfile, closeProfile }}
+    >
       {children}
     </ProfileModalContext.Provider>
   );

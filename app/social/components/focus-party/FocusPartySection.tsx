@@ -1,51 +1,41 @@
 "use client";
 
 // ============================================================================
-// FocusPartySection — Focus Party on the Social page
+// FocusPartySection — the Focus Room on the Social page
 // ============================================================================
-// Chooses between the Party Hub (no party yet) and the party lobby, and owns
-// the full invite dialog. Navigation into the focus room is explicit: the
-// lobby's Drop In / Return to room actions open /focus-party/[id]/focus after
-// their own transition, so this section never redirects on its own.
+// Renders the Focus Room entry (one Join button, who's inside) and owns the
+// invite dialog. Join navigates to /focus-party/[id]/focus itself; this
+// section never redirects on its own.
 // ============================================================================
 
 import React, { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { useFocusParty } from "./FocusPartyContext";
-import { FocusPartyEmptyState } from "./FocusPartyEmptyState";
-import { FocusPartyLobby, type LobbyFriend } from "./FocusPartyLobby";
+import { FocusRoomEntry } from "./FocusRoomEntry";
 import { FocusPartyInviteModal } from "./FocusPartyInviteModal";
-import styles from "./FocusParty.module.css";
-import { cx } from "./PartyVisuals";
+import type { FocusRoomFriend } from "./focus-room-hooks";
+import styles from "./FocusRoom.module.css";
 
 interface FocusPartySectionProps {
-  friends?: LobbyFriend[];
+  friends?: FocusRoomFriend[];
 }
 
 export function FocusPartySection({ friends = [] }: FocusPartySectionProps) {
-  const { hasActiveParty, isLoading } = useFocusParty();
+  const { isLoading } = useFocusParty();
   const [showInviteModal, setShowInviteModal] = useState(false);
 
   if (isLoading) {
     return (
-      <div data-testid="focus-party-loading" className={cx(styles.root, styles.gate)} style={{ minHeight: 420, borderRadius: 26 }}>
-        <span className={styles.loaderBlocks} aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-        <p className={styles.eyebrow}>Loading the lobby…</p>
+      <div data-testid="focus-party-loading" className={styles.loading}>
+        <Loader2 size={20} className="animate-spin" aria-hidden="true" />
+        <span>Loading the room…</span>
       </div>
     );
   }
 
   return (
-    <div data-testid="focus-party-section" className="w-full flex flex-col min-h-[400px]">
-      {!hasActiveParty ? (
-        <FocusPartyEmptyState />
-      ) : (
-        <FocusPartyLobby onOpenInvite={() => setShowInviteModal(true)} />
-      )}
-
+    <div data-testid="focus-party-section" className="w-full h-full flex flex-col min-h-0">
+      <FocusRoomEntry onOpenInvite={() => setShowInviteModal(true)} />
       {showInviteModal && (
         <FocusPartyInviteModal friends={friends} onClose={() => setShowInviteModal(false)} />
       )}

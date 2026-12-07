@@ -191,7 +191,7 @@ export function ChatDetailsDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+            className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm transition-opacity"
           />
 
           {/* Slide-over Drawer Panel */}
@@ -200,17 +200,17 @@ export function ChatDetailsDrawer({
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 220 }}
-            className="relative w-full max-w-md bg-bg-panel/95 border-l border-white/10 shadow-2xl backdrop-blur-2xl h-full flex flex-col z-10 overflow-hidden"
+            className="relative w-full max-w-md bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border-l border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl h-full flex flex-col z-10 overflow-hidden"
           >
             {/* Drawer Header */}
-            <div className="p-5 border-b border-white/10 flex items-center justify-between shrink-0 bg-bg-abyss/60">
-              <span className="text-xs font-bold font-sans uppercase tracking-widest text-accent-text-light">
+            <div className="p-5 border-b border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between shrink-0 bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))]">
+              <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
                 {conversation.isGroup ? "Group Details & Roster" : "Direct Message Dossier"}
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors"
+                className="p-1.5 rounded-xl text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -222,10 +222,10 @@ export function ChatDetailsDrawer({
               {!conversation.isGroup && otherParticipant && (
                 <div className="flex flex-col gap-6">
                   {/* Avatar & Profile Card Preview */}
-                  <div className="p-5 rounded-2xl bg-bg-abyss/80 border border-white/10 flex flex-col items-center text-center gap-3 relative overflow-hidden shadow-inner">
+                  <div className="p-5 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col items-center text-center gap-3 relative overflow-hidden shadow-inner">
                     <div className="relative">
                       <div
-                        className="w-20 h-20 text-2xl rounded-2xl overflow-hidden shadow-xl flex items-center justify-center bg-bg-panel border border-border-subtle shrink-0"
+                        className="w-20 h-20 text-2xl rounded-2xl overflow-hidden shadow-xl flex items-center justify-center bg-[var(--aloft-raised,var(--surface-2,var(--bg-panel)))] border border-[var(--aloft-line,var(--border-subtle))] shrink-0"
                       >
                         {otherParticipant.avatarUrl ? (
                           <img
@@ -234,37 +234,37 @@ export function ChatDetailsDrawer({
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <span className="font-bold font-sans text-emerald-400">
+                          <span className="font-bold font-['Rajdhani'] text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
                             {(otherParticipant.name || otherParticipant.username || "S").charAt(0).toUpperCase()}
                           </span>
                         )}
                       </div>
                       <span
-                        className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-bg-abyss ${
+                        className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] ${
                           otherParticipant.isOnline ? "bg-emerald-500" : "bg-zinc-500"
                         }`}
                       />
                     </div>
 
                     <div>
-                      <h3 className="text-xl font-bold font-sans text-text-primary">
+                      <h3 className="text-xl font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))]">
                         {otherParticipant.name || otherParticipant.username}
                       </h3>
-                      <p className="text-xs text-text-muted font-mono">@{otherParticipant.username}</p>
+                      <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-mono">@{otherParticipant.username}</p>
                     </div>
 
                     {/* Rank & Level Badges */}
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="px-2.5 py-0.5 rounded-full bg-accent-primary-dim border border-accent-primary-mid text-accent-text-light text-xs font-sans font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-accent-primary-mid text-[color:var(--aloft-accent-ink,var(--accent-text-light))] text-xs font-['Rajdhani'] font-bold uppercase tracking-wider">
                         Rank {otherParticipant.hunterRank}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-bg-panel border border-white/10 text-text-secondary text-xs font-sans font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--aloft-raised,var(--surface-2,var(--bg-panel)))] border border-[var(--aloft-line,var(--border-subtle))] text-[var(--aloft-ink-soft,var(--text-secondary))] text-xs font-['Rajdhani'] font-bold">
                         Level {otherParticipant.level}
                       </span>
                     </div>
 
                     {otherParticipant.bio && (
-                      <p className="text-xs text-text-secondary font-sans italic mt-1 max-w-xs">
+                      <p className="text-xs text-[var(--aloft-ink-soft,var(--text-secondary))] font-['Rajdhani'] italic mt-1 max-w-xs">
                         &ldquo;{otherParticipant.bio}&rdquo;
                       </p>
                     )}
@@ -284,21 +284,21 @@ export function ChatDetailsDrawer({
                   </div>
 
                   {/* Settings & Options */}
-                  <div className="p-4 rounded-2xl bg-bg-abyss/60 border border-white/10 flex flex-col gap-3">
+                  <div className="p-4 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 text-text-primary text-xs font-bold font-sans">
-                        {isMuted ? <BellOff className="w-4 h-4 text-rose-400" /> : <Bell className="w-4 h-4 text-accent-text-light" />}
+                      <div className="flex items-center gap-2.5 text-[var(--aloft-ink,var(--text-primary))] text-xs font-bold font-['Rajdhani']">
+                        {isMuted ? <BellOff className="w-4 h-4 text-[var(--aloft-critical,var(--status-red,#f43f5e))]" /> : <Bell className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]" />}
                         <span>Mute Notifications</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsMuted((prev) => !prev)}
                         className={`w-10 h-6 rounded-full transition-colors relative p-0.5 ${
-                          isMuted ? "bg-accent-primary" : "bg-bg-void border border-white/10"
+                          isMuted ? "bg-[var(--aloft-accent,var(--accent-primary))]" : "bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]"
                         }`}
                       >
                         <div
-                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                          className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
                             isMuted ? "translate-x-4" : "translate-x-0"
                           }`}
                         />
@@ -312,11 +312,11 @@ export function ChatDetailsDrawer({
               {conversation.isGroup && (
                 <div className="flex flex-col gap-6">
                   {/* Group Info Card */}
-                  <div className="p-5 rounded-2xl bg-bg-abyss/80 border border-white/10 flex flex-col gap-4 shadow-inner">
+                  <div className="p-5 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-4 shadow-inner">
                     <div className="flex items-center gap-3.5">
                       {/* Group Avatar Thumbnail with Edit Overlay */}
                       <div className="relative group/avatar shrink-0">
-                        <div className="w-14 h-14 rounded-2xl bg-accent-primary-dim border border-accent-primary-mid/60 flex items-center justify-center text-accent-text-light font-bold overflow-hidden shadow-md">
+                        <div className="w-14 h-14 rounded-2xl bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-accent-primary-mid/60 flex items-center justify-center text-[color:var(--aloft-accent-ink,var(--accent-text-light))] font-bold overflow-hidden shadow-md">
                           {conversation.avatarUrl ? (
                             <img
                               src={conversation.avatarUrl}
@@ -324,7 +324,7 @@ export function ChatDetailsDrawer({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Users className="w-6 h-6 text-accent-text-light" />
+                            <Users className="w-6 h-6 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]" />
                           )}
                         </div>
 
@@ -351,7 +351,7 @@ export function ChatDetailsDrawer({
                               setIsEditingAvatar((prev) => !prev);
                               setPreviewAvatarUrl(conversation.avatarUrl || "");
                             }}
-                            className="absolute -bottom-1 -right-1 p-1 rounded-full bg-accent-primary text-white border-2 border-bg-abyss shadow hover:scale-110 transition-transform"
+                            className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] shadow hover:scale-110 transition-transform"
                             title="Change group image"
                           >
                             <Camera className="w-3 h-3" />
@@ -366,27 +366,27 @@ export function ChatDetailsDrawer({
                               type="text"
                               value={groupNameInput}
                               onChange={(e) => setGroupNameInput(e.target.value)}
-                              className="input-field py-1 text-sm bg-bg-abyss"
+                              className="input-field py-1 text-sm bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))]"
                               autoFocus
                             />
                             <button
                               type="button"
                               onClick={handleSaveGroupName}
-                              className="p-1 text-green-400 hover:text-green-300"
+                              className="p-1 text-[var(--aloft-positive,var(--status-green,#22c55e))] hover:opacity-80"
                             >
                               <Check className="w-4 h-4" />
                             </button>
                           </div>
                         ) : (
                           <div className="flex items-center justify-between">
-                            <h3 className="text-lg font-bold font-sans text-text-primary truncate">
+                            <h3 className="text-lg font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] truncate">
                               {conversation.name || "Study Group"}
                             </h3>
                             {isGroupAdmin && (
                               <button
                                 type="button"
                                 onClick={() => setIsEditingName(true)}
-                                className="p-1 text-text-muted hover:text-text-primary text-xs"
+                                className="p-1 text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] text-xs"
                                 title="Edit group name"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -394,7 +394,7 @@ export function ChatDetailsDrawer({
                             )}
                           </div>
                         )}
-                        <p className="text-xs text-text-muted font-sans">
+                        <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-['Rajdhani']">
                           {conversation.participants.length} total members
                         </p>
 
@@ -405,9 +405,9 @@ export function ChatDetailsDrawer({
                               setIsEditingAvatar(true);
                               setPreviewAvatarUrl(conversation.avatarUrl || "");
                             }}
-                            className="mt-1.5 text-[11px] font-sans font-bold text-accent-text-light hover:underline flex items-center gap-1"
+                            className="mt-1.5 text-[11px] font-['Rajdhani'] font-bold text-[color:var(--aloft-accent-ink,var(--accent-text-light))] hover:underline flex items-center gap-1"
                           >
-                            <Camera className="w-3 h-3 text-accent-primary" />
+                            <Camera className="w-3 h-3 text-[var(--aloft-accent,var(--accent-primary))]" />
                             <span>{conversation.avatarUrl ? "Change Group Image" : "Add Group Image"}</span>
                           </button>
                         )}
@@ -421,21 +421,21 @@ export function ChatDetailsDrawer({
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: "auto" }}
                           exit={{ opacity: 0, height: 0 }}
-                          className="pt-3 border-t border-white/10 flex flex-col gap-3 overflow-hidden"
+                          className="pt-3 border-t border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-3 overflow-hidden"
                         >
                           <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-muted">
+                            <span className="text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-faint,var(--text-muted))]">
                               Group Image
                             </span>
                             {/* Mode Switcher Tabs */}
-                            <div className="flex items-center bg-bg-panel p-0.5 rounded-lg border border-white/10">
+                            <div className="flex items-center bg-[var(--aloft-sunken,var(--surface-2))] p-0.5 rounded-lg border border-[var(--aloft-line,var(--border-subtle))]">
                               <button
                                 type="button"
                                 onClick={() => setAvatarMode("UPLOAD")}
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
+                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
                                   avatarMode === "UPLOAD"
-                                    ? "bg-accent-primary text-white shadow-sm"
-                                    : "text-text-muted hover:text-text-primary"
+                                    ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-sm"
+                                    : "text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))]"
                                 }`}
                               >
                                 <Upload className="w-3 h-3" />
@@ -444,10 +444,10 @@ export function ChatDetailsDrawer({
                               <button
                                 type="button"
                                 onClick={() => setAvatarMode("URL")}
-                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-sans uppercase transition-all flex items-center gap-1 ${
+                                className={`px-2.5 py-1 rounded-md text-[10px] font-bold font-['Rajdhani'] uppercase transition-all flex items-center gap-1 ${
                                   avatarMode === "URL"
-                                    ? "bg-accent-primary text-white shadow-sm"
-                                    : "text-text-muted hover:text-text-primary"
+                                    ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-sm"
+                                    : "text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))]"
                                 }`}
                               >
                                 <Link2 className="w-3 h-3" />
@@ -474,11 +474,11 @@ export function ChatDetailsDrawer({
                           {/* Mode: File Upload */}
                           {avatarMode === "UPLOAD" ? (
                             <div className="flex items-center gap-3">
-                              <div className="w-12 h-12 rounded-xl bg-bg-panel border border-white/10 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                              <div className="w-12 h-12 rounded-xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
                                 {previewAvatarUrl ? (
                                   <img src={previewAvatarUrl} alt="Group Preview" className="w-full h-full object-cover" />
                                 ) : (
-                                  <Users className="w-5 h-5 text-text-muted" />
+                                  <Users className="w-5 h-5 text-[var(--aloft-ink-faint,var(--text-muted))]" />
                                 )}
                               </div>
 
@@ -486,16 +486,16 @@ export function ChatDetailsDrawer({
                                 <button
                                   type="button"
                                   onClick={() => avatarFileInputRef.current?.click()}
-                                  className="flex-1 py-2 px-3 rounded-xl bg-bg-panel hover:bg-bg-shadow border border-white/10 hover:border-accent-primary/60 text-xs font-sans font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                                  className="flex-1 py-2 px-3 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/60 text-xs font-['Rajdhani'] font-bold text-[var(--aloft-ink,var(--text-primary))] flex items-center justify-center gap-1.5 transition-all shadow-sm"
                                 >
-                                  <Upload className="w-3.5 h-3.5 text-accent-primary" />
+                                  <Upload className="w-3.5 h-3.5 text-[var(--aloft-accent,var(--accent-primary))]" />
                                   <span>{previewAvatarUrl ? "Replace Group Image" : "Upload from Computer"}</span>
                                 </button>
                                 {previewAvatarUrl && (
                                   <button
                                     type="button"
                                     onClick={() => setPreviewAvatarUrl("")}
-                                    className="p-2 rounded-xl bg-bg-panel hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-text-muted hover:text-rose-400 transition-all"
+                                    className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-rose-500/20 border border-[var(--aloft-line,var(--border-subtle))] hover:border-rose-500/40 text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-rose-500 transition-all"
                                     title="Clear chosen file"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -516,13 +516,13 @@ export function ChatDetailsDrawer({
                                   }
                                 }}
                                 placeholder="https://example.com/avatar.jpg"
-                                className="flex-1 rounded-xl px-3 py-2 bg-bg-panel border border-white/10 text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
+                                className="flex-1 rounded-xl px-3 py-2 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border border-[var(--aloft-line,var(--border-subtle))] text-xs font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] placeholder:text-[var(--aloft-ink-faint,var(--text-muted))] focus:outline-none focus:border-accent-primary transition-all shadow-inner"
                               />
                               {previewAvatarUrl && (
                                 <button
                                   type="button"
                                   onClick={() => setPreviewAvatarUrl("")}
-                                  className="p-2 rounded-xl bg-bg-panel hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/40 text-text-muted hover:text-rose-400 transition-all"
+                                  className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-rose-500/20 border border-[var(--aloft-line,var(--border-subtle))] hover:border-rose-500/40 text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-rose-500 transition-all"
                                   title="Clear URL"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -538,7 +538,7 @@ export function ChatDetailsDrawer({
                                 type="button"
                                 disabled={isSavingAvatar}
                                 onClick={handleRemoveAvatar}
-                                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-sans font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 <span>Remove Image</span>
@@ -553,7 +553,7 @@ export function ChatDetailsDrawer({
                                   setIsEditingAvatar(false);
                                   setPreviewAvatarUrl(conversation.avatarUrl || "");
                                 }}
-                                className="px-3 py-1.5 rounded-lg bg-bg-panel hover:bg-white/10 text-text-muted hover:text-text-primary text-xs font-sans font-bold uppercase transition-all"
+                                className="px-3 py-1.5 rounded-lg bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] text-xs font-['Rajdhani'] font-bold uppercase transition-all"
                               >
                                 Cancel
                               </button>
@@ -561,7 +561,7 @@ export function ChatDetailsDrawer({
                                 type="button"
                                 disabled={isSavingAvatar || previewAvatarUrl === (conversation.avatarUrl || "")}
                                 onClick={handleSaveAvatar}
-                                className="btn-primary px-3.5 py-1.5 text-xs font-sans font-bold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
+                                className="btn-primary px-3.5 py-1.5 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider flex items-center gap-1.5 disabled:opacity-50"
                               >
                                 {isSavingAvatar ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -580,7 +580,7 @@ export function ChatDetailsDrawer({
                   {/* Member Roster */}
                   <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold font-sans uppercase tracking-wider text-text-muted">
+                      <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-faint,var(--text-muted))]">
                         Member Roster ({conversation.participants.length})
                       </span>
                     </div>
@@ -593,7 +593,7 @@ export function ChatDetailsDrawer({
                         return (
                           <div
                             key={p.id}
-                            className="p-2.5 rounded-xl bg-bg-abyss/60 border border-white/5 hover:border-white/15 transition-all flex items-center justify-between group"
+                            className="p-2.5 rounded-xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-[var(--aloft-line-strong,var(--border-strong))] transition-all flex items-center justify-between group"
                           >
                             <div
                               onClick={() => {
@@ -603,17 +603,17 @@ export function ChatDetailsDrawer({
                               className="flex items-center gap-3 cursor-pointer min-w-0"
                             >
                               <div className="relative shrink-0">
-                                <div className="w-8 h-8 rounded-lg overflow-hidden border border-border-subtle bg-bg-panel flex items-center justify-center">
+                                <div className="w-8 h-8 rounded-lg overflow-hidden border border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-raised,var(--surface-2))] flex items-center justify-center">
                                   {p.avatarUrl ? (
                                     <img src={p.avatarUrl} alt={p.username} className="w-full h-full object-cover" />
                                   ) : (
-                                    <span className="text-xs font-bold font-sans text-emerald-400">
+                                    <span className="text-xs font-bold font-['Rajdhani'] text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
                                       {(p.name || p.username || "S").charAt(0).toUpperCase()}
                                     </span>
                                   )}
                                 </div>
                                 <span
-                                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-bg-abyss ${
+                                  className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] ${
                                     p.isOnline ? "bg-emerald-500" : "bg-zinc-500"
                                   }`}
                                 />
@@ -621,16 +621,16 @@ export function ChatDetailsDrawer({
 
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="text-xs font-bold font-sans text-text-primary truncate hover:text-accent-text-light">
+                                  <span className="text-xs font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] truncate hover:text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
                                     {p.name || p.username} {isMe && "(You)"}
                                   </span>
                                   {isUserAdmin && (
-                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold font-sans bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid">
+                                    <span className="px-1.5 py-0.2 rounded text-[9px] font-bold font-['Rajdhani'] bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] text-[color:var(--aloft-accent-ink,var(--accent-text-light))] border border-accent-primary-mid">
                                       Admin
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[10px] text-text-muted font-mono">@{p.username}</span>
+                                <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-mono">@{p.username}</span>
                               </div>
                             </div>
 
@@ -639,7 +639,7 @@ export function ChatDetailsDrawer({
                               <button
                                 type="button"
                                 onClick={() => onRemoveMember(p.id)}
-                                className="p-1.5 rounded text-rose-400 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 transition-all text-xs"
+                                className="p-1.5 rounded text-rose-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 transition-all text-xs"
                                 title="Remove member from group"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -653,8 +653,8 @@ export function ChatDetailsDrawer({
 
                   {/* Add Member Search Deck */}
                   {isGroupAdmin && (
-                  <div className="p-4 rounded-2xl bg-bg-abyss/80 border border-white/10 flex flex-col gap-2">
-                    <span className="text-xs font-bold font-sans uppercase tracking-wider text-accent-text-light flex items-center gap-1.5">
+                  <div className="p-4 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-2">
+                    <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-[color:var(--aloft-accent-ink,var(--accent-text-light))] flex items-center gap-1.5">
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>Invite Scholars</span>
                     </span>
@@ -664,27 +664,27 @@ export function ChatDetailsDrawer({
                       placeholder="Search username or name..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="input-field py-1.5 text-xs bg-bg-abyss"
+                      className="input-field py-1.5 text-xs bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))]"
                     />
 
                     {/* Search Results */}
                     {isSearching ? (
-                      <p className="text-xs text-text-muted font-sans">Searching scholars...</p>
+                      <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-['Rajdhani']">Searching scholars...</p>
                     ) : searchResults.length > 0 ? (
                       <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar mt-1">
                         {searchResults.map((res) => (
                           <div
                             key={res.id}
-                            className="p-2 rounded-xl bg-bg-panel/80 border border-white/10 flex items-center justify-between text-xs"
+                            className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between text-xs"
                           >
-                            <span className="font-sans font-semibold truncate pr-2">
+                            <span className="font-['Rajdhani'] font-semibold text-[var(--aloft-ink,var(--text-primary))] truncate pr-2">
                               {res.name || res.username} (@{res.username})
                             </span>
                             <button
                               type="button"
                               onClick={() => handleAddMemberClick(res.id)}
                               disabled={isAddingId === res.id}
-                              className="px-2.5 py-1 rounded-lg bg-accent-primary text-white font-sans font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-opacity shrink-0"
+                              className="px-2.5 py-1 rounded-lg bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] font-['Rajdhani'] font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-opacity shrink-0"
                             >
                               {isAddingId === res.id ? "Adding..." : "+ Add"}
                             </button>
@@ -692,7 +692,7 @@ export function ChatDetailsDrawer({
                         ))}
                       </div>
                     ) : searchQuery.length >= 2 ? (
-                      <p className="text-xs text-text-muted font-sans">No matching scholars found.</p>
+                      <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-['Rajdhani']">No matching scholars found.</p>
                     ) : null}
                   </div>
                   )}
@@ -702,7 +702,7 @@ export function ChatDetailsDrawer({
                     <button
                       type="button"
                       onClick={onLeaveGroup}
-                      className="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-sans font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
+                      className="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-['Rajdhani'] font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>LEAVE GROUP</span>

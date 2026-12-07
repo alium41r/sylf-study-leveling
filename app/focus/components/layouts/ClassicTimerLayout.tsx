@@ -12,6 +12,7 @@
 import React, { memo } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { FocusTimerLayoutProps } from "../FocusTimerLayoutProps";
+import { getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
 import {
   useFocusClockLive,
@@ -522,15 +523,23 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   onSkipFlowBreak,
   background,
   formatTime,
+  placement,
   isPreview = false,
 }: FocusTimerLayoutProps) {
-  // Resolve effective docking position from background settings (explicit position takes precedence over focalX)
-  const effectivePosition = resolveEffectiveTimerPosition(
-    background?.timerPosition,
-    background?.focalX
-  );
+  // Resolve effective docking position: the person's placement wins, then the
+  // backdrop's explicit position, then its focalX heuristic.
+  const effectivePosition =
+    placement?.align ??
+    resolveEffectiveTimerPosition(background?.timerPosition, background?.focalX);
+  const timerHeight = placement?.height ?? "middle";
+  const verticalClass =
+    timerHeight === "top"
+      ? "justify-start"
+      : timerHeight === "bottom"
+      ? "justify-end"
+      : "justify-center";
 
-  const isDocked = Boolean(background && effectivePosition !== "center");
+  const isDocked = effectivePosition !== "center";
   const prefix = isPreview ? "" : "md:";
 
   const hasScenicBackdrop = Boolean(background);
@@ -561,7 +570,11 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   return (
     <>
       {/* ─── Center Core: Digital Timer & Sub-stats ─ */}
-      <div className={`flex-1 min-h-0 flex flex-col items-center justify-center my-auto py-4 z-10 w-full transition-all duration-300 ${isDocked ? "max-w-2xl" : "max-w-4xl text-center"} ${centerAlignmentClass}`}>
+      <div
+        data-timer-height={timerHeight}
+        className={`flex-1 min-h-0 flex flex-col items-center ${verticalClass} py-4 z-10 w-full transition-all duration-300 ${isDocked ? "max-w-2xl" : "max-w-4xl text-center"} ${centerAlignmentClass}`}
+        style={getTimerScaleStyle(placement?.size)}
+      >
         {isDocked ? (
           <ClassicTimerDock
             formattedDisplayTime={formattedDisplayTime}
@@ -590,7 +603,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
                   }
                 : null
             }
-            density="default"
+            density={placement?.density ?? "default"}
             context="solo"
             testId="solo-timer-dock-classic"
             hasScenicBackdrop={hasScenicBackdrop}

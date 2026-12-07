@@ -6,7 +6,7 @@ import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRo
 import * as FocusPartyContextModule from "@/app/social/components/focus-party/FocusPartyContext";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
-import { resolvePartySafeTimerPosition } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
+import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
 
 // Mock the explicit target-owner Pixel presenter
 vi.mock("@/app/components/companion/TargetPixelCompanion", () => ({
@@ -566,31 +566,34 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
   });
 
   // ──────────────────────────────────────────────────────────────────────────
-  // 3. Centered Party Timer Placement & Collision Prevention
+  // 3. Safe-Zone Docking & Collision Prevention
   // ──────────────────────────────────────────────────────────────────────────
   describe("Party Safe-Zone Docking & Collision Prevention", () => {
-    it("always centers Classic in Focus Party regardless of backdrop position or focal point", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.8, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.2, "classic")).toBe("center");
-      expect(resolvePartySafeTimerPosition("auto", 0.7, "classic")).toBe("center");
-    });
-
-    it("always centers Landscape in Focus Party instead of pinning low or off-axis", () => {
-      expect(resolvePartySafeTimerPosition("left", 0.9, "landscape")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.1, "landscape")).toBe("center");
-    });
-
-    it("always centers Anime in Focus Party without side docking over the squad panel", () => {
-      expect(resolvePartySafeTimerPosition("auto", 0.75, "anime")).toBe("center");
-      expect(resolvePartySafeTimerPosition("auto", 0.25, "anime")).toBe("center");
-      expect(resolvePartySafeTimerPosition("left", 0.25, "anime")).toBe("center");
-      expect(resolvePartySafeTimerPosition("right", 0.75, "anime")).toBe("center");
-    });
-
-    it("always centers Fantasy in Focus Party", () => {
-      expect(resolvePartySafeTimerPosition("auto", 0.8, "fantasy")).toBe("center");
-      expect(resolvePartySafeTimerPosition("auto", 0.2, "fantasy")).toBe("center");
-      expect(resolvePartySafeTimerPosition("center", 0.2, "fantasy")).toBe("center");
+    it("docks the timer at the bottom centre whatever the backdrop asks for", () => {
+    for (const layoutKey of ["classic", "anime", "landscape", "fantasy"]) {
+      for (const background of [
+        { timerPosition: "left", focalX: 0.8 },
+        { timerPosition: "right", focalX: 0.2 },
+        { timerPosition: "auto", focalX: 0.75 },
+      ]) {
+        const { unmount } = render(
+          <FocusPartyTimerLayoutRouter
+            myTimerState="FOCUSING"
+            myLiveSeconds={90}
+            isActionLoading={false}
+            onAction={async () => {}}
+            layoutKey={layoutKey}
+            background={background as never}
+          />
+        );
+        const dock = screen.getByTestId("focus-party-timer-router");
+        expect(dock.getAttribute("data-timer-position")).toBe("bottom-center");
+        expect(dock.className).toContain("mt-auto");
+        expect(dock.className).toContain("md:self-center");
+        expect(dock.className).not.toMatch(/my-auto|self-start|self-end/);
+        unmount();
+      }
+    }
     });
   });
 });

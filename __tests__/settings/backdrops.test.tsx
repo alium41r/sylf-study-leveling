@@ -78,6 +78,9 @@ function page() {
     </SettingsProvider>
   );
 }
+/** The hero's timer preview (the Timer layout section draws its own). */
+const heroPreview = () =>
+  within(screen.getByRole("region", { name: "Backdrop preview" })).getByTestId("timer-preview");
 beforeEach(() => {
   vi.clearAllMocks();
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -148,11 +151,11 @@ describe("Backdrops discovery and library", () => {
       screen.getByRole("button", { name: "Preview Quiet forest" })
     );
     expect(mocks.environment.selectBackground).not.toHaveBeenCalled();
-    expect(screen.getByTestId("timer-preview")).toHaveAttribute(
+    expect(heroPreview()).toHaveAttribute(
       "data-layout",
       "landscape"
     );
-    expect(screen.getByTestId("timer-preview")).toHaveAttribute(
+    expect(heroPreview()).toHaveAttribute(
       "data-position",
       "left"
     );
@@ -163,9 +166,10 @@ describe("Backdrops discovery and library", () => {
         official
       )
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Quiet forest is now your timer backdrop."
-    );
+    // The Timer layout's slider <output>s are statuses too, so find the notice by text.
+    expect(
+      await screen.findByText("Quiet forest is now your timer backdrop.")
+    ).toHaveAttribute("role", "status");
   });
   it("keeps personal and official IDs distinct and filters the personal library", async () => {
     page();
@@ -189,7 +193,7 @@ describe("Backdrops discovery and library", () => {
   it("blocks applying broken images and can hide the inert timer preview", () => {
     page();
     fireEvent.click(screen.getByRole("button", { name: "Hide timer" }));
-    expect(screen.queryByTestId("timer-preview")).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Backdrop preview" })).queryByTestId("timer-preview")).toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: "Preview Quiet forest" })
     );

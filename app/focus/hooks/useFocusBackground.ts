@@ -8,7 +8,7 @@
 // ============================================================================
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
 import { useAuth } from "@/app/components/AuthProvider";
 import {
   readCachedEntry,
@@ -37,6 +37,24 @@ import {
   FocusBackgroundSource,
   UserFocusBackgroundClient,
 } from "@/lib/focus-background-types";
+import {
+  FocusTimerCustomization,
+  applyPresetOverride,
+  getServerFocusTimerCustomization,
+  loadFocusTimerCustomization,
+  saveFocusTimerCustomization,
+  subscribeFocusTimerCustomization,
+} from "@/lib/focus-timer-customization";
+
+/** A backdrop resolved from a key ("classic", "official:<id>", "custom:<id>"). */
+export interface ResolvedBackdrop {
+  key: string;
+  source: FocusBackgroundSource;
+  background: FocusBackgroundClient | null;
+  category: FocusBackgroundCategoryClient;
+  isClassic: boolean;
+  layoutKey: string;
+}
 
 export interface UseFocusBackgroundReturn {
   catalog: FocusBackgroundCatalog;
@@ -73,6 +91,14 @@ export interface UseFocusBackgroundReturn {
     bg: UserFocusBackgroundClient
   ) => Promise<boolean>;
   refreshCustomBackgrounds: () => Promise<void>;
+
+  // Timer customisation (device-local; System Hub → Backdrops)
+  timerCustomization: FocusTimerCustomization;
+  updateTimerCustomization: (
+    update: (current: FocusTimerCustomization) => FocusTimerCustomization
+  ) => void;
+  /** Resolves any backdrop key with preset overrides applied; null when it no longer exists. */
+  resolveBackdrop: (key: string) => ResolvedBackdrop | null;
 }
 
 export function useFocusBackground(): UseFocusBackgroundReturn {
@@ -778,6 +804,126 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     });
   }, [user, fetchCustomBackgroundsList]);
 
+  // ─── Timer customisation & preset overrides ─────────────────────────
+  const timerCustomization = useSyncExternalStore(
+    subscribeFocusTimerCustomization,
+    loadFocusTimerCustomization,
+    getServerFocusTimerCustomization
+  );
+  const updateTimerCustomization = useCallback(
+    (update: (current: FocusTimerCustomization) => FocusTimerCustomization) => {
+      saveFocusTimerCustomization(update(loadFocusTimerCustomization()));
+    },
+    []
+  );
+
+  const resolveBackdrop = useCallback(
+    (key: string): ResolvedBackdrop | null => {
+      const classicCategory =
+        catalog.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
+        SYNTHETIC_CLASSIC_CATEGORY;
+      if (key === "classic") {
+        const composition = applyPresetOverride(
+          { layoutKey: classicCategory.layoutKey },
+          timerCustomization.presets.classic
+        );
+        return {
+          key,
+          source: "classic",
+          background: null,
+          category: classicCategory,
+          isClassic: true,
+          layoutKey: composition.layoutKey,
+        };
+      }
+      const [kind, rawId] = key.split(":");
+      const id = Number(rawId);
+      if (!Number.isSafeInteger(id) || id <= 0) return null;
+      if (kind === "official") {
+        for (const category of catalog.categories) {
+          const background = category.backgrounds.find((bg) => bg.id === id);
+          if (!background || !background.isActive || !background.publicUrl) continue;
+          const composition = applyPresetOverride(
+            {
+              layoutKey: category.layoutKey,
+              position: background.timerPosition,
+              focalX: background.focalX,
+              focalY: background.focalY,
+            },
+            timerCustomization.presets[key]
+          );
+          return {
+            key,
+            source: "official",
+            background: {
+              ...background,
+              timerPosition: composition.position,
+              focalX: composition.focalX,
+              focalY: composition.focalY,
+            },
+            category,
+            isClassic: false,
+            layoutKey: composition.layoutKey,
+          };
+        }
+        return null;
+      }
+      if (kind === "custom") {
+        const custom = customBackgrounds.find((bg) => bg.id === id);
+        if (!custom || !custom.signedUrl) return null;
+        return {
+          key,
+          source: "custom",
+          background: {
+            ...custom,
+            categoryId: 0,
+            storagePath: "",
+            sortOrder: 0,
+            isActive: true,
+            focalX: custom.focalX ?? 0.5,
+            focalY: custom.focalY ?? 0.5,
+            publicUrl: custom.signedUrl,
+            source: "custom",
+          } as FocusBackgroundClient,
+          category: classicCategory,
+          isClassic: false,
+          layoutKey: custom.layoutKey || "classic",
+        };
+      }
+      return null;
+    },
+    [catalog, customBackgrounds, timerCustomization.presets]
+  );
+
+  const activePresetKey =
+    activeSource === "official" && activeBackground
+      ? `official:${activeBackground.id}`
+      : activeSource === "classic"
+        ? "classic"
+        : null;
+  const activePresetOverride = activePresetKey
+    ? timerCustomization.presets[activePresetKey]
+    : undefined;
+  const effectiveBackground = useMemo(() => {
+    if (!activeBackground || activeSource !== "official" || !activePresetOverride)
+      return activeBackground;
+    const composition = applyPresetOverride(
+      {
+        layoutKey: activeCategory.layoutKey,
+        position: activeBackground.timerPosition,
+        focalX: activeBackground.focalX,
+        focalY: activeBackground.focalY,
+      },
+      activePresetOverride
+    );
+    return {
+      ...activeBackground,
+      timerPosition: composition.position,
+      focalX: composition.focalX,
+      focalY: composition.focalY,
+    };
+  }, [activeBackground, activeSource, activeCategory.layoutKey, activePresetOverride]);
+
   return {
     catalog,
     isLoadingCatalog,
@@ -790,7 +936,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
 
     activeSource,
     activeCategory,
-    activeBackground,
+    activeBackground: effectiveBackground,
     activeCustomBackground,
     customBackgrounds,
     isLoadingCustomBackgrounds,
@@ -801,7 +947,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     layoutKey:
       activeSource === "custom"
         ? (activeCustomBackground?.layoutKey || "classic")
-        : (activeCategory.layoutKey || "classic"),
+        : (activePresetOverride?.style || activeCategory.layoutKey || "classic"),
 
     isPickerOpen,
     openPicker,
@@ -810,5 +956,9 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     selectBackground,
     selectCustomBackground,
     refreshCustomBackgrounds: fetchCustomBackgroundsList,
+
+    timerCustomization,
+    updateTimerCustomization,
+    resolveBackdrop,
   };
 }

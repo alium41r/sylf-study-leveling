@@ -82,18 +82,18 @@ export function diffPartySnapshots(
   };
 
   for (const [userId, name] of next.members) {
-    if (!prev.members.has(userId)) push("joined", userId, name, "joined the party");
+    if (!prev.members.has(userId)) push("joined", userId, name, "was added to the room");
   }
   for (const [userId, name] of prev.members) {
-    if (!next.members.has(userId)) push("left-party", userId, name, "left the party");
+    if (!next.members.has(userId)) push("left-party", userId, name, "left the room");
   }
 
   for (const [userId, now_] of next.states) {
     const before = prev.states.get(userId);
     const name = nameOf(userId);
     if (!before || before.state === "LEFT") {
-      if (now_.state === "FOCUSING") push("focusing", userId, name, "dropped in and started focusing");
-      else if (now_.state !== "LEFT") push("dropped-in", userId, name, "dropped into the focus room");
+      if (now_.state === "FOCUSING") push("focusing", userId, name, "joined and started focusing");
+      else if (now_.state !== "LEFT") push("dropped-in", userId, name, "joined the room");
       continue;
     }
     if (before.state === now_.state) continue;

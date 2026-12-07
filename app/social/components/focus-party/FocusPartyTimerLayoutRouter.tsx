@@ -6,20 +6,22 @@
 // Clean separation of concerns:
 //   1. TimerDock: Pure visual appearance & materials from Solo layouts
 //   2. FocusPartyTimerPresentationAdapter: Party state -> FocusTimerDockProps
-//   3. FocusPartyTimerLayoutRouter: Selects the member's dock layout (Classic,
-//      Anime, Landscape, Fantasy) and always centers the timer both vertically
-//      and horizontally in the Focus Party stage, keeping it clear of the
-//      top-left squad panel and top controls without altering Solo Focus.
+//   3. FocusPartyTimerLayoutRouter: Selects the member's dock layout and
+//      places it by their Focus Room layout (System Hub → Backdrops): the
+//      bottom centre by default, so the people panel on the left and the
+//      backdrop stay clear above it.
 // ============================================================================
 
 import React, { memo } from "react";
 import { formatFocusTime } from "./focus-party-utils";
 import {
-  FocusTimerPosition,
   FocusTimerLayoutKey,
+  getFocusTimerDockClasses,
   normalizeLayoutKey,
 } from "@/lib/focus-background-types";
 import { FocusBackgroundClient } from "@/lib/focus-background-client";
+import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
+import type { FocusTimerPlacement } from "@/app/focus/components/FocusTimerLayoutProps";
 import type { FocusTimerState } from "@/lib/focus-party-types";
 import {
   FocusTimerDockProps,
@@ -37,23 +39,8 @@ export interface FocusPartyTimerLayoutProps {
   onAction: () => Promise<void>;
   layoutKey?: string | null;
   background?: FocusBackgroundClient | null;
-}
-
-/**
- * Focus Party always centers the timer dock regardless of the backdrop's
- * Solo Focus horizontal docking preference or focal point, keeping the timer
- * balanced between the left squad panel and the right toast/control lane.
- */
-export function resolvePartySafeTimerPosition(
-  // Parameters retained for call-site compatibility with Solo Focus helpers.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _requestedPosition: FocusTimerPosition | string | null | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _focalX: number | null | undefined,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _layoutKey?: FocusTimerLayoutKey
-): "left" | "right" | "center" {
-  return "center";
+  /** The member's Focus Room layout; unset docks the timer at the bottom centre. */
+  placement?: FocusTimerPlacement;
 }
 
 // ── FocusPartyTimerPresentationAdapter ────────────────────────────────────────
@@ -71,6 +58,7 @@ export const FocusPartyTimerPresentationAdapter = memo(function FocusPartyTimerP
   isActionLoading,
   onAction,
   layoutKey,
+  placement,
   children,
 }: FocusPartyTimerPresentationAdapterProps) {
   const isFocusing = myTimerState === "FOCUSING";
@@ -107,7 +95,7 @@ export const FocusPartyTimerPresentationAdapter = memo(function FocusPartyTimerP
     activeSecond,
     isCountdown: false,
     primaryAction,
-    density: "default",
+    density: placement?.density ?? "default",
     context: "party",
     testId: `party-timer-dock-${layoutKey}`,
   };
@@ -121,19 +109,19 @@ export const FocusPartyTimerLayoutRouter = memo(function FocusPartyTimerLayoutRo
 ) {
   const normKey = normalizeLayoutKey(props.layoutKey);
 
-  // Focus Party always keeps the timer centered across every layout and backdrop.
-  const safePosition = resolvePartySafeTimerPosition(
-    props.background?.timerPosition,
-    props.background?.focalX,
-    normKey
-  );
+  // Bottom centre unless the member chose otherwise in System Hub → Backdrops.
+  const align = props.placement?.align ?? "center";
+  const height = props.placement?.height ?? "bottom";
+  const dock = getFocusTimerDockClasses(align);
+  const sideMargin = align === "left" ? "md:ml-4" : align === "right" ? "md:mr-4" : "";
 
   return (
     <div
       data-testid="focus-party-timer-router"
-      data-timer-position={safePosition}
+      data-timer-position={`${height}-${align}`}
       data-layout-key={normKey}
-      className="w-full max-w-2xl px-2 sm:px-4 flex flex-col items-center justify-center self-center m-auto py-2 z-20 pointer-events-auto transition-all duration-300"
+      className={`w-full max-w-2xl px-4 flex flex-col items-center self-center z-20 pointer-events-auto transition-all duration-300 ${getTimerHeightClasses(height)} ${dock.dockAlignment} ${sideMargin}`}
+      style={getTimerScaleStyle(props.placement?.size)}
     >
       <FocusPartyTimerPresentationAdapter {...props} layoutKey={normKey}>
         {(dockProps) => {

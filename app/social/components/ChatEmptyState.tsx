@@ -23,16 +23,16 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
       {/* Holographic transmission beacon */}
       <div className="relative group mb-4">
         <div className="absolute -inset-4 rounded-full bg-accent-primary/20 blur-xl opacity-70 pointer-events-none" />
-        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-primary/25 to-accent-primary/5 border border-accent-primary/30 flex items-center justify-center text-accent-text-light shadow-lg relative z-10">
-          <MessageSquare className="w-7 h-7 text-accent-primary-light" />
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-primary/25 to-accent-primary/5 border border-accent-primary/30 flex items-center justify-center text-[color:var(--aloft-accent-ink,var(--accent-text-light))] shadow-lg relative z-10">
+          <MessageSquare className="w-7 h-7 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
         </div>
       </div>
 
       <div className="space-y-1.5 max-w-sm mb-6">
-        <h3 className="text-lg sm:text-xl font-bold font-sans text-text-primary tracking-wide">
+        <h3 className="text-lg sm:text-xl font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] tracking-wide">
           {isGroup ? displayName : `Direct Channel: ${displayName}`}
         </h3>
-        <p className="text-xs text-text-muted font-sans leading-relaxed">
+        <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-['Rajdhani'] leading-relaxed">
           {isGroup
             ? "Welcome to the group channel. Share updates, coordinate study sessions, or break the ice below."
             : "Direct encrypted frequency established. Tap a quick starter or send a message to begin."}
@@ -48,9 +48,9 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
               key={idx}
               type="button"
               onClick={() => onSelectPrompt(item.text)}
-              className="px-3.5 py-2 rounded-xl bg-bg-abyss/80 hover:bg-accent-primary-dim border border-border-subtle hover:border-accent-primary/40 text-xs font-sans font-semibold text-text-secondary hover:text-text-primary transition-all flex items-center gap-2 shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40 text-xs font-['Rajdhani'] font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all flex items-center gap-2 shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
             >
-              <Icon className="w-3.5 h-3.5 text-accent-primary-light shrink-0" />
+              <Icon className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
               <span>{item.text}</span>
             </button>
           );

@@ -1,0 +1,311 @@
+/* ============================================================================
+   FocusRoom.module.css — the Focus Room entry on the Social page
+   ============================================================================
+   Aloft tokens first, with the global appearance tokens as fallbacks, like
+   rooms/ChannelsStage.module.css: it follows light/dark, custom accents and
+   the Social appearance scope. Buttons and type roles come from that sheet.
+   ============================================================================ */
+
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  padding: 32px 20px;
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: calc(20px * var(--social-text-scale, 1));
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Faces ─────────────────────────────────────────────────────── */
+
+.faces {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.face {
+  display: inline-flex;
+  margin-left: -10px;
+  border-radius: var(--aloft-radius-full, 999px);
+  box-shadow: 0 0 0 3px var(--aloft-plane, var(--surface-1));
+}
+
+.face:first-child {
+  margin-left: 0;
+}
+
+.facesIdle .face {
+  opacity: 0.5;
+  filter: grayscale(0.6);
+}
+
+.faceAvatar {
+  width: 44px;
+  height: 44px;
+}
+
+.faceBtn {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  cursor: pointer;
+}
+
+.faceBtn[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--aloft-accent, var(--accent-primary));
+}
+
+.faceBtn:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.faceMore {
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: var(--aloft-raised, var(--surface-2));
+  border: 1px solid var(--aloft-line, var(--sub-border));
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.count {
+  margin: 0;
+  font-size: calc(12.5px * var(--social-text-scale, 1));
+  color: var(--aloft-ink-faint, var(--text-muted));
+}
+
+/* ─── Join ──────────────────────────────────────────────────────── */
+
+.join {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 180px;
+  height: 52px;
+  margin-top: 10px;
+  padding: 0 28px;
+  border: 1px solid transparent;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, var(--accent-foreground));
+  font-family: var(--aloft-font-interface, var(--font-inter), system-ui, sans-serif);
+  font-size: calc(15px * var(--social-text-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    opacity var(--aloft-duration-settle, 150ms) ease,
+    transform var(--aloft-duration-settle, 150ms) var(--aloft-ease-lift, ease);
+}
+
+.join:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.join:active:not(:disabled) {
+  transform: translateY(var(--aloft-press-depth, 1px));
+}
+
+.join:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.join:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--focus-ring));
+  outline-offset: 3px;
+}
+
+/* A soft ring breathes around Join while people are inside. */
+.joinLive::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 1px solid var(--aloft-accent-line, var(--border-active));
+  animation: roomBreath 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes roomBreath {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.02);
+  }
+}
+
+/* ─── Secondary actions & confirmations ─────────────────────────── */
+
+.secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.inlineConfirm {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  font-size: calc(12.5px * var(--social-text-scale, 1));
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+.danger {
+  color: var(--aloft-critical, var(--status-red));
+}
+
+.danger:hover {
+  background: var(--aloft-critical-wash, var(--status-red-dim));
+  color: var(--aloft-critical, var(--status-red));
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--aloft-radius-md, 12px);
+  border: 1px solid var(--aloft-line, var(--sub-border));
+  background: var(--aloft-critical-wash, var(--status-red-dim));
+  color: var(--aloft-critical, var(--status-red));
+  font-size: calc(12.5px * var(--social-text-scale, 1));
+}
+
+.errorText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ─── Invites ───────────────────────────────────────────────────── */
+
+.invites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+}
+
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 10px;
+  border-radius: var(--aloft-radius-md, 12px);
+  border: 1px solid var(--aloft-line, var(--sub-border));
+  background: var(--aloft-raised, var(--surface-2));
+}
+
+.inviteText {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.inviteName {
+  font-size: calc(13px * var(--social-text-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inviteFrom {
+  font-size: calc(11.5px * var(--social-text-scale, 1));
+  color: var(--aloft-ink-faint, var(--text-muted));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Loading ───────────────────────────────────────────────────── */
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  color: var(--aloft-ink-faint, var(--text-muted));
+  font-size: calc(12.5px * var(--social-text-scale, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .joinLive::after {
+    animation: none;
+    opacity: 0.6;
+  }
+  .join {
+    transition: none;
+  }
+}
+
+:global([data-motion="off"]) .joinLive::after,
+:global([data-aloft-motion-reduced="true"]) .joinLive::after {
+  animation: none;
+  opacity: 0.6;
+}

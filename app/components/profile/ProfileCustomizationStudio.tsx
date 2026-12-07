@@ -523,7 +523,7 @@ export function ProfileCustomizationStudio({
   }, []);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo?.({ top: 0 });
+    scrollRef.current?.scrollTo?.({ top: 0, behavior: "instant" });
   }, [activeTab]);
 
   const handleRandomize = () => commitStyle(randomizeProfileStyle(draft.style));
@@ -1376,7 +1376,28 @@ export function ProfileCustomizationStudio({
                 className={cx(styles.pairBtn, active && styles.pairBtnActive)}
                 onClick={() => tweak({ primaryColor: pair.primary, secondaryColor: pair.secondary })}
               >
-                <span className={styles.pairSwatch} style={{ background: `linear-gradient(135deg, ${pair.primary} 0 50%, ${pair.secondary} 50% 100%)` }} />
+                <span
+                  className={styles.pairSwatch}
+                  aria-hidden="true"
+                  style={
+                    {
+                      "--pair-a": pair.primary,
+                      "--pair-b": pair.secondary,
+                      "--pair-ink": isDarkColor(pair.primary) ? "rgba(255, 255, 255, 0.86)" : "rgba(15, 23, 42, 0.78)",
+                    } as CSSProperties
+                  }
+                >
+                  <span className={styles.pairAvatar} />
+                  <span className={styles.pairLines}>
+                    <span />
+                    <span />
+                  </span>
+                  {active && (
+                    <span className={styles.pairCheck}>
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
                 <span className={styles.pairLabel}>{pair.label}</span>
               </button>
             );

@@ -77,6 +77,8 @@
   - `DecoratedAvatar` with `plate` cuts the backing plate to the avatar shape.
 - **Studio UI**:
   - Six tabs: Presets, Identity, Decorations, Effects, Banner & BG, Colours & Card. Each tab uses the shared `StudioGallery` (search, category chips, `LazyMount` previews that animate only on hover, focus or selection).
+  - The Colours & Card palette shows each two-tone pair as a miniature card (avatar, name and handle lines in the pair's own colours), with a sheen on hover.
+  - Switching tabs jumps the editor back to the top instantly.
   - Undo and redo coalesce edits made within 450 ms (`⌘Z` / `⇧⌘Z`).
   - **Surprise me** builds a coherent random look, and a contrast readout shows the WCAG ratio.
   - The live preview has a motion pause toggle (`data-motion="off"`) and an "Elsewhere in Sylf" row of mini cards.

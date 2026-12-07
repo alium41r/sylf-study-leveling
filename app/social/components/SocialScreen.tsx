@@ -388,6 +388,9 @@ function SocialRoomsWorkspace() {
             name: user.name,
             username: user.username,
             avatarUrl: user.avatarUrl ?? null,
+            characterConfig:
+              (user as { characterConfig?: Record<string, unknown> | null } | null)
+                ?.characterConfig ?? null,
           }
         : null,
     [user]

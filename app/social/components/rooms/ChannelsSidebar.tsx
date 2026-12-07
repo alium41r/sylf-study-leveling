@@ -43,8 +43,8 @@ import type {
   SocialView,
   StudyServer,
 } from "@/lib/social-rooms";
-import { UserAvatar } from "@/app/components/UserAvatar";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
+import { extractProfileStyle } from "@/lib/profile-style";
+import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
 import styles from "./ChannelsStage.module.css";
 
@@ -388,25 +388,21 @@ export function ChannelsSidebar({
               >
                 <PixelCrest seed={conv.name || String(conv.id)} size={30} />
               </span>
-            ) : partner?.companion &&
-              !partner.companion.unavailable &&
-              (partner.companion.config || partner.companion.creation) ? (
-              <TargetPixelCompanion
-                companion={partner.companion}
-                size={30}
-                label={displayName}
-              />
             ) : (
-              <UserAvatar
-                src={partner?.avatarUrl ?? conv.avatarUrl}
+              <DecoratedAvatar
+                avatarUrl={partner?.avatarUrl ?? conv.avatarUrl}
                 name={displayName}
                 username={partner?.username}
                 size={30}
+                style={extractProfileStyle(
+                  friend?.characterConfig ?? partner?.characterConfig
+                )}
+                presence={
+                  isStudying ? "studying" : isOnline ? "online" : "offline"
+                }
+                compact
                 fallbackClassName={styles.avatarFallback}
               />
-            )}
-            {!conv.isGroup && isOnline && (
-              <span className={styles.presencePip} aria-label="Online" />
             )}
           </span>
 
@@ -669,6 +665,9 @@ export function ChannelsSidebar({
             activeView.kind === "dm" &&
             activeView.conversationId === conv.id;
           const partner = !conv.isGroup ? getDmPartner(conv, currentUserId) : null;
+          const partnerFriend = partner ? friendById.get(partner.id) : undefined;
+          const partnerOnline = Boolean(partnerFriend?.isOnline ?? partner?.isOnline);
+          const partnerStudying = Boolean(partnerFriend?.isStudying);
           const displayName = conv.isGroup
             ? conv.name || "Study group"
             : partner?.name || partner?.username || conv.name || "Scholar";
@@ -696,11 +695,22 @@ export function ChannelsSidebar({
                   <PixelCrest seed={conv.name || String(conv.id)} size={28} />
                 </span>
               ) : (
-                <UserAvatar
-                  src={partner?.avatarUrl ?? conv.avatarUrl}
+                <DecoratedAvatar
+                  avatarUrl={partner?.avatarUrl ?? conv.avatarUrl}
                   name={displayName}
                   username={partner?.username}
                   size={28}
+                  style={extractProfileStyle(
+                    partnerFriend?.characterConfig ?? partner?.characterConfig
+                  )}
+                  presence={
+                    partnerStudying
+                      ? "studying"
+                      : partnerOnline
+                        ? "online"
+                        : "offline"
+                  }
+                  compact
                   fallbackClassName={styles.avatarFallback}
                 />
               )}

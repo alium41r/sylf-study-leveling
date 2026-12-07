@@ -1,0 +1,592 @@
+/* ============================================================================
+   PublicProfileModal.module.css — Discord-grade Profile Card + Studio Shell
+   ============================================================================ */
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--aloft-scrim, rgba(6, 5, 14, 0.78));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.modalShell {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 740px;
+  max-height: min(90dvh, 840px);
+  border-radius: var(--aloft-radius-xl, 20px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 28px 80px -16px rgba(0, 0, 0, 0.65);
+  transition: max-width 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.modalShellStudio {
+  max-width: 1140px;
+  height: min(92dvh, 840px);
+  background: var(--aloft-float, var(--dialog-bg, var(--surface-raised, #141220)));
+  border: 1px solid var(--aloft-line-strong, var(--dialog-border, rgba(255, 255, 255, 0.14)));
+}
+
+/* ─── Card Surface & Border Framing (--ps-*) ────────────────────────────── */
+
+.profileCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border-radius: var(--aloft-radius-xl, 20px);
+  overflow: hidden;
+  color: var(--ps-ink, var(--aloft-ink, var(--text-primary, #f2f4f8)));
+  font-family: var(--aloft-font-interface, var(--font-sans, system-ui, sans-serif));
+  background: var(--ps-surface-bg, var(--aloft-plane, var(--surface-1, #141220)));
+}
+
+.cardPreview {
+  border-radius: 16px;
+  flex: 0 0 auto;
+  box-shadow: 0 18px 46px -14px rgba(0, 0, 0, 0.52);
+}
+
+.cardSolid {
+  background: var(--ps-primary, #201b38);
+}
+
+.cardGradient {
+  background: linear-gradient(165deg, var(--ps-primary, #201b38) 0%, var(--ps-secondary, #141122) 100%);
+}
+
+.cardGlass {
+  background: color-mix(in oklab, var(--ps-primary, #201b38) calc(var(--ps-surface-opacity, 0.94) * 86%), transparent);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+.cardFrosted {
+  background: linear-gradient(
+    165deg,
+    color-mix(in oklab, var(--ps-primary, #201b38) 84%, rgba(255, 255, 255, 0.16)) 0%,
+    color-mix(in oklab, var(--ps-secondary, #141122) 86%, rgba(215, 226, 255, 0.12)) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.cardVelvet {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.08), transparent 62%),
+    linear-gradient(170deg, var(--ps-primary, #201b38) 0%, color-mix(in oklab, var(--ps-secondary, #141122) 85%, #000) 100%);
+}
+
+.cardMidnight {
+  background: linear-gradient(175deg, color-mix(in oklab, var(--ps-primary, #201b38) 65%, #08070d) 0%, #07060b 100%);
+}
+
+/* Borders */
+.borderSubtle {
+  border: 1px solid var(--ps-line-strong, rgba(255, 255, 255, 0.16));
+}
+
+.borderGlow {
+  border: 1.5px solid color-mix(in oklab, var(--ps-accent, #7f68ec) 65%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--ps-accent, #7f68ec) 25%, transparent),
+    0 0 32px -4px color-mix(in oklab, var(--ps-accent, #7f68ec) 42%, transparent);
+}
+
+.borderGradient {
+  border: 2px solid transparent;
+  background-image:
+    linear-gradient(165deg, var(--ps-primary, #201b38), var(--ps-secondary, #141122)),
+    linear-gradient(135deg, var(--ps-accent, #7f68ec), var(--ps-name-color-end, #e653ae));
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.borderPrismatic {
+  border: 2px solid transparent;
+  background-image:
+    linear-gradient(165deg, var(--ps-primary, #201b38), var(--ps-secondary, #141122)),
+    conic-gradient(from 45deg, #7f68ec, #40bafb, #4def77, #f2cc1f, #f0547b, #7f68ec);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.borderNeon {
+  border: 1.5px solid var(--ps-accent, #35e2b5);
+  box-shadow:
+    0 0 18px color-mix(in oklab, var(--ps-accent, #35e2b5) 55%, transparent),
+    inset 0 0 14px color-mix(in oklab, var(--ps-accent, #35e2b5) 18%, transparent);
+}
+
+.borderDouble {
+  border: 3px double color-mix(in oklab, var(--ps-accent, #eab308) 70%, var(--ps-line-strong, rgba(255, 255, 255, 0.2)));
+}
+
+/* ─── Hero Banner & Floating Controls ───────────────────────────────────── */
+
+.bannerWrap {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+}
+
+.bannerFade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.14) 0%, transparent 45%, rgba(0, 0, 0, 0.36) 100%);
+  pointer-events: none;
+}
+
+.floatingControls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.bannerActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 10, 20, 0.66);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.bannerActionBtn:hover:not(:disabled) {
+  background: rgba(12, 10, 20, 0.85);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.bannerActionBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bannerPrimaryBtn {
+  background: var(--ps-accent, var(--aloft-accent, var(--accent-primary, #7f68ec)));
+  color: var(--ps-accent-on, var(--aloft-accent-on, #ffffff));
+  border-color: transparent;
+}
+
+.bannerPrimaryBtn:hover:not(:disabled) {
+  background: var(--ps-accent, var(--aloft-accent, var(--accent-primary, #7f68ec)));
+  filter: brightness(1.08);
+  border-color: transparent;
+}
+
+.bannerIconBtn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+.dropdownMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 176px;
+  padding: 6px;
+  border-radius: 14px 6px 14px 14px;
+  border: 1px solid var(--aloft-line-strong, rgba(255, 255, 255, 0.16));
+  background: var(--aloft-float, var(--dialog-bg, #191626));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--aloft-critical, #f43f5e);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dropdownItem:hover {
+  background: rgba(244, 63, 94, 0.12);
+}
+
+/* ─── Card Content Body ─────────────────────────────────────────────────── */
+
+.cardScroll {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+}
+
+.cardInnerPad {
+  padding: 0 22px 22px;
+}
+
+.cardInnerPadCompact {
+  padding: 0 16px 16px;
+}
+
+.avatarIdentityHeader {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: -54px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.avatarIdentityHeaderPreview {
+  margin-top: -40px;
+  margin-bottom: 10px;
+}
+
+.avatarRingFrame {
+  position: relative;
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--ps-primary, #201b38);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.avatarRingSquircle {
+  border-radius: 28%;
+}
+
+.avatarRingHex {
+  border-radius: 20px;
+}
+
+.thoughtAnchor {
+  flex: 1;
+  min-width: 160px;
+  padding-bottom: 8px;
+}
+
+.identityBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.handlePronouns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--ps-ink-muted, var(--aloft-ink-faint, #94a3b8));
+}
+
+.pronounsPill {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  color: var(--ps-ink-soft, #cbd5e1);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.badgesShelf {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.badgePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.08));
+  color: var(--ps-ink-soft, #cbd5e1);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.badgePillAccent {
+  border-color: color-mix(in oklab, var(--ps-accent, #7f68ec) 48%, transparent);
+  background: color-mix(in oklab, var(--ps-accent, #7f68ec) 16%, transparent);
+  color: var(--ps-ink, #f8fafc);
+}
+
+/* ─── Live Study Activity Card ──────────────────────────────────────────── */
+
+.activityCard {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.06));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.activityLiveRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.activityLiveBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ps-ink, #f8fafc);
+}
+
+.livePulseDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2);
+  animation: ppmPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes ppmPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.72; }
+}
+
+.tabularReadout {
+  font-family: var(--aloft-font-instrument, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryPillsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.summaryPill {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.12));
+  background: color-mix(in oklab, var(--ps-secondary, #141122) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summaryLabel {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ps-ink-muted, #94a3b8);
+}
+
+.summaryValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ps-ink, #f8fafc);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── Tabs ──────────────────────────────────────────────────────────────── */
+
+.tabsBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  overflow-x: auto;
+}
+
+.tabBtn {
+  position: relative;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ps-ink-muted, #94a3b8);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.tabBtn:hover {
+  color: var(--ps-ink, #f8fafc);
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.08));
+}
+
+.tabBtnActive {
+  background: var(--ps-accent, var(--aloft-accent, #7f68ec));
+  color: var(--ps-accent-on, var(--aloft-accent-on, #ffffff));
+}
+
+.tabBody {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panelSection {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.06));
+}
+
+.sectionEyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ps-ink-muted, #94a3b8);
+}
+
+.bioText {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ps-ink-soft, #cbd5e1);
+  white-space: pre-wrap;
+}
+
+.linksWrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.socialChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
+  background: color-mix(in oklab, var(--ps-secondary, #141122) 65%, transparent);
+  color: var(--ps-ink, #f8fafc);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+a.socialChip:hover {
+  border-color: var(--ps-accent, #7f68ec);
+}
+
+.toastPill {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--ps-accent, #7f68ec) 55%, transparent);
+  background: var(--aloft-float, #161422);
+  color: var(--aloft-ink, #f8fafc);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .modalOverlay {
+    padding: 8px;
+  }
+
+  .cardInnerPad {
+    padding: 0 14px 18px;
+  }
+
+  .summaryPillsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livePulseDot {
+    animation: none;
+  }
+}
+
+:global([data-motion="off"]) .livePulseDot,
+:global([data-aloft-motion-reduced="true"]) .livePulseDot {
+  animation: none;
+}

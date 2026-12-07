@@ -1,0 +1,660 @@
+/* ============================================================================
+   Sylf Profile Visuals — Discord-grade Avatar Decorations, Effects, Banners
+   ============================================================================ */
+
+.avatarRoot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.avatarMask {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--ps-secondary, var(--aloft-raised, var(--surface-2, #1a1726)));
+}
+
+.shapeCircle {
+  border-radius: 999px;
+}
+
+.shapeSquircle {
+  border-radius: 26%;
+}
+
+.shapeHex {
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+.decorationLayer {
+  position: absolute;
+  inset: -22%;
+  width: 144%;
+  height: 144%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.presenceBadge {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  border-radius: 999px;
+  border: 2px solid var(--ps-primary, var(--aloft-plane, var(--surface-1, #12101a)));
+  z-index: 3;
+  pointer-events: none;
+}
+
+.presenceOnline { background: #22c55e; }
+.presenceStudying { background: var(--ps-accent, var(--aloft-accent, var(--accent-primary, #7f68ec))); }
+.presenceIdle { background: #f59e0b; }
+.presenceDnd { background: #ef4444; }
+.presenceInvisible { background: #8a94aa; }
+
+/* Decoration Keyframes */
+.decSpinSlow {
+  transform-origin: 50px 50px;
+  animation: pvSpin 14s linear infinite;
+}
+
+.decPulse {
+  transform-origin: 50px 50px;
+  animation: pvPulse 2.8s ease-in-out infinite;
+}
+
+.decFloat {
+  transform-origin: 50px 50px;
+  animation: pvFloat 3.4s ease-in-out infinite;
+}
+
+.decGlitch {
+  animation: pvGlitch 2.4s steps(2, end) infinite;
+}
+
+@keyframes pvSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pvPulse {
+  0%, 100% { opacity: 0.78; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+@keyframes pvFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes pvGlitch {
+  0%, 88%, 100% { transform: translate(0, 0); }
+  90% { transform: translate(-1.5px, 0.5px); }
+  94% { transform: translate(1.5px, -0.5px); }
+}
+
+/* ─── Banner ─────────────────────────────────────────────────── */
+
+.bannerRoot {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--ps-banner-gradient, linear-gradient(135deg, #31245c, #18132d));
+}
+
+.bannerImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.bannerAnimatedLayer {
+  position: absolute;
+  inset: 0;
+  background-size: 220% 220%;
+  animation: pvBannerShift 12s ease-in-out infinite;
+}
+
+.bannerAurora {
+  background-image: linear-gradient(125deg, #15655a, #09434e, #1e3a8a, #5b21b6);
+}
+.bannerStarfield {
+  background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.65) 1px, transparent 1.5px),
+    radial-gradient(circle at 75% 25%, rgba(199,210,254,0.7) 1.2px, transparent 1.8px),
+    radial-gradient(circle at 48% 70%, rgba(255,255,255,0.5) 1px, transparent 1.5px),
+    linear-gradient(135deg, #090d1f, #1e1b4b, #312e81);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 200% 200%;
+}
+.bannerSilk {
+  background-image: linear-gradient(135deg, #3b0764, #6d28d9, #4c1d95, #1e1b4b);
+}
+.bannerSunset {
+  background-image: linear-gradient(135deg, #9f1239, #e11d48, #ea580c, #f59e0b);
+}
+.bannerCyber {
+  background-image:
+    linear-gradient(to right, rgba(34, 211, 238, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(217, 70, 239, 0.16) 1px, transparent 1px),
+    linear-gradient(135deg, #083344, #1e1b4b, #701a75);
+  background-size: 20px 20px, 20px 20px, 200% 200%;
+}
+.bannerEmber {
+  background-image: linear-gradient(135deg, #451a03, #9a3412, #ea580c, #1c1917);
+}
+.bannerSakura {
+  background-image: linear-gradient(135deg, #500724, #9d174d, #f472b6, #3b0764);
+}
+.bannerPrism {
+  background-image: linear-gradient(120deg, #2563eb, #7c3aed, #db2777, #06b6d4);
+}
+.bannerOcean {
+  background-image: linear-gradient(135deg, #0c4a6e, #0e7490, #0d9488, #164e63);
+}
+.bannerVoid {
+  background-image: linear-gradient(135deg, #090714, #2e1065, #581c87, #0f172a);
+}
+
+@keyframes pvBannerShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.bannerPattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+}
+
+.patternDots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.45) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+.patternGrid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.patternDiagonal {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.18) 0px,
+    rgba(255, 255, 255, 0.18) 1px,
+    transparent 1px,
+    transparent 10px
+  );
+}
+
+.patternStars {
+  background-image:
+    radial-gradient(circle at 15% 28%, rgba(255,255,255,0.7) 1px, transparent 1.5px),
+    radial-gradient(circle at 42% 65%, rgba(255,255,255,0.55) 1px, transparent 1.5px),
+    radial-gradient(circle at 72% 24%, rgba(255,255,255,0.75) 1.3px, transparent 1.8px),
+    radial-gradient(circle at 88% 72%, rgba(255,255,255,0.5) 1px, transparent 1.5px);
+}
+
+/* ─── Card Background Layer ──────────────────────────────────── */
+
+.bgLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.bgImg {
+  position: absolute;
+  inset: -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 24px);
+  object-fit: cover;
+  filter: blur(var(--ps-bg-blur, 8px));
+}
+
+.bgScrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 7, 14, 1);
+  opacity: var(--ps-bg-dim, 0.6);
+}
+
+.bgMeshGlow {
+  background:
+    radial-gradient(circle at 12% 14%, color-mix(in oklab, var(--ps-accent, #7f68ec) 30%, transparent), transparent 52%),
+    radial-gradient(circle at 88% 82%, color-mix(in oklab, var(--ps-name-color-end, #e653ae) 24%, transparent), transparent 55%);
+}
+
+.bgStarlight {
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.35) 1px, transparent 1.6px),
+    radial-gradient(circle at 64% 18%, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px),
+    radial-gradient(circle at 82% 48%, rgba(255, 255, 255, 0.32) 1.2px, transparent 1.8px),
+    radial-gradient(circle at 28% 74%, rgba(255, 255, 255, 0.26) 1px, transparent 1.6px),
+    radial-gradient(circle at 55% 86%, rgba(255, 255, 255, 0.28) 1px, transparent 1.6px);
+}
+
+.bgGridFade {
+  background-image:
+    linear-gradient(to right, var(--ps-line, rgba(255, 255, 255, 0.09)) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ps-line, rgba(255, 255, 255, 0.09)) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent 85%);
+}
+
+.bgAuroraVeil {
+  background: linear-gradient(
+    180deg,
+    rgba(53, 226, 181, 0.14) 0%,
+    rgba(127, 104, 236, 0.12) 48%,
+    transparent 90%
+  );
+}
+
+.bgGrainSilk {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+.bgSpotlight {
+  background: radial-gradient(
+    circle at 50% 18%,
+    color-mix(in oklab, var(--ps-accent, #f59e0b) 24%, transparent),
+    transparent 62%
+  );
+}
+
+.bgBokeh {
+  background:
+    radial-gradient(circle at 22% 35%, rgba(244, 114, 182, 0.16) 0%, transparent 18%),
+    radial-gradient(circle at 76% 28%, rgba(96, 165, 250, 0.16) 0%, transparent 22%),
+    radial-gradient(circle at 46% 78%, rgba(167, 139, 250, 0.15) 0%, transparent 24%);
+}
+
+/* ─── Profile Effects Overlay (12 effects) ───────────────────── */
+
+.effectLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.particle {
+  position: absolute;
+  top: -12%;
+  will-change: transform, opacity;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+.petal {
+  width: 9px;
+  height: 6px;
+  border-radius: 70% 30% 70% 30%;
+  background: rgba(244, 114, 182, 0.8);
+  animation-name: pvFallSway;
+}
+
+.snow {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.85);
+  box-shadow: 0 0 6px rgba(226, 232, 240, 0.6);
+  animation-name: pvFallSway;
+}
+
+.confetti {
+  width: 7px;
+  height: 4px;
+  border-radius: 1px;
+  animation-name: pvFallSpin;
+}
+
+.rainDrop {
+  width: 1.5px;
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, transparent, rgba(56, 189, 248, 0.78));
+  animation-name: pvFallStraight;
+}
+
+.glassDrop {
+  width: 4px;
+  height: 9px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, rgba(255,255,255,0.12), rgba(186, 230, 253, 0.55));
+  animation-name: pvFallStraight;
+}
+
+.ember {
+  top: auto;
+  bottom: -8%;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: #fb923c;
+  box-shadow: 0 0 8px #f97316;
+  animation-name: pvRiseSway;
+}
+
+.firefly {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #fde047;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
+  animation-name: pvFirefly;
+  animation-timing-function: ease-in-out;
+}
+
+.sparkle {
+  width: 6px;
+  height: 6px;
+  background: #fef08a;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  animation-name: pvTwinkle;
+  animation-timing-function: ease-in-out;
+}
+
+.shootingStar {
+  width: 54px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95));
+  transform: rotate(32deg);
+  animation-name: pvShoot;
+}
+
+.auroraCurtain {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 58%;
+  background: linear-gradient(
+    115deg,
+    transparent 10%,
+    rgba(53, 226, 181, 0.16) 35%,
+    rgba(127, 104, 236, 0.18) 60%,
+    transparent 88%
+  );
+  filter: blur(18px);
+  animation: pvAuroraDrift 8s ease-in-out infinite;
+}
+
+.prismShimmer {
+  position: absolute;
+  inset: -30%;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.11) 48%,
+    rgba(219, 89, 247, 0.12) 52%,
+    transparent 62%
+  );
+  animation: pvPrismSweep 5.5s ease-in-out infinite;
+}
+
+@keyframes pvFallSway {
+  0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.95; }
+  88% { opacity: 0.9; }
+  100% { transform: translate3d(26px, 420px, 0) rotate(220deg); opacity: 0; }
+}
+
+@keyframes pvFallSpin {
+  0% { transform: translate3d(0, -16px, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 1; }
+  100% { transform: translate3d(-18px, 420px, 0) rotate(540deg); opacity: 0; }
+}
+
+@keyframes pvFallStraight {
+  0% { transform: translate3d(0, -20px, 0); opacity: 0; }
+  15% { opacity: 0.85; }
+  100% { transform: translate3d(0, 440px, 0); opacity: 0; }
+}
+
+@keyframes pvRiseSway {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translate3d(-18px, -360px, 0) scale(0.45); opacity: 0; }
+}
+
+@keyframes pvFirefly {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0.2; }
+  50% { transform: translate3d(14px, -18px, 0) scale(1.15); opacity: 1; }
+}
+
+@keyframes pvTwinkle {
+  0%, 100% { transform: scale(0.55) rotate(0deg); opacity: 0.25; }
+  50% { transform: scale(1.15) rotate(45deg); opacity: 1; }
+}
+
+@keyframes pvShoot {
+  0% { transform: translate3d(-80px, -40px, 0) rotate(32deg); opacity: 0; }
+  12% { opacity: 1; }
+  45% { transform: translate3d(260px, 175px, 0) rotate(32deg); opacity: 0; }
+  100% { transform: translate3d(260px, 175px, 0) rotate(32deg); opacity: 0; }
+}
+
+@keyframes pvAuroraDrift {
+  0%, 100% { transform: translateX(-6%) scaleY(1); opacity: 0.7; }
+  50% { transform: translateX(6%) scaleY(1.12); opacity: 1; }
+}
+
+@keyframes pvPrismSweep {
+  0% { transform: translateX(-45%); }
+  50% { transform: translateX(45%); }
+  100% { transform: translateX(-45%); }
+}
+
+/* ─── Styled Display Name & Clan Tag ─────────────────────────── */
+
+.displayNameWrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.displayNameText {
+  font-family: var(--ps-name-font, inherit);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--ps-name-color, var(--ps-ink, #f8fafc));
+}
+
+.nameGradient {
+  background-image: linear-gradient(
+    90deg,
+    var(--ps-name-color, #a78bfa),
+    var(--ps-name-color-end, #f472b6)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nameShimmer {
+  background-image: linear-gradient(
+    90deg,
+    var(--ps-name-color, #e2e8f0) 0%,
+    #ffffff 48%,
+    var(--ps-name-color-end, #a78bfa) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pvBannerShift 4s linear infinite;
+}
+
+.nameNeon {
+  color: var(--ps-name-color, #35e2b5);
+  text-shadow:
+    0 0 10px color-mix(in oklab, var(--ps-name-color, #35e2b5) 65%, transparent),
+    0 0 22px color-mix(in oklab, var(--ps-name-color-end, #35e2b5) 45%, transparent);
+}
+
+.nameRainbow {
+  background-image: linear-gradient(90deg, #f0547b, #f2cc1f, #4def77, #40bafb, #db59f7);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pvBannerShift 6s linear infinite;
+}
+
+.nameEmber {
+  background-image: linear-gradient(90deg, #fde047, #f97316, #ef4444);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nameFrost {
+  background-image: linear-gradient(90deg, #e0f2fe, #7dd3fc, #38bdf8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.nameSunset {
+  background-image: linear-gradient(90deg, #fb7185, #f472b6, #fbbf24);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.customTagPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: var(--ps-pill-bg, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--ps-line, rgba(255, 255, 255, 0.16));
+  color: var(--ps-ink, #f8fafc);
+  white-space: nowrap;
+}
+
+.customTagMd {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+
+/* ─── Status Thought Bubble ──────────────────────────────────── */
+
+.thoughtWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.thoughtBubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
+  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
+  color: var(--ps-ink, var(--aloft-ink, #f2f4f8));
+  font-size: 12px;
+  line-height: 1.25;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  max-width: 180px;
+}
+
+.thoughtCompact {
+  padding: 4px 8px;
+  font-size: 11px;
+  max-width: 148px;
+}
+
+.thoughtDotLarge {
+  position: absolute;
+  left: -7px;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
+  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
+}
+
+.thoughtDotSmall {
+  position: absolute;
+  left: -12px;
+  bottom: -8px;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ps-pill-bg, var(--aloft-raised, rgba(26, 23, 38, 0.94)));
+  border: 1px solid var(--ps-line-strong, var(--aloft-line-strong, rgba(255, 255, 255, 0.18)));
+}
+
+/* ─── Reduced Motion Compliance ──────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .decSpinSlow,
+  .decPulse,
+  .decFloat,
+  .decGlitch,
+  .bannerAnimatedLayer,
+  .particle,
+  .auroraCurtain,
+  .prismShimmer,
+  .nameShimmer,
+  .nameRainbow {
+    animation: none !important;
+  }
+}
+
+:global([data-motion="off"]) .decSpinSlow,
+:global([data-motion="off"]) .decPulse,
+:global([data-motion="off"]) .decFloat,
+:global([data-motion="off"]) .decGlitch,
+:global([data-motion="off"]) .bannerAnimatedLayer,
+:global([data-motion="off"]) .particle,
+:global([data-motion="off"]) .auroraCurtain,
+:global([data-motion="off"]) .prismShimmer,
+:global([data-motion="off"]) .nameShimmer,
+:global([data-motion="off"]) .nameRainbow,
+:global([data-aloft-motion-reduced="true"]) .decSpinSlow,
+:global([data-aloft-motion-reduced="true"]) .decPulse,
+:global([data-aloft-motion-reduced="true"]) .decFloat,
+:global([data-aloft-motion-reduced="true"]) .decGlitch,
+:global([data-aloft-motion-reduced="true"]) .bannerAnimatedLayer,
+:global([data-aloft-motion-reduced="true"]) .particle,
+:global([data-aloft-motion-reduced="true"]) .auroraCurtain,
+:global([data-aloft-motion-reduced="true"]) .prismShimmer,
+:global([data-aloft-motion-reduced="true"]) .nameShimmer,
+:global([data-aloft-motion-reduced="true"]) .nameRainbow {
+  animation: none !important;
+}

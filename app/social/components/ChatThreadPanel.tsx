@@ -9,7 +9,7 @@ import { MessageItem, type ChatMessage } from "./MessageItem";
 import { ChatInputBar } from "./ChatInputBar";
 import { ChatDetailsDrawer } from "./ChatDetailsDrawer";
 import { ChatEmptyState } from "./ChatEmptyState";
-import { AlertCircle, ArrowLeft, PanelRight, X } from "lucide-react";
+import { AlertCircle, X } from "lucide-react";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
 import { usePostgresChanges } from "@/app/hooks/usePostgresChanges";
 import { lockPageScroll } from "@/lib/scroll-lock";
@@ -53,7 +53,6 @@ function ChatThreadPanelInner({
 
   // Smart Scrolling Refs
   const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
   const hasInitialScrolledRef = useRef(false);
   const hasInitialLoadedRef = useRef(false);
@@ -361,15 +360,25 @@ function ChatThreadPanelInner({
     isNearBottomRef.current = distanceFromBottom <= 100;
   };
 
-  // Smart Scroll Anchoring
+  // Smart Scroll Anchoring (container-only scroll so ancestor /social layout never shifts)
   useEffect(() => {
     if (messages.length === 0) return;
+    const el = messagesContainerRef.current;
+    if (!el) return;
+
+    const scrollContainerToBottom = (behavior: ScrollBehavior) => {
+      if (typeof el.scrollTo === "function") {
+        el.scrollTo({ top: el.scrollHeight, behavior });
+      } else {
+        el.scrollTop = el.scrollHeight;
+      }
+    };
 
     if (!hasInitialScrolledRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
+      scrollContainerToBottom("auto");
       hasInitialScrolledRef.current = true;
     } else if (justSentMessageRef.current || isNearBottomRef.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      scrollContainerToBottom("smooth");
       justSentMessageRef.current = false;
     }
   }, [messages]);
@@ -691,7 +700,7 @@ function ChatThreadPanelInner({
     <div
       className={
         embedded
-          ? "w-full h-full min-h-0 flex flex-col gap-2 sm:gap-3 overflow-hidden relative"
+          ? "w-full h-full min-h-0 flex-1 flex flex-col gap-2 sm:gap-3 overflow-hidden relative"
           : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-2 sm:px-6 sm:py-4 gap-2 sm:gap-3 overflow-hidden bg-background md:bg-transparent"
       }
       style={
@@ -720,35 +729,6 @@ function ChatThreadPanelInner({
         </div>
       )}
 
-      {/* Embedded shell navigation strip (back & contextual side panel toggle) */}
-      {embedded && (onBack || onToggleSidePanel) && (
-        <div className="flex items-center justify-between gap-2 px-1 shrink-0">
-          {onBack ? (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] bg-[var(--aloft-hover,var(--sub-surface))] border border-[var(--aloft-line,var(--border-subtle))] transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back</span>
-            </button>
-          ) : (
-            <span />
-          )}
-          {onToggleSidePanel && (
-            <button
-              type="button"
-              onClick={onToggleSidePanel}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] bg-[var(--aloft-hover,var(--sub-surface))] border border-[var(--aloft-line,var(--border-subtle))] transition-colors cursor-pointer"
-              title="Toggle members & details panel"
-            >
-              <PanelRight className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Members</span>
-            </button>
-          )}
-        </div>
-      )}
-
       {/* ─── Interactive Chat Header ───────────────────────────── */}
       <ChatHeader
         conversation={conversation}
@@ -761,6 +741,9 @@ function ChatThreadPanelInner({
         }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onBack={onBack}
+        embedded={embedded}
+        onToggleSidePanel={onToggleSidePanel}
       />
 
       {/* ─── Main Chat Viewport ────────────────────────────────── */}
@@ -879,7 +862,6 @@ function ChatThreadPanelInner({
               );
             })
           )}
-          <div ref={messagesEndRef} />
         </div>
 
         {/* ─── Modern Input Bar & Emoji Picker ───────────────────── */}

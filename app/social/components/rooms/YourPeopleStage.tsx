@@ -19,8 +19,8 @@ import type {
   StoryItem,
   StudyServer,
 } from "@/lib/social-rooms";
-import { UserAvatar } from "@/app/components/UserAvatar";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
+import { extractProfileStyle } from "@/lib/profile-style";
+import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import styles from "./ChannelsStage.module.css";
 
 export interface YourPeopleCurrentUser {
@@ -28,6 +28,7 @@ export interface YourPeopleCurrentUser {
   name?: string | null;
   username?: string | null;
   avatarUrl?: string | null;
+  characterConfig?: Record<string, unknown> | null;
 }
 
 export interface YourPeopleStageProps {
@@ -76,11 +77,6 @@ function getLiveFriendSeconds(friend: SocialFriend, nowMs: number): number {
     }
   }
   return friend.todaySeconds;
-}
-
-function hasCompanionArtwork(friend: SocialFriend): boolean {
-  const c = friend.companion;
-  return Boolean(c && !c.unavailable && (c.config || c.creation));
 }
 
 export function YourPeopleStage({
@@ -162,6 +158,10 @@ export function YourPeopleStage({
     () => friends.filter((f) => f.isOnline || f.isStudying).length,
     [friends]
   );
+  const friendById = useMemo(
+    () => new Map(friends.map((f) => [f.id, f])),
+    [friends]
+  );
 
   const filteredFriends = useMemo(() => {
     const q = filterQuery.trim().toLowerCase();
@@ -231,11 +231,13 @@ export function YourPeopleStage({
               >
                 <span className={`${styles.storyRing} ${styles.storyRingSelf}`}>
                   <span className={styles.storyRingInner}>
-                    <UserAvatar
-                      src={currentUser?.avatarUrl}
+                    <DecoratedAvatar
+                      avatarUrl={currentUser?.avatarUrl}
                       name={selfDisplayName}
                       username={currentUser?.username}
-                      size={52}
+                      size={50}
+                      style={extractProfileStyle(currentUser?.characterConfig)}
+                      compact
                       fallbackClassName={styles.avatarFallback}
                     />
                   </span>
@@ -278,11 +280,17 @@ export function YourPeopleStage({
                             style={{ width: "100%", height: "100%", objectFit: "cover" }}
                           />
                         ) : (
-                          <UserAvatar
-                            src={story.authorAvatarUrl}
+                          <DecoratedAvatar
+                            avatarUrl={story.authorAvatarUrl}
                             name={story.authorName}
                             username={story.authorUsername}
-                            size={48}
+                            size={46}
+                            style={extractProfileStyle(
+                              story.authorId === currentUser?.id
+                                ? currentUser?.characterConfig
+                                : friendById.get(story.authorId)?.characterConfig
+                            )}
+                            compact
                             fallbackClassName={styles.avatarFallback}
                           />
                         )}
@@ -405,11 +413,13 @@ export function YourPeopleStage({
                       onClick={() => onOpenProfile(req.sender.username)}
                       className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                     >
-                      <UserAvatar
-                        src={req.sender.avatarUrl}
+                      <DecoratedAvatar
+                        avatarUrl={req.sender.avatarUrl}
                         name={display}
                         username={req.sender.username}
                         size={36}
+                        style={extractProfileStyle(req.sender.characterConfig)}
+                        compact
                         fallbackClassName={styles.avatarFallback}
                       />
                       <span className="min-w-0 flex flex-col">
@@ -593,21 +603,22 @@ export function YourPeopleStage({
                         onClick={() => onOpenProfile(friend.username)}
                         className={styles.friendIdentityBtn}
                       >
-                        {hasCompanionArtwork(friend) ? (
-                          <TargetPixelCompanion
-                            companion={friend.companion}
-                            size={54}
-                            label={`${displayName} companion`}
-                          />
-                        ) : (
-                          <UserAvatar
-                            src={friend.avatarUrl}
-                            name={displayName}
-                            username={friend.username}
-                            size={48}
-                            fallbackClassName={styles.avatarFallback}
-                          />
-                        )}
+                        <DecoratedAvatar
+                          avatarUrl={friend.avatarUrl}
+                          name={displayName}
+                          username={friend.username}
+                          size={52}
+                          style={extractProfileStyle(friend.characterConfig)}
+                          presence={
+                            friend.isStudying
+                              ? "studying"
+                              : friend.isOnline
+                                ? "online"
+                                : "offline"
+                          }
+                          compact={false}
+                          fallbackClassName={styles.avatarFallback}
+                        />
                         <span className="min-w-0 flex flex-col">
                           <span className="text-[14px] font-semibold truncate">
                             {displayName}

@@ -20,7 +20,8 @@ import type {
   SocialView,
   StudyServer,
 } from "@/lib/social-rooms";
-import { UserAvatar } from "@/app/components/UserAvatar";
+import { extractProfileStyle } from "@/lib/profile-style";
+import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
 import styles from "./ChannelsStage.module.css";
@@ -30,6 +31,7 @@ export interface SidePanelPartyMemberSummary {
   name: string | null;
   username: string;
   avatarUrl?: string | null;
+  characterConfig?: Record<string, unknown> | null;
   timerState?: string;
 }
 
@@ -50,6 +52,7 @@ export interface ContextualSidePanelProps {
     name?: string | null;
     username?: string | null;
     avatarUrl?: string | null;
+    characterConfig?: Record<string, unknown> | null;
   } | null;
   friends: SocialFriend[];
   requests: SocialFriendRequest[];
@@ -225,11 +228,14 @@ export function ContextualSidePanel({
                             onClick={() => onOpenProfile?.(friend.username)}
                             className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                           >
-                            <UserAvatar
-                              src={friend.avatarUrl}
+                            <DecoratedAvatar
+                              avatarUrl={friend.avatarUrl}
                               name={display}
                               username={friend.username}
                               size={30}
+                              style={extractProfileStyle(friend.characterConfig)}
+                              presence={friend.isStudying ? "studying" : "online"}
+                              compact
                               fallbackClassName={styles.avatarFallback}
                             />
                             <span className="min-w-0 flex flex-col">
@@ -386,14 +392,31 @@ export function ContextualSidePanel({
                       activeConversation.participants.find(
                         (p) => p.id !== currentUser?.id
                       ) ?? activeConversation.participants[0];
+                    const partnerFriend = partner
+                      ? friendById.get(partner.id)
+                      : undefined;
+                    const partnerOnline = Boolean(
+                      partnerFriend?.isOnline ?? partner?.isOnline
+                    );
                     const name =
                       partner?.name || partner?.username || activeConversation.name;
                     return (
-                      <UserAvatar
-                        src={partner?.avatarUrl ?? activeConversation.avatarUrl}
+                      <DecoratedAvatar
+                        avatarUrl={partner?.avatarUrl ?? activeConversation.avatarUrl}
                         name={name}
                         username={partner?.username}
                         size={40}
+                        style={extractProfileStyle(
+                          partnerFriend?.characterConfig ?? partner?.characterConfig
+                        )}
+                        presence={
+                          partnerFriend?.isStudying
+                            ? "studying"
+                            : partnerOnline
+                              ? "online"
+                              : "offline"
+                        }
+                        compact
                         fallbackClassName={styles.avatarFallback}
                       />
                     );
@@ -439,11 +462,18 @@ export function ContextualSidePanel({
                         onClick={() => onOpenProfile?.(p.username)}
                         className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                       >
-                        <UserAvatar
-                          src={p.avatarUrl}
+                        <DecoratedAvatar
+                          avatarUrl={p.avatarUrl}
                           name={display}
                           username={p.username}
                           size={28}
+                          style={extractProfileStyle(
+                            friend?.characterConfig ?? p.characterConfig
+                          )}
+                          presence={
+                            studying ? "studying" : online ? "online" : "offline"
+                          }
+                          compact
                           fallbackClassName={styles.avatarFallback}
                         />
                         <span className="min-w-0 flex flex-col">
@@ -615,11 +645,14 @@ export function ContextualSidePanel({
                         onClick={() => onOpenProfile?.(m.username)}
                         className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                       >
-                        <UserAvatar
-                          src={m.avatarUrl}
+                        <DecoratedAvatar
+                          avatarUrl={m.avatarUrl}
                           name={m.name}
                           username={m.username}
                           size={26}
+                          style={extractProfileStyle(currentUser?.characterConfig)}
+                          presence="online"
+                          compact
                           fallbackClassName={styles.avatarFallback}
                         />
                         <span
@@ -651,11 +684,14 @@ export function ContextualSidePanel({
                           onClick={() => onOpenProfile?.(f.username)}
                           className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                         >
-                          <UserAvatar
-                            src={f.avatarUrl}
+                          <DecoratedAvatar
+                            avatarUrl={f.avatarUrl}
                             name={display}
                             username={f.username}
                             size={26}
+                            style={extractProfileStyle(f.characterConfig)}
+                            presence={f.isStudying ? "studying" : "online"}
+                            compact
                             fallbackClassName={styles.avatarFallback}
                           />
                           <span className="text-[12.5px] font-medium truncate">
@@ -722,11 +758,21 @@ export function ContextualSidePanel({
                         className="flex items-center justify-between gap-2 w-full bg-transparent border-0 p-0 text-left cursor-pointer"
                       >
                         <span className="flex items-center gap-2 min-w-0">
-                          <UserAvatar
-                            src={member.avatarUrl}
+                          <DecoratedAvatar
+                            avatarUrl={member.avatarUrl}
                             name={display}
                             username={member.username}
                             size={28}
+                            style={extractProfileStyle(
+                              friendById.get(member.userId)?.characterConfig ??
+                                member.characterConfig
+                            )}
+                            presence={
+                              member.timerState === "FOCUSING"
+                                ? "studying"
+                                : "online"
+                            }
+                            compact
                             fallbackClassName={styles.avatarFallback}
                           />
                           <span className="text-[12.5px] font-semibold truncate">

@@ -20,12 +20,15 @@ import {
   Shield,
   ShieldCheck,
   Smile,
+  Sparkles,
   User,
   Volume2,
   X,
 } from "lucide-react";
 import { useAuth, type UserStats } from "@/app/components/AuthProvider";
+import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { UserAvatar } from "@/app/components/UserAvatar";
+import { invalidateClientCache } from "@/lib/client-data-cache";
 import type { NotificationPreferences } from "@/lib/notification-preferences";
 import { PrivacyLevel } from "@/lib/privacy-types";
 import {
@@ -499,6 +502,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
               onSwitchToConnections={() => handleSelectTab("connections")}
               servers={servers}
               onUpdateServerNickname={onUpdateServerNickname}
+              onClose={onClose}
             />
           )}
           {activeTab === "connections" && (
@@ -800,6 +804,7 @@ function ProfileTab({
   onSwitchToConnections,
   servers,
   onUpdateServerNickname,
+  onClose,
 }: {
   user: UserStats | null;
   refreshStats: () => Promise<void>;
@@ -809,7 +814,9 @@ function ProfileTab({
   onSwitchToConnections: () => void;
   servers: StudyServer[];
   onUpdateServerNickname: (serverId: string, nickname: string) => void;
+  onClose: () => void;
 }) {
+  const { openProfile } = useProfileModal();
   const [bio, setBio] = useState(() => user?.bio ?? profileCard.bioDraft ?? "");
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -885,6 +892,10 @@ function ProfileTab({
         setFeedback({ ok: false, text: data.error || "Failed to save bio." });
         return;
       }
+      if (user?.username) {
+        invalidateClientCache(`profile:${user.username.toLowerCase()}`);
+        invalidateClientCache(`/api/profile/${user.username}`);
+      }
       await refreshStats();
       setFeedback({ ok: true, text: "Profile saved." });
     } catch {
@@ -903,9 +914,24 @@ function ProfileTab({
 
   return (
     <div>
-      <h3 className={styles.paneTitle} style={{ marginBottom: 18 }}>
-        My profile
-      </h3>
+      <div className={styles.fieldRow} style={{ marginBottom: 18 }}>
+        <h3 className={styles.paneTitle} style={{ margin: 0 }}>
+          My profile
+        </h3>
+        {user && (
+          <button
+            type="button"
+            className={styles.primaryBtn}
+            onClick={() => {
+              onClose();
+              openProfile(user.username, { mode: "customize" });
+            }}
+          >
+            <Sparkles size={14} />
+            <span>Open Full Profile Studio</span>
+          </button>
+        )}
+      </div>
 
       <div className={styles.profileGrid}>
         <div className={styles.profileCol}>

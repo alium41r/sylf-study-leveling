@@ -46,6 +46,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--sr-ground);
   color: var(--sr-ink);
   font-family: var(--sr-font-ui);
@@ -77,6 +78,8 @@
   flex-direction: column;
   padding: 12px 16px 14px;
   gap: 10px;
+  overflow: hidden;
+  overscroll-behavior: contain;
   transition:
     transform var(--sr-dur-glide) var(--sr-ease-glide),
     border-radius var(--sr-dur-glide) var(--sr-ease-glide),
@@ -256,6 +259,7 @@
   background: var(--sr-plane);
   box-shadow: var(--sr-shadow-plane);
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .channelsPanelWrap {
@@ -304,6 +308,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .stagePanelApart {
@@ -312,10 +318,13 @@
   background: var(--sr-plane);
   box-shadow: var(--sr-shadow-plane);
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .stagePanelJoined {
   background: var(--sr-plane);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .sidePanelWrap {
@@ -430,6 +439,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--sr-ground);
 }
 
@@ -510,6 +521,7 @@
   border-left: 1px solid var(--sr-line);
   border-top-left-radius: 16px;
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 /* ─── Widgets: Dock, You, Search, NowBox ───────────────────── */
@@ -1442,6 +1454,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--sr-ground);
 }
 
@@ -1453,6 +1466,7 @@
   flex-direction: column;
   background: var(--sr-plane);
   overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .mobileBottomBar {

@@ -12,6 +12,7 @@ import { UserStats } from "@/app/components/AuthProvider";
 import { CatalogItemDefinition, isRankSufficient } from "@/lib/shop-items";
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationPreferences } from "@/lib/notification-preferences";
 import { ACHIEVEMENTS_CATALOG } from "@/lib/achievements-catalog";
+import { mergeProfileStyleIntoCharacterConfig } from "@/lib/profile-style";
 import {
   COGNITIVE_STAT_KEYS,
   CognitiveStatKey,
@@ -1109,6 +1110,230 @@ function serializeMockConversationDetail(thread: MockConversationThread) {
   };
 }
 
+function getMockProfileDossier(rawUsername: string) {
+  const uname = rawUsername.trim().toLowerCase();
+  const baseStats = {
+    endurance: 25,
+    tenacity: 20,
+    velocity: 18,
+    discipline: 30,
+    synthesis: 15,
+  };
+
+  if (uname === MOCK_STUDENT_USER.username.toLowerCase()) {
+    return {
+      profile: {
+        id: MOCK_STUDENT_USER.id,
+        username: MOCK_STUDENT_USER.username,
+        name: MOCK_STUDENT_USER.name,
+        scholarId: MOCK_STUDENT_USER.scholarId,
+        verificationStatus: MOCK_STUDENT_USER.verificationStatus,
+        avatarUrl: MOCK_STUDENT_USER.avatarUrl ?? null,
+        bannerUrl: MOCK_STUDENT_USER.bannerUrl ?? null,
+        bio: MOCK_STUDENT_USER.bio ?? null,
+        hunterRank: MOCK_STUDENT_USER.hunterRank,
+        level: MOCK_STUDENT_USER.level,
+        currentXP: MOCK_STUDENT_USER.currentXP,
+        xpToNextLevel: MOCK_STUDENT_USER.xpToNextLevel,
+        hp: MOCK_STUDENT_USER.hp,
+        maxHp: MOCK_STUDENT_USER.maxHp,
+        streakDays: MOCK_STUDENT_USER.streakDays,
+        totalStudyMinutes: MOCK_STUDENT_USER.totalStudyMinutes,
+        totalStudySeconds: MOCK_STUDENT_USER.totalStudySeconds,
+        todayStudyMinutes: MOCK_STUDENT_USER.todayStudyMinutes,
+        todayStudySeconds: MOCK_STUDENT_USER.todayStudySeconds,
+        completedTodaySeconds: MOCK_STUDENT_USER.todayStudySeconds,
+        isStudying: false,
+        isOnline: true,
+        activeSessionStartedAt: null,
+        activeAvatar: MOCK_STUDENT_USER.activeAvatar,
+        activeFrame: MOCK_STUDENT_USER.activeFrame,
+        activeTitle: MOCK_STUDENT_USER.activeTitle,
+        activeAura: MOCK_STUDENT_USER.activeAura,
+        activeNameColor: MOCK_STUDENT_USER.activeNameColor,
+        characterConfig: MOCK_STUDENT_USER.characterConfig ?? null,
+        socialLinks: MOCK_STUDENT_USER.socialLinks ?? {},
+        connectedAccounts: { github: null, discord: null, instagram: null },
+        stats: baseStats,
+        inventory: mockUserInventory
+          .filter((inv) => inv.isEquipped)
+          .map((inv) => ({
+            id: inv.id,
+            itemId: inv.itemId,
+            isEquipped: inv.isEquipped,
+            item: inv.item,
+          })),
+        completedQuestsCount: 14,
+        achievementsCount: 9,
+        recentAchievements: [],
+        createdAt: MOCK_STUDENT_USER.createdAt,
+      },
+      relationship: "SELF",
+      isSelf: true,
+      permissions: {
+        canSendFriendRequest: false,
+        canSendMessage: false,
+        canRemoveFriend: false,
+        canBlock: false,
+        canUnblock: false,
+      },
+      privacySettings: {
+        isProfileVisible: true,
+        showRank: true,
+        showStudyHours: true,
+        showAchievements: true,
+      },
+    };
+  }
+
+  const others: Record<
+    string,
+    {
+      id: number;
+      name: string;
+      username: string;
+      hunterRank: string;
+      level: number;
+      bio: string;
+      streakDays: number;
+      totalStudyMinutes: number;
+      todayStudyMinutes: number;
+      isOnline: boolean;
+      isStudying: boolean;
+      activeAvatar: string;
+      activeFrame: string;
+      activeAura: string;
+      activeTitle: string;
+      relationship: string;
+      canSendFriendRequest: boolean;
+      canSendMessage: boolean;
+      canRemoveFriend: boolean;
+    }
+  > = {
+    swordsinger: {
+      id: 2,
+      name: "Cha Hae-In",
+      username: "swordsinger",
+      hunterRank: "S",
+      level: 38,
+      bio: "Focusing on advanced algorithms.",
+      streakDays: 21,
+      totalStudyMinutes: 2400,
+      todayStudyMinutes: 90,
+      isOnline: true,
+      isStudying: true,
+      activeAvatar: "class_dancer",
+      activeFrame: "frame_gold",
+      activeAura: "aura_golden",
+      activeTitle: "Sword Saint",
+      relationship: "FRIEND",
+      canSendFriendRequest: false,
+      canSendMessage: true,
+      canRemoveFriend: true,
+    },
+    guild_master: {
+      id: 3,
+      name: "Yoo Jin-Ho",
+      username: "guild_master",
+      hunterRank: "B",
+      level: 22,
+      bio: "Grinding chemistry problem sets.",
+      streakDays: 7,
+      totalStudyMinutes: 1200,
+      todayStudyMinutes: 40,
+      isOnline: false,
+      isStudying: false,
+      activeAvatar: "class_scholar",
+      activeFrame: "none",
+      activeAura: "none",
+      activeTitle: "Guild Vice-Master",
+      relationship: "FRIEND",
+      canSendFriendRequest: false,
+      canSendMessage: true,
+      canRemoveFriend: true,
+    },
+    association_head: {
+      id: 4,
+      name: "Go Gun-Hee",
+      username: "association_head",
+      hunterRank: "S",
+      level: 65,
+      bio: "Overseeing the Hunter Association archives.",
+      streakDays: 30,
+      totalStudyMinutes: 4100,
+      todayStudyMinutes: 55,
+      isOnline: false,
+      isStudying: false,
+      activeAvatar: "class_scholar",
+      activeFrame: "frame_diamond",
+      activeAura: "aura_golden",
+      activeTitle: "Association Chairman",
+      relationship: "PENDING_RECEIVED",
+      canSendFriendRequest: false,
+      canSendMessage: false,
+      canRemoveFriend: false,
+    },
+  };
+
+  const entry = others[uname];
+  if (!entry) return null;
+
+  return {
+    profile: {
+      id: entry.id,
+      username: entry.username,
+      name: entry.name,
+      avatarUrl: null,
+      bannerUrl: null,
+      bio: entry.bio,
+      hunterRank: entry.hunterRank,
+      level: entry.level,
+      currentXP: 1800,
+      xpToNextLevel: 3200,
+      hp: 100,
+      maxHp: 100,
+      streakDays: entry.streakDays,
+      totalStudyMinutes: entry.totalStudyMinutes,
+      totalStudySeconds: entry.totalStudyMinutes * 60,
+      todayStudyMinutes: entry.todayStudyMinutes,
+      todayStudySeconds: entry.todayStudyMinutes * 60,
+      completedTodaySeconds: entry.todayStudyMinutes * 60,
+      isStudying: entry.isStudying,
+      isOnline: entry.isOnline,
+      activeSessionStartedAt: entry.isStudying ? new Date(Date.now() - 1800_000).toISOString() : null,
+      activeAvatar: entry.activeAvatar,
+      activeFrame: entry.activeFrame,
+      activeTitle: entry.activeTitle,
+      activeAura: entry.activeAura,
+      activeNameColor: "default",
+      characterConfig: null,
+      socialLinks: {},
+      connectedAccounts: { github: null, discord: null, instagram: null },
+      stats: baseStats,
+      inventory: [],
+      completedQuestsCount: 10,
+      achievementsCount: 6,
+      recentAchievements: [],
+      createdAt: "2026-07-01T00:00:00.000Z",
+    },
+    relationship: entry.relationship,
+    isSelf: false,
+    permissions: {
+      canSendFriendRequest: entry.canSendFriendRequest,
+      canSendMessage: entry.canSendMessage,
+      canRemoveFriend: entry.canRemoveFriend,
+      canBlock: true,
+      canUnblock: false,
+    },
+    privacySettings: {
+      isProfileVisible: true,
+      showRank: true,
+      showStudyHours: true,
+      showAchievements: true,
+    },
+  };
+}
+
 export const MOCK_API_RESPONSES: Record<string, unknown> = {
   "/api/user/stats": MOCK_STUDENT_USER,
 
@@ -1625,14 +1850,70 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
         });
       }
       if (urlStr.includes("/api/profile/customization")) {
-        return new Response(JSON.stringify({
-          success: true,
-          message: "Profile identity updated successfully.",
-          user: MOCK_STUDENT_USER,
-        }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+        try {
+          const body =
+            typeof init.body === "string"
+              ? (JSON.parse(init.body) as Record<string, unknown>)
+              : {};
+          if (body.bannerUrl !== undefined) {
+            MOCK_STUDENT_USER.bannerUrl =
+              typeof body.bannerUrl === "string" ? body.bannerUrl.trim() || null : null;
+          }
+          if (body.avatarUrl !== undefined) {
+            MOCK_STUDENT_USER.avatarUrl =
+              typeof body.avatarUrl === "string" ? body.avatarUrl.trim() || null : null;
+          }
+          if (body.bio !== undefined) {
+            MOCK_STUDENT_USER.bio = typeof body.bio === "string" ? body.bio : null;
+          }
+          if (typeof body.activeAura === "string") MOCK_STUDENT_USER.activeAura = body.activeAura;
+          if (typeof body.activeFrame === "string") MOCK_STUDENT_USER.activeFrame = body.activeFrame;
+          if (typeof body.activeTitle === "string") MOCK_STUDENT_USER.activeTitle = body.activeTitle;
+          if (typeof body.activeAvatar === "string") MOCK_STUDENT_USER.activeAvatar = body.activeAvatar;
+          if (typeof body.activeNameColor === "string") {
+            MOCK_STUDENT_USER.activeNameColor = body.activeNameColor;
+          }
+          if (body.socialLinks !== undefined) {
+            MOCK_STUDENT_USER.socialLinks = body.socialLinks;
+          }
+          if (body.characterConfig !== undefined) {
+            if (body.characterConfig === null) {
+              MOCK_STUDENT_USER.characterConfig = null;
+            } else if (
+              typeof body.characterConfig === "object" &&
+              !Array.isArray(body.characterConfig)
+            ) {
+              const existingCfg =
+                MOCK_STUDENT_USER.characterConfig &&
+                typeof MOCK_STUDENT_USER.characterConfig === "object" &&
+                !Array.isArray(MOCK_STUDENT_USER.characterConfig)
+                  ? (MOCK_STUDENT_USER.characterConfig as Record<string, unknown>)
+                  : {};
+              const incomingCfg = body.characterConfig as Record<string, unknown>;
+              const { profileStyle: incomingStyle, ...incomingCompanion } = incomingCfg;
+              let merged: Record<string, unknown> = {
+                ...existingCfg,
+                ...incomingCompanion,
+              };
+              if (incomingStyle !== undefined) {
+                merged = mergeProfileStyleIntoCharacterConfig(merged, incomingStyle);
+              }
+              MOCK_STUDENT_USER.characterConfig = merged;
+            }
+          }
+        } catch {}
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "Profile identity updated successfully.",
+            characterConfig: MOCK_STUDENT_USER.characterConfig,
+            user: MOCK_STUDENT_USER,
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
       }
       if (urlStr.includes("/api/notifications/preferences")) {
         try {
@@ -2299,6 +2580,25 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
     }
 
     // ── Dynamic GET Handlers ───────────────────────────────────────────
+    const profileMatch = urlStr.match(/\/api\/profile\/([^/?]+)(?:\?(.*))?$/);
+    if (
+      profileMatch &&
+      profileMatch[1] !== "stats" &&
+      profileMatch[1] !== "customization"
+    ) {
+      const dossier = getMockProfileDossier(decodeURIComponent(profileMatch[1]));
+      if (!dossier) {
+        return new Response(
+          JSON.stringify({ error: "Scholar not found in the system registry." }),
+          { status: 404, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify(dossier), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (urlStr.endsWith("/api/user/privacy") || urlStr.includes("/api/user/privacy?")) {
       return new Response(JSON.stringify(mockUserPrivacy), {
         status: 200,

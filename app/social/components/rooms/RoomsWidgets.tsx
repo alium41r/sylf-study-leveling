@@ -12,10 +12,23 @@ import {
   Pencil,
   Plus,
   Search,
-  Settings,
+  SlidersHorizontal,
+  Sparkles,
   User,
 } from "lucide-react";
-import { UserAvatar } from "@/app/components/UserAvatar";
+import { useProfileModal } from "@/app/components/ProfileModalContext";
+import {
+  DecoratedAvatar,
+  ProfileBackgroundLayer,
+  ProfileBanner,
+  ProfileEffectLayer,
+  StatusThoughtBubble,
+  StyledDisplayName,
+} from "@/app/components/profile/ProfileVisuals";
+import {
+  compileProfileStyleVars,
+  extractProfileStyle,
+} from "@/lib/profile-style";
 import {
   slotOrientation,
   type PresenceStatus,
@@ -239,6 +252,7 @@ export function UserProfilePopover({
     openSettings,
     setArrangeActive,
   } = useSocialRooms();
+  const { openProfile } = useProfileModal();
 
   const popRef = useRef<HTMLDivElement>(null);
 
@@ -265,8 +279,8 @@ export function UserProfilePopover({
   }, [onClose]);
 
   const pos = useMemo(() => {
-    const width = 280;
-    const estHeight = 290;
+    const width = 296;
+    const estHeight = 400;
     const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
 
@@ -277,7 +291,7 @@ export function UserProfilePopover({
     const placeAbove = anchorRect.top > estHeight + 24;
     const top = placeAbove
       ? Math.max(12, Math.round(anchorRect.top - estHeight - 10))
-      : Math.min(vh - estHeight - 12, Math.round(anchorRect.bottom + 10));
+      : Math.max(12, Math.min(vh - estHeight - 12, Math.round(anchorRect.bottom + 10)));
 
     const preferRightEdge = anchorRect.left > vw / 2;
     const left = preferRightEdge
@@ -301,14 +315,35 @@ export function UserProfilePopover({
       : profileCard.status;
   const statusMeta = STATUS_META[effectiveStatus];
 
-  const bannerStyle =
-    profileCard.topColor || profileCard.bottomColor
-      ? {
-          background: `linear-gradient(135deg, ${
-            profileCard.topColor ?? "var(--sr-accent)"
-          }, ${profileCard.bottomColor ?? profileCard.topColor ?? "var(--sr-raised)"})`,
-        }
-      : undefined;
+  const profileStyle = useMemo(() => {
+    const extracted = extractProfileStyle(user?.characterConfig);
+    if (
+      extracted.presetId === "default-aloft" &&
+      extracted.primaryColor === "#201b38" &&
+      (profileCard.topColor || profileCard.bottomColor)
+    ) {
+      return {
+        ...extracted,
+        primaryColor: profileCard.topColor ?? extracted.primaryColor,
+        secondaryColor: profileCard.bottomColor ?? extracted.secondaryColor,
+        bannerGradient: {
+          ...extracted.bannerGradient,
+          from: profileCard.topColor ?? extracted.bannerGradient.from,
+          to: profileCard.bottomColor ?? extracted.bannerGradient.to,
+        },
+      };
+    }
+    return extracted;
+  }, [user?.characterConfig, profileCard.topColor, profileCard.bottomColor]);
+
+  const profileVars = useMemo(
+    () => compileProfileStyleVars(profileStyle),
+    [profileStyle]
+  );
+
+  const username = user?.username || "sylf";
+  const displayName = user?.name || username;
+  const thoughtText = profileStyle.statusText || profileCard.customStatusText;
 
   return (
     <div
@@ -316,134 +351,233 @@ export function UserProfilePopover({
       role="dialog"
       aria-label="Your profile card"
       className={`${styles.tuckedPopover} ${styles.profilePopover} ${pos.tuckClass}`}
-      style={{ left: `${pos.left}px`, top: `${pos.top}px` }}
+      style={{
+        ...(profileVars as React.CSSProperties),
+        width: "296px",
+        left: `${pos.left}px`,
+        top: `${pos.top}px`,
+        background: "var(--ps-surface-bg, var(--sr-plane))",
+        color: "var(--ps-ink, var(--sr-ink))",
+      }}
     >
-      <div className={styles.profileBanner} style={bannerStyle} />
+      <ProfileBackgroundLayer style={profileStyle} />
+      <ProfileEffectLayer effect={profileStyle.profileEffect} />
 
-      <div className={styles.profileBody}>
-        <button
-          type="button"
-          title="Edit profile"
-          aria-label="Edit profile"
-          className={styles.profileEditBtn}
-          onClick={() => {
-            onClose();
-            openSettings("profile");
-          }}
-        >
-          <Pencil size={14} />
-        </button>
-
-        <div className={styles.profileAvatarWrap}>
-          <UserAvatar
-            src={user?.avatarUrl}
-            name={user?.name}
-            username={user?.username}
-            size={52}
-          />
-          <span
-            aria-label={statusMeta.label}
-            className={`${styles.presenceDot} ${statusMeta.dotClass}`}
-            style={{ width: 13, height: 13 }}
-          />
-        </div>
-
-        <div style={{ marginTop: 10 }}>
-          <div
-            className={styles.voiceTitle}
-            style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.15, color: "var(--sr-ink)" }}
-          >
-            {user?.name || user?.username || "Scholar"}
-          </div>
-          <div style={{ fontSize: 12.5, color: "var(--sr-ink-faint)", marginTop: 2 }}>
-            @{user?.username || "sylf"}
-          </div>
-          {profileCard.customStatusText && (
-            <div style={{ fontSize: 12.5, color: "var(--sr-ink-soft)", marginTop: 6 }}>
-              {profileCard.customStatusText}
-            </div>
-          )}
-        </div>
-
-        {/* Inline status switcher matching frame_038 */}
-        <div className={styles.statusBar}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600 }}>
-            <span
-              style={{
-                width: 9,
-                height: 9,
-                borderRadius: 999,
-                background: statusMeta.color,
-                display: "inline-block",
-              }}
-            />
-            {statusMeta.label}
-          </span>
-
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-            {QUICK_STATUSES.map((st) => {
-              const meta = STATUS_META[st];
-              const active = profileCard.status === st;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  title={meta.label}
-                  aria-label={`Set status to ${meta.label}`}
-                  className={`${styles.statusDotBtn} ${active ? styles.statusDotBtnActive : ""}`}
-                  onClick={() => updateProfileCard({ status: st })}
-                >
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 999,
-                      border: st === "invisible" ? `1.5px solid ${meta.color}` : "none",
-                      background: st === "invisible" ? "transparent" : meta.color,
-                    }}
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <div style={{ position: "relative", zIndex: 2 }}>
+        <ProfileBanner bannerUrl={user?.bannerUrl} style={profileStyle} height={72} />
 
         <div
-          style={{
-            height: 1,
-            background: "var(--sr-line)",
-            margin: "12px 0 6px",
-          }}
-        />
-
-        <button
-          type="button"
-          className={styles.popoverMenuBtn}
-          onClick={() => {
-            onClose();
-            openSettings("account");
-          }}
+          className={styles.profileBody}
+          style={{ background: "transparent", position: "relative" }}
         >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
-            <Settings size={15} />
-            Settings
-          </span>
-        </button>
+          <button
+            type="button"
+            title="Customize profile"
+            aria-label="Customize profile"
+            className={styles.profileEditBtn}
+            onClick={() => {
+              onClose();
+              openProfile(username, { mode: "customize" });
+            }}
+          >
+            <Pencil size={14} />
+          </button>
 
-        <button
-          type="button"
-          className={styles.popoverMenuBtn}
-          onClick={() => {
-            onClose();
-            setArrangeActive(true);
-          }}
-        >
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
-            <LayoutGrid size={15} />
-            Arrange layout
-          </span>
-          <ChevronRight size={14} style={{ color: "var(--sr-ink-faint)" }} />
-        </button>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "flex-end",
+              gap: 10,
+              marginTop: -28,
+            }}
+          >
+            <div
+              style={{
+                borderRadius: 999,
+                padding: 3,
+                background: "var(--ps-primary, var(--sr-plane))",
+                flexShrink: 0,
+              }}
+            >
+              <DecoratedAvatar
+                avatarUrl={user?.avatarUrl}
+                name={user?.name}
+                username={user?.username}
+                size={54}
+                style={profileStyle}
+                presence={effectiveStatus}
+              />
+            </div>
+
+            {(profileStyle.statusEmoji || thoughtText) && (
+              <div style={{ paddingBottom: 4, minWidth: 0 }}>
+                <StatusThoughtBubble
+                  emoji={profileStyle.statusEmoji}
+                  text={thoughtText}
+                  compact
+                />
+              </div>
+            )}
+          </div>
+
+          <div style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 18, lineHeight: 1.15 }}>
+              <StyledDisplayName
+                name={displayName}
+                style={profileStyle}
+                tagSize="sm"
+              />
+            </div>
+            <div
+              style={{
+                fontSize: 12.5,
+                color: "var(--ps-ink-muted, var(--sr-ink-faint))",
+                marginTop: 2,
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+              }}
+            >
+              <span>@{username}</span>
+              {profileStyle.pronouns && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{profileStyle.pronouns}</span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Inline status switcher */}
+          <div
+            className={styles.statusBar}
+            style={{
+              background: "var(--ps-pill-bg, var(--sr-raised))",
+              borderColor: "var(--ps-line, var(--sr-line))",
+              color: "var(--ps-ink, var(--sr-ink))",
+            }}
+          >
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 12.5,
+                fontWeight: 600,
+              }}
+            >
+              <span
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: 999,
+                  background: statusMeta.color,
+                  display: "inline-block",
+                }}
+              />
+              {statusMeta.label}
+            </span>
+
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {QUICK_STATUSES.map((st) => {
+                const meta = STATUS_META[st];
+                const active = profileCard.status === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    title={meta.label}
+                    aria-label={`Set status to ${meta.label}`}
+                    className={`${styles.statusDotBtn} ${active ? styles.statusDotBtnActive : ""}`}
+                    onClick={() => updateProfileCard({ status: st })}
+                  >
+                    <span
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 999,
+                        border: st === "invisible" ? `1.5px solid ${meta.color}` : "none",
+                        background: st === "invisible" ? "transparent" : meta.color,
+                      }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            style={{
+              height: 1,
+              background: "var(--ps-line, var(--sr-line))",
+              margin: "10px 0 6px",
+            }}
+          />
+
+          <button
+            type="button"
+            className={styles.popoverMenuBtn}
+            style={{ color: "var(--ps-ink, var(--sr-ink))" }}
+            onClick={() => {
+              onClose();
+              openProfile(username);
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+              <User size={15} />
+              View Full Profile
+            </span>
+            <ChevronRight size={14} style={{ color: "var(--ps-ink-muted, var(--sr-ink-faint))" }} />
+          </button>
+
+          <button
+            type="button"
+            className={styles.popoverMenuBtn}
+            style={{ color: "var(--ps-ink, var(--sr-ink))" }}
+            onClick={() => {
+              onClose();
+              openProfile(username, { mode: "customize" });
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+              <Sparkles size={15} />
+              Customize Profile
+            </span>
+            <ChevronRight size={14} style={{ color: "var(--ps-ink-muted, var(--sr-ink-faint))" }} />
+          </button>
+
+          <button
+            type="button"
+            className={styles.popoverMenuBtn}
+            style={{ color: "var(--ps-ink, var(--sr-ink))" }}
+            onClick={() => {
+              onClose();
+              openSettings("account");
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+              <SlidersHorizontal size={15} />
+              Social preferences
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.popoverMenuBtn}
+            style={{ color: "var(--ps-ink, var(--sr-ink))" }}
+            onClick={() => {
+              onClose();
+              setArrangeActive(true);
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+              <LayoutGrid size={15} />
+              Arrange layout
+            </span>
+            <ChevronRight size={14} style={{ color: "var(--ps-ink-muted, var(--sr-ink-faint))" }} />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -478,7 +612,10 @@ export function YouWidget({
     user?.activeSessionStartedAt && profileCard.status === "online"
       ? "studying"
       : profileCard.status;
-  const statusMeta = STATUS_META[effectiveStatus];
+  const profileStyle = useMemo(
+    () => extractProfileStyle(user?.characterConfig),
+    [user?.characterConfig]
+  );
 
   return (
     <>
@@ -527,14 +664,14 @@ export function YouWidget({
 
           <button
             type="button"
-            title="Social settings"
-            aria-label="Open social settings"
+            title="Social preferences"
+            aria-label="Social preferences"
             className={`${styles.youIconBtn} ${compact ? styles.youIconBtnCompact : ""}`}
             onClick={() => {
               if (!arrangeActive) openSettings("account");
             }}
           >
-            <Settings size={15} />
+            <SlidersHorizontal size={15} />
           </button>
         </div>
 
@@ -552,15 +689,14 @@ export function YouWidget({
             setPopoverOpen((prev) => !prev);
           }}
         >
-          <UserAvatar
-            src={user?.avatarUrl}
+          <DecoratedAvatar
+            avatarUrl={user?.avatarUrl}
             name={user?.name}
             username={user?.username}
             size={compact ? 26 : 30}
-          />
-          <span
-            aria-hidden="true"
-            className={`${styles.presenceDot} ${statusMeta.dotClass}`}
+            style={profileStyle}
+            presence={effectiveStatus}
+            compact
           />
         </button>
       </div>
@@ -701,7 +837,10 @@ export function ClassicLeftRail() {
     user?.activeSessionStartedAt && profileCard.status === "online"
       ? "studying"
       : profileCard.status;
-  const statusMeta = STATUS_META[effectiveStatus];
+  const profileStyle = useMemo(
+    () => extractProfileStyle(user?.characterConfig),
+    [user?.characterConfig]
+  );
 
   return (
     <>
@@ -787,13 +926,15 @@ export function ClassicLeftRail() {
               setPopoverOpen((prev) => !prev);
             }}
           >
-            <UserAvatar
-              src={user?.avatarUrl}
+            <DecoratedAvatar
+              avatarUrl={user?.avatarUrl}
               name={user?.name}
               username={user?.username}
               size={32}
+              style={profileStyle}
+              presence={effectiveStatus}
+              compact
             />
-            <span aria-hidden="true" className={`${styles.presenceDot} ${statusMeta.dotClass}`} />
           </button>
         </div>
       </aside>

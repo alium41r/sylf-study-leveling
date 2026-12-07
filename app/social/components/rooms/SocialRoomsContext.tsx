@@ -390,6 +390,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const tabParam = searchParams.get("tab");
   const chatParam = searchParams.get("chat");
   const inviteParam = searchParams.get("invite");
+  const currentQueryKey = `${tabParam ?? ""}|${chatParam ?? ""}|${inviteParam ?? ""}`;
 
   // ─── UI & Modal State ───────────────────────────────────────────────────
   const [activeView, setActiveViewState] = useState<SocialView>(() => {
@@ -413,6 +414,50 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => inviteParam);
+
+  const lastSyncedQueryKeyRef = useRef<string>(currentQueryKey);
+
+  useEffect(() => {
+    if (currentQueryKey === lastSyncedQueryKeyRef.current) return;
+    lastSyncedQueryKeyRef.current = currentQueryKey;
+
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (inviteParam) {
+        setPendingInviteCode(inviteParam);
+        setActiveModal({ kind: "create-server", initialTab: "join" });
+      }
+      if (chatParam) {
+        const parsedId = Number(chatParam);
+        if (Number.isSafeInteger(parsedId) && parsedId > 0) {
+          setFocusPartyView(false);
+          setActiveViewState((prev) =>
+            prev.kind === "dm" && prev.conversationId === parsedId
+              ? prev
+              : { kind: "dm", conversationId: parsedId }
+          );
+          return;
+        }
+      }
+      if (tabParam === "party") {
+        setFocusPartyView(true);
+        setActiveViewState((prev) => (prev.kind === "friends" ? prev : { kind: "friends" }));
+        return;
+      }
+      if (tabParam === "requests") {
+        setActiveModal({ kind: "friend-requests" });
+        return;
+      }
+      // Browser navigation to /social or /social?tab=friends|messages (no ?chat=) exits active DM/party
+      setFocusPartyView(false);
+      setActiveViewState((prev) => (prev.kind === "dm" ? { kind: "friends" } : prev));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentQueryKey, tabParam, chatParam, inviteParam]);
 
   // Global Cmd/Ctrl + K quick switcher shortcut
   useEffect(() => {

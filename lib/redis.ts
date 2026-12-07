@@ -139,3 +139,10 @@ export async function invalidateRedisKeys(...keys: string[]): Promise<void> {
     console.warn("[redis] DEL failed:", err);
   }
 }
+
+/**
+ * Convenience helper to invalidate a single key from Redis and the in-process fallback.
+ */
+export async function invalidateRedisCache(key: string): Promise<void> {
+  await invalidateRedisKeys(key);
+}

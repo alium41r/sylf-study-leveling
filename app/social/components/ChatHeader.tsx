@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, Search, Info, X, Users, Shield, Circle } from "lucide-react";
+import { ArrowLeft, Search, Info, X, Users } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 
 export interface ParticipantProfile {
@@ -15,7 +15,7 @@ export interface ParticipantProfile {
   activeAvatar?: string;
   activeFrame?: string;
   activeTitle?: string | null;
-  characterConfig?: any | null;
+  characterConfig?: unknown;
   bio?: string | null;
   bannerUrl?: string | null;
   createdAt?: string;
@@ -41,6 +41,9 @@ interface ChatHeaderProps {
   onToggleSearch: () => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onBack?: () => void;
+  embedded?: boolean;
+  onToggleSidePanel?: () => void;
 }
 
 const getRankColorStyles = (rank: string) => {
@@ -68,6 +71,9 @@ export function ChatHeader({
   onToggleSearch,
   searchQuery,
   onSearchChange,
+  onBack,
+  embedded = false,
+  onToggleSidePanel,
 }: ChatHeaderProps) {
   const otherParticipant = !conversation.isGroup
     ? conversation.participants.find((p) => p.id !== currentUserId)
@@ -92,15 +98,27 @@ export function ChatHeader({
       }}
     >
       <div className="flex items-center justify-between gap-3">
-        {/* Left: Back Link & Identity Info */}
+        {/* Left: Back Action & Identity Info */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <Link
-            href={conversation.isGroup ? "/social?tab=groups" : "/social?tab=messages"}
-            className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer shadow-sm"
-            title="Back to Social Hub"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
+          {onBack ? (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to messages"
+              title="Back"
+              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer shadow-sm"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          ) : (
+            <Link
+              href={conversation.isGroup ? "/social?tab=groups" : "/social?tab=messages"}
+              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer shadow-sm"
+              title="Back to Social Hub"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+          )}
 
           {/* Clickable Header Identity Area (Opens Details) */}
           <button
@@ -210,7 +228,19 @@ export function ChatHeader({
             <Info className="w-4 h-4" />
           </button>
 
-          <ImmersiveModeButton variant="chat-header" />
+          {onToggleSidePanel && (
+            <button
+              type="button"
+              onClick={onToggleSidePanel}
+              aria-label="Toggle members panel"
+              title="Members"
+              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] cursor-pointer"
+            >
+              <Users className="w-4 h-4" />
+            </button>
+          )}
+
+          {!embedded && <ImmersiveModeButton variant="chat-header" />}
         </div>
       </div>
 

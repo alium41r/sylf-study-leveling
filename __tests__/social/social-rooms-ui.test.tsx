@@ -33,7 +33,6 @@ vi.mock("next/navigation", () => ({
 const mockRefreshStats = vi.fn(async () => {});
 const mockMutateUser = vi.fn();
 const mockLogout = vi.fn(async () => {});
-const mockOpenProfile = vi.fn();
 
 const TEST_USER = {
   id: 10,
@@ -41,7 +40,7 @@ const TEST_USER = {
   username: "ali",
   name: "Ali",
   bio: "Deep work focus",
-  hunterRank: "S",
+  hunterRank: "RANK D",
   level: 25,
   currentXP: 100,
   xpToNextLevel: 500,
@@ -49,6 +48,7 @@ const TEST_USER = {
   maxHp: 100,
   streakDays: 7,
   totalStudyMinutes: 1200,
+  characterConfig: { outfit: "scholar", density: 2 },
   hasCompletedOnboarding: true,
   createdAt: "2026-01-01T00:00:00.000Z",
 };
@@ -60,12 +60,6 @@ vi.mock("@/app/components/AuthProvider", () => ({
     refreshStats: mockRefreshStats,
     mutateUser: mockMutateUser,
     logout: mockLogout,
-  }),
-}));
-
-vi.mock("@/app/components/ProfileModalContext", () => ({
-  useProfileModal: () => ({
-    openProfile: mockOpenProfile,
   }),
 }));
 
@@ -111,6 +105,17 @@ vi.mock("@/app/social/components/focus-party/FocusPartySection", () => ({
 }));
 
 import { SocialScreen } from "@/app/social/components/SocialScreen";
+import { ProfileModalProvider } from "@/app/components/ProfileModalContext";
+import { PublicProfileModal } from "@/app/components/PublicProfileModal";
+
+function renderSocialWorkspace() {
+  return render(
+    <ProfileModalProvider>
+      <SocialScreen />
+      <PublicProfileModal />
+    </ProfileModalProvider>
+  );
+}
 
 // ─── Test Fixtures & Fetch Router ─────────────────────────────────────────────
 
@@ -119,6 +124,8 @@ interface FetchFixtureState {
   requests: SocialFriendRequest[];
   conversations: SocialConversation[];
   privacy: SocialPrivacySummary;
+  profileCharacterConfig: Record<string, unknown>;
+  savedCustomizations: Array<Record<string, unknown>>;
   conversationMessages: Record<number, Array<{
     id: number;
     conversationId: number;
@@ -170,6 +177,8 @@ function createEmptyFixtures(): FetchFixtureState {
       allowFriendRequests: "PUBLIC",
       allowDirectMessages: "GROUPS",
     },
+    profileCharacterConfig: { outfit: "scholar", density: 2 },
+    savedCustomizations: [],
     conversationMessages: {},
   };
 }
@@ -336,8 +345,90 @@ function installFetchMock(state: FetchFixtureState) {
       });
     }
 
-    if (url === "/api/profile/customization") {
-      return jsonResponse({ success: true, user: TEST_USER });
+    if (url === "/api/profile/customization" && (method === "PATCH" || method === "POST")) {
+      const payload = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      state.savedCustomizations.push(payload);
+      if (payload.characterConfig && typeof payload.characterConfig === "object") {
+        state.profileCharacterConfig = payload.characterConfig as Record<string, unknown>;
+      }
+      return jsonResponse({
+        success: true,
+        characterConfig: state.profileCharacterConfig,
+        user: {
+          ...TEST_USER,
+          ...(payload.bio !== undefined ? { bio: payload.bio } : {}),
+          ...(payload.avatarUrl !== undefined ? { avatarUrl: payload.avatarUrl } : {}),
+          ...(payload.bannerUrl !== undefined ? { bannerUrl: payload.bannerUrl } : {}),
+          characterConfig: state.profileCharacterConfig,
+        },
+      });
+    }
+
+    if (url.startsWith("/api/profile/")) {
+      const requestedUsername = decodeURIComponent(url.replace("/api/profile/", "").split("?")[0]);
+      const isSelfReq = requestedUsername.toLowerCase() === TEST_USER.username.toLowerCase();
+      return jsonResponse({
+        isSelf: isSelfReq,
+        relationship: isSelfReq ? "SELF" : "FRIEND",
+        permissions: {
+          canSendFriendRequest: false,
+          canSendMessage: !isSelfReq,
+          canRemoveFriend: !isSelfReq,
+          canBlock: !isSelfReq,
+          canUnblock: false,
+        },
+        privacySettings: {
+          isProfileVisible: true,
+          showRank: true,
+          showStudyHours: true,
+          showAchievements: true,
+        },
+        profile: {
+          id: isSelfReq ? TEST_USER.id : 201,
+          username: requestedUsername,
+          name: isSelfReq ? TEST_USER.name : "Elena Vance",
+          bio: TEST_USER.bio,
+          hunterRank: "RANK D",
+          level: 25,
+          currentXP: 100,
+          xpToNextLevel: 500,
+          streakDays: 7,
+          totalStudyMinutes: 1200,
+          totalStudySeconds: 72000,
+          todayStudyMinutes: 45,
+          todayStudySeconds: 2700,
+          completedTodaySeconds: 2700,
+          isOnline: true,
+          isStudying: false,
+          activeAvatar: "default",
+          activeFrame: "none",
+          activeTitle: "Scholar",
+          characterConfig: state.profileCharacterConfig,
+          socialLinks: {},
+          connectedAccounts: {},
+          stats: {
+            endurance: 40,
+            tenacity: 55,
+            velocity: 60,
+            synthesis: 45,
+            discipline: 70,
+          },
+          completedQuestsCount: 12,
+          achievementsCount: 4,
+          recentAchievements: [],
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+    }
+
+    if (url === "/api/cognitive-stats/invest") {
+      return jsonResponse({
+        stats: { endurance: 40, tenacity: 55, velocity: 60, synthesis: 45, discipline: 70 },
+        skillPoints: 2,
+        sylph: 500,
+        cap: 100,
+        abilities: [],
+      });
     }
 
     if (url.startsWith("/api/focus-party")) {
@@ -352,6 +443,8 @@ function installFetchMock(state: FetchFixtureState) {
 }
 
 // ─── DOM Polyfills for JSDOM ──────────────────────────────────────────────────
+
+const mockScrollIntoView = vi.fn();
 
 beforeAll(() => {
   if (typeof window !== "undefined") {
@@ -379,8 +472,21 @@ beforeAll(() => {
       };
     }
 
-    if (typeof HTMLElement !== "undefined" && !HTMLElement.prototype.scrollIntoView) {
-      HTMLElement.prototype.scrollIntoView = vi.fn();
+    if (typeof HTMLElement !== "undefined") {
+      HTMLElement.prototype.scrollIntoView = mockScrollIntoView;
+      if (!HTMLElement.prototype.scrollTo) {
+        HTMLElement.prototype.scrollTo = function scrollTo(
+          optionsOrX?: ScrollToOptions | number,
+          y?: number
+        ) {
+          if (typeof optionsOrX === "object" && optionsOrX !== null) {
+            if (typeof optionsOrX.top === "number") this.scrollTop = optionsOrX.top;
+            if (typeof optionsOrX.left === "number") this.scrollLeft = optionsOrX.left;
+          } else if (typeof y === "number") {
+            this.scrollTop = y;
+          }
+        };
+      }
     }
 
     if (typeof HTMLDialogElement !== "undefined") {
@@ -418,7 +524,7 @@ describe("Social Rooms UI & Interactions", () => {
   });
 
   it("1. renders default Rooms view with Your people, Messages, Find a chat, Your story, dashed empty-server box, and privacy card copy", async () => {
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
     expect(await screen.findByRole("heading", { name: "Your people" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Messages" })).toBeInTheDocument();
@@ -441,9 +547,9 @@ describe("Social Rooms UI & Interactions", () => {
   });
 
   it("2. switches between Classic and Rooms layouts in Your settings -> Appearance", async () => {
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open social settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Social preferences" }));
     expect(await screen.findByRole("heading", { name: "Your settings" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
@@ -456,9 +562,9 @@ describe("Social Rooms UI & Interactions", () => {
     expect(await screen.findByLabelText("Classic workspace rail")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Rooms dock" })).not.toBeInTheDocument();
 
-    // Re-open settings via Classic rail profile popover -> Settings -> Appearance -> switch back to Rooms
+    // Re-open settings via Classic rail profile popover -> Social preferences -> Appearance -> switch back to Rooms
     fireEvent.click(screen.getByRole("button", { name: "Open your profile card" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Social preferences" }));
     fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
     fireEvent.click(screen.getByRole("button", { name: "Rooms" }));
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
@@ -468,7 +574,7 @@ describe("Social Rooms UI & Interactions", () => {
   });
 
   it("3. supports Arrange mode presets, Apart/Joined & Join/Split seam pill, Not showing tray, Dock & Channels inspector, Reset, and Done", async () => {
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
     const arrangeBtn = await screen.findByRole("button", { name: "Arrange" });
     fireEvent.click(arrangeBtn);
@@ -591,7 +697,7 @@ describe("Social Rooms UI & Interactions", () => {
       },
     ];
 
-    render(<SocialScreen />);
+    renderSocialWorkspace();
     const sidebar = await screen.findByLabelText("Messages and chats");
     await within(sidebar).findByText("Maya");
 
@@ -639,7 +745,7 @@ describe("Social Rooms UI & Interactions", () => {
     });
     mockSearchParamsValue = new URLSearchParams(`invite=${encodeURIComponent(prefillCode)}`);
 
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
     // ?invite=<code> opens ServerModal on Join tab prefilled
     const prefillInput = (await screen.findByLabelText("Invite link or code")) as HTMLInputElement;
@@ -716,7 +822,7 @@ describe("Social Rooms UI & Interactions", () => {
   });
 
   it("6. supports New story (Picture, Text with 6 swatches, Share tabs), appears in Stories strip, opens StoryViewerModal, and deletes", async () => {
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
     fireEvent.click(await screen.findByLabelText("Add to your story"));
     expect(await screen.findByRole("heading", { name: "New story" })).toBeInTheDocument();
@@ -759,9 +865,9 @@ describe("Social Rooms UI & Interactions", () => {
   });
 
   it("7. updates Profile card two-tone preset + PREVIEW and Appearance themes/gradients/accent/text-size scoped CSS variables", async () => {
-    render(<SocialScreen />);
+    renderSocialWorkspace();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Open social settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Social preferences" }));
 
     // My profile: select two-tone preset updates Top/Bottom #HEX and PREVIEW card
     fireEvent.click(await screen.findByRole("button", { name: "My profile" }));
@@ -806,7 +912,7 @@ describe("Social Rooms UI & Interactions", () => {
     expect(rootEl.style.getPropertyValue("--social-text-scale")).toBe("1.15");
   });
 
-  it("8. renders populated Your people roster with live study timer, search/filter, pending requests Accept/Decline, and Message opening inline ChatThreadPanel", async () => {
+  it("8. renders populated Your people roster with real PFPs/DecoratedAvatar, live study timer, search/filter, pending requests Accept/Decline, and inline ChatThreadPanel with working Back & container-only scroll", async () => {
     const startedAt = new Date(Date.now() - 125_000).toISOString();
     fixtures.friends = [
       makeFriend({
@@ -869,13 +975,14 @@ describe("Social Rooms UI & Interactions", () => {
       },
     ];
 
-    render(<SocialScreen />);
+    renderSocialWorkspace();
     const mainStage = await screen.findByRole("main", { name: "Your people" });
 
-    // Live study timer & populated roster
+    // Live study timer & populated roster (zero TargetPixelCompanion)
     expect(await within(mainStage).findByText("Elena Vance")).toBeInTheDocument();
     expect(within(mainStage).getByText("Marcus Chen")).toBeInTheDocument();
     expect(within(mainStage).getByText(/01:02:/)).toBeInTheDocument();
+    expect(screen.queryByTestId("pixel-companion")).not.toBeInTheDocument();
 
     // Filter by Studying
     fireEvent.click(within(mainStage).getByRole("tab", { name: /Studying/i }));
@@ -908,12 +1015,80 @@ describe("Social Rooms UI & Interactions", () => {
       expect(within(mainStage).queryByText("Kai Reed")).not.toBeInTheDocument();
     });
 
-    // Message button opens inline ChatThreadPanel
+    // Message button opens inline ChatThreadPanel without calling scrollIntoView
+    mockScrollIntoView.mockClear();
     const elenaCard = within(mainStage).getByText("Elena Vance").closest("article")!;
     fireEvent.click(within(elenaCard).getByRole("button", { name: /Message/i }));
 
     await waitFor(() => {
       expect(screen.getByPlaceholderText(/Type a message/i)).toBeInTheDocument();
     });
+    expect(mockScrollIntoView).not.toHaveBeenCalled();
+
+    // Single Back button in ChatHeader exits cleanly to Your people
+    const backButtons = screen.getAllByRole("button", { name: "Back to messages" });
+    expect(backButtons).toHaveLength(1);
+    fireEvent.click(backButtons[0]);
+
+    expect(await screen.findByRole("main", { name: "Your people" })).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/Type a message/i)).not.toBeInTheDocument();
+  });
+
+  it("9. opens Discord Mini Profile Card from You avatar, opens redesigned PublicProfileModal without double rank prefix, and customizes & saves in ProfileCustomizationStudio", async () => {
+    renderSocialWorkspace();
+
+    // You pill exposes Social preferences button
+    expect(await screen.findByRole("button", { name: "Social preferences" })).toBeInTheDocument();
+
+    // Clicking You avatar opens Discord Mini Profile Card
+    fireEvent.click(screen.getByRole("button", { name: "Open your profile card" }));
+    const miniCard = await screen.findByRole("dialog", { name: "Your profile card" });
+    expect(within(miniCard).getByRole("button", { name: "View Full Profile" })).toBeInTheDocument();
+    expect(within(miniCard).getByRole("button", { name: "Customize Profile" })).toBeInTheDocument();
+
+    // View Full Profile opens redesigned PublicProfileModal (no SCHOLAR STAGE, no "RANK RANK")
+    fireEvent.click(within(miniCard).getByRole("button", { name: "View Full Profile" }));
+    const profileDialog = await screen.findByRole("dialog", { name: "Ali" });
+    expect(await within(profileDialog).findByText("Rank D")).toBeInTheDocument();
+    expect(within(profileDialog).queryByText(/RANK RANK/i)).not.toBeInTheDocument();
+    expect(within(profileDialog).queryByText(/SCHOLAR STAGE/i)).not.toBeInTheDocument();
+
+    // Open 6-tab ProfileCustomizationStudio via Customize Profile
+    fireEvent.click(within(profileDialog).getByRole("button", { name: /Customize Profile/i }));
+    expect(await screen.findByRole("heading", { name: "Profile Studio" })).toBeInTheDocument();
+
+    const tablist = screen.getByRole("tablist", { name: "Profile Studio sections" });
+    const tabs = within(tablist).getAllByRole("tab");
+    expect(tabs).toHaveLength(6);
+
+    // Apply preset, avatar decoration, and profile effect
+    fireEvent.click(within(profileDialog).getByRole("button", { name: /Midnight Sakura/i }));
+    fireEvent.click(within(tablist).getByRole("tab", { name: "Decorations" }));
+    fireEvent.click(await within(profileDialog).findByRole("button", { name: /Aurora Ring/i }));
+    fireEvent.click(within(tablist).getByRole("tab", { name: "Effects" }));
+    fireEvent.click(await within(profileDialog).findByRole("button", { name: /Shooting Stars/i }));
+
+    // Save via PATCH /api/profile/customization
+    const saveBtn = await within(profileDialog).findByRole("button", { name: /Save Changes/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(fixtures.savedCustomizations).toHaveLength(1);
+    });
+    const savedPayload = fixtures.savedCustomizations[0];
+    const savedConfig = savedPayload.characterConfig as {
+      outfit?: string;
+      profileStyle?: {
+        primaryColor?: string;
+        cardStyle?: string;
+        avatarDecoration?: string;
+        profileEffect?: string;
+      };
+    };
+    expect(savedConfig.outfit).toBe("scholar");
+    expect(savedConfig.profileStyle?.primaryColor).toBe("#431c39");
+    expect(savedConfig.profileStyle?.cardStyle).toBe("velvet");
+    expect(savedConfig.profileStyle?.avatarDecoration).toBe("aurora-ring");
+    expect(savedConfig.profileStyle?.profileEffect).toBe("shooting-stars");
   });
 });

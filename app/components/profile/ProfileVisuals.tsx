@@ -535,7 +535,7 @@ export const ProfileMiniCard = memo(function ProfileMiniCard({
       style={vars as CSSProperties}
     >
       <ProfileBackgroundLayer style={style} />
-      <ProfileEffectLayer effect={style.profileEffect} density="subtle" surface={profileSurfaceTone(style)} />
+      <ProfileEffectLayer effect={style.profileEffect} density="subtle" surface={profileSurfaceTone(style)} accent={style.accentColor ?? style.nameColor} />
       {!isRow && (
         <div className={styles.miniBanner}>
           <ProfileBanner bannerUrl={bannerUrl} style={style} height={46} density="subtle" />

@@ -2,6 +2,7 @@
 
 import React, { memo, useMemo, type CSSProperties, type ReactNode } from "react";
 import type { EffectDensity, ProfileEffectId } from "@/lib/profile-style";
+import { getContrastRatio, hexToRgb, hslToRgb, isValidHex, rgbToHex, rgbToHsl } from "@/lib/color-utils";
 import {
   MAPLE_PATH,
   RUNE_GLYPHS,
@@ -629,7 +630,7 @@ function Ambient({ id }: { id: AmbientId }) {
     case "rays-warm":
       return <span className={cx(s.ambient, s.rays)} style={{ ["--ray" as string]: "rgba(253, 186, 116, 0.18)" } as CSSProperties} />;
     case "rays-silver":
-      return <span className={cx(s.ambient, s.rays)} style={{ ["--ray" as string]: "rgba(224, 231, 255, 0.14)" } as CSSProperties} />;
+      return <span className={cx(s.ambient, s.rays, s.raysSilver)} style={{ ["--ray" as string]: "rgba(224, 231, 255, 0.14)" } as CSSProperties} />;
     case "fog":
       return (
         <>
@@ -745,22 +746,64 @@ export interface ProfileEffectLayerProps {
   density?: EffectDensity;
   /** Card polarity: light cards deepen the (mostly luminous) particles so they stay visible. */
   surface?: "light" | "dark";
+  /** Hue donor for white/grey particles on light cards, usually the card accent. */
+  accent?: string | null;
   className?: string;
+}
+
+const LIGHT_SURFACE_DEFAULT_HUE = "#6d28d9";
+
+/**
+ * Pale particle colours vanish on light cards. Keep each colour's hue but
+ * pull it down to a deep, saturated tone; colourless whites and greys borrow
+ * the accent's hue so the effect still feels like the card's own.
+ */
+export function deepenParticleColor(hex: string, accent?: string | null): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  if (getContrastRatio(hex, "#ffffff") >= 3.2) return hex;
+  const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  let { h, s: sat } = hsl;
+  if (sat < 14) {
+    const donorHex = accent && isValidHex(accent) ? accent : LIGHT_SURFACE_DEFAULT_HUE;
+    const donor = hexToRgb(donorHex) ?? hexToRgb(LIGHT_SURFACE_DEFAULT_HUE)!;
+    const donorHsl = rgbToHsl(donor.r, donor.g, donor.b);
+    h = donorHsl.h;
+    sat = Math.max(donorHsl.s, 45);
+  }
+  const satOut = Math.min(92, Math.max(sat, 58));
+  // Yellows and greens stay bright at a given lightness, so step down until
+  // the particle clears 3:1 against a white card.
+  let out = hex;
+  for (let light = 40; light >= 14; light -= 3) {
+    const deep = hslToRgb(h, satOut, light);
+    out = rgbToHex(deep.r, deep.g, deep.b);
+    if (getContrastRatio(out, "#ffffff") >= 3.2) break;
+  }
+  return out;
+}
+
+function deepenGroups(groups: readonly ParticleGroup[], accent?: string | null): ParticleGroup[] {
+  return groups.map((g) => ({ ...g, colors: g.colors.map((c) => deepenParticleColor(c, accent)) }));
 }
 
 export const ProfileEffectLayer = memo(function ProfileEffectLayer({
   effect,
   density = "balanced",
   surface = "dark",
+  accent,
   className,
 }: ProfileEffectLayerProps) {
-  if (effect === "none") return null;
-  const spec = EFFECT_SPECS[effect];
-  if (!spec) return null;
+  const spec = effect === "none" ? undefined : EFFECT_SPECS[effect];
+  const groups = useMemo(
+    () => (spec && surface === "light" ? deepenGroups(spec.groups, accent) : spec?.groups),
+    [spec, surface, accent]
+  );
+  if (!spec || !groups) return null;
   return (
     <ParticleField
       seedKey={effect}
-      groups={spec.groups}
+      groups={groups}
       ambient={spec.ambient}
       density={density}
       className={cx(surface === "light" && s.onLight, className)}

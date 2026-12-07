@@ -1063,7 +1063,7 @@ export function ProfileCustomizationStudio({
         size="md"
         renderPreview={(item) => (
           <span className={cx(styles.previewSurface, styles.previewTall, profileCardSkinClass({ cardStyle: style.cardStyle, borderStyle: "none" }))} style={cardVars}>
-            <ProfileEffectLayer effect={item.id} density={style.effectDensity === "lush" ? "balanced" : "subtle"} surface={darkSurface ? "dark" : "light"} />
+            <ProfileEffectLayer effect={item.id} density={style.effectDensity === "lush" ? "balanced" : "subtle"} surface={darkSurface ? "dark" : "light"} accent={vars["--ps-accent"]} />
           </span>
         )}
       />

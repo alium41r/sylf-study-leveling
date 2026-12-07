@@ -1,1184 +1,744 @@
 "use client";
-import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
-import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
-import { OwnCompanionPreview } from "@/app/components/companion/OwnCompanionPreview";
 
-/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/refs */
-
-import { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext, Suspense } from "react";
-import { useAuth } from "@/app/components/AuthProvider";
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useSearchParams } from "next/navigation";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
-import { useRealtimePresence } from "@/app/hooks/useRealtimePresence";
-import { usePostgresChanges } from "@/app/hooks/usePostgresChanges";
 import { AddFriendModal } from "@/app/components/AddFriendModal";
 import { FriendRequestsModal } from "@/app/components/FriendRequestsModal";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
-import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { tabContentVariants } from "@/lib/motion";
+import { ChatThreadPanel } from "./ChatThreadPanel";
 import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
-import { MessagesHub } from "./comms/MessagesHub";
-import { GroupsHub } from "./comms/GroupsHub";
-import { CreateGroupModal, type CreateGroupInput } from "./comms/CreateGroupModal";
-import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import {
-  CardGridSkeleton,
-  SkeletonBlock,
-  usePrefersReducedMotion,
-} from "@/app/components/ui/DeferredLoading";
-import styles from "../Social.module.css";
+  SocialRoomsProvider,
+  useSocialRooms,
+  useSocialStudyNow,
+} from "./rooms/SocialRoomsContext";
+import { RoomsShell } from "./rooms/RoomsShell";
+import { ChannelsSidebar } from "./rooms/ChannelsSidebar";
+import { YourPeopleStage } from "./rooms/YourPeopleStage";
+import { ServerChannelStage } from "./rooms/ServerChannelStage";
 import {
-  Users,
-  MessageSquare,
-  UserPlus,
-  UserCheck,
-  Search,
-  User,
-  Play,
-  ArrowUpDown,
-  Shield,
-} from "lucide-react";
-import { StreakFlameIcon } from "@/app/components/icons";
-import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+  ContextualSidePanel,
+  type SidePanelPartySummary,
+} from "./rooms/ContextualSidePanel";
+import { QuickSearchModal } from "./rooms/QuickSearchModal";
+import { NewFolderModal } from "./rooms/NewFolderModal";
+import { InviteExportModal, ServerModal } from "./rooms/ServerModal";
+import { StoryModal, type StoryDraftInput } from "./rooms/StoryModal";
+import { StoryViewerModal } from "./rooms/StoryViewerModal";
+import { NewMessageModal, type CreateGroupInput } from "./rooms/NewMessageModal";
+import { SocialSettingsModal } from "./rooms/SocialSettingsModal";
 
-type Tab = "friends" | "messages" | "groups" | "party";
-
-interface Friend {
-  friendshipId: number;
-  id: number;
-  name: string | null;
-  username: string;
-  hunterRank: string;
-  level: number;
-  totalStudyMinutes: number;
-  totalStudySeconds: number;
-  todayMinutes: number;
-  todaySeconds: number;
-  completedTodaySeconds?: number;
-  isOnline: boolean;
-  isStudying: boolean;
-  activeSessionStartedAt: string | null;
-  avatarUrl: string | null;
-  activeAvatar: string;
-  activeFrame: string;
-  activeAura?: string;
-  activeTitle: string | null;
-  characterConfig?: any | null;
-  companion?: SelectedPixelCompanion;
-  bio: string | null;
-  streakDays: number;
-  lastSeenAt: string | null;
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
-interface FriendRequest {
-  id: number;
-  sender: {
-    id: number;
-    name: string | null;
-    username: string;
-    hunterRank: string;
-    level: number;
-    avatarUrl?: string | null;
-    activeAvatar?: string;
-    activeFrame?: string;
-    activeTitle?: string;
-    characterConfig?: any | null;
-  companion?: SelectedPixelCompanion;
-    createdAt?: string;
-  };
-  createdAt?: string;
-}
+function SocialRoomsWorkspace() {
+  const {
+    user,
+    friends,
+    requests,
+    conversations,
+    dms,
+    groups,
+    isLoadingData,
+    actionLoadingId,
+    privacy,
+    refreshAll,
+    handleRequestAction,
+    startDmWithFriend,
+    createGroupConversation,
+    hasActiveParty,
+    arrange,
+    arrangeActive,
+    setArrangeActive,
+    toggleWidget,
+    appearance,
+    updateAppearance,
+    setLayoutMode,
+    activeView,
+    focusPartyView,
+    setActiveView,
+    openFriendsView,
+    openFocusPartyView,
+    openDmView,
+    openServerChannelView,
+    activeModal,
+    setActiveModal,
+    activeSettingsTab,
+    setActiveSettingsTab,
+    openSettings,
+    closeModal,
+    quickSearchOpen,
+    setQuickSearchOpen,
+    pendingInviteCode,
+    folders,
+    addFolder,
+    renameFolder,
+    removeFolder,
+    toggleFolderCollapsed,
+    toggleConvoInFolder,
+    stories,
+    createStory,
+    markStoryRead,
+    deleteStory,
+    servers,
+    createServerFresh,
+    createServerFromCode,
+    joinServerByCode,
+    leaveOrDeleteServer,
+    sendServerMessage,
+    deleteServerMessage,
+    updateServerNickname,
+    addServerChannel,
+    addServerCategory,
+    toggleServerCategoryCollapsed,
+    profileCard,
+    updateProfileCard,
+    voicePrefs,
+    updateVoicePrefs,
+    localePrefs,
+    updateLocalePrefs,
+    updatePrivacy,
+  } = useSocialRooms();
 
-interface Conversation {
-  id: number;
-  name: string;
-  avatarUrl?: string | null;
-  isGroup: boolean;
-  hasUnread: boolean;
-  participants: {
-    id: number;
-    name: string | null;
-    username: string;
-    hunterRank: string;
-    level?: number;
-    avatarUrl?: string | null;
-    activeAvatar?: string;
-    activeFrame?: string;
-    characterConfig?: any | null;
-  companion?: SelectedPixelCompanion;
-    isOnline: boolean;
-  }[];
-  lastMessage: {
-    content: string;
-    senderName: string;
-    senderId: number;
-    createdAt: string;
-  } | null;
-  updatedAt: string;
-}
-
-function formatHHMMSS(totalSeconds: number): string {
-  const safeSec = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safeSec / 3600);
-  const minutes = Math.floor((safeSec % 3600) / 60);
-  const seconds = safeSec % 60;
-  const pad = (n: number) => n.toString().padStart(2, "0");
-  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
-}
-
-type StudyTickerStore = {
-  subscribe: (listener: (now: number) => void) => () => void;
-};
-
-const StudyTickerContext = createContext<StudyTickerStore | null>(null);
-
-function isSocialDocumentHidden(): boolean {
-  return (
-    typeof document !== "undefined" &&
-    (document.hidden === true || document.visibilityState === "hidden")
-  );
-}
-
-/**
- * Single shared 1 Hz ticker for all studying friend cards in SocialScreen.
- * Registers zero timers when nobody is studying or when the tab is hidden.
- */
-function useSharedStudyTicker(): StudyTickerStore {
-  const listenersRef = useRef(new Set<(now: number) => void>());
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stopTimer = useCallback(() => {
-    if (intervalRef.current !== null) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-  }, []);
-
-  const syncTimer = useCallback(() => {
-    if (listenersRef.current.size > 0 && !isSocialDocumentHidden()) {
-      if (intervalRef.current === null) {
-        intervalRef.current = setInterval(() => {
-          if (isSocialDocumentHidden() || listenersRef.current.size === 0) {
-            stopTimer();
-            return;
-          }
-          const now = Date.now();
-          for (const listener of listenersRef.current) {
-            listener(now);
-          }
-        }, 1000);
-      }
-    } else {
-      stopTimer();
-    }
-  }, [stopTimer]);
-
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      syncTimer();
-      if (!isSocialDocumentHidden() && listenersRef.current.size > 0) {
-        const now = Date.now();
-        for (const listener of listenersRef.current) {
-          listener(now);
-        }
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      stopTimer();
-    };
-  }, [syncTimer, stopTimer]);
-
-  return useMemo<StudyTickerStore>(
-    () => ({
-      subscribe: (listener) => {
-        listenersRef.current.add(listener);
-        syncTimer();
-        return () => {
-          listenersRef.current.delete(listener);
-          syncTimer();
-        };
-      },
-    }),
-    [syncTimer]
-  );
-}
-
-/**
- * Timer readout for a friend card driven by the shared 1 Hz visible-only ticker.
- * Only studying cards subscribe, and the rest of SocialScreen stays still.
- */
-function FriendStudyTimer({
-  friend,
-}: {
-  friend: Pick<Friend, "isStudying" | "todaySeconds" | "completedTodaySeconds" | "activeSessionStartedAt">;
-}) {
-  const isStudying = friend.isStudying;
-  const ticker = useContext(StudyTickerContext);
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!isStudying || !ticker) return;
-    setNow(Date.now());
-    return ticker.subscribe(setNow);
-  }, [isStudying, ticker]);
-
-  let liveSeconds = friend.todaySeconds;
-  if (isStudying && friend.activeSessionStartedAt) {
-    const started = new Date(friend.activeSessionStartedAt).getTime();
-    const activeElapsed = Math.max(0, Math.floor((now - started) / 1000));
-    liveSeconds = (friend.completedTodaySeconds ?? friend.todaySeconds) + activeElapsed;
-  }
-
-  return (
-    <span
-      className={`${styles.studyTimerClock} ${
-        isStudying
-          ? styles.studyTimerClockActive
-          : liveSeconds > 0
-          ? ""
-          : "opacity-40"
-      }`}
-    >
-      {formatHHMMSS(liveSeconds)}
-    </span>
-  );
-}
-
-function SocialContent() {
-  const { user, isLoading } = useAuth();
+  const focusParty = useFocusParty();
   const { openProfile } = useProfileModal();
-  const router = useRouter();
   const searchParams = useSearchParams();
 
-  const tabParam = searchParams.get("tab");
-  const activeTab: Tab =
-    tabParam && ["friends", "messages", "groups", "party"].includes(tabParam)
-      ? (tabParam as Tab)
-      : "friends";
+  // Shared 1 Hz visible-only ticker: only active when someone is studying or a party session is live
+  const isPartySessionLive = Boolean(
+    focusParty.session || focusParty.party?.activeSession
+  );
+  const needsStudyTicker = useMemo(
+    () =>
+      friends.some((f) => f.isStudying && f.activeSessionStartedAt) ||
+      isPartySessionLive,
+    [friends, isPartySessionLive]
+  );
+  const nowMs = useSocialStudyNow(needsStudyTicker);
 
-  const { hasActiveParty, pendingInvites, session: activePartySession } = useFocusParty();
+  // Local Focus Party invite feedback state
+  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
+  const [invitedFriendIds, setInvitedFriendIds] = useState<number[]>([]);
 
-  const handleTabChange = (newTab: Tab) => {
-    if (newTab === activeTab) return;
-    if (newTab === "friends") {
-      router.replace("/social", { scroll: false });
-    } else {
-      router.replace(`/social?tab=${newTab}`, { scroll: false });
-    }
-  };
-  const [showAddFriend, setShowAddFriend] = useState(false);
-  const [showRequestsModal, setShowRequestsModal] = useState(false);
-  const [showCreateGroup, setShowCreateGroup] = useState(false);
+  // Local reaction toggles for server messages (keyed by messageId -> emoji -> userIds)
+  const [reactionsByMessageId, setReactionsByMessageId] = useState<
+    Record<string, Record<string, number[]>>
+  >({});
 
+  // Initial ?tab=messages|groups|friends deep-link synchronization once conversations hydrate
+  const handledTabParamRef = useRef<string | null>(null);
   useEffect(() => {
-    if (tabParam === "requests") {
-      setShowRequestsModal(true);
+    const tab = searchParams.get("tab");
+    const chat = searchParams.get("chat");
+    if (!tab || chat || handledTabParamRef.current === tab) return;
+
+    if (tab === "friends") {
+      handledTabParamRef.current = tab;
+      openFriendsView();
+      return;
     }
-  }, [tabParam]);
-
-  const handleCloseRequests = () => {
-    setShowRequestsModal(false);
-    if (searchParams.get("tab") === "requests") {
-      router.replace("/social", { scroll: false });
-    }
-  };
-
-  // Data states
-  const [friends, setFriends] = useState<Friend[]>([]);
-  const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(true);
-  const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
-
-  // Filters & Search
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "STUDYING" | "ONLINE">("ALL");
-  const [sortBy, setSortBy] = useState<"STUDY_TIME" | "ACTIVE" | "LEVEL" | "NAME">("STUDY_TIME");
-
-  // ─── Data Loaders (stale-while-revalidate + storage-backed) ──
-  // Repeat visits paint instantly; background refresh keeps data current.
-  const loadFriends = useCallback(async (forceFresh = false) => {
-    const apply = (data: Friend[] | null) => {
-      if (data) setFriends(Array.isArray(data) ? data : []);
-    };
-    const data = await fetchCachedJSON<Friend[]>(
-      "/api/friends",
-      {},
-      { ttlMs: 10_000, staleMs: 120_000, storageKey: `social:friends:${user?.id ?? 0}`, forceFresh, onUpdate: apply }
-    );
-    apply(data);
-  }, [user?.id]);
-
-  const loadRequests = useCallback(async (forceFresh = false) => {
-    const apply = (data: FriendRequest[] | null) => {
-      if (data) setRequests(Array.isArray(data) ? data : []);
-    };
-    const data = await fetchCachedJSON<FriendRequest[]>(
-      "/api/friends/requests",
-      {},
-      { ttlMs: 20_000, staleMs: 120_000, storageKey: `social:requests:${user?.id ?? 0}`, forceFresh, onUpdate: apply }
-    );
-    apply(data);
-  }, [user?.id]);
-
-  const loadConversations = useCallback(async (forceFresh = false) => {
-    const apply = (data: Conversation[] | null) => {
-      if (data) setConversations(Array.isArray(data) ? data : []);
-    };
-    const data = await fetchCachedJSON<Conversation[]>(
-      "/api/conversations",
-      {},
-      { ttlMs: 10_000, staleMs: 120_000, storageKey: `social:convos:${user?.id ?? 0}`, forceFresh, onUpdate: apply }
-    );
-    apply(data);
-  }, [user?.id]);
-
-  // ─── Supabase Realtime: presence + postgres_changes push ────
-  // Presence replaces the lastSeenAt window for online dots (instant on/off);
-  // postgres_changes replaces the fast polling for roster/thread updates.
-  // Both no-op (and polling continues) when Realtime isn't configured.
-  const presence = useRealtimePresence();
-
-  const loadersRef = useRef({ loadFriends, loadRequests, loadConversations });
-  loadersRef.current = { loadFriends, loadRequests, loadConversations };
-
-  const { connected: pushConnected } = usePostgresChanges([
-    { event: "INSERT", table: "Friendship" },
-    { event: "DELETE", table: "Friendship" },
-    { event: "INSERT", table: "FriendRequest" },
-    { event: "UPDATE", table: "FriendRequest" },
-    { event: "DELETE", table: "FriendRequest" },
-    { event: "INSERT", table: "Message" },
-    { event: "INSERT", table: "Conversation" },
-    { event: "UPDATE", table: "Conversation" },
-    { event: "DELETE", table: "Conversation" },
-    { event: "INSERT", table: "ConversationParticipant" },
-    { event: "DELETE", table: "ConversationParticipant" },
-    // Study sessions drive the "Studying" badges + timer snapshots — refresh
-    // the roster the instant one starts/ends instead of waiting for a poll.
-    { event: "INSERT", table: "StudySession" },
-    { event: "UPDATE", table: "StudySession" },
-    { event: "DELETE", table: "StudySession" },
-  ], (payload) => {
-    switch (payload.table) {
-      case "Message":
-      case "Conversation":
-      case "ConversationParticipant":
-        void loadersRef.current.loadConversations(true);
-        break;
-      case "Friendship":
-        void loadersRef.current.loadFriends(true);
-        void loadersRef.current.loadConversations(true);
-        break;
-      case "FriendRequest":
-        void loadersRef.current.loadRequests(true);
-        break;
-      case "StudySession":
-        void loadersRef.current.loadFriends(true);
-        break;
-    }
-  });
-
-  // ─── Initial Data Load ───────────────────────────────────
-  useEffect(() => {
-    if (!user) return;
-
-    let cancelled = false;
-    const initial = async () => {
-      try {
-        await Promise.all([loadFriends(), loadRequests(), loadConversations()]);
-      } catch (err) {
-        console.error("Failed to fetch social data", err);
-      } finally {
-        if (!cancelled) setIsLoadingData(false);
+    if (tab === "messages" && !isLoadingData) {
+      handledTabParamRef.current = tab;
+      if (dms.length > 0) {
+        openDmView(dms[0].id);
+      } else {
+        setActiveModal({ kind: "new-dm" });
       }
-    };
-    initial();
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, loadFriends, loadRequests, loadConversations]);
+      return;
+    }
+    if (tab === "groups" && !isLoadingData) {
+      handledTabParamRef.current = tab;
+      if (groups.length > 0) {
+        openDmView(groups[0].id);
+      } else {
+        setActiveModal({ kind: "new-dm" });
+      }
+    }
+  }, [
+    searchParams,
+    isLoadingData,
+    dms,
+    groups,
+    openFriendsView,
+    openDmView,
+    setActiveModal,
+  ]);
 
-  const studyTicker = useSharedStudyTicker();
-  const [isPageVisible, setIsPageVisible] = useState(true);
-
+  // Keyboard shortcuts: Alt+A toggles Arrange (Rooms mode, not typing), Escape exits Arrange
   useEffect(() => {
-    const syncVisibility = () => setIsPageVisible(!isSocialDocumentHidden());
-    syncVisibility();
-    document.addEventListener("visibilitychange", syncVisibility);
-    return () => document.removeEventListener("visibilitychange", syncVisibility);
-  }, []);
-
-  // ─── Background Polling ──────────────────────────────────
-  // With Realtime postgres_changes push connected the intervals become slow
-  // safety nets; without it they carry the live updates as before.
-  // All three intervals pause completely while the document is hidden.
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const rosterMs = pushConnected ? 60_000 : 15_000;
-    const requestsMs = pushConnected ? 120_000 : 30_000;
-
-    let friendsInterval: ReturnType<typeof setInterval> | null = null;
-    let requestsInterval: ReturnType<typeof setInterval> | null = null;
-    let convosInterval: ReturnType<typeof setInterval> | null = null;
-    let hiddenAt: number | null = isSocialDocumentHidden() ? Date.now() : null;
-
-    const stopPolling = () => {
-      if (friendsInterval !== null) { clearInterval(friendsInterval); friendsInterval = null; }
-      if (requestsInterval !== null) { clearInterval(requestsInterval); requestsInterval = null; }
-      if (convosInterval !== null) { clearInterval(convosInterval); convosInterval = null; }
-    };
-
-    const startPolling = () => {
-      if (isSocialDocumentHidden() || friendsInterval !== null) return;
-      friendsInterval = setInterval(() => {
-        if (isSocialDocumentHidden()) { stopPolling(); return; }
-        void loadFriends();
-      }, rosterMs);
-      requestsInterval = setInterval(() => {
-        if (isSocialDocumentHidden()) { stopPolling(); return; }
-        void loadRequests();
-      }, requestsMs);
-      convosInterval = setInterval(() => {
-        if (isSocialDocumentHidden()) { stopPolling(); return; }
-        void loadConversations();
-      }, rosterMs);
-    };
-
-    const handleVisibilityChange = () => {
-      if (isSocialDocumentHidden()) {
-        hiddenAt = Date.now();
-        stopPolling();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === "KeyA") {
+        if (isEditableElement(e.target) || activeModal || quickSearchOpen) return;
+        if (arrange.mode === "rooms") {
+          e.preventDefault();
+          setArrangeActive(!arrangeActive);
+        }
         return;
       }
-      const awayMs = hiddenAt !== null ? Date.now() - hiddenAt : 0;
-      hiddenAt = null;
-      if (awayMs >= rosterMs) {
-        void loadFriends();
-        void loadConversations();
+      if (e.key === "Escape" && arrangeActive && !activeModal && !quickSearchOpen) {
+        e.preventDefault();
+        setArrangeActive(false);
       }
-      if (awayMs >= requestsMs) {
-        void loadRequests();
-      }
-      startPolling();
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    arrange.mode,
+    arrangeActive,
+    setArrangeActive,
+    activeModal,
+    quickSearchOpen,
+  ]);
 
-    startPolling();
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      stopPolling();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [user?.id, pushConnected, loadFriends, loadRequests, loadConversations]);
-
-  // ─── Presence overlay for online dots ─────────────────────
-  // When the presence channel is live, a friend is online if EITHER the
-  // server says so (lastSeenAt) OR they are currently on the channel.
-  const friendsLive = useMemo(() => {
-    if (!presence.enabled) return friends;
-    return friends.map((f) => ({
-      ...f,
-      isOnline: f.isOnline || presence.onlineUserIds.has(f.id),
-    }));
-  }, [friends, presence.enabled, presence.onlineUserIds]);
-
-  const conversationsLive = useMemo(() => {
-    if (!presence.enabled) return conversations;
-    return conversations.map((c) => ({
-      ...c,
-      participants: c.participants.map((p) => ({
-        ...p,
-        isOnline: p.isOnline || presence.onlineUserIds.has(p.id),
-      })),
-    }));
-  }, [conversations, presence.enabled, presence.onlineUserIds]);
-
-  const isUserStudying = Boolean(user?.activeSessionStartedAt);
-
-  // ─── Action Handlers ─────────────────────────────────────
-  const handleRequestAction = async (requestId: number, action: "ACCEPT" | "REJECT") => {
-    setActionLoadingId(requestId);
-    try {
-      const res = await fetch(`/api/friends/requests/${requestId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ action }),
-      });
-      if (res.ok) {
-        setRequests((prev) => prev.filter((req) => req.id !== requestId));
-        if (action === "ACCEPT") {
-          const friendsRes = await fetch("/api/friends");
-          if (friendsRes.ok) setFriends(await friendsRes.json());
+  const handleInviteToParty = useCallback(
+    async (friendId: number) => {
+      if (invitingFriendId !== null) return;
+      setInvitingFriendId(friendId);
+      try {
+        if (!focusParty.hasActiveParty) {
+          const created = await focusParty.createParty();
+          if (!created.success) return;
         }
+        const res = await focusParty.inviteFriend(friendId);
+        if (res.success) {
+          setInvitedFriendIds((prev) =>
+            prev.includes(friendId) ? prev : [...prev, friendId]
+          );
+        }
+      } finally {
+        setInvitingFriendId(null);
       }
-    } catch (err) {
-      console.error("Action failed", err);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handleMessageFriend = async (friendId: number) => {
-    try {
-      const res = await fetch("/api/conversations", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ participantIds: [friendId] }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        router.push(`/social/chat/${data.id}`);
-      }
-    } catch (err) {
-      console.error("Failed to start conversation", err);
-    }
-  };
-
-  const handleCreateGroup = async (input: CreateGroupInput): Promise<boolean> => {
-    if (!input.name.trim() || input.memberIds.length === 0) return false;
-    try {
-      const res = await fetch("/api/conversations", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          participantIds: input.memberIds,
-          name: input.name.trim(),
-          avatarUrl: input.avatarUrl,
-          isGroup: true,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setShowCreateGroup(false);
-        router.push(`/social/chat/${data.id}`);
-        return true;
-      }
-    } catch (err) {
-      console.error("Failed to create group", err);
-    }
-    return false;
-  };
-
-  // ─── Filtered & Sorted Friends Roster ────────────────────
-  const studyingFriendsCount = useMemo(
-    () => friendsLive.filter((f) => f.isStudying).length,
-    [friendsLive]
-  );
-  const onlineFriendsCount = useMemo(
-    () => friendsLive.filter((f) => f.isOnline).length,
-    [friendsLive]
+    },
+    [invitingFriendId, focusParty]
   );
 
-  const filteredFriends = useMemo(() => {
-    let list = [...friendsLive];
+  const handleToggleReaction = useCallback(
+    (messageId: string, emoji: string) => {
+      const uid = user?.id;
+      if (!uid) return;
+      setReactionsByMessageId((prev) => {
+        const msgMap = { ...(prev[messageId] ?? {}) };
+        const users = msgMap[emoji] ?? [];
+        const has = users.includes(uid);
+        const nextUsers = has ? users.filter((id) => id !== uid) : [...users, uid];
+        if (nextUsers.length === 0) {
+          delete msgMap[emoji];
+        } else {
+          msgMap[emoji] = nextUsers;
+        }
+        return { ...prev, [messageId]: msgMap };
+      });
+    },
+    [user?.id]
+  );
 
-    // Status filter
-    if (statusFilter === "STUDYING") {
-      list = list.filter((f) => f.isStudying);
-    } else if (statusFilter === "ONLINE") {
-      list = list.filter((f) => f.isOnline);
+  const handleCreateChannel = useCallback(
+    (serverId: string, categoryId?: string) => {
+      const target = servers.find((s) => s.id === serverId);
+      if (!target) return;
+      const targetCatId = categoryId || target.categories[0]?.id;
+      if (!targetCatId) return;
+      const existingCount = target.categories.reduce(
+        (sum, c) => sum + c.channels.length,
+        0
+      );
+      const nextId = `ch-room-${Date.now().toString(36)}`;
+      addServerChannel(serverId, targetCatId, {
+        id: nextId,
+        name: `room-${existingCount + 1}`,
+        kind: "text",
+      });
+      openServerChannelView(serverId, nextId);
+    },
+    [servers, addServerChannel, openServerChannelView]
+  );
+
+  const handleCreateCategory = useCallback(
+    (serverId: string) => {
+      const target = servers.find((s) => s.id === serverId);
+      if (!target) return;
+      addServerCategory(serverId, {
+        id: `cat-${Date.now().toString(36)}`,
+        name: `Category ${target.categories.length + 1}`,
+        channels: [],
+      });
+    },
+    [servers, addServerCategory]
+  );
+
+  const handleShareStory = useCallback(
+    (draft: StoryDraftInput) => {
+      if (!user) return;
+      createStory({
+        authorId: user.id,
+        authorName: user.name || user.username,
+        authorUsername: user.username,
+        authorAvatarUrl: user.avatarUrl ?? null,
+        kind: draft.kind,
+        imageDataUrl: draft.imageDataUrl,
+        caption: draft.caption,
+        textBody: draft.textBody,
+        backgroundHex: draft.backgroundHex,
+        eventRef: draft.eventRef,
+        audience: draft.audience,
+      });
+    },
+    [user, createStory]
+  );
+
+  const handleStartDm = useCallback(
+    async (friendId: number) => {
+      const id = await startDmWithFriend(friendId);
+      return id !== null;
+    },
+    [startDmWithFriend]
+  );
+
+  const handleCreateGroup = useCallback(
+    async (input: CreateGroupInput) => {
+      const id = await createGroupConversation({
+        name: input.name,
+        memberIds: input.memberIds,
+        avatarUrl: input.avatarUrl ?? undefined,
+      });
+      return id !== null;
+    },
+    [createGroupConversation]
+  );
+
+  const activeServer = useMemo(() => {
+    if (activeView.kind !== "server") return null;
+    return servers.find((s) => s.id === activeView.serverId) ?? null;
+  }, [activeView, servers]);
+
+  const activeChannel = useMemo(() => {
+    if (activeView.kind !== "server" || !activeServer) return null;
+    for (const cat of activeServer.categories) {
+      const found = cat.channels.find((ch) => ch.id === activeView.channelId);
+      if (found) return found;
     }
+    return activeServer.categories[0]?.channels[0] ?? null;
+  }, [activeView, activeServer]);
 
-    // Search query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (f) =>
-          f.username.toLowerCase().includes(q) ||
-          (f.name && f.name.toLowerCase().includes(q))
+  const activeConversation = useMemo(() => {
+    if (activeView.kind !== "dm") return null;
+    return conversations.find((c) => c.id === activeView.conversationId) ?? null;
+  }, [activeView, conversations]);
+
+  const stageTitle = useMemo(() => {
+    if (focusPartyView) return "Focus Party";
+    if (activeView.kind === "dm") {
+      return activeConversation?.name || "Messages";
+    }
+    if (activeView.kind === "server" && activeServer) {
+      return activeChannel ? `# ${activeChannel.name}` : activeServer.name;
+    }
+    return "Your people";
+  }, [focusPartyView, activeView, activeConversation, activeServer, activeChannel]);
+
+  const partySummary = useMemo<SidePanelPartySummary | null>(() => {
+    if (!hasActiveParty) return null;
+    const summary = focusParty.partySummary;
+    const fullParty = focusParty.party;
+    const id = summary?.id ?? fullParty?.party?.id;
+    const name = summary?.name ?? fullParty?.party?.name ?? "Focus Party";
+    if (!id) return null;
+
+    const members = fullParty?.members?.map((m) => ({
+      userId: m.userId,
+      name: m.name,
+      username: m.username,
+      avatarUrl: m.avatarUrl ?? null,
+      timerState: focusParty.timerViews[m.userId]?.timerState,
+    }));
+
+    return {
+      id,
+      name,
+      memberCount: members?.length ?? summary?.memberCount ?? 0,
+      isSessionLive: isPartySessionLive,
+      collectiveSeconds: focusParty.collectiveSeconds,
+      members,
+    };
+  }, [
+    hasActiveParty,
+    focusParty.partySummary,
+    focusParty.party,
+    focusParty.timerViews,
+    focusParty.collectiveSeconds,
+    isPartySessionLive,
+  ]);
+
+  const currentUserSummary = useMemo(
+    () =>
+      user
+        ? {
+            id: user.id,
+            name: user.name,
+            username: user.username,
+            avatarUrl: user.avatarUrl ?? null,
+          }
+        : null,
+    [user]
+  );
+
+  const inviteModalServer = useMemo(() => {
+    if (activeModal?.kind !== "invite") return null;
+    return servers.find((s) => s.id === activeModal.serverId) ?? null;
+  }, [activeModal, servers]);
+
+  const stageNode = useMemo(() => {
+    if (focusPartyView) {
+      return (
+        <div className="h-full min-h-0 overflow-y-auto p-4 sm:p-6">
+          <FocusPartySection />
+        </div>
       );
     }
 
-    // Sorting
-    list.sort((a, b) => {
-      if (sortBy === "STUDY_TIME") {
-        if (a.isStudying && !b.isStudying) return -1;
-        if (!a.isStudying && b.isStudying) return 1;
-        return b.todaySeconds - a.todaySeconds;
-      }
-      if (sortBy === "ACTIVE") {
-        if (a.isStudying && !b.isStudying) return -1;
-        if (!a.isStudying && b.isStudying) return 1;
-        if (a.isOnline && !b.isOnline) return -1;
-        if (!a.isOnline && b.isOnline) return 1;
-        return (a.name || a.username).localeCompare(b.name || b.username);
-      }
-      if (sortBy === "LEVEL") {
-        return b.level - a.level;
-      }
-      if (sortBy === "NAME") {
-        return (a.name || a.username).localeCompare(b.name || b.username);
-      }
-      return 0;
-    });
-
-    return list;
-  }, [friendsLive, statusFilter, searchQuery, sortBy]);
-
-  const shouldShowUserCard = useMemo(() => {
-    if (!user) return false;
-    if (statusFilter === "STUDYING" && !isUserStudying) return false;
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = user.name && user.name.toLowerCase().includes(q);
-      const matchUsername = user.username && user.username.toLowerCase().includes(q);
-      if (!matchName && !matchUsername) return false;
+    if (activeView.kind === "dm") {
+      return (
+        <ChatThreadPanel
+          conversationId={String(activeView.conversationId)}
+          embedded
+          onBack={openFriendsView}
+          onToggleSidePanel={() => toggleWidget("sidePanel")}
+          onConversationRead={() => void refreshAll(true)}
+        />
+      );
     }
-    return true;
-  }, [user, statusFilter, isUserStudying, searchQuery]);
 
-  const dms = conversationsLive.filter((c) => !c.isGroup);
-  const groups = conversationsLive.filter((c) => c.isGroup);
+    if (activeView.kind === "server" && activeServer && activeChannel) {
+      return (
+        <ServerChannelStage
+          server={activeServer}
+          channel={activeChannel}
+          currentUserId={user?.id ?? null}
+          friends={friends}
+          localePrefs={localePrefs}
+          sidePanelOpen={arrange.widgets.sidePanel.visible}
+          reactionsByMessageId={reactionsByMessageId}
+          onSendMessage={sendServerMessage}
+          onDeleteMessage={deleteServerMessage}
+          onToggleReaction={handleToggleReaction}
+          onInvite={(serverId) => setActiveModal({ kind: "invite", serverId })}
+          onExportCode={(serverId) => setActiveModal({ kind: "invite", serverId })}
+          onToggleSidePanel={() => toggleWidget("sidePanel")}
+          onOpenProfile={openProfile}
+        />
+      );
+    }
 
-  const reducedMotion = usePrefersReducedMotion();
-  const loadingAuth = isLoading && !user;
-  const authDeferred = useDeferredLoading(loadingAuth, {
-    stickyReady: true,
-    resetKey: user?.id ?? "guest",
-  });
-
-  const loadingFriends = isLoadingData && friendsLive.length === 0;
-  const friendsDeferred = useDeferredLoading(loadingFriends, {
-    hasData: friendsLive.length > 0,
-    stickyReady: true,
-    resetKey: user?.id ?? "guest",
-  });
-
-  if (!authDeferred.showContent) {
     return (
-      <div className={styles.socialContainer}>
-        <div className={styles.topGlow} aria-hidden="true" />
-        <div className={styles.contentWrapper}>
-          {authDeferred.showSkeleton ? (
-            <div className="flex flex-col gap-6 min-h-[640px]">
-              <div className="flex items-center justify-between gap-4">
-                <SkeletonBlock width={140} height={38} rounded="md" />
-                <div className="flex items-center gap-2">
-                  <SkeletonBlock width={104} height={34} rounded="md" />
-                  <SkeletonBlock width={116} height={34} rounded="md" />
-                </div>
-              </div>
-              <SkeletonBlock width="100%" height={42} rounded="md" />
-              <CardGridSkeleton
-                cards={6}
-                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
-                cardHeight={340}
-                minHeight={480}
-                slow={authDeferred.slow}
-                onRetry={() => window.location.reload()}
-                label="Loading Social..."
-              />
-            </div>
-          ) : (
-            <div className="min-h-[640px]" aria-busy="true" />
-          )}
-        </div>
-      </div>
+      <YourPeopleStage
+        currentUser={currentUserSummary}
+        friends={friends}
+        requests={requests}
+        stories={stories}
+        servers={servers}
+        hasActiveParty={hasActiveParty}
+        nowMs={nowMs}
+        actionLoadingRequestId={actionLoadingId}
+        invitingFriendId={invitingFriendId}
+        invitedFriendIds={invitedFriendIds}
+        onAddFriend={() => setActiveModal({ kind: "add-friend" })}
+        onNewStory={() => setActiveModal({ kind: "new-story", initialTab: "picture" })}
+        onViewStory={(storyId) => setActiveModal({ kind: "view-story", storyId })}
+        onCreateServer={() => setActiveModal({ kind: "create-server", initialTab: "fresh" })}
+        onJoinServerWithInvite={() =>
+          setActiveModal({ kind: "create-server", initialTab: "join" })
+        }
+        onSelectServer={(serverId) => openServerChannelView(serverId)}
+        onAcceptRequest={(requestId) => void handleRequestAction(requestId, "ACCEPT")}
+        onDeclineRequest={(requestId) => void handleRequestAction(requestId, "REJECT")}
+        onMessageFriend={(friendId) => void startDmWithFriend(friendId)}
+        onInviteToParty={(friendId) => void handleInviteToParty(friendId)}
+        onOpenProfile={openProfile}
+      />
     );
-  }
+  }, [
+    focusPartyView,
+    activeView,
+    activeServer,
+    activeChannel,
+    user?.id,
+    friends,
+    localePrefs,
+    arrange.widgets.sidePanel.visible,
+    reactionsByMessageId,
+    sendServerMessage,
+    deleteServerMessage,
+    handleToggleReaction,
+    toggleWidget,
+    openProfile,
+    openFriendsView,
+    refreshAll,
+    currentUserSummary,
+    requests,
+    stories,
+    servers,
+    hasActiveParty,
+    nowMs,
+    actionLoadingId,
+    invitingFriendId,
+    invitedFriendIds,
+    setActiveModal,
+    openServerChannelView,
+    handleRequestAction,
+    startDmWithFriend,
+    handleInviteToParty,
+  ]);
 
-  const allowLiveAnimations = isPageVisible && !reducedMotion;
+  const sidePanelNode = useMemo(
+    () => (
+      <ContextualSidePanel
+        activeView={activeView}
+        isPartyView={focusPartyView}
+        currentUser={currentUserSummary}
+        friends={friends}
+        requests={requests}
+        conversations={conversations}
+        servers={servers}
+        folders={folders}
+        hasActiveParty={hasActiveParty}
+        partySummary={partySummary}
+        nowMs={nowMs}
+        onClose={() => toggleWidget("sidePanel", false)}
+        onOpenProfile={openProfile}
+        onMessageFriend={(friendId) => void startDmWithFriend(friendId)}
+        onAcceptRequest={(requestId) => void handleRequestAction(requestId, "ACCEPT")}
+        onDeclineRequest={(requestId) => void handleRequestAction(requestId, "REJECT")}
+        onOpenFocusParty={openFocusPartyView}
+        onInviteToParty={(friendId) => void handleInviteToParty(friendId)}
+        onInviteServer={(serverId) => setActiveModal({ kind: "invite", serverId })}
+        onToggleConversationInFolder={toggleConvoInFolder}
+      />
+    ),
+    [
+      activeView,
+      focusPartyView,
+      currentUserSummary,
+      friends,
+      requests,
+      conversations,
+      servers,
+      folders,
+      hasActiveParty,
+      partySummary,
+      nowMs,
+      toggleWidget,
+      openProfile,
+      startDmWithFriend,
+      handleRequestAction,
+      openFocusPartyView,
+      handleInviteToParty,
+      setActiveModal,
+      toggleConvoInFolder,
+    ]
+  );
+
+  const modalsNode = (
+    <>
+      {activeModal?.kind === "create-folder" && (
+        <NewFolderModal
+          open
+          mode="create"
+          onClose={closeModal}
+          onSubmit={(name) => {
+            addFolder(name);
+          }}
+        />
+      )}
+
+      {activeModal?.kind === "create-server" && (
+        <ServerModal
+          open
+          initialTab={activeModal.initialTab ?? "fresh"}
+          initialInvite={pendingInviteCode ?? undefined}
+          onClose={closeModal}
+          onCreateFresh={(name) => {
+            const srv = createServerFresh(name);
+            openServerChannelView(srv.id);
+          }}
+          onCreateFromDsl={(source) => {
+            const res = createServerFromCode(source);
+            if (!res.ok) {
+              throw new Error(res.error);
+            }
+            openServerChannelView(res.server.id);
+          }}
+          onJoinByInvite={(inviteInput) => {
+            const res = joinServerByCode(inviteInput);
+            if (!res.ok) {
+              throw new Error(res.error);
+            }
+            openServerChannelView(res.server.id);
+          }}
+        />
+      )}
+
+      {activeModal?.kind === "invite" && inviteModalServer && (
+        <InviteExportModal
+          open
+          server={inviteModalServer}
+          onClose={closeModal}
+        />
+      )}
+
+      {activeModal?.kind === "new-story" && (
+        <StoryModal
+          open
+          initialTab={activeModal.initialTab ?? "picture"}
+          servers={servers}
+          onClose={closeModal}
+          onShare={handleShareStory}
+        />
+      )}
+
+      {activeModal?.kind === "view-story" && (
+        <StoryViewerModal
+          open
+          stories={stories}
+          initialStoryId={activeModal.storyId}
+          currentUserId={user?.id ?? 0}
+          onClose={closeModal}
+          onMarkViewed={markStoryRead}
+          onDeleteStory={deleteStory}
+        />
+      )}
+
+      {activeModal?.kind === "new-dm" && (
+        <NewMessageModal
+          open
+          initialTab="dm"
+          friends={friends}
+          onClose={closeModal}
+          onStartDm={handleStartDm}
+          onCreateGroup={handleCreateGroup}
+        />
+      )}
+
+      <SocialSettingsModal
+        isOpen={activeModal?.kind === "settings"}
+        onClose={closeModal}
+        activeTab={activeSettingsTab}
+        onTabChange={(tab) => {
+          setActiveSettingsTab(tab);
+          setActiveModal({ kind: "settings", tab });
+        }}
+        layoutMode={arrange.mode}
+        onChangeLayoutMode={setLayoutMode}
+        onEnterArrange={() => {
+          closeModal();
+          setArrangeActive(true);
+        }}
+        appearance={appearance}
+        onChangeAppearance={(next) => updateAppearance(next)}
+        profileCard={profileCard}
+        onChangeProfileCard={(next) => updateProfileCard(next)}
+        voicePrefs={voicePrefs}
+        onChangeVoicePrefs={(next) => updateVoicePrefs(next)}
+        localePrefs={localePrefs}
+        onChangeLocalePrefs={(next) => updateLocalePrefs(next)}
+        privacy={privacy}
+        onPrivacyChange={(next) => {
+          void updatePrivacy(next);
+        }}
+        servers={servers}
+        onUpdateServerNickname={updateServerNickname}
+        folders={folders}
+        stories={stories}
+        arrange={arrange}
+      />
+
+      <QuickSearchModal
+        open={quickSearchOpen}
+        currentUserId={user?.id ?? null}
+        friends={friends}
+        conversations={conversations}
+        folders={folders}
+        servers={servers}
+        enableShortcut={false}
+        onOpenChange={setQuickSearchOpen}
+        onClose={() => setQuickSearchOpen(false)}
+        onSelectView={(view) => setActiveView(view)}
+        onSelectFocusParty={openFocusPartyView}
+        onSelectFriend={(friend) => void startDmWithFriend(friend.id)}
+        onOpenSettings={(tab) => openSettings(tab)}
+      />
+
+      {activeModal?.kind === "add-friend" && (
+        <AddFriendModal onClose={closeModal} />
+      )}
+
+      {activeModal?.kind === "friend-requests" && (
+        <FriendRequestsModal
+          requests={requests}
+          actionLoadingId={actionLoadingId}
+          onAction={handleRequestAction}
+          onOpenProfile={openProfile}
+          onOpenAddFriend={() => setActiveModal({ kind: "add-friend" })}
+          onClose={closeModal}
+        />
+      )}
+    </>
+  );
 
   return (
-    <StudyTickerContext.Provider value={studyTicker}>
-    <div className={styles.socialContainer}>
-      <div className={styles.topGlow} aria-hidden="true" />
-      <div className={styles.contentWrapper}>
-        {/* ─── Top Header & Title ──────────────────────────────── */}
-        <div className={styles.headerArea}>
-          <div className={styles.headerTextGroup}>
-            <h1 className={styles.title}>Social</h1>
-          </div>
-
-          <div className={styles.headerActions}>
-            <button
-              type="button"
-              onClick={() => setShowRequestsModal(true)}
-              className={styles.btnRequests}
-            >
-              <UserCheck className="w-4 h-4 text-accent-text-light" />
-              <span>Requests</span>
-              {requests.length > 0 && (
-                <span className={styles.btnRequestsBadge}>
-                  {requests.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowAddFriend(true)}
-              className={styles.btnAddFriend}
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Add Friend</span>
-            </button>
-
-            <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />
-          </div>
-        </div>
-
-        {/* ─── Main Tabs Navigation ─────────────────────────────── */}
-        <div className={styles.tabsContainer}>
-          <div className={styles.tabsList}>
-            <button
-              type="button"
-              onClick={() => handleTabChange("friends")}
-              className={`${styles.tabBtn} ${activeTab === "friends" ? styles.tabBtnActive : ""}`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Friends</span>
-              {studyingFriendsCount > 0 && (
-                <span className={`${styles.tabBadge} ${styles.tabBadgeLive}`}>
-                  {studyingFriendsCount} Studying
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="focus-party-tab"
-              onClick={() => handleTabChange("party")}
-              className={`${styles.tabBtn} ${activeTab === "party" ? styles.tabBtnActive : ""}`}
-            >
-              <StreakFlameIcon size={16} className="text-accent-text-light" />
-              <span>Focus Party</span>
-              {pendingInvites.length > 0 && (
-                <span className={styles.tabBadge}>
-                  {pendingInvites.length}
-                </span>
-              )}
-              {hasActiveParty && Boolean(activePartySession) && (
-                <span className={`w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.5)] ${allowLiveAnimations ? "animate-pulse" : ""}`} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTabChange("messages")}
-              className={`${styles.tabBtn} ${activeTab === "messages" ? styles.tabBtnActive : ""}`}
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Messages</span>
-              {dms.some((c) => c.hasUnread) && (
-                <span className={`w-2 h-2 rounded-full bg-accent-primary ${allowLiveAnimations ? "animate-ping" : ""}`} />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleTabChange("groups")}
-              className={`${styles.tabBtn} ${activeTab === "groups" ? styles.tabBtnActive : ""}`}
-            >
-              <Shield className="w-4 h-4" />
-              <span>Groups</span>
-              {groups.some((c) => c.hasUnread) && (
-                <span className={`w-2 h-2 rounded-full bg-accent-primary ${allowLiveAnimations ? "animate-ping" : ""}`} />
-              )}
-            </button>
-          </div>
-        </div>
-
-      {/* ─── Active Tab Content Container ───────────────────────── */}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeTab}
-          variants={tabContentVariants}
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
-          className="w-full"
-        >
-          {/* ─── TAB 1: FRIENDS (YPT 2-3 COLUMN GRID) ─────────────── */}
-          {activeTab === "friends" && (
-            <div className="flex flex-col gap-6">
-                {/* Controls: Search, Quick Chips & Sorting */}
-                <div className={styles.controlsBar}>
-                  {/* Search Input */}
-                  <div className={styles.searchWrap}>
-                    <Search className={`w-4 h-4 ${styles.searchIcon}`} />
-                    <input
-                      type="text"
-                      placeholder="Search friends..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className={styles.searchInput}
-                    />
-                  </div>
-
-                  <div className={styles.filtersGroup}>
-                    {/* Quick Filter Chips */}
-                    <div className={styles.chipGroup}>
-                      <button
-                        type="button"
-                        onClick={() => setStatusFilter("ALL")}
-                        className={`${styles.filterChip} ${
-                          statusFilter === "ALL" ? styles.filterChipActive : ""
-                        }`}
-                      >
-                        All ({friendsLive.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStatusFilter("STUDYING")}
-                        className={`${styles.filterChip} ${
-                          statusFilter === "STUDYING" ? styles.filterChipStudyingActive : ""
-                        }`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full bg-emerald-400 ${allowLiveAnimations ? "animate-pulse" : ""}`} />
-                        Studying ({studyingFriendsCount})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStatusFilter("ONLINE")}
-                        className={`${styles.filterChip} ${
-                          statusFilter === "ONLINE" ? styles.filterChipOnlineActive : ""
-                        }`}
-                      >
-                        Online ({onlineFriendsCount})
-                      </button>
-                    </div>
-
-                    {/* Sort Selector */}
-                    <div className={styles.sortSelectWrap}>
-                      <ArrowUpDown className="w-3.5 h-3.5 text-accent-primary" />
-                      <select
-                        value={sortBy}
-                        onChange={(e) => setSortBy(e.target.value as any)}
-                        className={styles.sortSelect}
-                      >
-                        <option value="STUDY_TIME">Study Time</option>
-                        <option value="ACTIVE">Active Status</option>
-                        <option value="LEVEL">Level</option>
-                        <option value="NAME">Name (A-Z)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-          {/* Friends Spacious YPT Card Grid (2-3 Columns) */}
-          {!friendsDeferred.showContent && friendsLive.length === 0 ? (
-            friendsDeferred.showSkeleton ? (
-              <CardGridSkeleton
-                cards={3}
-                columnsClassName="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6"
-                cardHeight={340}
-                minHeight={380}
-                slow={friendsDeferred.slow}
-                onRetry={() => {
-                  void loadFriends(true);
-                  void loadRequests(true);
-                  void loadConversations(true);
-                }}
-                label="Loading Friends..."
-              />
-            ) : (
-              <div className="min-h-[380px]" aria-busy="true" />
-            )
-          ) : !shouldShowUserCard && filteredFriends.length === 0 ? (
-            <div className="system-card p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto">
-              <div className="w-16 h-16 rounded-2xl bg-bg-abyss border border-border-subtle flex items-center justify-center mb-4 text-text-muted">
-                <Users className="w-8 h-8" />
-              </div>
-              <h3 className="text-xl font-bold font-['Rajdhani'] text-text-primary uppercase tracking-wider">
-                {searchQuery || statusFilter !== "ALL"
-                  ? "No Matching Friends Found"
-                  : "No friends added yet"}
-              </h3>
-              {!(searchQuery || statusFilter !== "ALL") && (
-                <>
-                  <p className="text-xs text-text-muted font-['Rajdhani'] leading-relaxed my-4">
-                    Add friends to view their daily study time and character builds.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddFriend(true)}
-                    className={styles.btnAddFriend}
-                  >
-                    <UserPlus className="w-4 h-4" />
-                    <span>Add Friend</span>
-                  </button>
-                </>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6">
-              {/* ─── Self / User Card (Always Appears First) ─── */}
-              {shouldShowUserCard && (
-                <motion.div
-                  initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
-                  className={`${styles.friendCard} ${isUserStudying ? styles.friendCardStudying : ""}`}
-                >
-                  {/* Top Status Header */}
-                  <div className={styles.cardHeaderRow}>
-                    <div className="flex items-center gap-1.5">
-                      {isUserStudying ? (
-                        <span className={`${styles.statusPill} ${styles.statusStudying}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full bg-cyan-400 ${allowLiveAnimations ? "animate-ping" : ""}`} />
-                          <span>Studying</span>
-                        </span>
-                      ) : (
-                        <span className={`${styles.statusPill} ${styles.statusOnline}`}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                          <span>Online</span>
-                        </span>
-                      )}
-                      <span className={styles.youBadge}>
-                        YOU
-                      </span>
-                    </div>
-
-                    {/* Rank & Level Badges */}
-                    <div className={styles.rankBadgesGroup}>
-                      <span className={styles.rankChip}>
-                        Rank {user?.hunterRank || "E"}
-                      </span>
-                      <span className={styles.levelText}>
-                        Lv. {user?.level || 1}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Character Stage */}
-                  <div
-                    onClick={() => user?.username && openProfile(user.username)}
-                    className={styles.characterStage}
-                    title="View My Profile"
-                  >
-                    <OwnCompanionPreview config={user?.characterConfig} size={135} label="Your social companion" />
-
-                    {/* Name & Handle */}
-                    <div className={styles.characterInfo}>
-                      <h3 className={styles.characterName}>
-                        {user?.name || user?.username || "Scholar"}
-                      </h3>
-                      <p className={styles.characterHandle}>
-                        @{user?.username}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Digital Study Timer Box */}
-                  <div className="z-10 flex flex-col gap-2 mt-1">
-                    <div
-                      className={`${styles.studyTimerBox} ${
-                        isUserStudying ? styles.studyTimerBoxStudying : ""
-                      }`}
-                    >
-                      <span className={styles.studyTimerLabel}>
-                        Today&apos;s Study Time
-                      </span>
-                      <FriendStudyTimer
-                        friend={{
-                          isStudying: isUserStudying,
-                          todaySeconds: user?.todayStudySeconds ?? (user?.completedTodaySeconds ?? 0),
-                          completedTodaySeconds: user?.completedTodaySeconds ?? user?.todayStudySeconds ?? 0,
-                          activeSessionStartedAt: user?.activeSessionStartedAt ?? null,
-                        }}
-                      />
-                    </div>
-
-                    {/* Action Buttons: View Profile & Start Timer */}
-                    <div className={styles.cardActionsRow}>
-                      <button
-                        type="button"
-                        onClick={() => user?.username && openProfile(user.username)}
-                        className={styles.btnActionSecondary}
-                      >
-                        <User className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-                        <span>My Profile</span>
-                      </button>
-
-                      <Link
-                        href="/timer"
-                        className={styles.btnActionPrimary}
-                      >
-                        <Play className="w-3.5 h-3.5 fill-white shrink-0" />
-                        <span>Start Timer</span>
-                      </Link>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-
-              {/* ─── Friends Cards ─── */}
-              {filteredFriends.map((friend) => {
-                return (
-                  <motion.div
-                    key={friend.id}
-                    initial={reducedMotion ? false : { opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={reducedMotion ? { duration: 0 } : { duration: 0.24 }}
-                    className={`${styles.friendCard} ${friend.isStudying ? styles.friendCardStudying : ""}`}
-                  >
-                    {/* Top Status Header */}
-                    <div className={styles.cardHeaderRow}>
-                      <div className="flex items-center gap-1.5">
-                        {friend.isStudying ? (
-                          <span className={`${styles.statusPill} ${styles.statusStudying}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full bg-cyan-400 ${allowLiveAnimations ? "animate-ping" : ""}`} />
-                            <span>Studying</span>
-                          </span>
-                        ) : friend.isOnline ? (
-                          <span className={`${styles.statusPill} ${styles.statusOnline}`}>
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                            <span>Online</span>
-                          </span>
-                        ) : (
-                          <span className={styles.statusOffline}>
-                            Offline
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Rank & Level Badges */}
-                      <div className={styles.rankBadgesGroup}>
-                        <span className={styles.rankChip}>
-                          Rank {friend.hunterRank}
-                        </span>
-                        <span className={styles.levelText}>
-                          Lv. {friend.level}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Character Stage */}
-                    <div
-                      onClick={() => openProfile(friend.username)}
-                      className={styles.characterStage}
-                    >
-                      <TargetPixelCompanion companion={friend.companion} size={135} label={`${friend.username} companion`} />
-
-                      {/* Name & Handle */}
-                      <div className={styles.characterInfo}>
-                        <h3 className={styles.characterName}>
-                          {friend.name || friend.username}
-                        </h3>
-                        <p className={styles.characterHandle}>
-                          @{friend.username}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* YPT-Inspired Digital Study Timer Box */}
-                    <div className="z-10 flex flex-col gap-2 mt-1">
-                      <div
-                        className={`${styles.studyTimerBox} ${
-                          friend.isStudying ? styles.studyTimerBoxStudying : ""
-                        }`}
-                      >
-                        <span className={styles.studyTimerLabel}>
-                          Today&apos;s Study Time
-                        </span>
-                        <FriendStudyTimer friend={friend} />
-                      </div>
-
-                      {/* Card Action Buttons */}
-                      <div className={styles.cardActionsRow}>
-                        <button
-                          type="button"
-                          onClick={() => openProfile(friend.username)}
-                          className={styles.btnActionSecondary}
-                        >
-                          <User className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-                          <span>Profile</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleMessageFriend(friend.id)}
-                          className={styles.btnActionMessage}
-                        >
-                          <MessageSquare className="w-3.5 h-3.5 text-accent-primary shrink-0" />
-                          <span>Message</span>
-                        </button>
-                      </div>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-
-
-      {/* ─── TAB 3: DIRECT MESSAGES ──────────────────────────── */}
-      {activeTab === "messages" && (
-        <MessagesHub
-          conversations={dms}
-          friends={friendsLive}
+    <RoomsShell
+      stageTitle={stageTitle}
+      isLoading={isLoadingData}
+      channelsNode={({ compact }) => (
+        <ChannelsSidebar
+          compact={compact}
+          activeView={activeView}
+          isPartyActive={focusPartyView}
           currentUserId={user?.id ?? null}
-          onMessageFriend={handleMessageFriend}
-          onBrowseFriends={() => handleTabChange("friends")}
-          onPrefetch={(href) => router.prefetch(href)}
+          friends={friends}
+          pendingRequestCount={requests.length}
+          conversations={conversations}
+          folders={folders}
+          servers={servers}
+          activeServer={activeServer}
+          hasActiveParty={hasActiveParty}
+          isPartySessionLive={isPartySessionLive}
+          partyPendingInvitesCount={focusParty.pendingInvites.length}
+          allowDirectMessages={privacy?.allowDirectMessages ?? null}
+          localePrefs={localePrefs}
+          onSelectView={(view) => setActiveView(view)}
+          onSelectFocusParty={openFocusPartyView}
+          onOpenNewMessage={() => setActiveModal({ kind: "new-dm" })}
+          onOpenPrivacySettings={() => openSettings("privacy")}
+          onNewFolder={() => setActiveModal({ kind: "create-folder" })}
+          onRenameFolder={renameFolder}
+          onDeleteFolder={removeFolder}
+          onToggleFolderCollapsed={toggleFolderCollapsed}
+          onToggleConversationInFolder={toggleConvoInFolder}
+          onInviteServer={(serverId) => setActiveModal({ kind: "invite", serverId })}
+          onExportServerCode={(serverId) => setActiveModal({ kind: "invite", serverId })}
+          onCreateChannel={handleCreateChannel}
+          onCreateCategory={handleCreateCategory}
+          onOpenServerSettings={() => openSettings("profile")}
+          onDeleteOrLeaveServer={leaveOrDeleteServer}
+          onToggleCategoryCollapsed={toggleServerCategoryCollapsed}
+          onBackToHome={openFriendsView}
         />
       )}
-
-      {/* ─── TAB 4: STUDY GROUPS ─────────────────────────────── */}
-      {activeTab === "groups" && (
-        <GroupsHub
-          groups={groups}
-          currentUserId={user?.id ?? null}
-          onCreate={() => setShowCreateGroup(true)}
-          onPrefetch={(href) => router.prefetch(href)}
-        />
-      )}
-
-      {/* ─── TAB 4: FOCUS PARTY ──────────────────────────────── */}
-      {activeTab === "party" && (
-        <FocusPartySection friends={friends} />
-      )}
-        </motion.div>
-      </AnimatePresence>
-
-      {/* ─── Modals ─────────────────────────────────────────── */}
-      <AnimatePresence>
-        {showAddFriend && (
-          <AddFriendModal onClose={() => setShowAddFriend(false)} />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showRequestsModal && (
-          <FriendRequestsModal
-            requests={requests}
-            actionLoadingId={actionLoadingId}
-            onAction={handleRequestAction}
-            onOpenProfile={openProfile}
-            onOpenAddFriend={() => setShowAddFriend(true)}
-            onClose={handleCloseRequests}
-          />
-        )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {showCreateGroup && (
-          <CreateGroupModal
-            key="create-group-modal"
-            friends={friendsLive}
-            onClose={() => setShowCreateGroup(false)}
-            onCreate={handleCreateGroup}
-          />
-        )}
-      </AnimatePresence>
-      </div>
-    </div>
-    </StudyTickerContext.Provider>
+      stageNode={stageNode}
+      sidePanelNode={sidePanelNode}
+      modalsNode={modalsNode}
+    />
   );
 }
 
@@ -1186,13 +746,15 @@ export function SocialScreen() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-bg-void text-text-muted">
-          <div className="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin" />
+        <div className="h-full min-h-0 w-full flex items-center justify-center bg-[var(--app-canvas)] text-[var(--text-muted)]">
+          <div className="w-7 h-7 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >
       <FocusPartyProvider>
-        <SocialContent />
+        <SocialRoomsProvider>
+          <SocialRoomsWorkspace />
+        </SocialRoomsProvider>
       </FocusPartyProvider>
     </Suspense>
   );

@@ -1,0 +1,707 @@
+"use client";
+
+import React, {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Check, Copy, Download, Upload, X } from "lucide-react";
+import {
+  DEFAULT_SERVER_DSL_SAMPLE,
+  buildServerInviteUrl,
+  decodeServerInvite,
+  exportServerToDsl,
+  parseServerDsl,
+  type DslToken,
+  type DslTokenType,
+  type StudyServer,
+} from "@/lib/social-rooms";
+import { RoomsDialog } from "./NewFolderModal";
+import styles from "./RoomsModals.module.css";
+
+export interface AloftTabOption<T extends string> {
+  id: T;
+  label: string;
+}
+
+export function AloftTabBar<T extends string>({
+  tabs,
+  activeTab,
+  onChange,
+  ariaLabel,
+}: {
+  tabs: ReadonlyArray<AloftTabOption<T>>;
+  activeTab: T;
+  onChange: (id: T) => void;
+  ariaLabel: string;
+}) {
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
+  const [marker, setMarker] = useState<{ left: number; width: number }>({
+    left: 0,
+    width: 0,
+  });
+
+  const measure = useCallback(() => {
+    const btn = btnRefs.current[activeTab];
+    if (!btn) return;
+    setMarker({ left: btn.offsetLeft, width: btn.offsetWidth });
+  }, [activeTab]);
+
+  useLayoutEffect(() => {
+    measure();
+  }, [measure, tabs]);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [measure]);
+
+  return (
+    <div ref={barRef} className={styles.tabBar} role="tablist" aria-label={ariaLabel}>
+      {tabs.map((t) => {
+        const active = t.id === activeTab;
+        return (
+          <button
+            key={t.id}
+            ref={(el) => {
+              btnRefs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            className={[
+              styles.tabBtn,
+              active ? styles.tabBtnActive : "",
+              active && marker.width === 0 ? styles.tabBtnFallbackActive : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onClick={() => onChange(t.id)}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+      {marker.width > 0 && (
+        <span
+          aria-hidden="true"
+          className={styles.tabMarker}
+          style={{
+            width: `${marker.width}px`,
+            transform: `translateX(${marker.left}px)`,
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const TOKEN_CLASS: Record<DslTokenType, string | undefined> = {
+  keyword: styles.tokKeyword,
+  property: styles.tokProperty,
+  string: styles.tokString,
+  number: styles.tokNumber,
+  punctuation: styles.tokPunctuation,
+  comment: styles.tokComment,
+  unknown: styles.tokUnknown,
+  identifier: undefined,
+  whitespace: undefined,
+};
+
+export type ServerModalTab = "fresh" | "code" | "join";
+
+export interface ServerModalProps {
+  open?: boolean;
+  initialTab?: ServerModalTab;
+  initialInvite?: string;
+  onClose: () => void;
+  onCreateFresh: (name: string) => void | Promise<void | boolean>;
+  onCreateFromDsl: (source: string) => void | Promise<void | boolean>;
+  onJoinByInvite: (inviteInput: string) => void | Promise<void | boolean>;
+}
+
+const SERVER_TABS: ReadonlyArray<AloftTabOption<ServerModalTab>> = [
+  { id: "fresh", label: "Start fresh" },
+  { id: "code", label: "From code" },
+  { id: "join", label: "Join" },
+];
+
+export function ServerModal({
+  open = true,
+  initialTab = "fresh",
+  initialInvite = "",
+  onClose,
+  onCreateFresh,
+  onCreateFromDsl,
+  onJoinByInvite,
+}: ServerModalProps) {
+  const titleId = useId();
+
+  return (
+    <RoomsDialog
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      className={styles.dialogMd}
+    >
+      <ServerModalBody
+        key={open ? `open:${initialTab}:${initialInvite}` : "closed"}
+        titleId={titleId}
+        initialTab={initialTab}
+        initialInvite={initialInvite}
+        onClose={onClose}
+        onCreateFresh={onCreateFresh}
+        onCreateFromDsl={onCreateFromDsl}
+        onJoinByInvite={onJoinByInvite}
+      />
+    </RoomsDialog>
+  );
+}
+
+function ServerModalBody({
+  titleId,
+  initialTab,
+  initialInvite,
+  onClose,
+  onCreateFresh,
+  onCreateFromDsl,
+  onJoinByInvite,
+}: {
+  titleId: string;
+  initialTab: ServerModalTab;
+  initialInvite: string;
+  onClose: () => void;
+  onCreateFresh: (name: string) => void | Promise<void | boolean>;
+  onCreateFromDsl: (source: string) => void | Promise<void | boolean>;
+  onJoinByInvite: (inviteInput: string) => void | Promise<void | boolean>;
+}) {
+  const freshInputId = useId();
+  const joinInputId = useId();
+  const codeInputId = useId();
+
+  const [tab, setTab] = useState<ServerModalTab>(initialTab);
+  const [freshName, setFreshName] = useState("");
+  const [dslSource, setDslSource] = useState(DEFAULT_SERVER_DSL_SAMPLE);
+  const [inviteInput, setInviteInput] = useState(initialInvite);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const highlightRef = useRef<HTMLPreElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+
+  const parsedDsl = useMemo(() => parseServerDsl(dslSource), [dslSource]);
+
+  const dslLines = useMemo(() => {
+    const lineCount = dslSource.split(/\r?\n/).length;
+    const grouped: DslToken[][] = Array.from({ length: lineCount }, () => []);
+    for (const tok of parsedDsl.tokens) {
+      const idx = Math.max(0, Math.min(lineCount - 1, tok.line - 1));
+      grouped[idx].push(tok);
+    }
+    return grouped;
+  }, [dslSource, parsedDsl.tokens]);
+
+  const errorLineSet = useMemo(() => {
+    const set = new Set<number>();
+    for (const d of parsedDsl.diagnostics) {
+      if (d.severity === "error") set.add(d.line);
+    }
+    return set;
+  }, [parsedDsl.diagnostics]);
+
+  const channelCount = useMemo(
+    () => parsedDsl.categories.reduce((sum, cat) => sum + cat.channels.length, 0),
+    [parsedDsl.categories]
+  );
+
+  const decodedInvite = useMemo(() => {
+    if (!inviteInput.trim()) return null;
+    return decodeServerInvite(inviteInput);
+  }, [inviteInput]);
+
+  const syncScroll = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = ta.scrollTop;
+      highlightRef.current.scrollLeft = ta.scrollLeft;
+    }
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = ta.scrollTop;
+    }
+  };
+
+  const handleLoadFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      setDslSource(text);
+      setSubmitError(null);
+    } catch {
+      setSubmitError("Could not read the selected file.");
+    }
+  };
+
+  const canSubmitFresh = freshName.trim().length > 0 && !busy;
+  const canSubmitCode = parsedDsl.ok && !busy;
+  const canSubmitJoin = Boolean(decodedInvite?.ok) && !busy;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setSubmitError(null);
+
+    if (tab === "fresh") {
+      const trimmed = freshName.trim();
+      if (!trimmed) return;
+      setBusy(true);
+      try {
+        const res = await onCreateFresh(trimmed);
+        if (res !== false) onClose();
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Could not create server.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (tab === "code") {
+      if (!parsedDsl.ok) return;
+      setBusy(true);
+      try {
+        const res = await onCreateFromDsl(dslSource);
+        if (res !== false) onClose();
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Could not create server.");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    if (!decodedInvite?.ok) return;
+    setBusy(true);
+    try {
+      const res = await onJoinByInvite(inviteInput.trim());
+      if (res !== false) onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Could not join server.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+      <form onSubmit={handleSubmit}>
+        <div className={styles.header}>
+          <h2 id={titleId} className={styles.title}>
+            {tab === "join" ? "Join a server" : "Create a server"}
+          </h2>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <AloftTabBar
+          tabs={SERVER_TABS}
+          activeTab={tab}
+          onChange={(next) => {
+            setTab(next);
+            setSubmitError(null);
+          }}
+          ariaLabel="Server creation mode"
+        />
+
+        {tab === "fresh" && (
+          <div className={styles.body} role="tabpanel">
+            <p className={styles.helper}>Name it. You can change it later.</p>
+            <div className={styles.field}>
+              <label htmlFor={freshInputId} className={styles.label}>
+                Server name
+              </label>
+              <input
+                id={freshInputId}
+                type="text"
+                className={styles.input}
+                placeholder="The crew"
+                value={freshName}
+                maxLength={60}
+                onChange={(e) => setFreshName(e.target.value)}
+                autoFocus
+              />
+            </div>
+            {submitError && (
+              <p className={styles.errorText} role="alert">
+                {submitError}
+              </p>
+            )}
+          </div>
+        )}
+
+        {tab === "code" && (
+          <div className={styles.body} role="tabpanel">
+            <div className={styles.dslEditor}>
+              <div ref={gutterRef} className={styles.dslGutter} aria-hidden="true">
+                {dslLines.map((_, idx) => {
+                  const lineNum = idx + 1;
+                  return (
+                    <span
+                      key={lineNum}
+                      className={
+                        errorLineSet.has(lineNum)
+                          ? `${styles.dslLineNum} ${styles.dslLineNumErr}`
+                          : styles.dslLineNum
+                      }
+                    >
+                      {lineNum}
+                    </span>
+                  );
+                })}
+              </div>
+
+              <div className={styles.dslStage}>
+                <pre
+                  ref={highlightRef}
+                  className={styles.dslHighlight}
+                  aria-hidden="true"
+                >
+                  {dslLines.map((tokens, idx) => {
+                    const lineNum = idx + 1;
+                    return (
+                      <span
+                        key={lineNum}
+                        className={
+                          errorLineSet.has(lineNum)
+                            ? `${styles.dslLine} ${styles.dslLineError}`
+                            : styles.dslLine
+                        }
+                      >
+                        {tokens.length === 0
+                          ? " "
+                          : tokens.map((tok, tIdx) => {
+                              const cls = TOKEN_CLASS[tok.type];
+                              return cls ? (
+                                <span key={tIdx} className={cls}>
+                                  {tok.value}
+                                </span>
+                              ) : (
+                                <React.Fragment key={tIdx}>{tok.value}</React.Fragment>
+                              );
+                            })}
+                      </span>
+                    );
+                  })}
+                </pre>
+
+                <textarea
+                  id={codeInputId}
+                  ref={textareaRef}
+                  aria-label="Server DSL code"
+                  className={styles.dslTextarea}
+                  value={dslSource}
+                  placeholder={DEFAULT_SERVER_DSL_SAMPLE}
+                  onChange={(e) => setDslSource(e.target.value)}
+                  onScroll={syncScroll}
+                  spellCheck={false}
+                  autoCapitalize="off"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoFocus
+                />
+              </div>
+            </div>
+
+            <div className={styles.dslMetaRow}>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload size={14} />
+                Load file
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.sylf,.dsl,.conf,text/plain"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleLoadFile(file);
+                  e.target.value = "";
+                }}
+              />
+
+              {parsedDsl.ok && (
+                <span className={styles.summaryBadge}>
+                  {parsedDsl.roles.length}{" "}
+                  {parsedDsl.roles.length === 1 ? "role" : "roles"} ·{" "}
+                  {parsedDsl.categories.length}{" "}
+                  {parsedDsl.categories.length === 1 ? "category" : "categories"} ·{" "}
+                  {channelCount} {channelCount === 1 ? "channel" : "channels"}
+                </span>
+              )}
+            </div>
+
+            {parsedDsl.diagnostics.length > 0 && (
+              <div className={styles.diagnosticsList} role="status">
+                {parsedDsl.diagnostics.map((diag, i) => (
+                  <div
+                    key={`${diag.line}-${diag.column}-${i}`}
+                    className={
+                      diag.severity === "warning"
+                        ? `${styles.diagnosticItem} ${styles.diagnosticWarn}`
+                        : styles.diagnosticItem
+                    }
+                  >
+                    Line {diag.line}: {diag.message}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {submitError && (
+              <p className={styles.errorText} role="alert">
+                {submitError}
+              </p>
+            )}
+          </div>
+        )}
+
+        {tab === "join" && (
+          <div className={styles.body} role="tabpanel">
+            <p className={styles.helper}>Paste the invite link someone sent you.</p>
+            <div className={styles.field}>
+              <label htmlFor={joinInputId} className={styles.label}>
+                Invite link or code
+              </label>
+              <input
+                id={joinInputId}
+                type="text"
+                className={`${styles.input} ${styles.inputMono}`}
+                placeholder="https://sylf.app/social?invite=hTKzmak"
+                value={inviteInput}
+                onChange={(e) => setInviteInput(e.target.value)}
+                autoFocus
+              />
+            </div>
+
+            {decodedInvite &&
+              (decodedInvite.ok ? (
+                <div className={styles.previewCard}>
+                  <span className={styles.previewTitle}>
+                    {decodedInvite.server.name}
+                  </span>
+                  <span className={styles.previewMeta}>
+                    {decodedInvite.server.roles.length}{" "}
+                    {decodedInvite.server.roles.length === 1 ? "role" : "roles"} ·{" "}
+                    {decodedInvite.server.categories.length}{" "}
+                    {decodedInvite.server.categories.length === 1
+                      ? "category"
+                      : "categories"}{" "}
+                    ·{" "}
+                    {decodedInvite.server.categories.reduce(
+                      (sum, cat) => sum + cat.channels.length,
+                      0
+                    )}{" "}
+                    channels
+                  </span>
+                </div>
+              ) : (
+                <p className={styles.errorText} role="alert">
+                  {decodedInvite.error}
+                </p>
+              ))}
+
+            {submitError && (
+              <p className={styles.errorText} role="alert">
+                {submitError}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className={styles.footer}>
+          <button
+            type="button"
+            className={styles.btnSecondary}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className={styles.btnPrimary}
+            disabled={
+              tab === "fresh"
+                ? !canSubmitFresh
+                : tab === "code"
+                  ? !canSubmitCode
+                  : !canSubmitJoin
+            }
+          >
+            {tab === "join" ? "Continue" : "Create server"}
+          </button>
+        </div>
+      </form>
+  );
+}
+
+export interface InviteExportModalProps {
+  open?: boolean;
+  server: StudyServer;
+  origin?: string;
+  onClose: () => void;
+}
+
+export function InviteExportModal({
+  open = true,
+  server,
+  origin,
+  onClose,
+}: InviteExportModalProps) {
+  const titleId = useId();
+  const linkInputId = useId();
+  const [copiedKind, setCopiedKind] = useState<"link" | "code" | null>(null);
+
+  const inviteUrl = useMemo(() => {
+    const resolvedOrigin =
+      origin ??
+      (typeof window !== "undefined" && window.location.origin
+        ? window.location.origin
+        : "https://sylf.app");
+    return buildServerInviteUrl(server.inviteCode, resolvedOrigin);
+  }, [server.inviteCode, origin]);
+
+  const dslCode = useMemo(() => exportServerToDsl(server), [server]);
+
+  useEffect(() => {
+    if (!copiedKind) return;
+    const timer = window.setTimeout(() => setCopiedKind(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedKind]);
+
+  const copyText = async (text: string, kind: "link" | "code") => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKind(kind);
+    } catch {
+      setCopiedKind(null);
+    }
+  };
+
+  const downloadDsl = () => {
+    const slug =
+      server.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || "server";
+    const blob = new Blob([dslCode], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${slug}.sylf`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <RoomsDialog
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      className={styles.dialogMd}
+    >
+      <div className={styles.header}>
+        <h2 id={titleId} className={styles.title}>
+          Invite &amp; export · {server.name}
+        </h2>
+        <button
+          type="button"
+          className={styles.closeBtn}
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <div className={styles.body}>
+        <div className={styles.field}>
+          <label htmlFor={linkInputId} className={styles.label}>
+            Portable invite link
+          </label>
+          <div className={styles.copyRow}>
+            <input
+              id={linkInputId}
+              type="text"
+              readOnly
+              className={`${styles.input} ${styles.inputMono}`}
+              value={inviteUrl}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button
+              type="button"
+              className={styles.btnPrimary}
+              onClick={() => void copyText(inviteUrl, "link")}
+            >
+              {copiedKind === "link" ? <Check size={14} /> : <Copy size={14} />}
+              {copiedKind === "link" ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.field}>
+          <div className={styles.labelRow}>
+            <span className={styles.label}>Server DSL (.sylf)</span>
+            <div className={styles.copyRow}>
+              <button
+                type="button"
+                className={styles.btnGhostSmall}
+                onClick={() => void copyText(dslCode, "code")}
+              >
+                {copiedKind === "code" ? <Check size={13} /> : <Copy size={13} />}
+                {copiedKind === "code" ? "Copied" : "Copy code"}
+              </button>
+              <button
+                type="button"
+                className={styles.btnGhostSmall}
+                onClick={downloadDsl}
+              >
+                <Download size={13} />
+                Download .sylf
+              </button>
+            </div>
+          </div>
+          <pre className={styles.codeBox}>{dslCode}</pre>
+        </div>
+      </div>
+
+      <div className={styles.footer}>
+        <button
+          type="button"
+          className={styles.btnSecondary}
+          onClick={onClose}
+          autoFocus
+        >
+          Done
+        </button>
+      </div>
+    </RoomsDialog>
+  );
+}

@@ -868,6 +868,247 @@ export const MOCK_RANKINGS_DATA = {
   totalPlayers: 154,
 };
 
+let mockUserPrivacy = {
+  userId: 1,
+  profileVisibility: "PUBLIC",
+  showOnlineStatus: "PUBLIC",
+  showCurrentSession: "PUBLIC",
+  showStudyHours: "FRIENDS",
+  showRank: "PUBLIC",
+  showAchievements: "PUBLIC",
+  allowFriendRequests: "PUBLIC",
+  allowDirectMessages: "FRIENDS",
+};
+
+interface MockChatParticipant {
+  id: number;
+  name: string | null;
+  username: string;
+  hunterRank: string;
+  level: number;
+  avatarUrl: string | null;
+  activeAvatar: string;
+  activeFrame: string;
+  activeTitle?: string | null;
+  isOnline: boolean;
+  lastSeenAt?: string | null;
+}
+
+interface MockChatMessage {
+  id: number;
+  content: string;
+  createdAt: string;
+  senderId: number;
+  sender: {
+    id: number;
+    name: string | null;
+    username: string;
+    hunterRank: string;
+    level: number;
+    avatarUrl: string | null;
+    activeAvatar: string;
+  };
+}
+
+interface MockConversationThread {
+  id: number;
+  name: string | null;
+  avatarUrl: string | null;
+  isGroup: boolean;
+  createdBy: number;
+  createdAt: string;
+  updatedAt: string;
+  participants: MockChatParticipant[];
+  messages: MockChatMessage[];
+}
+
+const MOCK_PARTICIPANT_DIRECTORY: Record<number, MockChatParticipant> = {
+  1: {
+    id: MOCK_STUDENT_USER.id,
+    name: MOCK_STUDENT_USER.name,
+    username: MOCK_STUDENT_USER.username,
+    hunterRank: MOCK_STUDENT_USER.hunterRank,
+    level: MOCK_STUDENT_USER.level,
+    avatarUrl: null,
+    activeAvatar: MOCK_STUDENT_USER.activeAvatar || "class_scholar",
+    activeFrame: MOCK_STUDENT_USER.activeFrame || "none",
+    activeTitle: MOCK_STUDENT_USER.activeTitle || null,
+    isOnline: true,
+    lastSeenAt: new Date().toISOString(),
+  },
+  2: {
+    id: 2,
+    name: "Cha Hae-In",
+    username: "swordsinger",
+    hunterRank: "S",
+    level: 38,
+    avatarUrl: null,
+    activeAvatar: "class_dancer",
+    activeFrame: "frame_gold",
+    activeTitle: "Sword Saint",
+    isOnline: true,
+    lastSeenAt: new Date().toISOString(),
+  },
+  3: {
+    id: 3,
+    name: "Yoo Jin-Ho",
+    username: "guild_master",
+    hunterRank: "B",
+    level: 22,
+    avatarUrl: null,
+    activeAvatar: "class_scholar",
+    activeFrame: "none",
+    activeTitle: "Guild Vice-Master",
+    isOnline: false,
+    lastSeenAt: "2026-09-11T09:30:00.000Z",
+  },
+  4: {
+    id: 4,
+    name: "Go Gun-Hee",
+    username: "association_head",
+    hunterRank: "S",
+    level: 65,
+    avatarUrl: null,
+    activeAvatar: "class_scholar",
+    activeFrame: "frame_diamond",
+    activeTitle: "Association Chairman",
+    isOnline: false,
+    lastSeenAt: "2026-09-10T12:00:00.000Z",
+  },
+};
+
+function toMockSender(p: MockChatParticipant): MockChatMessage["sender"] {
+  return {
+    id: p.id,
+    name: p.name,
+    username: p.username,
+    hunterRank: p.hunterRank,
+    level: p.level,
+    avatarUrl: p.avatarUrl,
+    activeAvatar: p.activeAvatar,
+  };
+}
+
+let mockNextMessageId = 9005;
+let mockNextConversationId = 410;
+
+const mockConversationThreads = new Map<number, MockConversationThread>([
+  [
+    401,
+    {
+      id: 401,
+      name: null,
+      avatarUrl: null,
+      isGroup: false,
+      createdBy: 1,
+      createdAt: "2026-09-10T08:00:00.000Z",
+      updatedAt: "2026-09-11T11:25:00.000Z",
+      participants: [MOCK_PARTICIPANT_DIRECTORY[1], MOCK_PARTICIPANT_DIRECTORY[2]],
+      messages: [
+        {
+          id: 9001,
+          content: "Are you running another 50/10 algorithms block tonight?",
+          createdAt: "2026-09-11T11:18:00.000Z",
+          senderId: 2,
+          sender: toMockSender(MOCK_PARTICIPANT_DIRECTORY[2]),
+        },
+        {
+          id: 9002,
+          content: "Yes — finishing dynamic programming drills in the Study lounge.",
+          createdAt: "2026-09-11T11:25:00.000Z",
+          senderId: 1,
+          sender: toMockSender(MOCK_PARTICIPANT_DIRECTORY[1]),
+        },
+      ],
+    },
+  ],
+  [
+    402,
+    {
+      id: 402,
+      name: "Ahjin Raid Squad",
+      avatarUrl: null,
+      isGroup: true,
+      createdBy: 1,
+      createdAt: "2026-09-09T14:00:00.000Z",
+      updatedAt: "2026-09-11T10:40:00.000Z",
+      participants: [
+        MOCK_PARTICIPANT_DIRECTORY[1],
+        MOCK_PARTICIPANT_DIRECTORY[2],
+        MOCK_PARTICIPANT_DIRECTORY[3],
+      ],
+      messages: [
+        {
+          id: 9003,
+          content: "Organic chemistry problem set review starts at 7 PM!",
+          createdAt: "2026-09-11T10:32:00.000Z",
+          senderId: 3,
+          sender: toMockSender(MOCK_PARTICIPANT_DIRECTORY[3]),
+        },
+        {
+          id: 9004,
+          content: "Drop into Focus Party when you're ready.",
+          createdAt: "2026-09-11T10:40:00.000Z",
+          senderId: 2,
+          sender: toMockSender(MOCK_PARTICIPANT_DIRECTORY[2]),
+        },
+      ],
+    },
+  ],
+]);
+
+function serializeMockConversationList() {
+  return Array.from(mockConversationThreads.values())
+    .map((thread) => {
+      const last = thread.messages[thread.messages.length - 1] ?? null;
+      const other = !thread.isGroup
+        ? thread.participants.find((p) => p.id !== MOCK_STUDENT_USER.id)
+        : null;
+      return {
+        id: thread.id,
+        name: thread.isGroup
+          ? thread.name || "Group Chat"
+          : other?.name || other?.username || "Scholar",
+        avatarUrl: thread.avatarUrl,
+        isGroup: thread.isGroup,
+        hasUnread: thread.id === 402,
+        participants: thread.participants.map((p) => ({
+          id: p.id,
+          name: p.name,
+          username: p.username,
+          hunterRank: p.hunterRank,
+          level: p.level,
+          avatarUrl: p.avatarUrl,
+          activeAvatar: p.activeAvatar,
+          activeFrame: p.activeFrame,
+          isOnline: p.isOnline,
+        })),
+        lastMessage: last
+          ? {
+              content: last.content,
+              senderName: last.sender.name || last.sender.username,
+              senderId: last.senderId,
+              createdAt: last.createdAt,
+            }
+          : null,
+        updatedAt: last?.createdAt ?? thread.updatedAt,
+      };
+    })
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+}
+
+function serializeMockConversationDetail(thread: MockConversationThread) {
+  return {
+    id: thread.id,
+    name: thread.name,
+    avatarUrl: thread.avatarUrl,
+    isGroup: thread.isGroup,
+    createdBy: thread.createdBy,
+    createdAt: thread.createdAt,
+    participants: thread.participants,
+  };
+}
+
 export const MOCK_API_RESPONSES: Record<string, unknown> = {
   "/api/user/stats": MOCK_STUDENT_USER,
 
@@ -1641,8 +1882,209 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
       }
+      if (urlStr.includes("/api/user/privacy")) {
+        try {
+          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
+          const allowed = [
+            "profileVisibility",
+            "showOnlineStatus",
+            "showCurrentSession",
+            "showStudyHours",
+            "showRank",
+            "showAchievements",
+            "allowFriendRequests",
+            "allowDirectMessages",
+          ] as const;
+          const next = { ...mockUserPrivacy } as Record<string, unknown>;
+          for (const key of allowed) {
+            if (typeof body[key] === "string") next[key] = body[key];
+          }
+          mockUserPrivacy = next as typeof mockUserPrivacy;
+        } catch {}
+        return new Response(
+          JSON.stringify({ message: "Privacy settings updated", data: mockUserPrivacy }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      const convMsgItemMatch = urlStr.match(/\/api\/conversations\/(\d+)\/messages\/(\d+)/);
+      if (convMsgItemMatch) {
+        const convId = Number(convMsgItemMatch[1]);
+        const msgId = Number(convMsgItemMatch[2]);
+        const thread = mockConversationThreads.get(convId);
+        if (!thread) {
+          return new Response(JSON.stringify({ error: "Conversation not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (init.method === "DELETE") {
+          thread.messages = thread.messages.filter((m) => m.id !== msgId);
+          return new Response(JSON.stringify({ success: true }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        let content = "";
+        try {
+          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
+          content = typeof body.content === "string" ? body.content.trim() : "";
+        } catch {}
+        const targetMsg = thread.messages.find((m) => m.id === msgId);
+        if (!targetMsg) {
+          return new Response(JSON.stringify({ error: "Message not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        if (content) targetMsg.content = content;
+        return new Response(JSON.stringify(targetMsg), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const convMsgsPostMatch = urlStr.match(/\/api\/conversations\/(\d+)\/messages(?:\?|$)/);
+      if (convMsgsPostMatch) {
+        const convId = Number(convMsgsPostMatch[1]);
+        const thread = mockConversationThreads.get(convId);
+        if (!thread) {
+          return new Response(JSON.stringify({ error: "Conversation not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        let content = "";
+        try {
+          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
+          content = typeof body.content === "string" ? body.content.trim() : "";
+        } catch {}
+        const nowIso = new Date().toISOString();
+        const me = MOCK_PARTICIPANT_DIRECTORY[1];
+        const created: MockChatMessage = {
+          id: mockNextMessageId++,
+          content: content || "Message",
+          createdAt: nowIso,
+          senderId: me.id,
+          sender: toMockSender(me),
+        };
+        thread.messages.push(created);
+        thread.updatedAt = nowIso;
+        return new Response(JSON.stringify(created), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      const convPatchMatch = urlStr.match(/\/api\/conversations\/(\d+)(?:\?|$)/);
+      if (convPatchMatch) {
+        const convId = Number(convPatchMatch[1]);
+        const thread = mockConversationThreads.get(convId);
+        if (!thread) {
+          return new Response(JSON.stringify({ error: "Conversation not found" }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        try {
+          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
+          if (typeof body.name === "string" && body.name.trim()) {
+            thread.name = body.name.trim();
+          }
+          if (body.avatarUrl !== undefined) {
+            thread.avatarUrl = typeof body.avatarUrl === "string" ? body.avatarUrl : null;
+          }
+          if (Array.isArray(body.addMemberIds)) {
+            for (const rawId of body.addMemberIds) {
+              const uid = Number(rawId);
+              if (!thread.participants.some((p) => p.id === uid)) {
+                const profile = MOCK_PARTICIPANT_DIRECTORY[uid] ?? {
+                  id: uid,
+                  name: `Scholar #${uid}`,
+                  username: `scholar_${uid}`,
+                  hunterRank: "C",
+                  level: 10,
+                  avatarUrl: null,
+                  activeAvatar: "class_scholar",
+                  activeFrame: "none",
+                  isOnline: true,
+                };
+                thread.participants.push(profile);
+              }
+            }
+          }
+          if (Array.isArray(body.removeMemberIds)) {
+            const removeSet = new Set(body.removeMemberIds.map(Number));
+            thread.participants = thread.participants.filter((p) => !removeSet.has(p.id));
+          }
+          thread.updatedAt = new Date().toISOString();
+        } catch {}
+        return new Response(
+          JSON.stringify({ conversation: serializeMockConversationDetail(thread) }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
       if (urlStr.includes("/api/conversations")) {
-        return new Response(JSON.stringify({ success: true, id: 99 }), {
+        let participantIds: number[] = [];
+        let name: string | undefined;
+        let isGroup = false;
+        let avatarUrl: string | null = null;
+        try {
+          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
+          participantIds = Array.isArray(body.participantIds)
+            ? body.participantIds.map(Number).filter((id: number) => Number.isFinite(id) && id > 0)
+            : [];
+          name = typeof body.name === "string" ? body.name.trim() : undefined;
+          isGroup = Boolean(body.isGroup);
+          avatarUrl = typeof body.avatarUrl === "string" ? body.avatarUrl : null;
+        } catch {}
+
+        const allIds = Array.from(new Set([MOCK_STUDENT_USER.id, ...participantIds]));
+        if (!isGroup && allIds.length === 2) {
+          const existing = Array.from(mockConversationThreads.values()).find(
+            (t) =>
+              !t.isGroup &&
+              t.participants.length === 2 &&
+              allIds.every((id) => t.participants.some((p) => p.id === id))
+          );
+          if (existing) {
+            return new Response(JSON.stringify({ id: existing.id, existing: true }), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            });
+          }
+        }
+
+        const newId = mockNextConversationId++;
+        const nowIso = new Date().toISOString();
+        const participants = allIds.map(
+          (id) =>
+            MOCK_PARTICIPANT_DIRECTORY[id] ?? {
+              id,
+              name: `Scholar #${id}`,
+              username: `scholar_${id}`,
+              hunterRank: "C",
+              level: 10,
+              avatarUrl: null,
+              activeAvatar: "class_scholar",
+              activeFrame: "none",
+              isOnline: true,
+            }
+        );
+        mockConversationThreads.set(newId, {
+          id: newId,
+          name: isGroup ? name || "Group Chat" : null,
+          avatarUrl: isGroup ? avatarUrl : null,
+          isGroup,
+          createdBy: MOCK_STUDENT_USER.id,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          participants,
+          messages: [],
+        });
+
+        return new Response(JSON.stringify({ success: true, id: newId }), {
           status: 201,
           headers: { "Content-Type": "application/json" },
         });
@@ -1857,6 +2299,61 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
     }
 
     // ── Dynamic GET Handlers ───────────────────────────────────────────
+    if (urlStr.endsWith("/api/user/privacy") || urlStr.includes("/api/user/privacy?")) {
+      return new Response(JSON.stringify(mockUserPrivacy), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const getConvMsgsMatch = urlStr.match(/\/api\/conversations\/(\d+)\/messages(?:\?(.*))?$/);
+    if (getConvMsgsMatch) {
+      const convId = Number(getConvMsgsMatch[1]);
+      const thread = mockConversationThreads.get(convId);
+      if (!thread) {
+        return new Response(JSON.stringify({ error: "Conversation not found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const parsedUrl = new URL(urlStr, "https://localhost");
+      const after = Number(parsedUrl.searchParams.get("after") || "0");
+      const messages = Number.isFinite(after) && after > 0
+        ? thread.messages.filter((m) => m.id > after)
+        : thread.messages;
+      return new Response(JSON.stringify({ messages }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    const getConvDetailMatch = urlStr.match(/\/api\/conversations\/(\d+)(?:\?(.*))?$/);
+    if (getConvDetailMatch) {
+      const convId = Number(getConvDetailMatch[1]);
+      const thread = mockConversationThreads.get(convId);
+      if (!thread) {
+        return new Response(JSON.stringify({ error: "Conversation not found" }), {
+          status: 404,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          conversation: serializeMockConversationDetail(thread),
+          messages: thread.messages,
+          hasMore: false,
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    }
+
+    if (urlStr.endsWith("/api/conversations") || urlStr.includes("/api/conversations?")) {
+      return new Response(JSON.stringify(serializeMockConversationList()), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     if (urlStr.endsWith("/api/user/focus-backgrounds") || urlStr.includes("/api/user/focus-backgrounds?")) {
       return new Response(
         JSON.stringify({

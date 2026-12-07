@@ -161,12 +161,6 @@ const FEATURED_BADGE_CHOICES: ReadonlyArray<{ id: string; label: string }> = [
   { id: "early", label: "Early Adopter" },
 ];
 
-const NAME_SWATCHES = [
-  "#f8fafc", "#fde68a", "#fbcfe8", "#f9a8d4", "#f472b6", "#fb7185", "#fdba74", "#fcd34d",
-  "#bef264", "#86efac", "#5eead4", "#67e8f9", "#7dd3fc", "#93c5fd", "#a5b4fc", "#c4b5fd",
-  "#d8b4fe", "#f0abfc", "#e2e8f0", "#1e293b", "#4c1d95", "#9d174d", "#065f46", "#0c4a6e",
-];
-
 const PRESET_ITEMS: readonly ProfileStyleOptionMeta<string>[] = PROFILE_STYLE_PRESETS.map((p) => ({
   id: p.id,
   label: p.label,
@@ -853,14 +847,14 @@ export function ProfileCustomizationStudio({
         <div className={cx(styles.stack, !nameUsesColors && styles.dimmed)}>
           <SwatchRow
             label="Name colour"
-            swatches={NAME_SWATCHES}
+            swatches={darkSurface ? ACCENT_SWATCHES_DARK : ACCENT_SWATCHES_LIGHT}
             value={style.nameColor}
             onPick={(hex) => tweak({ nameColor: hex })}
             onAuto={() => tweak({ nameColor: null })}
           />
           <SwatchRow
             label="Name gradient end"
-            swatches={NAME_SWATCHES}
+            swatches={darkSurface ? ACCENT_SWATCHES_DARK : ACCENT_SWATCHES_LIGHT}
             value={style.nameColorEnd}
             onPick={(hex) => tweak({ nameColorEnd: hex })}
             onAuto={() => tweak({ nameColorEnd: null })}
@@ -1069,7 +1063,7 @@ export function ProfileCustomizationStudio({
         size="md"
         renderPreview={(item) => (
           <span className={cx(styles.previewSurface, styles.previewTall, profileCardSkinClass({ cardStyle: style.cardStyle, borderStyle: "none" }))} style={cardVars}>
-            <ProfileEffectLayer effect={item.id} density={style.effectDensity === "lush" ? "balanced" : "subtle"} />
+            <ProfileEffectLayer effect={item.id} density={style.effectDensity === "lush" ? "balanced" : "subtle"} surface={darkSurface ? "dark" : "light"} />
           </span>
         )}
       />
@@ -1535,7 +1529,7 @@ export function ProfileCustomizationStudio({
   };
 
   return (
-    <div className={styles.studioRoot}>
+    <div className={styles.studioRoot} data-motion={previewMotion ? undefined : "off"}>
       <div className={styles.topBar}>
         <div className={styles.topTitleGroup}>
           <span className={styles.topMark} style={{ background: `linear-gradient(135deg, ${style.primaryColor}, ${vars["--ps-accent"]})` }} aria-hidden="true">
@@ -1636,7 +1630,7 @@ export function ProfileCustomizationStudio({
           )}
         </div>
 
-        <div className={styles.previewCol} data-motion={previewMotion ? undefined : "off"}>
+        <div className={styles.previewCol}>
           <div className={styles.previewHeader}>
             <span className={styles.previewEyebrow}>
               <span className={styles.liveDot} aria-hidden="true" />

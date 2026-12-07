@@ -256,6 +256,11 @@ const LIGHT_BANNERS = new Set<string>(
 );
 
 /** Whether the banner behind a pattern is light, so the pattern ink flips dark. */
+/** Whether a profile's card colour is light or dark, for surface-aware visuals. */
+export function profileSurfaceTone(style: Pick<ProfileStyleConfig, "primaryColor">): "light" | "dark" {
+  return isDarkColor(style.primaryColor) ? "dark" : "light";
+}
+
 export function isLightBanner(style: ProfileStyleConfig, hasImage: boolean): boolean {
   if (style.bannerMode === "animated") return LIGHT_BANNERS.has(style.bannerAnimated);
   if (style.bannerMode === "image" && hasImage) return false;
@@ -448,7 +453,12 @@ export const StyledDisplayName = memo(function StyledDisplayName({
 
   return (
     <span className={cx(styles.displayNameWrap, className)}>
-      <span className={cx(styles.displayNameText, effectCls)} data-text={name} data-name-effect={style.nameEffect}>
+      <span
+        className={cx(styles.displayNameText, effectCls)}
+        data-text={name}
+        data-name-effect={style.nameEffect}
+        data-surface={profileSurfaceTone(style)}
+      >
         {name}
       </span>
       {style.customTag && (
@@ -525,7 +535,7 @@ export const ProfileMiniCard = memo(function ProfileMiniCard({
       style={vars as CSSProperties}
     >
       <ProfileBackgroundLayer style={style} />
-      <ProfileEffectLayer effect={style.profileEffect} density="subtle" />
+      <ProfileEffectLayer effect={style.profileEffect} density="subtle" surface={profileSurfaceTone(style)} />
       {!isRow && (
         <div className={styles.miniBanner}>
           <ProfileBanner bannerUrl={bannerUrl} style={style} height={46} density="subtle" />

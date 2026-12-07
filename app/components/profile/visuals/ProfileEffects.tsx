@@ -743,12 +743,15 @@ export const ParticleField = memo(function ParticleField({
 export interface ProfileEffectLayerProps {
   effect: ProfileEffectId;
   density?: EffectDensity;
+  /** Card polarity: light cards deepen the (mostly luminous) particles so they stay visible. */
+  surface?: "light" | "dark";
   className?: string;
 }
 
 export const ProfileEffectLayer = memo(function ProfileEffectLayer({
   effect,
   density = "balanced",
+  surface = "dark",
   className,
 }: ProfileEffectLayerProps) {
   if (effect === "none") return null;
@@ -760,7 +763,7 @@ export const ProfileEffectLayer = memo(function ProfileEffectLayer({
       groups={spec.groups}
       ambient={spec.ambient}
       density={density}
-      className={className}
+      className={cx(surface === "light" && s.onLight, className)}
     />
   );
 });

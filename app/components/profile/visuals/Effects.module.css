@@ -690,3 +690,10 @@
 :global([data-aloft-motion-reduced="true"]) .layer * {
   animation-play-state: paused !important;
 }
+
+/* Light cards: deepen luminous particles and outline them in the card accent. */
+.onLight {
+  filter: saturate(1.8) brightness(0.82)
+    drop-shadow(0 0 0.8px color-mix(in srgb, var(--ps-accent, #6d28d9) 85%, transparent))
+    drop-shadow(0 0 3px color-mix(in srgb, var(--ps-accent, #6d28d9) 32%, transparent));
+}

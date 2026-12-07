@@ -27,6 +27,7 @@ import {
   ProfileBackgroundLayer,
   ProfileBanner,
   ProfileEffectLayer,
+  profileSurfaceTone,
   profileCardSkinClass,
   StatusThoughtBubble,
   StyledDisplayName,
@@ -984,7 +985,7 @@ function DiscordProfileCard({
       style={compiledVars as React.CSSProperties}
     >
       <ProfileBackgroundLayer style={style} />
-      <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} />
+      <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} surface={profileSurfaceTone(style)} />
 
       {/* Floating Hero Controls */}
       {!previewMode && (

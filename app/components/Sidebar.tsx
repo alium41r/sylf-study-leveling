@@ -187,7 +187,7 @@ function SpaceRail({
                 <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
               ) : null}
             </span>
-            <span className="max-w-full truncate px-1 font-sans text-[11px] font-bold leading-none tracking-wide">
+            <span className="max-w-full truncate font-sans text-[11px] font-bold leading-none tracking-wide">
               {destination.label}
               {destination.adminOnly ? <span className="sr-only"> (admin)</span> : null}
             </span>

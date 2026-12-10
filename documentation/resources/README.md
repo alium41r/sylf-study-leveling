@@ -9,7 +9,8 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 | Rail entry and home grid | `app/resources/`, `lib/spaces-navigation.ts` | Four squircle cards (Topicals, Past papers, Notes, Worksheet generator). They open nothing yet. |
 | Reader | `app/components/pdf-reader/` | Done for Phase 1. Reached only through the development page below until the library exists. |
 | Shared reader core | `lib/notes/reader/` | Shared with Sylf Native through `@sylf/shared`. |
-| Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. Needs migration `20261210000000_resource_annotations` applied. |
+| Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. |
+| File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. Needs migration `20261210020000_resource_documents` applied. No upload or publishing screen yet. |
 | Library, browsing, search, generator | — | Phases 2 to 5. |
 
 ## Access and exposure
@@ -42,15 +43,35 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
 
 ### Rules for the phases still to come
 
-- **Phase 2, files.**
-  - PDFs and cropped question images live only in a private bucket.
-  - The file route checks `requireResourcesAccess` and the document's PUBLISHED state each time, then returns a signed URL that lives `SIGNED_URL_SECONDS` (120 s). The bucket is never public.
-  - File responses carry `X-Robots-Tag`, `Cache-Control: private, no-store` and `Content-Disposition: inline`.
-  - Each open is logged per student, with a daily cap, so bulk downloading is visible and stopped.
+- **Phase 2, files.** The file route, presigned URLs, response headers and per-student open log with its daily cap are done (see Files). Still to come:
+  - Cropped question images also live only in the private bucket.
+  - Uploads go straight to the bucket with presigned `PUT` URLs from an administrator-only route; `presignR2` already signs `PUT`, `HEAD` and `DELETE`.
+  - A presigned URL cannot carry `X-Robots-Tag`. It is a signed request on R2's S3 endpoint, which nothing can crawl.
 - **Phase 2, ink keys.** Ink keys are limited to published documents' hashes. Phase 5 limits `worksheet:` keys to worksheets the student owns.
 - **Phase 5, worksheets.**
   - Generated worksheets and downloads carry no Sylf name, logo, URL or account details in headers, footers, metadata or file names. PDF metadata `Producer` and `Creator` are set to empty.
   - Each question keeps its Cambridge reference (for example 9709/12/M/J/21 Q4).
+
+## Files
+
+Library PDFs live in a private Cloudflare R2 bucket and reach the browser only through presigned URLs. File bytes never pass through the app's servers, so Vercel's request limits and bandwidth play no part.
+
+- **Bucket.** `sylf-library`, Standard storage class, with no `r2.dev` URL and no custom domain. Its CORS rule allows only `GET` and `HEAD` with the `Range` header and exposes `Content-Length`, `Content-Range`, `Accept-Ranges` and `ETag`. Each deployment's origin must be added to that rule before its reader can stream files; today only `http://localhost:3000` is listed.
+- **Credentials.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, from an R2 API token with Object Read & Write on that one bucket only. They belong in `.env.local` and the deployment's environment, never in git. `r2Config()` returns null if any is missing or malformed, and the file route then answers 503 without signing anything.
+- **Keys.** Files are content-addressed. A PDF with SHA-256 `h` is stored at `pdf/<first two hex characters of h>/h.pdf`, so a re-upload never duplicates a file, and the storage key and the ink key `pdf:h` always agree.
+- **Signing** (`lib/resources/server/r2.ts`). AWS Signature Version 4 in query-string form, with region `auto`, written with `node:crypto` (no SDK). It is checked against AWS's published example. A reading URL asks R2 to answer with `Content-Type: application/pdf`, `Content-Disposition: inline` (never a download with a file name) and `Cache-Control: private, no-store`.
+- **Documents** (`ResourceDocument`). Each has a kind (`PAST_PAPER`, `TOPICAL` or `NOTE`), a status (`DRAFT` or `PUBLISHED`), a title, a SHA-256, a size and a page count. Database checks keep these values sane, and RLS is enabled with `anon` and `authenticated` revoked.
+- **File route** (`GET /api/resources/documents/[id]/file`).
+  1. `requireResourcesAccess`, then a limit of 30 calls a minute.
+  2. The document must exist and be `PUBLISHED`; a draft, a missing document and a malformed id all answer 404.
+  3. The open is recorded in `ResourceFileOpen`. A student may open 60 different documents in any rolling 24 hours (`FILE_OPEN_LIMITS`), and reopening one already opened in that time does not count. Past the cap the route answers 429.
+  4. The answer is `{ url, expiresAt, key, bytes, pageCount }`, sent with `private, no-store` and `X-Robots-Tag`. The URL lives `SIGNED_URL_SECONDS` (120 s).
+- **Long reads.** When a library URL expires mid-read, the reader already has the file. pdf.js shows the first pages from range requests, then keeps fetching the rest in the background (`disableAutoFetch: false` for URL sources).
+- **Checked against the live bucket** (10 December 2026):
+  - a presigned upload, read and delete succeed;
+  - a range request answers 206, with the CORS headers above;
+  - an expired URL, a URL whose expiry was edited, and a signature reused for another file are each refused (403);
+  - unsigned requests are refused (400 at the S3 endpoint, 401 at `r2.dev`).
 
 ## The reader
 

@@ -15,7 +15,9 @@ export interface PdfPageSize { width: number; height: number }
 async function open(input: PdfInput): Promise<{ doc: PDFDocumentProxy; close(): Promise<void> }> {
   const pdf = await pdfjs();
   const common = { enableXfa: false, cMapUrl: `${BASE}cmaps/`, cMapPacked: true, standardFontDataUrl: `${BASE}standard_fonts/`, wasmUrl: `${BASE}wasm/`, iccUrl: `${BASE}iccs/`, useSystemFonts: false };
-  const task = "url" in input ? pdf.getDocument({ ...common, url: input.url, disableAutoFetch: true }) : pdf.getDocument({ ...common, data: (await input.bytes()).slice() });
+  // A library URL is presigned and dies after SIGNED_URL_SECONDS, so after the first pages arrive pdf.js keeps fetching the rest in
+  // the background (R2 charges nothing for it); a page reached after the URL expired is then already here.
+  const task = "url" in input ? pdf.getDocument({ ...common, url: input.url, disableAutoFetch: false }) : pdf.getDocument({ ...common, data: (await input.bytes()).slice() });
   try {
     return { doc: await task.promise, close: () => task.destroy() };
   } catch (error) {

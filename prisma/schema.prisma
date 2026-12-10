@@ -237,6 +237,7 @@ model User {
 
   // Resources
   resourceAnnotations ResourceAnnotation[]
+  resourceFileOpens   ResourceFileOpen[]
 
   // AI
   aiMemories     AiMemory[]
@@ -1820,4 +1821,38 @@ model ResourceAnnotation {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, documentKey, page])
+}
+
+/// A file in the Resources library (lib/resources/server/r2.ts). The PDF lives in the private R2 bucket under its SHA-256, so the
+/// same file is stored once and its ink key is `pdf:<sha256>`. Students see only PUBLISHED documents.
+model ResourceDocument {
+  id          String             @id @default(uuid()) @db.Uuid
+  /// PAST_PAPER, TOPICAL or NOTE.
+  kind        String
+  /// DRAFT until an administrator publishes it.
+  status      String             @default("DRAFT")
+  title       String
+  /// Lowercase hex SHA-256 of the PDF; also its storage key.
+  sha256      String             @unique
+  bytes       Int
+  pageCount   Int?
+  publishedAt DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  opens       ResourceFileOpen[]
+
+  @@index([status, kind])
+}
+
+/// One student opening one Resources file, kept so bulk downloading is visible and capped per day.
+model ResourceFileOpen {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     Int
+  documentId String           @db.Uuid
+  openedAt   DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   ResourceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, openedAt])
+  @@index([documentId])
 }

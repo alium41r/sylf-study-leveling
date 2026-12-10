@@ -1,6 +1,7 @@
 "use client";
 // The reader's one bar, kept to what students use: Read or Write, the four tools, three colours and three sizes, undo and redo,
 // the page and the zoom. Built from the Aloft kit, so every theme, shape and colour the student chose applies.
+import { useState } from "react";
 import { ArrowLeft, Eraser, Hand, Highlighter, Lasso, Minus, PenLine, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { IconButton, Segmented } from "@/app/components/aloft/ui";
 import { ERASER_RANGE, QUICK_ERASERS, QUICK_WIDTHS, type InkToolState } from "@/lib/notes/reader";
@@ -41,6 +42,33 @@ interface Props {
   selection: ToolbarSelection | null;
 }
 
+/** The page number, typed freely and applied on Enter or when the field is left, so it can be cleared and retyped. */
+function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage(index: number): void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    const n = Number(draft);
+    setDraft(null);
+    if (draft?.trim() && Number.isInteger(n) && n >= 1 && n <= pages) onPage(n - 1);
+  };
+  return (
+    <label className={s.pageJump}>
+      <span className="sr-only">Page</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        value={draft ?? String(page + 1)}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 4))}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } else if (e.key === "Escape") setDraft(null); }}
+        aria-label={`Page, of ${pages}`}
+      />
+      <span aria-hidden>/ {pages}</span>
+    </label>
+  );
+}
+
 export default function ReaderToolbar(p: Props) {
   const inking = p.tool.tool === "pen" || p.tool.tool === "highlighter";
   const current = (TOOLS.some((t) => t.value === p.tool.tool) ? p.tool.tool : "pen") as Tool;
@@ -70,22 +98,22 @@ export default function ReaderToolbar(p: Props) {
         ]} />
         {p.mode === "write" ? (
           <>
-            <div className={s.tools} role="radiogroup" aria-label="Tool">
+            <div className={s.tools} role="group" aria-label="Tool">
               {TOOLS.map((t) => (
-                <button key={t.value} type="button" role="radio" aria-checked={current === t.value} aria-label={t.label} title={t.label} className={s.tool} onClick={() => pick(t.value)}>{t.icon}</button>
+                <button key={t.value} type="button" aria-pressed={current === t.value} aria-label={t.label} title={t.label} className={s.tool} onClick={() => pick(t.value)}>{t.icon}</button>
               ))}
             </div>
             {inking ? (
-              <div className={s.swatches} role="radiogroup" aria-label="Colour">
+              <div className={s.swatches} role="group" aria-label="Colour">
                 {quick.map((colour) => (
-                  <button key={colour} type="button" role="radio" aria-checked={p.tool.color.toLowerCase() === colour.toLowerCase()} aria-label={`Colour ${colour}`} className={s.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => p.onTool({ ...p.tool, color: colour })} />
+                  <button key={colour} type="button" aria-pressed={p.tool.color.toLowerCase() === colour.toLowerCase()} aria-label={`Colour ${colour}`} className={s.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => p.onTool({ ...p.tool, color: colour })} />
                 ))}
               </div>
             ) : null}
             {p.tool.tool !== "lasso" ? (
-              <div className={s.sizes} role="radiogroup" aria-label={p.tool.tool === "eraser" ? "Eraser size" : "Line width"}>
+              <div className={s.sizes} role="group" aria-label={p.tool.tool === "eraser" ? "Eraser size" : "Line width"}>
                 {sizes.map((value, i) => (
-                  <button key={value} type="button" role="radio" aria-checked={Math.abs(size - value) < 0.01} aria-label={["Fine", "Medium", "Broad"][i]} title={["Fine", "Medium", "Broad"][i]} className={s.size}
+                  <button key={value} type="button" aria-pressed={Math.abs(size - value) < 0.01} aria-label={["Fine", "Medium", "Broad"][i]} title={["Fine", "Medium", "Broad"][i]} className={s.size}
                     onClick={() => p.onTool(p.tool.tool === "eraser" ? { ...p.tool, eraserSize: Math.max(ERASER_RANGE.min, value) } : { ...p.tool, width: value })}>
                     <span style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
                   </button>
@@ -104,11 +132,7 @@ export default function ReaderToolbar(p: Props) {
       <div className={s.group}>
         <span className={s.status} data-status={p.status} aria-live="polite">{status}</span>
         {p.pages ? (
-          <label className={s.pageJump}>
-            <span className="sr-only">Page</span>
-            <input type="number" min={1} max={p.pages} value={p.page + 1} onChange={(e) => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 1 && n <= p.pages) p.onPage(n - 1); }} aria-label={`Page, of ${p.pages}`} />
-            <span aria-hidden>/ {p.pages}</span>
-          </label>
+          <PageJump page={p.page} pages={p.pages} onPage={p.onPage} />
         ) : null}
         <IconButton label="Zoom out" icon={<Minus size={18} aria-hidden />} onClick={p.onZoomOut} disabled={!p.onZoomOut} />
         <button type="button" className={s.zoom} onClick={p.onFit} disabled={!p.onFit} title="Fit width">{Math.round(p.zoom * 100)}%</button>

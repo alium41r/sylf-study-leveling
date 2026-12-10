@@ -131,7 +131,7 @@ export default function InkCanvas(props: InkCanvasProps) {
     drawBase();
     requestLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- drawing reads the latest props through a ref
-  }, [props.width, props.height, props.camera.x, props.camera.y, props.camera.zoom, props.selection, props.tool.tool, props.tool.eraserSize, props.mode, dpr]);
+  }, [props.width, props.height, props.camera.x, props.camera.y, props.camera.zoom, props.selection, props.tool.tool, props.tool.eraserSize, props.mode, props.scene, dpr]);
   useEffect(() => {
     const scene = props.scene;
     return () => {

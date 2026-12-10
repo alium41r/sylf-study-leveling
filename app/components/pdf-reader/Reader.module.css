@@ -66,8 +66,8 @@
 }
 .tool:hover,
 .size:hover { color: var(--aloft-ink, var(--text-primary)); }
-.tool[aria-checked="true"],
-.size[aria-checked="true"] {
+.tool[aria-pressed="true"],
+.size[aria-pressed="true"] {
   background: var(--aloft-accent-wash, var(--accent-subtle));
   color: var(--aloft-accent-ink, var(--accent));
 }
@@ -87,12 +87,13 @@
   box-shadow: 0 0 0 1px var(--aloft-line, var(--border-subtle));
   cursor: pointer;
 }
-.swatch[aria-checked="true"] { box-shadow: 0 0 0 2px var(--aloft-accent, var(--accent)); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--aloft-accent, var(--accent)); }
 
 .tool:focus-visible,
 .size:focus-visible,
 .swatch:focus-visible,
 .zoom:focus-visible,
+.pageJump input:focus-visible,
 .scroller:focus-visible {
   outline: 2px solid var(--aloft-accent, var(--accent));
   outline-offset: 2px;

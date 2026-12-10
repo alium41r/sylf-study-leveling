@@ -43,17 +43,31 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
   const sizes = current_?.sizes ?? null;
   const error = current_?.error ?? null;
 
-  const sync = useMemo(() => new AnnotationSync(annotationKey, owner), [annotationKey, owner]);
-  useEffect(() => () => sync.close(), [sync]);
-  const status = useSyncExternalStore((l) => sync.subscribe(l), () => sync.status(), (): SyncStatus => "loading");
-  const scenes = useRef(new Map<number, InkScene>());
-  useEffect(() => () => { for (const scene of scenes.current.values()) scene.close(); scenes.current.clear(); }, [sync]);
-  const sceneAt = useCallback((index: number) => {
-    let scene = scenes.current.get(index);
+  // Made in an effect, not in render: React's development double-mount closes what it first made, and a closed one never saves.
+  const [sync, setSync] = useState<AnnotationSync | null>(null);
+  useEffect(() => {
+    const next = new AnnotationSync(annotationKey, owner);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- mounting an external resource: it must exist only between mount and cleanup
+    setSync(next);
+    return () => { next.close(); setSync((now) => (now === next ? null : now)); };
+  }, [annotationKey, owner]);
+  const subscribeSync = useCallback((listener: () => void) => (sync ? sync.subscribe(listener) : () => undefined), [sync]);
+  const status = useSyncExternalStore(subscribeSync, () => sync?.status() ?? "loading", (): SyncStatus => "loading");
+  // Each page's ink scene lives with the sync it was made from: another document or account never reuses one.
+  const scenes = useRef<{ sync: AnnotationSync; map: Map<number, InkScene> } | null>(null);
+  useEffect(() => () => { scenes.current?.map.forEach((scene) => scene.close()); scenes.current = null; }, []);
+  const sceneAt = useCallback((index: number): InkScene | null => {
+    if (!sync) return null;
+    let held = scenes.current;
+    if (!held || held.sync !== sync) {
+      held?.map.forEach((scene) => scene.close());
+      held = scenes.current = { sync, map: new Map() };
+    }
+    let scene = held.map.get(index);
     if (!scene) {
       const doc = sync.page(index);
       scene = new InkScene(doc, { records: pdfPageMaps(doc).ink });
-      scenes.current.set(index, scene);
+      held.map.set(index, scene);
     }
     return scene;
   }, [sync]);
@@ -193,7 +207,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
   useEffect(() => (activeScene ? watchScene(activeScene, () => setFace((n) => n + 1)) : undefined), [activeScene]);
   const goTo = (index: number) => {
     const row = stack.rows[Math.max(0, Math.min(stack.rows.length - 1, index))];
-    if (row && scroller.current) scroller.current.scrollTo({ top: pageOffset(row, GAP * zoom, stack.height, view.height), behavior: "smooth" });
+    if (row && scroller.current) scroller.current.scrollTo({ top: pageOffset(row, GAP * zoom, stack.height, view.height), behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   const zoomBy = (factor: number) => zoomAbout(zoom * factor, { x: view.width / 2, y: view.height / 3 });
 
@@ -204,7 +218,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
       const mod = event.metaKey || event.ctrlKey;
       if (mod && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) activeScene?.redo(); else activeScene?.undo(); }
       else if (mod && event.key.toLowerCase() === "y") { event.preventDefault(); activeScene?.redo(); }
-      else if ((event.key === "Delete" || event.key === "Backspace") && selection) { event.preventDefault(); sceneAt(selection.page).remove(selection.ids); setSelection(null); }
+      else if ((event.key === "Delete" || event.key === "Backspace") && selection) { event.preventDefault(); sceneAt(selection.page)?.remove(selection.ids); setSelection(null); }
       else if (event.key === "Escape" && selection) setSelection(null);
     };
     window.addEventListener("keydown", onKey);
@@ -236,21 +250,23 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
         status={status}
         selection={selection ? {
           count: selection.ids.length,
-          remove: () => { sceneAt(selection.page).remove(selection.ids); setSelection(null); },
-          bigger: () => sceneAt(selection.page).scale(selection.ids, 1.15),
-          smaller: () => sceneAt(selection.page).scale(selection.ids, 1 / 1.15),
-          recolor: (color: string) => sceneAt(selection.page).recolor(selection.ids, color),
+          remove: () => { sceneAt(selection.page)?.remove(selection.ids); setSelection(null); },
+          bigger: () => sceneAt(selection.page)?.scale(selection.ids, 1.15),
+          smaller: () => sceneAt(selection.page)?.scale(selection.ids, 1 / 1.15),
+          recolor: (color: string) => sceneAt(selection.page)?.recolor(selection.ids, color),
         } : null}
       />
       <div ref={area} className={s.area}>
         {error ? <p className={s.message} role="alert">{error}</p> : !sizes || !source ? <p className={s.message}>Opening…</p> : null}
         <div ref={stage} className={s.stage}>
           <div ref={scroller} className={s.scroller} onScroll={onScroll} onWheel={stopGlide} tabIndex={0} aria-label="Pages">
-            {sizes && source && view.width ? (
+            {sizes && source && sync && view.width ? (
               <div style={{ position: "relative", width: stack.width, height: stack.height }}>
                 {stack.rows.map((row, index) => {
                   const near = row.top + row.height > clamped.y - view.height && row.top < clamped.y + view.height * 2;
                   if (!near) return <div key={index} className={s.placeholder} style={{ top: row.top, left: row.left, width: row.width, height: row.height }} />;
+                  const scene = sceneAt(index);
+                  if (!scene) return null;
                   const x0 = Math.max(0, Math.floor((clamped.x - row.left - reachX) / SNAP) * SNAP), y0 = Math.max(0, Math.floor((clamped.y - row.top - reachY) / SNAP) * SNAP);
                   const x1 = Math.min(row.width, Math.ceil((clamped.x + view.width - row.left + reachX) / SNAP) * SNAP), y1 = Math.min(row.height, Math.ceil((clamped.y + view.height - row.top + reachY) / SNAP) * SNAP);
                   return (
@@ -259,7 +275,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
                       {x1 > x0 && y1 > y0 ? (
                         <div style={{ position: "absolute", left: x0, top: y0 }}>
                           <InkCanvas
-                            scene={sceneAt(index)}
+                            scene={scene}
                             camera={{ x: x0 / scale, y: y0 / scale, zoom: scale }}
                             width={x1 - x0}
                             height={y1 - y0}

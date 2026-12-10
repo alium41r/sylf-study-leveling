@@ -36,7 +36,7 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
   - Stage the bank in `/resource-bank/` or `/resources-staging/`; both are git-ignored.
   - A test fails if any PDF is tracked under `public/`, `app/resources/`, `lib/resources/` or the staging folder.
 - **Limits on stored ink.**
-  - Each request's body is measured as read, not trusted from `Content-Length`.
+  - Each request's body is measured as it is read (the stream stops at the limit), not trusted from `Content-Length`.
   - Each student's ink is capped at 256 MiB in all, besides the per-page and per-request limits.
   - The browser copy is deleted at sign-out.
 
@@ -65,7 +65,8 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
   - One eraser sweep is one undo step.
   - The first pen stroke makes fingers scroll.
 - **Read and Write.** In Read, touch and the mouse move the page and glide when let go; a pen still writes. In Write, one finger writes unless the page is pen-only. Two fingers always move and zoom.
-- **Pen settings** are kept in this browser under `sylf.resources.pens.v1`, read back through the shared validation (`restoreTool`).
+- **Toolbar.** Tools, colours and sizes are toggle buttons (`aria-pressed`) in labelled groups. The page number is typed freely and applied on Enter or when the field is left. Smooth page scrolling is off under reduced motion.
+- **Pen settings** are kept in this browser under `sylf.resources.pens.v1`, read back through the shared validation (`restoreTool`). The reader opens with the highlighter, in a highlighter colour even when the kept colour was a pen's.
 - **Not in v1:** text selection, search inside a PDF, typed text.
 
 ## Ink storage
@@ -75,16 +76,18 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
 - **Deterministic seed.** Every page starts from one seed with a fixed Yjs client id and paper id. Two devices that each start a page therefore keep both devices' strokes. Random seeds would leave two `ink` maps, and one device's strokes would be lost; `__tests__/lib/resources/annotation-keys.test.ts` covers this.
 - **Local first** (`annotation-sync.ts`):
   - Every change is written to IndexedDB (`sylf-resources-ink`) as it happens.
-  - Changes go to the server in batches 0.9 s after writing stops, and at once when the tab is hidden or the reader closes.
+  - Changes go to the server in batches 0.9 s after writing stops, and at once when the tab is hidden or the reader closes. Only one request is in flight at a time. A failed save is tried again after 8 s and when the connection returns; so is a failed load.
+  - A reader is opened for one account (`owner`) and names it in every save. If the cookie belongs to another account by then, the server answers 409 and the reader stops saving, and a load that comes back for another account is ignored, so one account's ink is never written into another's browser copy.
   - Opening a document applies this browser's copy, then the account's.
-  - The browser copy is deleted at sign-out through `onClientCacheClear`.
+  - The browser copy is deleted at sign-out through `onClientCacheClear`, and ink still waiting in memory is dropped, not written again.
 - **Server** (`lib/resources/server/annotations.ts`):
   - Rows are appended per page.
   - A page with more than 48 rows is merged into one inside the same transaction, deleting exactly the rows it read.
 - **API** (`GET`/`POST /api/resources/annotations`):
   - The session decides whose ink it is, and the request body cannot name another student.
   - Updates must be valid Yjs.
-  - Limits: 200 updates and 1 MiB per request, 16 MiB per page, pages 0 to 999, and 240 requests a minute.
+  - `GET` returns `{ owner, pages }`; `POST` takes `{ key, owner, updates }`, and `owner` must be the session's account (409 otherwise).
+  - Limits: 200 updates and 1 MiB per request, 16 MiB per page, pages 0 to 999, 240 saves and 120 loads a minute.
   - The table has RLS enabled with `anon` and `authenticated` revoked.
 
 ## Trying it

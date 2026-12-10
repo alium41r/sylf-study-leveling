@@ -18,7 +18,7 @@ vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: tr
 const KEY = `pdf:${"b".repeat(64)}`;
 const update = () => { const doc = seededPageDoc(); doc.getMap("pdf").set("touch", 1); return Y.encodeStateAsUpdate(doc); };
 const get = (key: string) => new NextRequest(`http://localhost/api/resources/annotations?key=${encodeURIComponent(key)}`);
-const post = (body: unknown) => new NextRequest("http://localhost/api/resources/annotations", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });
+const post = (body: Record<string, unknown>) => new NextRequest("http://localhost/api/resources/annotations", { method: "POST", body: JSON.stringify({ owner: "7", ...body }), headers: { "content-type": "application/json" } });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,6 +45,7 @@ describe("/api/resources/annotations", () => {
     expect(response.status).toBe(200);
     expect(vi.mocked(prisma.resourceAnnotation.findMany).mock.calls[0][0]?.where).toEqual({ userId: 7, documentKey: KEY });
     const body = await response.json();
+    expect(body.owner).toBe("7");
     expect(body.pages.map((p: { page: number }) => p.page)).toEqual([0, 3]);
   });
 
@@ -100,5 +101,30 @@ describe("/api/resources/annotations", () => {
     tx.resourceAnnotation.groupBy.mockResolvedValue([{ page: 0, _sum: { bytes: 16 * 1024 * 1024 }, _count: { _all: 1 } }]);
     expect((await POST(post({ key: KEY, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(413);
     expect(tx.resourceAnnotation.createMany).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing when the reader was opened for another account than the cookie's", async () => {
+    const response = await POST(post({ owner: "8", key: KEY, updates: [{ page: 0, update: encodeUpdate(update()) }] }));
+    expect(response.status).toBe(409);
+    expect((await POST(post({ owner: undefined, key: KEY, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(409);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("stops reading a body that has no length once it passes the limit", async () => {
+    const chunk = new TextEncoder().encode("x".repeat(256 * 1024));
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({ pull(controller) { sent += 1; controller.enqueue(chunk); if (sent > 100) controller.close(); } });
+    const request = new NextRequest("http://localhost/api/resources/annotations", { method: "POST", body, duplex: "half", headers: { "content-type": "application/json" } } as ConstructorParameters<typeof NextRequest>[1]);
+    expect((await POST(request)).status).toBe(413);
+    expect(sent).toBeLessThan(20);
+  });
+
+  it("limits how often a document is read", async () => {
+    const { rateLimit } = await import("@/lib/rate-limit");
+    vi.mocked(rateLimit).mockResolvedValueOnce({ allowed: false, retryAfterSeconds: 9 });
+    const response = await GET(get(KEY));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("9");
+    expect(prisma.resourceAnnotation.findMany).not.toHaveBeenCalled();
   });
 });

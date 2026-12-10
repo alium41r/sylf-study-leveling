@@ -13,7 +13,7 @@ export default function PdfPage({ source, index, width, height }: { source: PdfS
     const pixels = Math.min(2400, Math.round(width * Math.min(2, window.devicePixelRatio || 1)));
     let live = true;
     const timer = setTimeout(() => {
-      void source.render(index, target, pixels).then(() => { if (live) setFailed(false); }, () => { if (live) setFailed(true); });
+      void source.render(index, target, pixels, () => live).then(() => { if (live) setFailed(false); }, () => { if (live) setFailed(true); });
     }, target.width ? 140 : 0);
     return () => { live = false; clearTimeout(timer); };
   }, [source, index, width]);

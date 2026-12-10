@@ -12,6 +12,16 @@ export const DEFAULT_QUICK: Record<QuickKind, string[]> = { pen: INKS.slice(0, 3
 /** Resources opens with the highlighter, as Native opens a PDF: most first marks on a paper are highlights. */
 export const READER_START: InkToolState = { ...DEFAULT_TOOL, tool: "highlighter", color: HIGHLIGHTS[0] };
 
+/**
+ * The tool Resources opens with: the highlighter, with the kept settings laid over. The kept colour is the last one used with any
+ * tool, so a pen's navy would otherwise be held by the highlighter; a colour its own set does not offer gives way to the set's first.
+ */
+export function startingTool(kept: Partial<InkToolState>, quick: Record<QuickKind, string[]> = DEFAULT_QUICK): InkToolState {
+  const next = restoreTool(READER_START, kept);
+  const family = quick.highlighter;
+  return family.some((c) => c.toLowerCase() === next.color.toLowerCase()) ? next : { ...next, color: family[0] };
+}
+
 function read(): Saved {
   try {
     const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(KEY);
@@ -32,7 +42,7 @@ const emit = () => listeners.forEach((listener) => listener());
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const load = () => (saved ??= read());
 const write = () => { try { localStorage.setItem(KEY, JSON.stringify(load())); } catch { /* Kept for this visit. */ } };
-const tool = () => (current ??= restoreTool(READER_START, load().tool));
+const tool = () => (current ??= startingTool(load().tool, load().quick));
 const SERVER_TOOL = READER_START;
 const SERVER_QUICK = DEFAULT_QUICK.pen;
 

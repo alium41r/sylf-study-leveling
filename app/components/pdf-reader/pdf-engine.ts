@@ -28,7 +28,8 @@ async function open(input: PdfInput): Promise<{ doc: PDFDocumentProxy; close(): 
 export interface PdfSource {
   /** Every page's size in page units (the scale-1 viewport, rotation applied). */
   pages(): Promise<PdfPageSize[]>;
-  render(index: number, canvas: HTMLCanvasElement, pixelWidth: number): Promise<void>;
+  /** `current` is asked just before the pixels are swapped in; false drops them, so a slow old render never covers a newer one. */
+  render(index: number, canvas: HTMLCanvasElement, pixelWidth: number, current?: () => boolean): Promise<void>;
   release(): void;
 }
 
@@ -57,7 +58,8 @@ export function openPdfSource(input: PdfInput): PdfSource {
       });
       return held.sizes;
     },
-    async render(index, canvas, pixelWidth) {
+    async render(index, canvas, pixelWidth, current = () => true) {
+      if (released) return;
       const { doc } = await held.doc;
       const page = await doc.getPage(index + 1);
       const base = page.getViewport({ scale: 1 });
@@ -65,8 +67,12 @@ export function openPdfSource(input: PdfInput): PdfSource {
       const scratch = document.createElement("canvas");
       scratch.width = Math.ceil(viewport.width);
       scratch.height = Math.ceil(viewport.height);
-      await page.render({ canvas: scratch, viewport, background: "#ffffff" } as Parameters<typeof page.render>[0]).promise;
-      page.cleanup();
+      try {
+        await page.render({ canvas: scratch, viewport, background: "#ffffff" } as Parameters<typeof page.render>[0]).promise;
+      } finally {
+        page.cleanup();
+      }
+      if (released || !current()) return;
       // Swap in one step, so a re-render at a new zoom never flashes blank.
       canvas.width = scratch.width;
       canvas.height = scratch.height;
@@ -77,7 +83,8 @@ export function openPdfSource(input: PdfInput): PdfSource {
       released = true;
       held.refs -= 1;
       if (held.refs <= 0) {
-        pool.delete(input.key);
+        // Only this entry: a document opened again under the same key after it must stay in the pool.
+        if (pool.get(input.key) === held) pool.delete(input.key);
         void held.doc.then((d) => d.close(), () => undefined);
       }
     },

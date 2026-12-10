@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
   const limited = await rateLimit(`admin-resources-access:${admin.user.id}`, { limit: 60, windowMs: 60_000 });
   if (!limited.allowed) return fail(429, "Too many changes at once.");
   let body: { userId?: unknown; email?: unknown; access?: unknown };
-  try { body = await req.json(); } catch { return fail(400, "Unreadable request"); }
+  try { body = (await req.json()) ?? {}; } catch { return fail(400, "Unreadable request"); }
+  if (typeof body !== "object" || Array.isArray(body)) return fail(400, "Unreadable request");
   if (!isAccess(body.access)) return fail(400, "access must be PENDING, APPROVED or REVOKED");
   const where = typeof body.userId === "number" && Number.isInteger(body.userId) ? { id: body.userId }
     : typeof body.email === "string" && body.email.includes("@") ? { email: { equals: body.email.trim(), mode: "insensitive" as const } } : null;

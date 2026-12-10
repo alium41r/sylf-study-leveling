@@ -1,6 +1,6 @@
 // Resources' standing protections, checked so a later change cannot quietly undo them.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hrefForSpace, destinationsFor } from "@/lib/spaces-navigation";
 import { resourcesEnabled } from "@/lib/resources/server/access";
@@ -39,5 +39,17 @@ describe("Resources protections", () => {
   it("is not listed in a sitemap or robots file", () => {
     const listed = [...tracked("app/sitemap.*"), ...tracked("app/robots.*"), ...tracked("public/sitemap*.xml"), ...tracked("public/robots.txt")];
     for (const file of listed) expect(readFileSync(file, "utf8")).not.toMatch(/resources|past-papers/i);
+  });
+
+  it("keeps server-only Resources code out of client files", () => {
+    const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${dir}/${e.name}`) : [`${dir}/${e.name}`]));
+    const files = [...walk("app/components/pdf-reader"), ...walk("app/resources"), ...walk("lib/resources").filter((f) => !f.includes("/server/"))].filter((f) => /\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(5);
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      // The layout is a server component and may check access; nothing a browser bundle loads may.
+      if (file === "app/resources/layout.tsx") continue;
+      expect(source, file).not.toMatch(/lib\/resources\/server|@\/lib\/prisma|server-only/);
+    }
   });
 });

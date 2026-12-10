@@ -6,12 +6,21 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 
 | Part | Where | State |
 | --- | --- | --- |
-| Rail entry and home grid | `app/resources/`, `lib/spaces-navigation.ts` | Four squircle cards (Topicals, Past papers, Notes, Worksheet generator). They open nothing yet. |
+| Rail entry and home grid | `app/resources/`, `lib/spaces-navigation.ts` | Four squircle cards (Topicals, Past papers, Notes, Worksheet generator), each opening its section. |
+| Sections and subjects | `lib/resources/catalog.ts`, `app/resources/[section]/`, `app/resources/[section]/[subject]/` | Every section lists the four sciences; a subject page says nothing is published yet. See Subjects. |
 | Reader | `app/components/pdf-reader/` | Done for Phase 1. Reached only through the development page below until the library exists. |
 | Shared reader core | `lib/notes/reader/` | Shared with Sylf Native through `@sylf/shared`. |
 | Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. |
 | File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. Needs migration `20261210020000_resource_documents` applied. No upload or publishing screen yet. |
 | Library, browsing, search, generator | — | Phases 2 to 5. |
+
+## Subjects
+
+The library covers the Cambridge International AS & A Level sciences only: Biology 9700, Chemistry 9701, Physics 9702 and Marine Science 9693. `lib/resources/catalog.ts` is the one list of sections and subjects; the web pages, the mobile client and later the catalog API all read it, so a subject is added there and nowhere else.
+
+- **Paths.** `/resources/<section>` lists the subjects and `/resources/<section>/<subject>` is one subject, for example `/resources/past-papers/physics`. Sections are `topicals`, `past-papers`, `notes` and `worksheet-generator`; subjects use their slug (`biology`, `chemistry`, `physics`, `marine-science`), never the syllabus code. `parseResourcesPath` reads a path, and anything outside the catalog is a 404 on the web and is not rendered on mobile.
+- **Gate.** The sub-routes sit under `app/resources/layout.tsx`, so the same access check and `noindex` headers apply. On mobile, `MobileRouteOutlet` wraps them in `ResourcesGate`.
+- **Subject pages.** Until documents are published, a subject page says none exist yet; the generator's says it opens once its question bank is ready. Phase 3 replaces this with the document list.
 
 ## Access and exposure
 
@@ -118,9 +127,9 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
 ## Checks
 
 - **Web:**
-  - `npm run test -- --run __tests__/lib/notes/reader __tests__/lib/resources __tests__/api/resources`
+  - `npm run test -- --run __tests__/lib/notes/reader __tests__/lib/resources __tests__/api/resources __tests__/app/resources __tests__/mobile/resources-navigation.test.tsx`
   - typecheck
-  - `npx eslint app/components/pdf-reader app/api/resources lib/resources lib/notes/reader`
+  - `npx eslint app/components/pdf-reader app/api/resources app/resources lib/resources lib/notes/reader`
 - **Native (from `native/`):**
   - `node tooling/checks/check-boundaries.mjs`
   - the Notes ink and pages tests

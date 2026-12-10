@@ -1,24 +1,9 @@
-import type { LucideIcon } from "lucide-react";
-import { BookOpenText, Layers, ScrollText, WandSparkles } from "lucide-react";
+import Link from "next/link";
+import { RESOURCE_SECTIONS, RESOURCE_SUBJECTS, resourcesHref } from "@/lib/resources/catalog";
 import s from "../Resources.module.css";
+import { SECTION_ICONS } from "./resource-icons";
 
-interface ResourceKind {
-  id: string;
-  title: string;
-  detail: string;
-  icon: LucideIcon;
-  /** A tool that makes something, rather than a collection to browse. */
-  tool?: boolean;
-}
-
-const RESOURCES: readonly ResourceKind[] = [
-  { id: "topicals", title: "Topicals", detail: "Questions sorted by topic.", icon: Layers },
-  { id: "past-papers", title: "Past papers", detail: "Full papers from past exams.", icon: ScrollText },
-  { id: "notes", title: "Notes", detail: "Revision notes for each subject.", icon: BookOpenText },
-  { id: "worksheet-generator", title: "Worksheet generator", detail: "Build a worksheet from any topic.", icon: WandSparkles, tool: true },
-];
-
-/** Workspace Resources: one squircle card per kind of resource. The cards open nothing yet. */
+/** Workspace Resources: one squircle card per kind of resource, each opening its subjects. */
 export default function ResourcesScreen() {
   return (
     <div className={s.root}>
@@ -26,17 +11,23 @@ export default function ResourcesScreen() {
         <h1>Resources</h1>
       </header>
       <ul className={s.grid} aria-label="Resources">
-        {RESOURCES.map(({ id, title, detail, icon: Icon, tool }) => (
-          <li key={id} className={`aloft-surface ${s.card}`} data-level="raised" data-resource={id}>
-            <span className={s.icon} data-tool={tool ? "true" : undefined} aria-hidden="true">
-              <Icon size={22} />
-            </span>
-            <span className={s.text}>
-              <h2 className={s.title}>{title}</h2>
-              <p className={s.detail}>{detail}</p>
-            </span>
-          </li>
-        ))}
+        {RESOURCE_SECTIONS.map(({ id, title, detail, tool }) => {
+          const Icon = SECTION_ICONS[id];
+          return (
+            <li key={id} className={s.cell}>
+              <Link href={resourcesHref(id)} className={`aloft-surface ${s.card}`} data-level="raised" data-resource={id}>
+                <span className={s.icon} data-tool={tool ? "true" : undefined} aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                <span className={s.text}>
+                  <span className={s.title}>{title}</span>
+                  <span className={s.detail}>{detail}</span>
+                  <span className={s.count}>{RESOURCE_SUBJECTS.length} subjects</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

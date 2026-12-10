@@ -5,6 +5,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
+import { parseResourcesPath } from "@/lib/resources/catalog";
 
 // ============================================================================
 // Route-Level Lazy Loading
@@ -58,6 +59,8 @@ const QuestsScreen = React.lazy(() => import("@/app/quests/components/QuestsScre
 const NotesScreen = React.lazy(() => import("@/app/notes/components/NotesScreen"));
 const ResourcesScreen = React.lazy(() => import("@/app/resources/components/ResourcesScreen"));
 const ResourcesGate = React.lazy(() => import("@/app/resources/components/ResourcesGate"));
+const ResourceSectionScreen = React.lazy(() => import("@/app/resources/components/ResourceSectionScreen"));
+const ResourceSubjectScreen = React.lazy(() => import("@/app/resources/components/ResourceSubjectScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
 
 const ShopScreen = React.lazy(() => import("@/app/shop/components/ShopScreen"));
@@ -349,6 +352,15 @@ export function MobileRouteOutlet() {
 
   const plannerId=pathname.match(/^\/planner\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1];
   if(plannerId)return <Suspense fallback={<RouteLoadingSpinner/>}><StudentPlannerScreen initialPlanId={plannerId}/></Suspense>;
+
+  // Resources sections and subjects come from the shared catalog, so only known ones render.
+  const resourcesRoute = pathname.startsWith("/resources/") ? parseResourcesPath(pathname) : null;
+  if (resourcesRoute?.view === "section") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceSectionScreen sectionId={resourcesRoute.section.id} /></ResourcesGate></Suspense>;
+  }
+  if (resourcesRoute?.view === "subject") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceSubjectScreen sectionId={resourcesRoute.section.id} subjectSlug={resourcesRoute.subject.slug} /></ResourcesGate></Suspense>;
+  }
 
   // 2. Deferred dynamic/nested routes — clear "not migrated" message
   for (const deferred of DEFERRED_DYNAMIC_PREFIXES) {

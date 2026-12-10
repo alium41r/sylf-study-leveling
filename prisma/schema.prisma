@@ -232,6 +232,9 @@ model User {
   planBlocks            PlanBlock[]
   planItemQuests        PlanItemQuest[]
 
+  // Resources
+  resourceAnnotations ResourceAnnotation[]
+
   // AI
   aiMemories     AiMemory[]
   aiInsights     AiInsight[]
@@ -1796,4 +1799,22 @@ model NotesOAuthState {
   verifier String
   expiresAt DateTime
   @@index([expiresAt])
+}
+
+/// A student's ink on a Resources document, one page at a time. Each row is a Yjs update in the sylf-pdf/1 page format
+/// (lib/notes/pdf.ts), the same format Notes uses, so a page can later move into Notes unchanged. Rows are appended as the student
+/// writes and merged into one when a page has many (lib/resources/server/annotations.ts). The PDF itself is never changed.
+model ResourceAnnotation {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      Int
+  /// What the ink is on: `pdf:<SHA-256 of the PDF>` or `worksheet:<id>` (lib/resources/annotation-keys.ts).
+  documentKey String
+  /// Zero-based page index in the document.
+  page        Int
+  update      Bytes
+  bytes       Int
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, documentKey, page])
 }

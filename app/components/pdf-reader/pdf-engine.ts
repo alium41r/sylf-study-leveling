@@ -1,0 +1,91 @@
+// PDF.js for the Resources reader, ported from Sylf Native's desktop engine (native/.../notes/pdf/pdf-engine.web.ts): the web's pinned
+// 6.4.299 with its local worker and resources, page units as pdf.js's scale-1 viewport, and open documents shared by key and
+// closed when no page needs them. A source is bytes (a file from the device) or a URL that pdf.js streams with range requests, so
+// the first pages show before the whole file has arrived.
+import type { PDFDocumentProxy } from "pdfjs-dist";
+
+const BASE = "/notes-pdf/6.4.299/";
+export const PDF_MAX_PAGES = 1000;
+let runtime: Promise<typeof import("pdfjs-dist")> | undefined;
+const pdfjs = () => (runtime ??= import("pdfjs-dist").then((pdf) => { pdf.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`; return pdf; }));
+
+export type PdfInput = { key: string; bytes: () => Promise<Uint8Array> } | { key: string; url: string };
+export interface PdfPageSize { width: number; height: number }
+
+async function open(input: PdfInput): Promise<{ doc: PDFDocumentProxy; close(): Promise<void> }> {
+  const pdf = await pdfjs();
+  const common = { enableXfa: false, cMapUrl: `${BASE}cmaps/`, cMapPacked: true, standardFontDataUrl: `${BASE}standard_fonts/`, wasmUrl: `${BASE}wasm/`, iccUrl: `${BASE}iccs/`, useSystemFonts: false };
+  const task = "url" in input ? pdf.getDocument({ ...common, url: input.url, disableAutoFetch: true }) : pdf.getDocument({ ...common, data: (await input.bytes()).slice() });
+  try {
+    return { doc: await task.promise, close: () => task.destroy() };
+  } catch (error) {
+    void task.destroy();
+    if ((error as Error).name === "PasswordException") throw new Error("This PDF is password protected. Open an unlocked copy.");
+    throw new Error("This file could not be read as a PDF.");
+  }
+}
+
+export interface PdfSource {
+  /** Every page's size in page units (the scale-1 viewport, rotation applied). */
+  pages(): Promise<PdfPageSize[]>;
+  render(index: number, canvas: HTMLCanvasElement, pixelWidth: number): Promise<void>;
+  release(): void;
+}
+
+const pool = new Map<string, { refs: number; doc: Promise<{ doc: PDFDocumentProxy; close(): Promise<void> }>; sizes?: Promise<PdfPageSize[]> }>();
+
+export function openPdfSource(input: PdfInput): PdfSource {
+  let entry = pool.get(input.key);
+  if (!entry) {
+    entry = { refs: 0, doc: open(input) };
+    pool.set(input.key, entry);
+  }
+  entry.refs += 1;
+  const held = entry;
+  let released = false;
+  return {
+    pages() {
+      held.sizes ??= held.doc.then(async ({ doc }) => {
+        if (doc.numPages > PDF_MAX_PAGES) throw new Error(`Choose a PDF with at most ${PDF_MAX_PAGES} pages.`);
+        const sizes: PdfPageSize[] = [];
+        for (let i = 1; i <= doc.numPages; i++) {
+          const page = await doc.getPage(i), viewport = page.getViewport({ scale: 1 });
+          sizes.push({ width: viewport.width, height: viewport.height });
+          page.cleanup();
+        }
+        return sizes;
+      });
+      return held.sizes;
+    },
+    async render(index, canvas, pixelWidth) {
+      const { doc } = await held.doc;
+      const page = await doc.getPage(index + 1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(4, pixelWidth / base.width) });
+      const scratch = document.createElement("canvas");
+      scratch.width = Math.ceil(viewport.width);
+      scratch.height = Math.ceil(viewport.height);
+      await page.render({ canvas: scratch, viewport, background: "#ffffff" } as Parameters<typeof page.render>[0]).promise;
+      page.cleanup();
+      // Swap in one step, so a re-render at a new zoom never flashes blank.
+      canvas.width = scratch.width;
+      canvas.height = scratch.height;
+      canvas.getContext("2d")?.drawImage(scratch, 0, 0);
+    },
+    release() {
+      if (released) return;
+      released = true;
+      held.refs -= 1;
+      if (held.refs <= 0) {
+        pool.delete(input.key);
+        void held.doc.then((d) => d.close(), () => undefined);
+      }
+    },
+  };
+}
+
+/** The SHA-256 of a file's bytes, as lowercase hex: the name a PDF's ink is kept under. */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

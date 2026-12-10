@@ -61,6 +61,8 @@ export interface UserStats {
   sylph: number;
   hasCompletedOnboarding: boolean;
   isAdmin?: boolean;
+  /** Whether Resources is open to this account: shown in the rail only when "approved". */
+  resources?: "approved" | "pending" | "off";
   hasPassword?: boolean;
   timezone?: string;
   createdAt: string;

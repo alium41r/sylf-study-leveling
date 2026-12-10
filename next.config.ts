@@ -76,6 +76,15 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      // Resources and the sign-in page are never indexed or archived, and their addresses are not passed on to other sites.
+      // Later entries win for the same header, so these override the site-wide Referrer-Policy here only.
+      ...["/resources", "/resources/:path*", "/api/resources/:path*", "/api/admin/resources/:path*", "/dev/resources-reader", "/login"].map((source) => ({
+        source,
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      })),
     ];
   },
 };

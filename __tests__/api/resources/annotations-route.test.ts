@@ -7,10 +7,10 @@ import { prisma } from "@/lib/prisma";
 import { encodeUpdate, seededPageDoc } from "@/lib/resources/annotation-keys";
 
 const tx = {
-  resourceAnnotation: { groupBy: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+  resourceAnnotation: { aggregate: vi.fn(), groupBy: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
 };
 vi.mock("@/lib/prisma", () => ({
-  prisma: { resourceAnnotation: { findMany: vi.fn() }, $transaction: vi.fn() },
+  prisma: { resourceAnnotation: { findMany: vi.fn() }, user: { findUnique: vi.fn() }, $transaction: vi.fn() },
 }));
 vi.mock("@/lib/auth-server", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 })) }));
@@ -22,7 +22,10 @@ const post = (body: unknown) => new NextRequest("http://localhost/api/resources/
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv("ENABLE_RESOURCES", "true");
   vi.mocked(getSession).mockResolvedValue({ userId: 7 } as never);
+  vi.mocked(prisma.user.findUnique).mockResolvedValue({ isAdmin: false, resourcesAccess: "APPROVED" } as never);
+  tx.resourceAnnotation.aggregate.mockResolvedValue({ _sum: { bytes: 0 } });
   vi.mocked(prisma.$transaction).mockImplementation(((fn: (t: typeof tx) => unknown) => fn(tx)) as never);
   tx.resourceAnnotation.groupBy.mockResolvedValue([]);
 });
@@ -43,6 +46,25 @@ describe("/api/resources/annotations", () => {
     expect(vi.mocked(prisma.resourceAnnotation.findMany).mock.calls[0][0]?.where).toEqual({ userId: 7, documentKey: KEY });
     const body = await response.json();
     expect(body.pages.map((p: { page: number }) => p.page)).toEqual([0, 3]);
+  });
+
+  it("hides itself from a signed-in student who is not approved", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ isAdmin: false, resourcesAccess: "PENDING" } as never);
+    expect((await GET(get(KEY))).status).toBe(404);
+    expect((await POST(post({ key: KEY, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(404);
+    expect(prisma.resourceAnnotation.findMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses ink past the account's limit", async () => {
+    tx.resourceAnnotation.aggregate.mockResolvedValue({ _sum: { bytes: 256 * 1024 * 1024 } });
+    expect((await POST(post({ key: KEY, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(413);
+    expect(tx.resourceAnnotation.createMany).not.toHaveBeenCalled();
+  });
+
+  it("refuses an oversized body whatever its declared length", async () => {
+    const big = "x".repeat(1_600_000);
+    expect((await POST(post({ key: KEY, updates: [{ page: 0, update: big }] }))).status).toBe(413);
   });
 
   it("refuses an unknown document key", async () => {

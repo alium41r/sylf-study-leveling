@@ -12,6 +12,46 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 | Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. Needs migration `20261210000000_resource_annotations` applied. |
 | Library, browsing, search, generator | — | Phases 2 to 5. |
 
+## Access and exposure
+
+Cambridge papers are copyrighted. Resources is therefore closed by default and opened account by account. These controls limit who can reach the files and how far they spread. Whether to host the papers at all remains the owner's decision.
+
+- **Kill switch.** `ENABLE_RESOURCES`: `true` on, `false` off. Unset, it is on in development and off in production.
+  - When off, every Resources page and API answers 404 before reading the session (`lib/resources/server/access.ts`), and the rail hides the entry.
+  - On Vercel a changed variable applies to the next deployment. Use Redeploy, which needs no code change.
+- **Approval.** `User.resourcesAccess` is `PENDING` for every account, new and existing, until an administrator sets it to `APPROVED` (or back to `REVOKED`). Administrators always have access.
+  - Approve with `POST /api/admin/resources/access` and a body of `{ "email": "...", "access": "APPROVED" }`, or `{ "userId": 12, ... }`.
+  - List accounts with `GET /api/admin/resources/access?access=PENDING`.
+- **Server-side checks.** The rail hiding the entry is only a courtesy.
+  - `app/resources/layout.tsx` checks access for every Resources page before it renders. The development reader page does the same.
+  - Every Resources API calls `requireResourcesAccess`.
+  - An account that is not approved gets 404, not 403, so the section's existence is not revealed.
+  - Access is read from the database on every request, so revoking works at once.
+  - The mobile client wraps the screen in `ResourcesGate`; its data still comes only through the checked APIs.
+- **Not indexed.**
+  - Resources pages, the development reader and `/login` carry `robots: noindex, nofollow, noarchive` and `referrer: no-referrer`.
+  - `next.config.ts` adds `X-Robots-Tag: noindex, nofollow, noarchive` and `Referrer-Policy: no-referrer` to those routes and to `/api/resources/*` and `/api/admin/resources/*`.
+  - There is no sitemap or robots file, and none may list `/resources` or `/past-papers`; `__tests__/lib/resources/protections.test.ts` checks this.
+- **Files never in git or `public/`.**
+  - Stage the bank in `/resource-bank/` or `/resources-staging/`; both are git-ignored.
+  - A test fails if any PDF is tracked under `public/`, `app/resources/`, `lib/resources/` or the staging folder.
+- **Limits on stored ink.**
+  - Each request's body is measured as read, not trusted from `Content-Length`.
+  - Each student's ink is capped at 256 MiB in all, besides the per-page and per-request limits.
+  - The browser copy is deleted at sign-out.
+
+### Rules for the phases still to come
+
+- **Phase 2, files.**
+  - PDFs and cropped question images live only in a private bucket.
+  - The file route checks `requireResourcesAccess` and the document's PUBLISHED state each time, then returns a signed URL that lives `SIGNED_URL_SECONDS` (120 s). The bucket is never public.
+  - File responses carry `X-Robots-Tag`, `Cache-Control: private, no-store` and `Content-Disposition: inline`.
+  - Each open is logged per student, with a daily cap, so bulk downloading is visible and stopped.
+- **Phase 2, ink keys.** Ink keys are limited to published documents' hashes. Phase 5 limits `worksheet:` keys to worksheets the student owns.
+- **Phase 5, worksheets.**
+  - Generated worksheets and downloads carry no Sylf name, logo, URL or account details in headers, footers, metadata or file names. PDF metadata `Producer` and `Creator` are set to empty.
+  - Each question keeps its Cambridge reference (for example 9709/12/M/J/21 Q4).
+
 ## The reader
 
 The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spaces/workspace/notes/pages/PagedInk.tsx`), **not** the web Notes reader.

@@ -14,6 +14,8 @@ export const ANNOTATION_LIMITS = {
   requestBytes: 1024 * 1024,
   /** What one page's ink may grow to on the server, merged. */
   pageBytes: 16 * 1024 * 1024,
+  /** What one student's ink on every document may grow to, so no account can fill the database. */
+  accountBytes: 256 * 1024 * 1024,
   /** Rows kept for a page before they are merged into one, as Native merges a stream after 48 updates. */
   mergeAfter: 48,
 } as const;

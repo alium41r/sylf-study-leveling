@@ -162,6 +162,9 @@ model User {
   characterConfig         Json?
   socialLinks             Json?
   isAdmin                 Boolean            @default(false)
+  /// Who may open Resources: PENDING (every new account, and everyone until approved), APPROVED or REVOKED. Flipped by an
+  /// administrator only (POST /api/admin/resources/access); administrators always have access (lib/resources/server/access.ts).
+  resourcesAccess         String             @default("PENDING")
   notificationPreferences Json?
 
   // Focus Timer Background Preference (Phase 4 & 5B)

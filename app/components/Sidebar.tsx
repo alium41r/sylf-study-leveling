@@ -226,7 +226,8 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   const { companionVisible, toggleCompanion } = useSystemAI();
   const reduced = useReducedMotion() ?? false;
   const isAdmin = Boolean(user?.isAdmin);
-  const spaces = useSpaces({ userId: user?.id, isAdmin });
+  const resources = user?.resources === "approved";
+  const spaces = useSpaces({ userId: user?.id, isAdmin, resources });
   const [switcherOpen, setSwitcherOpen] = useState(false);
   useSpaceShortcuts(!mobile && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
 
@@ -649,7 +650,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   const companionLabel = companionVisible ? "Hide companion" : "Show companion";
 
   if (mobile) {
-    const viewedDestinations = destinationsFor(viewed.space, { isAdmin });
+    const viewedDestinations = destinationsFor(viewed.space, { isAdmin, resources });
     const viewedIndex = SPACE_ORDER.indexOf(viewed.space);
     const selectViewed = (space: SpaceId) => {
       if (space === viewed.space) return;
@@ -900,7 +901,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             key={railStage.space}
             space={railStage.space}
             direction={railStage.direction}
-            destinations={destinationsFor(spaces.space, { isAdmin })}
+            destinations={destinationsFor(spaces.space, { isAdmin, resources })}
             active={spaces.destination}
             userId={user?.id}
           />

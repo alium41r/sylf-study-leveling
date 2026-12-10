@@ -34,7 +34,7 @@ function writeMemory(key: string, memory: SpacesMemory) {
  * The current Space and destination, derived from the URL, plus where each Space leads. Each Space remembers the
  * destination last opened in it (per account, on this device), so choosing a Space returns to where the person was.
  */
-export function useSpaces({ userId, isAdmin = false }: { userId: string | number | null | undefined; isAdmin?: boolean }) {
+export function useSpaces({ userId, isAdmin = false, resources = false }: { userId: string | number | null | undefined; isAdmin?: boolean; resources?: boolean }) {
   const pathname = usePathname();
   const key = spacesMemoryKey(userId);
   const [memory, setMemory] = useState<SpacesMemory>({});
@@ -47,7 +47,7 @@ export function useSpaces({ userId, isAdmin = false }: { userId: string | number
     setMemory(next);
   }, [key, pathname]);
 
-  const hrefFor = useCallback((space: SpaceId) => hrefForSpace(space, memory, { isAdmin }), [memory, isAdmin]);
+  const hrefFor = useCallback((space: SpaceId) => hrefForSpace(space, memory, { isAdmin, resources }), [memory, isAdmin, resources]);
 
   return {
     pathname,

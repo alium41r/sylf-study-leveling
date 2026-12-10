@@ -56,9 +56,12 @@ export async function readAnnotations(userId: number, documentKey: string): Prom
  * Appends updates and merges any page that has grown past `mergeAfter` rows. Merging deletes exactly the rows it read, so ink sent
  * meanwhile is never lost; two merges that overlap only leave the same strokes twice, which Yjs keeps as one.
  */
-export async function appendAnnotations(userId: number, documentKey: string, updates: readonly PageUpdate[]): Promise<"ok" | "too-large"> {
+export async function appendAnnotations(userId: number, documentKey: string, updates: readonly PageUpdate[]): Promise<"ok" | "too-large" | "account-full"> {
   const pages = [...new Set(updates.map((u) => u.page))];
+  const adding = updates.reduce((sum, u) => sum + u.update.length, 0);
   return prisma.$transaction(async (tx) => {
+    const account = await tx.resourceAnnotation.aggregate({ where: { userId }, _sum: { bytes: true } });
+    if ((account._sum.bytes ?? 0) + adding > ANNOTATION_LIMITS.accountBytes) return "account-full";
     const sizes = await tx.resourceAnnotation.groupBy({
       by: ["page"],
       where: { userId, documentKey, page: { in: pages } },

@@ -103,3 +103,7 @@ android/captures/
 !documentation/notes/reports/2026-10-22-connection-origin/evidence/*.log
 
 !documentation/notes/reports/phase-7/evidence/*.log
+
+# Resources: the paper bank and cropped question images never enter git or public/. Stage uploads here; they go to a private bucket.
+/resource-bank/
+/resources-staging/

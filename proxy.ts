@@ -37,6 +37,7 @@ const PROTECTED_ROUTES = [
   "/profile",
   "/focus",
   "/notes",
+  "/resources",
 ];
 
 export async function proxy(request: NextRequest) {

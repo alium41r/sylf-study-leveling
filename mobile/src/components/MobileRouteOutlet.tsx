@@ -56,6 +56,7 @@ const StudentPlannerScreen = React.lazy(() => import("@/app/components/planner/s
 const QuestsScreen = React.lazy(() => import("@/app/quests/components/QuestsScreen"));
 
 const NotesScreen = React.lazy(() => import("@/app/notes/components/NotesScreen"));
+const ResourcesScreen = React.lazy(() => import("@/app/resources/components/ResourcesScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
 
 const ShopScreen = React.lazy(() => import("@/app/shop/components/ShopScreen"));
@@ -195,6 +196,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/quests": () => <QuestsScreen />,
   "/calendar": () => <CalendarScreen />,
   "/notes": () => <NotesScreen />,
+  "/resources": () => <ResourcesScreen />,
   "/shop": () => <ShopScreen />,
   "/inventory": () => <ShopScreen />,
   "/settings": () => <SettingsIndexController />,

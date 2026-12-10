@@ -34,6 +34,7 @@ describe("spaces navigation catalog", () => {
       "/focus": "home",
       "/notes": "workspace",
       "/system": "workspace",
+      "/resources": "workspace",
       "/admin/background-studio": "workspace",
       "/studio/backgrounds": "workspace",
       "/locker": "world",
@@ -77,8 +78,8 @@ describe("spaces navigation catalog", () => {
   });
 
   it("shows Studio only to administrators", () => {
-    expect(destinationsFor("workspace").map((d) => d.id)).toEqual(["notes", "sylvie"]);
-    expect(destinationsFor("workspace", { isAdmin: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "studio"]);
+    expect(destinationsFor("workspace").map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
+    expect(destinationsFor("workspace", { isAdmin: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources", "studio"]);
     expect(destinationsFor("home").map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
     expect(destinationsFor("world").map((d) => d.id)).toEqual(["locker", "shop"]);
   });

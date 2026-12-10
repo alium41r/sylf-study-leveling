@@ -1,0 +1,41 @@
+/* Matches the Notes page frame so Workspace pages share one header rhythm. */
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 18px 24px 24px;
+  color: var(--text-primary);
+}
+.pageHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 2px 18px;
+  flex-shrink: 0;
+}
+.pageHeader h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  line-height: 1.25;
+}
+@media (max-width: 767px) {
+  .root {
+    padding: 16px 12px 12px;
+  }
+  .pageHeader {
+    padding-bottom: 14px;
+  }
+  .pageHeader h1 {
+    font-size: 26px;
+  }
+}
+/* Leave room for the shell's desktop fullscreen control. */
+@media (min-width: 768px) {
+  .pageHeader {
+    padding-right: 56px;
+  }
+}

@@ -3,9 +3,11 @@ import { RESOURCE_SECTIONS, RESOURCE_SUBJECTS, parseResourcesPath, resourceSubje
 import { SUBJECT_ICONS } from "@/app/resources/components/resource-icons";
 
 describe("Resources catalog", () => {
-  it("offers exactly the Cambridge A Level sciences", () => {
-    expect(RESOURCE_SUBJECTS.map((s) => `${s.code} ${s.name}`)).toEqual(["9700 Biology", "9701 Chemistry", "9702 Physics", "9693 Marine Science"]);
-    expect(RESOURCE_SUBJECTS.every((s) => s.board === "CAIE" && s.level === "AS & A Level")).toBe(true);
+  it("offers exactly the Cambridge A Level STEM subjects", () => {
+    expect(RESOURCE_SUBJECTS.map((s) => `${s.code} ${s.name}`)).toEqual(["9709 Mathematics", "9231 Further Mathematics", "9702 Physics", "9701 Chemistry", "9700 Biology", "9618 Computer Science"]);
+    expect(RESOURCE_SUBJECTS.every((s) => s.board === "CAIE")).toBe(true);
+    // Cambridge offers Further Mathematics at A Level only; every other subject at AS and A Level.
+    expect(RESOURCE_SUBJECTS.filter((s) => s.level === "A Level").map((s) => s.code)).toEqual(["9231"]);
   });
 
   it("gives every subject a unique code, slug and its own icon", () => {
@@ -20,7 +22,8 @@ describe("Resources catalog", () => {
   it("finds a subject by slug or code", () => {
     expect(resourceSubject("physics")?.code).toBe("9702");
     expect(resourceSubject("9700")?.slug).toBe("biology");
-    expect(resourceSubject("9709")).toBeNull();
+    expect(resourceSubject("further-mathematics")?.code).toBe("9231");
+    expect(resourceSubject("9693")).toBeNull();
   });
 
   it("builds and reads every section and subject path", () => {

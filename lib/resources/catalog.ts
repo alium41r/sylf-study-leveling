@@ -1,8 +1,8 @@
 // What the Resources library is organised by: its sections and the Cambridge International AS & A Level subjects each section
 // offers. Pure data, shared by the web pages, the mobile client and (later) the catalog API, so a subject is added in one place.
 //
-// The library covers the sciences only for now: Biology 9700, Chemistry 9701, Physics 9702 and Marine Science 9693, each
-// offered at AS and A Level by Cambridge International (CAIE).
+// The library covers the Cambridge International (CAIE) STEM subjects: Mathematics 9709, Further Mathematics 9231,
+// Physics 9702, Chemistry 9701, Biology 9700 and Computer Science 9618. Further Mathematics is offered at A Level only.
 
 export type ResourceSectionId = "topicals" | "past-papers" | "notes" | "worksheet-generator";
 
@@ -31,14 +31,16 @@ export interface ResourceSubject {
   slug: string;
   name: string;
   board: "CAIE";
-  level: "AS & A Level";
+  level: "AS & A Level" | "A Level";
 }
 
 export const RESOURCE_SUBJECTS: readonly ResourceSubject[] = [
-  { code: "9700", slug: "biology", name: "Biology", board: "CAIE", level: "AS & A Level" },
-  { code: "9701", slug: "chemistry", name: "Chemistry", board: "CAIE", level: "AS & A Level" },
+  { code: "9709", slug: "mathematics", name: "Mathematics", board: "CAIE", level: "AS & A Level" },
+  { code: "9231", slug: "further-mathematics", name: "Further Mathematics", board: "CAIE", level: "A Level" },
   { code: "9702", slug: "physics", name: "Physics", board: "CAIE", level: "AS & A Level" },
-  { code: "9693", slug: "marine-science", name: "Marine Science", board: "CAIE", level: "AS & A Level" },
+  { code: "9701", slug: "chemistry", name: "Chemistry", board: "CAIE", level: "AS & A Level" },
+  { code: "9700", slug: "biology", name: "Biology", board: "CAIE", level: "AS & A Level" },
+  { code: "9618", slug: "computer-science", name: "Computer Science", board: "CAIE", level: "AS & A Level" },
 ];
 
 export const resourceSection = (id: string | null | undefined): ResourceSection | null =>

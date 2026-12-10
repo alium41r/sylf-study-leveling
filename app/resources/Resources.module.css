@@ -173,7 +173,7 @@
   font-weight: 600;
 }
 
-/* A section's four subjects: like the home grid, two by two or one row of four, never three and one. */
+/* A section's six subjects: three rows of two, or two rows of three when there is room, never a lone card. */
 .subjectGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -185,9 +185,9 @@
 .cell > .subjectCard {
   min-height: 150px;
 }
-@media (min-width: 1280px) {
+@media (min-width: 1024px) {
   .subjectGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

@@ -12,15 +12,15 @@ describe("Resources screens", () => {
     render(<ResourcesScreen />);
     const links = within(screen.getByRole("list", { name: "Resources" })).getAllByRole("link");
     expect(links.map((a) => a.getAttribute("href"))).toEqual(RESOURCE_SECTIONS.map((s) => `/resources/${s.id}`));
-    expect(links[0].textContent).toContain("4 subjects");
+    expect(links[0].textContent).toContain("6 subjects");
   });
 
-  it.each(RESOURCE_SECTIONS.map((s) => [s.id, s.title] as const))("lists the four sciences in %s", (id, title) => {
+  it.each(RESOURCE_SECTIONS.map((s) => [s.id, s.title] as const))("lists the six STEM subjects in %s", (id, title) => {
     render(<ResourceSectionScreen sectionId={id} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(title);
     const links = within(screen.getByRole("list", { name: `${title} subjects` })).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["biology", "chemistry", "physics", "marine-science"].map((slug) => `/resources/${id}/${slug}`));
-    expect(links.map((a) => a.textContent)).toEqual(["Biology9700 AS & A Level", "Chemistry9701 AS & A Level", "Physics9702 AS & A Level", "Marine Science9693 AS & A Level"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["mathematics", "further-mathematics", "physics", "chemistry", "biology", "computer-science"].map((slug) => `/resources/${id}/${slug}`));
+    expect(links.map((a) => a.textContent)).toEqual(["Mathematics9709 AS & A Level", "Further Mathematics9231 A Level", "Physics9702 AS & A Level", "Chemistry9701 AS & A Level", "Biology9700 AS & A Level", "Computer Science9618 AS & A Level"]);
     expect(screen.getByRole("link", { name: /Resources/ }).getAttribute("href")).toBe("/resources");
   });
 
@@ -33,7 +33,7 @@ describe("Resources screens", () => {
   });
 
   it("says the generator waits for its question bank", () => {
-    render(<ResourceSubjectScreen sectionId="worksheet-generator" subjectSlug="marine-science" />);
-    expect(screen.getByText("The worksheet generator for Marine Science opens once its question bank is ready.")).toBeTruthy();
+    render(<ResourceSubjectScreen sectionId="worksheet-generator" subjectSlug="computer-science" />);
+    expect(screen.getByText("The worksheet generator for Computer Science opens once its question bank is ready.")).toBeTruthy();
   });
 });

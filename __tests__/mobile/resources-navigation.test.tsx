@@ -22,16 +22,16 @@ describe("mobile Resources navigation", () => {
   it.each([
     ["/resources", "Resources"],
     ["/resources/past-papers", "Past papers"],
-    ["/resources/notes/marine-science", "Marine Science"],
+    ["/resources/notes/further-mathematics", "Further Mathematics"],
   ])("renders the shared screen for %s", async (path, heading) => {
     open(path);
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
   });
 
   it("does not render a subject outside the catalog", async () => {
-    open("/resources/past-papers/maths");
+    open("/resources/past-papers/marine-science");
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByRole("heading", { level: 1, name: /maths/i })).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: /marine/i })).toBeNull();
     expect(screen.queryByRole("list", { name: /subjects/ })).toBeNull();
   });
 });

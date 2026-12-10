@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Atom, BookOpenText, Dna, FlaskConical, Layers, ScrollText, WandSparkles, Waves } from "lucide-react";
+import { Atom, BookOpenText, Code, Dna, FlaskConical, Layers, Pi, ScrollText, Sigma, WandSparkles } from "lucide-react";
 import type { ResourceSectionId } from "@/lib/resources/catalog";
 
 /** Each Resources section's mark. */
@@ -12,8 +12,10 @@ export const SECTION_ICONS: Record<ResourceSectionId, LucideIcon> = {
 
 /** Each subject's mark, by syllabus code; a subject without one shows its section's. */
 export const SUBJECT_ICONS: Record<string, LucideIcon> = {
-  "9700": Dna,
-  "9701": FlaskConical,
+  "9709": Pi,
+  "9231": Sigma,
   "9702": Atom,
-  "9693": Waves,
+  "9701": FlaskConical,
+  "9700": Dna,
+  "9618": Code,
 };

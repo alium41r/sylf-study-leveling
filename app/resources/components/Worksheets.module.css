@@ -679,3 +679,14 @@
   font-variant-numeric: tabular-nums;
   color: var(--aloft-ink-soft, var(--text-secondary));
 }
+
+/* Touch screens: finger-sized controls in the builder and a wider index grip. */
+@media (pointer: coarse) {
+  .builder {
+    --aloft-control-size: 46px;
+  }
+  .indexHandle {
+    width: 26px;
+    height: 84px;
+  }
+}

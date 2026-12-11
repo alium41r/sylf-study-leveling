@@ -1,0 +1,211 @@
+/* The Resources reader. Every colour, radius and type size is an Aloft token, with the app's semantic tokens as the fallback. */
+.reader {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--aloft-ground, var(--bg-base));
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.toolbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--aloft-raised, var(--surface-raised));
+  border-bottom: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  font-family: var(--aloft-font-interface, inherit);
+  z-index: 2;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  max-width: 28ch;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: var(--aloft-type-heading-size, 1rem);
+  line-height: var(--aloft-type-heading-line, 1.3);
+  letter-spacing: var(--aloft-type-heading-tracking, 0);
+}
+
+.tools,
+.swatches,
+.sizes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--aloft-radius-md, 10px);
+  background: var(--aloft-sunken, var(--surface-sunken, transparent));
+}
+
+.tool,
+.size {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--aloft-radius-sm, 8px);
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  cursor: pointer;
+}
+.tool:hover,
+.size:hover { color: var(--aloft-ink, var(--text-primary)); }
+.tool[aria-pressed="true"],
+.size[aria-pressed="true"] {
+  background: var(--aloft-accent-wash, var(--accent-subtle));
+  color: var(--aloft-accent-ink, var(--accent));
+}
+.size span {
+  display: block;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  margin: 4px;
+  border: 2px solid var(--aloft-raised, var(--surface-raised));
+  border-radius: 999px;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px var(--aloft-line, var(--border-subtle));
+  cursor: pointer;
+}
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--aloft-accent, var(--accent)); }
+
+.tool:focus-visible,
+.size:focus-visible,
+.swatch:focus-visible,
+.zoom:focus-visible,
+.pageJump input:focus-visible,
+.scroller:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.status {
+  font-size: var(--aloft-type-small-size, 0.8125rem);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  white-space: nowrap;
+}
+.status[data-status="error"] { color: var(--aloft-critical, #c8423b); }
+
+.pageJump {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--aloft-type-small-size, 0.8125rem);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+.pageJump input {
+  width: 3.5em;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-sm, 8px);
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  font: inherit;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+.pageJump input::-webkit-inner-spin-button,
+.pageJump input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+.zoom {
+  min-width: 52px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--aloft-radius-sm, 8px);
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  font: inherit;
+  font-size: var(--aloft-type-small-size, 0.8125rem);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.zoom:disabled { cursor: default; }
+
+.selection {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 12px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+  background: var(--aloft-raised, var(--surface-raised));
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.12);
+  font-size: var(--aloft-type-small-size, 0.8125rem);
+  white-space: nowrap;
+}
+
+.area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--aloft-sunken, var(--surface-sunken, var(--bg-base)));
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  /* The page never zooms the browser; the reader zooms itself. */
+  touch-action: pan-x pan-y;
+}
+
+.page,
+.placeholder {
+  position: absolute;
+  overflow: hidden;
+  background: #ffffff;
+  /* Paper stays white in every theme: it is the printed page. */
+  box-shadow: 0 1px 3px rgb(20 24 40 / 0.12), 0 6px 18px rgb(20 24 40 / 0.08);
+}
+.placeholder { opacity: 0.6; }
+
+.message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  z-index: 1;
+}
+
+@media (max-width: 767px) {
+  .title { max-width: 16ch; }
+  .toolbar { padding: 6px 8px; gap: 6px; }
+}

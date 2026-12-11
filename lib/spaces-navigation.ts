@@ -26,6 +26,7 @@ export type DestinationId =
   | "social"
   | "notes"
   | "sylvie"
+  | "resources"
   | "studio"
   | "locker"
   | "shop";
@@ -39,6 +40,8 @@ export interface SpaceDestination {
   matches: readonly string[];
   /** Shown only to administrators. */
   adminOnly?: boolean;
+  /** Shown only to accounts approved for Resources, while Resources is switched on. */
+  resourcesOnly?: boolean;
 }
 
 /** Each Space's rail, in order. Hrefs are the routes the previous sidebar linked to. */
@@ -53,6 +56,7 @@ export const SPACE_DESTINATIONS: Record<SpaceId, readonly SpaceDestination[]> = 
   workspace: [
     { id: "notes", space: "workspace", label: "Notes", href: "/notes", matches: ["/notes"] },
     { id: "sylvie", space: "workspace", label: "Sylvie", href: "/system", matches: ["/system"] },
+    { id: "resources", space: "workspace", label: "Resources", href: "/resources", matches: ["/resources"], resourcesOnly: true },
     { id: "studio", space: "workspace", label: "Studio", href: "/admin/background-studio", matches: ["/admin", "/studio"], adminOnly: true },
   ],
   world: [
@@ -104,8 +108,8 @@ export function spaceForPath(pathname: string | null | undefined): SpaceId {
 }
 
 /** The destinations a person can see in a Space. */
-export function destinationsFor(space: SpaceId, { isAdmin = false }: { isAdmin?: boolean } = {}): SpaceDestination[] {
-  return SPACE_DESTINATIONS[space].filter((destination) => !destination.adminOnly || isAdmin);
+export function destinationsFor(space: SpaceId, { isAdmin = false, resources = false }: { isAdmin?: boolean; resources?: boolean } = {}): SpaceDestination[] {
+  return SPACE_DESTINATIONS[space].filter((destination) => (!destination.adminOnly || isAdmin) && (!destination.resourcesOnly || resources));
 }
 
 /** Routes that draw no Spaces navigation: the landing and sign-in flows, full-screen focus, settings and parties. */
@@ -195,7 +199,7 @@ export function rememberPath(memory: SpacesMemory, pathname: string | null | und
 }
 
 /** Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. */
-export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: { isAdmin?: boolean } = {}): string {
+export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: { isAdmin?: boolean; resources?: boolean } = {}): string {
   const available = destinationsFor(space, options);
   const remembered = available.find((destination) => destination.id === memory[space]);
   return (remembered ?? available[0]).href;

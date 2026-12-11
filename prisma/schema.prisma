@@ -162,6 +162,9 @@ model User {
   characterConfig         Json?
   socialLinks             Json?
   isAdmin                 Boolean            @default(false)
+  /// Who may open Resources: PENDING (every new account, and everyone until approved), APPROVED or REVOKED. Flipped by an
+  /// administrator only (POST /api/admin/resources/access); administrators always have access (lib/resources/server/access.ts).
+  resourcesAccess         String             @default("PENDING")
   notificationPreferences Json?
 
   // Focus Timer Background Preference (Phase 4 & 5B)
@@ -189,48 +192,54 @@ model User {
   enableHpPenalty               Boolean @default(true)
   lastDailyPenaltyEvaluatedDate String  @default("")
 
-  goals                 Goal[]
-  quests                Quest[]
-  sessions              StudySession[]
-  timerStarts           TimerSessionStart[]
-  systemMessages        SystemMessage[]
-  subjects              Subject[]
-  inventoryItems        InventoryItem[]
-  inventory             UserInventory[]
-  sylphLedger           SylphLedger[]
-  hpLedger              HpLedger[]
-  xpLedger              XpLedger[]
-  userSkillNodes        UserSkillNode[]
-  chatSessions          ChatSession[]
-  cosmetics             UserCosmetic[]
-  pixelCreations        PixelCreation[]
-  achievements          UserAchievement[]
-  privacy               UserPrivacy?
-  connectedAccounts     ConnectedAccount[]
-  verificationTokens    VerificationToken[]
-  authSessions          AuthSession[]
-  floatingRestDays      FloatingRestDay[]
-  calendarConnections CalendarConnection[]
-  calendarOAuthStates CalendarOAuthState[]
-  notesConnection NotesConnection?
-  notesOAuthStates NotesOAuthState[]
-  ownedSharedCalendars SharedCalendar[]
+  goals                     Goal[]
+  quests                    Quest[]
+  sessions                  StudySession[]
+  timerStarts               TimerSessionStart[]
+  systemMessages            SystemMessage[]
+  subjects                  Subject[]
+  inventoryItems            InventoryItem[]
+  inventory                 UserInventory[]
+  sylphLedger               SylphLedger[]
+  hpLedger                  HpLedger[]
+  xpLedger                  XpLedger[]
+  userSkillNodes            UserSkillNode[]
+  chatSessions              ChatSession[]
+  cosmetics                 UserCosmetic[]
+  pixelCreations            PixelCreation[]
+  achievements              UserAchievement[]
+  privacy                   UserPrivacy?
+  connectedAccounts         ConnectedAccount[]
+  verificationTokens        VerificationToken[]
+  authSessions              AuthSession[]
+  floatingRestDays          FloatingRestDay[]
+  calendarConnections       CalendarConnection[]
+  calendarOAuthStates       CalendarOAuthState[]
+  notesConnection           NotesConnection?
+  notesOAuthStates          NotesOAuthState[]
+  ownedSharedCalendars      SharedCalendar[]
   sharedCalendarMemberships SharedCalendarMember[]
-  calendarEvents        CalendarEvent[]
-  calendarNotes         CalendarNote[]
-  calendarPreferences   CalendarPreference?
-  plannerPlans          PlannerPlan[]
-  plannerIntentVersions PlannerIntentVersion[]
-  plannerAttempts       PlannerAttempt[]
-  plannerCheckResults   PlannerCheckResult[]
-  plannerPreferences    PlannerPreference[]
-  plannerFrictionEvents PlannerFrictionEvent[]
-  plannerIntakeSessions PlannerIntakeSession[]
-  planningSpace         PlanningSpace?
-  planVersions          PlanVersion[]
-  planFeedback          PlanFeedback[]
-  planBlocks            PlanBlock[]
-  planItemQuests        PlanItemQuest[]
+  calendarEvents            CalendarEvent[]
+  calendarNotes             CalendarNote[]
+  calendarPreferences       CalendarPreference?
+  plannerPlans              PlannerPlan[]
+  plannerIntentVersions     PlannerIntentVersion[]
+  plannerAttempts           PlannerAttempt[]
+  plannerCheckResults       PlannerCheckResult[]
+  plannerPreferences        PlannerPreference[]
+  plannerFrictionEvents     PlannerFrictionEvent[]
+  plannerIntakeSessions     PlannerIntakeSession[]
+  planningSpace             PlanningSpace?
+  planVersions              PlanVersion[]
+  planFeedback              PlanFeedback[]
+  planBlocks                PlanBlock[]
+  planItemQuests            PlanItemQuest[]
+
+  // Resources
+  resourceAnnotations ResourceAnnotation[]
+  resourceFileOpens   ResourceFileOpen[]
+  resourceWorksheets  ResourceWorksheet[]
+  resourceAttempts    ResourceQuestionAttempt[]
 
   // AI
   aiMemories     AiMemory[]
@@ -792,27 +801,27 @@ model PlanFeedback {
 }
 
 model StudySession {
-  id                    Int       @id @default(autoincrement())
+  id                    Int                 @id @default(autoincrement())
   userId                Int
-  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   questId               Int?
-  quest                 Quest?    @relation(fields: [questId], references: [id], onDelete: SetNull)
+  quest                 Quest?              @relation(fields: [questId], references: [id], onDelete: SetNull)
   subjectId             Int?
-  subject               Subject?  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  subject               Subject?            @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   durationMinutes       Int
-  durationSeconds       Int       @default(0)
-  breakSeconds          Int       @default(0) // break/rest time inside this session — NEVER counted as study time
-  focusRate             Int       @default(80) // Added for AI study planning
-  rewardsClaimed        Boolean   @default(false) // Quest rewards claimed via claim_session_reward_atomic
-  startedAt             DateTime  @default(now())
+  durationSeconds       Int                 @default(0)
+  breakSeconds          Int                 @default(0) // break/rest time inside this session — NEVER counted as study time
+  focusRate             Int                 @default(80) // Added for AI study planning
+  rewardsClaimed        Boolean             @default(false) // Quest rewards claimed via claim_session_reward_atomic
+  startedAt             DateTime            @default(now())
   endedAt               DateTime?
   executionState        String?
-  executionVersion      Int       @default(0)
+  executionVersion      Int                 @default(0)
   transitionReceipts    Json?
   executionContext      Json?
   runningSince          DateTime?
-  acceptedFocusAtResume Int       @default(0)
-  acceptedBreakAtResume Int       @default(0)
+  acceptedFocusAtResume Int                 @default(0)
+  acceptedBreakAtResume Int                 @default(0)
   timerStarts           TimerSessionStart[]
 
   @@index([userId, startedAt(sort: Desc)])
@@ -973,7 +982,7 @@ model FocusParty {
   leaderId    Int
   leader      User      @relation("partyLeader", fields: [leaderId], references: [id], onDelete: Cascade)
   createdAt   DateTime  @default(now())
-  updatedAt   DateTime           @default(now()) @updatedAt
+  updatedAt   DateTime  @default(now()) @updatedAt
   disbandedAt DateTime?
 
   members  FocusPartyMember[]
@@ -1171,14 +1180,14 @@ model AiUsageLog {
   modelVerified    Boolean?
   usageKnown       Boolean?
   cacheUsageKnown  Boolean?
-  reasoningTokens Int?
+  reasoningTokens  Int?
   latencyMs        Int?
   dispatchIndex    Int?
   retryIndex       Int?
   outcome          String?
   finishReason     String?
-  pricingVersion  String?
-  grounding       Boolean?
+  pricingVersion   String?
+  grounding        Boolean?
   createdAt        DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -1360,18 +1369,18 @@ model AcousticTrack {
 }
 
 model AuthSession {
-  id           String    @id @default(cuid())
-  userId       Int
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash    String?   @unique
-  device       String    @default("Desktop Device")
-  platform     String    @default("Web Browser")
-  location     String    @default("Current Location")
-  ipAddress    String?
-  userAgent    String?
-  lastActiveAt DateTime  @default(now())
-  createdAt    DateTime  @default(now())
-  expiresAt    DateTime?
+  id                  String    @id @default(cuid())
+  userId              Int
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash           String?   @unique
+  device              String    @default("Desktop Device")
+  platform            String    @default("Web Browser")
+  location            String    @default("Current Location")
+  ipAddress           String?
+  userAgent           String?
+  lastActiveAt        DateTime  @default(now())
+  createdAt           DateTime  @default(now())
+  expiresAt           DateTime?
   // ADR 0009. NULL `kind` is a browser session from before native sign-in. Allowed values live in a CHECK constraint: BROWSER, NATIVE.
   kind                String?
   refreshHash         String?   @unique
@@ -1507,24 +1516,24 @@ model PlannerIntentVersion {
 }
 
 model PlannerAttempt {
-  id                  String            @id @db.Uuid
-  compilerVersion     Int               @default(1)
-  userId              Int
-  kind                String
-  state               String
-  requestKey          String
-  requestHash         String
-  fence               Int               @default(0)
-  leaseOwner          String?
-  leaseExpiresAt      DateTime?
-  executionDeadlineAt DateTime?
-  artifact            Json
-  payload             Json?
+  id                    String            @id @db.Uuid
+  compilerVersion       Int               @default(1)
+  userId                Int
+  kind                  String
+  state                 String
+  requestKey            String
+  requestHash           String
+  fence                 Int               @default(0)
+  leaseOwner            String?
+  leaseExpiresAt        DateTime?
+  executionDeadlineAt   DateTime?
+  artifact              Json
+  payload               Json?
   intelligenceArtifacts Json?
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
-  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  revisions           PlannerRevision[]
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions             PlannerRevision[]
 
   @@unique([userId, requestKey])
   @@index([state, createdAt])
@@ -1535,31 +1544,31 @@ model PlannerAttempt {
 // Personal planning content is independent of Planner-owned Quest/Goal schedules.
 // All-day ranges use civil dates [startDate, endDate); timed ranges use UTC instants.
 model CalendarEvent {
-  sharedCalendarId String?
-  sharedCalendar SharedCalendar? @relation(fields: [sharedCalendarId], references: [id], onDelete: Cascade)
-  id          String   @id
-  userId      Int
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title       String
-  description String   @default("")
-  color       String   @default("VIOLET")
-  allDay      Boolean  @default(false)
-  startDate   String
-  endDate     String
-  startsAt    DateTime? @db.Timestamptz(3)
-  endsAt      DateTime? @db.Timestamptz(3)
-  timezone    String
-  category    String   @default("personal")
-  recurrence  Json?
+  sharedCalendarId  String?
+  sharedCalendar    SharedCalendar?           @relation(fields: [sharedCalendarId], references: [id], onDelete: Cascade)
+  id                String                    @id
+  userId            Int
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title             String
+  description       String                    @default("")
+  color             String                    @default("VIOLET")
+  allDay            Boolean                   @default(false)
+  startDate         String
+  endDate           String
+  startsAt          DateTime?                 @db.Timestamptz(3)
+  endsAt            DateTime?                 @db.Timestamptz(3)
+  timezone          String
+  category          String                    @default("personal")
+  recurrence        Json?
   recurrenceThrough String?
-  reminders   Int[]    @default([])
-  lastMutationId String?
-  lastMutationHash String?
-  exceptions CalendarEventException[]
-  reminderReceipts CalendarReminderReceipt[]
-  revision    Int      @default(1)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  reminders         Int[]                     @default([])
+  lastMutationId    String?
+  lastMutationHash  String?
+  exceptions        CalendarEventException[]
+  reminderReceipts  CalendarReminderReceipt[]
+  revision          Int                       @default(1)
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
 
   @@index([userId, startDate, endDate])
   @@index([userId, startsAt, endsAt])
@@ -1571,32 +1580,34 @@ model CalendarEvent {
 // Sparse occurrence overrides, not materialized future copies. Series revision
 // serializes all exception writes, including cancellations.
 model CalendarEventException {
-  eventId String
-  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventId      String
+  event        CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
   originalDate String
-  cancelled Boolean @default(false)
-  data Json?
-  startDate String
-  endDate String
+  cancelled    Boolean       @default(false)
+  data         Json?
+  startDate    String
+  endDate      String
+
   @@id([eventId, originalDate])
   @@index([startDate, endDate])
 }
 
 // Delivery claims survive inbox dismissal and coordinate tabs/devices.
 model CalendarReminderReceipt {
-  eventId String
-  event CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  key String
-  createdAt DateTime @default(now())
+  eventId   String
+  event     CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  key       String
+  createdAt DateTime      @default(now())
+
   @@id([eventId, key])
   @@index([createdAt])
 }
 
 model CalendarPreference {
-  userId Int @id
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   Int  @id
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
   settings Json
-  revision Int @default(1)
+  revision Int  @default(1)
 }
 
 // Stored generated columns are derived from document by SQL. Prisma introspection
@@ -1607,17 +1618,17 @@ model CalendarNote {
   documentMode String?                   @default(dbgenerated("COALESCE((document ->> 'mode'::text), 'note'::text)"))
   searchVector Unsupported("tsvector")?
   recognitions CalendarNoteRecognition[]
-  id        String   @id
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  dateKey   String
-  title     String   @default("")
+  id           String                    @id
+  userId       Int
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dateKey      String
+  title        String                    @default("")
   // Versioned document: legacy v1 text; v2 mixed text/vector ink or semantic
   // calendar annotations. The calendar contract owns validation and upgrades.
-  document  Json
-  revision  Int      @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  document     Json
+  revision     Int                       @default(1)
+  createdAt    DateTime                  @default(now())
+  updatedAt    DateTime                  @updatedAt
 
   @@index([userId, dateKey, createdAt])
   @@index([searchVector], type: Gin)
@@ -1625,175 +1636,373 @@ model CalendarNote {
 
 // External credentials and projections are separate from user-owned Sylf events.
 model CalendarConnection {
-  id String @id
-  userId Int
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider String
-  accountId String
-  label String
-  credentials String
-  status String @default("ACTIVE")
-  credentialRevision Int @default(1)
-  refreshLeaseUntil DateTime?
-  createdAt DateTime @default(now())
-  calendars ConnectedCalendar[]
+  id                 String              @id
+  userId             Int
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider           String
+  accountId          String
+  label              String
+  credentials        String
+  status             String              @default("ACTIVE")
+  credentialRevision Int                 @default(1)
+  refreshLeaseUntil  DateTime?
+  createdAt          DateTime            @default(now())
+  calendars          ConnectedCalendar[]
+
   @@unique([userId, provider, accountId])
 }
+
 model CalendarOAuthState {
-  id String @id
-  userId Int
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider String
+  id          String   @id
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String
   sessionHash String
-  verifier String
-  expiresAt DateTime
+  verifier    String
+  expiresAt   DateTime
+
   @@index([expiresAt])
 }
+
 model ConnectedCalendar {
-  incremental Boolean @default(false)
-  id String @id
-  connectionId String
-  connection CalendarConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
-  remoteId String
-  name String
-  color String @default("CYAN")
-  writable Boolean @default(false)
-  visible Boolean @default(true)
-  planning Boolean @default(true)
-  error String?
-  leaseId String?
-  leaseUntil DateTime?
-  watchId String? @unique
-  watchSecret String?
-  watchResource String?
-  watchExpiresAt DateTime?
-  nextMaintenanceAt DateTime @default(now())
-  windows CalendarSyncWindow[]
-  events ExternalCalendarEvent[]
-  mutations ExternalCalendarMutation[]
+  incremental       Boolean                    @default(false)
+  id                String                     @id
+  connectionId      String
+  connection        CalendarConnection         @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  remoteId          String
+  name              String
+  color             String                     @default("CYAN")
+  writable          Boolean                    @default(false)
+  visible           Boolean                    @default(true)
+  planning          Boolean                    @default(true)
+  error             String?
+  leaseId           String?
+  leaseUntil        DateTime?
+  watchId           String?                    @unique
+  watchSecret       String?
+  watchResource     String?
+  watchExpiresAt    DateTime?
+  nextMaintenanceAt DateTime                   @default(now())
+  windows           CalendarSyncWindow[]
+  events            ExternalCalendarEvent[]
+  mutations         ExternalCalendarMutation[]
+
   @@unique([connectionId, remoteId])
   @@index([nextMaintenanceAt])
 }
+
 model CalendarSyncWindow {
-  id String @id
-  calendarId String
-  calendar ConnectedCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
-  month String
-  cursor String?
-  nextPage String?
-  scanId String?
+  id            String               @id
+  calendarId    String
+  calendar      ConnectedCalendar    @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  month         String
+  cursor        String?
+  nextPage      String?
+  scanId        String?
   lastSuccessAt DateTime?
-  requestedAt DateTime @default(now())
-  nextRunAt DateTime @default(now())
-  attempts Int @default(0)
-  members CalendarSyncMember[]
+  requestedAt   DateTime             @default(now())
+  nextRunAt     DateTime             @default(now())
+  attempts      Int                  @default(0)
+  members       CalendarSyncMember[]
+
   @@unique([calendarId, month])
   @@index([nextRunAt])
 }
+
 model ExternalCalendarEvent {
-  id String @id
+  id         String               @id
   calendarId String
-  calendar ConnectedCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
-  remoteId String
-  etag String
-  data Json
-  startDate String
-  endDate String
-  startsAt DateTime? @db.Timestamptz(3)
-  endsAt DateTime? @db.Timestamptz(3)
-  revision Int @default(1)
-  updatedAt DateTime @updatedAt
-  members CalendarSyncMember[]
+  calendar   ConnectedCalendar    @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  remoteId   String
+  etag       String
+  data       Json
+  startDate  String
+  endDate    String
+  startsAt   DateTime?            @db.Timestamptz(3)
+  endsAt     DateTime?            @db.Timestamptz(3)
+  revision   Int                  @default(1)
+  updatedAt  DateTime             @updatedAt
+  members    CalendarSyncMember[]
+
   @@unique([calendarId, remoteId])
   @@index([calendarId, startDate, endDate])
 }
+
 model CalendarSyncMember {
   windowId String
-  window CalendarSyncWindow @relation(fields: [windowId], references: [id], onDelete: Cascade)
-  eventId String
-  event ExternalCalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  scanId String
+  window   CalendarSyncWindow    @relation(fields: [windowId], references: [id], onDelete: Cascade)
+  eventId  String
+  event    ExternalCalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  scanId   String
+
   @@id([windowId, eventId])
   @@index([eventId])
 }
+
 model ExternalCalendarMutation {
-  id String @id
+  id         String            @id
   calendarId String
-  calendar ConnectedCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
-  payload Json
-  hash String
-  state String @default("PENDING")
-  result Json?
-  error String?
-  attempts Int @default(0)
-  nextRunAt DateTime @default(now())
-  createdAt DateTime @default(now())
+  calendar   ConnectedCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  payload    Json
+  hash       String
+  state      String            @default("PENDING")
+  result     Json?
+  error      String?
+  attempts   Int               @default(0)
+  nextRunAt  DateTime          @default(now())
+  createdAt  DateTime          @default(now())
+
   @@index([state, nextRunAt])
 }
 
 // Optional collaboration contains native calendar events only. Personal notes,
 // provider connections and study records have no shared-calendar relation.
 model SharedCalendar {
-  id String @id
-  ownerId Int
-  owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
-  name String
-  revision Int @default(1)
-  createdAt DateTime @default(now())
-  members SharedCalendarMember[]
-  events CalendarEvent[]
+  id        String                 @id
+  ownerId   Int
+  owner     User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name      String
+  revision  Int                    @default(1)
+  createdAt DateTime               @default(now())
+  members   SharedCalendarMember[]
+  events    CalendarEvent[]
+
   @@index([ownerId])
 }
+
 model SharedCalendarMember {
   calendarId String
-  calendar SharedCalendar @relation(fields:[calendarId],references:[id],onDelete:Cascade)
-  userId Int
-  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
-  role String @default("VIEWER")
-  status String @default("PENDING")
-  @@id([calendarId,userId])
-  @@index([userId,status])
+  calendar   SharedCalendar @relation(fields: [calendarId], references: [id], onDelete: Cascade)
+  userId     Int
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       String         @default("VIEWER")
+  status     String         @default("PENDING")
+
+  @@id([calendarId, userId])
+  @@index([userId, status])
 }
+
 // Reviewed, bounded derivatives only; the vector document stays on CalendarNote.
 model CalendarNoteRecognition {
-  id String @id
-  noteId String
-  note CalendarNote @relation(fields:[noteId],references:[id],onDelete:Cascade)
+  id           String       @id
+  noteId       String
+  note         CalendarNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
   selectionKey String
-  sourceHash String
-  strokeIds Json
-  text String
-  engine String
-  revision Int @default(1)
-  updatedAt DateTime @updatedAt
-  @@unique([noteId,selectionKey])
+  sourceHash   String
+  strokeIds    Json
+  text         String
+  engine       String
+  revision     Int          @default(1)
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([noteId, selectionKey])
 }
 
 // Notes stores connection/key metadata only. Documents and previews never enter this database.
 model NotesConnection {
-  id String @id
-  userId Int @unique
+  id                 String    @id
+  userId             Int       @unique
   user               User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  libraryId String @unique
-  accountId String
-  rootId String?
-  label String
-  credentials String
-  vaultKey String
-  status String @default("PROVISIONING")
-  bindingGeneration Int @default(1)
-  credentialRevision Int @default(1)
-  refreshLeaseUntil DateTime?
-  verifiedAt DateTime?
-  probeHash String?
-  createdAt DateTime @default(now())
+  libraryId          String    @unique
+  accountId          String
+  rootId             String?
+  label              String
+  credentials        String
+  vaultKey           String
+  status             String    @default("PROVISIONING")
+  bindingGeneration  Int       @default(1)
+  credentialRevision Int       @default(1)
+  refreshLeaseUntil  DateTime?
+  verifiedAt         DateTime?
+  probeHash          String?
+  createdAt          DateTime  @default(now())
 }
+
 model NotesOAuthState {
-  id String @id
-  userId Int
+  id          String   @id
+  userId      Int
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   sessionHash String
-  verifier String
-  expiresAt DateTime
+  verifier    String
+  expiresAt   DateTime
+
   @@index([expiresAt])
+}
+
+/// A student's ink on a Resources document, one page at a time. Each row is a Yjs update in the sylf-pdf/1 page format
+/// (lib/notes/pdf.ts), the same format Notes uses, so a page can later move into Notes unchanged. Rows are appended as the student
+/// writes and merged into one when a page has many (lib/resources/server/annotations.ts). The PDF itself is never changed.
+model ResourceAnnotation {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      Int
+  /// What the ink is on: `pdf:<SHA-256 of the PDF>` or `worksheet:<id>` (lib/resources/annotation-keys.ts).
+  documentKey String
+  /// Zero-based page index in the document.
+  page        Int
+  update      Bytes
+  bytes       Int
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, documentKey, page])
+}
+
+/// A file in the Resources library (lib/resources/server/r2.ts). The PDF lives in the private R2 bucket under its SHA-256, so the
+/// same file is stored once and its ink key is `pdf:<sha256>`. Students see only PUBLISHED documents.
+model ResourceDocument {
+  id          String             @id @default(uuid()) @db.Uuid
+  /// PAST_PAPER, TOPICAL or NOTE.
+  kind        String
+  /// DRAFT until an administrator publishes it.
+  status      String             @default("DRAFT")
+  title       String
+  /// Lowercase hex SHA-256 of the PDF; also its storage key.
+  sha256      String             @unique
+  bytes       Int
+  pageCount   Int?
+  /// Cambridge syllabus code ("9231"). Required for past papers; topicals and notes carry their subject's.
+  subjectCode String?
+  /// Past papers: "m" (Feb/March), "s" (May/June) or "w" (Oct/Nov).
+  session     String?
+  year        Int?
+  /// Past papers: the paper ("1" in 9231_s21_qp_12) and its variant ("2"); null for session-wide files such as examiner reports.
+  component   String?
+  variant     String?
+  /// Cambridge file type: qp, ms, er, gt, in, sf, ...
+  fileType    String?
+  /// The file name it was imported from, for tracing a record back to the library folder.
+  sourceName  String?
+  publishedAt DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  opens       ResourceFileOpen[]
+  questions   ResourceQuestion[] @relation("QuestionPaper")
+  schemeFor   ResourceQuestion[] @relation("QuestionMarkScheme")
+
+  @@index([status, kind])
+  @@index([kind, subjectCode, year])
+}
+
+/// One student opening one Resources file, kept so bulk downloading is visible and capped per day.
+model ResourceFileOpen {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     Int
+  documentId String           @db.Uuid
+  openedAt   DateTime         @default(now())
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document   ResourceDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, openedAt])
+  @@index([documentId])
+}
+
+/// A question found in a past paper by scripts/resources/segment-papers.mjs (lib/resources/segment/). Crops are page regions in the
+/// paper's viewport at scale 1 (lib/resources/segment/types.ts `Region`). The worksheet generator selects parts, not questions.
+model ResourceQuestion {
+  id           String                 @id @default(uuid()) @db.Uuid
+  documentId   String                 @db.Uuid
+  markSchemeId String?                @db.Uuid
+  subjectCode  String
+  component    String
+  year         Int
+  session      String
+  variant      String?
+  number       Int
+  marks        Int
+  /// Region[]: the whole question, with its working space.
+  regions      Json
+  text         String
+  /// PROPOSED until its parts' tags are confirmed; REJECTED keeps a bad crop out of worksheets.
+  status       String                 @default("PROPOSED")
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+  document     ResourceDocument       @relation("QuestionPaper", fields: [documentId], references: [id], onDelete: Cascade)
+  markScheme   ResourceDocument?      @relation("QuestionMarkScheme", fields: [markSchemeId], references: [id], onDelete: SetNull)
+  parts        ResourceQuestionPart[]
+
+  @@unique([documentId, number])
+  @@index([subjectCode, component, year])
+}
+
+/// The unit a worksheet is built from, with its identity: where it sits in the syllabus (lib/resources/syllabus/), what it tests,
+/// how hard it is and which family of near-identical questions it belongs to. A question without parts has one part.
+model ResourceQuestionPart {
+  id            String                    @id @default(uuid()) @db.Uuid
+  questionId    String                    @db.Uuid
+  subjectCode   String
+  component     String
+  /// "3", "3(a)", "3(b)(ii)".
+  label         String
+  position      Int
+  marks         Int
+  /// Region[] of the part, of the stems it reads after, and of its mark-scheme rows (in the mark-scheme document).
+  regions       Json
+  context       Json
+  schemeRegions Json
+  text          String
+  chapterId     String?
+  subtopicId    String?
+  conceptIds    String[]                  @default([])
+  skills        String[]                  @default([])
+  /// 0 (easiest) to 1 (hardest) within its paper, and its band: 1 Easy, 2 Medium, 3 Hard, 4 Challenging.
+  difficulty    Float?
+  band          Int?
+  familyId      String?
+  /// Reads on its own, without the parts before it.
+  standalone    Boolean                   @default(false)
+  /// Who tagged it ("model", "review") and how sure the model was, 0 to 1.
+  tagSource     String?
+  tagConfidence Float?
+  tagModel      String?
+  taggedAt      DateTime?
+  /// PROPOSED, CONFIRMED (eligible for worksheets) or REJECTED.
+  status        String                    @default("PROPOSED")
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  question      ResourceQuestion          @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attempts      ResourceQuestionAttempt[]
+
+  @@unique([questionId, label])
+  @@index([subjectCode, component, status])
+  @@index([chapterId])
+  @@index([familyId])
+}
+
+/// A worksheet a student generated: the request, the seed and the ordered parts, so it rebuilds identically on every device and
+/// ink saved against `worksheet:<id>` lines up (lib/resources/annotation-keys.ts).
+model ResourceWorksheet {
+  id               String                    @id @default(uuid()) @db.Uuid
+  userId           Int
+  title            String
+  subjectCode      String
+  /// The builder's request (lib/resources/worksheets/contracts.ts) and how it was made: "builder" or "sylvie".
+  request          Json
+  origin           String                    @default("builder")
+  seed             Int
+  /// [{ partId, reason }] in worksheet order.
+  items            Json
+  template         String
+  generatorVersion Int
+  createdAt        DateTime                  @default(now())
+  user             User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts         ResourceQuestionAttempt[]
+
+  @@index([userId, createdAt])
+}
+
+/// A student's own mark for one part, from self-marking. Mastery per concept is computed from these (lib/resources/worksheets/mastery.ts).
+model ResourceQuestionAttempt {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      Int
+  partId      String               @db.Uuid
+  worksheetId String?              @db.Uuid
+  marks       Int
+  maxMarks    Int
+  createdAt   DateTime             @default(now())
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  part        ResourceQuestionPart @relation(fields: [partId], references: [id], onDelete: Cascade)
+  worksheet   ResourceWorksheet?   @relation(fields: [worksheetId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([partId])
 }

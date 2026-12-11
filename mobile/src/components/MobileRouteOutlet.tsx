@@ -5,6 +5,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
+import { paperSlug, parseResourcesPath } from "@/lib/resources/catalog";
 
 // ============================================================================
 // Route-Level Lazy Loading
@@ -56,6 +57,12 @@ const StudentPlannerScreen = React.lazy(() => import("@/app/components/planner/s
 const QuestsScreen = React.lazy(() => import("@/app/quests/components/QuestsScreen"));
 
 const NotesScreen = React.lazy(() => import("@/app/notes/components/NotesScreen"));
+const ResourcesScreen = React.lazy(() => import("@/app/resources/components/ResourcesScreen"));
+const ResourcesGate = React.lazy(() => import("@/app/resources/components/ResourcesGate"));
+const ResourceSectionScreen = React.lazy(() => import("@/app/resources/components/ResourceSectionScreen"));
+const ResourceSubjectScreen = React.lazy(() => import("@/app/resources/components/ResourceSubjectScreen"));
+const ResourceReaderScreen = React.lazy(() => import("@/app/resources/components/ResourceReaderScreen"));
+const ResourcePaperScreen = React.lazy(() => import("@/app/resources/components/ResourcePaperScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
 
 const ShopScreen = React.lazy(() => import("@/app/shop/components/ShopScreen"));
@@ -195,6 +202,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/quests": () => <QuestsScreen />,
   "/calendar": () => <CalendarScreen />,
   "/notes": () => <NotesScreen />,
+  "/resources": () => <ResourcesGate><ResourcesScreen /></ResourcesGate>,
   "/shop": () => <ShopScreen />,
   "/inventory": () => <ShopScreen />,
   "/settings": () => <SettingsIndexController />,
@@ -346,6 +354,22 @@ export function MobileRouteOutlet() {
 
   const plannerId=pathname.match(/^\/planner\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1];
   if(plannerId)return <Suspense fallback={<RouteLoadingSpinner/>}><StudentPlannerScreen initialPlanId={plannerId}/></Suspense>;
+
+  const resourceDocumentId = /^\/resources\/read\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/.exec(pathname)?.[1];
+  if (resourceDocumentId) {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceReaderScreen documentId={resourceDocumentId} /></ResourcesGate></Suspense>;
+  }
+  // Resources sections and subjects come from the shared catalog, so only known ones render.
+  const resourcesRoute = pathname.startsWith("/resources/") ? parseResourcesPath(pathname) : null;
+  if (resourcesRoute?.view === "section") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceSectionScreen sectionId={resourcesRoute.section.id} /></ResourcesGate></Suspense>;
+  }
+  if (resourcesRoute?.view === "subject") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceSubjectScreen sectionId={resourcesRoute.section.id} subjectSlug={resourcesRoute.subject.slug} /></ResourcesGate></Suspense>;
+  }
+  if (resourcesRoute?.view === "paper") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourcePaperScreen subjectSlug={resourcesRoute.subject.slug} paper={paperSlug(resourcesRoute.paper.component)} /></ResourcesGate></Suspense>;
+  }
 
   // 2. Deferred dynamic/nested routes — clear "not migrated" message
   for (const deferred of DEFERRED_DYNAMIC_PREFIXES) {

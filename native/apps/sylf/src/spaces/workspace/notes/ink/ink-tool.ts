@@ -5,7 +5,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { nativePreferences } from "@sylf/native-platform";
 import { detectCapabilities } from "@sylf/platform";
-import { ERASER_RANGE, WIDTH_RANGE, type InkToolState } from "./ink-types";
+import { inkTool } from "@sylf/shared";
+import type { InkToolState } from "./ink-types";
 import { HIGHLIGHTS, INKS } from "./pen-palettes";
 
 const KEY = "sylf.notes.pens.v1";
@@ -22,22 +23,10 @@ const storage = (() => {
   return null;
 })();
 
-const HEX = /^#[0-9a-f]{6}$/i;
-const oneOf = <T extends string>(values: readonly T[]) => (v: unknown): v is T => typeof v === "string" && (values as readonly string[]).includes(v);
-const bool = (v: unknown): v is boolean => typeof v === "boolean";
-/** What is kept, and what a kept value must look like to be used: a store from another build never breaks the pen. */
-const KEPT: { [K in keyof InkToolState]?: (v: unknown) => boolean } = {
-  color: (v) => typeof v === "string" && HEX.test(v),
-  width: (v) => typeof v === "number" && v >= WIDTH_RANGE.min && v <= WIDTH_RANGE.max,
-  shape: oneOf(["line", "rectangle", "ellipse"]),
-  eraser: oneOf(["stroke", "precise"]),
-  nib: oneOf(["ballpoint", "fountain", "brush", "pencil", "fineliner"]),
-  pressure: bool,
-  lineStyle: oneOf(["solid", "dashed", "dotted"]),
-  straighten: bool,
-  buttonErases: bool,
-  eraserSize: (v) => typeof v === "number" && v >= ERASER_RANGE.min && v <= ERASER_RANGE.max,
-};
+const HEX = inkTool.HEX_COLOUR;
+/** What is kept, and how a kept value is read back, is shared with the web's Resources reader (lib/notes/reader/tool-state). */
+export const restore = inkTool.restoreTool;
+const keptOf = inkTool.keptTool;
 
 function read(): Saved {
   try {
@@ -50,17 +39,6 @@ function read(): Saved {
 }
 const saved = read();
 const write = () => { try { storage?.setItem(KEY, JSON.stringify(saved)); } catch { /* Kept for this run. */ } };
-
-/** A surface's starting tool with what was kept for it laid over, field by field. */
-export function restore(initial: InkToolState, kept: Partial<InkToolState> | undefined): InkToolState {
-  const next = { ...initial } as Record<string, unknown>;
-  for (const [field, valid] of Object.entries(KEPT)) {
-    const value = (kept as Record<string, unknown> | undefined)?.[field];
-    if (value !== undefined && valid?.(value)) next[field] = value;
-  }
-  return next as unknown as InkToolState;
-}
-const keptOf = (tool: InkToolState) => Object.fromEntries(Object.keys(KEPT).map((field) => [field, tool[field as keyof InkToolState]])) as Partial<InkToolState>;
 
 const listeners = new Set<() => void>();
 const tools = new Map<string, InkToolState>();

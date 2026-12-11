@@ -290,6 +290,15 @@ export function selectSylvieTools(
     personal
   )
     names.add("getMemory");
+  // Worksheets of past-paper questions (Resources); the tools check access themselves.
+  if (
+    /\b(worksheets?|past[- ]?paper (?:questions?|practice)|practice (?:questions?|sheet)|exam(?:-style)? questions?)\b/i.test(
+      query
+    )
+  ) {
+    names.add("getWorksheetTopics");
+    names.add("buildWorksheet");
+  }
   if (action && !/\bwhat (?:do|can) you remember\b/i.test(query)) {
     if (/\b(goals?|objectives?)\b/i.test(query)) {
       names.add("getGoals");

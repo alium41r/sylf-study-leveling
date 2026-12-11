@@ -3,7 +3,17 @@
  * The worksheet generator's question bank: loading found questions into the database, tagging them, and reporting.
  *
  *   node scripts/resources/question-bank.mjs load --subject 9231 [--folder a-level-resources]
+ *   node scripts/resources/question-bank.mjs tag --subject 9231 [--limit 20] [--retag] [--concurrency 4]
+ *   node scripts/resources/question-bank.mjs finish --subject 9231
  *   node scripts/resources/question-bank.mjs status [--subject 9231]
+ *
+ * `finish` groups tagged parts into families of near-identical questions and bands each paper's parts by difficulty
+ * (lib/resources/worksheets/families.ts). Run it after tagging or review; it is cheap and repeatable.
+ *
+ * `tag` sends each untagged question to DeepSeek Flash (Sylf's own model, lib/ai) with its paper's closed concept list, and a
+ * picture of the question when it has little text or a diagram. Replies are checked against the syllabus tree
+ * (lib/resources/worksheets/tagging.ts); confident tags are confirmed, the rest stay PROPOSED for review. It runs outside every
+ * student quota and prints what it cost.
  *
  * `load` reads <folder>/question-bank/<code>/*.json written by segment-papers.mjs and stores each passed paper's questions and
  * parts against its library documents. Running it again refreshes crops and text but never touches tags or review status, so
@@ -13,6 +23,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { quietTypeScriptImports, resolveTypeScriptImports } from "./quiet-ts.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { default: nextEnv } = await import("@next/env");
@@ -21,7 +32,13 @@ const { default: pg } = await import("pg");
 
 const { values: args, positionals } = parseArgs({
   allowPositionals: true,
-  options: { subject: { type: "string" }, folder: { type: "string", default: "a-level-resources" } },
+  options: {
+    subject: { type: "string" },
+    folder: { type: "string", default: "a-level-resources" },
+    limit: { type: "string" },
+    retag: { type: "boolean", default: false },
+    concurrency: { type: "string", default: "4" },
+  },
 });
 const [command] = positionals;
 
@@ -98,6 +115,147 @@ async function load() {
   if (skipped.length) console.log(`Skipped ${skipped.length}:\n  ${skipped.join("\n  ")}`);
 }
 
+/** Confident tags go straight to worksheets; the rest wait for review. */
+const CONFIRM_AT = 0.75;
+
+async function tag() {
+  if (!args.subject) usage("tag needs --subject.");
+  quietTypeScriptImports();
+  await resolveTypeScriptImports();
+  const { deepseekJson } = await import("./deepseek.mjs");
+  const { DEEPSEEK_MODELS } = await import("../../lib/ai/config.ts");
+  const { syllabusPaper } = await import("../../lib/resources/syllabus/index.ts");
+  const { resourceSubject } = await import("../../lib/resources/catalog.ts");
+  const tagging = await import("../../lib/resources/worksheets/tagging.ts");
+  const { renderRegions, closeAll } = await import("./pdf-crop.mjs");
+
+  const model = DEEPSEEK_MODELS.flash;
+  if (!process.env.DEEPSEEK_API_KEY) usage("DEEPSEEK_API_KEY is not set (.env.local).");
+  const subjectName = resourceSubject(args.subject)?.name ?? args.subject;
+  const files = await localPapers(resolve(ROOT, args.folder));
+  const { rows: questions } = await db.query(
+    `SELECT q.id, q.component, q.year, q.session, q.variant, q.number, q.text, q.regions,
+            (SELECT max(o.number) FROM "ResourceQuestion" o WHERE o."documentId" = q."documentId") AS "questionCount",
+            (SELECT json_agg(json_build_object('id', p.id, 'label', p.label, 'marks', p.marks) ORDER BY p.position)
+               FROM "ResourceQuestionPart" p WHERE p."questionId" = q.id) AS parts
+       FROM "ResourceQuestion" q
+      WHERE q."subjectCode" = $1 AND q.status <> 'REJECTED'
+        AND ($2 OR EXISTS (SELECT 1 FROM "ResourceQuestionPart" p WHERE p."questionId" = q.id AND p."chapterId" IS NULL))
+      ORDER BY q.year DESC, q.session, q.component, q.variant, q.number
+      ${args.limit ? "LIMIT " + Number(args.limit) : ""}`,
+    [args.subject, args.retag],
+  );
+  console.log(`Tagging ${questions.length} questions with ${model}.`);
+  const usage = { promptTokens: 0, completionTokens: 0, cacheHitTokens: 0, images: 0 };
+  let done = 0;
+  let confirmed = 0;
+  let proposed = 0;
+  const failed = [];
+
+  const tagOne = async (q) => {
+    const paper = syllabusPaper(args.subject, q.component);
+    if (!paper) throw new Error(`No syllabus tree for ${args.subject} paper ${q.component}.`);
+    const input = { subjectName, paper, text: q.text, parts: q.parts.map((p) => ({ label: p.label, marks: p.marks })) };
+    const system = tagging.taggingSystemPrompt(subjectName, paper);
+    const content = [{ type: "text", text: tagging.taggingUserPrompt(input) }];
+    const stem = `${args.subject}_${q.session}${String(q.year).slice(2)}_qp_${q.component}${q.variant ?? ""}`;
+    if (tagging.needsImage(q.text, q.parts.length) && files.has(stem)) {
+      const image = await renderRegions(files.get(stem), q.regions.slice(0, 3), { scale: 1.1, quality: 72 });
+      content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${Buffer.from(image).toString("base64")}` } });
+      usage.images += 1;
+    }
+    let result = { tags: [], problems: [] };
+    const messages = [{ role: "user", content }];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const reply = await deepseekJson({ model, system, messages });
+      usage.promptTokens += reply.usage?.promptTokens ?? 0;
+      usage.completionTokens += reply.usage?.completionTokens ?? 0;
+      usage.cacheHitTokens += reply.usage?.cacheHitTokens ?? 0;
+      const next = tagging.readTags(reply.text, input);
+      if (next.tags.length >= result.tags.length) result = next;
+      if (!next.problems.length) break;
+      messages.push({ role: "assistant", content: reply.text ?? "" }, { role: "user", content: `Problems: ${next.problems.join(" ")} Reply again with every label, using only ids from the list.` });
+    }
+    const position = Number(q.number) / Math.max(1, Number(q.questionCount));
+    for (const t of result.tags) {
+      const part = q.parts.find((p) => p.label === t.label);
+      const demanding = t.skills.some((s) => s === "proof" || s === "show-that" || s === "derive") ? 1 : 0;
+      // A first difficulty score from the model's estimate, the marks at stake, where the question sits in the paper and the
+      // kind of work asked; banding (and later, students' own results) builds on it.
+      const score = Math.min(1, Math.max(0, 0.6 * ((t.difficulty - 1) / 4) + 0.15 * (Math.min(part.marks, 8) / 8) + 0.15 * position + 0.1 * demanding));
+      const status = t.confidence >= CONFIRM_AT && !result.problems.length ? "CONFIRMED" : "PROPOSED";
+      await db.query(
+        `UPDATE "ResourceQuestionPart" SET "conceptIds" = $2, "chapterId" = $3, "subtopicId" = $4, skills = $5, standalone = $6,
+           difficulty = $7, "tagSource" = 'model', "tagModel" = $8, "tagConfidence" = $9, "taggedAt" = now(), status = $10, "updatedAt" = now()
+         WHERE id = $1 AND ("tagSource" IS DISTINCT FROM 'review' OR $11)`,
+        [part.id, t.conceptIds, t.chapterId, t.subtopicId, t.skills, t.standalone, score, model, t.confidence, status, args.retag],
+      );
+      if (status === "CONFIRMED") confirmed += 1;
+      else proposed += 1;
+    }
+    if (result.problems.length) failed.push(`${stem} Q${q.number}: ${result.problems.join(" ")}`);
+    done += 1;
+    if (done % 25 === 0) process.stdout.write(`  ${done}/${questions.length}\n`);
+  };
+
+  const queue = [...questions];
+  const workers = Array.from({ length: Math.max(1, Number(args.concurrency)) }, async () => {
+    for (let q = queue.shift(); q; q = queue.shift()) {
+      try {
+        await tagOne(q);
+      } catch (error) {
+        failed.push(`question ${q.id}: ${error.message}`);
+      }
+    }
+  });
+  await Promise.all(workers);
+  await closeAll();
+  // DeepSeek Flash rates from lib/ai/config.ts (per million tokens).
+  const rate = { input: Number(process.env.DEEPSEEK_FLASH_IN_PER_1M ?? 0.3), output: Number(process.env.DEEPSEEK_FLASH_OUT_PER_1M ?? 1.2), cached: Number(process.env.DEEPSEEK_FLASH_IN_CACHED_PER_1M ?? 0.006) };
+  const cost = ((usage.promptTokens - usage.cacheHitTokens) * rate.input + usage.cacheHitTokens * rate.cached + usage.completionTokens * rate.output) / 1e6;
+  console.log(`Tagged ${done} questions: ${confirmed} parts confirmed, ${proposed} left for review. ${usage.images} sent with a picture.`);
+  console.log(`Tokens: ${usage.promptTokens} in (${usage.cacheHitTokens} cached), ${usage.completionTokens} out, about $${cost.toFixed(3)}.`);
+  if (failed.length) console.log(`Problems (${failed.length}):\n  ${failed.slice(0, 40).join("\n  ")}`);
+}
+
+/** stem → path for every PDF in the local library folder. */
+async function localPapers(folder) {
+  const found = new Map();
+  const walk = async (dir) => {
+    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (entry.name.endsWith(".pdf")) found.set(entry.name.slice(0, -4), path);
+    }
+  };
+  await walk(join(folder, "past-papers"));
+  return found;
+}
+
+async function finish() {
+  if (!args.subject) usage("finish needs --subject.");
+  quietTypeScriptImports();
+  await resolveTypeScriptImports();
+  const { assignFamilies, assignBands } = await import("../../lib/resources/worksheets/families.ts");
+  const { rows } = await db.query(
+    `SELECT id, component, "conceptIds", skills, text, difficulty FROM "ResourceQuestionPart"
+      WHERE "subjectCode" = $1 AND "chapterId" IS NOT NULL AND status <> 'REJECTED'`,
+    [args.subject],
+  );
+  const families = assignFamilies(rows.map((r) => ({ id: r.id, component: r.component, conceptIds: r.conceptIds, skills: r.skills, text: r.text })));
+  const bands = assignBands(rows.map((r) => ({ id: r.id, component: r.component, difficulty: r.difficulty })));
+  const ids = rows.map((r) => r.id);
+  await db.query(
+    `UPDATE "ResourceQuestionPart" p SET "familyId" = v.family, band = v.band, "updatedAt" = now()
+       FROM unnest($1::uuid[], $2::text[], $3::int[]) AS v(id, family, band) WHERE p.id = v.id`,
+    [ids, ids.map((id) => families.get(id) ?? null), ids.map((id) => bands.get(id) ?? null)],
+  );
+  const sizes = new Map();
+  for (const f of families.values()) sizes.set(f, (sizes.get(f) ?? 0) + 1);
+  const shared = [...sizes.values()].filter((n) => n > 1);
+  console.log(`${rows.length} parts: ${sizes.size} families (${shared.length} with variants, largest ${Math.max(0, ...shared)}), bands assigned per paper.`);
+}
+
 async function status() {
   const { rows } = await db.query(
     `SELECT p."subjectCode", p.component, count(*)::int AS parts, count(*) FILTER (WHERE p."chapterId" IS NOT NULL)::int AS tagged,
@@ -112,6 +270,8 @@ async function status() {
 
 try {
   if (command === "load") await load();
+  else if (command === "tag") await tag();
+  else if (command === "finish") await finish();
   else if (command === "status") await status();
   else usage();
 } finally {

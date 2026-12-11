@@ -13,7 +13,8 @@ import InkCanvas, { type ReaderMode } from "./InkCanvas";
 import { useReaderTool } from "./ink-tool-store";
 import { openPdfSource, type PdfInput, type PdfPageSize, type PdfSource } from "./pdf-engine";
 import PdfPage from "./PdfPage";
-import ReaderToolbar from "./ReaderToolbar";
+import { markReaderOpen } from "@/app/components/reader-presence";
+import ReaderToolbar, { ReaderDock } from "./ReaderToolbar";
 import s from "./Reader.module.css";
 
 const GAP = 16, SNAP = 96, MARGIN = 160, SCROLL_STEP = 40, ZOOM_STEP = 1.25;
@@ -40,6 +41,8 @@ export interface ReaderProps {
 }
 
 export default function Reader({ pdf, annotationKey, owner, title, onClose, aside }: ReaderProps) {
+  // While a reader is open its own bar carries fullscreen, so the app's floating bar stands aside (TopRightBar).
+  useEffect(() => markReaderOpen(), []);
   // The open document, set only once pdf.js has read its pages; a stale one (another key) is never shown.
   const [opened, setOpened] = useState<{ key: string; source: PdfSource; sizes?: PdfPageSize[]; error?: string } | null>(null);
   useEffect(() => {
@@ -251,13 +254,6 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
         canRedo={!!activeScene?.canRedo()}
         onUndo={() => activeScene?.undo()}
         onRedo={() => activeScene?.redo()}
-        page={current}
-        pages={sizes?.length ?? 0}
-        onPage={goTo}
-        zoom={zoom}
-        onZoomIn={zoom < MAX_ZOOM ? () => zoomBy(ZOOM_STEP) : undefined}
-        onZoomOut={zoom > MIN_ZOOM ? () => zoomBy(1 / ZOOM_STEP) : undefined}
-        onFit={zoom !== 1 ? () => zoomAbout(1, { x: view.width / 2, y: view.height / 3 }) : undefined}
         status={status}
         selection={selection ? {
           count: selection.ids.length,
@@ -308,6 +304,17 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
             ) : null}
           </div>
         </div>
+        {sizes?.length && source ? (
+          <ReaderDock
+            page={current}
+            pages={sizes.length}
+            onPage={goTo}
+            zoom={zoom}
+            onZoomIn={zoom < MAX_ZOOM ? () => zoomBy(ZOOM_STEP) : undefined}
+            onZoomOut={zoom > MIN_ZOOM ? () => zoomBy(1 / ZOOM_STEP) : undefined}
+            onFit={zoom !== 1 ? () => zoomAbout(1, { x: view.width / 2, y: view.height / 3 }) : undefined}
+          />
+        ) : null}
         {aside && sizes?.length && source ? aside({ page: current, pages: sizes.length, goTo }) : null}
       </div>
     </section>

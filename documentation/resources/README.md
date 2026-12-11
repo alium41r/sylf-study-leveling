@@ -118,7 +118,8 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
   - One eraser sweep is one undo step.
   - The first pen stroke makes fingers scroll.
 - **Read and Write.** In Read, touch and the mouse move the page and glide when let go; a pen still writes. In Write, one finger writes unless the page is pen-only. Two fingers always move and zoom.
-- **Toolbar.** Tools, colours and sizes are toggle buttons (`aria-pressed`) in labelled groups. The page number is typed freely and applied on Enter or when the field is left. Smooth page scrolling is off under reduced motion.
+- **Toolbar.** One slim row of icons with no words on screen; every label is an `aria-label` and tooltip. Back, the hand (Read; any tool goes back to Write), pen, highlighter, eraser and lasso, one dot that opens colour and width (or eraser size and kind), undo, redo, a small save mark (tick, spinner, cloud or warning) and fullscreen. Tools and choices are toggle buttons (`aria-pressed`). While a reader is open the app's floating top-right bar hides (`app/components/reader-presence.ts`), so nothing covers the bar; on phones fullscreen stays in the app's own top bar.
+- **Page and zoom.** A small pill floats in the bottom-right corner of the pages (`ReaderDock`): the page number, typed freely and applied on Enter or when the field is left, then zoom out, the zoom level (tap to fit width) and zoom in. It sits under a worksheet's index drawer. Smooth page scrolling is off under reduced motion.
 - **Pen settings** are kept in this browser under `sylf.resources.pens.v1`, read back through the shared validation (`restoreTool`). The reader opens with the highlighter, in a highlighter colour even when the kept colour was a pen's.
 - **Not in v1:** text selection, search inside a PDF, typed text.
 

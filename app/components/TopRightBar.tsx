@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
+import { useReaderOpen } from "./reader-presence";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
 
 import { StreakFlameIcon, SylphIcon } from "@/app/components/icons";
@@ -31,6 +32,8 @@ export default function TopRightBar() {
   const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPixelStudioView, setIsPixelStudioView] = useState(false);
   const pathname = usePathname();
+  // A PDF reader has fullscreen in its own bar (app/components/pdf-reader), like the routes in INLINE_HEADER_PREFIXES.
+  const readerOpen = useReaderOpen();
   const userStreakDays = user?.streakDays ?? null;
 
   useEffect(() => {
@@ -93,7 +96,7 @@ export default function TopRightBar() {
   const hasInlineHeaderControl = INLINE_HEADER_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
-  if (hasInlineHeaderControl) {
+  if (hasInlineHeaderControl || readerOpen) {
     return null;
   }
 

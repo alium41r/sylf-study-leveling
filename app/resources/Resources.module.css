@@ -587,3 +587,35 @@
   height: 100%;
 }
 
+
+/* Before approval: one centred card to ask for access. */
+.requestCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  margin: 8vh auto 0;
+  padding: 32px 28px 28px;
+  text-align: center;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: calc(var(--aloft-radius-xl, 20px) * 1.2);
+}
+.requestCard h2 {
+  margin: 6px 0 0;
+  font-size: var(--aloft-type-heading-size, 20px);
+  line-height: var(--aloft-type-heading-line, 1.3);
+  font-weight: 600;
+}
+.requestCard p {
+  margin: 0 0 6px;
+  font-size: var(--aloft-type-body-size, 15px);
+  line-height: var(--aloft-type-body-line, 1.5);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.requestCard .requestError {
+  margin: 4px 0 0;
+  font-size: var(--aloft-type-caption-size, 13px);
+  color: var(--aloft-critical, var(--danger, currentColor));
+}

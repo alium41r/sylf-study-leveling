@@ -24,7 +24,7 @@ describe("Resources protections", () => {
     expect(resourcesEnabled({ NODE_ENV: "production", ENABLE_RESOURCES: "yes" })).toBe(false);
   });
 
-  it("shows the rail entry, or a remembered visit, only to approved accounts", () => {
+  it("shows the rail entry, or a remembered visit, only to accounts that may use or ask for Resources", () => {
     expect(destinationsFor("workspace").some((d) => d.id === "resources")).toBe(false);
     expect(destinationsFor("workspace", { isAdmin: true }).some((d) => d.id === "resources")).toBe(false);
     expect(hrefForSpace("workspace", { workspace: "resources" })).not.toBe("/resources");
@@ -35,7 +35,11 @@ describe("Resources protections", () => {
     const config = readFileSync("next.config.ts", "utf8");
     for (const route of ["/resources", "/api/resources/:path*", "/login"]) expect(config).toContain(`"${route}"`);
     expect(config).toContain("noindex, nofollow, noarchive");
-    expect(readFileSync("app/resources/layout.tsx", "utf8")).toContain("pageHasResourcesAccess");
+    // The layout reads the account's status on the server: off or signed out is a 404, and only approved accounts get the pages.
+    const layout = readFileSync("app/resources/layout.tsx", "utf8");
+    expect(layout).toContain("pageResourcesStatus");
+    expect(layout).toMatch(/status === "off"\) notFound\(\)/);
+    expect(layout).toMatch(/status !== "approved"\) return <ResourcesRequestScreen/);
   });
 
   it("is not listed in a sitemap or robots file", () => {

@@ -137,6 +137,17 @@ describe("mark scheme finder", () => {
     expect(region.y + region.height).toBeLessThan(290);
   });
 
+  it("reads a heading split over several lines as a heading, not as rows of the block above it", () => {
+    const page = msPage(8, [
+      t("3", 87, 90, 6), t("Expands and groups", 122, 90, 100), t("M1 A1", 518, 90, 26), t("7", 528, 130, 6),
+      t("Partial", 498, 290, 30), t("Question", 68, 296, 45), t("Answer", 300, 296, 35), t("Guidance", 640, 296, 45), t("Marks", 499, 303, 28),
+      t("4(a)", 81, 330, 20), t("Auxiliary equation", 122, 330, 100), t("B1", 525, 330, 12),
+    ]);
+    const [block] = segmentMarkScheme([page]).entries;
+    expect([block.label, block.total]).toEqual(["3", 7]);
+    expect(block.regions[0].y + block.regions[0].height).toBeLessThan(280);
+  });
+
   it("notices a scheme that marks a question the paper finder missed", () => {
     const { questions } = segmentQuestionPaper(paper, { expectedTotal: 15 });
     const extra = [...ms.entries, { label: "3", regions: [], total: 4, text: "" }];

@@ -165,6 +165,24 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   },
 ];
 
+/** Shown to administrators only: who may open Resources. The page and its API check the account again on the server. */
+const ADMIN_CATEGORY: SettingsCategory = {
+  label: "ADMIN",
+  tiles: [
+    {
+      key: "resources-access",
+      label: "Resources access",
+      icon: (
+        <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4" />
+        </svg>
+      ),
+      colSpan: 2,
+    },
+  ],
+};
+
 /* ─── Component ────────────────────────────────────────────── */
 
 // All navigable tile routes (excludes the logout action tile).
@@ -186,7 +204,10 @@ export default function SettingsPanel() {
     for (const key of PREFETCHABLE_TILE_KEYS) {
       router.prefetch(`/settings/${key}`);
     }
-  }, [isOpen, router]);
+    if (user?.isAdmin) router.prefetch("/settings/resources-access");
+  }, [isOpen, router, user?.isAdmin]);
+  const categories = user?.isAdmin ? [...SETTINGS_CATEGORIES, ADMIN_CATEGORY] : SETTINGS_CATEGORIES;
+  const requests = user?.resourceRequests ?? 0;
 
   // Lock page scroll while the panel is open so only the panel scrolls —
   // the page behind (and its scroller) must not move. Uses a ref-counted
@@ -287,13 +308,13 @@ export default function SettingsPanel() {
 
             {/* Responsive Category Grid (1-col mobile, 2-col sm+) */}
             <div className={styles.panelGrid}>
-              {SETTINGS_CATEGORIES.map((category, catIdx) => (
+              {categories.map((category, catIdx) => (
                 <motion.div
                   key={category.label}
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: catIdx * 0.05, duration: 0.25 }}
-                  className={styles.categoryCard}
+                  className={`${styles.categoryCard} ${category === ADMIN_CATEGORY ? styles.categoryWide : ""}`}
                 >
                   <div className={styles.topHighlight} aria-hidden="true" />
                   <p className={styles.categoryLabel}>
@@ -326,6 +347,9 @@ export default function SettingsPanel() {
                         </span>
                         <span className={styles.tileLabel}>
                           {tile.label}
+                          {tile.key === "resources-access" && requests > 0 && (
+                            <span className={styles.tileBadge} aria-label={`${requests} waiting`}>{requests}</span>
+                          )}
                         </span>
                       </button>
                     ))}

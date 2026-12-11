@@ -212,12 +212,18 @@ export function AuthProvider({
     }
     owner.current = userData.id;
     void setClientCacheOwner(userData.id);
-    seedClientCache("/api/user/stats", userData, { url: "/api/user/stats" });
     setUser((previous) => {
-      if (previous && areUserStatsEqual(previous, userData)) {
+      // A copy without the Resources fields (an older cached bootstrap; the dashboard's carries no request count) never drops
+      // what the full stats already said.
+      const same = previous && previous.id === userData.id;
+      const next = same
+        ? { ...userData, resources: userData.resources ?? previous.resources, resourceRequests: userData.resourceRequests ?? previous.resourceRequests }
+        : userData;
+      seedClientCache("/api/user/stats", next, { url: "/api/user/stats" });
+      if (previous && areUserStatsEqual(previous, next)) {
         return previous;
       }
-      return userData;
+      return next;
     });
     setIsLoading(false);
   }, [clearRetryTimer]);

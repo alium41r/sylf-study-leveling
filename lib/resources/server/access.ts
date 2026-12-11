@@ -24,6 +24,15 @@ export function resourcesStatusOf(user: { isAdmin?: boolean | null; resourcesAcc
   if (user.resourcesAccess === "REVOKED") return "revoked";
   return "pending";
 }
+/**
+ * The Resources fields every copy of the signed-in user carries (the stats route and the home and dashboard bootstrap), so
+ * whichever copy reaches the client last never drops the Resources space. Administrators also get how many students wait.
+ */
+export async function resourcesUserFields(user: { isAdmin?: boolean | null; resourcesAccess?: string | null }): Promise<{ resources: ResourcesStatus; resourceRequests?: number }> {
+  const resources = resourcesStatusOf(user);
+  if (!user.isAdmin || resources === "off") return { resources };
+  return { resources, resourceRequests: await prisma.user.count({ where: { resourcesAccess: "REQUESTED" } }) };
+}
 /** How long a signed file URL lives (Phase 2): long enough for pdf.js to start, short enough that a copied link is useless. */
 export const SIGNED_URL_SECONDS = 120;
 /** Every Resources response carries this, so nothing from it is indexed or archived even if a URL leaks. */

@@ -625,3 +625,45 @@
   font-size: var(--aloft-type-caption-size, 13px);
   color: var(--aloft-critical, var(--danger, currentColor));
 }
+
+/* ─── Touch screens (tablets, phones) ────────────────────────────────────────────────────────────────────────────
+   Fingers need bigger targets than a mouse: every Aloft control in Resources grows from the shared control size. */
+@media (pointer: coarse) {
+  .root {
+    --aloft-control-size: 46px;
+  }
+}
+
+/* From tablet width up the filters stay pinned above the papers, so a filter is always one tap away while scrolling. */
+@media (min-width: 768px) {
+  .root > .filterBar {
+    position: sticky;
+    top: 12px;
+    z-index: 3;
+    box-shadow: var(--aloft-shadow-raised, 0 6px 18px rgb(0 0 0 / 0.12));
+  }
+  /* The strip above the pinned bar hides the papers scrolling under it. */
+  .root > .filterBar::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 100%;
+    height: 14px;
+    background: var(--aloft-ground, var(--bg-base));
+    pointer-events: none;
+  }
+}
+/* Up to a landscape tablet the years run in one sideways row, so the pinned bar stays short. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .filterWide > [role="radiogroup"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+  }
+  .filterWide > [role="radiogroup"] > * {
+    flex: none;
+  }
+}

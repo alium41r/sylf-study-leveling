@@ -7,6 +7,7 @@ import { formatScholarId } from "@/lib/scholar-id";
 import { getCognitiveEffects } from "@/lib/cognitive-stats";
 import { storedStudySeconds, studySessionIsRunning } from "@/lib/session-math";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
+import { resourcesStatusOf } from "@/lib/resources/server/access";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
 import { nextPage } from "@/lib/pagination";
 import { activeSubjectWhere } from "@/lib/subject-service";
@@ -141,6 +142,7 @@ const USER_BASE_SELECT = {
   timezone: true,
   hasCompletedOnboarding: true,
   isAdmin: true,
+  resourcesAccess: true,
   dailyGoalMinutes: true,
   restDays: true,
   stats: { select: { endurance: true, tenacity: true } },
@@ -239,14 +241,19 @@ function deriveStatsAndSessionMaps(
     stats: userCognitiveStats,
     dailyGoalMinutes,
     restDays,
+    resourcesAccess,
     ...userStatsFields
   } = user;
+  // The same Resources fields as /api/user/stats: the dashboard seeds the signed-in user from this copy, and without them
+  // the Resources space vanished whenever this answer landed after the stats one.
+  const resourceFields = { resources: resourcesStatusOf({ isAdmin: user.isAdmin, resourcesAccess }) };
   const hasPassword = password !== null;
   const effectiveMaxHp =
     (user.maxHp || 100) + getCognitiveEffects({ endurance: userCognitiveStats?.endurance ?? undefined }).bonusMaxHp;
 
   const stats = {
     ...userStatsFields,
+    ...resourceFields,
     avatarUrl: toCompactUserMediaUrl(user.id, "avatar", userStatsFields.avatarUrl),
     bannerUrl: toCompactUserMediaUrl(user.id, "banner", userStatsFields.bannerUrl),
     scholarId,

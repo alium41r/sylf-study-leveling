@@ -288,3 +288,12 @@
   .title { max-width: 16ch; }
   .toolbar { padding: 6px 8px; gap: 6px; }
 }
+
+/* Touch screens: finger-sized tools and dock, still one slim row. */
+@media (pointer: coarse) and (min-width: 421px) {
+  .tool, .size { width: 40px; height: 40px; }
+  .swatch { width: 30px; height: 30px; }
+  .dock .dockButton { width: 34px; height: 34px; }
+  .zoom { height: 34px; }
+  .pageJump input { height: 32px; }
+}

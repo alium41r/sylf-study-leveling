@@ -586,6 +586,12 @@
   min-height: 0;
   height: 100%;
 }
+/* The reader grows to fill this column. Its own height: 100% resolves to nothing where the shell gives the column no fixed
+   height (phones), which left the pages area at zero height under the toolbar. */
+.reader > * {
+  flex: 1 1 0;
+  min-height: 0;
+}
 
 
 /* Before approval: one centred card to ask for access. */

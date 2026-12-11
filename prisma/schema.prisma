@@ -1836,12 +1836,25 @@ model ResourceDocument {
   sha256      String             @unique
   bytes       Int
   pageCount   Int?
+  /// Cambridge syllabus code ("9231"). Required for past papers; topicals and notes carry their subject's.
+  subjectCode String?
+  /// Past papers: "m" (Feb/March), "s" (May/June) or "w" (Oct/Nov).
+  session     String?
+  year        Int?
+  /// Past papers: the paper ("1" in 9231_s21_qp_12) and its variant ("2"); null for session-wide files such as examiner reports.
+  component   String?
+  variant     String?
+  /// Cambridge file type: qp, ms, er, gt, in, sf, ...
+  fileType    String?
+  /// The file name it was imported from, for tracing a record back to the library folder.
+  sourceName  String?
   publishedAt DateTime?
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
   opens       ResourceFileOpen[]
 
   @@index([status, kind])
+  @@index([kind, subjectCode, year])
 }
 
 /// One student opening one Resources file, kept so bulk downloading is visible and capped per day.

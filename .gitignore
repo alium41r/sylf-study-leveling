@@ -107,3 +107,6 @@ android/captures/
 # Resources: the paper bank and cropped question images never enter git or public/. Stage uploads here; they go to a private bucket.
 /resource-bank/
 /resources-staging/
+# The A Level library on this computer (see a-level-resources/README.md): everything but its README stays out of git.
+/a-level-resources/*
+!/a-level-resources/README.md

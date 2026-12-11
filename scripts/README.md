@@ -11,6 +11,7 @@ expect `process.cwd()` to be the root.
 | `db/` | Migration application, disposable-data maintenance and local sync helpers. | `node scripts/db/apply-migration.mjs`, `node scripts/db/run-calendar-sync.mjs` |
 | `dev/` | Local development orchestration. | `npm run planner:dev` |
 | `qa/` | Browser/editor qualification harnesses and their fixtures. | `node scripts/qa/qa-planner-session.mjs` |
+| `resources/` | The Resources library: fetch Cambridge papers, import a local library to the private bucket, publish it. | `node scripts/resources/fetch-papers.mjs`, `node scripts/resources/library.mjs import` |
 | `security/` | Repository audits exposed through npm scripts. | `npm run audit:secrets`, `npm run audit:models` |
 | `test/` | Opt-in disposable-PostgreSQL integrations (Docker required). | `node scripts/test/test-backend-postgres.mjs`, `node scripts/test/test-rls-audit-postgres.mjs`, `node scripts/test/test-planner-postgres.mjs`, `node scripts/test/test-timer-postgres.mjs` |
 | `verify/` | Focused static, bundle and browser verification. | `npm run mobile:verify`, `node scripts/verify/verify-planner-browser.mjs` |

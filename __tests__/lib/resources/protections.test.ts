@@ -11,7 +11,9 @@ describe("Resources protections", () => {
   it("never ships a PDF from public/ or keeps one in a resources folder", () => {
     expect(tracked("public/**/*.pdf")).toEqual([]);
     expect(tracked("public/**/*.PDF")).toEqual([]);
-    expect([...tracked("app/resources/**"), ...tracked("lib/resources/**"), ...tracked("resource-bank/**")].filter((f) => /\.pdf$/i.test(f))).toEqual([]);
+    expect([...tracked("app/resources/**"), ...tracked("lib/resources/**"), ...tracked("resource-bank/**"), ...tracked("resources-staging/**")].filter((f) => /\.pdf$/i.test(f))).toEqual([]);
+    // The local library keeps only its README in git.
+    expect(tracked("a-level-resources/**").filter((f) => f !== "a-level-resources/README.md")).toEqual([]);
   });
 
   it("is off in production unless switched on, and the switch wins everywhere", () => {

@@ -11,7 +11,8 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 | Reader | `app/components/pdf-reader/` | Done for Phase 1. Reached only through the development page below until the library exists. |
 | Shared reader core | `lib/notes/reader/` | Shared with Sylf Native through `@sylf/shared`. |
 | Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. |
-| File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. Needs migration `20261210020000_resource_documents` applied. No upload or publishing screen yet. |
+| File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. |
+| Library import | `a-level-resources/`, `scripts/resources/`, `lib/resources/filenames.ts` | Scripts that download Cambridge papers, upload a local library as drafts and publish it. See Importing the library. Needs migration `20261211000000_resource_document_papers` applied. |
 | Library, browsing, search, generator | — | Phases 2 to 5. |
 
 ## Subjects
@@ -43,8 +44,8 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
   - `next.config.ts` adds `X-Robots-Tag: noindex, nofollow, noarchive` and `Referrer-Policy: no-referrer` to those routes and to `/api/resources/*` and `/api/admin/resources/*`.
   - There is no sitemap or robots file, and none may list `/resources` or `/past-papers`; `__tests__/lib/resources/protections.test.ts` checks this.
 - **Files never in git or `public/`.**
-  - Stage the bank in `/resource-bank/` or `/resources-staging/`; both are git-ignored.
-  - A test fails if any PDF is tracked under `public/`, `app/resources/`, `lib/resources/` or the staging folder.
+  - The local library lives in `a-level-resources/`, git-ignored apart from its README (`/resource-bank/` and `/resources-staging/` are ignored too).
+  - A test fails if any PDF is tracked under `public/`, `app/resources/`, `lib/resources/` or those folders.
 - **Limits on stored ink.**
   - Each request's body is measured as it is read (the stream stops at the limit), not trusted from `Content-Length`.
   - Each student's ink is capped at 256 MiB in all, besides the per-page and per-request limits.
@@ -54,7 +55,7 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
 
 - **Phase 2, files.** The file route, presigned URLs, response headers and per-student open log with its daily cap are done (see Files). Still to come:
   - Cropped question images also live only in the private bucket.
-  - Uploads go straight to the bucket with presigned `PUT` URLs from an administrator-only route; `presignR2` already signs `PUT`, `HEAD` and `DELETE`.
+  - Bulk uploads go from this computer with `scripts/resources/library.mjs` (see Importing the library). A later administrator screen for single uploads uses presigned `PUT` URLs the same way.
   - A presigned URL cannot carry `X-Robots-Tag`. It is a signed request on R2's S3 endpoint, which nothing can crawl.
 - **Phase 2, ink keys.** Ink keys are limited to published documents' hashes. Phase 5 limits `worksheet:` keys to worksheets the student owns.
 - **Phase 5, worksheets.**
@@ -69,7 +70,7 @@ Library PDFs live in a private Cloudflare R2 bucket and reach the browser only t
 - **Credentials.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, from an R2 API token with Object Read & Write on that one bucket only. They belong in `.env.local` and the deployment's environment, never in git. `r2Config()` returns null if any is missing or malformed, and the file route then answers 503 without signing anything.
 - **Keys.** Files are content-addressed. A PDF with SHA-256 `h` is stored at `pdf/<first two hex characters of h>/h.pdf`, so a re-upload never duplicates a file, and the storage key and the ink key `pdf:h` always agree.
 - **Signing** (`lib/resources/server/r2.ts`). AWS Signature Version 4 in query-string form, with region `auto`, written with `node:crypto` (no SDK). It is checked against AWS's published example. A reading URL asks R2 to answer with `Content-Type: application/pdf`, `Content-Disposition: inline` (never a download with a file name) and `Cache-Control: private, no-store`.
-- **Documents** (`ResourceDocument`). Each has a kind (`PAST_PAPER`, `TOPICAL` or `NOTE`), a status (`DRAFT` or `PUBLISHED`), a title, a SHA-256, a size and a page count. Database checks keep these values sane, and RLS is enabled with `anon` and `authenticated` revoked.
+- **Documents** (`ResourceDocument`). Each has a kind (`PAST_PAPER`, `TOPICAL` or `NOTE`), a status (`DRAFT` or `PUBLISHED`), a title, a SHA-256, a size and a page count. It also has what it is: the subject code, and for past papers the session (`m`, `s`, `w`), year, paper, variant and Cambridge file type, plus the file name it was imported from. A past paper must name its subject, session, year and type, and each paper (`9231_s21_qp_12`) can be recorded once. Database checks keep these values sane, and RLS is enabled with `anon` and `authenticated` revoked.
 - **File route** (`GET /api/resources/documents/[id]/file`).
   1. `requireResourcesAccess`, then a limit of 30 calls a minute.
   2. The document must exist and be `PUBLISHED`; a draft, a missing document and a malformed id all answer 404.
@@ -81,6 +82,15 @@ Library PDFs live in a private Cloudflare R2 bucket and reach the browser only t
   - a range request answers 206, with the CORS headers above;
   - an expired URL, a URL whose expiry was edited, and a signature reused for another file are each refused (403);
   - unsigned requests are refused (400 at the S3 endpoint, 401 at `r2.dev`).
+
+## Importing the library
+
+The library is assembled on this computer in `a-level-resources/` and uploaded with scripts. Nothing goes into the bucket by hand: a file dropped in through the Cloudflare dashboard has no record, so the app never shows it. The folder's [README](../../a-level-resources/README.md) has the commands.
+
+- **Layout.** `past-papers/` holds Cambridge-named files (`9231_s21_qp_12.pdf`) in any subfolders; `topicals/<subject>/` and `notes/<subject>/` hold any names, with the subject folder named by code or slug. `placeLibraryFile` in `lib/resources/filenames.ts` decides what each file is; subjects outside the catalog are refused.
+- **Fetching papers.** `scripts/resources/fetch-papers.mjs` tries every file name a series could have and downloads what exists into `past-papers/<code>-<slug>/<year>/`. Only Further Mathematics 9231 is set up so far (Papers 1 to 4, three variants). It uses one source, follows no redirect to another host, keeps only files that start with `%PDF-`, writes each one whole, and records its SHA-256 in `manifest.json`. Re-running skips files it already has. A dry run on 11 December 2026 found 312 files for 2020 to 2026: every May/June and October/November sitting except October/November 2026, not yet released. 9231 has no February/March series.
+- **Importing.** `scripts/resources/library.mjs import` reads every PDF, checks it opens and has 1 to 1000 pages, uploads it with a presigned `PUT` unless the bucket already has it, and records it as a `DRAFT`. A file already recorded (same SHA-256) is skipped, and a different file for a paper that is already recorded is refused, so re-running is safe. Files it cannot place or read are listed in `import-report.json`. `--dry-run` uploads and records nothing.
+- **Publishing.** `publish --subject <code>` (optionally `--kind`, `--year`) makes drafts visible to approved students; `unpublish` returns them to drafts; `status` counts the library by subject, kind and state. Publishing every subject at once needs `--all`.
 
 ## The reader
 
@@ -128,8 +138,9 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
 
 - **Web:**
   - `npm run test -- --run __tests__/lib/notes/reader __tests__/lib/resources __tests__/api/resources __tests__/app/resources __tests__/mobile/resources-navigation.test.tsx`
+  - `node scripts/resources/fetch-papers.mjs --dry-run` and `node scripts/resources/library.mjs import --dry-run` (they read only)
   - typecheck
-  - `npx eslint app/components/pdf-reader app/api/resources app/resources lib/resources lib/notes/reader`
+  - `npx eslint app/components/pdf-reader app/api/resources app/resources lib/resources lib/notes/reader scripts/resources`
 - **Native (from `native/`):**
   - `node tooling/checks/check-boundaries.mjs`
   - the Notes ink and pages tests

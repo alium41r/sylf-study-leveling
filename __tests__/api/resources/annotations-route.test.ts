@@ -10,7 +10,7 @@ const tx = {
   resourceAnnotation: { aggregate: vi.fn(), groupBy: vi.fn(), createMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
 };
 vi.mock("@/lib/prisma", () => ({
-  prisma: { resourceAnnotation: { findMany: vi.fn() }, user: { findUnique: vi.fn() }, $transaction: vi.fn() },
+  prisma: { resourceAnnotation: { findMany: vi.fn() }, resourceWorksheet: { count: vi.fn() }, user: { findUnique: vi.fn() }, $transaction: vi.fn() },
 }));
 vi.mock("@/lib/auth-server", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => ({ rateLimit: vi.fn(async () => ({ allowed: true, retryAfterSeconds: 0 })) }));
@@ -71,6 +71,19 @@ describe("/api/resources/annotations", () => {
   it("refuses an unknown document key", async () => {
     expect((await GET(get("note:1"))).status).toBe(400);
     expect((await POST(post({ key: "../other", updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(400);
+  });
+
+  it("keeps worksheet ink only on the student's own worksheets", async () => {
+    const sheet = "worksheet:0b8f9a52-3c41-4d7e-9a0b-6f2e1c3d4b5a";
+    vi.mocked(prisma.resourceWorksheet.count).mockResolvedValue(0);
+    expect((await GET(get(sheet))).status).toBe(400);
+    expect((await POST(post({ key: sheet, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(400);
+    expect(vi.mocked(prisma.resourceWorksheet.count).mock.calls[0][0]?.where).toEqual({ id: "0b8f9a52-3c41-4d7e-9a0b-6f2e1c3d4b5a", userId: 7 });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    vi.mocked(prisma.resourceWorksheet.count).mockResolvedValue(1);
+    vi.mocked(prisma.resourceAnnotation.findMany).mockResolvedValue([] as never);
+    expect((await GET(get(sheet))).status).toBe(200);
+    expect((await POST(post({ key: sheet, updates: [{ page: 0, update: encodeUpdate(update()) }] }))).status).toBe(200);
   });
 
   it("saves under the session's student, whatever the body says", async () => {

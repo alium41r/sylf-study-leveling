@@ -10,7 +10,7 @@ import { Button, IconButton } from "@/app/components/aloft/ui";
 import Reader from "@/app/components/pdf-reader/Reader";
 import { apiFetch } from "@/lib/api-transport";
 import { RESOURCE_SUBJECTS, resourcesHref } from "@/lib/resources/catalog";
-import type { WorksheetDetail } from "@/lib/resources/server/worksheets";
+import type { WorksheetDetail } from "@/lib/resources/worksheets/views";
 import { buildWorksheetPdf } from "@/lib/resources/worksheets/compose-client";
 import r from "../Resources.module.css";
 import s from "./Worksheets.module.css";

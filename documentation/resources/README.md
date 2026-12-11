@@ -1,6 +1,6 @@
 # Resources
 
-Resources (`/resources`, in the Workspace rail) is the student library for **Cambridge International A Level**: past papers, topicals, notes and a worksheet generator, all opened in one PDF reader where the student writes and highlights. This page is the current contract. The full design and its phases are in the plan that started the work. The reader, file delivery, the library import and plain browsing of what is published exist now.
+Resources (`/resources`, in the Workspace rail) is the student library for **Cambridge International A Level**: past papers, topicals, notes and a worksheet generator, all opened in one PDF reader where the student writes and highlights. This page is the current contract. The full design and its phases are in the plan that started the work. The reader, file delivery, the library import, plain browsing of what is published and the worksheet generator (Further Mathematics 9231) exist now.
 
 ## What exists
 
@@ -15,7 +15,9 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 | File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. |
 | Library import | `a-level-resources/`, `scripts/resources/`, `lib/resources/filenames.ts` | Scripts that download Cambridge papers, upload a local library as drafts and publish it. See Importing the library. Needs migration `20261211000000_resource_document_papers` applied. |
 | Library content | R2 and `ResourceDocument` | Further Mathematics 9231: 312 past papers (question papers and mark schemes, 2020 to May/June 2026), imported and published 11 December 2026. |
-| Studio upload, search, question tagging, generator | — | Later phases. |
+| Question bank | `ResourceQuestion`, `ResourceQuestionPart`, `lib/resources/syllabus/`, `lib/resources/segment/`, `lib/resources/worksheets/tagging.ts`, `families.ts`, `scripts/resources/question-bank.mjs` | 9231: 1,088 questions and 2,518 parts, every part tagged and confirmed. Migration `20261211010000_resource_question_bank`. See Worksheets. |
+| Worksheet generator | `lib/resources/worksheets/`, `lib/resources/server/worksheets.ts`, `app/api/resources/worksheets`, `app/resources/components/WorksheetBuilder.tsx`, `WorksheetScreen.tsx`, `app/resources/worksheets/[id]` | Builder, preview, PDF in the reader, and Sylvie's `buildWorksheet` tool. Self-marking and mastery input come later. See Worksheets. |
+| Studio upload, search | — | Later phases. |
 
 ## Subjects
 
@@ -59,10 +61,10 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
   - Cropped question images also live only in the private bucket.
   - Bulk uploads go from this computer with `scripts/resources/library.mjs` (see Importing the library). A later administrator screen for single uploads uses presigned `PUT` URLs the same way.
   - A presigned URL cannot carry `X-Robots-Tag`. It is a signed request on R2's S3 endpoint, which nothing can crawl.
-- **Phase 2, ink keys.** Ink keys are limited to published documents' hashes. Phase 5 limits `worksheet:` keys to worksheets the student owns.
-- **Phase 5, worksheets.**
-  - Generated worksheets and downloads carry no Sylf name, logo, URL or account details in headers, footers, metadata or file names. PDF metadata `Producer` and `Creator` are set to empty.
-  - Each question keeps its Cambridge reference (for example 9709/12/M/J/21 Q4).
+- **Phase 2, ink keys.** Ink keys are limited to published documents' hashes. `worksheet:<id>` keys are accepted only for the student's own worksheets (`worksheetKeyAllowed`), and deleting a worksheet deletes its ink.
+- **Phase 5, worksheets (in force).**
+  - Generated worksheets carry no Sylf name, logo, URL or account details in headers, footers, metadata or file names. PDF metadata `Producer` and `Creator` are empty; the title is the only metadata.
+  - Each question keeps its Cambridge reference (for example `9231/11/M/J/21 Q4(b) · 7 marks`).
 
 ## Files
 
@@ -141,14 +143,32 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
   - Limits: 200 updates and 1 MiB per request, 16 MiB per page, pages 0 to 999, 240 saves and 120 loads a minute.
   - The table has RLS enabled with `anon` and `authenticated` revoked.
 
+## Worksheets
+
+The design and its reasoning are in the [worksheet generator plan](worksheet-generator-plan.md). One deterministic engine chooses questions; the builder and Sylvie are two ways of filling in the same request.
+
+- **Subjects plug in through data.** A subject needs a syllabus tree in `lib/resources/syllabus/<code>.ts` (papers → chapters → subtopics → concepts, with stable ids that are only ever appended) and a tagged bank. Nothing in the engine, layout or UI names a subject. The builder appears on a subject's Worksheet generator page only when `subjectSyllabus(code)` exists; others keep the placeholder.
+- **Question bank.** `scripts/resources/question-bank.mjs` segments each published question paper and mark scheme into questions and parts with page regions, tags each part (chapter, concepts, skills) with DeepSeek against the fixed tree, then `finish` groups near-identical parts into families (`assignFamilies`) and sets difficulty bands per paper. `review-export` / `review-apply` take uncertain tags through a review (Haiku for 9231) that confirms, retags or rejects. Only `CONFIRMED` parts of `PUBLISHED` papers reach a worksheet, and the same question set in two variants counts once (`distinctQuestions`).
+- **Request** (`worksheetRequestSchema` in `contracts.ts`). Subject, papers, chapters or a number of random chapters, optional concepts, 3 to 40 questions, practice 0 to 10, difficulty, template (`questions`, `questions-then-answers` with answers at the end of each chapter or of the sheet, `question-answer` with each mark scheme straight after its question), year range and sessions, a seed.
+- **Engine** (`engine.ts`, pure). A coverage pass first gives every concept asked for at least one question (a weighted set cover); a practice pass shares the rest by D'Hondt with weight `(frequency + 0.05)^(0.35·practice) × weakness`, so practice 0 spreads widely and 10 drills the most examined kinds. Each family gives at most `1 + ⌊practice/3⌋` questions until every concept has run out of new kinds. Random chapters favour weak ones (`3 + 12(1 − mastery)²`). The same request and seed always give the same worksheet; the title and layout do not change the selection.
+- **Mastery** (`mastery.ts`). Elo-style per concept from `ResourceQuestionAttempt`, with evidence halving every 60 days; unknown is not weak. Nothing writes attempts yet, so mastery is empty until self-marking lands.
+- **Saving** (`lib/resources/server/worksheets.ts`). A worksheet stores its request, seed and ordered part ids, not a PDF. 40 a day per student; the 100 most recent are kept, and older ones are removed with their ink.
+- **Routes** (all `requireResourcesAccess`, `private, no-store`, `X-Robots-Tag`):
+  - `GET /api/resources/worksheets/options?subject=`: papers, chapters with question counts and mastery, concepts, and the year range.
+  - `GET /api/resources/worksheets` lists the student's worksheets; `POST` creates one (10 a minute) and answers 201 `{ id, notes }`.
+  - `GET /api/resources/worksheets/[id]` returns the preview and page layout; `?files=1` adds 120-second presigned URLs for the source papers (30 a minute). `PATCH` takes `{ swap }` or `{ remove }`; `DELETE` removes it. Another student's id answers 404.
+- **Layout and PDF** (`layout.ts`, `assemble.ts`, `compose.ts`). A4, generous margins and gaps, each crop at its printed scale (shrunk to at most 85% only to use room left on a page); rotated mark-scheme pages are turned upright. The browser builds the PDF in a worker (`compose.worker.ts`) with pdf-lib, copying vector page content from the source papers, so text stays sharp. The reader shows it with ink under `worksheet:<id>`.
+- **Screens.** `/resources/worksheet-generator/<subject>` is the builder: chapters by paper, Choose or Random, Advanced concepts, questions, practice, difficulty, layout, then Generate; "My worksheets" sits below. `/resources/worksheets/<id>` lists each question's source and why it is there (cover, practice, weak, asked), with swap and remove, New set, Delete and Open.
+- **Sylvie** (`lib/ai/sylvie/worksheet-tools.ts`). When a message asks for a worksheet or practice questions, she is offered `getWorksheetTopics` (chapter and concept names only, never the bank) and `buildWorksheet`, which resolves the names she writes (`lib/resources/worksheets/sylvie.ts`) into the same request and returns a link. Both check Resources access on every call.
+
 ## Trying it
 
-With an approved account, `/resources/past-papers/further-mathematics` shows the four 9231 papers; each opens its published sittings. `/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256; opening the same file again shows its ink.
+With an approved account, `/resources/past-papers/further-mathematics` shows the four 9231 papers; each opens its published sittings. `/resources/worksheet-generator/further-mathematics` builds a worksheet. `/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256; opening the same file again shows its ink.
 
 ## Checks
 
 - **Web:**
-  - `npm run test -- --run __tests__/lib/notes/reader __tests__/lib/resources __tests__/api/resources __tests__/app/resources __tests__/mobile/resources-navigation.test.tsx`
+  - `npm run test -- --run __tests__/lib/notes/reader __tests__/lib/resources __tests__/api/resources __tests__/app/resources __tests__/mobile/resources-navigation.test.tsx __tests__/ai/sylvie-turn-context.test.ts`
   - `node scripts/resources/fetch-papers.mjs --dry-run` and `node scripts/resources/library.mjs import --dry-run` (they read only)
   - typecheck
   - `npx eslint app/components/pdf-reader app/api/resources app/resources lib/resources lib/notes/reader scripts/resources`

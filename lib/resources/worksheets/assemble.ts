@@ -1,6 +1,5 @@
 // From a saved worksheet's items to what the page layout needs: which crops each item shows, its mark-scheme crops, and the
 // small source line. Pure; the server feeds it rows, and the result is laid out by layout.ts.
-import { SESSION_LABELS } from "../filenames";
 import type { ItemReason, WorksheetTemplate } from "./contracts";
 import type { Crop, LayoutInput, LayoutItem } from "./layout";
 
@@ -65,8 +64,12 @@ function distinct(regions: readonly RegionRow[]): RegionRow[] {
   });
 }
 
+/** Cambridge's own way of citing a sitting: F/M, M/J and O/N. */
+const SESSION_CODES = { m: "F/M", s: "M/J", w: "O/N" } as const;
+
+/** "9231/11/M/J/21 Q4(b) · 7 marks": the question's Cambridge reference, as every worksheet question keeps it. */
 export function sourceLine(subject: string, q: AssemblyQuestion, label: string, marks: number): string {
-  return `${subject}/${q.component}${q.variant ?? ""} · ${SESSION_LABELS[q.session]} ${q.year} · Q${label} · ${marks} mark${marks === 1 ? "" : "s"}`;
+  return `${subject}/${q.component}${q.variant ?? ""}/${SESSION_CODES[q.session]}/${String(q.year).slice(2)} Q${label} · ${marks} mark${marks === 1 ? "" : "s"}`;
 }
 
 export interface AssembleInput {

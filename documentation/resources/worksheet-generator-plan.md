@@ -1,6 +1,6 @@
 # Worksheet generator: plan
 
-Status: **approved with changes, being built** (11 December 2026). This is the build order and design; the current contract stays in [README.md](README.md), which is updated as each step lands.
+Status: **G1 to G6 built** for Further Mathematics 9231 (11 December 2026); G7 (self-marking and mastery input) and G8 (other subjects) are next. This is the build order and design; the current contract stays in [README.md](README.md), which is updated as each step lands.
 
 ## What it does
 
@@ -220,7 +220,8 @@ Three templates, all spacious:
 - `GET /api/resources/worksheets/options?subject=&paper=`: the chapter, subtopic and concept tree with counts, difficulty and the student's mastery.
 - `POST /api/resources/worksheets`: runs the engine, saves, returns parts with reasons.
 - `GET /api/resources/worksheets`, `GET /api/resources/worksheets/[id]`, `POST /api/resources/worksheets/[id]/marks`.
-- **Sylvie:** the `build_worksheet` tool calls the same server function, with the AI quota charged only for the conversation.
+- **Sylvie:** the `buildWorksheet` tool (with `getWorksheetTopics`) calls the same server function, with the AI quota charged only for the conversation.
+- **As built:** `PATCH` and `DELETE` on `/api/resources/worksheets/[id]` edit and remove a worksheet; the marks route comes with G7. See [README.md](README.md#worksheets).
 
 ## Build order
 

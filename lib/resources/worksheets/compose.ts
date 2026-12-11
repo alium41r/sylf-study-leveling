@@ -15,10 +15,11 @@ const printable = (text: string) =>
   text.replace(/[‐‑‒–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7e\xa0-\xff·•…›‹€]/g, "?");
 
 export async function composeWorksheet(job: ComposeJob, onProgress?: (page: number, total: number) => void): Promise<Uint8Array> {
-  const out = await PDFDocument.create();
+  // No app name, link or account details anywhere in the file (documentation/resources/README.md, Phase 5): only the title.
+  const out = await PDFDocument.create({ updateMetadata: false });
   out.setTitle(printable(job.title));
-  out.setCreator("Sylf");
-  out.setProducer("Sylf worksheets");
+  out.setCreator("");
+  out.setProducer("");
   const regular = await out.embedFont(StandardFonts.Helvetica);
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.13, 0.13, 0.15);

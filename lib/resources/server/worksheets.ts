@@ -9,8 +9,11 @@ import { GENERATOR_VERSION, worksheetRequestSchema, type WorksheetRequest, type 
 import { assembleLayout, type AssemblyPart, type AssemblyQuestion, type RegionRow, type StoredItem } from "@/lib/resources/worksheets/assemble";
 import { bankItems, planWorksheet, swapCandidate, type BankQuestion, type ConceptMastery, type EngineContext, type WorksheetPlan } from "@/lib/resources/worksheets/engine";
 import { distinctQuestions } from "@/lib/resources/worksheets/families";
-import { layoutWorksheet, type LayoutPage } from "@/lib/resources/worksheets/layout";
+import { layoutWorksheet } from "@/lib/resources/worksheets/layout";
 import { conceptRatings } from "@/lib/resources/worksheets/mastery";
+import type { PreviewItem, WorksheetDetail, WorksheetOptions, WorksheetSummary } from "@/lib/resources/worksheets/views";
+
+export type { PreviewItem, WorksheetDetail, WorksheetOptions, WorksheetSummary };
 
 export const WORKSHEET_LIMITS = {
   /** Worksheets one student may keep; the oldest beyond this are removed when a new one is made. */
@@ -75,15 +78,6 @@ async function engineContext(userId: number, subject: string): Promise<EngineCon
 
 // ─── options for the builder ────────────────────────────────────────────────
 
-export interface WorksheetOptions {
-  subject: string;
-  papers: {
-    component: string;
-    name: string;
-    chapters: { id: string; name: string; questions: number; mastery: number | null; concepts: { id: string; name: string; subtopic: string; questions: number }[] }[];
-  }[];
-  years: [number, number] | null;
-}
 
 export async function worksheetOptions(userId: number, subject: string): Promise<WorksheetOptions | null> {
   const syllabus = subjectSyllabus(subject);
@@ -159,7 +153,7 @@ export async function createWorksheet(userId: number, input: WorksheetRequestInp
       select: { id: true },
     });
     const old = await tx.resourceWorksheet.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, skip: WORKSHEET_LIMITS.kept, select: { id: true } });
-    if (old.length) await tx.resourceWorksheet.deleteMany({ where: { id: { in: old.map((o) => o.id) } } });
+    await removeWorksheets(tx, userId, old.map((o) => o.id));
     return row;
   });
   return { ok: true, id: saved.id, plan };
@@ -197,20 +191,29 @@ export async function editWorksheet(userId: number, id: string, edit: { swap: nu
   return "ok";
 }
 
-export async function deleteWorksheet(userId: number, id: string): Promise<boolean> {
-  const { count } = await prisma.resourceWorksheet.deleteMany({ where: { id, userId } });
-  return count > 0;
+/**
+ * Whether a student may keep ink under this key: `worksheet:<id>` only for their own worksheets. Other keys are checked by
+ * their own rules.
+ */
+export async function worksheetKeyAllowed(userId: number, key: string): Promise<boolean> {
+  if (!key.startsWith("worksheet:")) return true;
+  const match = /^worksheet:([0-9a-f-]{36})$/.exec(key);
+  if (!match) return false;
+  return (await prisma.resourceWorksheet.count({ where: { id: match[1], userId } })) > 0;
 }
 
-export interface WorksheetSummary {
-  id: string;
-  title: string;
-  subject: string;
-  template: string;
-  questions: number;
-  origin: string;
-  createdAt: string;
+/** Removes worksheets and the ink the student kept on them. */
+async function removeWorksheets(tx: Prisma.TransactionClient, userId: number, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  await tx.resourceAnnotation.deleteMany({ where: { userId, documentKey: { in: ids.map((id) => `worksheet:${id}`) } } });
+  const { count } = await tx.resourceWorksheet.deleteMany({ where: { userId, id: { in: ids } } });
+  return count;
 }
+
+export async function deleteWorksheet(userId: number, id: string): Promise<boolean> {
+  return (await prisma.$transaction((tx) => removeWorksheets(tx, userId, [id]))) > 0;
+}
+
 
 export async function listWorksheets(userId: number): Promise<WorksheetSummary[]> {
   const rows = await prisma.resourceWorksheet.findMany({
@@ -224,28 +227,7 @@ export async function listWorksheets(userId: number): Promise<WorksheetSummary[]
 
 // ─── reading one, ready to compose ──────────────────────────────────────────
 
-export interface PreviewItem {
-  index: number;
-  partIds: string[];
-  source: string;
-  marks: number;
-  chapter: string;
-  reason: StoredItem["reason"];
-}
 
-export interface WorksheetDetail {
-  id: string;
-  title: string;
-  subject: string;
-  template: string;
-  request: WorksheetRequest;
-  summary: string;
-  items: PreviewItem[];
-  pages: LayoutPage[];
-  /** The documents the pages crop from (question papers and mark schemes) by id, with their fingerprints. */
-  documents: { id: string; sha256: string }[];
-  generatorVersion: number;
-}
 
 const regionsOf = (value: unknown): RegionRow[] =>
   Array.isArray(value)

@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rate-limit";
 import { NO_INDEX, requireResourcesAccess } from "@/lib/resources/server/access";
 import { ANNOTATION_LIMITS, decodeUpdate, encodeUpdate, isAnnotationKey } from "@/lib/resources/annotation-keys";
+import { worksheetKeyAllowed } from "@/lib/resources/server/worksheets";
 import { appendAnnotations, checkUpdates, readAnnotations, type PageUpdate } from "@/lib/resources/server/annotations";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store", ...NO_INDEX } as const;
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
   const limited = await rateLimit(`resource-ink-read:${userId}`, { limit: 120, windowMs: 60_000 });
   if (!limited.allowed) return fail(429, "Loading too often.", { "Retry-After": String(limited.retryAfterSeconds) });
   const key = req.nextUrl.searchParams.get("key");
-  if (!isAnnotationKey(key)) return fail(400, "Unknown document");
+  if (!isAnnotationKey(key) || !(await worksheetKeyAllowed(userId, key))) return fail(400, "Unknown document");
   try {
     const pages = await readAnnotations(userId, key);
     return NextResponse.json(
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
   const problem = checkUpdates(key, decoded);
   if (problem === "too-large") return fail(413, "Too much ink at once.");
   if (problem) return fail(400, problem === "bad-key" ? "Unknown document" : "Unreadable ink");
+  if (!(await worksheetKeyAllowed(userId, key as string))) return fail(400, "Unknown document");
 
   try {
     const result = await appendAnnotations(userId, key as string, decoded);

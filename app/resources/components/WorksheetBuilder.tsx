@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { Dices, ListChecks, Minus, Plus, WandSparkles } from "lucide-react";
 import { Button, CardGroup, ChipGroup, Disclosure, Segmented, Slider, type Option } from "@/app/components/aloft/ui";
 import { apiFetch } from "@/lib/api-transport";
-import type { WorksheetOptions, WorksheetSummary } from "@/lib/resources/server/worksheets";
+import type { WorksheetOptions, WorksheetSummary } from "@/lib/resources/worksheets/views";
 import { MAX_QUESTIONS, MIN_QUESTIONS, type WorksheetDifficulty, type WorksheetRequestInput, type WorksheetTemplate } from "@/lib/resources/worksheets/contracts";
 import type { ResourceSubject } from "@/lib/resources/catalog";
 import s from "./Worksheets.module.css";

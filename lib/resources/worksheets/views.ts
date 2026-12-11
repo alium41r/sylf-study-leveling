@@ -9,8 +9,17 @@ export interface WorksheetOptions {
   papers: {
     component: string;
     name: string;
-    chapters: { id: string; name: string; questions: number; mastery: number | null; concepts: { id: string; name: string; subtopic: string; questions: number }[] }[];
+    chapters: {
+      id: string;
+      name: string;
+      questions: number;
+      /** Questions by the year of their sitting, so the builder can count what a year range leaves. */
+      perYear: Record<number, number>;
+      mastery: number | null;
+      concepts: { id: string; name: string; subtopic: string; questions: number; perYear: Record<number, number> }[];
+    }[];
   }[];
+  /** The first and last years in the bank for the current syllabus, or null when it is empty. */
   years: [number, number] | null;
 }
 

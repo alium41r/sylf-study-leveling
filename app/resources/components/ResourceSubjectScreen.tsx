@@ -2,17 +2,15 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { resourceSection, resourceSubject, resourcesHref, type ResourceSectionId } from "@/lib/resources/catalog";
 import s from "../Resources.module.css";
+import ResourceDocumentList from "./ResourceDocumentList";
 import { SECTION_ICONS, SUBJECT_ICONS } from "./resource-icons";
 
-/** One subject within a section, e.g. Past papers › Physics. The library is not filled yet, so it says what will appear here. */
+/** One subject within a section, e.g. Past papers › Physics: its published documents, or what the generator will offer. */
 export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sectionId: ResourceSectionId; subjectSlug: string }) {
   const section = resourceSection(sectionId);
   const subject = resourceSubject(subjectSlug);
   if (!section || !subject) return null;
   const Icon = SUBJECT_ICONS[subject.code] ?? SECTION_ICONS[section.id];
-  const empty = section.tool
-    ? `The worksheet generator for ${subject.name} opens once its question bank is ready.`
-    : `No ${section.plural} for ${subject.name} yet. They appear here as they are published.`;
   return (
     <div className={s.root}>
       <nav className={s.trail} aria-label="Breadcrumb">
@@ -32,9 +30,13 @@ export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sect
           </p>
         </div>
       </header>
-      <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
-        <p>{empty}</p>
-      </section>
+      {section.tool ? (
+        <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
+          <p>The worksheet generator for {subject.name} opens once its question bank is ready.</p>
+        </section>
+      ) : (
+        <ResourceDocumentList section={section} subject={subject} />
+      )}
     </div>
   );
 }

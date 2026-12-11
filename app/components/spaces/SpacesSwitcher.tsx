@@ -132,7 +132,9 @@ export function SpacesSwitcher({
   return (
     <div
       data-spaces-switcher
-      className="fixed z-[60] hidden md:block"
+      // The switcher is as wide as the open bar even while closed. Only the corner icon, the open bar and the outside-click
+      // layer take clicks, or the closed switcher would swallow clicks meant for whatever sits under that strip.
+      className="pointer-events-none fixed z-[60] hidden md:block"
       style={{ top: `calc(${SWITCHER_TOP}px + env(safe-area-inset-top, 0px))`, left: `calc(${EDGE}px + env(safe-area-inset-left, 0px))` }}
     >
       {/* An outside click closes the bar without acting on what is underneath. */}
@@ -142,7 +144,7 @@ export function SpacesSwitcher({
           tabIndex={-1}
           aria-hidden="true"
           data-testid="spaces-outside"
-          className="fixed inset-0 cursor-default bg-transparent"
+          className="pointer-events-auto fixed inset-0 cursor-default bg-transparent"
           onClick={() => close()}
         />
       ) : null}
@@ -184,7 +186,7 @@ export function SpacesSwitcher({
         ) : null}
 
         <div className="relative flex items-center" style={{ height: SWITCHER_CONTROL }}>
-          <div className="group relative">
+          <div className="group pointer-events-auto relative">
             <button
               ref={icon}
               type="button"

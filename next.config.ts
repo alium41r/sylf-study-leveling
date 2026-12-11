@@ -11,13 +11,20 @@ import type { NextConfig } from "next";
 //   • connect-src adds the Supabase Realtime websocket origin (derived from
 //     NEXT_PUBLIC_SUPABASE_URL) — the only third-party connection the client
 //     opens besides same-origin API calls.
+//   • connect-src also adds the Resources library bucket's S3 origin (derived
+//     from R2_ACCOUNT_ID), exactly that host: the reader streams presigned
+//     PDFs from it straight into pdf.js.
 //   • img-src allows data:/blob:/https: for user avatars and uploads.
 const supabaseOrigin = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
   : null;
+const r2Origin = /^[0-9a-f]{32}$/.test(process.env.R2_ACCOUNT_ID ?? "")
+  ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
+  : null;
 const connectSrc = [
   "'self'",
   ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace(/^https/, "wss")] : []),
+  ...(r2Origin ? [r2Origin] : []),
 ].join(" ");
 
 // React/Next dev tooling needs eval() to rebuild callstacks; production never

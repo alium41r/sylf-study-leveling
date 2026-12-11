@@ -157,6 +157,15 @@ describe("Spaces switcher", () => {
     expect(document.getElementById("sylf-spaces-bar")).toHaveAttribute("aria-hidden", "true");
   });
 
+  it("lets clicks through everywhere but its icon while closed, since it spans the open bar's width", async () => {
+    await renderSidebar();
+    const switcher = document.querySelector("[data-spaces-switcher]") as HTMLElement;
+    expect(switcher.className).toContain("pointer-events-none");
+    const icon = screen.getByTestId("spaces-icon");
+    expect(icon.parentElement?.className).toContain("pointer-events-auto");
+    expect(document.getElementById("sylf-spaces-bar")).toHaveStyle({ pointerEvents: "none" });
+  });
+
   it("opens into Home, Workspace and Sylf World, leading to each Space's first page", async () => {
     await renderSidebar();
     await act(async () => {

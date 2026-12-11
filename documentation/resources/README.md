@@ -1,19 +1,21 @@
 # Resources
 
-Resources (`/resources`, in the Workspace rail) is the student library for **Cambridge International A Level**: past papers, topicals, notes and a worksheet generator, all opened in one PDF reader where the student writes and highlights. This page is the current contract. The full design and its phases are in the plan that started the work; Phase 1 (the reader) is what exists now.
+Resources (`/resources`, in the Workspace rail) is the student library for **Cambridge International A Level**: past papers, topicals, notes and a worksheet generator, all opened in one PDF reader where the student writes and highlights. This page is the current contract. The full design and its phases are in the plan that started the work. The reader, file delivery, the library import and plain browsing of what is published exist now.
 
 ## What exists
 
 | Part | Where | State |
 | --- | --- | --- |
 | Rail entry and home grid | `app/resources/`, `lib/spaces-navigation.ts` | Four squircle cards (Topicals, Past papers, Notes, Worksheet generator), each opening its section. |
-| Sections and subjects | `lib/resources/catalog.ts`, `app/resources/[section]/`, `app/resources/[section]/[subject]/` | Every section lists the six STEM subjects; a subject page says nothing is published yet. See Subjects. |
-| Reader | `app/components/pdf-reader/` | Done for Phase 1. Reached only through the development page below until the library exists. |
+| Sections and subjects | `lib/resources/catalog.ts`, `app/resources/[section]/`, `app/resources/[section]/[subject]/` | Every section lists the six STEM subjects; a subject page lists what is published for it. See Subjects and Browsing. |
+| Browsing | `app/api/resources/documents`, `lib/resources/papers.ts`, `app/resources/components/ResourceDocumentList.tsx` | Past papers by year, sitting and paper; topicals and notes as a plain list. See Browsing. |
+| Reader | `app/components/pdf-reader/`, `app/resources/read/[id]` | Opens any published document at `/resources/read/<id>`. |
 | Shared reader core | `lib/notes/reader/` | Shared with Sylf Native through `@sylf/shared`. |
 | Ink storage | `ResourceAnnotation`, `app/api/resources/annotations`, `lib/resources/` | Done. |
 | File storage and delivery | `lib/resources/server/r2.ts`, `lib/resources/server/documents.ts`, `ResourceDocument`, `ResourceFileOpen`, `app/api/resources/documents/[id]/file` | Phase 2, first part: the private R2 bucket, presigned URLs, the file route and the daily cap. |
 | Library import | `a-level-resources/`, `scripts/resources/`, `lib/resources/filenames.ts` | Scripts that download Cambridge papers, upload a local library as drafts and publish it. See Importing the library. Needs migration `20261211000000_resource_document_papers` applied. |
-| Library, browsing, search, generator | — | Phases 2 to 5. |
+| Library content | R2 and `ResourceDocument` | Further Mathematics 9231: 312 past papers (question papers and mark schemes, 2020 to May/June 2026), imported and published 11 December 2026. |
+| Studio upload, search, question tagging, generator | — | Later phases. |
 
 ## Subjects
 
@@ -67,6 +69,7 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
 Library PDFs live in a private Cloudflare R2 bucket and reach the browser only through presigned URLs. File bytes never pass through the app's servers, so Vercel's request limits and bandwidth play no part.
 
 - **Bucket.** `sylf-library`, Standard storage class, with no `r2.dev` URL and no custom domain. Its CORS rule allows only `GET` and `HEAD` with the `Range` header and exposes `Content-Length`, `Content-Range`, `Accept-Ranges` and `ETag`. Each deployment's origin must be added to that rule before its reader can stream files; today only `http://localhost:3000` is listed.
+- **Content-Security-Policy.** The app's `connect-src` names the bucket's S3 origin, `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com`, built in `next.config.ts` from `R2_ACCOUNT_ID` and nothing wider. Without it the browser refuses the presigned URL before any request is sent, and the reader says the file could not be read as a PDF. A deployment therefore needs `R2_ACCOUNT_ID` set at build time.
 - **Credentials.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET`, from an R2 API token with Object Read & Write on that one bucket only. They belong in `.env.local` and the deployment's environment, never in git. `r2Config()` returns null if any is missing or malformed, and the file route then answers 503 without signing anything.
 - **Keys.** Files are content-addressed. A PDF with SHA-256 `h` is stored at `pdf/<first two hex characters of h>/h.pdf`, so a re-upload never duplicates a file, and the storage key and the ink key `pdf:h` always agree.
 - **Signing** (`lib/resources/server/r2.ts`). AWS Signature Version 4 in query-string form, with region `auto`, written with `node:crypto` (no SDK). It is checked against AWS's published example. A reading URL asks R2 to answer with `Content-Type: application/pdf`, `Content-Disposition: inline` (never a download with a file name) and `Cache-Control: private, no-store`.
@@ -75,7 +78,7 @@ Library PDFs live in a private Cloudflare R2 bucket and reach the browser only t
   1. `requireResourcesAccess`, then a limit of 30 calls a minute.
   2. The document must exist and be `PUBLISHED`; a draft, a missing document and a malformed id all answer 404.
   3. The open is recorded in `ResourceFileOpen`. A student may open 60 different documents in any rolling 24 hours (`FILE_OPEN_LIMITS`), and reopening one already opened in that time does not count. Past the cap the route answers 429.
-  4. The answer is `{ url, expiresAt, key, bytes, pageCount }`, sent with `private, no-store` and `X-Robots-Tag`. The URL lives `SIGNED_URL_SECONDS` (120 s).
+  4. The answer is `{ url, expiresAt, key, title, bytes, pageCount }`, sent with `private, no-store` and `X-Robots-Tag`. The URL lives `SIGNED_URL_SECONDS` (120 s).
 - **Long reads.** When a library URL expires mid-read, the reader already has the file. pdf.js shows the first pages from range requests, then keeps fetching the rest in the background (`disableAutoFetch: false` for URL sources).
 - **Checked against the live bucket** (10 December 2026):
   - a presigned upload, read and delete succeed;
@@ -91,6 +94,13 @@ The library is assembled on this computer in `a-level-resources/` and uploaded w
 - **Fetching papers.** `scripts/resources/fetch-papers.mjs` tries every file name a series could have and downloads what exists into `past-papers/<code>-<slug>/<year>/`. Only Further Mathematics 9231 is set up so far (Papers 1 to 4, three variants). It uses one source, follows no redirect to another host, keeps only files that start with `%PDF-`, writes each one whole, and records its SHA-256 in `manifest.json`. Re-running skips files it already has. A dry run on 11 December 2026 found 312 files for 2020 to 2026: every May/June and October/November sitting except October/November 2026, not yet released. 9231 has no February/March series.
 - **Importing.** `scripts/resources/library.mjs import` reads every PDF, checks it opens and has 1 to 1000 pages, uploads it with a presigned `PUT` unless the bucket already has it, and records it as a `DRAFT`. A file already recorded (same SHA-256) is skipped, and a different file for a paper that is already recorded is refused, so re-running is safe. Files it cannot place or read are listed in `import-report.json`. `--dry-run` uploads and records nothing.
 - **Publishing.** `publish --subject <code>` (optionally `--kind`, `--year`) makes drafts visible to approved students; `unpublish` returns them to drafts; `status` counts the library by subject, kind and state. Publishing every subject at once needs `--all`.
+
+## Browsing
+
+- **List route** (`GET /api/resources/documents?section=<section>&subject=<slug or code>`). `requireResourcesAccess`, then 60 calls a minute. It answers `{ documents }`: the subject's `PUBLISHED` documents of the section's kind (id, title, page count and the paper details, never the SHA-256 or storage key), with `private, no-store` and `X-Robots-Tag`. An unknown section or subject, or the worksheet generator, answers 400.
+- **Past papers** (`groupPastPapers` in `lib/resources/papers.ts`). Newest year first; within a year October/November, then May/June, then February/March; within a sitting one row per paper and variant (`9231/12`) carrying its question paper, mark scheme and insert. Sitting-wide files (examiner report, grade thresholds) sit under the rows. Chips filter to one paper; the newest year starts open.
+- **Topicals and notes** are a plain list by title until topics exist.
+- **Reader page** (`/resources/read/<id>`). Fetches the file route, checks the key is `pdf:<sha256>`, and opens the reader with the document's title; ink is kept per student per file. A draft or missing document reads "This document is not available." Back returns to the list. The mobile client has the same route.
 
 ## The reader
 
@@ -132,7 +142,7 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
 
 ## Trying it
 
-`/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256. Opening the same file again shows its ink.
+With an approved account, `/resources/past-papers/further-mathematics` lists the published 9231 papers and opens any of them. `/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256; opening the same file again shows its ink.
 
 ## Checks
 

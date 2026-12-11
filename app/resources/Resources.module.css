@@ -288,3 +288,154 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ─── Documents: loading and error lines, plain lists, and past papers by year ───────────────────────────────────── */
+.status {
+  margin: 0;
+  padding: 24px 2px;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--aloft-accent-ink, var(--accent-text));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.docList,
+.paperRows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.docRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
+  color: inherit;
+  text-decoration: none;
+}
+.docRow:hover .docTitle {
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+.docTitle {
+  font-weight: 600;
+}
+.docMeta {
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 400;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+.papers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sitting + .sitting {
+  margin-top: 18px;
+}
+.sittingTitle {
+  margin: 0 0 4px;
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.paperRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
+}
+.paperRow:last-child {
+  border-bottom: 0;
+}
+.paperName {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-weight: 600;
+}
+.paperCode {
+  font-family: var(--aloft-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.paperFiles,
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.extras {
+  padding-top: 10px;
+}
+.fileLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: 999px;
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  color: var(--aloft-ink, var(--text-primary));
+  text-decoration: none;
+  white-space: nowrap;
+}
+.fileLink:hover {
+  border-color: var(--aloft-accent, var(--accent-primary));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.fileLink[data-primary="true"] {
+  border-color: transparent;
+  background: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, var(--accent-foreground));
+}
+.fileLink[data-primary="true"]:hover {
+  filter: brightness(1.08);
+}
+.fileLink:focus-visible,
+.docRow:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+/* The reader fills the screen's content area (the shell fixes its height on /resources/read/). */
+.reader {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+@media (max-width: 767px) {
+  .paperRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .fileLink {
+    flex: 1;
+    justify-content: center;
+  }
+}

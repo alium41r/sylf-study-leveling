@@ -39,6 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         expiresAt: new Date(now.getTime() + SIGNED_URL_SECONDS * 1000).toISOString(),
         // The reader keys the open document and its ink by what the file is.
         key: `pdf:${document.sha256}`,
+        title: document.title,
         bytes: document.bytes,
         pageCount: document.pageCount,
       },

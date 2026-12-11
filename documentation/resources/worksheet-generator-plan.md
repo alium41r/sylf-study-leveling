@@ -33,6 +33,26 @@ How the hybrid works:
 
 Every question has a complete **identity** (below), so both front doors, and any future feature (Sylf Native, a planner task "do worksheet X", daily quests), use the same bank and the same engine.
 
+## Built for every subject, not one
+
+Further Mathematics is the first subject, not the shape of the system. Nothing in the engine, builder, templates, APIs or Sylvie's tool names a subject, a paper number or a question style. A subject joins by adding data and, at most, one layout profile:
+
+| Plug-in | What a new subject supplies | Where |
+| --- | --- | --- |
+| **Syllabus tree** | chapters, subtopics, concepts, paper lengths and marks | `lib/resources/syllabus/<code>.ts`, registered in `index.ts` |
+| **Question style** | per paper: `structured` (numbered questions, parts, `[n]` marks), `multiple-choice` (40 one-mark items, four options, a key) or `practical` (tables, apparatus, long answers) | the paper entry in the tree |
+| **Layout profile** | how its papers mark question starts, parts, marks, furniture and mark-scheme rows, as data (column positions, patterns, totals) | `lib/resources/segment/profiles.ts` |
+| **Tagging prompt** | nothing new: the closed concept list comes from the tree | — |
+
+The rules that keep it adaptable:
+
+- **One identity for every question**, whatever its subject or style. A multiple-choice item is a question with one part, one mark and a one-letter mark scheme; a practical question is a structured question with `skills: practical`. The engine only reads identities.
+- **The engine selects over concepts, marks and difficulty bands**, never subject-specific fields. Practice weighting, coverage, families and the slider work the same for Physics Paper 1 as for Further Pure.
+- **Templates read the style.** Multiple-choice questions pack several to a page with an answer grid and a key at the end; structured questions keep their full working space.
+- **Mixed-subject worksheets are possible** (a "Maths and Physics" revision sheet) because identities carry their subject; the builder starts with one subject but the engine does not assume it.
+- **Every subject passes the same checks** before its questions reach students: marks add up, numbering is complete, every part has a mark scheme, and tags come from its own closed list.
+- **Tests run over every registered subject**, so adding one either passes the shared suite or fails loudly.
+
 ## The question identity
 
 Every question part in the bank carries:

@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * Finds every question, its parts, marks and mark-scheme rows in a subject's past papers, using lib/resources/segment/.
+ *
+ *   node scripts/resources/segment-papers.mjs --subject 9231 [--folder a-level-resources] [--only 9231_s21_qp_12]
+ *
+ * Reads question papers and their mark schemes from the local library folder, checks each against its paper's total from
+ * the syllabus tree, and writes one JSON file per paper to <folder>/question-bank/<code>/, plus a summary. Nothing is sent
+ * anywhere; a later step loads accepted papers into the database. A paper passes when its marks add up, its numbering is
+ * complete and every part has mark-scheme rows whose totals agree; anything else is listed for review.
+ */
+import { readdir, mkdir, writeFile } from "node:fs/promises";
+import { join, resolve, dirname, basename } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { quietTypeScriptImports, resolveTypeScriptImports } from "./quiet-ts.mjs";
+
+quietTypeScriptImports();
+await resolveTypeScriptImports();
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const { readPdfText } = await import("./pdf-text.mjs");
+const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme } = await import("../../lib/resources/segment/index.ts");
+const { parsePastPaperName } = await import("../../lib/resources/filenames.ts");
+const { syllabusPaper } = await import("../../lib/resources/syllabus/index.ts");
+
+const { values } = parseArgs({ options: { subject: { type: "string" }, folder: { type: "string", default: "a-level-resources" }, only: { type: "string" } } });
+if (!values.subject) {
+  console.error("Usage: node scripts/resources/segment-papers.mjs --subject <code> [--folder a-level-resources] [--only <file stem>]");
+  process.exit(2);
+}
+const folder = resolve(ROOT, values.folder);
+
+async function* pdfs(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* pdfs(path);
+    else if (entry.name.endsWith(".pdf")) yield path;
+  }
+}
+
+const papers = [];
+const files = new Map();
+for await (const path of pdfs(join(folder, "past-papers"))) files.set(basename(path, ".pdf"), path);
+for (const [stem, path] of files) {
+  const name = parsePastPaperName(`${stem}.pdf`);
+  if (!name || name.subjectCode !== values.subject || name.fileType !== "qp" || !name.component) continue;
+  if (values.only && stem !== values.only) continue;
+  papers.push({ stem, path, name, ms: files.get(stem.replace("_qp_", "_ms_")) ?? null });
+}
+papers.sort((a, b) => a.stem.localeCompare(b.stem));
+
+const out = join(folder, "question-bank", values.subject);
+await mkdir(out, { recursive: true });
+const summary = { subject: values.subject, generatedAt: new Date().toISOString(), papers: 0, passed: 0, questions: 0, parts: 0, review: [] };
+for (const paper of papers) {
+  const spec = syllabusPaper(values.subject, paper.name.component);
+  const qp = segmentQuestionPaper(await readPdfText(paper.path), { expectedTotal: spec?.marks });
+  const ms = paper.ms ? segmentMarkScheme(await readPdfText(paper.ms)) : { entries: [], issues: [{ code: "mark-scheme-missing", message: "No mark scheme file." }] };
+  const paired = pairMarkScheme(qp.questions, ms.entries);
+  const issues = [...qp.issues, ...ms.issues, ...paired.issues];
+  const record = {
+    stem: paper.stem,
+    markScheme: paper.ms ? basename(paper.ms, ".pdf") : null,
+    subject: values.subject,
+    component: paper.name.component,
+    variant: paper.name.variant,
+    session: paper.name.session,
+    year: paper.name.year,
+    totalMarks: qp.totalMarks,
+    expectedTotal: spec?.marks ?? null,
+    passed: issues.length === 0,
+    issues,
+    questions: qp.questions.map((q) => ({
+      ...q,
+      markScheme: q.parts.length ? null : (paired.schemes.get(q.label) ?? []).map((e) => ({ label: e.label, regions: e.regions, total: e.total })),
+      parts: q.parts.map((p) => ({ ...p, markScheme: (paired.schemes.get(p.label) ?? []).map((e) => ({ label: e.label, regions: e.regions, total: e.total })) })),
+    })),
+  };
+  await writeFile(join(out, `${paper.stem}.json`), JSON.stringify(record, null, 1));
+  summary.papers += 1;
+  summary.questions += qp.questions.length;
+  summary.parts += qp.questions.reduce((n, q) => n + Math.max(1, q.parts.length), 0);
+  if (record.passed) summary.passed += 1;
+  else summary.review.push({ stem: paper.stem, issues: issues.map((i) => i.message) });
+  process.stdout.write(`${record.passed ? "ok    " : "REVIEW"} ${paper.stem}  ${qp.questions.length} questions, ${qp.totalMarks}/${spec?.marks ?? "?"} marks${record.passed ? "" : `  ${issues[0].message}`}\n`);
+}
+await writeFile(join(out, "_summary.json"), JSON.stringify(summary, null, 1));
+console.log(`\n${summary.passed}/${summary.papers} papers passed; ${summary.questions} questions, ${summary.parts} parts. Results in ${out}`);

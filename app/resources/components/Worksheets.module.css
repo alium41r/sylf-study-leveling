@@ -77,10 +77,18 @@
 .concept:hover:not(:disabled) {
   border-color: var(--aloft-accent, var(--accent-primary));
 }
+/* Chosen: accent edge, accent text and a light accent tint. The wash alone can be near the ground colour in dark themes, so the
+   tint is mixed from the accent itself, as chips mark selection with accent ink. */
 .chapter[aria-pressed="true"],
 .concept[aria-pressed="true"] {
-  border-color: var(--aloft-accent, var(--accent-primary));
+  border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+  box-shadow: inset 0 0 0 1px var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
   background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  background: color-mix(in oklab, var(--aloft-accent, var(--accent-primary)) 14%, var(--aloft-sunken, transparent));
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+.chapter[aria-pressed="true"] .chapterCount {
+  color: var(--aloft-accent-ink, var(--accent-text));
 }
 .chapter:disabled,
 .concept:disabled {
@@ -208,15 +216,16 @@
 }
 .picture {
   display: flex;
-  gap: 5px;
+  gap: 4px;
 }
+/* Three pages fit Aloft's narrowest layout card (112px less its padding). */
 .miniPage {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 30px;
-  height: 40px;
-  padding: 6px 5px;
+  gap: 3px;
+  width: 24px;
+  height: 32px;
+  padding: 5px 4px;
   border: 1px solid var(--aloft-line, var(--border-subtle));
   border-radius: 4px;
   background: var(--aloft-raised, var(--surface-1));

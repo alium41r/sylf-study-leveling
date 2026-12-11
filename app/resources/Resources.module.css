@@ -145,13 +145,13 @@
   flex: 1;
   color: inherit;
   text-decoration: none;
-  transition: border-color 120ms ease, transform 120ms ease;
+  transition: border-color var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease), scale var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
 }
 .cell > .card:hover {
   border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
 }
 .cell > .card:active {
-  transform: scale(0.99);
+  scale: var(--aloft-press-scale, 0.985);
 }
 .cell > .card:focus-visible {
   outline: 2px solid var(--aloft-accent, var(--accent-primary));
@@ -162,7 +162,7 @@
     transition: none;
   }
   .cell > .card:active {
-    transform: none;
+    scale: none;
   }
 }
 .count {
@@ -383,7 +383,7 @@
 
 /* ─── One paper: the filter bar, then its sittings as cards, by year. Child selectors outrank the shared
    .aloft-surface[data-level] rule, which would otherwise drop the border. ───────────────────────────────────── */
-.root > .filterBar {
+.root > .filterBar, .skeleton > .filterBar {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -394,7 +394,7 @@
   flex-shrink: 0;
 }
 @supports (corner-shape: squircle) {
-  .root > .filterBar {
+  .root > .filterBar, .skeleton > .filterBar {
     corner-shape: squircle;
     border-radius: calc(var(--aloft-radius-xl, 20px) * 1.6);
   }
@@ -550,7 +550,7 @@
   .cell > .paperCard {
     min-height: 150px;
   }
-  .root > .filterBar {
+  .root > .filterBar, .skeleton > .filterBar {
     gap: 12px;
     padding: 12px;
   }
@@ -636,14 +636,14 @@
 
 /* From tablet width up the filters stay pinned above the papers, so a filter is always one tap away while scrolling. */
 @media (min-width: 768px) {
-  .root > .filterBar {
+  .root > .filterBar, .skeleton > .filterBar {
     position: sticky;
     top: 12px;
     z-index: 3;
     box-shadow: var(--aloft-shadow-raised, 0 6px 18px rgb(0 0 0 / 0.12));
   }
   /* The strip above the pinned bar hides the papers scrolling under it. */
-  .root > .filterBar::before {
+  .root > .filterBar::before, .skeleton > .filterBar::before {
     content: "";
     position: absolute;
     left: -2px;
@@ -666,4 +666,176 @@
   .filterWide > [role="radiogroup"] > * {
     flex: none;
   }
+}
+
+/* ─── Loading ─────────────────────────────────────────────────────────────────────────────────────────────────────
+   Outlines drawn with the screens' own classes. A bone is a sunken shape with a slow sheen; under reduced motion the sheen
+   stops (the global rule ends every animation) and the bones simply sit. */
+.skeleton {
+  display: contents;
+}
+.bone {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--aloft-radius-sm, 6px);
+  /* Ink at a low alpha, so a bone reads on any surface it sits on, light or dark. */
+  background: color-mix(in srgb, var(--aloft-ink, var(--text-primary)) 9%, transparent);
+}
+.bone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--aloft-ink, var(--text-primary)) 8%, transparent), transparent);
+  animation: boneSheen 1.6s var(--aloft-ease-glide, ease-in-out) infinite;
+}
+@keyframes boneSheen {
+  to {
+    translate: 100% 0;
+  }
+}
+.skeleton[data-shown] > *,
+.readerSkeleton {
+  animation: aloftEnter var(--aloft-duration-lift, 260ms) var(--aloft-ease-lift, ease-out) both;
+}
+.card[data-skeleton="true"],
+.sittingCard[data-skeleton="true"],
+.filterBar[data-skeleton="true"] {
+  pointer-events: none;
+}
+.builderSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
+}
+.builderSkeletonBar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.builderSkeletonGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.builderSkeletonGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 10px;
+}
+.readerSkeleton {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.readerSkeletonBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 44px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
+  background: var(--aloft-raised, var(--surface-raised));
+}
+.readerSkeletonTools {
+  display: flex;
+  gap: 6px;
+}
+.readerSkeletonStage {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  padding: 16px;
+  background: var(--aloft-sunken, var(--surface-2));
+}
+.readerSkeletonPage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(820px, 100%);
+  aspect-ratio: 1 / 1.4142;
+  padding: 8% 9%;
+  border-radius: 4px;
+  background: var(--aloft-raised, var(--surface-raised));
+  box-shadow: var(--aloft-shadow-raised, 0 1px 4px rgb(0 0 0 / 0.12));
+}
+
+/* ─── Arrival ─────────────────────────────────────────────────────────────────────────────────────────────────────
+   Cards settle in with the theme's own enter travel, scale and lift spring, a few at a time, once: filtering keeps the
+   cards that stay, so only new ones arrive. */
+@keyframes aloftEnter {
+  from {
+    opacity: 0;
+    translate: 0 var(--aloft-enter-travel, 8px);
+    scale: var(--aloft-enter-scale, 0.98);
+  }
+}
+.grid > .cell,
+.subjectGrid > .cell,
+.paperGrid > .cell,
+.docGrid > .cell,
+.sittingGrid > .sittingCard,
+.yearGroup,
+.root > .filterBar {
+  animation: aloftEnter var(--aloft-duration-lift, 260ms) var(--aloft-ease-lift, ease-out) both;
+}
+:is(.grid, .subjectGrid, .paperGrid, .docGrid, .sittingGrid) > :nth-child(2) { animation-delay: 24ms; }
+:is(.grid, .subjectGrid, .paperGrid, .docGrid, .sittingGrid) > :nth-child(3) { animation-delay: 48ms; }
+:is(.grid, .subjectGrid, .paperGrid, .docGrid, .sittingGrid) > :nth-child(4) { animation-delay: 72ms; }
+:is(.grid, .subjectGrid, .paperGrid, .docGrid, .sittingGrid) > :nth-child(5) { animation-delay: 96ms; }
+:is(.grid, .subjectGrid, .paperGrid, .docGrid, .sittingGrid) > :nth-child(n + 6) { animation-delay: 120ms; }
+/* Outlines are already in place: the real cards replace them without a second entrance. */
+.skeleton .cell,
+.skeleton .sittingCard,
+.skeleton .yearGroup,
+.skeleton .filterBar {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone::after {
+    animation: none;
+  }
+  .grid > .cell,
+  .subjectGrid > .cell,
+  .paperGrid > .cell,
+  .docGrid > .cell,
+  .sittingGrid > .sittingCard,
+  .yearGroup,
+  .root > .filterBar,
+  .skeleton[data-shown] > *,
+  .readerSkeleton {
+    animation-name: fadeOnly;
+  }
+}
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+}
+.listSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.listSkeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 16px);
 }

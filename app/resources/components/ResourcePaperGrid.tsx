@@ -27,7 +27,7 @@ export default function ResourcePaperGrid({ subject }: { subject: ResourceSubjec
                 <span className={s.detail}>{paper.name}</span>
                 <span className={s.paperCount}>
                   {!ready
-                    ? load.state === "loading" ? "Loading…" : " "
+                    ? load.state === "loading" ? <span className={s.bone} style={{ width: 96, height: 12, marginTop: 2 }} aria-hidden="true" /> : " "
                     : summary.papers === 0
                       ? "Coming soon"
                       : `${summary.first === summary.last ? summary.first : `${summary.first}–${summary.last}`} · ${summary.papers} ${summary.papers === 1 ? "paper" : "papers"}`}

@@ -16,6 +16,7 @@ import { buildWorksheetPdf } from "@/lib/resources/worksheets/compose-client";
 import WorksheetIndex from "./WorksheetIndex";
 import r from "../Resources.module.css";
 import s from "./Worksheets.module.css";
+import { InlineLoading, WorksheetSkeleton } from "./ResourceSkeletons";
 
 type Detail = Omit<WorksheetDetail, "documents">;
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; detail: Detail };
@@ -136,7 +137,9 @@ export default function WorksheetScreen({ worksheetId }: { worksheetId: string }
             </p>
           </div>
         ) : (
-          <p className={r.status} aria-live="polite">Loading…</p>
+          <InlineLoading label="Loading worksheet">
+            <WorksheetSkeleton />
+          </InlineLoading>
         )}
       </div>
     );

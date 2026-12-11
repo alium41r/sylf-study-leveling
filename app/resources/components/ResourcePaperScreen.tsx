@@ -12,6 +12,7 @@ import { resourcePaper, resourceSubject, resourcesHref } from "@/lib/resources/c
 import s from "../Resources.module.css";
 import { SUBJECT_ICONS } from "./resource-icons";
 import { LoadError, readerHref, useLibraryDocuments } from "./use-library-documents";
+import { InlineLoading, SittingsSkeleton } from "./ResourceSkeletons";
 
 const SHORT_SESSIONS = { m: "Feb/Mar", s: "May/June", w: "Oct/Nov" } as const;
 const SHORT_TYPES: Record<string, string> = { qp: "Question papers", ms: "Mark schemes", in: "Inserts", er: "Examiner reports", gt: "Grade thresholds" };
@@ -92,7 +93,11 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
         </div>
       </header>
 
-      {load.state === "loading" ? <p className={s.status} aria-live="polite">Loading past papers…</p> : null}
+      {load.state === "loading" ? (
+        <InlineLoading label="Loading past papers">
+          <SittingsSkeleton />
+        </InlineLoading>
+      ) : null}
       {load.state === "error" ? <LoadError retry={retry} className={s.empty} retryClassName={s.retry} /> : null}
       {load.state === "ready" && documents.length === 0 ? (
         <section className={s.empty} aria-label={`Paper ${paper.component} past papers`}>

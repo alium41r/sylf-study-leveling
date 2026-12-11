@@ -8,11 +8,14 @@ import { useEffect, useState } from "react";
 import { CalendarRange, Dices, ListChecks, Minus, Plus, WandSparkles } from "lucide-react";
 import { Button, CardGroup, ChipGroup, Disclosure, Segmented, Slider, type Option } from "@/app/components/aloft/ui";
 import { apiFetch } from "@/lib/api-transport";
+import { readCachedJSON } from "@/lib/client-data-cache";
+import { readThrough } from "./use-library-documents";
 import type { WorksheetOptions, WorksheetSummary } from "@/lib/resources/worksheets/views";
 import { MAX_QUESTIONS, MIN_QUESTIONS, type WorksheetDifficulty, type WorksheetRequestInput, type WorksheetTemplate } from "@/lib/resources/worksheets/contracts";
 import type { ResourceSubject } from "@/lib/resources/catalog";
 import { countIn, fitYears } from "@/lib/resources/worksheets/years";
 import s from "./Worksheets.module.css";
+import { BuilderSkeleton, InlineLoading } from "./ResourceSkeletons";
 
 interface Choices {
   paper: string;
@@ -96,9 +99,15 @@ function freshSeed(): number {
 
 const practiceWord = (n: number) => (n === 0 ? "Cover" : n <= 3 ? "Light" : n <= 6 ? "Balanced" : n <= 9 ? "Heavy" : "Drill");
 
+const OPTIONS_CACHE = { ttlMs: 60_000, staleMs: 30 * 60_000 } as const;
+const optionsUrl = (code: string) => `/api/resources/worksheets/options?subject=${encodeURIComponent(code)}`;
+
 export default function WorksheetBuilder({ subject }: { subject: ResourceSubject }) {
   const router = useRouter();
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [load, setLoad] = useState<Load>(() => {
+    const hit = readCachedJSON<WorksheetOptions>(optionsUrl(subject.code), OPTIONS_CACHE);
+    return hit ? { state: "ready", options: hit } : { state: "loading" };
+  });
   const [attempt, setAttempt] = useState(0);
   const [choices, setChoices] = useState<Choices>(() => (typeof window === "undefined" ? DEFAULTS : readChoices(subject.code)));
   const [busy, setBusy] = useState(false);
@@ -107,13 +116,13 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
 
   useEffect(() => {
     let live = true;
-    apiFetch(`/api/resources/worksheets/options?subject=${subject.code}`, { cache: "no-store" })
-      .then(async (r) => {
-        if (!live) return;
-        if (!r.ok) return setLoad({ state: "error" });
-        setLoad({ state: "ready", options: (await r.json()) as WorksheetOptions });
-      })
-      .catch(() => live && setLoad({ state: "error" }));
+    // The question bank changes only when papers are added, so the options paint from the account's client cache on a return
+    // visit while a quiet refresh runs.
+    const show = (options: WorksheetOptions | null) => {
+      if (!live) return;
+      setLoad((previous) => (options ? { state: "ready", options } : previous.state === "ready" ? previous : { state: "error" }));
+    };
+    void readThrough<WorksheetOptions>(optionsUrl(subject.code), { ...OPTIONS_CACHE, fresh: attempt > 0, onUpdate: show }).then(show);
     apiFetch("/api/resources/worksheets", { cache: "no-store" })
       .then(async (r) => (r.ok ? ((await r.json()) as { worksheets: WorksheetSummary[] }).worksheets : []))
       .then((list) => live && setMine(list.filter((w) => w.subject === subject.code)))
@@ -134,7 +143,12 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
       return next;
     });
 
-  if (load.state === "loading") return <p className={s.status} aria-live="polite">Loading…</p>;
+  if (load.state === "loading")
+    return (
+      <InlineLoading label="Loading worksheet generator">
+        <BuilderSkeleton />
+      </InlineLoading>
+    );
   if (load.state === "error")
     return (
       <div className={s.empty} role="alert">

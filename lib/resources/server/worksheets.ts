@@ -86,9 +86,22 @@ export async function worksheetOptions(userId: number, subject: string): Promise
   const items = bankItems(questions).filter((i) => i.year >= syllabus.firstYear);
   const perChapter = new Map<string, number>();
   const perConcept = new Map<string, number>();
+  const chapterYears = new Map<string, Record<number, number>>();
+  const conceptYears = new Map<string, Record<number, number>>();
+  const tally = (map: Map<string, Record<number, number>>, key: string, year: number) => {
+    const counts = map.get(key) ?? {};
+    counts[year] = (counts[year] ?? 0) + 1;
+    map.set(key, counts);
+  };
   for (const item of items) {
-    if (item.kind === "question") perChapter.set(item.chapterId, (perChapter.get(item.chapterId) ?? 0) + 1);
-    for (const c of item.primaries) perConcept.set(c, (perConcept.get(c) ?? 0) + 1);
+    if (item.kind === "question") {
+      perChapter.set(item.chapterId, (perChapter.get(item.chapterId) ?? 0) + 1);
+      tally(chapterYears, item.chapterId, item.year);
+    }
+    for (const c of item.primaries) {
+      perConcept.set(c, (perConcept.get(c) ?? 0) + 1);
+      tally(conceptYears, c, item.year);
+    }
   }
   const years = items.map((i) => i.year);
   return {
@@ -98,12 +111,13 @@ export async function worksheetOptions(userId: number, subject: string): Promise
       component: paper.component,
       name: paper.name,
       chapters: paper.chapters.map((chapter) => {
-        const concepts = chapter.subtopics.flatMap((s) => s.concepts.filter((c) => !c.retired).map((c) => ({ id: c.id, name: c.name, subtopic: s.name, questions: perConcept.get(c.id) ?? 0 })));
+        const concepts = chapter.subtopics.flatMap((s) => s.concepts.filter((c) => !c.retired).map((c) => ({ id: c.id, name: c.name, subtopic: s.name, questions: perConcept.get(c.id) ?? 0, perYear: conceptYears.get(c.id) ?? {} })));
         const known = concepts.map((c) => evidence.ratings.get(c.id)).filter((r) => r?.known);
         return {
           id: chapter.id,
           name: chapter.name,
           questions: perChapter.get(chapter.id) ?? 0,
+          perYear: chapterYears.get(chapter.id) ?? {},
           mastery: known.length ? known.reduce((s, r) => s + r!.mastery, 0) / known.length : null,
           concepts,
         };

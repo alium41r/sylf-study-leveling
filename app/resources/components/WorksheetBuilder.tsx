@@ -1,16 +1,17 @@
 "use client";
-// The worksheet generator for one subject: chapters first, then how many questions, how much practice, how hard, and which
-// layout. Advanced opens the concepts inside the chosen chapters. The engine on the server picks the questions; this screen only
+// The worksheet generator for one subject: chapters first, then which years the questions come from, how many questions, how
+// much practice, how hard, and which layout. Advanced opens the concepts inside the chosen chapters. The engine on the server picks the questions; this screen only
 // says what to ask for, and keeps the student's last choices for next time.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Dices, ListChecks, Minus, Plus, WandSparkles } from "lucide-react";
+import { CalendarRange, Dices, ListChecks, Minus, Plus, WandSparkles } from "lucide-react";
 import { Button, CardGroup, ChipGroup, Disclosure, Segmented, Slider, type Option } from "@/app/components/aloft/ui";
 import { apiFetch } from "@/lib/api-transport";
 import type { WorksheetOptions, WorksheetSummary } from "@/lib/resources/worksheets/views";
 import { MAX_QUESTIONS, MIN_QUESTIONS, type WorksheetDifficulty, type WorksheetRequestInput, type WorksheetTemplate } from "@/lib/resources/worksheets/contracts";
 import type { ResourceSubject } from "@/lib/resources/catalog";
+import { countIn, fitYears } from "@/lib/resources/worksheets/years";
 import s from "./Worksheets.module.css";
 
 interface Choices {
@@ -24,9 +25,11 @@ interface Choices {
   difficulty: WorksheetDifficulty;
   template: WorksheetTemplate;
   answersAt: "chapter" | "end";
+  /** First and last year of the sittings to draw from; null for every year in the bank. */
+  years: [number, number] | null;
 }
 
-const DEFAULTS: Choices = { paper: "all", mode: "choose", chapters: [], random: 2, concepts: [], questions: 12, practice: 5, difficulty: "mixed", template: "question-answer", answersAt: "end" };
+const DEFAULTS: Choices = { paper: "all", mode: "choose", chapters: [], random: 2, concepts: [], questions: 12, practice: 5, difficulty: "mixed", template: "question-answer", answersAt: "end", years: null };
 const storageKey = (code: string) => `sylf.resources.worksheet-builder.v1:${code}`;
 
 function readChoices(code: string): Choices {
@@ -46,6 +49,7 @@ function readChoices(code: string): Choices {
       difficulty: (["mixed", "easy", "medium", "hard", "challenging"] as const).includes(kept.difficulty as WorksheetDifficulty) ? (kept.difficulty as WorksheetDifficulty) : "mixed",
       template: (["questions", "questions-then-answers", "question-answer"] as const).includes(kept.template as WorksheetTemplate) ? (kept.template as WorksheetTemplate) : "question-answer",
       answersAt: kept.answersAt === "chapter" ? "chapter" : "end",
+      years: Array.isArray(kept.years) && kept.years.length === 2 && kept.years.every((y) => Number.isInteger(y) && y >= 2000 && y <= 2100) && kept.years[0] <= kept.years[1] ? [kept.years[0], kept.years[1]] : null,
     };
   } catch {
     return DEFAULTS;
@@ -144,16 +148,19 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
     );
 
   const { options } = load;
+  const span = options.years;
+  const range = fitYears(choices.years, span);
+  const count = (entry: { questions: number; perYear?: Record<number, number> }) => countIn(entry, range);
   const papers = options.papers.filter((p) => choices.paper === "all" || p.component === choices.paper);
   const visible = papers.flatMap((p) => p.chapters);
   const visibleIds = new Set(visible.map((c) => c.id));
   // Kept choices from another paper filter stay stored but only visible chapters count.
   const chosen = visible.filter((c) => choices.chapters.includes(c.id));
-  const available = visible.filter((c) => c.questions > 0);
+  const available = visible.filter((c) => count(c) > 0);
   const conceptsShown = chosen.flatMap((c) => c.concepts);
   const conceptIds = new Set(conceptsShown.map((c) => c.id));
   const chosenConcepts = choices.concepts.filter((id) => conceptIds.has(id));
-  const matching = choices.mode === "random" ? null : chosen.reduce((n, c) => n + c.questions, 0);
+  const matching = choices.mode === "random" ? null : chosen.reduce((n, c) => n + count(c), 0);
   const ready = choices.mode === "random" ? available.length > 0 : chosen.length > 0;
 
   const toggleChapter = (id: string) =>
@@ -175,6 +182,7 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
       difficulty: choices.difficulty,
       template: choices.template,
       answersAt: choices.answersAt,
+      years: range ?? undefined,
       seed: freshSeed(),
     };
     try {
@@ -221,10 +229,11 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
               <div className={s.chapterGrid}>
                 {paper.chapters.map((chapter) => {
                   const on = choices.chapters.includes(chapter.id);
+                  const n = count(chapter);
                   return (
-                    <button key={chapter.id} type="button" className={s.chapter} aria-pressed={on} disabled={chapter.questions === 0} onClick={() => toggleChapter(chapter.id)}>
+                    <button key={chapter.id} type="button" className={s.chapter} aria-pressed={on} disabled={n === 0 && !on} onClick={() => toggleChapter(chapter.id)}>
                       <span className={s.chapterName}>{chapter.name}</span>
-                      <span className={s.chapterCount}>{chapter.questions}</span>
+                      <span className={s.chapterCount}>{n}</span>
                       {chapter.mastery !== null ? <span className={s.mastery} style={{ ["--m" as string]: `${Math.round(chapter.mastery * 100)}%` }} aria-label={`Mastery ${Math.round(chapter.mastery * 100)}%`} /> : null}
                     </button>
                   );
@@ -242,9 +251,9 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
                   <h4>{chapter.name}</h4>
                   <div className={s.conceptList}>
                     {chapter.concepts.map((concept) => (
-                      <button key={concept.id} type="button" className={s.concept} aria-pressed={chosenConcepts.includes(concept.id)} disabled={concept.questions === 0} title={concept.subtopic} onClick={() => toggleConcept(concept.id)}>
+                      <button key={concept.id} type="button" className={s.concept} aria-pressed={chosenConcepts.includes(concept.id)} disabled={count(concept) === 0 && !chosenConcepts.includes(concept.id)} title={concept.subtopic} onClick={() => toggleConcept(concept.id)}>
                         {concept.name}
-                        <span className={s.chapterCount}>{concept.questions}</span>
+                        <span className={s.chapterCount}>{count(concept)}</span>
                       </button>
                     ))}
                   </div>
@@ -261,6 +270,11 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
       </section>
 
       <section className={`aloft-surface ${s.panel} ${s.settings}`} data-level="raised" aria-label="Worksheet">
+        {span && span[0] < span[1] ? (
+          <div className={s.setting}>
+            <YearRange span={span} value={range ?? span} onChange={(years) => update({ years: fitYears(years, span) })} />
+          </div>
+        ) : null}
         <div className={s.setting}>
           <span className={s.label}>Questions</span>
           <Stepper label="Questions" value={choices.questions} min={MIN_QUESTIONS} max={MAX_QUESTIONS} onChange={(questions) => update({ questions })} />
@@ -323,6 +337,34 @@ export default function WorksheetBuilder({ subject }: { subject: ResourceSubject
           </ul>
         </section>
       ) : null}
+    </div>
+  );
+}
+
+/** Two handles on one track: the first and the last year of the sittings to draw from. */
+function YearRange({ span, value, onChange }: { span: [number, number]; value: [number, number]; onChange: (years: [number, number]) => void }) {
+  const [from, to] = value;
+  const all = from === span[0] && to === span[1];
+  const at = (year: number) => `${((year - span[0]) / (span[1] - span[0])) * 100}%`;
+  return (
+    <div className={s.years} role="group" aria-label="Years">
+      <div className={s.yearsHead}>
+        <span className={s.label}><CalendarRange size={15} aria-hidden="true" /> Years</span>
+        <output data-instrument>{all ? "All" : from === to ? from : `${from}–${to}`}</output>
+        {!all ? (
+          <button type="button" className={s.link} onClick={() => onChange(span)}>
+            All
+          </button>
+        ) : null}
+      </div>
+      <div className={s.yearsTrack} style={{ ["--from" as string]: at(from), ["--to" as string]: at(to) }}>
+        <input type="range" min={span[0]} max={span[1]} step={1} value={from} aria-label="From year" style={from === span[1] ? { zIndex: 1 } : undefined} onChange={(e) => onChange([Math.min(Number(e.target.value), to), to])} />
+        <input type="range" min={span[0]} max={span[1]} step={1} value={to} aria-label="To year" onChange={(e) => onChange([from, Math.max(Number(e.target.value), from)])} />
+      </div>
+      <div className={s.yearsEnds} aria-hidden="true">
+        <span>{span[0]}</span>
+        <span>{span[1]}</span>
+      </div>
     </div>
   );
 }

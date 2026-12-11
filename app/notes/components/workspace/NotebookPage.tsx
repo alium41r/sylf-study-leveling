@@ -13,6 +13,7 @@ import type { DocumentDescriptor } from "@/lib/notes/contracts";
 import type { OpenPage } from "./page-sources";
 import PageImage from "../PageImage";
 import StaticText from "./StaticText";
+import { samePageProps } from "./same-page";
 import s from "./Workspace.module.css";
 
 type Page = DocumentDescriptor["pages"][number];
@@ -89,7 +90,7 @@ function NotebookPage(p: NotebookPageProps) {
           <PaperCanvas paper={p.paper} pageWidth={page.width} pageHeight={page.height} camera={camera} width={cut.width} height={cut.height} />
         </div>
       ) : null}
-      <div className={s.plane} style={{ width: page.width, height: page.height, transform: `scale(${scale})`, color: dark ? "#f2f2f2" : "#242830" }} data-writing={writing || undefined}>
+      <div className={s.plane} style={{ width: page.width, height: page.height, transform: `scale(${scale})`, color: dark ? "#f2f2f2" : "#242830", ["--notes-page-zoom" as string]: scale }} data-writing={writing || undefined}>
         {background ? <div className={s.pageBackground}><PageImage library={p.library} documentId={p.documentId} assetId={background} background /></div> : null}
         {open?.text ? (
           p.typing && p.renderBoxes ? p.renderBoxes(page, boxes, open) : boxes.filter((box) => !box.removed).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((box) => (
@@ -129,4 +130,4 @@ function isDark(hex: string) {
   return (rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722) / 255 < 0.45;
 }
 
-export default memo(NotebookPage);
+export default memo(NotebookPage, samePageProps);

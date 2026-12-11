@@ -26,7 +26,8 @@ export interface PagedViewOptions {
   onZoomPreview?(zoom: number): void;
 }
 
-const reducedMotion = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// The OS setting or the student's own Aloft motion setting (the theme marks the root when motion is reduced).
+const reducedMotion = () => typeof window !== "undefined" && (document.documentElement.dataset.aloftMotionReduced === "true" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: PagedViewOptions) {
   const area = useRef<HTMLDivElement>(null);

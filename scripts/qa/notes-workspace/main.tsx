@@ -19,7 +19,7 @@ import { InkModel } from "@/lib/notes/ink";
 import { PdfMarkup, pdfPageMaps } from "@/lib/notes/pdf";
 import { inspectPdf, openPdf } from "@/lib/notes/pdf-reader";
 import { exportAnnotatedPdf } from "@/lib/notes/pdf-export";
-import { InkRenderer } from "@/lib/notes/ink-renderer";
+import { InkScene, liveOutline } from "@/lib/notes/reader";
 import { PageBoxes } from "@/lib/notes/text-boxes";
 import { renderDrivePdf, renderNotesPagePreview } from "@/lib/notes/drive-pdf";
 import { IndexedDbNotesRepository } from "@/lib/notes/repository";
@@ -42,7 +42,8 @@ qa.qa = {
   openPdf,
   exportAnnotatedPdf,
   InkModel,
-  InkRenderer,
+  InkScene,
+  liveOutline,
   renderDrivePdf,
   renderNotesPagePreview,
   PageBoxes,

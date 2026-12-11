@@ -12,6 +12,7 @@ import { inverseMatrix, pageRotationMatrix, pdfRotation, transformPoint, type Pd
 import type { Box, InkToolState, Point } from "@/lib/notes/reader";
 import type { DocumentDescriptor } from "@/lib/notes/contracts";
 import type { OpenPage } from "./page-sources";
+import { samePageProps } from "./same-page";
 import s from "./Workspace.module.css";
 
 type Page = DocumentDescriptor["pages"][number];
@@ -170,4 +171,4 @@ function PdfPageView(p: PdfPageViewProps) {
   );
 }
 
-export default memo(PdfPageView);
+export default memo(PdfPageView, samePageProps);

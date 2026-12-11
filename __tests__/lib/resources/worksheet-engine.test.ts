@@ -3,7 +3,7 @@ import { buildPaper, type SubjectSyllabus } from "@/lib/resources/syllabus/types
 import { worksheetRequestSchema, type WorksheetRequestInput } from "@/lib/resources/worksheets/contracts";
 import { bankItems, conceptFrequency, planWorksheet, swapCandidate, type BankPart, type BankQuestion, type EngineContext } from "@/lib/resources/worksheets/engine";
 import { conceptRatings } from "@/lib/resources/worksheets/mastery";
-import { assignBands, assignFamilies } from "@/lib/resources/worksheets/families";
+import { assignBands, assignFamilies, distinctQuestions } from "@/lib/resources/worksheets/families";
 
 // A made-up subject, so the engine is tested on its rules rather than on one real syllabus.
 const syllabus: SubjectSyllabus = {
@@ -101,6 +101,8 @@ describe("worksheet engine", () => {
     expect(c.items.map((i) => i.key)).not.toEqual(a.items.map((i) => i.key));
     // Without a seed, the request itself fixes one.
     expect(planWorksheet(request({ questions: 8 }), context).seed).toBe(planWorksheet(request({ questions: 8 }), context).seed);
+    // The template is presentation only: it never changes which questions are chosen.
+    expect(planWorksheet(request({ questions: 8, template: "questions" }), context).seed).toBe(planWorksheet(request({ questions: 8, template: "question-answer" }), context).seed);
   });
 
   it("covers the most examined concepts first when the count is too small, and says what was left out", () => {
@@ -189,6 +191,20 @@ describe("families and bands", () => {
     expect(families.get("a")).toBe(families.get("b"));
     expect(families.get("c")).not.toBe(families.get("a"));
     expect(families.get("d")).not.toBe(families.get("a"));
+  });
+
+  it("does not chain unlike questions into one family through a run of neighbours", () => {
+    const base = "Find the eigenvalues and corresponding eigenvectors of the matrix A and hence write down a matrix P";
+    const drift = [base, `${base} and a diagonal matrix D`, "Write down a matrix P and a diagonal matrix D such that A equals PDP inverse, then find A to the power n", "Use the Cayley Hamilton theorem to find A to the power n and the inverse of A"];
+    const families = assignFamilies(drift.map((text, i) => ({ id: `p${i}`, component: "2", conceptIds: ["x"], skills: ["solve"], text, year: 2020 + i })));
+    expect(families.get("p1")).toBe(families.get("p0"));
+    expect(families.get("p3")).not.toBe(families.get("p0"));
+  });
+
+  it("keeps one copy of a question set as two variants", () => {
+    const text = "Show that the system of equations x - y + 2z = 4, x - y - 3z = a, x - y + 7z = 13 does not have a unique solution.";
+    const kept = distinctQuestions([{ id: "v1", text }, { id: "v3", text: text.replace(/ /g, "  ") }, { id: "short", text: "Sketch C." }, { id: "short2", text: "Sketch C." }]);
+    expect(kept.map((q) => q.id)).toEqual(["v1", "short", "short2"]);
   });
 
   it("bands each paper into quarters", () => {

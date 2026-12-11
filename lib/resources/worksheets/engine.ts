@@ -114,9 +114,12 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** A stable seed for a request without one, so the same request gives the same worksheet. */
+/**
+ * A stable seed for a request without one, so the same request gives the same worksheet. Only what changes the selection counts:
+ * the same questions come back whichever template or title is chosen.
+ */
 export function requestSeed(request: Omit<WorksheetRequest, "seed">): number {
-  const text = JSON.stringify({ ...request, seed: undefined, title: undefined });
+  const text = JSON.stringify({ ...request, seed: undefined, title: undefined, template: undefined, answersAt: undefined });
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return (h >>> 0) % 2147483647;

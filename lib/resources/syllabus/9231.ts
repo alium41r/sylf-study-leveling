@@ -43,7 +43,7 @@ export const SYLLABUS_9231: SubjectSyllabus = {
         ["Distances", ["Find the perpendicular distance from a point to a plane or to a line", "Find the shortest distance between two skew lines"]],
       ]],
       ["Proof by induction", 2, 2, [
-        ["Induction", ["Prove a summation result by induction", "Prove a divisibility result by induction", "Prove a result about matrix powers or nth derivatives by induction"]],
+        ["Induction", ["Prove a summation result by induction", "Prove a divisibility result by induction", "Prove a result about matrix powers or nth derivatives by induction", "Prove an inequality, or a result about a sequence, by induction"]],
       ]],
     ]),
     buildPaper("9231", "2", "Further Pure Mathematics 2", 120, 75, [
@@ -56,6 +56,7 @@ export const SYLLABUS_9231: SubjectSyllabus = {
         ["Eigenvalues and eigenvectors", ["Find eigenvalues and eigenvectors of a 2 × 2 or 3 × 3 matrix"]],
         ["Diagonalisation", ["Write A = PDP⁻¹ and use it to find powers of A"]],
         ["Cayley–Hamilton", ["Use the characteristic equation and the Cayley–Hamilton theorem, for example to find an inverse"]],
+        ["Systems of equations", ["Solve three linear equations in three unknowns, decide whether they are consistent, and interpret them as planes"]],
       ]],
       ["Differentiation", 2, 2, [
         ["Implicit and parametric", ["Find first and second derivatives of implicit functions", "Find first and second derivatives of parametric functions"]],

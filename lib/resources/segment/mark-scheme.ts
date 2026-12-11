@@ -49,7 +49,7 @@ export function segmentMarkScheme(pages: PageText[]): MarkSchemeResult {
   };
 
   for (const line of lines) {
-    const columns = columnsByPage.get(line.page) ?? lastColumns;
+    const columns: Columns | null = columnsByPage.get(line.page) ?? lastColumns;
     if (!columns) continue;
     lastColumns = columns;
     if (isHeader(line)) {

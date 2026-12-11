@@ -37,37 +37,57 @@ export function similarity(a: FamilyInput, b: FamilyInput, wordsA = words(a.text
   return 0.65 * jaccard(wordsA, wordsB) + 0.2 * jaccard(new Set(a.conceptIds), new Set(b.conceptIds)) + 0.15 * jaccard(new Set(a.skills), new Set(b.skills));
 }
 
-export const FAMILY_THRESHOLD = 0.42;
+export const FAMILY_THRESHOLD = 0.5;
 
-/** Part id → family id (the smallest part id in its family, so it is stable while the family is). */
-export function assignFamilies(parts: readonly FamilyInput[]): Map<string, string> {
-  const groups = new Map<string, FamilyInput[]>();
+/**
+ * Part id → family id. Leader clustering within each paper and main concept: parts are taken oldest first, and each joins the
+ * family whose first member it most resembles, or starts its own. Comparing with the first member, never a chain of neighbours,
+ * keeps a family to one kind of question. The family id is its first member's id, so it is stable as new years are added.
+ */
+export function assignFamilies(parts: readonly (FamilyInput & { year?: number })[]): Map<string, string> {
+  const groups = new Map<string, (FamilyInput & { year?: number })[]>();
   for (const p of parts) {
     if (!p.conceptIds[0]) continue;
     const key = `${p.component}|${p.conceptIds[0]}`;
     groups.set(key, [...(groups.get(key) ?? []), p]);
   }
-  const parent = new Map<string, string>();
-  const find = (x: string): string => {
-    let root = x;
-    while (parent.get(root) !== root) root = parent.get(root)!;
-    parent.set(x, root);
-    return root;
-  };
   const families = new Map<string, string>();
   for (const group of groups.values()) {
-    for (const p of group) parent.set(p.id, p.id);
-    const tokens = new Map(group.map((p) => [p.id, words(p.text)]));
-    for (let i = 0; i < group.length; i++) {
-      for (let j = i + 1; j < group.length; j++) {
-        if (similarity(group[i], group[j], tokens.get(group[i].id), tokens.get(group[j].id)) < FAMILY_THRESHOLD) continue;
-        const [a, b] = [find(group[i].id), find(group[j].id)];
-        if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
+    group.sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.id.localeCompare(b.id));
+    const leaders: { part: FamilyInput; tokens: Set<string> }[] = [];
+    for (const p of group) {
+      const tokens = words(p.text);
+      let best: { id: string; score: number } | null = null;
+      for (const l of leaders) {
+        const score = similarity(p, l.part, tokens, l.tokens);
+        if (score >= FAMILY_THRESHOLD && (!best || score > best.score)) best = { id: l.part.id, score };
+      }
+      if (best) families.set(p.id, best.id);
+      else {
+        leaders.push({ part: p, tokens });
+        families.set(p.id, p.id);
       }
     }
-    for (const p of group) families.set(p.id, find(p.id));
   }
   return families;
+}
+
+/** Question text reduced to what makes it the same question: Cambridge often sets one paper as two variants. */
+export const questionFingerprint = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * The questions to keep when the same question appears in more than one variant: the first of each identical set in the given
+ * order. Short texts (a bare "Sketch C.") are never treated as duplicates of each other.
+ */
+export function distinctQuestions<T extends { id: string; text: string }>(questions: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return questions.filter((q) => {
+    const key = questionFingerprint(q.text);
+    if (key.length < 40) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** Part id → band 1–4 by quartile of difficulty within each paper. */

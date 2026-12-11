@@ -4,8 +4,14 @@
  *
  *   node scripts/resources/question-bank.mjs load --subject 9231 [--folder a-level-resources]
  *   node scripts/resources/question-bank.mjs tag --subject 9231 [--limit 20] [--retag] [--concurrency 4]
+ *   node scripts/resources/question-bank.mjs review-export --subject 9231 --out <dir> [--batch 30]
+ *   node scripts/resources/question-bank.mjs review-apply --subject 9231 --file <verdicts.json>
  *   node scripts/resources/question-bank.mjs finish --subject 9231
  *   node scripts/resources/question-bank.mjs status [--subject 9231]
+ *
+ * `review-export` writes the parts still PROPOSED after tagging into batch files, each with its question's picture and the
+ * paper's concept list, for a reviewer (Claude Haiku subagents) to confirm or correct. `review-apply` stores their verdicts as
+ * tagSource 'review', checked against the syllabus tree; a later `tag --retag` does not overwrite them.
  *
  * `finish` groups tagged parts into families of near-identical questions and bands each paper's parts by difficulty
  * (lib/resources/worksheets/families.ts). Run it after tagging or review; it is cheap and repeatable.
@@ -38,6 +44,9 @@ const { values: args, positionals } = parseArgs({
     limit: { type: "string" },
     retag: { type: "boolean", default: false },
     concurrency: { type: "string", default: "4" },
+    out: { type: "string" },
+    file: { type: "string" },
+    batch: { type: "string", default: "30" },
   },
 });
 const [command] = positionals;
@@ -232,17 +241,93 @@ async function localPapers(folder) {
   return found;
 }
 
+async function reviewExport() {
+  if (!args.subject || !args.out) usage("review-export needs --subject and --out.");
+  quietTypeScriptImports();
+  await resolveTypeScriptImports();
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { syllabusPaper, conceptPlace } = await import("../../lib/resources/syllabus/index.ts");
+  const { conceptList } = await import("../../lib/resources/worksheets/tagging.ts");
+  const { renderRegions, closeAll } = await import("./pdf-crop.mjs");
+  const out = resolve(args.out);
+  await mkdir(join(out, "img"), { recursive: true });
+  const files = await localPapers(resolve(ROOT, args.folder));
+  const { rows } = await db.query(
+    `SELECT p.id, p.label, p.marks, p.text, p."conceptIds", p.skills, p.standalone, p."tagConfidence" AS confidence,
+            q.id AS "questionId", q.component, q.year, q.session, q.variant, q.number, q.text AS "questionText", q.regions
+       FROM "ResourceQuestionPart" p JOIN "ResourceQuestion" q ON q.id = p."questionId"
+      WHERE p."subjectCode" = $1 AND p.status = 'PROPOSED' AND p."tagSource" = 'model'
+      ORDER BY q.component, q.year, q.session, q.variant, q.number, p.position`,
+    [args.subject],
+  );
+  const components = [...new Set(rows.map((r) => r.component))];
+  for (const c of components) await writeFile(join(out, `concepts-paper-${c}.txt`), conceptList(syllabusPaper(args.subject, c)) + "\n");
+  const pictured = new Set();
+  const items = [];
+  for (const r of rows) {
+    const stem = `${args.subject}_${r.session}${String(r.year).slice(2)}_qp_${r.component}${r.variant ?? ""}`;
+    const image = join(out, "img", `${r.questionId}.jpg`);
+    if (!pictured.has(r.questionId) && files.has(stem)) {
+      await writeFile(image, await renderRegions(files.get(stem), r.regions.slice(0, 3), { scale: 1.2, quality: 75 }));
+      pictured.add(r.questionId);
+    }
+    const name = (id) => { const p = conceptPlace(id); return p ? `${p.chapter.name} › ${p.subtopic.name} › ${p.concept.name}` : id; };
+    items.push({
+      id: r.id, paper: stem, part: r.label, marks: r.marks, conceptsFile: `concepts-paper-${r.component}.txt`,
+      image: pictured.has(r.questionId) ? image : null, partText: r.text.slice(0, 1500), questionText: r.questionText.slice(0, 2500),
+      proposed: { concepts: r.conceptIds.map((id) => ({ id, name: name(id) })), skills: r.skills, standalone: r.standalone, confidence: r.confidence },
+    });
+  }
+  await closeAll();
+  const size = Math.max(1, Number(args.batch));
+  for (let i = 0; i < items.length; i += size) await writeFile(join(out, `batch-${i / size + 1}.json`), JSON.stringify(items.slice(i, i + size), null, 1));
+  console.log(`${items.length} parts in ${Math.ceil(items.length / size)} batches, ${pictured.size} pictures, in ${out}.`);
+}
+
+async function reviewApply() {
+  if (!args.subject || !args.file) usage("review-apply needs --subject and --file.");
+  quietTypeScriptImports();
+  await resolveTypeScriptImports();
+  const { conceptPlace } = await import("../../lib/resources/syllabus/index.ts");
+  const verdicts = JSON.parse(await readFile(resolve(args.file), "utf8"));
+  if (!Array.isArray(verdicts)) usage("The verdicts file must hold an array.");
+  const counts = { confirm: 0, retag: 0, reject: 0, skipped: [] };
+  for (const v of verdicts) {
+    const { rows: [part] } = await db.query(`SELECT id, component, "conceptIds", standalone FROM "ResourceQuestionPart" WHERE id = $1 AND "subjectCode" = $2`, [v.id, args.subject]);
+    if (!part) { counts.skipped.push(`${v.id}: not found`); continue; }
+    if (v.verdict === "reject") {
+      await db.query(`UPDATE "ResourceQuestionPart" SET status = 'REJECTED', "tagSource" = 'review', "updatedAt" = now() WHERE id = $1`, [part.id]);
+      counts.reject += 1;
+      continue;
+    }
+    const concepts = [...new Set(v.verdict === "retag" ? v.concepts ?? [] : part.conceptIds)]
+      .filter((id) => { const p = conceptPlace(id); return p && !p.concept.retired && id.startsWith(`${args.subject}.${part.component}.`); })
+      .slice(0, 4);
+    if (!concepts.length || !["confirm", "retag"].includes(v.verdict)) { counts.skipped.push(`${v.id}: ${v.verdict} without a valid concept`); continue; }
+    const place = conceptPlace(concepts[0]);
+    await db.query(
+      `UPDATE "ResourceQuestionPart" SET "conceptIds" = $2, "chapterId" = $3, "subtopicId" = $4, standalone = $5, status = 'CONFIRMED',
+         "tagSource" = 'review', "tagModel" = $6, "updatedAt" = now() WHERE id = $1`,
+      [part.id, concepts, place.chapter.id, place.subtopic.id, typeof v.standalone === "boolean" ? v.standalone : part.standalone, v.reviewer ?? "claude-haiku"],
+    );
+    counts[v.verdict] += 1;
+  }
+  console.log(`${counts.confirm} confirmed, ${counts.retag} retagged, ${counts.reject} rejected, ${counts.skipped.length} skipped.`);
+  if (counts.skipped.length) console.log("  " + counts.skipped.join("\n  "));
+}
+
 async function finish() {
   if (!args.subject) usage("finish needs --subject.");
   quietTypeScriptImports();
   await resolveTypeScriptImports();
   const { assignFamilies, assignBands } = await import("../../lib/resources/worksheets/families.ts");
   const { rows } = await db.query(
-    `SELECT id, component, "conceptIds", skills, text, difficulty FROM "ResourceQuestionPart"
-      WHERE "subjectCode" = $1 AND "chapterId" IS NOT NULL AND status <> 'REJECTED'`,
+    `SELECT p.id, p.component, p."conceptIds", p.skills, p.text, p.difficulty, q.year FROM "ResourceQuestionPart" p
+       JOIN "ResourceQuestion" q ON q.id = p."questionId"
+      WHERE p."subjectCode" = $1 AND p."chapterId" IS NOT NULL AND p.status <> 'REJECTED'`,
     [args.subject],
   );
-  const families = assignFamilies(rows.map((r) => ({ id: r.id, component: r.component, conceptIds: r.conceptIds, skills: r.skills, text: r.text })));
+  const families = assignFamilies(rows.map((r) => ({ id: r.id, component: r.component, conceptIds: r.conceptIds, skills: r.skills, text: r.text, year: r.year })));
   const bands = assignBands(rows.map((r) => ({ id: r.id, component: r.component, difficulty: r.difficulty })));
   const ids = rows.map((r) => r.id);
   await db.query(
@@ -272,6 +357,8 @@ try {
   if (command === "load") await load();
   else if (command === "tag") await tag();
   else if (command === "finish") await finish();
+  else if (command === "review-export") await reviewExport();
+  else if (command === "review-apply") await reviewApply();
   else if (command === "status") await status();
   else usage();
 } finally {

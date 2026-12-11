@@ -32,6 +32,13 @@ export interface PdfSource {
   pages(): Promise<PdfPageSize[]>;
   /** `current` is asked just before the pixels are swapped in; false drops them, so a slow old render never covers a newer one. */
   render(index: number, canvas: HTMLCanvasElement, pixelWidth: number, current?: () => boolean): Promise<void>;
+  /**
+   * The page's words as pdf.js's selectable text layer, laid into `container` at `scale` pixels per page unit. Returns what stops it.
+   * Only Notes asks for it, for the page being read; it is never drawn for pages scrolled past.
+   */
+  textLayer(index: number, container: HTMLElement, scale: number): Promise<() => void>;
+  /** Runs `use` with the open pdf.js document, for work over the whole file such as search. */
+  withDocument<T>(use: (doc: PDFDocumentProxy) => Promise<T>): Promise<T>;
   release(): void;
 }
 
@@ -79,6 +86,29 @@ export function openPdfSource(input: PdfInput): PdfSource {
       canvas.width = scratch.width;
       canvas.height = scratch.height;
       canvas.getContext("2d")?.drawImage(scratch, 0, 0);
+    },
+    async withDocument(use) {
+      if (released) throw new Error("This PDF is closed.");
+      return use((await held.doc).doc);
+    },
+    async textLayer(index, container, scale) {
+      if (released) return () => undefined;
+      const [pdf, { doc }] = await Promise.all([pdfjs(), held.doc]);
+      const page = await doc.getPage(index + 1);
+      const viewport = page.getViewport({ scale });
+      const content = await page.getTextContent();
+      if (released) { page.cleanup(); return () => undefined; }
+      container.replaceChildren();
+      container.style.setProperty("--total-scale-factor", String(scale * page.userUnit));
+      container.style.setProperty("--scale-factor", String(scale));
+      container.style.setProperty("--user-unit", String(page.userUnit));
+      container.style.setProperty("--scale-round-x", "1px");
+      container.style.setProperty("--scale-round-y", "1px");
+      const layer = new pdf.TextLayer({ textContentSource: content, container, viewport });
+      let stopped = false;
+      const stop = () => { if (stopped) return; stopped = true; layer.cancel(); page.cleanup(); };
+      await layer.render().catch((error: Error) => { if (error?.name !== "AbortException") throw error; });
+      return stop;
     },
     release() {
       if (released) return;

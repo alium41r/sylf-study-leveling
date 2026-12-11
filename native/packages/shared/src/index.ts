@@ -23,6 +23,7 @@ export { InkScene, inkThumbnail, boundsOf, unionOf, shapeSamples, liveOutline, b
 export * as pageLayout from "../../../../lib/notes/reader/page-layout";
 export * as inkTool from "../../../../lib/notes/reader/tool-state";
 export { sceneFace, watchScene } from "../../../../lib/notes/reader/scene-face";
+export { readBlocks, hasText } from "../../../../lib/notes/reader/rich-text-blocks";
 // The planning kernel: the same solver, verifiers, diff and command parser the server commits with, so drags and what-ifs re-solve on the device.
 export * as planning from "../../../../lib/planner/kernel";
 export * as focusBackgroundTypes from "../../../../lib/focus-background-types";
@@ -34,3 +35,4 @@ export type { PenPreset } from "../../../../lib/notes/note-style";
 export type { InkTool, ShapeKind, Rect, RenderStroke, Point, InkSceneOptions, LineStyle, PenOptions } from "../../../../lib/notes/reader/ink-scene";
 export type { Box, Stack, Transform } from "../../../../lib/notes/reader/page-layout";
 export type { InkToolState, InkCamera, Nib, InkPage } from "../../../../lib/notes/reader/tool-state";
+export type { TextBlock, TextRun, TextMark } from "../../../../lib/notes/reader/rich-text-blocks";

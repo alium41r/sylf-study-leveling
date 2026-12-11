@@ -7,6 +7,7 @@
 
 import { NormalizedTool } from "./providers/types";
 import { sylvieCalendarTools } from "./sylvie/calendar-contracts";
+import { WORKSHEET_TOOLS } from "./sylvie/worksheet-tools";
 
 /**
  * Tool: createGoal
@@ -611,21 +612,23 @@ const PLANNER_TOOLS = [createGoalTool, createQuestTool, createMultipleQuestsTool
 const CALENDAR_TOOLS = [moveQuestTool, swapQuestsTool, clearDayTool, ...sylvieCalendarTools];
 const ANALYTICS_TOOLS = [getSubjectAnalyticsTool, getPerformanceTrendsTool, getDailyPatternTool, generateInsightTool];
 const MEMORY_TOOLS = [saveMemoryTool, getMemoryTool, forgetMemoryTool];
+// Worksheets (Resources): offered to the agents a student asks for practice; each call checks Resources access itself.
+const RESOURCES_TOOLS = WORKSHEET_TOOLS;
 
 export function getToolsForAgent(agent: AgentType): NormalizedTool[] {
   let tools: any[] = [];
   switch (agent) {
     case "general":
-      tools = [...GENERAL_TOOLS, ...MEMORY_TOOLS];
+      tools = [...GENERAL_TOOLS, ...MEMORY_TOOLS, ...RESOURCES_TOOLS];
       break;
     case "planner":
-      tools = [...GENERAL_TOOLS, ...PLANNER_TOOLS, ...CALENDAR_TOOLS, ...MEMORY_TOOLS];
+      tools = [...GENERAL_TOOLS, ...PLANNER_TOOLS, ...CALENDAR_TOOLS, ...MEMORY_TOOLS, ...RESOURCES_TOOLS];
       break;
     case "calendar":
       tools = [...GENERAL_TOOLS, ...CALENDAR_TOOLS];
       break;
     case "coach":
-      tools = [...GENERAL_TOOLS, ...ANALYTICS_TOOLS, ...MEMORY_TOOLS];
+      tools = [...GENERAL_TOOLS, ...ANALYTICS_TOOLS, ...MEMORY_TOOLS, ...RESOURCES_TOOLS];
       break;
     case "analyst":
       tools = [...GENERAL_TOOLS, ...ANALYTICS_TOOLS];

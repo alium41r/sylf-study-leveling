@@ -79,6 +79,10 @@ export async function executeChatTool(
       try { return CALENDAR_READ_TOOLS.has(toolName) ? await calendar.executeCalendarRead(toolName, args, userId) : await calendar.executeCalendarMutation(args, userId); }
       catch (error) { return calendar.calendarToolFailure(error); }
     }
+    if (toolName === "getWorksheetTopics" || toolName === "buildWorksheet") {
+      const { executeWorksheetTool } = await import("./sylvie/worksheet-tools");
+      return await executeWorksheetTool(toolName, args, userId);
+    }
     switch (toolName) {
       case "getUserStats":
         return await executeGetUserStats(userId);

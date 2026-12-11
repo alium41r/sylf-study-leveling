@@ -1,269 +1,223 @@
 # Worksheet generator: plan
 
-Status: **proposal, awaiting approval** (11 December 2026). Nothing here is built yet. Once approved, this becomes the build order; the current contract stays in [README.md](README.md).
+Status: **approved with changes, being built** (11 December 2026). This is the build order and design; the current contract stays in [README.md](README.md), which is updated as each step lands.
 
 ## What it does
 
-A student picks what they want to practise. The generator assembles real Cambridge past-paper questions into one printable, writable worksheet, with its mark scheme. Each worksheet has a purpose:
+A student picks chapters, how many questions, how much practice, how hard and which layout. The generator assembles real Cambridge past-paper questions into one spacious worksheet they can print or write on in the reader. Students who would rather say it in words ask Sylvie, and the same engine builds the worksheet.
 
-| Mode | Icon | Promise |
-| --- | --- | --- |
-| **Practice** | `Target` | Questions on the topics and subtopics I choose, at the difficulty I choose. |
-| **Weak spots** | `Crosshair` | Questions on what I keep losing marks on, plus a few checks on what Sylf doesn't know about me yet. |
-| **Cover** | `Layers` | Every concept in a chapter tested at least once, with no two questions testing the same thing the same way. |
-| **Drill** | `Repeat` | High-volume practice on the question types that come up most often, so no routine mark is lost in the exam. |
-| **Mock** | `Timer` | A paper-shaped worksheet: the real paper's length, mark spread and difficulty curve, from mixed sittings. |
+## Decision: one code engine, with Sylvie as a second way to ask
 
-All five are the same engine with different weights (see Selection). The interface stays one builder screen.
+Two designs were weighed:
 
-## What it depends on, and what doesn't exist yet
+- **A. A code generator:** deterministic selection over a tagged question bank.
+- **B. A Sylvie generator:** the model reads a bank of question identities and returns the list itself.
 
-Today the library is whole PDFs. The generator needs a **question bank**: every question located on its page, tagged with what it tests, and paired with its mark scheme. That bank is most of the work, so it comes first.
+**Chosen: A as the only thing that selects and builds, with Sylvie in front of it as a natural-language way to fill in the request.**
 
-```
-PDF (qp, ms) ──► segment ──► questions + parts, page regions, marks
-                               │
-syllabus concept tree ─────────┼──► tag (topic, subtopic, concepts, skills, difficulty, archetype)
-grade thresholds ──────────────┘        │
-                                        ▼
-                                  review queue ──► CONFIRMED bank ──► generator ──► worksheet PDF
-                                                                          ▲              │
-                                              mastery per concept ◄───────┴── self-marking
-```
+| | Code engine (A) | Sylvie picks questions (B) | Chosen hybrid |
+| --- | --- | --- | --- |
+| Correct counts, marks, coverage | guaranteed and tested | best effort; can miscount, miss a concept or invent an id | guaranteed (engine) |
+| Same request gives the same worksheet (needed for ink sync and Redo) | yes, seeded | no | yes |
+| Cost and speed | free, under 100 ms | one model call per worksheet, seconds, counts against AI quota | free by default; one small call only when asking Sylvie |
+| Works when AI is down or the quota is used up | yes | no | yes (builder) |
+| Understands "hard vectors, 10 questions, like the 2024 one" | no | yes | yes (Sylvie writes the request) |
+| Scales to a bank of 10,000+ questions | yes | no; the bank doesn't fit in a prompt | yes; Sylvie sees chapter and concept names, never the bank |
 
-## 1. Syllabus concept trees
+How the hybrid works:
 
-Three levels per paper, written as checked data from the published syllabus, the same way `lib/planner/catalog/syllabi.ts` is:
+1. Sylvie gets a tool, `build_worksheet`, whose input is exactly the builder's request: subject, papers, chapters, concepts, difficulty, number of questions, practice level, template.
+2. She fills it in from what the student says and the student's mastery, and the engine validates it like any builder request.
+3. She may also pass up to 10 `prefer` question ids from a short candidate list the engine gives her (for "like the 2024 one"). The engine treats them as hints, never as the answer.
+4. Sylvie never sees the whole bank and can't add a question that isn't in it. The worksheet she returns opens in the same preview, where the student can change anything.
 
-- **Topic**, e.g. 9231 P1 "Roots of polynomial equations".
-- **Subtopic**: a syllabus heading.
-- **Concept**: one learning outcome a question can test, e.g. "Form an equation whose roots are a transformation of the original roots".
+Every question has a complete **identity** (below), so both front doors, and any future feature (Sylf Native, a planner task "do worksheet X", daily quests), use the same bank and the same engine.
 
-Concepts are what coverage, weakness and anti-repetition work on. Topics are too coarse for that ("Integration" hides about 12 different skills).
+## The question identity
 
-- **Where:** `lib/resources/syllabus/<code>.ts`, pure and shared with Native. Stable ids (`9231.1.1.3`) so tags and student history survive a syllabus edit.
-- **9231 first**, since its papers are the only ones imported:
-  - P1: roots of polynomials, rational functions and graphs, summation of series, matrices, polar coordinates, vectors, proof by induction.
-  - P2: hyperbolic functions, matrices (eigenvalues), differentiation, integration, complex numbers, differential equations.
-  - P3: projectiles, equilibrium of a rigid body, circular motion, Hooke's law, variable-force linear motion, momentum.
-  - P4: continuous random variables, inferential statistics, χ² tests, non-parametric tests, probability generating functions.
-- **Then the other five subjects**, each as its papers are imported. The planner catalog's 9709 and 9702 units seed their topic level.
-- **Topic weight and difficulty:** each topic keeps the planner's `weight` and `difficulty` (1–3). Measured values (below) replace them once there is data.
+Every question part in the bank carries:
 
-## 2. Segmentation: finding the questions
+| Field | Example |
+| --- | --- |
+| `id` | stable UUID |
+| `source` | `9231/12 · May/June 2021 · Q4(b)(ii)` and its document ids |
+| `subject`, `paper` | `9231`, `1` |
+| `chapter` | `9231.1.4` "Matrices" |
+| `subtopic` | `9231.1.4.2` "Inverses and determinants" |
+| `concepts` | 1–4 concept ids, the first being primary |
+| `difficulty` | **Easy / Medium / Hard / Challenging** (stored as a 1–4 band from a measured score, see Difficulty) |
+| `marks` | 5 |
+| `skills` | `show-that`, `proof`, `sketch`, `solve`, `calculate`, `interpret`, `hypothesis-test`, `explain` |
+| `family` | groups near-identical questions across years (used to spread practice, never to forbid it) |
+| `regions` | where the question and its mark scheme sit on their pages |
+| `status` | `PROPOSED` / `CONFIRMED` |
 
-A script, `scripts/resources/segment-papers.mjs`, run by Claude at ingest. It is deterministic, with no model involved.
+## 1. Chapter and concept trees
 
-1. **Read text with positions** from each question paper using pdf.js (already pinned at 6.4.299).
-2. **Find question starts:** bold numbers in the left margin column (`1`, `2`, …). Part starts are `(a)`, `(b)`, `(i)`, `(ii)` at their indents.
-3. **Find mark brackets** `[n]` at the right edge. Each closes a part and gives its marks.
-4. **Regions:** from a question's start to the next one's, cut at page breaks. Each piece is `{ page, x, y, width, height }` in PDF units, so a crop is exact at any zoom. Answer lines and the space below a part belong to it, because students need the space to write.
-5. **Drop the furniture:** headers, footers, barcodes, "This document has N pages", blank pages and "Additional page" sheets.
-6. **Mark scheme:** CAIE schemes since 2020 are tables (Question | Answer | Marks | Guidance). Rows are keyed by the question column (`3(b)(ii)`), so each part gets its own mark-scheme regions.
-7. **Self-checks.** A paper is accepted automatically only if all of these hold, otherwise it goes to review:
-   - the parts' marks add up to the paper total (75 for P1/P2, 50 for P3/P4);
-   - every question number is present, in order;
-   - every part in the question paper has a mark-scheme row, and the marks agree.
+Three levels per paper, written as checked data from the published syllabus:
 
-The unit of selection is the **whole question**, because its parts build on each other. A part is marked `standalone` only when it reads on its own. Drill and Weak spots may then use it alone, labelled "from Q4".
+- **Chapter**, e.g. 9231 P1 "Roots of polynomial equations". This is what the main interface shows.
+- **Subtopic:** a syllabus heading. Shown under **Advanced**.
+- **Concept:** one learning outcome a question can test. Shown under **Advanced** as the finest choice; it is also what coverage and mastery work on.
 
-## 3. Tagging: what each question tests
+The trees live in `lib/resources/syllabus/<code>.ts`, are pure, and are shared with Native. They have stable ids (`9231.1.4.2.1`). 9231 comes first:
 
-Each part gets:
+- **P1:** roots of polynomials, rational functions and graphs, summation of series, matrices, polar coordinates, vectors, proof by induction.
+- **P2:** hyperbolic functions, matrices, differentiation, integration, complex numbers, differential equations.
+- **P3:** projectiles, equilibrium of a rigid body, circular motion, Hooke's law, linear motion under a variable force, momentum.
+- **P4:** continuous random variables, inferential statistics, χ² tests, non-parametric tests, probability generating functions.
 
-| Tag | Values | Used by |
-| --- | --- | --- |
-| `topic`, `subtopic` | from the tree | filters |
-| `concepts` | 1–4 concept ids, the first being primary | Cover, Weak spots, anti-repetition |
-| `skills` | `show-that`, `proof`, `sketch`, `solve`, `calculate`, `interpret`, `hypothesis-test`, `explain` | variety, Drill |
-| `archetype` | a short canonical label, e.g. "sum of squares of roots via substitution" | anti-repetition, Drill frequency |
-| `difficulty` | 1–5, see Difficulty | every mode |
-| `marks` | from the bracket | size, Mock |
-| `crossTopic` | other topics a question leans on | warnings, Mock |
+## 2. Finding the questions (segmentation)
 
-- **How:**
-  - A tagging script sends each question's extracted text and a rendered image of its region (for diagrams) to a vision model through the existing `lib/ai` provider layer, with a strict JSON schema.
-  - The model must choose from the closed concept list for that paper and give a confidence.
-  - It runs once per question at ingest, outside student quotas. That's about 1,100 questions and 3,000 parts for the 156 Further Maths papers.
-- **Review:** everything is written as `PROPOSED`. A small admin page lists low-confidence tags and segmentation failures first, with the crop beside the tags; accepting is one key. Claude does a review pass after each import. Only `CONFIRMED` questions, or those above a confidence threshold you set, reach students.
-- **Archetypes** are clustered after tagging. Questions whose archetype labels and concept sets nearly match (the same structure across years) share an `archetypeId`. This is what stops "the same question five times".
+`scripts/resources/segment-papers.mjs` is deterministic, with no model involved:
 
-## 4. Difficulty, measured rather than guessed
+1. Read text with positions using pdf.js.
+2. Question starts are bold numbers in the left margin; part starts are `(a)` and `(i)` at their indents; mark brackets `[n]` sit at the right edge.
+3. Each question's regions run from its start to the next, cut at page breaks, as `{ page, x, y, w, h }` in PDF units. Answer lines and working space stay with the question.
+4. Headers, footers, barcodes, blank and "additional page" sheets are dropped.
+5. Mark-scheme tables (Question | Answer | Marks | Guidance) are keyed by the question column, so each part gets its mark-scheme regions.
+6. **Self-check:** a paper is accepted automatically only when part marks add up to the paper total (75 for P1/P2, 50 for P3/P4), the numbering is complete, and every part has a matching mark-scheme row. Anything else goes to review.
 
-Each part's difficulty blends signals. The blend shifts as real data arrives:
+## 3. Tagging
 
-1. **Prior:** the model's 1–5 estimate, its marks, its position in the paper (later questions run harder), and its skill (proofs and "show that" run harder).
-2. **Paper difficulty from grade thresholds.** Every sitting publishes the A and E boundaries. A paper whose A boundary is 52/75 was harder than one at 61/75, so every question in it shifts accordingly. The fetch script already supports `--with-reports`; the grade thresholds get imported.
-3. **Measured facility.** Once students self-mark, each part's average share of marks earned is its facility. With enough attempts it outweighs the prior.
+- **How:** a script sends each question's text and a rendered image of its region to Gemini through the existing `lib/ai` provider, with a strict JSON schema and the closed concept list for that paper. It returns chapter, subtopic, concepts, skills, difficulty prior and confidence. Ingest only, outside student quotas.
+- **Families** are clustered afterwards from concept sets and wording, so the engine knows which questions are variants of each other.
+- **Review:**
+  - Confident tags are confirmed automatically; the rest go to a review page, crop beside tags, one key to accept.
+  - Claude reviews after each import.
+  - Only `CONFIRMED` parts reach students.
 
-**Chapter difficulty**, shown as three dots on each topic, is the marks-weighted average difficulty of that topic's questions. It's general, not personal; personal difficulty is mastery (below).
+## 4. Difficulty
 
-## 5. Mastery: what "weak" means
+Each part gets a score, then a band (Easy, Medium, Hard, Challenging) by quartile within its paper:
 
-Per student and concept, a light Elo-style model (one rating each for student ability and question difficulty):
+1. **Prior:** the model's estimate, marks, position in the paper (later questions run harder), and skill (proofs and "show that" run harder).
+2. **Paper difficulty** from published grade boundaries: a sitting with a lower A boundary was harder, so its questions shift up.
+3. **Measured facility** from students' self-marking, which outweighs the prior once there are enough attempts.
 
-- The student has an ability **θ** per concept; each part has a difficulty **b** on the same scale.
-- After a self-marked part:
-  - expected score: `p = 1 / (1 + e^(b − θ))`;
-  - observed score: `s = marks earned / marks available`;
-  - update: `θ ← θ + K·(s − p)`.
-  - **K** shrinks as evidence grows, so early results move fast and later ones steady.
-  - A part spreads its update over its concepts, weighted to the primary one.
-- **Decay:** an estimate's uncertainty grows again with time since it was last practised, which surfaces spaced review naturally.
-- **Unknown is not weak**, the planner's rule (`lib/planner/preparedness.ts`):
-  - a concept with too little evidence is *unknown*;
-  - Weak spots never treats it as weak, but adds one or two short check questions so it becomes known.
-- **Seeds:**
-  - the planner's per-topic confidence, when the student gave one;
-  - an optional quick rating in the builder (three faces per topic, skippable).
-- **Storage:**
-  - `QuestionAttempt`: user, part, marks, max, time, source worksheet;
-  - `ConceptMastery`: a cache of θ, evidence count and last seen, recomputable from attempts.
-  - Both private, with RLS and owner-only access, like the other Resources tables.
+**Chapter difficulty** is the marks-weighted average of its questions, shown as three dots beside each chapter.
 
-## 6. Selection: the engine
+## 5. The builder
 
-Pure TypeScript in `lib/resources/worksheets/`. It is deterministic for a given (request, seed), so a worksheet is stored as its question list and rebuilt the same everywhere. "Shuffle" changes only the seed.
+### Main screen (chapters only)
 
-### Pool
-Confirmed questions matching subject, papers, topics or subtopics, year range and sittings.
+- **Paper** chips.
+- **Chapters:** a grid of chapter chips with difficulty dots and a small mastery bar.
+  - "All" and "Clear" quick actions.
+  - **Random N chapters**: pick how many and let the generator choose them, weakest first once mastery exists.
+- **Questions:** a stepper, 5–40, default 12.
+- **Practice:** a slider from 0 to 10 (below).
+- **Difficulty:** Mixed / Easy / Medium / Hard / Challenging.
+- **Template:** three picture cards (below).
+- **Advanced:** a disclosure. Opening it shows each chosen chapter's subtopics and their concepts as checkboxes, plus years, sittings and "include older syllabus".
+- A live line, e.g. "42 questions available", then **Generate**.
 
-- Questions the student did in the last N days are excluded, unless their concept is due for review.
-- Older-syllabus questions (before 2020 for 9231) are excluded unless the student asks for them.
+### Practice slider, 0 to 10
 
-### Score
-Each candidate question gets a score; each mode sets the weights:
+The slider decides how the question budget **N** is spread over the concepts of the chosen chapters. Coverage always comes first: every concept of the selection gets one question before any concept gets a second, as long as N allows.
 
 ```
-score(q) = w_rel  · relevance(q)        overlap of q's concepts with the selected ones
-         + w_gain · modeGain(q, chosen) marginal value given what's already chosen (below)
-         + w_fit  · difficultyFit(q)    peaks where the expected score p ≈ 0.6–0.75 (stretch, not crush)
-         + w_new  · novelty(q)          never attempted > attempted long ago > recently
-         + w_freq · examFrequency(q)    how often its archetype appears across sittings
-         − w_rep  · repetition(q, chosen) same archetype, same concept and skill, same sitting
+level 0       one question per concept, different families, the widest spread: a test of the whole chapter
+level 5       about half the extra budget goes to repeats, on the most-examined concepts
+level 10      every concept still appears once; the rest of the budget repeats the most-examined concepts,
+              2–4 variants from the same family across different years, back to back
 ```
 
-### Modes as weights and gains
+The computation is pure and tested:
 
-| Mode | modeGain | Notes |
-| --- | --- | --- |
-| Practice | none | relevance and the chosen difficulty band dominate |
-| Weak spots | Σ over concepts of `(1 − mastery) × confidence in that estimate` | plus 1–2 probe questions on unknown concepts; ends on an easier confidence question |
-| Cover | number of **not-yet-covered** concepts q covers | weighted set cover with greedy marginal gain, which is near-optimal for this kind of problem. Second pass: a concept already covered by one skill gains a little from a question testing it another way (a proof after a calculation). Stops when every concept is covered or the budget runs out, then reports any gaps. |
-| Drill | examFrequency × (1 − mastery) | repetition penalty relaxed **within** an archetype (2–3 variants from different years), never across all of them; routine high-frequency types first |
-| Mock | fit to the paper's mark distribution | builds a mark profile matching the real paper (question count, marks per question, rising difficulty), filled from different sittings; the clock is the paper's time |
+1. **Coverage pass:**
+   - **Enough room** (N ≥ concepts): one question per concept, preferring questions that cover several concepts at once (weighted set cover), so coverage takes fewer than one question per concept where it can.
+   - **Too small** (N < concepts): the most-examined concepts get one each, and the preview says which concepts were left out.
+2. **Practice pass:** the remaining budget is shared between concepts in proportion to `frequency^(level/5) × (1 − mastery)`.
+   - Level 0 makes every concept equal and puts the spare budget into other concepts' second questions, from different families.
+   - Higher levels favour frequently examined and weak concepts.
+3. **Repeats:** a concept's repeats come from its family first (the same kind of question, different years), then from other families.
+   - Level 10 allows up to 4 per family.
+   - Lower levels cap at `1 + floor(level / 3)` per family.
+4. **Never the identical question twice** in one worksheet. Repetition means practising the same thing again, not reprinting a page.
 
-### Constraints
-- **Size:** total marks within ±10% of the target. Time uses the paper's own rate (9231 P1/P2: 120 min for 75 marks; P3/P4: 90 min for 50).
-- **Caps:** at most 2 questions per archetype (Drill: 3), and at most 40% of marks from one topic unless only one is selected.
-- **Feasibility:** if the pool can't meet the request (too narrow, too hard, too small), the builder says so before generating. For example: "Only 14 marks match. Widen the years?"
+### Engine details
 
-### Algorithm
-1. Greedy: repeatedly add the highest-scoring question, recomputing marginal gains each round.
-2. Then a few rounds of swaps, replacing one question with an outside one when that raises the total and keeps the constraints.
-3. Order: Cover and Practice by syllabus order then difficulty; Weak spots and Drill easy to hard; Mock as the real paper.
+- **Pool:**
+  - confirmed parts in the chosen chapters or concepts, years, sittings and difficulty;
+  - whole questions by default, because parts build on each other;
+  - a part is used alone only when tagged `standalone`, labelled "from Q4".
+- **Fit:** within a concept's share, questions are ranked by difficulty match, then novelty (not attempted recently), then newer sittings.
+- **Determinism:** the same request and seed give the same worksheet. **Shuffle** changes the seed; **Swap** on one question takes the next best that keeps the same concept.
+- **Feasibility:** before generating, the builder says when the pool can't meet the request, e.g. "Only 7 Challenging questions in Vectors. Use Mixed?".
+- **Reasons:** each chosen question carries why it's there (first for this concept, practice, weak spot), shown as a small icon in the preview.
+- **Tests:**
+  - unit tests for each step;
+  - property tests over the real 9231 bank:
+    - every concept is covered when N allows;
+    - repeats grow with the slider;
+    - no question appears twice;
+    - the same seed gives the same output;
+    - counts are exact.
 
-Every chosen question keeps a **reason** shown as a small icon on the preview (concept covered, weak spot, often examined, review due), so a student can see why it's there.
+## 6. Templates and layout
 
-### Tests
-- Unit tests for each scorer and constraint.
-- **Property tests over the real 9231 bank:**
-  - Cover reaches 100% of a chapter's concepts whenever the pool allows;
-  - no worksheet breaks the archetype cap;
-  - the same seed gives identical output;
-  - Weak spots never calls an unknown concept weak;
-  - marks stay within ±10%.
-- A simulated student with known abilities, checking that Weak spots finds their weak concepts within a few worksheets.
+Three templates, all spacious:
 
-## 7. The worksheet itself
+| Template | Order |
+| --- | --- |
+| **Questions** | each question, one after another, with its working space |
+| **Questions, then answers** | all questions first; mark schemes at the end of each chapter section, or at the end of the worksheet (a toggle) |
+| **Question, answer, question…** | each question with its working space, then its mark scheme straight after, so a student can check at once |
 
-- **PDF:** built in a pdf-lib worker, patterned on `lib/notes/pdf-export.worker.ts`.
-  - Each question region is drawn as clipped vector content from the cached source paper, so text stays sharp and no images are made.
-  - Regions are packed onto A4 pages, never splitting a question across pages unless it was split in the original.
-  - Each question carries a small source label (`9231/12 · M/J 21 · Q4`).
-  - A cover strip gives title, marks and time.
-- **Mark scheme:** off, appended at the end, or a separate document, built the same way from the mark-scheme regions.
-- **Reader:** opens like any library document, with ink kept against the worksheet's id, and the mark scheme side by side.
-- **Self-marking:** after a worksheet, each part gets a mark stepper, pre-set to full marks, so marking is a few taps. Saving updates mastery. It is optional, but Weak spots only gets smarter with it.
-- **Saved:** a **My worksheets** list (title, mode icon, marks, score once marked) and **Redo with new questions**.
+- **Spacious by design:**
+  - every question keeps the full answer space from the original paper;
+  - questions printed without lines get a ruled working area sized to their marks (about 3 lines per mark, at least half a page for 6+ marks);
+  - wide margins, a question never split across pages unless the original was, and mark schemes on their own page block so they can be folded or hidden.
+- **PDF:**
+  - built in a pdf-lib worker from clipped vector regions of the cached source papers, so text stays sharp;
+  - each question carries a small label: source, chapter, difficulty;
+  - a quiet cover strip shows title, questions, marks and time.
+- **Reader and saving:** the worksheet opens in the Resources reader with ink kept against its id, and is saved under **My worksheets**.
 
-## 8. Interface
+## 7. Mastery and self-marking
 
-Minimal text, lucide icons, Aloft tokens, squircles, the same visual language as the rest of Resources.
+- **Self-marking:** after a worksheet, each part has a mark stepper pre-set to full marks.
+- **Model:** Elo-style per concept.
+  - Expected score `p = 1/(1+e^(b−θ))`, then update `θ ← θ + K(s − p)`.
+  - K shrinks with evidence, and uncertainty grows again with time.
+- **Unknown is not weak**, as in `lib/planner/preparedness.ts`. The planner's per-topic confidence seeds it when given.
+- **Uses:** mastery drives "Random N chapters", the practice weighting and the mastery bars.
+- **Storage:** private `QuestionAttempt` and `ConceptMastery` tables, RLS on, owner-only.
 
-```
-Worksheet generator ─ Further Mathematics          [My worksheets]
+## 8. Data model (new tables)
 
-  ( Target )  ( Crosshair )  ( Layers )  ( Repeat )  ( Timer )      ← 5 squircle mode tiles, one word each
-   Practice    Weak spots     Cover       Drill       Mock
+- `PaperQuestion`: document, number, regions, mark-scheme regions, marks, status, segmentation confidence.
+- `QuestionPart`: question, label, regions, mark-scheme regions, marks, chapter, subtopic, concepts, skills, family, difficulty score and band, tag source and confidence, standalone.
+- `PaperDifficulty`: document, grade boundaries, offset.
+- `QuestionStats`: anonymous aggregate facility per part.
+- `GeneratedWorksheet`: user, title, request, seed, ordered part ids, template, generator version.
+- `QuestionAttempt` and `ConceptMastery`.
+- **Access:** RLS on all of them, no `anon`/`authenticated` grants, and every API behind `requireResourcesAccess` plus ownership checks.
 
-  Paper   [1] [2] [3] [4]                                         ← chips
+## 9. APIs
 
-  Topics  ▸ ☑ Roots of polynomials        ●●○   ▮▮▮▯ mastery      ← tree, dots = chapter difficulty
-          ▾ ☐ Matrices                    ●●●   ?    (unknown)
-              ☑ Inverse and determinant
-              ☐ Transformations
-          …
+- `GET /api/resources/worksheets/options?subject=&paper=`: the chapter, subtopic and concept tree with counts, difficulty and the student's mastery.
+- `POST /api/resources/worksheets`: runs the engine, saves, returns parts with reasons.
+- `GET /api/resources/worksheets`, `GET /api/resources/worksheets/[id]`, `POST /api/resources/worksheets/[id]/marks`.
+- **Sylvie:** the `build_worksheet` tool calls the same server function, with the AI quota charged only for the conversation.
 
-  Level   [ Mixed | Easier | Exam | Harder ]                       ← segmented
-  Size    [ 20 | 40 | 60 | 90 min ]
-  Years   2020 ━━━━━━━━●━━ 2026
-  Answers [ Off | At end | Separate ]
-
-                          38 questions · 290 marks available   [ Generate ]
-```
-
-- **Mode-specific:** Weak spots and Mock hide the topic tree; Weak spots picks topics itself, and Mock uses the whole paper. Cover allows one topic at a time.
-- **Preview:** cards with the question's own crop as a thumbnail, its marks, reason icon and source, plus **Swap** (next best fit) and **Remove**. Then **Shuffle** and **Open**.
-- **Phone:** the same flow stacked, with the topic tree in a sheet.
-- **States:** a subject with no tagged bank shows the tiles disabled with "Coming soon", as the past-paper cards do now.
-
-## 9. Data model (new tables, one migration)
-
-- `ResourceConcept` (optional; the tree can stay as code with ids only in the database).
-- `PaperQuestion`:
-  - document, number, regions, mark-scheme document and regions;
-  - total marks, status (`PROPOSED`/`CONFIRMED`), segmentation confidence.
-- `QuestionPart`:
-  - question, label (`b(ii)`), regions, marks, mark-scheme regions;
-  - tags: concepts, skills, archetypeId, difficulty prior, crossTopic;
-  - tag source, confidence, `standalone`.
-- `PaperDifficulty`: document, grade boundaries, derived offset.
-- `QuestionStats`: part, attempts, average facility. An anonymous aggregate, never per user.
-- `GeneratedWorksheet`: user, title, mode, request JSON, seed, ordered part ids, generator version, mark-scheme option.
-- `QuestionAttempt` and `ConceptMastery`, as in Mastery.
-- **Access:** RLS on every table, no `anon`/`authenticated` grants, and every API behind `requireResourcesAccess` plus ownership checks.
-
-## 10. APIs
-
-- `GET /api/resources/worksheets/options?subject=&paper=`: the concept tree with counts, chapter difficulty, the student's mastery and pool size. Drives the live counter.
-- `POST /api/resources/worksheets` with `{ mode, subject, papers, concepts, level, minutes, years, answers, seed? }`: runs the engine, saves, and returns the worksheet with reasons. Rate limited.
-- `GET /api/resources/worksheets` and `GET /api/resources/worksheets/[id]`: mine only.
-- `POST /api/resources/worksheets/[id]/marks`: self-marking, which updates mastery in one transaction.
-- **Source files:** the composer fetches source PDFs through the existing signed file route, so the daily open cap applies, and a worksheet's source papers count once.
-
-## Build order (each step shippable)
+## Build order
 
 | Step | Delivers | Proof |
 | --- | --- | --- |
-| **G1. Concept trees** | 9231 P1–P4 trees, tests that ids are unique and stable | catalog tests |
-| **G2. Segmentation** | Script, `PaperQuestion`/`QuestionPart`, mark-scheme pairing, admin review page | All 156 Further Maths question papers pass the marks-sum check or are queued; spot crops checked visually |
-| **G3. Tagging and difficulty** | Tagging script, archetype clustering, grade-threshold import, review queue | Confidence report; sample review of 50 random parts |
-| **G4. Engine** | `lib/resources/worksheets/` with five modes, constraints and determinism | Unit and property tests over the real bank |
-| **G5. Builder and PDF** | Builder UI, preview with swap, composer worker, reader hand-off, My worksheets | Browser check at desktop and phone, light and dark; exact crops |
-| **G6. Self-marking and mastery** | Mark steppers, attempts, mastery model, Weak spots fully live, review-due logic | Simulated-student test; ownership tests |
-| **G7. Other subjects** | Trees, segmentation and tagging per subject as their papers are imported | Same checks per subject |
-
-## Decisions for you before the build
-
-1. **Which model tags questions.** My recommendation is Gemini through the existing `lib/ai` provider, because it reads diagrams cheaply and is already configured; I review the low-confidence results. The alternative is me tagging in-session, which is slower and much more costly for about 3,000 parts.
-2. **Who confirms tags.** My recommendation is that I confirm high-confidence tags automatically and queue the rest. The stricter alternative is that you approve every question in the review page.
-3. **Self-marking.** My recommendation is optional, with full marks pre-set. Without it, Weak spots relies only on planner confidence and quick ratings.
-4. **Grade thresholds and examiner reports.** I recommend fetching them for 9231 (`fetch-papers.mjs --with-reports`). They improve difficulty and later "common mistakes" hints.
+| **G1. Trees** | 9231 P1–P4 chapter, subtopic and concept trees | unique and stable ids, tests |
+| **G2. Segmentation** | Script and question bank tables | all 156 question papers pass the marks-sum check or are queued; crops checked visually |
+| **G3. Tagging and difficulty** | Gemini tagging, families, grade boundaries, review | confidence report, 50-part spot check |
+| **G4. Engine** | Coverage and practice passes, pool, determinism | unit and property tests on the real bank |
+| **G5. Builder and PDF** | Main screen, Advanced, three templates, preview with swap, My worksheets | browser check at desktop and phone; exact crops and spacing |
+| **G6. Sylvie** | `build_worksheet` tool on the same engine | tool contract tests; quota accounting unchanged for builder use |
+| **G7. Self-marking and mastery** | Mark steppers, mastery model, mastery bars | simulated-student and ownership tests |
+| **G8. Other subjects** | Trees, segmentation and tagging per subject as papers are imported | same checks |
 
 ## Risks
 
-- **Segmentation:** questions with diagrams or tables spanning pages need multi-region crops. The marks-sum check catches most failures, and review catches the rest.
-- **Tag accuracy:** a closed concept list plus confidence plus review keeps errors visible. Tags can be fixed after release without rebuilding worksheets, because worksheets store part ids.
-- **Small pools:** Further Maths has about 13 sittings × 3 variants. Variants within a sitting are often near-identical, so archetype clustering matters more than the raw count.
+- **Segmentation:** questions with diagrams or tables spanning pages need multi-region crops. The marks-sum check catches most failures; review catches the rest.
+- **Tag accuracy:** closed concept lists, confidence and review keep errors visible. Worksheets store part ids, so fixing a tag never breaks a saved worksheet.
+- **Small pools:** Further Maths has 13 sittings × 3 variants, and variants are often near-identical. Level 10 practice will draw heavily on those variants, which is the point; the preview shows when a concept has run out of fresh questions.
 - **Rights:** as for the library: private, signed-in, approved accounts only.

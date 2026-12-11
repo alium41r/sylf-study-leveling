@@ -5,6 +5,7 @@ import ResourceSectionScreen from "@/app/resources/components/ResourceSectionScr
 import ResourceSubjectScreen from "@/app/resources/components/ResourceSubjectScreen";
 import ResourcePaperScreen from "@/app/resources/components/ResourcePaperScreen";
 import { RESOURCE_SECTIONS } from "@/lib/resources/catalog";
+import { clearClientCache, readCachedJSON } from "@/lib/client-data-cache";
 
 // The subject screen asks the list API for published documents; each test says what it answers.
 const answer = (documents: unknown[], status = 200) =>
@@ -12,6 +13,7 @@ const answer = (documents: unknown[], status = 200) =>
 beforeEach(() => answer([]));
 afterEach(() => {
   cleanup();
+  clearClientCache();
   vi.unstubAllGlobals();
 });
 
@@ -69,6 +71,7 @@ describe("Resources screens", () => {
     const view = render(<ResourcePaperScreen subjectSlug="further-mathematics" paper="paper-3" />);
     expect(await screen.findByRole("heading", { level: 1, name: "Paper 3: Further Mechanics" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Further Mathematics/ }).getAttribute("href")).toBe("/resources/past-papers/further-mathematics");
+    await screen.findByRole("heading", { level: 2, name: "2022" });
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["2022", "2021"]);
     const june21 = screen.getByRole("listitem", { name: "May/June 2021, variant 1" });
     expect(within(june21).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
@@ -102,5 +105,16 @@ describe("Resources screens", () => {
   it("says the generator waits for its question bank", () => {
     render(<ResourceSubjectScreen sectionId="worksheet-generator" subjectSlug="computer-science" />);
     expect(screen.getByText("The worksheet generator for Computer Science opens once its question bank is ready.")).toBeTruthy();
+  });
+
+  it("keeps a loaded list in the client cache, so going back paints without waiting", async () => {
+    answer([]);
+    const { unmount } = render(<ResourceSubjectScreen sectionId="topicals" subjectSlug="further-mathematics" />);
+    await screen.findByText(/No topicals|nothing|yet/i).catch(() => null);
+    await vi.waitFor(() => expect(readCachedJSON("/api/resources/documents?section=topicals&subject=9231")).not.toBeNull());
+    unmount();
+    vi.mocked(fetch).mockClear();
+    render(<ResourceSubjectScreen sectionId="topicals" subjectSlug="further-mathematics" />);
+    expect(screen.queryByRole("status", { name: /Loading/ })).toBeNull();
   });
 });

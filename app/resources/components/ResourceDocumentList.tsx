@@ -6,10 +6,16 @@ import { FileText } from "lucide-react";
 import type { ResourceSection, ResourceSubject } from "@/lib/resources/catalog";
 import s from "../Resources.module.css";
 import { LoadError, readerHref, useLibraryDocuments } from "./use-library-documents";
+import { CardGridSkeleton, InlineLoading } from "./ResourceSkeletons";
 
 export default function ResourceDocumentList({ section, subject }: { section: ResourceSection; subject: ResourceSubject }) {
   const { load, retry } = useLibraryDocuments(section.id, subject.code);
-  if (load.state === "loading") return <p className={s.status} aria-live="polite">Loading {section.plural}…</p>;
+  if (load.state === "loading")
+    return (
+      <InlineLoading label={`Loading ${section.plural}`}>
+        <CardGridSkeleton kind="doc" count={6} />
+      </InlineLoading>
+    );
   if (load.state === "error") return <LoadError retry={retry} className={s.empty} retryClassName={s.retry} />;
   if (load.documents.length === 0) {
     return (

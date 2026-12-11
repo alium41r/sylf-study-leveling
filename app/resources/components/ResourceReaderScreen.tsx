@@ -8,6 +8,7 @@ import { useAuth } from "@/app/components/AuthProvider";
 import Reader from "@/app/components/pdf-reader/Reader";
 import { apiFetch } from "@/lib/api-transport";
 import s from "../Resources.module.css";
+import { ReaderLoading } from "./ResourceSkeletons";
 
 type Opened = { url: string; key: string; title: string };
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; doc: Opened };
@@ -49,17 +50,14 @@ export default function ResourceReaderScreen({ documentId }: { documentId: strin
       </div>
     );
   }
+  if (load.state !== "error") return <ReaderLoading />;
   return (
     <div className={s.root}>
-      {load.state === "error" ? (
-        <div className={s.empty} role="alert">
-          <p>
-            {load.message} <Link href="/resources" className={s.retry}>Back to Resources</Link>
-          </p>
-        </div>
-      ) : (
-        <p className={s.status} aria-live="polite">Opening…</p>
-      )}
+      <div className={s.empty} role="alert">
+        <p>
+          {load.message} <Link href="/resources" className={s.retry}>Back to Resources</Link>
+        </p>
+      </div>
     </div>
   );
 }

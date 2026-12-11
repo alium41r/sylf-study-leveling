@@ -8,6 +8,9 @@
  * the syllabus tree, and writes one JSON file per paper to <folder>/question-bank/<code>/, plus a summary. Nothing is sent
  * anywhere; a later step loads accepted papers into the database. A paper passes when its marks add up, its numbering is
  * complete and every part has mark-scheme rows whose totals agree; anything else is listed for review.
+ *
+ * Crops are then tidied against each page's picture (lib/resources/segment/refine.ts): mark-scheme crops snap to their table's
+ * ruled lines, and no crop edge runs through ink.
  */
 import { readdir, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve, dirname, basename } from "node:path";
@@ -19,7 +22,8 @@ quietTypeScriptImports();
 await resolveTypeScriptImports();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { readPdfText } = await import("./pdf-text.mjs");
-const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme } = await import("../../lib/resources/segment/index.ts");
+const { inkReader } = await import("./pdf-ink.mjs");
+const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme, refineSchemeRegions, refineQuestionRegions } = await import("../../lib/resources/segment/index.ts");
 const { parsePastPaperName } = await import("../../lib/resources/filenames.ts");
 const { syllabusPaper } = await import("../../lib/resources/syllabus/index.ts");
 
@@ -49,6 +53,22 @@ for (const [stem, path] of files) {
 }
 papers.sort((a, b) => a.stem.localeCompare(b.stem));
 
+/** Tidies every crop of a paper in place: question crops against the question paper's pages, scheme crops against the mark scheme's. */
+async function tidyCrops(paper, questions, schemes) {
+  const qpRegions = questions.flatMap((q) => [q.regions, ...q.parts.flatMap((p) => [p.regions, p.context ?? []])]);
+  const qpInk = await inkReader(paper.path);
+  await qpInk.load(new Set(qpRegions.flat().map((r) => r.page)));
+  for (const list of qpRegions) list.splice(0, list.length, ...refineQuestionRegions(list, qpInk.map));
+  await qpInk.close();
+  if (!paper.ms) return;
+  const entries = [...schemes.values()].flat();
+  const msInk = await inkReader(paper.ms);
+  await msInk.load(new Set(entries.flatMap((e) => e.regions.map((r) => r.page))));
+  // One entry can be listed under several parts; tidy each once.
+  for (const entry of new Set(entries)) entry.regions = refineSchemeRegions(entry.regions, msInk.map);
+  await msInk.close();
+}
+
 const out = join(folder, "question-bank", values.subject);
 await mkdir(out, { recursive: true });
 const summary = { subject: values.subject, generatedAt: new Date().toISOString(), papers: 0, passed: 0, questions: 0, parts: 0, review: [] };
@@ -57,6 +77,7 @@ for (const paper of papers) {
   const qp = segmentQuestionPaper(await readPdfText(paper.path), { expectedTotal: spec?.marks });
   const ms = paper.ms ? segmentMarkScheme(await readPdfText(paper.ms)) : { entries: [], issues: [{ code: "mark-scheme-missing", message: "No mark scheme file." }] };
   const paired = pairMarkScheme(qp.questions, ms.entries);
+  await tidyCrops(paper, qp.questions, paired.schemes);
   const issues = [...qp.issues, ...ms.issues, ...paired.issues];
   const record = {
     stem: paper.stem,

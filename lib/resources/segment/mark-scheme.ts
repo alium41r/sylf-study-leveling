@@ -84,12 +84,18 @@ function blockRegions(blockLines: Line[], stop: Line | null, bands: { top: numbe
   const regions: Region[] = [];
   for (const [page, own] of byPage) {
     const band = bands[page - 1];
-    const content = own.filter((l) => !(/^Question\b/.test(l.text) && /\bAnswer\b/.test(l.text)));
+    const isHeader = (l: Line) => /^Question\b/.test(l.text) && /\bAnswer\b/.test(l.text);
+    const content = own.filter((l) => !isHeader(l));
     if (!content.length) continue;
-    const header = own.find((l) => /^Question\b/.test(l.text) && /\bAnswer\b/.test(l.text));
-    const y0 = Math.max(band.top, (header ? header.bottom + 2 : content[0].top) - PAD);
-    const sameStop = stop && stop.page === page;
-    const y1 = sameStop ? stop.top - PAD - 2 : Math.min(band.bottom, Math.max(...content.map((l) => l.bottom)) + 10);
+    const contentTop = Math.min(...content.map((l) => l.top));
+    const contentBottom = Math.max(...content.map((l) => l.bottom));
+    // A header above the block's rows is the table's repeated heading (start below it). A header below them opens a new table
+    // further down the same page: the block ends with its own rows, never at that heading.
+    const header = own.find((l) => isHeader(l) && l.bottom <= contentTop + 1);
+    const headerBelow = own.some((l) => isHeader(l) && l.top >= contentBottom - 1);
+    const y0 = Math.max(band.top, (header ? header.bottom + 2 : contentTop) - PAD);
+    const sameStop = stop && stop.page === page && !headerBelow;
+    const y1 = sameStop ? stop.top - PAD - 2 : Math.min(band.bottom, contentBottom + 10);
     if (y1 - y0 > 6) regions.push({ page, x: columns.left, y: Math.round(y0 * 10) / 10, width: Math.round((columns.right - columns.left) * 10) / 10, height: Math.round((y1 - y0) * 10) / 10 });
   }
   return regions.sort((a, b) => a.page - b.page);

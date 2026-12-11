@@ -122,6 +122,21 @@ describe("mark scheme finder", () => {
     expect([...paired.schemes.keys()]).toEqual(["1", "2(a)", "2(b)(i)", "2(b)(ii)", "2(c)"]);
   });
 
+  it("ends a block with its own rows when a new table starts lower on the same page", () => {
+    const page = msPage(8, [
+      t("5(b)", 81, 90, 20), t("Compares the sum with an integral", 122, 90, 150), t("M1 A1", 518, 90, 26),
+      t("Integrates by parts", 122, 130, 100), t("A1", 525, 130, 12), t("6", 528, 170, 6),
+      t("Question", 68, 300, 45), t("Answer", 300, 300, 35), t("Marks", 520, 300, 28), t("Guidance", 640, 300, 45),
+      t("6(a)", 81, 330, 20), t("States the result", 122, 330, 100), t("B1", 525, 330, 12),
+    ]);
+    const [block] = segmentMarkScheme([page]).entries;
+    expect([block.label, block.total, block.regions.length]).toEqual(["5(b)", 6, 1]);
+    const [region] = block.regions;
+    expect(region.y).toBeLessThan(85);
+    expect(region.y + region.height).toBeGreaterThan(170);
+    expect(region.y + region.height).toBeLessThan(290);
+  });
+
   it("notices a scheme that marks a question the paper finder missed", () => {
     const { questions } = segmentQuestionPaper(paper, { expectedTotal: 15 });
     const extra = [...ms.entries, { label: "3", regions: [], total: 4, text: "" }];

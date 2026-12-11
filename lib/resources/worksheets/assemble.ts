@@ -46,13 +46,6 @@ export interface AssemblyQuestion {
 const crops = (doc: string, regions: readonly RegionRow[]): Crop[] =>
   regions.map((r) => ({ doc, page: r.page, x: r.x, y: r.y, width: r.width, height: r.height }));
 
-/**
- * Question-paper crops that start at the top of the content band carry the finder's 6pt padding, which on Cambridge papers
- * reaches the foot of the printed barcode above it. Trimming 4pt there keeps the crop clean and still clears the first line.
- */
-const TOP_BAND = 64;
-const trimTop = (crop: Crop): Crop => (crop.y < TOP_BAND && crop.height > 20 ? { ...crop, y: crop.y + 4, height: crop.height - 4 } : crop);
-
 /** Regions of one document in reading order, without repeats (parts can share a mark-scheme row). */
 function distinct(regions: readonly RegionRow[]): RegionRow[] {
   const seen = new Set<string>();
@@ -101,8 +94,8 @@ export function assembleLayout(input: AssembleInput): { layout: LayoutInput; mis
     minutes += marks * input.minutesPerMark(question.component);
     const label = whole ? String(question.number) : parts.length === 1 ? parts[0].label : `${parts[0].label}–${parts[parts.length - 1].label}`;
     const questionCrops = whole
-      ? crops(question.documentId, question.regions).map(trimTop)
-      : crops(question.documentId, distinct([...parts[0].context, ...parts.flatMap((p) => p.regions)])).map(trimTop);
+      ? crops(question.documentId, question.regions)
+      : crops(question.documentId, distinct([...parts[0].context, ...parts.flatMap((p) => p.regions)]));
     const scheme = question.markSchemeId ? crops(question.markSchemeId, distinct(parts.flatMap((p) => p.schemeRegions))) : [];
     items.push({
       number: String(items.length + 1),

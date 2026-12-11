@@ -62,7 +62,9 @@ export interface UserStats {
   hasCompletedOnboarding: boolean;
   isAdmin?: boolean;
   /** Whether Resources is open to this account: shown in the rail only when "approved". */
-  resources?: "approved" | "pending" | "off";
+  resources?: "approved" | "pending" | "requested" | "revoked" | "off";
+  /** Administrators only: students waiting for Resources. */
+  resourceRequests?: number;
   hasPassword?: boolean;
   timezone?: string;
   createdAt: string;

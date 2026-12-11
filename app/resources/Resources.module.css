@@ -289,7 +289,7 @@
   }
 }
 
-/* ─── Documents: loading and error lines, plain lists, and past papers by year ───────────────────────────────────── */
+/* ─── Documents: loading and error lines ────────────────────────────────────────────────────────────────────────── */
 .status {
   margin: 0;
   padding: 24px 2px;
@@ -308,69 +308,181 @@
   cursor: pointer;
 }
 
-.docList,
-.paperRows {
-  display: flex;
-  flex-direction: column;
+/* ─── A subject's papers: one squircle card each, numbered, saying which years it has ─────────────────────────── */
+.paperGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.docRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 4px;
-  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
-  color: inherit;
-  text-decoration: none;
+@media (min-width: 1024px) {
+  .paperGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Four papers sit two by two, or in one row when there is room, never three and one. */
+  .paperGrid[data-count="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
-.docRow:hover .docTitle {
+@media (min-width: 1280px) {
+  .paperGrid[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.cell > .paperCard {
+  min-height: 168px;
+}
+.paperNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--aloft-radius-lg, 14px);
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text));
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@supports (corner-shape: squircle) {
+  .paperNumber {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-lg, 14px) * 1.8);
+  }
+}
+.paperCount {
+  margin-top: 6px;
+  font-size: var(--aloft-type-small-size, 14px);
+  line-height: var(--aloft-type-small-line, 1.44);
+  font-weight: 600;
   color: var(--aloft-accent-ink, var(--accent-text));
 }
-.docTitle {
-  font-weight: 600;
+/* A paper with nothing published shows what will come, but is not a target. */
+.cell > .card[data-empty="true"] {
+  cursor: default;
 }
-.docMeta {
-  font-size: var(--aloft-type-small-size, 14px);
-  font-weight: 400;
+.cell > .card[data-empty="true"]:hover {
+  border-color: var(--aloft-line, var(--border-subtle));
+}
+.cell > .card[data-empty="true"]:active {
+  transform: none;
+}
+.card[data-empty="true"] .paperNumber {
+  background: var(--aloft-ground-sunken, var(--surface-2));
   color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.card[data-empty="true"] .paperCount {
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font-weight: 400;
 }
 
-.papers {
+/* ─── One paper: the filter bar, then its sittings as cards, by year. Child selectors outrank the shared
+   .aloft-surface[data-level] rule, which would otherwise drop the border. ───────────────────────────────────── */
+.root > .filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 28px;
+  padding: 14px 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
+  flex-shrink: 0;
+}
+@supports (corner-shape: squircle) {
+  .root > .filterBar {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 1.6);
+  }
+}
+.filter {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
+  min-width: 0;
 }
-.sitting + .sitting {
-  margin-top: 18px;
+.filterWide {
+  flex-basis: 100%;
 }
-.sittingTitle {
-  margin: 0 0 4px;
-  font-size: var(--aloft-type-small-size, 14px);
+.filterLabel {
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--aloft-ink-soft, var(--text-secondary));
 }
-.paperRow {
+.resultLine {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  gap: 14px;
+  padding: 14px 2px 4px;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.yearGroup {
+  padding-top: 14px;
+}
+.yearTitle {
+  margin: 0 2px 10px;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: 22px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--aloft-ink, var(--text-primary));
+}
+.sittingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sittingGrid > .sittingCard {
+  display: flex;
+  flex-direction: column;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
+  gap: 16px;
+  min-width: 0;
+  padding: 14px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
 }
-.paperRow:last-child {
-  border-bottom: 0;
+@supports (corner-shape: squircle) {
+  .sittingGrid > .sittingCard {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 1.6);
+  }
 }
-.paperName {
+.sittingHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sittingName {
+  font-weight: 600;
+}
+.sittingMeta {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 8px;
-  font-weight: 600;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.sittingFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sittingFiles .fileLink {
+  flex: 1 1 auto;
+  justify-content: center;
 }
 .paperCode {
   font-family: var(--aloft-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
@@ -379,16 +491,28 @@
   font-variant-numeric: tabular-nums;
   color: var(--aloft-ink-soft, var(--text-secondary));
 }
-.paperFiles,
-.extras {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+
+/* ─── Topicals and notes: a grid of document cards ────────────────────────────────────────────────────────────── */
+.docGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.extras {
-  padding-top: 10px;
+.cell > .docCard {
+  min-height: 120px;
+  gap: 16px;
+  padding: 16px;
 }
+.docIcon {
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+.docTitle {
+  font-weight: 600;
+}
+
 .fileLink {
   display: inline-flex;
   align-items: center;
@@ -414,10 +538,44 @@
 .fileLink[data-primary="true"]:hover {
   filter: brightness(1.08);
 }
-.fileLink:focus-visible,
-.docRow:focus-visible {
+.fileLink:focus-visible {
   outline: 2px solid var(--aloft-accent, var(--accent-primary));
   outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .paperGrid {
+    gap: 12px;
+  }
+  .cell > .paperCard {
+    min-height: 150px;
+  }
+  .root > .filterBar {
+    gap: 12px;
+    padding: 12px;
+  }
+  .filter {
+    flex-basis: 100%;
+  }
+  /* Years run in one row that scrolls sideways, so the bar leaves room for the papers. */
+  .filterWide > [role="radiogroup"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -12px;
+    padding: 0 12px 2px;
+  }
+  .filterWide > [role="radiogroup"] > * {
+    flex: none;
+  }
+  .sittingGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 359px) {
+  .paperGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* The reader fills the screen's content area (the shell fixes its height on /resources/read/). */
@@ -429,13 +587,3 @@
   height: 100%;
 }
 
-@media (max-width: 767px) {
-  .paperRow {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .fileLink {
-    flex: 1;
-    justify-content: center;
-  }
-}

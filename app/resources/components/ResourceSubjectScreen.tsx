@@ -3,9 +3,10 @@ import { ArrowLeft } from "lucide-react";
 import { resourceSection, resourceSubject, resourcesHref, type ResourceSectionId } from "@/lib/resources/catalog";
 import s from "../Resources.module.css";
 import ResourceDocumentList from "./ResourceDocumentList";
+import ResourcePaperGrid from "./ResourcePaperGrid";
 import { SECTION_ICONS, SUBJECT_ICONS } from "./resource-icons";
 
-/** One subject within a section, e.g. Past papers › Physics: its published documents, or what the generator will offer. */
+/** One subject within a section: its papers (Past papers), its published documents (Topicals, Notes), or what the generator will offer. */
 export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sectionId: ResourceSectionId; subjectSlug: string }) {
   const section = resourceSection(sectionId);
   const subject = resourceSubject(subjectSlug);
@@ -34,6 +35,8 @@ export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sect
         <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
           <p>The worksheet generator for {subject.name} opens once its question bank is ready.</p>
         </section>
+      ) : section.id === "past-papers" ? (
+        <ResourcePaperGrid subject={subject} />
       ) : (
         <ResourceDocumentList section={section} subject={subject} />
       )}

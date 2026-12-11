@@ -25,6 +25,7 @@ describe("mobile Resources navigation", () => {
     ["/resources", "Resources"],
     ["/resources/past-papers", "Past papers"],
     ["/resources/notes/further-mathematics", "Further Mathematics"],
+    ["/resources/past-papers/further-mathematics/paper-3", "Paper 3: Further Mechanics"],
   ])("renders the shared screen for %s", async (path, heading) => {
     open(path);
     expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();

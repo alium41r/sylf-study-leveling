@@ -37,8 +37,25 @@ describe("Resources catalog", () => {
     expect(parseResourcesPath("/resources/past-papers/")?.view).toBe("section");
   });
 
+  it("names each subject's papers and reads a past paper's path, only under Past papers", () => {
+    const further = resourceSubject("9231")!;
+    expect(further.papers.map((p) => `${p.component} ${p.name}`)).toEqual(["1 Further Pure Mathematics 1", "2 Further Pure Mathematics 2", "3 Further Mechanics", "4 Further Probability & Statistics"]);
+    for (const subject of RESOURCE_SUBJECTS) {
+      expect(subject.papers.length).toBeGreaterThan(0);
+      expect(new Set(subject.papers.map((p) => p.component)).size).toBe(subject.papers.length);
+      for (const paper of subject.papers) {
+        const route = parseResourcesPath(resourcesHref("past-papers", subject.slug, paper.component));
+        expect(route).toMatchObject({ view: "paper", subject, paper });
+      }
+    }
+    expect(resourcesHref("past-papers", "further-mathematics", "3")).toBe("/resources/past-papers/further-mathematics/paper-3");
+    expect(parseResourcesPath("/resources/past-papers/further-mathematics/paper-5")).toBeNull();
+    expect(parseResourcesPath("/resources/notes/further-mathematics/paper-1")).toBeNull();
+    expect(parseResourcesPath("/resources/past-papers/further-mathematics/paper-1/x")).toBeNull();
+  });
+
   it("refuses unknown sections, subjects, codes in place of slugs and deeper paths", () => {
-    for (const path of ["/resources/exams", "/resources/past-papers/maths", "/resources/past-papers/9702", "/resources/notes/physics/1", "/notes", "/resourcesx"]) {
+    for (const path of ["/resources/exams", "/resources/past-papers/maths", "/resources/past-papers/9702", "/resources/notes/physics/1", "/resources/past-papers/physics/1", "/notes", "/resourcesx"]) {
       expect(parseResourcesPath(path)).toBeNull();
     }
   });

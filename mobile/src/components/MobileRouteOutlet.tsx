@@ -5,7 +5,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
-import { parseResourcesPath } from "@/lib/resources/catalog";
+import { paperSlug, parseResourcesPath } from "@/lib/resources/catalog";
 
 // ============================================================================
 // Route-Level Lazy Loading
@@ -62,6 +62,7 @@ const ResourcesGate = React.lazy(() => import("@/app/resources/components/Resour
 const ResourceSectionScreen = React.lazy(() => import("@/app/resources/components/ResourceSectionScreen"));
 const ResourceSubjectScreen = React.lazy(() => import("@/app/resources/components/ResourceSubjectScreen"));
 const ResourceReaderScreen = React.lazy(() => import("@/app/resources/components/ResourceReaderScreen"));
+const ResourcePaperScreen = React.lazy(() => import("@/app/resources/components/ResourcePaperScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
 
 const ShopScreen = React.lazy(() => import("@/app/shop/components/ShopScreen"));
@@ -365,6 +366,9 @@ export function MobileRouteOutlet() {
   }
   if (resourcesRoute?.view === "subject") {
     return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourceSubjectScreen sectionId={resourcesRoute.section.id} subjectSlug={resourcesRoute.subject.slug} /></ResourcesGate></Suspense>;
+  }
+  if (resourcesRoute?.view === "paper") {
+    return <Suspense fallback={<RouteLoadingSpinner />}><ResourcesGate><ResourcePaperScreen subjectSlug={resourcesRoute.subject.slug} paper={paperSlug(resourcesRoute.paper.component)} /></ResourcesGate></Suspense>;
   }
 
   // 2. Deferred dynamic/nested routes — clear "not migrated" message

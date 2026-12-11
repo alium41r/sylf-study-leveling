@@ -437,3 +437,27 @@
 :global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .tileDanger:hover .tileIcon {
   color: #e11d48;
 }
+
+/* The administrators' card spans the grid, below the four everyone sees. */
+@media (min-width: 640px) {
+  .categoryWide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* How many students are waiting, beside the tile's label. */
+.tileBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-accent, var(--accent));
+  color: var(--aloft-accent-on, var(--accent-foreground, #fff));
+  font-size: 10px;
+  letter-spacing: 0;
+  vertical-align: middle;
+}

@@ -145,6 +145,8 @@ const ArchiveSettingsScreen = React.lazy(() =>
   }))
 );
 
+const ResourcesAccessScreen = React.lazy(() => import("@/app/settings/resources-access/components/ResourcesAccessScreen"));
+
 const CalendarSettingsScreen = React.lazy(() =>
   import("@/app/settings/calendar/components/CalendarSettingsScreen").then((m) => ({
     default: m.CalendarSettingsScreen,
@@ -218,6 +220,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/settings/collection": () => <CollectionSettingsScreen />,
   "/settings/achievements": () => <AchievementsSettingsScreen />,
   "/settings/archive": () => <ArchiveSettingsScreen />,
+  "/settings/resources-access": () => <ResourcesAccessScreen />,
   "/settings/calendar": () => <CalendarSettingsScreen />,
   "/settings/profile": () => <ProfileRedirectController />,
   "/settings/badges": () => <BadgesRedirectController />,

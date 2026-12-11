@@ -5,7 +5,7 @@
 // - a pinch moves a stage that shows the old layout where the new one will be, and the layout is committed once when it ends,
 //   so letting go moves nothing (lib/notes/reader `pinchTarget`);
 // - Ctrl/⌘ + wheel (and a trackpad pinch) zoom about the pointer; a finger, or the mouse in Read mode, moves the page and glides.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { pdfPageMaps } from "@/lib/notes/pdf";
 import { clampPageScroll, clampZoom, InkScene, MAX_ZOOM, MIN_ZOOM, pageAt, pageOffset, pinchTarget, stackPages, watchScene, type Point, type Transform } from "@/lib/notes/reader";
 import { AnnotationSync, type SyncStatus } from "./annotation-sync";
@@ -18,6 +18,15 @@ import s from "./Reader.module.css";
 
 const GAP = 16, SNAP = 96, MARGIN = 160, SCROLL_STEP = 40, ZOOM_STEP = 1.25;
 
+/** What the reader tells something shown beside its pages (`aside`): the page in view and a way to go to another. */
+export interface ReaderNav {
+  /** The page under the upper third of the view, from 0 (the toolbar's page number, less one). */
+  page: number;
+  pages: number;
+  /** Scrolls a page, from 0, to the top of the view, as the toolbar's page field does. */
+  goTo(index: number): void;
+}
+
 export interface ReaderProps {
   pdf: PdfInput;
   /** Where the ink is kept: `pdf:<sha256>` or `worksheet:<id>` (lib/resources/annotation-keys). */
@@ -26,9 +35,11 @@ export interface ReaderProps {
   owner: string;
   title: string;
   onClose?: () => void;
+  /** Shown over the pages, under the toolbar, once the document is open: a worksheet's index. */
+  aside?: (nav: ReaderNav) => ReactNode;
 }
 
-export default function Reader({ pdf, annotationKey, owner, title, onClose }: ReaderProps) {
+export default function Reader({ pdf, annotationKey, owner, title, onClose, aside }: ReaderProps) {
   // The open document, set only once pdf.js has read its pages; a stale one (another key) is never shown.
   const [opened, setOpened] = useState<{ key: string; source: PdfSource; sizes?: PdfPageSize[]; error?: string } | null>(null);
   useEffect(() => {
@@ -297,6 +308,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose }: Re
             ) : null}
           </div>
         </div>
+        {aside && sizes?.length && source ? aside({ page: current, pages: sizes.length, goTo }) : null}
       </div>
     </section>
   );

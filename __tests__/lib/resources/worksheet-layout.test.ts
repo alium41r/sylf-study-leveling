@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { A4, CONTENT_WIDTH, MARGIN, layoutWorksheet, placeCrop, type Crop, type LayoutItem } from "@/lib/resources/worksheets/layout";
+import { A4, CONTENT_WIDTH, MARGIN, layoutWithIndex, layoutWorksheet, placeCrop, type Crop, type LayoutItem, type LayoutPage } from "@/lib/resources/worksheets/layout";
 
 const crop = (doc: string, height: number, width = 512): Crop => ({ doc, page: 3, x: 41, y: 60, width, height });
 const item = (n: number, chapter = "Matrices"): LayoutItem => ({
@@ -58,6 +58,93 @@ describe("worksheet layout", () => {
 
   it("questions only: no mark schemes at all", () => {
     expect(crops(layoutWorksheet(input("questions", [item(1), item(2)]))).flat()).toEqual(["qp", "qp"]);
+  });
+});
+
+describe("worksheet index", () => {
+  // A mixed worksheet: tall and short crops, several crops per item, one item without a mark scheme, chapters in runs.
+  const heights = [300, 520, 140, 690, 410, 260, 760, 90, 350];
+  const chapters = ["Matrices", "Matrices", "Vectors", "Vectors", "Vectors", "Complex numbers", "Complex numbers", "Proof", "Proof"];
+  const at = (doc: string, page: number, height: number, width = 512): Crop => ({ doc, page, x: 41, y: 60, width, height });
+  const mixed: LayoutItem[] = heights.map((h, i) => ({
+    number: String(i + 1),
+    source: `9231/1${i % 3}/M/J/2${i} Q${i + 2} · ${i + 3} marks`,
+    marks: i + 3,
+    chapter: chapters[i],
+    question: i % 4 === 1 ? [at("qp", i + 1, h), at("qp", i + 2, 200)] : [at("qp", i + 1, h)],
+    scheme: i === 4 ? [] : i % 3 === 0 ? [at("ms", i + 1, 160, 722), at("ms", i + 2, 240, 722)] : [at("ms", i + 1, 120 + i * 20, 722)],
+  }));
+  const layouts = [
+    ["questions", "end"],
+    ["questions-then-answers", "end"],
+    ["questions-then-answers", "chapter"],
+    ["question-answer", "end"],
+  ] as const;
+  const mixedInput = (template: (typeof layouts)[number][0], answersAt: "chapter" | "end") => ({ title: "Further Pure", summary: "9 questions · 63 marks · about 2 h", template, answersAt, items: mixed });
+  const fnv = (text: string) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(16).padStart(8, "0");
+  };
+  /** The 1-based page holding a text block that matches. */
+  const pageWith = (pages: LayoutPage[], match: (text: string, size: number) => boolean) =>
+    pages.findIndex((p) => p.blocks.some((b) => b.kind === "text" && match(b.text, b.size))) + 1;
+
+  it("leaves the pages exactly as they were laid out before the index (ink saved against a worksheet keeps lining up)", () => {
+    // Digests of the pages from the layout before the index was recorded; a change here moves every student's ink.
+    const before: Record<string, string> = {
+      "questions/end": "8:de7c3625",
+      "questions-then-answers/end": "12:303ada81",
+      "questions-then-answers/chapter": "12:43e7f06d",
+      "question-answer/end": "18:3ebbcbcc",
+    };
+    for (const [template, answersAt] of layouts) {
+      const { pages } = layoutWithIndex(mixedInput(template, answersAt));
+      expect(`${pages.length}:${fnv(JSON.stringify(pages))}`, `${template}/${answersAt}`).toBe(before[`${template}/${answersAt}`]);
+      expect(layoutWorksheet(mixedInput(template, answersAt))).toEqual(pages);
+    }
+  });
+
+  it("points every question and mark scheme at the page its heading is on, for every template", () => {
+    for (const [template, answersAt] of layouts) {
+      const { pages, index } = layoutWithIndex(mixedInput(template, answersAt));
+      const questions = index.flatMap((c) => c.questions);
+      expect(questions.map((q) => q.number)).toEqual(mixed.map((i) => i.number));
+      expect(questions.map((q) => q.source)).toEqual(mixed.map((i) => i.source));
+      for (const q of questions) {
+        expect(q.page, `${template} Q${q.number}`).toBe(pageWith(pages, (text, size) => text === q.number && size === 13));
+        if (template === "questions") expect(q.scheme).toBeNull();
+        else {
+          expect(q.scheme, `${template} MS${q.number}`).toBe(pageWith(pages, (text) => text === `Mark scheme · ${q.source}`));
+          expect(q.scheme!).toBeGreaterThan(q.page);
+        }
+      }
+      // Chapters lead, in reading order, one entry per run of questions.
+      expect(index.map((c) => c.name)).toEqual(["Matrices", "Vectors", "Complex numbers", "Proof"]);
+      expect(index.map((c) => c.questions.length)).toEqual([2, 3, 2, 2]);
+      for (const chapter of index) expect(chapter.page).toBeLessThanOrEqual(chapter.questions[0].page);
+      if (template === "questions-then-answers" && answersAt === "chapter")
+        for (const chapter of index) expect(chapter.page).toBe(pageWith(pages, (text, size) => text === chapter.name && size === 15));
+      else for (const chapter of index) expect(chapter.page).toBe(chapter.questions[0].page);
+    }
+  });
+
+  it("question-answer: each question on its own page and its mark scheme on the next", () => {
+    const { index } = layoutWithIndex(input("question-answer", [item(1), item(2), item(3)]));
+    expect(index).toEqual([
+      {
+        name: "Matrices",
+        page: 1,
+        questions: [
+          { number: "1", source: "9231/12 · Q1", page: 1, scheme: 2 },
+          { number: "2", source: "9231/12 · Q2", page: 3, scheme: 4 },
+          { number: "3", source: "9231/12 · Q3", page: 5, scheme: 6 },
+        ],
+      },
+    ]);
   });
 });
 

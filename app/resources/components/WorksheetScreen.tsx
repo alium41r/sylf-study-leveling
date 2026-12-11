@@ -1,6 +1,7 @@
 "use client";
 // One worksheet: the questions the engine chose, each with where it is from and why it is there, ready to swap or remove; then
-// Open composes the PDF in the browser and shows it in the Resources reader, with ink kept under `worksheet:<id>`.
+// Open composes the PDF in the browser and shows it in the Resources reader, with ink kept under `worksheet:<id>` and the
+// worksheet's index (chapters, questions, mark schemes) in a drawer at the reader's edge.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -10,14 +11,15 @@ import { Button, IconButton } from "@/app/components/aloft/ui";
 import Reader from "@/app/components/pdf-reader/Reader";
 import { apiFetch } from "@/lib/api-transport";
 import { RESOURCE_SUBJECTS, resourcesHref } from "@/lib/resources/catalog";
-import type { WorksheetDetail } from "@/lib/resources/worksheets/views";
+import type { WorksheetDetail, WorksheetIndexChapter } from "@/lib/resources/worksheets/views";
 import { buildWorksheetPdf } from "@/lib/resources/worksheets/compose-client";
+import WorksheetIndex from "./WorksheetIndex";
 import r from "../Resources.module.css";
 import s from "./Worksheets.module.css";
 
 type Detail = Omit<WorksheetDetail, "documents">;
 type Load = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; detail: Detail };
-type Opened = { state: "closed" } | { state: "building"; progress: number } | { state: "open"; bytes: Uint8Array; key: string } | { state: "failed"; message: string };
+type Opened = { state: "closed" } | { state: "building"; progress: number } | { state: "open"; bytes: Uint8Array; key: string; index: WorksheetIndexChapter[] } | { state: "failed"; message: string };
 
 const REASONS = {
   cover: { icon: Target, label: "Covers a concept" },
@@ -100,7 +102,8 @@ export default function WorksheetScreen({ worksheetId }: { worksheetId: string }
         setOpened({ state: "building", progress: done / total }),
       );
       // The document key changes with the questions, so a swapped worksheet never reuses an older composition.
-      setOpened({ state: "open", bytes, key: `worksheet:${worksheetId}:v${version}` });
+      // The index comes with the pages it was laid out with, so it always points at the composed pages.
+      setOpened({ state: "open", bytes, key: `worksheet:${worksheetId}:v${version}`, index: files.index ?? [] });
     } catch (error) {
       if ((error as Error).name === "AbortError") return;
       setOpened({ state: "failed", message: (error as Error).message || "The worksheet could not be built." });
@@ -108,7 +111,7 @@ export default function WorksheetScreen({ worksheetId }: { worksheetId: string }
   };
 
   if (opened.state === "open" && user && load.state === "ready") {
-    const bytes = opened.bytes;
+    const { bytes, index } = opened;
     return (
       <div className={r.reader}>
         <Reader
@@ -117,6 +120,7 @@ export default function WorksheetScreen({ worksheetId }: { worksheetId: string }
           owner={String(user.id)}
           title={load.detail.title}
           onClose={() => setOpened({ state: "closed" })}
+          aside={index.length ? (nav) => <WorksheetIndex index={index} page={nav.page} goTo={nav.goTo} /> : undefined}
         />
       </div>
     );

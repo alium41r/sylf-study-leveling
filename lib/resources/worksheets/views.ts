@@ -33,6 +33,22 @@ export interface PreviewItem {
   reason: StoredItem["reason"];
 }
 
+/** One question in a worksheet's index: its printed number, its source line, and the 1-based pages its question and its mark
+ *  scheme start on (no mark scheme in the questions-only template). */
+export interface WorksheetIndexQuestion {
+  number: string;
+  source: string;
+  page: number;
+  scheme: number | null;
+}
+
+/** A chapter in a worksheet's index: the page its title (or first question) is on, and its questions in order. */
+export interface WorksheetIndexChapter {
+  name: string;
+  page: number;
+  questions: WorksheetIndexQuestion[];
+}
+
 export interface WorksheetDetail {
   id: string;
   title: string;
@@ -42,6 +58,8 @@ export interface WorksheetDetail {
   summary: string;
   items: PreviewItem[];
   pages: LayoutPage[];
+  /** Where each chapter, question and mark scheme starts in `pages`, for the reader's index. */
+  index: WorksheetIndexChapter[];
   /** The documents the pages crop from (question papers and mark schemes) by id, with their fingerprints. */
   documents: { id: string; sha256: string }[];
   generatorVersion: number;

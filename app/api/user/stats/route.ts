@@ -1,4 +1,4 @@
-import { resourcesEnabled } from "@/lib/resources/server/access";
+import { resourcesStatusOf } from "@/lib/resources/server/access";
 import { expireSessionCookie } from "@/lib/auth-session-service";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -132,7 +132,9 @@ export async function GET(req: NextRequest) {
     const xpToNextLevel = xpForNextLevel(user.level);
     const { password, stats: __stats, resourcesAccess, ...userStats } = user;
     // Only whether to show Resources; every Resources route checks again on the server (lib/resources/server/access.ts).
-    const resources = !resourcesEnabled() ? "off" : user.isAdmin || resourcesAccess === "APPROVED" ? "approved" : "pending";
+    const resources = resourcesStatusOf({ isAdmin: user.isAdmin, resourcesAccess });
+    // Administrators see how many students are waiting, as a badge on the System Hub's Resources tile.
+    const resourceRequests = user.isAdmin && resources !== "off" ? await prisma.user.count({ where: { resourcesAccess: "REQUESTED" } }) : undefined;
     const hasPassword = password !== null;
 
     // Endurance (Aegis): +5 effective max HP per ability tier.
@@ -149,6 +151,7 @@ export async function GET(req: NextRequest) {
         hasPassword,
         effectiveMaxHp,
         resources,
+        resourceRequests,
         completedTodaySeconds,
         todayStudySeconds,
         todayStudyMinutes,

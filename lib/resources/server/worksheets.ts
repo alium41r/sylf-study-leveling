@@ -9,7 +9,7 @@ import { GENERATOR_VERSION, worksheetRequestSchema, type WorksheetRequest, type 
 import { assembleLayout, type AssemblyPart, type AssemblyQuestion, type RegionRow, type StoredItem } from "@/lib/resources/worksheets/assemble";
 import { bankItems, planWorksheet, swapCandidate, type BankQuestion, type ConceptMastery, type EngineContext, type WorksheetPlan } from "@/lib/resources/worksheets/engine";
 import { distinctQuestions } from "@/lib/resources/worksheets/families";
-import { layoutWorksheet } from "@/lib/resources/worksheets/layout";
+import { layoutWithIndex } from "@/lib/resources/worksheets/layout";
 import { conceptRatings } from "@/lib/resources/worksheets/mastery";
 import type { PreviewItem, WorksheetDetail, WorksheetOptions, WorksheetSummary } from "@/lib/resources/worksheets/views";
 
@@ -266,7 +266,7 @@ export async function worksheetDetail(userId: number, id: string): Promise<Works
     chapterName: (chapterId) => chapterById(chapterId)?.name ?? "Questions",
     minutesPerMark: (component) => perMark.get(component) ?? 1.5,
   });
-  const pages = layoutWorksheet(layout);
+  const { pages, index } = layoutWithIndex(layout);
   const used = new Set(pages.flatMap((p) => p.blocks.flatMap((b) => (b.kind === "crop" ? [b.crop.doc] : []))));
   // Published markschemes only: a draft scheme's crops are dropped rather than served.
   const documents = await prisma.resourceDocument.findMany({ where: { id: { in: [...used] }, status: "PUBLISHED" }, select: { id: true, sha256: true } });
@@ -291,6 +291,7 @@ export async function worksheetDetail(userId: number, id: string): Promise<Works
     summary: layout.summary,
     items: preview,
     pages,
+    index,
     documents,
     generatorVersion: sheet.generatorVersion,
   };

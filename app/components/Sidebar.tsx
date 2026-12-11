@@ -226,7 +226,8 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   const { companionVisible, toggleCompanion } = useSystemAI();
   const reduced = useReducedMotion() ?? false;
   const isAdmin = Boolean(user?.isAdmin);
-  const resources = user?.resources === "approved";
+  // Approved students open the library; others who may ask for it see the entry too, which leads to the request screen.
+  const resources = user?.resources === "approved" || user?.resources === "pending" || user?.resources === "requested";
   const spaces = useSpaces({ userId: user?.id, isAdmin, resources });
   const [switcherOpen, setSwitcherOpen] = useState(false);
   useSpaceShortcuts(!mobile && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));

@@ -80,11 +80,11 @@ The trees live in `lib/resources/syllabus/<code>.ts`, are pure, and are shared w
 
 ## 3. Tagging
 
-- **How:** a script sends each question's text and a rendered image of its region to Gemini through the existing `lib/ai` provider, with a strict JSON schema and the closed concept list for that paper. It returns chapter, subtopic, concepts, skills, difficulty prior and confidence. Ingest only, outside student quotas.
+- **How:** a script sends each question's text and a rendered image of its region to **DeepSeek Flash**, Sylf's own model, through the existing `lib/ai` provider, with a strict JSON schema and the closed concept list for that paper. Flash reads images, so diagrams count. It returns chapter, subtopic, concepts, skills, difficulty prior and confidence. Ingest only, outside student quotas; the whole 9231 bank costs well under a dollar at Flash rates.
 - **Families** are clustered afterwards from concept sets and wording, so the engine knows which questions are variants of each other.
 - **Review:**
   - Confident tags are confirmed automatically; the rest go to a review page, crop beside tags, one key to accept.
-  - Claude reviews after each import.
+  - Uncertain tags are checked by small, cheap Claude Haiku subagents in batches, each looking at a question's crop and its proposed tags; only their disagreements reach a full review. Claude never tags the bank question by question.
   - Only `CONFIRMED` parts reach students.
 
 ## 4. Difficulty
@@ -208,7 +208,7 @@ Three templates, all spacious:
 | --- | --- | --- |
 | **G1. Trees** | 9231 P1–P4 chapter, subtopic and concept trees | unique and stable ids, tests |
 | **G2. Segmentation** | Script and question bank tables | all 156 question papers pass the marks-sum check or are queued; crops checked visually |
-| **G3. Tagging and difficulty** | Gemini tagging, families, grade boundaries, review | confidence report, 50-part spot check |
+| **G3. Tagging and difficulty** | DeepSeek Flash tagging, Haiku checks of uncertain tags, families, grade boundaries, review | confidence report, 50-part spot check |
 | **G4. Engine** | Coverage and practice passes, pool, determinism | unit and property tests on the real bank |
 | **G5. Builder and PDF** | Main screen, Advanced, three templates, preview with swap, My worksheets | browser check at desktop and phone; exact crops and spacing |
 | **G6. Sylvie** | `build_worksheet` tool on the same engine | tool contract tests; quota accounting unchanged for builder use |

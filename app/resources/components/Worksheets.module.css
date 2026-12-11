@@ -1,0 +1,399 @@
+/* The worksheet generator and a worksheet's preview. Aloft tokens only, so themes, modes and custom accents restyle it; the
+   legacy semantic tokens are fallbacks, as in Resources.module.css. Spacious by design: few words, room around every choice. */
+.builder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1080px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
+}
+@supports (corner-shape: squircle) {
+  .panel {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 1.6);
+  }
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paperBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.paperName,
+.chapterTitle,
+.sectionTitle {
+  margin: 0;
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.sectionTitle {
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: var(--aloft-type-heading-size, 20px);
+  font-weight: 400;
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+/* Chapters: large, quiet tiles; a chosen one fills with the accent wash and its edge turns accent. */
+.chapterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.chapter,
+.concept {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 14px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+  background: var(--aloft-sunken, var(--surface-2));
+  font: inherit;
+  font-size: var(--aloft-type-body-size, 15px);
+  text-align: left;
+  color: var(--aloft-ink, var(--text-primary));
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.chapter:hover:not(:disabled),
+.concept:hover:not(:disabled) {
+  border-color: var(--aloft-accent, var(--accent-primary));
+}
+.chapter[aria-pressed="true"],
+.concept[aria-pressed="true"] {
+  border-color: var(--aloft-accent, var(--accent-primary));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.chapter:disabled,
+.concept:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.chapter:focus-visible,
+.concept:focus-visible,
+.stepper button:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+.chapterName {
+  min-width: 0;
+}
+.chapterCount {
+  flex: none;
+  font-family: var(--aloft-font-instrument, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+/* Mastery, once known: a hairline along the tile's foot, filled to the student's level. */
+.mastery {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(to right, var(--aloft-accent, var(--accent-primary)) var(--m), transparent var(--m));
+  opacity: 0.7;
+}
+
+.concepts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px;
+}
+.conceptGroup h4 {
+  margin: 0 0 8px;
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+}
+.conceptList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 8px;
+}
+.concept {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: var(--aloft-type-small-size, 14px);
+  line-height: var(--aloft-type-small-line, 1.44);
+}
+
+.randomRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Settings: one per row, label left, control right where there is room. */
+.settings {
+  gap: 22px;
+}
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.label {
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  color: var(--aloft-ink, var(--text-primary));
+}
+.answersAt {
+  align-self: flex-start;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-full, 999px);
+}
+.stepper button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  cursor: pointer;
+}
+.stepper button:hover:not(:disabled) {
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.stepper output {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Layout cards: a picture of the pages, then two words. */
+.templateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px 2px;
+  font-size: var(--aloft-type-small-size, 14px);
+}
+.picture {
+  display: flex;
+  gap: 5px;
+}
+.miniPage {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 30px;
+  height: 40px;
+  padding: 6px 5px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: 4px;
+  background: var(--aloft-raised, var(--surface-1));
+}
+.miniPage > span {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--aloft-ink-soft, var(--text-secondary));
+  opacity: 0.45;
+}
+.miniPage > span:nth-child(2) {
+  width: 70%;
+}
+.miniPage[data-kind="a"] {
+  border-color: var(--aloft-accent, var(--accent-primary));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.miniPage[data-kind="a"] > span {
+  background: var(--aloft-accent-ink, var(--accent-text));
+}
+
+.generateBar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 12px 12px 20px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-raised, var(--surface-1));
+  box-shadow: var(--aloft-shadow-raised, 0 6px 24px rgb(0 0 0 / 0.08));
+}
+.quiet {
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.status {
+  margin: 0;
+  padding: 24px 2px;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.empty {
+  padding: 24px;
+  border: 1px dashed var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
+  text-align: center;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.empty p {
+  margin: 0;
+}
+.error {
+  margin: 0;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-critical, var(--danger, #c0392b));
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--aloft-accent-ink, var(--accent-text));
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.mine {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+.mineList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mineRow {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+  color: var(--aloft-ink, var(--text-primary));
+  text-decoration: none;
+}
+.mineRow:hover {
+  border-color: var(--aloft-accent, var(--accent-primary));
+}
+.mineTitle {
+  font-weight: 600;
+}
+
+/* ─── One worksheet ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.sheetHeader {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.sheetActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 860px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.itemWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chapterTitle {
+  margin-top: 12px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+}
+.item[aria-busy="true"] {
+  opacity: 0.55;
+}
+.itemNumber {
+  width: 28px;
+  flex: none;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: 18px;
+  color: var(--aloft-ink, var(--text-primary));
+}
+.itemText {
+  flex: 1;
+  min-width: 0;
+}
+.itemSource {
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink, var(--text-primary));
+  font-variant-numeric: tabular-nums;
+}
+.reason {
+  display: inline-flex;
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+
+@media (max-width: 767px) {
+  .panel {
+    padding: 16px;
+  }
+  .chapterGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .conceptList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .generateBar {
+    bottom: 8px;
+  }
+}
+@media (max-width: 400px) {
+  .chapterGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { resourceSection, resourceSubject, resourcesHref, type ResourceSectionId } from "@/lib/resources/catalog";
+import { subjectSyllabus } from "@/lib/resources/syllabus";
 import s from "../Resources.module.css";
 import ResourceDocumentList from "./ResourceDocumentList";
 import ResourcePaperGrid from "./ResourcePaperGrid";
 import { SECTION_ICONS, SUBJECT_ICONS } from "./resource-icons";
+import WorksheetBuilder from "./WorksheetBuilder";
 
 /** One subject within a section: its papers (Past papers), its published documents (Topicals, Notes), or what the generator will offer. */
 export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sectionId: ResourceSectionId; subjectSlug: string }) {
@@ -31,7 +33,9 @@ export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sect
           </p>
         </div>
       </header>
-      {section.tool ? (
+      {section.tool && subjectSyllabus(subject.code) ? (
+        <WorksheetBuilder subject={subject} />
+      ) : section.tool ? (
         <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
           <p>The worksheet generator for {subject.name} opens once its question bank is ready.</p>
         </section>

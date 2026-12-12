@@ -8,7 +8,7 @@
 //   palm rejection once a pen is seen, the pen's eraser end, one eraser sweep as one undo step, undo and redo per page;
 // - a notebook switches between Type and Write; a PDF between selecting text, placing text or a comment, and ink.
 // Nothing here is a second format: notebooks keep their ink and text layers, PDFs their sylf-pdf/1 pages, as before.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Y from "yjs";
 import { Download, FileDown, History, ImagePlus, Info, Palette, Save, Type } from "lucide-react";
 import { usePagedView, NO_SELECTION, ZOOM_STEP } from "@/app/components/pdf-reader/paged-view";
@@ -135,24 +135,26 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   }, [pdf, assetKey, library]);
   const sourceSizes = pdfSources?.key === assetKey ? pdfSources.sizes : null;
   // A page is written on only once its original's geometry matches what the page records, so ink always lands where it was drawn.
-  for (const page of pages) {
-    if (!page.originalAssetId) { verified.current.add(page.pageId); continue; }
-    const size = sourceSizes?.get(page.originalAssetId)?.[page.sourcePage ?? 0];
-    if (size && Math.abs(size.width - page.width) < 0.01 && Math.abs(size.height - page.height) < 0.01) verified.current.add(page.pageId);
-    else verified.current.delete(page.pageId);
-  }
+  const verifiedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const page of pages) {
+      const size = page.originalAssetId ? sourceSizes?.get(page.originalAssetId)?.[page.sourcePage ?? 0] : undefined;
+      if (!page.originalAssetId || (size && Math.abs(size.width - page.width) < 0.01 && Math.abs(size.height - page.height) < 0.01)) ids.add(page.pageId);
+    }
+    return ids;
+  }, [pages, sourceSizes]);
+  useLayoutEffect(() => { verified.current = verifiedIds; }, [verifiedIds]);
   const mismatch = (page: Page) => {
     const size = page.originalAssetId ? sourceSizes?.get(page.originalAssetId)?.[page.sourcePage ?? 0] : undefined;
-    return size && !verified.current.has(page.pageId) ? "This page's coordinates do not match its original PDF. Writing is paused; export a recovery copy before changing it." : undefined;
+    return size && !verifiedIds.has(page.pageId) ? "This page's coordinates do not match its original PDF. Writing is paused; export a recovery copy before changing it." : undefined;
   };
 
   // ── Open pages ───────────────────────────────────────────────────────────────────────────────────────────────────────────
   const paperFor = useRef<(pageId: string) => InkPaper | undefined>(() => undefined);
-  paperFor.current = (pageId) => papers.get(pageId)?.paper;
+  useLayoutEffect(() => { paperFor.current = (pageId) => papers.get(pageId)?.paper; });
   const [sources, setSources] = useState<PageSources | null>(null);
   useEffect(() => {
     const next = new PageSources({ library, documentId: note.id, kind: pdf ? "pdf" : "notebook", paperFor: (id) => paperFor.current(id), verified: pdf ? (id) => verified.current.has(id) : undefined, onError: fail });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- an external resource that must exist only between mount and cleanup
     setSources(next);
     return () => { next.close(); setSources((now) => (now === next ? null : now)); };
   }, [library, note.id, pdf, fail]);
@@ -163,7 +165,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const [tool, setTool, penSeen] = useInkTool(store, pdf ? READER_START : NOTE_START);
   const [mode, setMode] = useState<"type" | "write">(() => (descriptor.streams[0]?.adapter === INK_ADAPTER ? "write" : "type"));
   const [pdfTool, setPdfTool] = useState<PdfTool>("ink");
-  const [selection, setSelection] = useState<{ page: string; ids: string[] } | null>(null);
+  const [pickedSelection, setSelection] = useState<{ page: string; ids: string[] } | null>(null);
   const [touched, setTouched] = useState<string | null>(null);
   const [selectedBox, setSelectedBox] = useState("body");
   const [panel, setPanel] = useState<null | "pages" | "search" | "paper" | "arrange">(null);
@@ -173,7 +175,8 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const onSelection = useCallback((page: string, ids: string[]) => setSelection(ids.length ? { page, ids } : null), []);
   const onActivate = useCallback((pageId: string) => setTouched((was) => (was === pageId ? was : pageId)), []);
   const writing = pdf ? pdfTool === "ink" : mode === "write";
-  useEffect(() => { if (!writing) setSelection(null); }, [writing]);
+  // A lasso selection belongs to writing: leaving it lets the selection go.
+  const selection = writing ? pickedSelection : null;
 
   // The page in hand is the one last touched while it is near the view, else the one in view: undo, the selection and typing follow it.
   const touchedIndex = touched ? pages.findIndex((p) => p.pageId === touched) : -1;
@@ -217,7 +220,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   // Leaving saves every open page, then where you were: the page in view and how far down it.
   const where = useRef({ pageId: currentPage?.pageId, ratio: 0, zoom: 1, offset: 0 });
   const row = stack.rows[current];
-  where.current = { pageId: currentPage?.pageId, ratio: row ? Math.max(0, Math.min(1, (paged.offset.current.y - row.top) / row.height)) : 0, zoom, offset: row ? paged.offset.current.y - row.top : 0 };
+  useLayoutEffect(() => { where.current = { pageId: currentPage?.pageId, ratio: row ? Math.max(0, Math.min(1, (paged.offset.current.y - row.top) / row.height)) : 0, zoom, offset: row ? paged.offset.current.y - row.top : 0 }; });
   const textLeaves = useRef(new Set<() => Promise<void>>());
   const keepTextLeave = useCallback((leave?: () => Promise<void>) => { if (leave) textLeaves.current.add(leave); return () => { if (leave) textLeaves.current.delete(leave); }; }, []);
   useEffect(() => {
@@ -306,14 +309,14 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
 
   // ── Selection on the page ────────────────────────────────────────────────────────────────────────────────────────────────
   const selectionScene = selection ? sources?.get(selection.page)?.scene : undefined;
-  const selectionActions: SelectionActions | null = selection && selectionScene ? {
+  const selectionActions = useMemo<SelectionActions | null>(() => (selection && selectionScene ? {
     count: selection.ids.length,
     remove: () => { selectionScene.remove(selection.ids); setSelection(null); },
     bigger: () => selectionScene.scale(selection.ids, 1.15),
     smaller: () => selectionScene.scale(selection.ids, 1 / 1.15),
     recolor: (color) => selectionScene.recolor(selection.ids, color),
     arrange: pdf ? undefined : () => setPanel("arrange"),
-  } : null;
+  } : null), [selection, selectionScene, pdf]);
 
   // ── Keys ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   useEffect(() => {

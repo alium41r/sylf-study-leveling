@@ -32,16 +32,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const sample = [10, 20, 0.5, 0, 0, 0, 0, 0] as [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
 const inkStyle = {
   tool: "pen" as const,
   color: "#242830",
@@ -50,14 +40,6 @@ const inkStyle = {
   brush: "perfect-freehand/1.2.3:sylf-1" as const,
 };
 
-function transfer() {
-  const data = new Map<string, string>();
-  return {
-    files: [] as File[],
-    setData: (type: string, value: string) => data.set(type, value),
-    getData: (type: string) => data.get(type) || "",
-  } as unknown as DataTransfer;
-}
 
 async function createTestLibrary() {
   const libraryId = newId();

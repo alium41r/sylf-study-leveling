@@ -87,9 +87,9 @@ export function openPdfSource(input: PdfInput): PdfSource {
       canvas.height = scratch.height;
       canvas.getContext("2d")?.drawImage(scratch, 0, 0);
     },
-    async withDocument(use) {
+    async withDocument(run) {
       if (released) throw new Error("This PDF is closed.");
-      return use((await held.doc).doc);
+      return run((await held.doc).doc);
     },
     async textLayer(index, container, scale) {
       if (released) return () => undefined;

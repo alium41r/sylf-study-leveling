@@ -94,10 +94,12 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
 
   // ── Layout: the shared paged view (paged-view.ts) ─────────────────────────────────────────────────────────────────────────
   const paged = usePagedView({ sizes, gap: GAP });
-  const { area, scroller, stage, view, zoom, scale, stack, scroll: clamped, current, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, zoomBy, fitWidth, slice, near } = paged;
+  const { area, scroller, stage, view, zoom, scale, stack, current, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, zoomBy, fitWidth, slice, near } = paged;
 
   // ── Pages, the page in hand and its undo history ─────────────────────────────────────────────────────────────────────────
   const [active, setActive] = useState(0);
+  // Scenes are a lazily filled cache of external objects (one per page of this sync), read while rendering by design.
+  // eslint-disable-next-line react-hooks/refs -- the cache is keyed by its sync, so a render never sees another document's scene
   const activeScene = sizes?.length ? sceneAt(Math.min(active, sizes.length - 1)) : null;
   const [, setFace] = useState(0);
   useEffect(() => (activeScene ? watchScene(activeScene, () => setFace((n) => n + 1)) : undefined), [activeScene]);
@@ -144,6 +146,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
           <div ref={scroller} className={s.scroller} onScroll={onScroll} onWheel={stopGlide} tabIndex={0} aria-label="Pages">
             {sizes && source && sync && view.width ? (
               <div style={{ position: "relative", width: stack.width, height: stack.height }}>
+                {/* eslint-disable-next-line react-hooks/refs -- pages read their scene from the per-sync cache above */}
                 {stack.rows.map((row, index) => {
                   if (!near(row)) return <div key={index} className={s.placeholder} style={{ top: row.top, left: row.left, width: row.width, height: row.height }} />;
                   const scene = sceneAt(index);

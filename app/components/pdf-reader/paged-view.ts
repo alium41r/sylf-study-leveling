@@ -92,7 +92,6 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
       const { scroll: kept } = pinchTarget(before, stack, view, offset.current, { x: 0, y: 0 }, { x: 0, y: 0 });
       offset.current = kept;
       el.scrollLeft = kept.x; el.scrollTop = kept.y;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the scroll that keeps the page in place belongs to this layout
       setScroll(kept);
     }
   }, [stack, view]);

@@ -47,11 +47,9 @@ function Block({ block, index }: { block: TextBlock; index: number }): ReactNode
 }
 
 function Blocks({ blocks }: { blocks: TextBlock[] }) {
-  let number = 0;
-  return <>{blocks.map((block) => {
-    number = block.type === "numberedListItem" ? number + 1 : 0;
-    return <Block key={block.id} block={block} index={number} />;
-  })}</>;
+  // A numbered item counts on from the one before it; anything else starts the count again.
+  const numbers = blocks.reduce<number[]>((list, block, i) => [...list, block.type === "numberedListItem" ? (list[i - 1] ?? 0) + 1 : 0], []);
+  return <>{blocks.map((block, i) => <Block key={block.id} block={block} index={numbers[i]} />)}</>;
 }
 
 function StaticText({ doc, fragment = "body" }: { doc: Y.Doc; fragment?: string }) {

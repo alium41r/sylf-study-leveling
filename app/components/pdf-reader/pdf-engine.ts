@@ -37,6 +37,8 @@ export interface PdfSource {
    * Only Notes asks for it, for the page being read; it is never drawn for pages scrolled past.
    */
   textLayer(index: number, container: HTMLElement, scale: number): Promise<() => void>;
+  /** One rectangle of a page (page units, top-left origin) drawn at `scale` pixels per unit into a new canvas, without drawing the rest of the page. */
+  renderRect(index: number, rect: { x: number; y: number; width: number; height: number }, scale: number): Promise<HTMLCanvasElement>;
   /** Runs `use` with the open pdf.js document, for work over the whole file such as search. */
   withDocument<T>(use: (doc: PDFDocumentProxy) => Promise<T>): Promise<T>;
   release(): void;
@@ -86,6 +88,21 @@ export function openPdfSource(input: PdfInput): PdfSource {
       canvas.width = scratch.width;
       canvas.height = scratch.height;
       canvas.getContext("2d")?.drawImage(scratch, 0, 0);
+    },
+    async renderRect(index, rect, scale) {
+      if (released) throw new Error("This PDF is closed.");
+      const { doc } = await held.doc;
+      const page = await doc.getPage(index + 1);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.ceil(rect.width * scale));
+      canvas.height = Math.max(1, Math.ceil(rect.height * scale));
+      try {
+        // The whole page's viewport, shifted so the rectangle's corner is the canvas's: only that part is painted.
+        await page.render({ canvas, viewport: page.getViewport({ scale }), transform: [1, 0, 0, 1, -rect.x * scale, -rect.y * scale], background: "#ffffff" } as Parameters<typeof page.render>[0]).promise;
+      } finally {
+        page.cleanup();
+      }
+      return canvas;
     },
     async withDocument(run) {
       if (released) throw new Error("This PDF is closed.");

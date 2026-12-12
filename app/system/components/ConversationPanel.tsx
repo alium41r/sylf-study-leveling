@@ -5,6 +5,7 @@ import { SylvieIcon } from "@/app/components/icons";
 import type { QuotaInfo } from "@/app/components/AiPlannerPanel";
 import type { SystemChatSession } from "./SessionSidebar";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
+import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/ImageDrop";
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
 import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
@@ -31,7 +32,9 @@ export default function ConversationPanel({ sessionId, chatQuota, modelPref, isD
   const retryStep = useCallback((title: string) => { void sendChat(`Retry the step "${title}"`); }, [sendChat]);
   const { draft: input, setDraft: setInput } = chat;
   const exhausted = chat.quotaReached || (chatQuota && !chatQuota.unlimited && chatQuota.remaining === 0);
-  return <div className={styles.surface}>
+  const drop = useImageDrop(chat.media.addFiles, !chat.busy && !chat.loading);
+  return <div className={styles.surface} {...drop.dropProps}>
+    <ImageDropOverlay visible={drop.dragging} />
     <ChatConversation messages={chat.messages} busy={chat.busy} loading={chat.loading} historyError={chat.historyError} viewKey={chat.viewKey}
       onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference} showModels={isDevMode} onAnswer={answer} onRetryStep={retryStep}
       empty={<div className={styles.empty}><SylvieIcon size={38} /><h2>What can I help you with?</h2>

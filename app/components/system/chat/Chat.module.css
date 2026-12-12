@@ -1,4 +1,4 @@
-.surface { display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; height:100%; color:var(--text-primary); font-family: var(--aloft-font-interface); }
+.surface { position:relative; display:flex; flex:1; flex-direction:column; min-height:0; min-width:0; height:100%; color:var(--text-primary); font-family: var(--aloft-font-interface); }
 .conversation { position:relative; flex:1; min-height:0; min-width:0; }
 .transcript { height:100%; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; overflow-anchor:none; }
 .flow { width:100%; max-width:840px; margin:0 auto; padding:28px 28px 18px; display:flex; flex-direction:column; gap:28px; }
@@ -101,3 +101,7 @@
 /* Inline Markdown inside a control (a quiz choice, a question): phrasing only, inheriting the control's type. */
 .inlineText { font:inherit; color:inherit; overflow-wrap:anywhere; }
 .inlineText code { color:var(--accent-text); font-size:.9em; background:var(--surface-2); border-radius:4px; padding:1px 4px; }
+
+/* Dropping images on Sylvie's chat. */
+.dropOverlay { position:absolute; inset:8px; z-index:20; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border:2px dashed var(--accent); border-radius: var(--aloft-radius-xl); background:color-mix(in srgb,var(--surface-1) 86%,transparent); color:var(--text-primary); font-size:13px; font-weight:500; pointer-events:none; backdrop-filter:blur(2px); }
+.dropOverlay svg { color:var(--accent); }

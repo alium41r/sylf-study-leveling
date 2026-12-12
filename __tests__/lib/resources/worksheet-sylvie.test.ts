@@ -33,6 +33,30 @@ describe("Sylvie's worksheet requests", () => {
     expect(resolved.ok && resolved.request.chapters).toEqual(["9231.1.4"]);
   });
 
+  it("takes every builder choice: subtopics, years, sessions, answers, chosen questions, focus and time", () => {
+    const id = "0b5b2c7e-4a7f-4f5e-9d42-6a1c2f3e4d5a";
+    const resolved = resolveWorksheetRequest({
+      subject: "9231", subtopics: ["Invariance"], fromYear: 2022, toYear: 2024, sessions: ["May/June", "oct/nov", "nonsense"],
+      template: "questions-then-answers", answersAt: "chapter", questionIds: [id, "not-an-id"], focus: "cover-all", minutes: 45,
+    });
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.request.concepts).toEqual(["9231.1.4.4.1"]);
+    expect(resolved.request.chapters).toEqual(["9231.1.4"]);
+    expect(resolved.request.years).toEqual([2022, 2024]);
+    expect(resolved.request.sessions).toEqual(["s", "w"]);
+    expect(resolved.request.answersAt).toBe("chapter");
+    expect(resolved.request.prefer).toEqual([id]);
+    expect([resolved.focus, resolved.minutes, resolved.questionsAsked]).toEqual(["cover-all", 45, false]);
+    expect(worksheetRequestSchema.safeParse(resolved.request).success).toBe(true);
+  });
+
+  it("reaches older sittings only when asked for by year", () => {
+    const older = resolveWorksheetRequest({ subject: "9231", chapters: ["Matrices"], paper: "1", fromYear: 2016 });
+    expect(older.ok && older.request.includeOlder).toBe(true);
+    expect(older.ok && older.request.years).toEqual([2016, 2100]);
+  });
+
   it("says what exists when nothing matches", () => {
     const resolved = resolveWorksheetRequest({ subject: "9231", chapters: ["Thermodynamics"] });
     expect(resolved.ok).toBe(false);
@@ -50,5 +74,6 @@ describe("Sylvie's worksheet requests", () => {
     expect(names("make me a worksheet on matrices")).toContain("buildWorksheet");
     expect(names("give me some past paper questions on polar curves")).toContain("buildWorksheet");
     expect(names("what is my streak?")).not.toContain("buildWorksheet");
+    expect(names("my exam is soon, give me questions on circular motion")).toEqual(expect.arrayContaining(["findQuestions", "buildWorksheet"]));
   });
 });

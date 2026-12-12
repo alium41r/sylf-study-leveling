@@ -13,6 +13,7 @@ import { SylvieIcon } from "@/app/components/icons";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import type { SylviePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import { consumePlannerHandoff, discardPlannerHandoff, PLANNER_HANDOFF_EVENT } from "@/lib/ai/sylvie/planner-handoff-client";
+import { rememberVisitChat, visitChat } from "@/lib/ai/sylvie/visit-chat";
 
 import styles from "../System.module.css";
 
@@ -212,7 +213,9 @@ export function SystemScreen() {
           // Never override an explicit user choice (deep link / new chat).
           if (!autoSelectRef.current) return prev;
           if (prev !== null && sessions.some((s: SystemChatSession) => s.id === prev)) return prev;
-          return sessions.length > 0 ? sessions[0].id : prev;
+          // Only the chat of this visit (today, Sylf still open) comes back; otherwise Sylvie opens on a new chat.
+          const remembered = visitChat();
+          return remembered !== null && sessions.some((s: SystemChatSession) => s.id === remembered) ? remembered : prev;
         });
       }
     } catch (e) {
@@ -224,7 +227,13 @@ export function SystemScreen() {
     fetchSessions();
   }, [fetchSessions]);
 
+  // The chat in view is this visit's chat until Sylf is closed or the day changes.
+  useEffect(() => {
+    if (activeSessionId !== null) rememberVisitChat(activeSessionId);
+  }, [activeSessionId]);
+
   const createNewChat = () => {
+    rememberVisitChat(null);
     autoSelectRef.current = false;
     setNewChatVersion(version => version + 1);
     setActiveSessionId(null);
@@ -252,6 +261,7 @@ export function SystemScreen() {
         method: "DELETE",
       });
       if (activeSessionId === id) {
+        rememberVisitChat(null);
         autoSelectRef.current = true;
         setActiveSessionId(null);
       }

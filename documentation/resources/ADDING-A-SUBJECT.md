@@ -9,7 +9,7 @@ Agents: the project skill `.claude/skills/resources-add-subject/SKILL.md` points
 - **Secrets stay in `.env.local`.** The scripts need `DIRECT_URL`, the `R2_*` values and `DEEPSEEK_API_KEY`. Never print, echo or pass them through a tool parameter, never commit `.env.local`, and never put a PDF in `public/` or in git (`a-level-resources/` is ignored). The R2 bucket stays private.
 - **One database.** Local and production share it, so `import`, `publish`, `load`, `tag` and `review-apply` change what students see. Everything is imported as a draft and nothing reaches a student until `publish`; tags reach worksheets only when `CONFIRMED`.
 - **This Mac has 8 GB of RAM.** Run one heavy script at a time, Vitest with `--maxWorkers=1 --exclude ".claude/**"`, and long scripts in the background.
-- **Money.** Downloading, importing and segmenting are free. Tagging calls DeepSeek Flash (9231's 312 papers cost a few dollars; the script prints its cost). The review uses Claude Haiku subagents.
+- **Money.** Downloading, importing and segmenting are free. Tagging calls DeepSeek Flash and prints its cost (9618's 886 questions cost $0.37). The review uses Claude Haiku subagents when there are many uncertain parts; a few dozen can be reviewed directly.
 
 ## 1. Catalog and download
 
@@ -111,4 +111,4 @@ node scripts/resources/question-bank.mjs status --subject <code>
 | Subject | Papers | Bank | Notes |
 | --- | --- | --- | --- |
 | Further Mathematics 9231 | 312 | Tagged, Haiku-reviewed | The first subject; segmenter written for it. |
-| Computer Science 9618 | 282 | Tagged | Footer-zone mark brackets taught to the segmenter; skills `define`, `describe`, `trace`, `write-code`, `draw` added. Paper 4 answers live in an evidence document, so its mark schemes are code listings. |
+| Computer Science 9618 | 282 files, 118 question papers | 886 questions, 3,017 parts, all confirmed (DeepSeek $0.37; 15 uncertain parts reviewed by hand) | Five segmenter fixes (see the table above); skills `define`, `describe`, `trace`, `write-code`, `draw` added. The review showed three gaps in the first tree, appended as concepts: IDE features and good practice in Paper 2, assembly language in Paper 3. Expect a first tree to miss topics a paper examines outside its own syllabus section. |

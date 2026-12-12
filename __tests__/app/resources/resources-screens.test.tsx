@@ -103,8 +103,8 @@ describe("Resources screens", () => {
   });
 
   it("says the generator waits for its question bank", () => {
-    render(<ResourceSubjectScreen sectionId="worksheet-generator" subjectSlug="computer-science" />);
-    expect(screen.getByText("The worksheet generator for Computer Science opens once its question bank is ready.")).toBeTruthy();
+    render(<ResourceSubjectScreen sectionId="worksheet-generator" subjectSlug="physics" />);
+    expect(screen.getByText("The worksheet generator for Physics opens once its question bank is ready.")).toBeTruthy();
   });
 
   it("keeps a loaded list in the client cache, so going back paints without waiting", async () => {

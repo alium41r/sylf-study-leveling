@@ -149,6 +149,7 @@ export const SYLLABUS_9618: SubjectSyllabus = {
           "Declare and assign variables and constants",
           "Use built-in functions, including string manipulation (LEFT, RIGHT, MID, LENGTH, and similar) and random numbers",
           "Use arithmetic, logical and string operators",
+          "Explain good programming practice: meaningful identifiers, comments, indentation and constants",
         ]],
         ["Constructs", ["Use selection: IF and CASE", "Use count-controlled, pre-condition and post-condition loops, and choose between them"]],
         ["Structured programming", [
@@ -167,6 +168,7 @@ export const SYLLABUS_9618: SubjectSyllabus = {
           "Choose normal, abnormal, extreme and boundary test data",
           "Complete a trace table",
           "Describe corrective, adaptive and perfective maintenance",
+          "Use IDE features for coding and debugging: breakpoints, variable watch, single stepping, auto-complete and error highlighting",
         ]],
       ]],
     ]),
@@ -238,6 +240,7 @@ export const SYLLABUS_9618: SubjectSyllabus = {
           "Describe low-level, imperative (procedural), object-oriented and declarative paradigms",
           "Explain object-oriented terms: class, object, attribute, method, encapsulation, inheritance, polymorphism, containment, getters and setters",
           "Write facts, rules and goals in a declarative language and work out the result of a goal",
+          "Write or trace a low-level program using the addressing modes",
         ]],
         ["File processing and exceptions", ["Describe how records are stored, found and updated in serial, sequential and random files", "Explain exception handling, with examples"]],
       ]],

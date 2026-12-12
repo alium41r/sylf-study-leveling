@@ -170,7 +170,7 @@ The design and its reasoning are in the [worksheet generator plan](worksheet-gen
 
 ## Trying it
 
-With an approved account, `/resources/past-papers/further-mathematics` shows the four 9231 papers; each opens its published sittings. `/resources/worksheet-generator/further-mathematics` builds a worksheet. `/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256; opening the same file again shows its ink.
+With an approved account, `/resources/past-papers/further-mathematics` shows the four 9231 papers; each opens its published sittings. `/resources/worksheet-generator/further-mathematics` and `/resources/worksheet-generator/computer-science` build worksheets. `/dev/resources-reader` (development only) opens a PDF from the device, keyed by its SHA-256; opening the same file again shows its ink.
 
 ## Checks
 

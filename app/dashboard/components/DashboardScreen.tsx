@@ -8,7 +8,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Clock3,
   ArrowRight,
-  ArrowUpRight,
   Plus,
   TrendingUp,
   Lightbulb,
@@ -27,7 +26,7 @@ import {
   SystemWarningIcon,
   SystemBriefingIcon,
 } from "./DashboardIcons";
-import { PixelCompanionCard } from "./PixelCompanionCard";
+import { ProfileIdentityCard } from "./ProfileIdentityCard";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import {
@@ -192,14 +191,10 @@ export function DashboardScreen() {
 
           {/* Companion, progression and daily metrics share one compact overview. */}
           <section className={styles.characterRow} aria-label="Scholar Identity and Progression">
+            {/* While Sylf World is in development the overview shows the student's profile, not the pixel artwork
+                (PixelCompanionCard is kept for when World returns). */}
             <div className={styles.companionDisplay}>
-              <div className={styles.displayHeader}>
-                <span className={styles.displayLabel}>Your artwork</span>
-                <Link href="/locker?tab=identity" className={styles.lockerLink}>Locker <ArrowUpRight size={15} /></Link>
-              </div>
-              <div className={styles.companionStage}>
-                <PixelCompanionCard size="100%" />
-              </div>
+              <ProfileIdentityCard user={user} />
             </div>
 
             <div className={styles.progressionSummary}>

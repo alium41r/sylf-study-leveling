@@ -6,12 +6,9 @@ import {
   normalizeTimerPosition,
   resolveEffectiveTimerPosition,
   TIMER_POSITION_REGISTRY,
-  normalizeLayoutKey,
-  isValidLayoutKey,
-  DEFAULT_LAYOUT_KEY,
 } from "@/lib/focus-background-types";
 
-describe("Phase 3A: Focus Background Timer Position & Layout System", () => {
+describe("Phase 3A: Focus Background Timer Position", () => {
   describe("1. Timer Position Validation & Safety Registry", () => {
     it("contains exactly the allowed registry: auto, left, right, center", () => {
       expect(VALID_TIMER_POSITIONS).toEqual(["auto", "left", "right", "center"]);
@@ -93,26 +90,6 @@ describe("Phase 3A: Focus Background Timer Position & Layout System", () => {
       expect(resolveEffectiveTimerPosition("malformed-val", 0.85)).toBe("left");
       expect(resolveEffectiveTimerPosition("malformed-val", 0.15)).toBe("right");
       expect(resolveEffectiveTimerPosition("malformed-val", 0.5)).toBe("center");
-    });
-  });
-
-  describe("3. Layout Key Router & Safety Fallbacks", () => {
-    it("recognizes valid layout keys and defaults to classic", () => {
-      expect(isValidLayoutKey("classic")).toBe(true);
-      expect(isValidLayoutKey("anime")).toBe(true);
-      expect(isValidLayoutKey("landscape")).toBe(true);
-      expect(isValidLayoutKey("fantasy")).toBe(true);
-      expect(isValidLayoutKey("invalid-layout")).toBe(false);
-
-      expect(normalizeLayoutKey("classic")).toBe("classic");
-      expect(normalizeLayoutKey("anime")).toBe("anime");
-      expect(normalizeLayoutKey("landscape")).toBe("landscape");
-      expect(normalizeLayoutKey("fantasy")).toBe("fantasy");
-
-      // Corrupted key falls back to DEFAULT_LAYOUT_KEY ('classic')
-      expect(normalizeLayoutKey("unknown-future-key")).toBe(DEFAULT_LAYOUT_KEY);
-      expect(normalizeLayoutKey(null)).toBe(DEFAULT_LAYOUT_KEY);
-      expect(normalizeLayoutKey(undefined)).toBe(DEFAULT_LAYOUT_KEY);
     });
   });
 });

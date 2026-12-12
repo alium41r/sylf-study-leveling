@@ -15,6 +15,16 @@ import {
   type CollectionItem,
 } from "@/lib/system-collection";
 
+// Sylf World's switch (lib/sylf-world.ts). "Current System collection" covers the collection as it is with World on, which
+// is what switching it back on restores; "Collection while Sylf World is switched off" covers it as it ships now.
+const world = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/lib/sylf-world", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sylf-world")>()),
+  get WORLD_ENABLED() {
+    return world.enabled;
+  },
+}));
+
 vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => ({
     user: {
@@ -96,6 +106,7 @@ const responses: Record<string, unknown> = {
   },
 };
 beforeEach(() => {
+  world.enabled = true;
   vi.stubGlobal(
     "fetch",
     vi.fn(
@@ -193,5 +204,32 @@ describe("Current System collection", () => {
         (style) => style.id === "none" || style.id.startsWith("class_")
       )
     ).toBe(false);
+  });
+});
+
+describe("Collection while Sylf World is switched off", () => {
+  beforeEach(() => {
+    world.enabled = false;
+  });
+
+  it("leaves out Shop items, the companion and every link into the Locker", async () => {
+    render(<CollectionSettingsScreen />);
+    const index = screen.getByRole("complementary", { name: "Collection index" });
+    expect(within(index).getAllByRole("button").map((button) => button.querySelector("span")?.textContent)).toEqual([
+      "Backdrops",
+      "Audio library",
+      "Profile & keepsakes",
+      "Currency ledger",
+    ]);
+    expect(screen.queryByText("Owned items")).not.toBeInTheDocument();
+    expect(screen.queryByText("Available styles")).not.toBeInTheDocument();
+    // Opens on the first section still shown, with its own link.
+    expect(await screen.findByRole("region", { name: "Backdrops" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open gallery/ })).toHaveAttribute("href", "/settings/focus-backgrounds");
+    for (const name of [/Audio library/, /Profile & keepsakes/]) {
+      fireEvent.click(within(index).getByRole("button", { name }));
+      expect(screen.queryByRole("link", { name: /Open Acoustics|Profile Studio|Open Locker/ })).not.toBeInTheDocument();
+    }
+    expect(document.querySelector('a[href^="/locker"]')).toBeNull();
   });
 });

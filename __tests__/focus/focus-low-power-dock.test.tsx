@@ -12,6 +12,7 @@ vi.mock("@/app/components/AcousticsContext", () => ({
 
 vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => ({ token: "mock-token", user: { id: 1, name: "Test", email: "test@example.com" } }),
+  useOptionalUser: () => ({ id: 1, name: "Test", email: "test@example.com", resources: "approved" }),
 }));
 
 describe("Focus dock low power toggle", () => {

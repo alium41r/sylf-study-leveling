@@ -1,8 +1,8 @@
 // ============================================================================
 // Focus Timer Layout Router (Phase 3A)
 // ============================================================================
-// Selects the appropriate presentational layout component based on category
-// layoutKey. Guarantees clean fallback to ClassicTimerLayout on unknown keys.
+// Renders the one timer framing (Classic). Stored layout keys from older
+// versions ("anime", "landscape", "fantasy", ...) all normalise to it.
 // ============================================================================
 "use client";
 
@@ -10,9 +10,6 @@ import React, { memo, useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
 import { ClassicTimerLayout } from "./layouts/ClassicTimerLayout";
-import { AnimeTimerLayout } from "./layouts/AnimeTimerLayout";
-import { LandscapeTimerLayout } from "./layouts/LandscapeTimerLayout";
-import { FantasyTimerLayout } from "./layouts/FantasyTimerLayout";
 import { normalizeLayoutKey } from "@/lib/focus-background-types";
 import { FocusSessionBar } from "./FocusSessionBar";
 import {
@@ -63,19 +60,7 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
           // wrapper's own width/flex size stays fitted to the workspace.
           style={appliedScale !== DEFAULT_SCALE ? { zoom: appliedScale } : undefined}
         >
-          {(() => {
-            switch (normalizedKey) {
-              case "anime":
-                return <AnimeTimerLayout {...props} />;
-              case "landscape":
-                return <LandscapeTimerLayout {...props} />;
-              case "fantasy":
-                return <FantasyTimerLayout {...props} />;
-              case "classic":
-              default:
-                return <ClassicTimerLayout {...props} />;
-            }
-          })()}
+          <ClassicTimerLayout {...props} />
         </motion.div>
       </AnimatePresence>
     </>

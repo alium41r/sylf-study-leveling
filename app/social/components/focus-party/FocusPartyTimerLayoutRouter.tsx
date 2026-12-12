@@ -28,9 +28,6 @@ import {
   PrimaryTimerAction,
 } from "@/app/focus/components/layouts/FocusTimerDockProps";
 import { ClassicTimerDock } from "@/app/focus/components/layouts/ClassicTimerLayout";
-import { AnimeTimerDock } from "@/app/focus/components/layouts/AnimeTimerLayout";
-import { LandscapeTimerDock } from "@/app/focus/components/layouts/LandscapeTimerLayout";
-import { FantasyTimerDock } from "@/app/focus/components/layouts/FantasyTimerLayout";
 
 export interface FocusPartyTimerLayoutProps {
   myTimerState: FocusTimerState;
@@ -124,19 +121,7 @@ export const FocusPartyTimerLayoutRouter = memo(function FocusPartyTimerLayoutRo
       style={getTimerScaleStyle(props.placement?.size)}
     >
       <FocusPartyTimerPresentationAdapter {...props} layoutKey={normKey}>
-        {(dockProps) => {
-          switch (normKey) {
-            case "anime":
-              return <AnimeTimerDock {...dockProps} />;
-            case "landscape":
-              return <LandscapeTimerDock {...dockProps} />;
-            case "fantasy":
-              return <FantasyTimerDock {...dockProps} />;
-            case "classic":
-            default:
-              return <ClassicTimerDock {...dockProps} />;
-          }
-        }}
+        {(dockProps) => <ClassicTimerDock {...dockProps} />}
       </FocusPartyTimerPresentationAdapter>
     </div>
   );

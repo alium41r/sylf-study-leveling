@@ -48,6 +48,18 @@ Springs follow Native's Glide motion (lift for the plate, settle for the Marker,
 2. Keep one switcher, one rail and one persistence path. Do not add per-page navigation that duplicates them.
 3. Verify at desktop and mobile widths, in light and dark mode and with a custom accent.
 
+## 6. Sylf World in development (12 December 2026)
+
+Sylf World is unfinished, so the website ships with it switched off: `WORLD_ENABLED = false` in [`lib/sylf-world.ts`](../../../lib/sylf-world.ts). Nothing is deleted. Set it to `true` to bring every part back exactly as it was.
+
+While it is off:
+
+- **Switcher.** Sylf World stays in the bar and in the mobile drawer, tagged **Soon** (announced as "Sylf World, in development"). Its rail is empty (`destinationsFor` returns nothing for `world`), and choosing it opens `/locker` whatever was remembered. The drawer's World tab shows a short "In development" note instead of pages.
+- **World pages.** `/locker`, `/shop` and `/inventory` (and anything under them) show one in-development screen ([`app/components/world/WorldInDevelopment.tsx`](../../../app/components/world/WorldInDevelopment.tsx)) through `WorldGate` in each route's `layout.tsx`, and through `MobileRouteOutlet` on the mobile client. The pages never render. Redirects into the Locker (`/settings/profile`, `/companion-prototype`, `/dev/pixel-display`) land on the same screen. Your own `/profile/<username>` (the Dashboard's "View profile") normally opens Profile Studio in the Locker; while World is off it shows your profile in place, without the friend and block actions. Photo, banner and bio stay editable outside World: the profile popup (`PublicProfileModal`, opened from your avatar, for example in Social) carries the profile editor, and Social's settings edit the bio. The World APIs still answer.
+- **Links elsewhere.** Links into the Locker are hidden (`hidesWorldLink`): the acoustics island's "Locker ↗", the dashboard design lab's "Customize", and the Collection's links to the Locker. The Collection also leaves out its Items and Pixel companion sections and their counts, and the Archive leaves out its Shop, Locker items, Companion Customizer and Profile Studio entries.
+
+Tests: [`__tests__/lib/sylf-world.test.ts`](../../../__tests__/lib/sylf-world.test.ts), [`__tests__/app/world-routes.test.tsx`](../../../__tests__/app/world-routes.test.tsx), [`__tests__/profile/own-profile-world.test.tsx`](../../../__tests__/profile/own-profile-world.test.tsx), and the "switched off" cases in the navigation, sidebar, Collection and mobile Shop suites. The suites mock the switch on to keep covering World as it returns.
+
 ## Verification (4 December 2026)
 
 Vitest (navigation catalog, rail, switcher, foot, drawer, companion, notification polling), `tsc`, ESLint on the changed files, `npm run build`, `npm run mobile:build` and `npm run mobile:verify` pass. The UI was checked in the browser at 1280 × 800 and at a phone width, in dark and light mode with a custom accent, with a sample user and every `/api` request stubbed in the browser (no sign-in against the hosted database). A signed-in walk through real pages, and real phones, were not checked.

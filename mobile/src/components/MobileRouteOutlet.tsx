@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
 import { paperSlug, parseResourcesPath } from "@/lib/resources/catalog";
+import { WORLD_ENABLED, isWorldPath } from "@/lib/sylf-world";
+import { WorldInDevelopment } from "@/app/components/world/WorldInDevelopment";
 
 // ============================================================================
 // Route-Level Lazy Loading
@@ -348,6 +350,9 @@ function RouteLoadingSpinner() {
 
 export function MobileRouteOutlet() {
   const pathname = usePathname();
+
+  // 0. Sylf World (Locker, Shop) while it is switched off: the in-development screen, as the web's route layouts show.
+  if (!WORLD_ENABLED && isWorldPath(pathname)) return <WorldInDevelopment />;
 
   // 1. Exact-match migrated routes (canonical screens)
   const exactRenderer = MIGRATED_EXACT_ROUTES[pathname];

@@ -46,6 +46,9 @@ interface Props {
   onRedo(): void;
   status: SyncStatus;
   selection: ToolbarSelection | null;
+  /** No fullscreen button: the reader sits in a small window. */
+  compact?: boolean;
+  extra?: React.ReactNode;
 }
 
 export function Icon({ label, icon, pressed, ...rest }: { label: string; icon: React.ReactNode; pressed?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -137,7 +140,8 @@ export default function ReaderToolbar(p: Props) {
       <span className={s.status} data-status={p.status} role="status" aria-label={status.label} title={status.label}>{status.icon}</span>
       {/* The app's fullscreen button, here in the bar; the floating one hides while a reader is open (Reader). Phones keep
           theirs in the app's own top bar. */}
-      <span className={s.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>
+      {p.extra}
+      {p.compact ? null : <span className={s.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>}
 
       {p.selection ? (
         <div className={s.selection} role="toolbar" aria-label={`${p.selection.count} selected`}>

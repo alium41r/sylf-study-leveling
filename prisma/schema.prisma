@@ -1488,7 +1488,7 @@ model UserFocusBackground {
   focalX          Float?   @default(0.5)
   focalY          Float?   @default(0.5)
   timerPosition   String?  @default("auto")
-  layoutKey       String?  @default("classic") // 'classic' | 'anime' | 'landscape' | 'fantasy'
+  layoutKey       String?  @default("classic") // one framing, 'classic'; legacy 'anime' | 'landscape' | 'fantasy' rows are read as 'classic'
   fileSize        Int?
   mimeType        String?
   createdAt       DateTime @default(now())

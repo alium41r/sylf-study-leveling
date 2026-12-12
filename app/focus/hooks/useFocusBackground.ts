@@ -36,6 +36,7 @@ import {
 import {
   FocusBackgroundSource,
   UserFocusBackgroundClient,
+  normalizeLayoutKey,
 } from "@/lib/focus-background-types";
 import {
   FocusTimerCustomization,
@@ -887,7 +888,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
           } as FocusBackgroundClient,
           category: classicCategory,
           isClassic: false,
-          layoutKey: custom.layoutKey || "classic",
+          layoutKey: normalizeLayoutKey(custom.layoutKey),
         };
       }
       return null;
@@ -943,11 +944,10 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     customBackgroundQuota,
     customBackgroundsError,
     isClassic,
-    // Custom backgrounds map to their configured layoutKey (or "classic"); official uses category layoutKey
-    layoutKey:
-      activeSource === "custom"
-        ? (activeCustomBackground?.layoutKey || "classic")
-        : (activePresetOverride?.style || activeCategory.layoutKey || "classic"),
+    // There is one timer framing; stored layout keys are normalised to it.
+    layoutKey: normalizeLayoutKey(
+      activeSource === "custom" ? activeCustomBackground?.layoutKey : activeCategory.layoutKey
+    ),
 
     isPickerOpen,
     openPicker,

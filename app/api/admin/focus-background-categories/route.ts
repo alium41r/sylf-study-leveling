@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-admin";
-import { isValidLayoutKey, DEFAULT_LAYOUT_KEY, VALID_LAYOUT_KEYS } from "@/lib/focus-background-types";
+import { normalizeLayoutKey } from "@/lib/focus-background-types";
 
 export async function POST(req: NextRequest) {
   const auth = await requireAdmin(req);
@@ -51,20 +51,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // LayoutKey safety check
-    let safeLayoutKey = DEFAULT_LAYOUT_KEY;
-    if (layoutKey) {
-      if (isValidLayoutKey(layoutKey)) {
-        safeLayoutKey = layoutKey;
-      } else {
-        return NextResponse.json(
-          {
-            error: `Invalid layoutKey "${layoutKey}". Allowed keys: ${VALID_LAYOUT_KEYS.join(", ")}.`,
-          },
-          { status: 400 }
-        );
-      }
-    }
+    // There is one timer framing; any layoutKey an older client sends is
+    // accepted and stored as "classic".
+    const safeLayoutKey = normalizeLayoutKey(layoutKey);
 
     // Determine sort order
     let targetOrder = 0;

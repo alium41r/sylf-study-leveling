@@ -13,10 +13,7 @@ import { Crosshair, ImagePlus, Upload } from "lucide-react";
 import { AppearanceDialog } from "../../components/AppearanceDialog";
 import { FocusTimerLayoutPreview } from "@/app/focus/components/FocusTimerLayoutPreview";
 import {
-  LAYOUT_KEY_REGISTRY,
-  VALID_LAYOUT_KEYS,
   VALID_TIMER_POSITIONS,
-  type FocusTimerLayoutKey,
   type FocusTimerPosition,
   type UserFocusBackgroundClient,
 } from "@/lib/focus-background-types";
@@ -51,9 +48,6 @@ export function BackdropEditor({
   const [focalY, setFocalY] = useState(background?.focalY ?? 0.5);
   const [position, setPosition] = useState<FocusTimerPosition>(
     background?.timerPosition ?? "auto"
-  );
-  const [layout, setLayout] = useState<FocusTimerLayoutKey>(
-    background?.layoutKey ?? "classic"
   );
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -212,7 +206,6 @@ export function BackdropEditor({
         focalX,
         focalY,
         timerPosition: position,
-        layoutKey: layout,
       };
       let response: Response;
       if (background)
@@ -326,7 +319,7 @@ export function BackdropEditor({
                   </span>
                 )}
                 <FocusTimerLayoutPreview
-                  layoutKey={layout}
+                  layoutKey="classic"
                   timerPosition={position}
                   focalX={focalX}
                   focalY={focalY}
@@ -407,28 +400,6 @@ export function BackdropEditor({
                           ? "Automatic"
                           : value[0].toUpperCase() + value.slice(1)}
                       </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <span className={styles.fieldLabel} id="layout-label">
-                  Timer style
-                </span>
-                <div
-                  className={styles.styleOptions}
-                  role="group"
-                  aria-labelledby="layout-label"
-                >
-                  {VALID_LAYOUT_KEYS.map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      title={LAYOUT_KEY_REGISTRY[key].label}
-                      aria-pressed={layout === key}
-                      onClick={() => setLayout(key)}
-                    >
-                      {key[0].toUpperCase() + key.slice(1)}
                     </button>
                   ))}
                 </div>

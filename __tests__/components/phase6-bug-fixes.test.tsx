@@ -129,9 +129,9 @@ afterEach(() => {
 
 describe("Phase 6 Bug Fixes", () => {
   describe("1. /studio redirect", () => {
-    it("redirects /studio to /studio/backgrounds via Next.js server redirect", () => {
-      expect(() => StudioPage()).toThrow("NEXT_REDIRECT:/studio/backgrounds");
-      expect(navMocks.redirect).toHaveBeenCalledWith("/studio/backgrounds");
+    it("redirects /studio to the Studio in the System Hub via Next.js server redirect", () => {
+      expect(() => StudioPage()).toThrow("NEXT_REDIRECT:/settings/studio");
+      expect(navMocks.redirect).toHaveBeenCalledWith("/settings/studio");
     });
   });
 

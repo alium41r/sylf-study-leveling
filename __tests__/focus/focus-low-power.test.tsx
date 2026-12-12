@@ -48,7 +48,7 @@ describe("Focus low power", () => {
     const css = readFileSync(join(ROOT, "app/globals.css"), "utf8");
     const block = css.slice(css.indexOf('[data-focus-low-power="true"] .animate-pulse'));
     const rule = block.slice(0, block.indexOf("}") + 1);
-    for (const name of [".animate-pulse", ".animate-ping", ".classic-orbiting-bar", ".fantasy-glow-breathe"]) {
+    for (const name of [".animate-pulse", ".animate-ping"]) {
       expect(rule).toContain(`[data-focus-low-power="true"] ${name}`);
     }
     expect(rule).toContain("animation: none !important");

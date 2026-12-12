@@ -7,10 +7,6 @@ import type { UseFocusBackgroundReturn } from "@/app/focus/hooks/useFocusBackgro
 import { FocusTimerLayoutPreview } from "@/app/focus/components/FocusTimerLayoutPreview";
 import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
 import {
-  LAYOUT_KEY_REGISTRY,
-  VALID_LAYOUT_KEYS,
-} from "@/lib/focus-background-types";
-import {
   BACKDROP_BLUR_MAX,
   BACKDROP_DIM_MAX,
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
@@ -24,7 +20,6 @@ import {
   type ResolvedTimerPlacement,
   type TimerAlignChoice,
   type TimerHeightChoice,
-  type TimerStyleChoice,
   type TimerSurface,
   type TimerSurfaceSettings,
 } from "@/lib/focus-timer-customization";
@@ -46,7 +41,6 @@ export interface TimerLayoutBackdrop {
 
 const ALIGN_CHOICES: TimerAlignChoice[] = ["backdrop", "left", "center", "right"];
 const HEIGHT_CHOICES: TimerHeightChoice[] = ["backdrop", "top", "middle", "bottom"];
-const STYLE_CHOICES: TimerStyleChoice[] = ["backdrop", ...VALID_LAYOUT_KEYS];
 
 const subscribeHash = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -185,23 +179,6 @@ export function TimerLayoutSettings({
         </div>
 
         <div className={styles.layoutControls}>
-          <fieldset className={styles.controlGroup}>
-            <legend className={styles.fieldLabel}>Timer style</legend>
-            <div className={styles.styleChoices}>
-              {STYLE_CHOICES.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={settings.style === value}
-                  title={value === "backdrop" ? "Use each backdrop's own style" : LAYOUT_KEY_REGISTRY[value].label}
-                  onClick={() => update({ style: value })}
-                >
-                  {value === "backdrop" ? "Backdrop" : value[0].toUpperCase() + value.slice(1)}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
           <fieldset className={styles.controlGroup}>
             <legend className={styles.fieldLabel}>Position</legend>
             <div className={styles.positionRows}>

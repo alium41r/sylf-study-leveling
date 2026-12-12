@@ -2,7 +2,7 @@
 // Focus Timer Dock Presentation Contract
 // ============================================================================
 // Small, pure presentational contract consumed by all reusable timer dock
-// primitives (ClassicTimerDock, AnimeTimerDock, LandscapeTimerDock, FantasyTimerDock).
+// primitives (ClassicTimerDock).
 //
 // Key Architectural Boundaries:
 //   1. Engine Agnostic: Does NOT depend on Solo Pomodoro, Flowtime, quests,

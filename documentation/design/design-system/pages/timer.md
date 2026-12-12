@@ -60,7 +60,7 @@ This page-specific design direction overrides `MASTER.md` for `/timer`. It harmo
 
 ### Active Focus Session Bar (`/focus`)
 
-- `FocusTimerLayoutRouter` owns one shared `FocusSessionBar` above Classic, Anime, Landscape, and Fantasy timer layouts. The bar combines phase/paused state, mode, subject or quest title, and the existing environment picker action.
+- `FocusTimerLayoutRouter` owns one shared `FocusSessionBar` above the one timer framing, Classic (`app/focus/components/layouts/ClassicTimerLayout.tsx`, formerly "Landscape"; the earlier Classic, Anime and Fantasy framings were removed). Stored layout keys of any older framing normalise to Classic through `normalizeLayoutKey` in `lib/focus-background-types.ts`. The bar combines phase/paused state, mode, subject or quest title, and the existing environment picker action.
 - Keep the bar centered and compact, with a subdued translucent semantic surface, fine dividers, small regular text, and a steady status dot. Avoid animated dots, glow, shadows, bold uppercase environment labels, and a visible shortcut badge. The existing Alt+B shortcut remains available.
 - Below 640px, hide the mode and environment name to leave room for the subject; keep the environment icon button at least 44px square. Long titles truncate with full context in their title attributes. Keyboard focus remains visible.
 - Use the same presentation in inert environment previews. Timer engines, layout docking positions, shared party docks, and background preferences retain their existing owners. The mirror-tab notice reserves space above the bar.

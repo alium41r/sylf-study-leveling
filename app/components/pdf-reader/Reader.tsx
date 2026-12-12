@@ -40,11 +40,15 @@ export interface ReaderProps {
   onClose?: () => void;
   /** Shown over the pages, under the toolbar, once the document is open: a worksheet's index. */
   aside?: (nav: ReaderNav) => ReactNode;
+  /** A reader inside a small window (the Focus page's Resources tool): a slimmer bar without fullscreen, and the app's own bar stays. */
+  compact?: boolean;
+  /** One more control at the bar's end, such as the switch between a question paper and its mark scheme. */
+  extra?: ReactNode;
 }
 
-export default function Reader({ pdf, annotationKey, owner, title, onClose, aside }: ReaderProps) {
-  // While a reader is open its own bar carries fullscreen, so the app's floating bar stands aside (TopRightBar).
-  useEffect(() => markReaderOpen(), []);
+export default function Reader({ pdf, annotationKey, owner, title, onClose, aside, compact = false, extra }: ReaderProps) {
+  // While a full-page reader is open its own bar carries fullscreen, so the app's floating bar stands aside (TopRightBar).
+  useEffect(() => (compact ? undefined : markReaderOpen()), [compact]);
   // The open document, set only once pdf.js has read its pages; a stale one (another key) is never shown.
   const [opened, setOpened] = useState<{ key: string; source: PdfSource; sizes?: PdfPageSize[]; error?: string } | null>(null);
   useEffect(() => {
@@ -119,10 +123,12 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
   }, [activeScene, selection, sceneAt]);
 
   return (
-    <section className={s.reader} aria-label={title}>
+    <section className={s.reader} aria-label={title} data-compact={compact || undefined}>
       <ReaderToolbar
         title={title}
         onClose={onClose}
+        compact={compact}
+        extra={extra}
         tool={tool}
         onTool={setTool}
         mode={mode}

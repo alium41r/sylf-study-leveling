@@ -12,6 +12,11 @@ import {
   type WindowSize,
 } from "@/lib/focus-tool-window-preference";
 
+
+/** The Resources tool holds a PDF page, so it opens wider and taller than the other tools. */
+const resourcesWidth = (viewportWidth: number) => Math.max(320, Math.min(780, Math.round(viewportWidth * 0.55), viewportWidth - 32));
+const resourcesHeight = (viewportHeight: number) => Math.max(300, Math.min(920, viewportHeight - 160));
+
 export type WindowState = "open" | "minimized" | "maximized";
 
 export interface WindowRect {
@@ -312,10 +317,12 @@ export function useToolWindowManager({
     (toolId: NonNullable<ToolType>, x: number, y: number) => {
       const defaultWidth = isMobile
         ? viewport.width
+        : toolId === "resources"
+        ? resourcesWidth(viewport.width)
         : isTablet
         ? Math.min(380, viewport.width - 32)
-        : Math.min(420, Math.round(viewport.width * 0.45));
-      const defaultHeight = toolId === "calculator" ? 460 : Math.min(600, Math.round(viewport.height * 0.82));
+        : Math.min(toolId === "ai" ? 460 : 420, Math.round(viewport.width * 0.45));
+      const defaultHeight = toolId === "calculator" ? 460 : toolId === "resources" ? resourcesHeight(viewport.height) : Math.min(600, Math.round(viewport.height * 0.82));
       const size = !isMobile ? customSizes[toolId] : undefined;
 
       const bounds = getSafeBounds(toolId, size?.width ?? defaultWidth, size?.height ?? defaultHeight);
@@ -376,6 +383,8 @@ export function useToolWindowManager({
           ? 48
           : toolId === "calculator"
           ? 420
+          : toolId === "resources"
+          ? Math.round(viewport.height * 0.9)
           : Math.min(600, Math.round(viewport.height * 0.82));
         return {
           x: 0,
@@ -398,14 +407,18 @@ export function useToolWindowManager({
       }
 
       // Default Desktop layout dimensions
-      let windowWidth = isTablet
+      let windowWidth = toolId === "resources"
+        ? resourcesWidth(viewport.width)
+        : isTablet
         ? Math.min(380, viewport.width - 32)
-        : Math.min(420, Math.round(viewport.width * 0.45));
+        : Math.min(toolId === "ai" ? 460 : 420, Math.round(viewport.width * 0.45));
 
       let windowHeight = isMinimized
         ? 48
         : toolId === "calculator"
         ? 460
+        : toolId === "resources"
+        ? resourcesHeight(viewport.height)
         : Math.min(600, Math.round(viewport.height * 0.82));
 
       // A user-resized window keeps its size, shrunk to fit the viewport.

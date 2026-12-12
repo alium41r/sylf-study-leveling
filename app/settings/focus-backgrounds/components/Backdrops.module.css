@@ -553,14 +553,12 @@
   font-size: 12px;
   margin-bottom: 12px;
 }
-.positionOptions,
-.styleOptions {
+.positionOptions {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
 }
-.positionOptions button,
-.styleOptions button {
+.positionOptions button {
   min-width: 0;
   border: 1px solid var(--hub-line);
   border-radius: var(--aloft-radius-md);
@@ -570,8 +568,7 @@
   font-size: 11px;
   cursor: pointer;
 }
-.positionOptions button[aria-pressed="true"],
-.styleOptions button[aria-pressed="true"] {
+.positionOptions button[aria-pressed="true"] {
   color: var(--hub-accent);
   border-color: var(--accent-primary-mid);
   background: var(--accent-primary-dim);
@@ -836,12 +833,10 @@
   .quota p > span {
     font-size: 10px;
   }
-  .positionOptions,
-  .styleOptions {
+  .positionOptions {
     gap: 7px;
   }
-  .positionOptions button,
-  .styleOptions button {
+  .positionOptions button {
     font-size: 10px;
     padding-inline: 6px;
   }
@@ -970,35 +965,6 @@
 }
 .controlGroup > legend + * {
   clear: both;
-}
-.styleChoices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.styleChoices button {
-  min-width: 0;
-  min-height: 36px;
-  border: 1px solid var(--hub-line);
-  border-radius: 9px;
-  background: transparent;
-  padding: 8px 6px;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition:
-    background 0.18s,
-    color 0.18s,
-    border-color 0.18s;
-}
-.styleChoices button:hover {
-  color: var(--text-primary);
-}
-.styleChoices button[aria-pressed="true"] {
-  color: var(--hub-accent);
-  border-color: var(--accent-primary-mid);
-  background: var(--accent-primary-dim);
 }
 .positionRows {
   display: grid;

@@ -164,7 +164,7 @@ export function FocusBackgroundsSettingsScreen() {
     focalX: preview.focalX,
   });
   const soloOverridesBackdrop =
-    customization.solo.style !== "backdrop" || customization.solo.align !== "backdrop";
+    customization.solo.align !== "backdrop";
   const savePreset = (key: string, name: string, override: Parameters<typeof withPresetOverride>[2]) => {
     environment.updateTimerCustomization?.((current) => withPresetOverride(current, key, override));
     setNotice(override ? `${name} is customised on this device.` : `${name} is back to Sylf’s original.`);
@@ -340,12 +340,6 @@ export function FocusBackgroundsSettingsScreen() {
               </span>
             )}
             <dl>
-              <div>
-                <dt>Timer style</dt>
-                <dd>
-                  {preview.layout[0].toUpperCase() + preview.layout.slice(1)}
-                </dd>
-              </div>
               <div>
                 <dt>Placement</dt>
                 <dd>

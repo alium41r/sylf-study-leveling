@@ -9,6 +9,16 @@ const state = vi.hoisted(() => ({
   pathname: "/dashboard",
   push: vi.fn(),
   user: null as Record<string, unknown> | null,
+  // Sylf World's switch (lib/sylf-world.ts). Most of these tests cover the navigation as it is with World on, which is
+  // what switching it back on restores; "Sylf World switched off" covers the website as it ships now.
+  world: true,
+}));
+
+vi.mock("@/lib/sylf-world", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sylf-world")>()),
+  get WORLD_ENABLED() {
+    return state.world;
+  },
 }));
 
 const baseUser = {
@@ -75,6 +85,7 @@ beforeEach(() => {
   localStorage.clear();
   state.pathname = "/dashboard";
   state.user = { ...baseUser };
+  state.world = true;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => [] })));
 });
 
@@ -315,5 +326,47 @@ describe("Mobile drawer", () => {
     expect(mockLogout).toHaveBeenCalled();
     // The desktop switcher is not part of the drawer.
     expect(screen.queryByTestId("spaces-icon")).toBeNull();
+  });
+});
+
+describe("Sylf World switched off", () => {
+  beforeEach(() => {
+    state.world = false;
+  });
+
+  it("keeps Sylf World in the switcher, tagged as in development, leading to its in-development page", async () => {
+    localStorage.setItem("sylf.web.spaces.v1:1", JSON.stringify({ world: "shop" }));
+    await renderSidebar();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("spaces-icon"));
+    });
+    const bar = screen.getByRole("navigation", { name: "Spaces" });
+    const world = within(bar).getByRole("link", { name: "Sylf World, in development" });
+    expect(world).toHaveAttribute("href", "/locker");
+    expect(world.querySelector("[data-space-soon]")).toHaveTextContent("Soon");
+    expect(within(bar).getByRole("link", { name: "Home" }).querySelector("[data-space-soon]")).toBeNull();
+    expect(within(bar).getByRole("link", { name: "Workspace" })).toHaveAttribute("href", "/notes");
+  });
+
+  it("shows no Locker or Shop on the rail at a World address", async () => {
+    state.pathname = "/locker";
+    await renderSidebar();
+    expect(screen.getByRole("navigation", { name: "Sylf World pages" })).toBeInTheDocument();
+    expect(within(rail()).queryAllByRole("link")).toEqual([]);
+  });
+
+  it("shows the drawer's World tab as in development, with no pages", async () => {
+    await renderSidebar({ mobile: true });
+    const tabs = screen.getByRole("tablist", { name: "Spaces" });
+    const world = within(tabs).getByRole("tab", { name: "Sylf World, in development" });
+    await act(async () => {
+      fireEvent.click(world);
+    });
+    expect(world).toHaveAttribute("aria-selected", "true");
+    const panel = screen.getByRole("tabpanel");
+    expect(within(panel).queryAllByRole("link")).toEqual([]);
+    expect(within(panel).getByText("In development")).toBeInTheDocument();
+    expect(within(panel).queryByText("Locker")).toBeNull();
+    expect(within(panel).queryByText("Shop")).toBeNull();
   });
 });

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { dashboardData } = vi.hoisted(() => ({
   dashboardData: {
-    user: { name: "Scholar", level: 4, hunterRank: "E", totalStudyMinutes: 342, todayStudyMinutes: 134 },
+    user: { name: "Scholar", username: "scholar", avatarUrl: "/api/media/user/1/avatar", activeTitle: "Novice", level: 4, hunterRank: "E", totalStudyMinutes: 342, todayStudyMinutes: 134 },
     isLoading: false,
     quests: [], friends: [], onlineFriends: [], offlineFriends: [],
     briefings: [], insights: [], dismissBriefing: vi.fn(),
@@ -16,9 +16,6 @@ const { dashboardData } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/hooks/useDashboardData", () => ({ useDashboardData: () => dashboardData }));
-vi.mock("@/app/dashboard/components/PixelCompanionCard", () => ({
-  PixelCompanionCard: () => <div role="img" aria-label="Your dashboard companion" />,
-}));
 
 import { DashboardScreen } from "@/app/dashboard/components/DashboardScreen";
 
@@ -31,11 +28,16 @@ afterEach(() => {
 });
 
 describe("dashboard progression overview", () => {
-  it("presents progression and the existing daily metrics together with the companion", () => {
+  it("presents progression and the daily metrics beside the student's profile card", () => {
     render(<DashboardScreen />);
     const overview = within(screen.getByRole("region", { name: "Scholar Identity and Progression" }));
-    expect(overview.getByRole("img", { name: "Your dashboard companion" })).toBeInTheDocument();
-    expect(overview.getByRole("link", { name: "Locker" })).toHaveAttribute("href", "/locker?tab=identity");
+    // While Sylf World is in development the profile card stands in for the pixel artwork, and nothing links into World.
+    expect(overview.getByRole("img", { name: "Scholar's profile photo" })).toBeInTheDocument();
+    expect(overview.getByRole("heading", { name: "Scholar" })).toBeInTheDocument();
+    expect(overview.getByText("@scholar")).toBeInTheDocument();
+    expect(overview.getByText("Novice")).toBeInTheDocument();
+    expect(overview.getByRole("link", { name: "View profile" })).toHaveAttribute("href", "/profile/scholar");
+    expect(overview.queryByRole("link", { name: /Locker/ })).toBeNull();
     const metrics = within(overview.getByRole("region", { name: "Metrics" }));
     expect(metrics.getByText("4")).toBeInTheDocument();
     expect(metrics.getByText("Focus today")).toBeInTheDocument();

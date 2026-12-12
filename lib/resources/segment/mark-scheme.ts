@@ -71,7 +71,8 @@ export function segmentMarkScheme(pages: PageText[]): MarkSchemeResult {
       if (current) current.lines.push(line);
       continue;
     }
-    const labelText = line.items.filter((i) => i.x < columns.labelRight).map((i) => i.str).join("").replace(/\s+/g, "");
+    // A missing bracket in the scheme's own label ("3(b(iii)") is read as the label it means.
+    const labelText = line.items.filter((i) => i.x < columns.labelRight).map((i) => i.str).join("").replace(/\s+/g, "").replace(/^(\d{1,2}\([a-p])\(/, "$1)(");
     const label = LABEL.exec(labelText);
     if (label) {
       // A row's superscripts and fraction numerators sit a little above its label, so the page's text can give them first:

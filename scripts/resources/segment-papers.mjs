@@ -3,6 +3,10 @@
  * Finds every question, its parts, marks and mark-scheme rows in a subject's past papers, using lib/resources/segment/.
  *
  *   node scripts/resources/segment-papers.mjs --subject 9231 [--folder a-level-resources] [--only 9231_s21_qp_12]
+ *   node scripts/resources/segment-papers.mjs --subject 9231 --compare   # after changing lib/resources/segment/
+ *
+ * `--compare` segments again in memory and reports every paper whose questions, parts, marks, scheme labels or pass/fail
+ * differ from the stored results, writing nothing: run it for each subject already in the bank after a segmenter change.
  *
  * Reads question papers and their mark schemes from the local library folder, checks each against its paper's total from
  * the syllabus tree, and writes one JSON file per paper to <folder>/question-bank/<code>/, plus a summary. Nothing is sent
@@ -27,7 +31,7 @@ const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme, refineSchemeReg
 const { parsePastPaperName } = await import("../../lib/resources/filenames.ts");
 const { syllabusPaper } = await import("../../lib/resources/syllabus/index.ts");
 
-const { values } = parseArgs({ options: { subject: { type: "string" }, folder: { type: "string", default: "a-level-resources" }, only: { type: "string" } } });
+const { values } = parseArgs({ options: { subject: { type: "string" }, folder: { type: "string", default: "a-level-resources" }, only: { type: "string" }, compare: { type: "boolean", default: false } } });
 if (!values.subject) {
   console.error("Usage: node scripts/resources/segment-papers.mjs --subject <code> [--folder a-level-resources] [--only <file stem>]");
   process.exit(2);
@@ -72,6 +76,29 @@ async function tidyCrops(paper, questions, schemes) {
 }
 
 const out = join(folder, "question-bank", values.subject);
+
+if (values.compare) {
+  const { readFile } = await import("node:fs/promises");
+  const shape = (questions, schemeOf) =>
+    JSON.stringify(questions.map((q) => [q.label, q.marks, q.text, q.parts.map((p) => [p.label, p.marks, p.text, (schemeOf(p) ?? []).map((e) => e.label)])]));
+  let same = 0;
+  const changed = [];
+  for (const paper of papers) {
+    let stored;
+    try { stored = JSON.parse(await readFile(join(out, `${paper.stem}.json`), "utf8")); } catch { changed.push(`${paper.stem}: no stored result`); continue; }
+    const spec = syllabusPaper(values.subject, paper.name.component);
+    const qp = segmentQuestionPaper(await readPdfText(paper.path), { expectedTotal: spec?.marks });
+    const ms = paper.ms ? segmentMarkScheme(await readPdfText(paper.ms)) : { entries: [], issues: [{ code: "mark-scheme-missing" }] };
+    const paired = pairMarkScheme(qp.questions, ms.entries);
+    const passed = qp.issues.length + ms.issues.length + paired.issues.length === 0;
+    if (passed !== stored.passed) changed.push(`${paper.stem}: ${stored.passed ? "passed" : "failed"} before, ${passed ? "passes" : "fails"} now`);
+    else if (shape(qp.questions, (p) => paired.schemes.get(p.label)) !== shape(stored.questions, (p) => p.markScheme)) changed.push(`${paper.stem}: questions or parts differ`);
+    else same += 1;
+  }
+  console.log(`${same} of ${papers.length} papers segment as stored.${changed.length ? `\n  ${changed.join("\n  ")}` : ""}`);
+  process.exit(0);
+}
+
 await mkdir(out, { recursive: true });
 const summary = { subject: values.subject, generatedAt: new Date().toISOString(), papers: 0, passed: 0, questions: 0, parts: 0, review: [] };
 for (const paper of papers) {

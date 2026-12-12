@@ -3,7 +3,8 @@
 // name something outside the syllabus. Pure: the script in scripts/resources/question-bank.mjs does the calls and storage.
 import { chapterConcepts, conceptPlace, type SyllabusPaper } from "../syllabus";
 
-export const SKILLS = ["show-that", "proof", "sketch", "solve", "calculate", "interpret", "hypothesis-test", "explain", "derive"] as const;
+// Append-only: skills are stored against tagged parts. The last five serve Computer Science.
+export const SKILLS = ["show-that", "proof", "sketch", "solve", "calculate", "interpret", "hypothesis-test", "explain", "derive", "define", "describe", "trace", "write-code", "draw"] as const;
 export type Skill = (typeof SKILLS)[number];
 
 export interface TagPartInput {
@@ -45,7 +46,7 @@ export function taggingSystemPrompt(subjectName: string, paper: SyllabusPaper): 
     conceptList(paper),
     "",
     `Skills, choose 1 to 3: ${SKILLS.join(", ")}.`,
-    "Difficulty for a well-prepared A Level student on this paper: 1 routine recall or a single standard step; 2 standard method, a few steps; 3 several steps or a less familiar setting; 4 demanding, needs insight or careful algebra; 5 among the hardest marks on the paper.",
+    "Difficulty for a well-prepared A Level student on this paper: 1 routine recall or a single standard step; 2 standard method, a few steps; 3 several steps or a less familiar setting; 4 demanding, needs insight or careful, lengthy working; 5 among the hardest marks on the paper.",
     "standalone is true when the part can be answered without results from earlier parts (given values in the part itself count as standalone).",
     "confidence is how sure you are of the concepts, 0 to 1.",
     'Reply with JSON only: {"parts":[{"label":"3(a)","concepts":["<id>", ...],"skills":["..."],"difficulty":1-5,"standalone":true|false,"confidence":0-1}]}. Give the primary concept first, 1 to 4 concepts per part, one entry for every label asked.',
@@ -54,7 +55,7 @@ export function taggingSystemPrompt(subjectName: string, paper: SyllabusPaper): 
 
 export function taggingUserPrompt(input: TagQuestionInput): string {
   const labels = input.parts.map((p) => `${p.label} [${p.marks} mark${p.marks === 1 ? "" : "s"}]`).join(", ");
-  return `Question text (extracted from a PDF; mathematics may be garbled):\n"""\n${input.text.slice(0, 6000)}\n"""\nTag these parts: ${labels}.`;
+  return `Question text (extracted from a PDF; mathematics, code layout and diagrams may be garbled):\n"""\n${input.text.slice(0, 6000)}\n"""\nTag these parts: ${labels}.`;
 }
 
 export interface ReadTagsResult {

@@ -83,6 +83,35 @@ describe("question finder", () => {
   it("reports a paper whose marks do not add up", () => {
     expect(segmentQuestionPaper(paper, { expectedTotal: 75 }).issues.map((i) => i.code)).toEqual(["total-mismatch"]);
   });
+
+  // Computer Science answer space runs to the foot of the page, so a part's bracket can sit below the footer's top edge,
+  // alone or at the end of the last dotted line.
+  it("keeps a mark bracket that sits in the footer zone at the foot of a full page", () => {
+    const result = segmentQuestionPaper([
+      cover,
+      page(2, [t("1", 50, 76, 6), t("(a)", 72, 76, 14), t("Write the five steps.", 95, 76, 120), dots(102), t("[5]", 533, 792, 12)]),
+      page(3, [t("(b)", 72, 76, 14), t("Declare the queue.", 95, 76, 120), t(".".repeat(90), 95, 793, 438), t("[3]", 533, 793, 12)]),
+    ], { expectedTotal: 8 });
+    expect(result.issues).toEqual([]);
+    expect(result.questions[0].parts.map((p) => [p.label, p.marks])).toEqual([["1(a)", 5], ["1(b)", 3]]);
+  });
+
+  it("reads array indexes, a table row ending in 'instructions' and a pointer-only page as what they are", () => {
+    const result = segmentQuestionPaper([
+      cover,
+      page(2, [
+        t("1", 50, 76, 6), t("Complete the trace table.", 72, 76, 140),
+        t("Index Value Mix[1] Mix[2] Mix[3] Mix[4]", 100, 110, 361), // a trace table's heading
+        t("Target [1] [2] [3] [4]", 316, 140, 182), // array index columns
+        t("uses a split cache for data and", 99, 170, 200), t("instructions", 99, 183, 60), // a table row, not the cover
+        t("[4]", 532, 220, 14),
+      ]),
+      page(3, [t("BLANK PAGE", 262, 62), t("Question 2 starts on page 4.", 214, 424, 150)]),
+      page(4, [t("2", 50, 76, 6), t("Describe a stack.", 72, 76, 100), t("[2]", 532, 100, 14)]),
+    ], { expectedTotal: 6 });
+    expect(result.issues).toEqual([]);
+    expect(result.questions.map((q) => [q.label, q.marks])).toEqual([["1", 4], ["2", 2]]);
+  });
 });
 
 // Landscape, as Cambridge mark schemes are: Question | Answer | Marks | Guidance, totals in the Marks column.
@@ -160,6 +189,14 @@ describe("mark scheme finder", () => {
     expect([first.label, first.total, second.label]).toEqual(["1", 4, "2"]);
     expect(first.regions[0].y + first.regions[0].height).toBeLessThan(240);
     expect(second.text.split("\n")[0]).toBe("1 4");
+  });
+
+  it("reads a scheme label missing a bracket, 3(b(iii), as 3(b)(iii)", () => {
+    const entries = segmentMarkScheme([msPage(6, [
+      t("3(b)(ii)", 78, 90, 34), t("One mark each", 122, 90, 70), t("M1 A1 A1", 512, 90, 40), t("3", 528, 120, 6),
+      t("3(b(iii)", 78, 150, 32), t("One mark for screenshot", 122, 150, 110), t("B1", 525, 150, 12), t("1", 528, 180, 6),
+    ])]).entries;
+    expect(entries.map((e) => [e.label, e.total])).toEqual([["3(b)(ii)", 3], ["3(b)(iii)", 1]]);
   });
 
   it("notices a scheme that marks a question the paper finder missed", () => {

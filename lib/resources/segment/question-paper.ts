@@ -7,11 +7,16 @@ import type { Line, PageText, QuestionPaperResult, Region, SegmentIssue, Segment
 
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
 const LETTERS = "abcdefghijklmnop";
-const MARK = /\[(\d{1,2})\]\s*$/;
+// Never glued to a name: "Mix[4]" ending a trace table's heading is an array element.
+const MARK = /(?<![A-Za-z0-9_])\[(\d{1,2})\]\s*$/;
+/** A row of array indexes heading a table ("[1] [2] [3] [4]"), which ends like a mark bracket but is not one. */
+const INDEX_ROW = /\[\d{1,2}\]\s+\[\d{1,2}\]\s*$/;
 /** Lines that close the paper's question content: blank pages, the lined page at the back, the copyright notice. */
 const END = /^BLANK PAGE$|Additional Page|If you use the following lined page|Permission to reproduce items|is part of Cambridge University Press|Cambridge Assessment International Education is part of/i;
 /** The cover's instructions, before any question. */
-const COVER = /READ THESE INSTRUCTIONS FIRST|^INSTRUCTIONS$|You must answer on the question paper|This document (?:has|consists of) \d+/i;
+const COVER = /READ THESE INSTRUCTIONS FIRST|You must answer on the question paper|This document (?:has|consists of) \d+/i;
+/** The cover's heading is in capitals; a table row ending in the word "instructions" is not a cover. */
+const COVER_HEADING = /^INSTRUCTIONS$/;
 /** Padding above a label, so the crop holds the whole line. */
 const PAD = 6;
 
@@ -29,11 +34,12 @@ export interface QuestionPaperOptions {
 export function segmentQuestionPaper(pages: PageText[], options: QuestionPaperOptions = {}): QuestionPaperResult {
   const { lines, bands } = documentLines(pages);
   const issues: SegmentIssue[] = [];
-  const coverPages = new Set(lines.filter((l) => COVER.test(l.text)).map((l) => l.page));
+  const coverPages = new Set(lines.filter((l) => COVER.test(l.text) || COVER_HEADING.test(l.text)).map((l) => l.page));
   const blank = new Set<number>();
   pages.forEach((_, i) => {
     const own = lines.filter((l) => l.page === i + 1);
-    if (!own.length || own.every((l) => /BLANK PAGE/i.test(l.text))) blank.add(i + 1);
+    // "Question 8(d) starts on page 18." under BLANK PAGE is a pointer, not content.
+    if (!own.length || own.every((l) => /BLANK PAGE|^Question \S+ (?:starts|continues) on (?:page \d+|the next page)\.?$/i.test(l.text))) blank.add(i + 1);
   });
   const body = lines.filter((l) => !coverPages.has(l.page) && !blank.has(l.page));
 
@@ -79,7 +85,7 @@ export function segmentQuestionPaper(pages: PageText[], options: QuestionPaperOp
         starts.push({ level: 2, label: `${question}${part ? `(${part})` : ""}(${subMatch[1]})`, line: index });
       }
     }
-    const mark = MARK.exec(line.text);
+    const mark = INDEX_ROW.test(line.text) ? null : MARK.exec(line.text);
     const last = line.items[line.items.length - 1];
     if (mark && question > 0 && last.x + last.width > 0.75 * width) marksAt.set(index, Number(mark[1]));
   });

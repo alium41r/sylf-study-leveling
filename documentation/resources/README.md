@@ -151,7 +151,7 @@ The reader is modelled on Sylf Native's Notes reader (`native/apps/sylf/src/spac
 
 ## Worksheets
 
-The design and its reasoning are in the [worksheet generator plan](worksheet-generator-plan.md). One deterministic engine chooses questions; the builder and Sylvie are two ways of filling in the same request.
+The design and its reasoning are in the [worksheet generator plan](worksheet-generator-plan.md). To add a subject from download to worksheets, follow [Adding a subject](ADDING-A-SUBJECT.md). One deterministic engine chooses questions; the builder and Sylvie are two ways of filling in the same request.
 
 - **Subjects plug in through data.** A subject needs a syllabus tree in `lib/resources/syllabus/<code>.ts` (papers → chapters → subtopics → concepts, with stable ids that are only ever appended) and a tagged bank. Nothing in the engine, layout or UI names a subject. The builder appears on a subject's Worksheet generator page only when `subjectSyllabus(code)` exists; others keep the placeholder.
 - **Question bank.** `scripts/resources/question-bank.mjs` segments each published question paper and mark scheme into questions and parts with page regions, tags each part (chapter, concepts, skills) with DeepSeek against the fixed tree, then `finish` groups near-identical parts into families (`assignFamilies`) and sets difficulty bands per paper. `review-export` / `review-apply` take uncertain tags through a review (Haiku for 9231) that confirms, retags or rejects. Only `CONFIRMED` parts of `PUBLISHED` papers reach a worksheet, and the same question set in two variants counts once (`distinctQuestions`).

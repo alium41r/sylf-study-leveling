@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { dashboardData } = vi.hoisted(() => ({
   dashboardData: {
-    user: { name: "Scholar", level: 4, hunterRank: "E", totalStudyMinutes: 342 },
+    user: { name: "Scholar", level: 4, hunterRank: "E", totalStudyMinutes: 342, todayStudyMinutes: 134 },
     isLoading: false,
     quests: [], friends: [], onlineFriends: [], offlineFriends: [],
     briefings: [], insights: [], dismissBriefing: vi.fn(),
@@ -38,7 +38,9 @@ describe("dashboard progression overview", () => {
     expect(overview.getByRole("link", { name: "Locker" })).toHaveAttribute("href", "/locker?tab=identity");
     const metrics = within(overview.getByRole("region", { name: "Metrics" }));
     expect(metrics.getByText("4")).toBeInTheDocument();
-    expect(metrics.getByText("5h 42m")).toBeInTheDocument();
+    expect(metrics.getByText("Focus today")).toBeInTheDocument();
+    expect(metrics.getByText("2h 14m")).toBeInTheDocument();
+    expect(metrics.getByText("5h 42m all-time")).toBeInTheDocument();
     expect(metrics.getByText("1 remaining")).toBeInTheDocument();
     expect(overview.getByRole("progressbar", { name: "Experience" })).toHaveAttribute("aria-valuetext", "223 of 318 XP, 70%");
   });

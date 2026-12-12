@@ -94,7 +94,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
 
   // ── Layout: the shared paged view (paged-view.ts) ─────────────────────────────────────────────────────────────────────────
   const paged = usePagedView({ sizes, gap: GAP });
-  const { area, scroller, stage, view, zoom, scale, stack, current, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, zoomBy, fitWidth, slice, near } = paged;
+  const { area, scroller, stage, view, zoom, scale, stack, current, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, zoomBy, fitWidth, slice, near, density, zoomPreview } = paged;
 
   // ── Pages, the page in hand and its undo history ─────────────────────────────────────────────────────────────────────────
   const [active, setActive] = useState(0);
@@ -142,10 +142,11 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
       />
       <div ref={area} className={s.area}>
         {error ? <p className={s.message} role="alert">{error}</p> : !sizes || !source ? <p className={s.message}>Opening…</p> : null}
-        <div ref={stage} className={s.stage}>
-          <div ref={scroller} className={s.scroller} onScroll={onScroll} onWheel={stopGlide} tabIndex={0} aria-label="Pages">
-            {sizes && source && sync && view.width ? (
-              <div style={{ position: "relative", width: stack.width, height: stack.height }}>
+        <div ref={scroller} className={s.scroller} onScroll={onScroll} onWheel={stopGlide} tabIndex={0} aria-label="Pages">
+          {sizes && source && sync && view.width ? (
+            // The sized box holds the scroll extent; the stage inside it is what a pinch scales.
+            <div style={{ position: "relative", width: stack.width, height: stack.height }}>
+              <div ref={stage} className={s.stage}>
                 {/* eslint-disable-next-line react-hooks/refs -- pages read their scene from the per-sync cache above */}
                 {stack.rows.map((row, index) => {
                   if (!near(row)) return <div key={index} className={s.placeholder} style={{ top: row.top, left: row.left, width: row.width, height: row.height }} />;
@@ -170,6 +171,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
                             onPanEnd={onPanEnd}
                             onPagePinch={onPagePinch}
                             onPenSeen={penSeen}
+                            density={density}
                           />
                         </div>
                       ) : null}
@@ -177,8 +179,8 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
                   );
                 })}
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
         {sizes?.length && source ? (
           <ReaderDock
@@ -186,6 +188,7 @@ export default function Reader({ pdf, annotationKey, owner, title, onClose, asid
             pages={sizes.length}
             onPage={goTo}
             zoom={zoom}
+            zoomPreview={zoomPreview}
             onZoomIn={zoom < MAX_ZOOM ? () => zoomBy(ZOOM_STEP) : undefined}
             onZoomOut={zoom > MIN_ZOOM ? () => zoomBy(1 / ZOOM_STEP) : undefined}
             onFit={zoom !== 1 ? fitWidth : undefined}

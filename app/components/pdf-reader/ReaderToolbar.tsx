@@ -4,6 +4,7 @@
 // corner of the pages (ReaderDock). Every label lives in aria-label and title, not on screen. Built from Aloft tokens, so
 // every theme, shape and colour the student chose applies.
 import { useEffect, useRef, useState } from "react";
+import { useShownZoom, type ZoomPreview } from "./paged-view";
 import {
   ArrowLeft, Check, CloudOff, Crosshair, Eraser, Hand, Highlighter, Lasso, LoaderCircle, Minus, PenLine, Plus, Redo2, Spline, Trash2,
   TriangleAlert, Undo2,
@@ -181,15 +182,18 @@ export function PageJump({ page, pages, onPage }: { page: number; pages: number;
 }
 
 /** Page and zoom, floating small in the corner of the pages. Pinch and Ctrl/⌘ + wheel zoom too. */
-export function ReaderDock({ page, pages, onPage, zoom, onZoomIn, onZoomOut, onFit }: {
+export function ReaderDock({ page, pages, onPage, zoom: laidOut, zoomPreview, onZoomIn, onZoomOut, onFit }: {
   page: number;
   pages: number;
   onPage(index: number): void;
   zoom: number;
+  /** A pinch in progress: the label follows the fingers. */
+  zoomPreview?: ZoomPreview;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onFit?: () => void;
 }) {
+  const zoom = useShownZoom(laidOut, zoomPreview);
   return (
     <div className={s.dock} role="toolbar" aria-label="Page and zoom">
       {pages ? <PageJump page={page} pages={pages} onPage={onPage} /> : null}

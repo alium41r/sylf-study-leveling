@@ -502,14 +502,14 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
       return (
         <PdfPageView key={page.pageId} page={page} row={rowBox} cut={cutOf(rowBox)} scale={scale} source={page.originalAssetId ? pdfSources?.map.get(page.originalAssetId) ?? null : null}
           open={open} failure={failure} pdfTool={locked && pdfTool !== "read" ? "read" : pdfTool} current={index === activeIndex} tool={tool} selection={chosen} onSelection={onSelection}
-          onTextSelection={setTextSelection} onPlace={onPlace} onPan={paged.onPan} onPanEnd={paged.onPanEnd} onPagePinch={paged.onPagePinch} onPenSeen={penSeen} onActivate={onActivate} />
+          onTextSelection={setTextSelection} onPlace={onPlace} onPan={paged.onPan} onPanEnd={paged.onPanEnd} onPagePinch={paged.onPagePinch} density={paged.density} onPenSeen={penSeen} onActivate={onActivate} />
       );
     }
     const { paper, adapt } = shownPaper(page);
     return (
       <NotebookPage key={page.pageId} library={library} documentId={note.id} page={page} row={rowBox} cut={cutOf(rowBox)} scale={scale} open={open} failure={failure} paper={paper}
         mode={locked ? "type" : mode} typing={typingPage === page.pageId && !locked} tool={tool} selection={chosen} onSelection={onSelection} onPan={paged.onPan} onPanEnd={paged.onPanEnd}
-        onPagePinch={paged.onPagePinch} onPenSeen={penSeen} onActivate={onActivate} displayColor={adapt ? adaptInk : undefined} renderBoxes={renderBoxes} />
+        onPagePinch={paged.onPagePinch} density={paged.density} onPenSeen={penSeen} onActivate={onActivate} displayColor={adapt ? adaptInk : undefined} renderBoxes={renderBoxes} />
     );
   }) : null;
 
@@ -545,10 +545,13 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
             <div className={s.skeletonPage} /><div className={s.skeletonPage} />
           </div>
         ) : null}
-        <div ref={stage} className={r.stage}>
-          <div ref={scroller} className={r.scroller} onScroll={paged.onScroll} onWheel={paged.stopGlide} tabIndex={0} aria-label="Pages">
-            {ready ? <div style={{ position: "relative", width: stack.width, height: stack.height }}>{pageViews}</div> : null}
-          </div>
+        <div ref={scroller} className={r.scroller} onScroll={paged.onScroll} onWheel={paged.stopGlide} tabIndex={0} aria-label="Pages">
+          {ready ? (
+            // The sized box holds the scroll extent; the stage inside it is what a pinch scales.
+            <div style={{ position: "relative", width: stack.width, height: stack.height }}>
+              <div ref={stage} className={r.stage}>{pageViews}</div>
+            </div>
+          ) : null}
         </div>
         {ready && pages.length ? (
           <ReaderDock
@@ -556,6 +559,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
             pages={pages.length}
             onPage={(index) => paged.goTo(index)}
             zoom={zoom}
+            zoomPreview={paged.zoomPreview}
             onZoomIn={zoom < MAX_ZOOM ? () => paged.zoomBy(ZOOM_STEP) : undefined}
             onZoomOut={zoom > MIN_ZOOM ? () => paged.zoomBy(1 / ZOOM_STEP) : undefined}
             onFit={zoom !== 1 ? paged.fitWidth : undefined}

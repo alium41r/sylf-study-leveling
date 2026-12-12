@@ -40,6 +40,8 @@ export interface PdfPageViewProps {
   onPan(dx: number, dy: number): void;
   onPanEnd(): void;
   onPagePinch(phase: "start" | "move" | "end", scale: number, x: number, y: number): void;
+  /** Writing surface density: 1 while a pinch shows the page scaled. */
+  density?: number;
   onPenSeen(): void;
   onActivate(pageId: string): void;
 }
@@ -162,6 +164,7 @@ function PdfPageView(p: PdfPageViewProps) {
               onPagePinch={p.onPagePinch}
               onPenSeen={p.onPenSeen}
               pagePoint={rotation ? toPage : undefined}
+              density={p.density}
             />
           </div>
         ) : null}

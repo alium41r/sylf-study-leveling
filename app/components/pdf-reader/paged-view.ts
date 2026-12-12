@@ -3,13 +3,15 @@
 // Ported from Sylf Native's PagedInk and page-pinch (native/apps/sylf/src/spaces/workspace/notes/pages/), on lib/notes/reader:
 // - the layout is `stackPages` at fit-width × zoom, with gaps that scale with the zoom, so a pinch previews every page exactly;
 // - a pinch only moves a stage on screen (the old layout shown where the new one will be) and the layout is committed once, when
-//   the fingers lift, together with its scroll, so letting go moves nothing (`pinchTarget`);
+//   the fingers lift, together with its scroll, so letting go moves nothing (`pinchTarget`). The stage is the content inside the
+//   scroller, not the scroller, so pinching out shows the pages around the old view rather than a shrinking window; while fingers
+//   are down, writing surfaces reach a whole view past the screen at 1× density (they are only being shown smaller);
 // - Ctrl/⌘ + wheel and a trackpad pinch (which browsers send as Ctrl + wheel) zoom about the pointer, at most once per frame;
 // - a finger moves the page and, when it lets go, the page glides to a stop;
 // - scroll is read into React state only in steps (SCROLL_STEP), well inside the margin the surfaces draw past the view, so a
 //   scroll frame re-renders nothing while ink is always drawn where it shows.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { clampPageScroll, clampZoom, fitScale, nearView, pageAt, pageOffset, pageSlice, pinchTarget, stackPages, type Box, type Point, type Stack, type Transform } from "@/lib/notes/reader";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { clampPageScroll, clampZoom, fitScale, nearView, pageAt, pageOffset, pageSlice, pinchTarget, SLICE_MARGIN, stackPages, type Box, type Point, type Stack, type Transform } from "@/lib/notes/reader";
 
 export const SCROLL_STEP = 40;
 export const ZOOM_STEP = 1.25;
@@ -28,6 +30,24 @@ export interface PagedViewOptions {
 
 // The OS setting or the student's own Aloft motion setting (the theme marks the root when motion is reduced).
 const reducedMotion = () => typeof window !== "undefined" && (document.documentElement.dataset.aloftMotionReduced === "true" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+/** The zoom a pinch is previewing, for a label that follows the fingers without re-rendering the pages. Null between pinches. */
+export interface ZoomPreview { get(): number | null; subscribe(listener: () => void): () => void }
+function zoomPreviewStore() {
+  let value: number | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => value,
+    set(next: number | null) { if (next !== value) { value = next; listeners.forEach((listener) => listener()); } },
+    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+const noPreview = () => () => {};
+const nothing = () => null;
+/** The zoom to show: the pinch's preview while fingers are down, otherwise `zoom`. */
+export function useShownZoom(zoom: number, preview?: ZoomPreview) {
+  return useSyncExternalStore(preview?.subscribe ?? noPreview, preview?.get ?? nothing, nothing) ?? zoom;
+}
 
 export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: PagedViewOptions) {
   const area = useRef<HTMLDivElement>(null);
@@ -96,7 +116,17 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
     }
   }, [stack, view]);
 
-  const paintStage = (t: Transform | null) => { if (stage.current) stage.current.style.transform = t ? `translate(${t.x}px, ${t.y}px) scale(${t.scale})` : ""; };
+  // `t` places the view's old picture on screen. The stage is the scrolled content, whose origin sits at minus the scroll, so the
+  // same picture needs the scroll folded in: screen = t + t.scale × (content − scroll) = −scroll + T + t.scale × content.
+  // `at` is the scroll the transform was worked out from (the pinch's), so the two can never disagree mid-glide.
+  const paintStage = (t: Transform | null, at: Point = offset.current) => {
+    const el = stage.current;
+    if (!el) return;
+    if (!t) { el.style.transform = ""; return; }
+    el.style.transform = `translate(${t.x + at.x - t.scale * at.x}px, ${t.y + at.y - t.scale * at.y}px) scale(${t.scale})`;
+  };
+  const [pinching, setPinching] = useState(false);
+  const [preview] = useState(zoomPreviewStore);
   const zoomAbout = useCallback((next: number, point: Point) => {
     const z = clampZoom(next);
     onZoomPreview?.(z);
@@ -165,17 +195,26 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
   const toView = (x: number, y: number): Point => { const rect = area.current?.getBoundingClientRect(); return rect ? { x: x - rect.left, y: y - rect.top } : { x, y }; };
   const onPagePinch = useCallback((phase: "start" | "move" | "end", factor: number, x: number, y: number) => {
     stopGlide();
-    if (phase === "start") { pinch.current = { zoom, start: toView(x, y), offset: { ...offset.current }, before: layoutAt(zoom) }; onZoomPreview?.(zoom); return; }
+    if (phase === "start") {
+      pinch.current = { zoom, start: toView(x, y), offset: { ...offset.current }, before: layoutAt(zoom) };
+      setPinching(true);
+      preview.set(zoom);
+      onZoomPreview?.(zoom);
+      return;
+    }
     const p = pinch.current;
     if (!p) return;
     const z = clampZoom(p.zoom * factor);
+    preview.set(z);
     onZoomPreview?.(z);
     const { scroll: at, transform } = pinchTarget(p.before, layoutAt(z), view, p.offset, p.start, toView(x, y));
-    if (phase === "move") { paintStage(transform); return; }
+    if (phase === "move") { paintStage(transform, p.offset); return; }
     pinch.current = null;
+    setPinching(false);
+    preview.set(null);
     if (z === zoom) { paintStage(null); scrollTo(at); return; }
     commit(z, at);
-  }, [zoom, layoutAt, view, commit, scrollTo, stopGlide, onZoomPreview]);
+  }, [zoom, layoutAt, view, commit, scrollTo, stopGlide, onZoomPreview, preview]);
 
   const clamped = clampPageScroll(scroll, stack, view);
   const current = stack.rows.length ? pageAt(stack.rows, clamped.y, view.height) : 0;
@@ -187,9 +226,12 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
     else scrollTo({ x: offset.current.x, y: top });
   }, [stack, gap, zoom, view.height, scrollTo]);
   const near = useCallback((row: Box) => nearView(row, clamped.y, view.height), [clamped.y, view.height]);
-  const slice = useCallback((row: Box) => pageSlice(row, clamped, view), [clamped, view]);
+  const reach = pinching ? { x: Math.max(SLICE_MARGIN, view.width), y: Math.max(SLICE_MARGIN, view.height) } : undefined;
+  const slice = useCallback((row: Box) => pageSlice(row, clamped, view, reach), [clamped, view, reach?.x, reach?.y]); // eslint-disable-line react-hooks/exhaustive-deps -- reach is two numbers
+  /** Pixel density for writing surfaces: 1 while a pinch shows them through the stage, so reaching further costs no more. */
+  const density = pinching ? 1 : undefined;
 
-  return { area, scroller, stage, view, zoom, scale, fit, stack, scroll: clamped, offset, current, layoutAt, commit, scrollTo, zoomAbout, zoomBy, fitWidth, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, near, slice };
+  return { area, scroller, stage, view, zoom, scale, fit, stack, scroll: clamped, offset, current, layoutAt, commit, scrollTo, zoomAbout, zoomBy, fitWidth, onScroll, onPan, onPanEnd, stopGlide, onPagePinch, goTo, near, slice, density, zoomPreview: preview as ZoomPreview };
 }
 export type PagedView = ReturnType<typeof usePagedView>;
 

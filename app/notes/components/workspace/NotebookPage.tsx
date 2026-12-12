@@ -38,6 +38,8 @@ export interface NotebookPageProps {
   onPan(dx: number, dy: number): void;
   onPanEnd(): void;
   onPagePinch(phase: "start" | "move" | "end", scale: number, x: number, y: number): void;
+  /** Writing surface density: 1 while a pinch shows the page scaled. */
+  density?: number;
   onPenSeen(): void;
   onActivate(pageId: string): void;
   displayColor?(color: string): string;
@@ -116,6 +118,7 @@ function NotebookPage(p: NotebookPageProps) {
             onPagePinch={p.onPagePinch}
             onPenSeen={p.onPenSeen}
             displayColor={p.displayColor}
+            density={p.density}
           />
         </div>
       ) : null}

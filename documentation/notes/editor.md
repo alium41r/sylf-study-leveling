@@ -34,6 +34,11 @@ in `PdfMarkup`.
 - At most ten pages hold open streams. A page that leaves the window is flushed and closed four seconds later.
 - Ctrl/⌘ + wheel and trackpad pinch zoom about the pointer, batched once per frame. A touch pinch moves a CSS transform while the
   fingers move, then lays the pages out once when they lift (`pinchTarget`), so the point under the fingers stays put.
+- The transform scales the scrolled content inside the scroller (the stage sits under a box the size of the page stack, which keeps
+  the scroll extent), never the scroller itself, so pinching out shows the pages around the old view instead of a shrinking window.
+  While fingers are down, writing surfaces reach a whole view past the screen at 1× pixel density, and the dock's zoom label
+  follows the fingers (`useShownZoom`) without re-rendering the pages.
+- A press in the empty part of a text box (drawn taller than its text) puts the caret at the end of its text.
 - Zoom is therefore never applied by scaling stored coordinates. Ink is always stored in page units, which fixes the old zoom and
   eraser drift by construction: the eraser and the pen read the same camera the canvas draws with.
 - A finger flick glides and slows to a stop. Reduced motion (the OS setting, or Aloft's own motion setting) turns off the glide and

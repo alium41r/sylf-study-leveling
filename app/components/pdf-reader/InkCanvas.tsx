@@ -35,6 +35,8 @@ export interface InkCanvasProps {
   pagePoint?(clientX: number, clientY: number): Point;
   /** The colour ink is shown in, for a dark page that adapts its ink; the stored colour never changes. */
   displayColor?(color: string): string;
+  /** Canvas pixels per CSS pixel; by default the screen's, at most 2. A pinch drops it to 1 while the page is shown scaled. */
+  density?: number;
 }
 
 
@@ -64,7 +66,7 @@ export default function InkCanvas(props: InkCanvasProps) {
   const frame = useRef(0);
   // Where a mouse or a hovering pen is while the eraser is in hand, so its reach shows before it touches anything.
   const hover = useRef<Point | null>(null);
-  const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const dpr = props.density ?? (typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1));
   const accent = useRef<string | null>(null);
   const selectionColor = () => (accent.current ??= accentOf(live.current));
 

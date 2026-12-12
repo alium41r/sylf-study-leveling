@@ -4,14 +4,35 @@
     {
       "name": "native-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "native", "run", "web"],
+      "runtimeArgs": [
+        "--prefix",
+        "native",
+        "run",
+        "web"
+      ],
       "port": 8081
     },
     {
       "name": "sylf-server",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "notes-qa",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "scripts/qa/notes-workspace/vite.config.mjs",
+        "--port",
+        "4390",
+        "--strictPort"
+      ],
+      "port": 4390
     }
   ]
 }

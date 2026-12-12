@@ -1,4 +1,6 @@
 /** Isolated QA entry: real shared UI, repository and transport; synthetic HTTP is supplied by Playwright. Never imported by production. */
+// Must run before anything else can call fetch: the hand-testing network (only with ?fake in the address).
+import "./fake-network";
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@/mobile/src/adapters/navigation/NavigationContext";

@@ -38,13 +38,16 @@
 .formatSlot {
   display: flex;
   align-items: center;
-  justify-content: center;
   min-height: 40px;
   padding: 2px 8px;
   border-bottom: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
   background: var(--aloft-raised, var(--surface-raised));
   overflow-x: auto;
 }
+/* Centred when the row fits, and scrollable from its first control when it does not (centring with justify-content would push
+   the start out of reach on a phone). */
+.formatSlot > :first-child { margin-left: auto; }
+.formatSlot > :last-child { margin-right: auto; }
 
 /* A menu or a sheet opened from the bar. */
 .menuRoot { position: relative; }

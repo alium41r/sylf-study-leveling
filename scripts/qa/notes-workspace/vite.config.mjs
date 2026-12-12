@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
-import { cpSync } from "node:fs";
+import { cpSync, existsSync, readFileSync } from "node:fs";
 const root = path.resolve(import.meta.dirname, "../../..");
 export default defineConfig({
   root: import.meta.dirname,
@@ -10,6 +10,15 @@ export default defineConfig({
     react(),
     {
       name: "notes-pdf-qa-assets",
+      // Dev mode (hand testing with ?fake): serve the pinned pdf.js assets the build copies.
+      configureServer(server) {
+        server.middlewares.use("/notes-pdf", (req, res, next) => {
+          const file = path.join(root, "public/notes-pdf", decodeURIComponent((req.url || "").split("?")[0]));
+          if (!file.startsWith(path.join(root, "public/notes-pdf")) || !existsSync(file)) return next();
+          res.setHeader("Content-Type", file.endsWith(".mjs") ? "text/javascript" : "application/octet-stream");
+          res.end(readFileSync(file));
+        });
+      },
       writeBundle() {
         cpSync(
           path.join(root, "public/notes-pdf"),

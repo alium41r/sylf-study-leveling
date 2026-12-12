@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { ArrowUp, Paperclip, Square, X, Mic, MicOff } from "lucide-react";
+import { ArrowUp, Paperclip, Plus, Square, X, Mic, MicOff } from "lucide-react";
 import { CHAT_IMAGE_TYPES, type ComposerImage } from "@/lib/ai/sylvie/image-contract";
 import { useSpeechDictation } from "./useSpeechDictation";
 import { resolveApiUrl } from "@/lib/api-transport";
@@ -47,7 +47,7 @@ export default function ChatComposer({ value, onChange, onSend, onStop, busy, di
       <div className={styles.composerControls}>
         <div className={styles.captureControls}>
           {(onFilesAdded || onFileChange) && <><input ref={picker} type="file" hidden accept={CHAT_IMAGE_TYPES.join(",")} multiple={Boolean(onFilesAdded)} onChange={event => { if (onFilesAdded) onFilesAdded(Array.from(event.target.files || [])); else onFileChange?.(event.target.files?.[0] || null); event.target.value = ""; }} />
-            <button type="button" className={styles.iconButton} title="Attach up to 4 images · 5 MB each" aria-label="Attach file" disabled={busy || disabled || images.length >= 4} onClick={() => picker.current?.click()}><Paperclip size={18} /></button></>}
+            <button type="button" className={styles.iconButton} title="Attach up to 4 images · 5 MB each" aria-label="Attach file" disabled={busy || disabled || images.length >= 4} onClick={() => picker.current?.click()}><Plus size={18} /></button></>}
           <button type="button" className={styles.iconButton} aria-label={speech.active ? "Stop dictation" : "Dictate prompt"} aria-pressed={speech.active}
             title={speech.supported ? speech.active ? "Stop dictation" : "Dictate · your browser may process speech online" : "Dictation unavailable. Try your keyboard’s microphone."}
             disabled={!speech.supported || busy || disabled || !speechEnabled || speech.phase === "processing"} onClick={() => { if (speech.active) speech.stop(); else { textarea.current?.blur(); void speech.start(); } }}>
@@ -55,15 +55,12 @@ export default function ChatComposer({ value, onChange, onSend, onStop, busy, di
           </button>
           {speech.active && <button type="button" className={styles.iconButton} aria-label="Cancel dictation" onClick={speech.cancel}><X size={16} /></button>}
           {captureControls}
-          <span className={styles.keyboardHint}>Shift + Enter for a new line</span>
         </div>
         {busy && onStop ? <button type="button" className={styles.sendButton} onClick={onStop} aria-label="Stop generation" title="Stop Generating"><Square size={15} fill="currentColor" /></button>
           : <button type="submit" className={styles.sendButton} disabled={busy || disabled || speech.active || (!value.trim() && !file && !images.length)} aria-label={sendLabel} title={sendTitle}><ArrowUp size={20} /></button>}
       </div>
     </form>
     {(speech.active || uploading) && <p className={styles.mediaStatus} role="status">{uploading ? "Sending images…" : `${speech.phase === "starting" ? "Starting microphone…" : speech.phase === "processing" ? "Processing speech…" : "Listening…"} · ${speech.local ? "On device" : "Browser speech service"}`}</p>}
-    {speech.supported && !speech.active && !busy && <p className={styles.mediaHint}>Voice may be processed online. Review the text before sending.</p>}
-    {!speech.supported && <p className={styles.mediaHint}>Dictation unavailable here. Try your keyboard’s microphone.</p>}
     {(imageError || speech.error) && <p className={styles.error} role="alert">{imageError || speech.error}</p>}
     {footer && <div className={styles.composerFooter}>{footer}</div>}
   </div>;

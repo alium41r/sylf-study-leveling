@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../../components/AuthProvider";
-import { MessageSquare, CalendarDays, Lock, History, PanelRight } from "lucide-react";
+import { MessageSquare, CalendarDays, Lock, History, SquarePen } from "lucide-react";
 import SessionSidebar, { SystemChatSession } from "./SessionSidebar";
 import ConversationPanel from "./ConversationPanel";
 import PlannerTab from "./PlannerTab";
@@ -22,12 +22,12 @@ const SYSTEM_TABS: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] 
   {
     id: "conversation",
     label: "CONVERSATION",
-    icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+    icon: <MessageSquare className="w-3.5 h-3.5 shrink-0" />,
   },
   {
     id: "planner",
     label: "PLANNER",
-    icon: <CalendarDays className="w-4 h-4 shrink-0" />,
+    icon: <CalendarDays className="w-3.5 h-3.5 shrink-0" />,
   },
 ];
 
@@ -300,71 +300,56 @@ export function SystemScreen() {
       <div className={styles.mainColumn}>
         {/* ── Workspace Header ── */}
         <header className={styles.workspaceHeader}>
-          {/* ─── Top Switcher Bar (Objectives-style segmented pill) ──────────────────────────── */}
-          <div className="w-full flex justify-center items-center mb-2 sm:mb-2.5">
-            <div className={styles.tabSwitcher}>
-              {SYSTEM_TABS.map((tabItem) => {
-                const isActive = tab === tabItem.id;
-                return (
-                  <button
-                    key={tabItem.id}
-                    type="button"
-                    onClick={() => setTab(tabItem.id)}
-                    className={`relative px-5 sm:px-7 py-1.5 sm:py-2 rounded-xl font-sans font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
-                      isActive ? "text-accent-text-light" : "hover:opacity-80"
-                    }`}
-                    style={{
-                      color: isActive ? "var(--accent-strong)" : "var(--muted)",
-                    }}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="activeSystemWorkspaceTabPill"
-                        className="absolute inset-0 rounded-xl"
-                        style={{
-                          background: "var(--accent-dim)",
-                          border: "1px solid var(--accent-mid)",
-                          boxShadow: "0 0 16px var(--accent-dim)",
-                        }}
-                        transition={{ type: "spring", stiffness: 450, damping: 32 }}
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-2">
-                      {tabItem.icon}
-                      <span>{tabItem.label}</span>
-                      {tabItem.id === "planner" && plannerQuota && (
-                        <span
-                          className={`${styles.tabBadge} ${
-                            !plannerQuota.unlimited &&
-                            (plannerQuota.remaining === 0 ||
-                              plannerQuota.used >= (plannerQuota.limit ?? 0))
-                              ? styles.tabBadgeLocked
-                              : ""
-                          }`}
-                          title={plannerQuota.unlimited ? "Unlimited plans" : "Free weekly plan"}
-                        >
-                          {!plannerQuota.unlimited &&
-                            (plannerQuota.remaining === 0 ||
-                              plannerQuota.used >= (plannerQuota.limit ?? 0)) && (
-                              <Lock className="w-2.5 h-2.5" />
-                            )}
-                          <span>
-                            {plannerQuota.unlimited
-                              ? "∞"
-                              : `${plannerQuota.used}/${plannerQuota.limit}`}
-                          </span>
-                        </span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* ─── Action / Title Row ──────────────────────────── */}
           <div className={styles.headerTopRow}>
-            <div>
+            <div className={styles.headerLead}>
+              <h1 className={styles.title}>
+                <SylvieIcon size={20} className="text-accent-primary shrink-0" />
+                <span onClick={handleTitleClick} title="Sylvie AI">Sylvie</span>
+              </h1>
+
+              {/* ─── Compact icon-first mode switcher ─── */}
+              <div className={styles.tabSwitcher} role="tablist" aria-label="Sylvie mode">
+                {SYSTEM_TABS.map((tabItem) => {
+                  const isActive = tab === tabItem.id;
+                  const locked =
+                    tabItem.id === "planner" &&
+                    !!plannerQuota &&
+                    !plannerQuota.unlimited &&
+                    (plannerQuota.remaining === 0 || plannerQuota.used >= (plannerQuota.limit ?? 0));
+                  return (
+                    <button
+                      key={tabItem.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={tabItem.label}
+                      title={tabItem.label}
+                      onClick={() => setTab(tabItem.id)}
+                      className={`${styles.tabSwitcherButton} ${isActive ? styles.tabSwitcherButtonActive : ""}`}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="activeSystemWorkspaceTabPill"
+                          className={styles.tabSwitcherPill}
+                          transition={{ type: "spring", stiffness: 450, damping: 32 }}
+                        />
+                      )}
+                      <span className="relative z-10 flex items-center gap-1">
+                        {tabItem.icon}
+                        {tabItem.id === "planner" && plannerQuota && (
+                          <span
+                            className={`${styles.tabBadge} ${locked ? styles.tabBadgeLocked : ""}`}
+                            title={plannerQuota.unlimited ? "Unlimited plans" : "Free weekly plan"}
+                          >
+                            {locked && <Lock className="w-2 h-2" />}
+                            <span>{plannerQuota.unlimited ? "∞" : `${plannerQuota.used}/${plannerQuota.limit}`}</span>
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
               {/* Developer AI Mode Inspector & Selector (Only visible in Dev Mode) */}
               {isDevMode && (
                 <div className={`${styles.eyebrowGroup} flex items-center gap-2 animate-fadeIn`}>
@@ -392,14 +377,18 @@ export function SystemScreen() {
                 </div>
               )}
 
-              <h1 className={styles.title}>
-                <SylvieIcon size={22} className="text-accent-primary shrink-0" />
-                <span onClick={handleTitleClick} title="Sylvie AI">Sylvie</span>
-              </h1>
             </div>
 
-            {/* ── Unified Archives Trigger (Desktop & Mobile) ── */}
-            <div className="flex items-center gap-2.5">
+            <div className={styles.headerActions}>
+              <button
+                type="button"
+                onClick={createNewChat}
+                className={styles.headerIconButton}
+                title="New chat"
+                aria-label="New chat"
+              >
+                <SquarePen className="w-4 h-4 shrink-0" />
+              </button>
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen((prev) => !prev)}
@@ -408,14 +397,8 @@ export function SystemScreen() {
                 aria-label={isSidebarOpen ? "Collapse Archives" : "Open Archives"}
                 aria-expanded={isSidebarOpen}
               >
-                <History className="w-3.5 h-3.5 text-accent-text-light shrink-0" />
-                <span>Archives</span>
+                <History className="w-4 h-4 shrink-0" />
                 <span className={styles.triggerBadge}>{sessions.length}</span>
-                <PanelRight
-                  className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
-                    isSidebarOpen ? "text-accent-primary" : "text-text-muted"
-                  }`}
-                />
               </button>
               <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />
             </div>

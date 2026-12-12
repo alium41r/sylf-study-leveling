@@ -5,7 +5,7 @@
 // shows as chips over the message box, each removable on its own. While her newest reply waits on a question, a line there says the next
 // message answers it, with a way out.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Brain, ChevronDown, CornerDownRight, Sparkles, X } from "lucide-react";
+import { Brain, CornerDownRight, SlidersHorizontal, X } from "lucide-react";
 import { SKILL_CHOICES, SKILL_LIMIT, THINKING_CHOICES, choicesSummary } from "@/lib/ai/sylvie/rich/choices";
 import type { SylvieChoices } from "../useSylvieChoices";
 import type { SylvieQuestion } from "@/lib/ai/sylvie/rich/trailers";
@@ -53,8 +53,8 @@ export function ChoicesMenu({ choices, disabled }: { choices: SylvieChoices; dis
   const level = THINKING_CHOICES.find(choice => choice.value === choices.thinking) ?? THINKING_CHOICES[0]!;
   return <div ref={root} className={styles.choices}>
     <button ref={button} type="button" className={styles.choicesButton} data-active={Boolean(summary)} aria-expanded={open} aria-controls={panelId} disabled={disabled}
-      title="How Sylvie thinks and what she includes" onClick={() => setOpen(now => !now)}>
-      <Sparkles size={12} aria-hidden="true" /><span>{summary ?? "Options"}</span><ChevronDown size={11} aria-hidden="true" />
+      title={summary ? `Options · ${summary}` : "Options"} aria-label={summary ?? "Options"} aria-haspopup="dialog" onClick={() => setOpen(now => !now)}>
+      <SlidersHorizontal size={16} aria-hidden="true" />
     </button>
     {open && <div ref={panel} id={panelId} className={styles.choicesPanel} role="dialog" aria-label="Sylvie options" style={shift ? { transform: `translateX(${shift}px)` } : undefined}>
       <div className={styles.panelSection}>

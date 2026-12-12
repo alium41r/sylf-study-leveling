@@ -177,7 +177,7 @@
 
 /* ── Composer choices: how hard she thinks and what she includes ── */
 .choices { position:relative; display:inline-flex; }
-.choicesButton { display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 7px; border:0; border-radius:7px; background:transparent; color:var(--text-secondary); font-family:inherit; font-size:11px; font-weight:500; line-height:1.2; cursor:pointer; white-space:nowrap; transition:background .15s, color .15s; }
+.choicesButton { display:inline-grid; place-items:center; width:30px; height:30px; padding:0; border:0; border-radius:7px; background:transparent; color:var(--text-secondary); font-family:inherit; font-size:11px; font-weight:500; line-height:1.2; cursor:pointer; white-space:nowrap; transition:background .15s, color .15s; }
 .choicesButton:hover:not(:disabled) { background:var(--surface-2); color:var(--accent-text); }
 .choicesButton[data-active=true] { color:var(--accent-text); background:var(--accent-primary-dim); }
 .choicesButton:disabled { opacity:.45; cursor:default; }
@@ -207,7 +207,7 @@
   .dialogBody { padding:10px; }
   .overlay { padding:8px; }
   .cardList li { grid-template-columns:1fr; gap:4px; }
-  .choicesButton { height:30px; padding:0 8px; }
+  .choicesButton { width:36px; height:36px; }
   .segmented button { min-height:28px; font-size:11px; }
   .chip { min-height:28px; padding:4px 9px; font-size:11px; }
   .button, .primary, .iconBtn, .choice { min-height:38px; }

@@ -121,7 +121,7 @@
 /* ─── Workspace Header Area ────────────────────────────────── */
 .workspaceHeader {
   flex-shrink: 0;
-  padding: 0.65rem 1rem 0.5rem;
+  padding: 0.4rem 1rem;
   position: relative;
   z-index: 10;
   border-bottom: 1px solid var(--subtle-line);
@@ -129,13 +129,13 @@
 
 @media (min-width: 640px) {
   .workspaceHeader {
-    padding: 0.75rem 1.75rem 0.6rem;
+    padding: 0.45rem 1.75rem;
   }
 }
 
 @media (min-width: 1024px) {
   .workspaceHeader {
-    padding: 0.85rem 2.25rem 0.65rem;
+    padding: 0.5rem 2.25rem;
   }
 }
 
@@ -146,22 +146,82 @@
   box-shadow: var(--tab-bar-shadow);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-radius: var(--aloft-radius-lg);
-  padding: 4px;
-  display: flex;
+  border-radius: var(--aloft-radius-md);
+  padding: 2px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  margin: 0 auto;
+  gap: 2px;
   width: fit-content;
-  max-width: 100%;
+  flex-shrink: 0;
+}
+
+.tabSwitcherButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--aloft-radius-md) - 2px);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.tabSwitcherButton:hover { color: var(--ink); }
+.tabSwitcherButtonActive { color: var(--accent-strong); }
+
+.tabSwitcherPill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent-mid);
+}
+
+.headerLead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.85rem;
+  min-width: 0;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.headerIconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--aloft-radius-md);
+  background: var(--elevated);
+  border: 1px solid var(--subtle-line);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.headerIconButton:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent-mid);
+  color: var(--accent);
 }
 
 .headerTopRow {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
@@ -255,7 +315,7 @@
 
 .title {
   font-family: var(--aloft-font-voice);
-  font-size: clamp(1.35rem, 2.25vw, 1.85rem);
+  font-size: clamp(1.1rem, 1.6vw, 1.3rem);
   font-weight: 700;
   line-height: 1.1;
   color: var(--ink);
@@ -275,8 +335,9 @@
 .btnArchivesTrigger {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
   border-radius: var(--aloft-radius-md);
   font-family: var(--aloft-font-interface);
   font-size: 12px;
@@ -312,7 +373,7 @@
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--aloft-radius-full);
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
 }
@@ -356,11 +417,11 @@
 
 .tabBadge {
   font-family: var(--aloft-font-instrument);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 0 5px;
   border-radius: var(--aloft-radius-full);
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border: 1px solid var(--subtle-line);
   color: var(--muted);
   display: inline-flex;

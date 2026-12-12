@@ -39,6 +39,14 @@ import styles from "../Dashboard.module.css";
 // Lazy load MarkdownRenderer to keep route transitions instant
 const MarkdownRenderer = lazy(() => import("@/app/components/MarkdownRenderer"));
 
+/** Formats a focus duration in minutes: "0m", "45m", "2h 14m". */
+export function formatFocusMinutes(minutes: number | null | undefined): string {
+  const totalMin = Math.max(0, Number(minutes) || 0);
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+}
+
 export function DashboardScreen() {
   const router = useRouter();
   const [isInsightsExpanded, setIsInsightsExpanded] = useState(false);
@@ -265,17 +273,10 @@ export function DashboardScreen() {
                 <div className={styles.statCard}>
                   <div className={styles.statHeading}>
                     <span className={styles.statIconBadge}><Clock3 size={14} aria-hidden="true" /></span>
-                    <p className={styles.statLabel}>Total Focus</p>
+                    <p className={styles.statLabel}>Focus today</p>
                   </div>
-                  <p className={styles.statValue}>
-                    {(() => {
-                      const totalMin = Number(user.totalStudyMinutes) || 0;
-                      const hrs = Math.floor(totalMin / 60);
-                      const mins = totalMin % 60;
-                      return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-                    })()}
-                  </p>
-                  <p className={styles.statSubtitle}>All-time recorded</p>
+                  <p className={styles.statValue}>{formatFocusMinutes(user.todayStudyMinutes)}</p>
+                  <p className={styles.statSubtitle}>{formatFocusMinutes(user.totalStudyMinutes)} all-time</p>
                 </div>
 
                 <div className={styles.statCard}>

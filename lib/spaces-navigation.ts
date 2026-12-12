@@ -27,7 +27,6 @@ export type DestinationId =
   | "notes"
   | "sylvie"
   | "resources"
-  | "studio"
   | "locker"
   | "shop";
 
@@ -57,7 +56,6 @@ export const SPACE_DESTINATIONS: Record<SpaceId, readonly SpaceDestination[]> = 
     { id: "notes", space: "workspace", label: "Notes", href: "/notes", matches: ["/notes"] },
     { id: "sylvie", space: "workspace", label: "Sylvie", href: "/system", matches: ["/system"] },
     { id: "resources", space: "workspace", label: "Resources", href: "/resources", matches: ["/resources"], resourcesOnly: true },
-    { id: "studio", space: "workspace", label: "Studio", href: "/admin/background-studio", matches: ["/admin", "/studio"], adminOnly: true },
   ],
   world: [
     { id: "locker", space: "world", label: "Locker", href: "/locker", matches: ["/locker"] },

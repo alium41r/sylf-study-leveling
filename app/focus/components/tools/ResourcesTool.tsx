@@ -7,6 +7,8 @@ import Link from "next/link";
 import { ArrowLeftRight, FileStack, LoaderCircle, NotebookText, ScrollText, Search, Sparkles } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
 import Reader from "@/app/components/pdf-reader/Reader";
+import { openPdfSource, type PdfInput } from "@/app/components/pdf-reader/pdf-engine";
+import { useFocusTools } from "../FocusToolsContext";
 import WorksheetIndex from "@/app/resources/components/WorksheetIndex";
 import { readThrough, useLibraryDocuments } from "@/app/resources/components/use-library-documents";
 import { apiFetch } from "@/lib/api-transport";
@@ -235,7 +237,9 @@ function DocumentReader({ opened, owner, onOpen, onClose }: {
   ) : null;
   return (
     <div className={s.reader}>
-      <Reader compact pdf={{ key: `sha256:${sha}`, url: file.url }} annotationKey={file.key} owner={owner} title={opened.title} onClose={onClose} extra={extra} />
+      <Publish pdf={{ key: `sha256:${sha}`, url: file.url }} kind="paper" id={opened.id} title={opened.title} />
+      <Reader compact pdf={{ key: `sha256:${sha}`, url: file.url }} annotationKey={file.key} owner={owner} title={opened.title} onClose={onClose} extra={extra}
+        aside={(nav) => <PageTracker page={nav.page} />} />
     </div>
   );
 }
@@ -265,19 +269,48 @@ function WorksheetReader({ opened, owner, onClose }: { opened: Extract<Opened, {
   if (built.state === "failed") return <Failed message={built.message} onClose={onClose} />;
   if (built.state === "building") return <p className={s.center}><LoaderCircle size={16} className={s.spin} aria-hidden /> Building {Math.round(built.progress * 100)}%</p>;
   const { bytes, index } = built;
+  const pdf: PdfInput = { key: `worksheet:${opened.id}:focus:${bytes.byteLength}`, bytes: async () => bytes.slice() };
   return (
     <div className={s.reader}>
+      <Publish pdf={pdf} kind="worksheet" id={opened.id} title={built.title} index={index} />
       <Reader
         compact
-        pdf={{ key: `worksheet:${opened.id}:focus:${bytes.byteLength}`, bytes: async () => bytes.slice() }}
+        pdf={pdf}
         annotationKey={`worksheet:${opened.id}`}
         owner={owner}
         title={built.title}
         onClose={onClose}
-        aside={index.length ? (nav) => <WorksheetIndex index={index} page={nav.page} goTo={nav.goTo} /> : undefined}
+        aside={(nav) => <>
+          <PageTracker page={nav.page} />
+          {index.length ? <WorksheetIndex index={index} page={nav.page} goTo={nav.goTo} /> : null}
+        </>}
       />
     </div>
   );
+}
+
+/**
+ * Tells Sylvie's window which document is open while this reader is. It opens the same pdf.js document the reader has (they share
+ * it by key), so nothing is loaded twice; it is cleared when the reader closes.
+ */
+function Publish({ pdf, kind, id, title, index }: { pdf: PdfInput; kind: "paper" | "worksheet"; id: string; title: string; index?: WorksheetIndexChapter[] }) {
+  const { setOpenDocument, setOpenDocumentPage } = useFocusTools();
+  useEffect(() => {
+    const source = openPdfSource(pdf);
+    let live = true;
+    setOpenDocumentPage(1);
+    source.pages().then((sizes) => { if (live) setOpenDocument({ kind, id, title, source, pageCount: sizes.length, index }); }, () => undefined);
+    return () => { live = false; setOpenDocument(null); source.release(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a document is its key
+  }, [pdf.key, kind, id, title, index, setOpenDocument, setOpenDocumentPage]);
+  return null;
+}
+
+/** The page in view, from the reader's own page (counted from 0). */
+function PageTracker({ page }: { page: number }) {
+  const { setOpenDocumentPage } = useFocusTools();
+  useEffect(() => setOpenDocumentPage(page + 1), [page, setOpenDocumentPage]);
+  return null;
 }
 
 function Failed({ message, onClose }: { message: string; onClose(): void }) {

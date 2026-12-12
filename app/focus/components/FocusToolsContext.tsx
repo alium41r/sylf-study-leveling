@@ -1,6 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import type { PdfSource } from "@/app/components/pdf-reader/pdf-engine";
+import type { WorksheetIndexChapter } from "@/lib/resources/worksheets/views";
 
 export type ToolType = "calculator" | "ai" | "audio" | "notes" | "formulas" | "resources" | null;
 export type WindowMode = "normal" | "minimized";
@@ -9,6 +11,18 @@ export type DockAnchor = "bottom-right" | "bottom-center" | "bottom-left" | "rig
 export interface DockPosition {
   x: number;
   y: number;
+}
+
+/** The paper or worksheet open in the Resources tool, so Sylvie's window can show her the question a student asks about. */
+export interface FocusOpenDocument {
+  kind: "paper" | "worksheet";
+  id: string;
+  title: string;
+  /** The reader's open pdf.js document (shared with the reader by its key), asked for pictures of regions. */
+  source: PdfSource;
+  pageCount: number;
+  /** A worksheet's index: the page each question starts on. */
+  index?: WorksheetIndexChapter[];
 }
 
 export const getMaxOpenTools = (): number => {
@@ -31,6 +45,12 @@ interface FocusToolsContextType {
   questTitle?: string;
   minimizedTools: Record<string, boolean>;
   maximizedTools: Record<string, boolean>;
+  /** Published by the Resources tool while a reader is open, cleared when it closes. */
+  openDocument: FocusOpenDocument | null;
+  /** The page in view in that reader, from 1. */
+  openDocumentPage: number;
+  setOpenDocument: (document: FocusOpenDocument | null) => void;
+  setOpenDocumentPage: (page: number) => void;
   openTool: (tool: ToolType) => void;
   closeTool: (tool?: ToolType) => void;
   toggleTool: (tool: ToolType) => void;
@@ -74,6 +94,8 @@ export function FocusToolsProvider({
   const [windowMode, setWindowMode] = useState<WindowMode>("normal");
   const [dockAnchor, setDockAnchor] = useState<DockAnchor>("bottom-right");
   const [dockPosition, setDockPosition] = useState<DockPosition | null>(null);
+  const [openDocument, setOpenDocument] = useState<FocusOpenDocument | null>(null);
+  const [openDocumentPage, setOpenDocumentPage] = useState(1);
 
   // Restore dock anchor & position preferences from localStorage on mount
   useEffect(() => {
@@ -464,6 +486,10 @@ export function FocusToolsProvider({
         questTitle,
         minimizedTools,
         maximizedTools,
+        openDocument,
+        openDocumentPage,
+        setOpenDocument,
+        setOpenDocumentPage,
         openTool,
         closeTool,
         toggleTool,

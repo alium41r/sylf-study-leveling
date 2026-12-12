@@ -292,11 +292,12 @@ export function selectSylvieTools(
     names.add("getMemory");
   // Worksheets of past-paper questions (Resources); the tools check access themselves.
   if (
-    /\b(worksheets?|past[- ]?paper (?:questions?|practice)|practice (?:questions?|sheet)|exam(?:-style)? questions?)\b/i.test(
+    /\b(worksheets?|past[- ]?papers?|practice (?:questions?|sheet)|exam(?:-style)? questions?|questions? (?:on|about|from|for)\b|revis(?:e|ion)|exam (?:is )?(?:soon|tomorrow|next))/i.test(
       query
     )
   ) {
     names.add("getWorksheetTopics");
+    names.add("findQuestions");
     names.add("buildWorksheet");
   }
   if (action && !/\bwhat (?:do|can) you remember\b/i.test(query)) {

@@ -7,6 +7,7 @@ import { ToolHeaderActions, useToolHeaderSlot } from "../ToolHeaderSlot";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
+import { useOpenDocumentAttachment } from "./useOpenDocumentAttachment";
 import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
 import { SylvieIcon } from "@/app/components/icons";
 import type { ChatSessionSummary } from "@/lib/ai/sylvie/chat-client";
@@ -36,6 +37,8 @@ export default function AiAssistantTool() {
     return () => controller.abort();
   }, []);
   const { send: sendChat, draft: input, setDraft: setInput } = chat;
+  // A paper or worksheet open in Resources: the question the student names is attached as one small picture.
+  useOpenDocumentAttachment({ draft: input, images: chat.media.images, addFiles: chat.media.addFiles, remove: chat.media.remove });
   const confirm = useCallback((token: string) => { void sendChat("Confirm change", null, token); }, [sendChat]);
   const answer = useCallback((choice: string) => { void sendChat(choice, null, undefined, { asAnswer: true }); }, [sendChat]);
   const retryStep = useCallback((title: string) => { void sendChat(`Retry the step "${title}"`); }, [sendChat]);

@@ -65,6 +65,46 @@ describe("shared ink surface", () => {
     expect(stroke.points.map((p) => p[0])).toEqual([10, 20, 30, 40, 50]);
   });
 
+  it("keeps a trackpad stroke released while still moving, however the browser ends it", () => {
+    // Moving strokes have no saved part yet (the model saves at a pause), so an end taken as a cancel used to erase them whole.
+    for (const end of ["lostpointercapture", "pointercancel"]) {
+      cleanup();
+      const { scene, fire } = surface();
+      fire("pointerdown", { type: "mouse", x: 10, y: 10 });
+      fire("pointermove", { type: "mouse", x: 60, y: 10, coalesced: [{ x: 35, y: 10 }, { x: 60, y: 10 }] });
+      fire(end, { type: "mouse", x: 80, y: 10, buttons: 0 });
+      fire("pointerup", { type: "mouse", x: 80, y: 10 });
+      const strokes = scene.model.strokes();
+      expect(strokes, end).toHaveLength(1);
+      expect(strokes[0].points.map((q) => q[0]), end).toEqual([10, 35, 60, 80]);
+    }
+  });
+
+  it("keeps a pen stroke the browser cancels, and still drops a finger's", () => {
+    const pen = surface();
+    pen.fire("pointerdown", { x: 10, y: 10 });
+    pen.fire("pointermove", { x: 40, y: 10, coalesced: [{ x: 40, y: 10 }] });
+    pen.fire("pointercancel", { x: 40, y: 10 });
+    expect(pen.scene.model.strokes()).toHaveLength(1);
+    cleanup();
+    const finger = surface();
+    finger.fire("pointerdown", { type: "touch", x: 10, y: 10 });
+    finger.fire("pointermove", { type: "touch", x: 40, y: 10, coalesced: [{ x: 40, y: 10 }] });
+    finger.fire("pointercancel", { type: "touch", x: 40, y: 10 });
+    expect(finger.scene.model.strokes()).toHaveLength(0);
+  });
+
+  it("keeps a stroke whose lift was never heard, without joining it to the next press", () => {
+    const { scene, fire } = surface();
+    fire("pointerdown", { type: "mouse", x: 10, y: 10 });
+    fire("pointermove", { type: "mouse", x: 60, y: 10, coalesced: [{ x: 60, y: 10 }] });
+    fire("pointerdown", { type: "mouse", x: 300, y: 300 });
+    fire("pointerup", { type: "mouse", x: 320, y: 300 });
+    const [first, second] = scene.model.strokes();
+    expect(first.points.map((q) => [q[0], q[1]])).toEqual([[10, 10], [60, 10]]);
+    expect(second.points[0][0]).toBe(300);
+  });
+
   it("ignores a palm resting on the screen while the pen writes", () => {
     const { scene, props, fire } = surface();
     fire("pointerdown", { id: 1, x: 10, y: 10 });

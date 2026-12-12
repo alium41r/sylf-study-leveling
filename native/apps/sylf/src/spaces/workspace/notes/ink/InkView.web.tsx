@@ -205,7 +205,7 @@ export default function InkView(props: InkViewProps) {
     if (!p.editable || (native.pointerType === "mouse" && native.button !== 0)) return;
     // The same pointer pressing again means its last gesture never heard its lift. End that one, so it cannot go on
     // erasing or drawing under a pointer that is only hovering, or swallow this press.
-    if (gesture.current && gesture.current.kind !== "pan" && gesture.current.pointer === native.pointerId) finish(native, true);
+    if (gesture.current && gesture.current.kind !== "pan" && gesture.current.pointer === native.pointerId) finish(native, true, false);
     if (gesture.current && gesture.current.kind !== "pan") return;
     capture(event.currentTarget, native.pointerId);
     event.preventDefault();
@@ -265,7 +265,7 @@ export default function InkView(props: InkViewProps) {
     if (!g && native.pointerType !== "touch" && p.tool.tool === "eraser" && p.editable) { hover.current = pointMapper()(native); requestLive(); }
     if (!g || g.pointer !== native.pointerId) return;
     // A mouse moving with no button held has let go, whether or not the lift was heard (it can be lost outside the window).
-    if (native.pointerType === "mouse" && native.buttons === 0 && g.kind !== "pan") { finish(native, false); return; }
+    if (native.pointerType === "mouse" && native.buttons === 0 && g.kind !== "pan") { finish(native, false, false); return; }
     const coalesced = native.getCoalescedEvents?.();
     const events = coalesced?.length ? coalesced : [native];
     const toPage = pointMapper();
@@ -293,19 +293,27 @@ export default function InkView(props: InkViewProps) {
       gesture.current = null;
       return;
     }
-    finish(native, native.type !== "pointerup");
+    // Losing capture is how every gesture ends (some browsers send it before the lift, or instead of it), so it keeps the stroke.
+    finish(native, native.type === "pointercancel");
   };
-  /** Ends the gesture this pointer began: commits it, or drops it when it was cancelled. */
-  const finish = (native: PointerEvent, cancelled: boolean) => {
+  /**
+   * Ends the gesture this pointer began: commits it, or drops it when a finger's gesture was cancelled (a palm, or the browser
+   * taking the touch to scroll). A mouse, trackpad or pen stroke is never dropped once drawn: one released while still moving
+   * has no saved part yet (the model saves at a pause), so dropping it would erase the whole stroke.
+   */
+  const finish = (native: PointerEvent, cancelledEvent: boolean, lifted = true) => {
     const g = gesture.current, p = latest.current;
     if (!g || g.pointer !== native.pointerId) return;
+    const cancelled = cancelledEvent && native.pointerType === "touch";
+    // `lifted` is false when the lift was never heard: this event is a later press or hover, not a point of the gesture.
+    const at = lifted ? pointMapper()(native) : undefined;
     gesture.current = null;
     if (g.kind === "draw") {
       if (cancelled) p.scene.cancel();
       else {
         try {
-          const point = pointMapper()(native), last = g.points.at(-1);
-          if (last && (last[0] !== point.x || last[1] !== point.y)) {
+          const point = at, last = g.points.at(-1);
+          if (point && last && (last[0] !== point.x || last[1] !== point.y)) {
             const end = sample(native, point, g.started);
             // A lift often reports zero pressure and reset tilt, even though its position is a real sample.
             if (native.pointerType === "pen" && end[2] === 0) {
@@ -319,11 +327,11 @@ export default function InkView(props: InkViewProps) {
         } catch { p.scene.cancel(); }
       }
     } else if (g.kind === "erase") {
-      if (!cancelled && g.last) eraseAlong([g.last, pointMapper()(native)]);
+      if (!cancelled && g.last && at) eraseAlong([g.last, at]);
       p.scene.endSweep();
-    } else if (!cancelled && g.kind === "lasso") p.onSelection(p.scene.select([...g.path, pointMapper()(native)]));
+    } else if (!cancelled && g.kind === "lasso") p.onSelection(p.scene.select(at ? [...g.path, at] : g.path));
     else if (!cancelled && g.kind === "move" && g.origin) {
-      const end = pointMapper()(native);
+      const end = at ?? g.last ?? g.origin;
       p.scene.move(p.selection, end.x - g.origin.x, end.y - g.origin.y);
     }
     drawBase();

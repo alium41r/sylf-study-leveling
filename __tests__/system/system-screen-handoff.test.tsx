@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemScreen } from "@/app/system/components/SystemScreen";
 import { preparePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
@@ -52,5 +52,14 @@ describe("Planner request account boundaries", () => {
     auth.user = null;
     render(<SystemScreen />);
     expect(consumePlannerHandoff(7)).toBeNull();
+  });
+
+  it("starts a new chat from the compact header and returns to the conversation tab", () => {
+    render(<SystemScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "PLANNER" }));
+    expect(screen.queryByText("Conversation")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    expect(screen.getByRole("tab", { name: "CONVERSATION" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Conversation")).toBeInTheDocument();
   });
 });

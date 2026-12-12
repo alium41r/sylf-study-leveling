@@ -10,6 +10,15 @@ describe("Cambridge past-paper file names", () => {
     expect(parsePastPaperName("9231_s21_gt.pdf")?.fileType).toBe("gt");
   });
 
+  it("reads Computer Science 9618 inserts and titles its papers", () => {
+    const insert = parsePastPaperName("9618_w22_in_22.pdf");
+    expect(insert).toMatchObject({ subjectCode: "9618", session: "w", year: 2022, fileType: "in", component: "2", variant: "2" });
+    expect(pastPaperTitle(insert!, "Computer Science")).toBe("Computer Science 9618 · Paper 2 · October/November 2022 · Variant 2 · Insert");
+    expect(resourceSubject("9618")?.papers.map((paper) => paper.name)).toEqual([
+      "Theory Fundamentals", "Fundamental Problem-solving and Programming Skills", "Advanced Theory", "Practical",
+    ]);
+  });
+
   it("accepts a single-digit paper code and any letter case", () => {
     expect(parsePastPaperName("9231_s09_qp_1.pdf")).toMatchObject({ component: "1", variant: null, year: 2009 });
     expect(parsePastPaperName("9231_S21_QP_12.PDF")?.fileType).toBe("qp");

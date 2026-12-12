@@ -4,6 +4,7 @@
  * `node scripts/resources/library.mjs import`.
  *
  *   node scripts/resources/fetch-papers.mjs                    # Further Mathematics 9231, 2020-2026, papers and mark schemes
+ *   node scripts/resources/fetch-papers.mjs --subject 9618     # Computer Science 9618 (adds inserts and source files)
  *   node scripts/resources/fetch-papers.mjs --with-reports     # also examiner reports and grade thresholds
  *   node scripts/resources/fetch-papers.mjs --from 2023 --to 2025
  *   node scripts/resources/fetch-papers.mjs --dry-run          # only ask which files exist; download nothing
@@ -32,6 +33,9 @@ const SERIES = {
   // Further Mathematics from 2020: Paper 1 Further Pure 1, Paper 2 Further Pure 2, Paper 3 Further Mechanics,
   // Paper 4 Further Probability & Statistics; three variants a session.
   "9231": { components: ["1", "2", "3", "4"], variants: ["1", "2", "3"] },
+  // Computer Science from 2021 (it replaced 9608): Paper 1 Theory Fundamentals, Paper 2 Fundamental Problem-solving and
+  // Programming Skills, Paper 3 Advanced Theory, Paper 4 Practical. Inserts (in) and source files (sf) go with some papers.
+  "9618": { components: ["1", "2", "3", "4"], variants: ["1", "2", "3"], fileTypes: ["qp", "ms", "in", "sf"] },
 };
 
 /** Where the files come from. Only these hosts are trusted, redirects included. */
@@ -81,7 +85,7 @@ const candidates = pastPaperCandidates({
   sessions: ["m", "s", "w"],
   components: series.components,
   variants: series.variants,
-  fileTypes: ["qp", "ms"],
+  fileTypes: series.fileTypes ?? ["qp", "ms"],
   sessionFileTypes: args["with-reports"] ? ["er", "gt"] : [],
 });
 

@@ -6,6 +6,8 @@ import type { Line, MarkSchemeEntry, MarkSchemeResult, PageText, Region, Segment
 
 const LABEL = /^(\d{1,2})((?:\([a-p]\))?(?:\([ivx]{1,4}\))?)$/;
 const PAD = 4;
+/** How far above a label a line can start and still belong to the label's row (a raised superscript or numerator). */
+const CARRY = 6;
 
 interface Columns {
   labelRight: number;
@@ -40,8 +42,20 @@ export function segmentMarkScheme(pages: PageText[]): MarkSchemeResult {
   const issues: SegmentIssue[] = [];
   let current: { entry: MarkSchemeEntry; from: Line; lines: Line[] } | null = null;
   let lastColumns: Columns | null = null;
+  // Each line's columns, so a block's total can be read once its lines are final.
+  const columnsOf = new Map<Line, Columns>();
   const close = (stop: Line | null) => {
     if (!current) return;
+    // A total row has a lone number centred in the Marks column and nothing in the Answer column (guidance may share the
+    // row). The last such row in a block is its total.
+    for (const line of current.lines) {
+      const columns = columnsOf.get(line);
+      if (!columns || line === current.from || isHeader(line)) continue;
+      const total = line.items.find((i) => /^\d{1,2}$/.test(i.str.trim()) && Math.abs(i.x + i.width / 2 - columns.marksCenter) <= 12);
+      const answer = line.items.filter((i) => i.x >= columns.labelRight && i.x + i.width < columns.marksCenter - 25).map((i) => i.str).join(" ").trim();
+      const totalRow = !answer || /^(?:Available marks|Total(?: marks)?)$/i.test(answer);
+      if (total && totalRow && Number(total.str.trim()) > 0) current.entry.total = Number(total.str.trim());
+    }
     current.entry.regions = blockRegions(current.lines, stop, bands, lastColumns!);
     current.entry.text = current.lines.map((l) => l.text).join("\n");
     entries.push(current.entry);
@@ -52,6 +66,7 @@ export function segmentMarkScheme(pages: PageText[]): MarkSchemeResult {
     const columns: Columns | null = columnsByPage.get(line.page) ?? lastColumns;
     if (!columns) continue;
     lastColumns = columns;
+    columnsOf.set(line, columns);
     if (isHeader(line)) {
       if (current) current.lines.push(line);
       continue;
@@ -59,18 +74,19 @@ export function segmentMarkScheme(pages: PageText[]): MarkSchemeResult {
     const labelText = line.items.filter((i) => i.x < columns.labelRight).map((i) => i.str).join("").replace(/\s+/g, "");
     const label = LABEL.exec(labelText);
     if (label) {
-      close(line);
-      current = { entry: { label: labelText, regions: [], total: null, text: "" }, from: line, lines: [line] };
+      // A row's superscripts and fraction numerators sit a little above its label, so the page's text can give them first:
+      // they open the new row, not end the last one (or the last block runs on into the next table's heading).
+      const carried: Line[] = [];
+      while (current && current.lines.length > 1) {
+        const last = current.lines[current.lines.length - 1];
+        if (last.page !== line.page || isHeader(last) || last.top < line.top - CARRY) break;
+        carried.unshift(current.lines.pop()!);
+      }
+      close(carried.reduce((first, l) => (l.top < first.top ? l : first), line));
+      current = { entry: { label: labelText, regions: [], total: null, text: "" }, from: line, lines: [...carried, line] };
       continue;
     }
-    if (!current) continue;
-    current.lines.push(line);
-    // A total row has a lone number centred in the Marks column and nothing in the Answer column (guidance may share the
-    // row). The last such row in a block is its total.
-    const total = line.items.find((i) => /^\d{1,2}$/.test(i.str.trim()) && Math.abs(i.x + i.width / 2 - columns.marksCenter) <= 12);
-    const answer = line.items.filter((i) => i.x >= columns.labelRight && i.x + i.width < columns.marksCenter - 25).map((i) => i.str).join(" ").trim();
-    const totalRow = !answer || /^(?:Available marks|Total(?: marks)?)$/i.test(answer);
-    if (total && totalRow && Number(total.str.trim()) > 0) current.entry.total = Number(total.str.trim());
+    if (current) current.lines.push(line);
   }
   close(null);
   if (!entries.length) issues.push({ code: "no-questions", message: "No mark scheme rows found." });
@@ -94,10 +110,12 @@ function blockRegions(blockLines: Line[], stop: Line | null, bands: { top: numbe
     // A heading above the block's rows is the table's repeated heading (start below it). A heading below them opens a new
     // table further down the same page: the block ends with its own rows, never at that heading.
     const headingAbove = own.filter((l) => isHeader(l) && l.bottom <= contentTop + 1);
-    const headerBelow = own.some((l) => isHeader(l) && l.top >= contentBottom - 1);
+    const headingsBelow = own.filter((l) => isHeader(l) && l.bottom > contentTop + 1);
     const y0 = Math.max(band.top, (headingAbove.length ? Math.max(...headingAbove.map((l) => l.bottom)) + 2 : contentTop) - PAD);
-    const sameStop = stop && stop.page === page && !headerBelow;
-    const y1 = sameStop ? stop.top - PAD - 2 : Math.min(band.bottom, contentBottom + 10);
+    const sameStop = stop && stop.page === page && !headingsBelow.length;
+    let y1 = sameStop ? stop.top - PAD - 2 : Math.min(band.bottom, contentBottom + 10);
+    // Never past a new table's heading: any row found after it belongs to that table.
+    if (headingsBelow.length) y1 = Math.min(y1, Math.min(...headingsBelow.map((l) => l.top)) - PAD);
     if (y1 - y0 > 6) regions.push({ page, x: columns.left, y: Math.round(y0 * 10) / 10, width: Math.round((columns.right - columns.left) * 10) / 10, height: Math.round((y1 - y0) * 10) / 10 });
   }
   return regions.sort((a, b) => a.page - b.page);

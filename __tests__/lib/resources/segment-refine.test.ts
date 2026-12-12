@@ -53,6 +53,32 @@ describe("crop tidying", () => {
     expect(tidied.y + tidied.height).toBe(78);
   });
 
+  it("moves an edge out of a barcode on a page that carries a faint watermark everywhere", () => {
+    // No row is free of faint ink, so the edge goes to the first row free of dark ink.
+    const marked = page((set) => {
+      set(0, 99, 0, 99, 1);
+      set(0, 99, 0, 20);
+      set(10, 80, 30, 36);
+    });
+    expect(clearEdges({ page: 1, x: 5, y: 18, width: 90, height: 60 }, marked).y).toBe(21);
+    // An edge through the watermark alone stays.
+    const plain = { page: 1, x: 5, y: 50, width: 90, height: 40 };
+    expect(clearEdges(plain, marked)).toEqual(plain);
+  });
+
+  it("moves an edge out to take in a superscript or a fraction's foot that it cuts", () => {
+    // A line of text from 30 to 40 with an exponent rising to 27, and a denominator dropping to 52 below the next line.
+    const maths = page((set) => {
+      set(10, 80, 30, 40);
+      set(60, 64, 27, 29);
+      set(10, 80, 44, 49);
+      set(30, 36, 50, 52);
+    });
+    const cut = clearEdges({ page: 1, x: 5, y: 28, width: 90, height: 23 }, maths);
+    expect(cut.y).toBeLessThan(27);
+    expect(cut.y + cut.height).toBeGreaterThan(52);
+  });
+
   it("leaves an edge on clear paper, and one inside ink that runs on further, where it is", () => {
     const tall = page((set) => set(10, 80, 0, 40));
     const clear = { page: 1, x: 5, y: 50, width: 90, height: 40 };

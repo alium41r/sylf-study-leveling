@@ -148,6 +148,20 @@ describe("mark scheme finder", () => {
     expect(block.regions[0].y + block.regions[0].height).toBeLessThan(280);
   });
 
+  it("gives a row's raised superscript to that row, so the block above stops before the next table's heading", () => {
+    // 9231/22/O/N/25: the next table's first row has an exponent ("1 4") that sits just above its label "2".
+    const page = msPage(9, [
+      t("1", 87, 90, 6), t("Forms length of C correctly.", 122, 90, 150), t("M1 A1", 518, 90, 26), t("4", 528, 200, 6),
+      t("Question", 68, 250, 45), t("Answer", 300, 250, 35), t("Marks", 520, 250, 28), t("Guidance", 640, 250, 45),
+      { str: "1 4", x: 150, y: 269, width: 20, height: 6 }, // smaller type on a raised baseline
+      t("2", 87, 275, 6), t("Finds the modulus and argument", 122, 275, 160), t("B1", 525, 275, 12),
+    ]);
+    const [first, second] = segmentMarkScheme([page]).entries;
+    expect([first.label, first.total, second.label]).toEqual(["1", 4, "2"]);
+    expect(first.regions[0].y + first.regions[0].height).toBeLessThan(240);
+    expect(second.text.split("\n")[0]).toBe("1 4");
+  });
+
   it("notices a scheme that marks a question the paper finder missed", () => {
     const { questions } = segmentQuestionPaper(paper, { expectedTotal: 15 });
     const extra = [...ms.entries, { label: "3", regions: [], total: 4, text: "" }];

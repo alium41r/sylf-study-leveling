@@ -152,6 +152,39 @@ export function refineSchemeRegions(regions: readonly Region[], inkFor: (page: n
   return out;
 }
 
+/**
+ * Where one crop ends exactly where another begins on the same page (a question's lead-in and its first part), the shared line can
+ * run through a fraction or a brace that neither edge alone can get clear of. Both move together to the nearest row free of dark
+ * ink: first downward (up to 14 units), so the lead-in keeps all of its own text, otherwise upward (up to 8). Every copy of a
+ * region (a lead-in is listed under each part it introduces) moves alike. Changes the lists in place.
+ */
+export function splitSharedEdges(lists: Region[][], inkFor: (page: number) => InkMap | null): void {
+  const all = lists.flat();
+  const moves = new Map<string, number>();
+  const key = (page: number, y: number) => `${page}:${round(y)}`;
+  for (const a of all) {
+    const edge = a.y + a.height;
+    if (moves.has(key(a.page, edge))) continue;
+    const shared = all.some((b) => b !== a && b.page === a.page && Math.abs(b.y - edge) < 0.15 && b.x < a.x + a.width && a.x < b.x + b.width);
+    const map = shared ? inkFor(a.page) : null;
+    if (!map || clearRow(map, edge, a.x, a.x + a.width, 2)) continue;
+    let to: number | null = null;
+    for (let d = STEP; d <= 14 && to === null; d += STEP) if (clearRow(map, edge + d, a.x, a.x + a.width, 2)) to = edge + d;
+    for (let d = STEP; d <= 8 && to === null; d += STEP) if (clearRow(map, edge - d, a.x, a.x + a.width, 2)) to = edge - d;
+    if (to !== null) moves.set(key(a.page, edge), round(to));
+  }
+  if (!moves.size) return;
+  for (const list of lists) {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const top = moves.get(key(r.page, r.y)), bottom = moves.get(key(r.page, r.y + r.height));
+      if (top === undefined && bottom === undefined) continue;
+      const y0 = top ?? r.y, y1 = bottom ?? r.y + r.height;
+      if (y1 - y0 >= 6) list[i] = { ...r, y: round(y0), height: round(y1 - y0) };
+    }
+  }
+}
+
 /** Question-paper crops: only edges cut through ink move. */
 export function refineQuestionRegions(regions: readonly Region[], inkFor: (page: number) => InkMap | null): Region[] {
   return regions.map((region) => {

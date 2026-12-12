@@ -23,7 +23,7 @@ await resolveTypeScriptImports();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { readPdfText } = await import("./pdf-text.mjs");
 const { inkReader } = await import("./pdf-ink.mjs");
-const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme, refineSchemeRegions, refineQuestionRegions } = await import("../../lib/resources/segment/index.ts");
+const { segmentQuestionPaper, segmentMarkScheme, pairMarkScheme, refineSchemeRegions, refineQuestionRegions, splitSharedEdges } = await import("../../lib/resources/segment/index.ts");
 const { parsePastPaperName } = await import("../../lib/resources/filenames.ts");
 const { syllabusPaper } = await import("../../lib/resources/syllabus/index.ts");
 
@@ -58,6 +58,8 @@ async function tidyCrops(paper, questions, schemes) {
   const qpRegions = questions.flatMap((q) => [q.regions, ...q.parts.flatMap((p) => [p.regions, p.context ?? []])]);
   const qpInk = await inkReader(paper.path);
   await qpInk.load(new Set(qpRegions.flat().map((r) => r.page)));
+  // A lead-in and the part after it share their boundary: move it as one, then tidy each edge.
+  splitSharedEdges(qpRegions, qpInk.map);
   for (const list of qpRegions) list.splice(0, list.length, ...refineQuestionRegions(list, qpInk.map));
   await qpInk.close();
   if (!paper.ms) return;

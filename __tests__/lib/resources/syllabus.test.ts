@@ -9,6 +9,14 @@ describe("Resources syllabus trees", () => {
     expect(papers.map((p) => [p.minutes, p.marks])).toEqual([[120, 75], [120, 75], [90, 50], [90, 50]]);
   });
 
+  it("gives Computer Science the catalog's four papers, each out of 75", () => {
+    const papers = SYLLABI["9618"].papers;
+    expect(papers.map((p) => `${p.component} ${p.name}`)).toEqual(resourceSubject("9618")!.papers.map((p) => `${p.component} ${p.name}`));
+    expect(papers.map((p) => [p.minutes, p.marks])).toEqual([[90, 75], [120, 75], [90, 75], [150, 75]]);
+    expect(chapterById("9618.1.8")?.name).toBe("Databases");
+    expect(chapterById("9618.3.7")?.name).toBe("Computational thinking and programming paradigms");
+  });
+
   it("numbers every chapter, subtopic and concept uniquely, and every id resolves", () => {
     const ids: string[] = [];
     for (const syllabus of Object.values(SYLLABI)) {

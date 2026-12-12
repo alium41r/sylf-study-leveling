@@ -78,7 +78,10 @@ export function documentLines(pages: PageText[]): { lines: Line[]; bands: Conten
     const all = pageLines(page, index + 1);
     const band = contentBand(page, all);
     bands.push(band);
-    for (const line of all) if (line.top >= band.top - 2 && line.bottom <= band.bottom + 2) lines.push(line);
+    // A lone mark bracket (alone, or ending the last answer line) at the foot of a full page can sit lower than the footer's top edge (Computer Science answer lines
+    // run to the bottom); it is never page furniture, so it stays.
+    const lowMark = (line: Line) => /^[.…\s]*\[\d{1,2}\]$/.test(line.text) && line.top >= band.top && line.top < 0.965 * page.height;
+    for (const line of all) if ((line.top >= band.top - 2 && line.bottom <= band.bottom + 2) || lowMark(line)) lines.push(line);
   });
   return { lines, bands };
 }

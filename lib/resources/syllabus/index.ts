@@ -1,12 +1,13 @@
 // Every subject's chapter and concept tree, and lookups over them. Pure: shared by the worksheet engine, the builder, the
 // tagging scripts and Sylf Native.
 import { SYLLABUS_9231 } from "./9231";
+import { SYLLABUS_9618 } from "./9618";
 import type { SubjectSyllabus, SyllabusChapter, SyllabusConcept, SyllabusPaper, SyllabusSubtopic } from "./types";
 
 export type { SubjectSyllabus, SyllabusChapter, SyllabusConcept, SyllabusPaper, SyllabusSubtopic } from "./types";
 
 /** Subjects whose trees are written so far. A subject without one offers no worksheets yet. */
-export const SYLLABI: Readonly<Record<string, SubjectSyllabus>> = { "9231": SYLLABUS_9231 };
+export const SYLLABI: Readonly<Record<string, SubjectSyllabus>> = { "9231": SYLLABUS_9231, "9618": SYLLABUS_9618 };
 
 export const subjectSyllabus = (code: string): SubjectSyllabus | null => SYLLABI[code] ?? null;
 

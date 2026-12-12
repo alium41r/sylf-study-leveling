@@ -111,13 +111,11 @@ describe("Spaces rail", () => {
     expect(within(rail()).queryByRole("link", { name: /Studio/ })).toBeNull();
   });
 
-  it("adds Studio to Workspace for administrators", async () => {
-    state.pathname = "/admin/background-studio";
+  it("keeps Studio off the rail for administrators; it lives in the System Hub", async () => {
+    state.pathname = "/notes";
     state.user = { ...baseUser, isAdmin: true };
     await renderSidebar();
-    const studio = within(rail()).getByRole("link", { name: /Studio/ });
-    expect(studio).toHaveAttribute("href", "/admin/background-studio");
-    expect(studio).toHaveAttribute("aria-current", "page");
+    expect(within(rail()).queryByRole("link", { name: /Studio/ })).toBeNull();
   });
 
   it("shows Sylf World's pages in the shop, with /shop and /inventory as one page", async () => {

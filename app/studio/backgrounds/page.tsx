@@ -1,1 +1,5 @@
-export { default } from "../../admin/background-studio/page";
+import { redirect } from "next/navigation";
+
+export default function StudioBackgroundsPage() {
+  redirect("/settings/studio");
+}

@@ -11,8 +11,10 @@ The website follows Sylf Native's three Spaces — Home, Workspace and Sylf Worl
 | Space | Rail (in order) | Also belongs here, without a rail entry |
 | --- | --- | --- |
 | **Home** | Today (`/dashboard`), Objectives (`/goals`, `/quests`), Calendar (`/calendar`), Timer (`/timer`), Social (`/social`, chats included) | The Planner preview (`/planner`, gated by capability, sits with Native's Plan), focus sessions and parties, profiles (`/profile/*`, as Native shows people in Circle), `/dashboard-design` |
-| **Workspace** | Notes (`/notes`), Sylvie (`/system`), Studio (`/admin/background-studio`, `/studio/*`; administrators only) | — |
+| **Workspace** | Notes (`/notes`), Sylvie (`/system`), Resources (`/resources`; approved accounts only) | — |
 | **Sylf World** | Locker (`/locker`), Shop (`/inventory`, `/shop`) | — |
+
+**Studio** (the focus-background catalog) is an administrator tool and is not on any rail. It lives in the System Hub's ADMIN group beside Resources access, at `/settings/studio` ([`app/settings/studio/`](../../../app/settings/studio/)). `/admin/background-studio`, `/studio` and `/studio/backgrounds` redirect there. Access is enforced on the server by `requireAdmin` in `/api/admin/focus-backgrounds*`; the Hub tile only hides the link from non-administrators.
 
 Why: Native puts Planner and Calendar in Home's Plan ([ADR 0014](../../native/decisions/0014-home-hub-and-workspace-scope.md)), the session threshold in Home's Focus (the web's Timer page), friends in Home's Circle, Notes and Sylvie in Workspace, and the collection, Locker and Shop in World. The dashboard is labelled **Today**, as in Native, because the Space is now called Home.
 
@@ -21,7 +23,7 @@ The navigation is hidden on the same routes as before: `/`, `/login`, `/register
 ## 2. Desktop (768 px and wider)
 
 - **The switcher.** One Spaces icon on a quiet plate in the top-left corner. The icon is a grid of four cells, and the empty cell's mark says the current Space (top left Home, top right Workspace, bottom right Sylf World). Pressing it grows the same plate into a bar with Home, Workspace and Sylf World (a `scaleX` from the icon's corner, no clipping, one still shadow that fades in last). Tabs fade in as the plate reaches them, and the accent Marker flies from the icon to the current Space. The bar drops its labels before it would leave the window.
-- **Choosing a Space** opens the page last used in it, or its first page. Each Space remembers its last rail page per account on this device (`sylf.web.spaces.v1:<userId>` in `localStorage`; only page ids, validated on read; Studio is never restored for a non-administrator).
+- **Choosing a Space** opens the page last used in it, or its first page. Each Space remembers its last rail page per account on this device (`sylf.web.spaces.v1:<userId>` in `localStorage`; only page ids, validated on read; a remembered id that is no longer on the rail, such as the former Studio entry, is dropped).
 - **The rail.** An 80 px column (`--spaces-rail-width`) under the icon with the current Space's pages, icon above label, vertically centred. The Marker travels along the rail's left edge to the current page and fades out on pages that have no rail entry. A new Space's rail arrives from the side that Space sits on in the bar.
 - **The foot** keeps everything the old sidebar had: show/hide companion, notifications (opening to the right), the System Hub, and the account (avatar), whose menu has View profile and Logout.
 - **The page** glides in from the new Space's side (24 px, scale 0.985, none into Workspace, as Native) when navigation crosses Spaces. Pages within one Space change without it. Only `transform` and `opacity` animate (Web Animations API on `<main>`), and nothing remounts.

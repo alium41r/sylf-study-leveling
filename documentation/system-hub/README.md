@@ -31,3 +31,5 @@ The `/system` conversation/Planner workspace is a distinct source area: [Sylvie 
 Its conversational runtime, selective Archive retrieval and confirmation/Planner boundaries are described in the [Sylvie contract](../sylvie/README.md).
 
 The AI companion is **Sylvie**. The sidebar, conversation headers and authors, quick assistant, focus tool, planner guidance, and AI persona prompts use that name. Its shared [crescent-and-sparkle icon](../../app/components/icons/SylvieIcon.tsx) replaces the old AI aperture. The app remains Sylf; progression, currency, System Hub, API routes, and stored message role identifiers keep their existing meaning.
+
+- **Studio** ([`app/settings/studio/`](../../app/settings/studio/components/StudioScreen.tsx)) is the administrators' catalog of Focus Timer backgrounds: categories, uploads, focal point and timer placement, activation, ordering, replacement and deletion. It sits in the Hub's ADMIN group with Resources access, shown only to administrators, and was moved from the Workspace rail. The old `/admin/background-studio` and `/studio/*` addresses redirect to `/settings/studio`.

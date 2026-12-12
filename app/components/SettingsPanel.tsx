@@ -165,7 +165,7 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
   },
 ];
 
-/** Shown to administrators only: who may open Resources. The page and its API check the account again on the server. */
+/** Shown to administrators only: who may open Resources, and the focus-background Studio. The pages and their APIs check the account again on the server. */
 const ADMIN_CATEGORY: SettingsCategory = {
   label: "ADMIN",
   tiles: [
@@ -178,7 +178,15 @@ const ADMIN_CATEGORY: SettingsCategory = {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4" />
         </svg>
       ),
-      colSpan: 2,
+    },
+    {
+      key: "studio",
+      label: "Studio",
+      icon: (
+        <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      ),
     },
   ],
 };
@@ -204,7 +212,10 @@ export default function SettingsPanel() {
     for (const key of PREFETCHABLE_TILE_KEYS) {
       router.prefetch(`/settings/${key}`);
     }
-    if (user?.isAdmin) router.prefetch("/settings/resources-access");
+    if (user?.isAdmin) {
+      router.prefetch("/settings/resources-access");
+      router.prefetch("/settings/studio");
+    }
   }, [isOpen, router, user?.isAdmin]);
   const categories = user?.isAdmin ? [...SETTINGS_CATEGORIES, ADMIN_CATEGORY] : SETTINGS_CATEGORIES;
   const requests = user?.resourceRequests ?? 0;

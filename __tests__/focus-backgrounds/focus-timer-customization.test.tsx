@@ -17,9 +17,6 @@ import {
   type FocusTimerCustomization,
 } from "@/lib/focus-timer-customization";
 import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
-import { LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
-import { AnimeTimerLayout } from "@/app/focus/components/layouts/AnimeTimerLayout";
-import { FantasyTimerLayout } from "@/app/focus/components/layouts/FantasyTimerLayout";
 import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundRenderer";
 import type { FocusTimerLayoutProps } from "@/app/focus/components/FocusTimerLayoutProps";
 import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
@@ -75,12 +72,12 @@ function layoutProps(overrides: Partial<FocusTimerLayoutProps> = {}): FocusTimer
       id: 2,
       slug: "landscape",
       name: "Landscapes",
-      layoutKey: "landscape",
+      layoutKey: "classic",
       sortOrder: 0,
       isActive: true,
       backgrounds: [],
     },
-    layoutKey: "landscape",
+    layoutKey: "classic",
     formatTime: (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`,
     ...overrides,
   };
@@ -94,7 +91,6 @@ describe("focus timer customisation model", () => {
   it("falls back to defaults: Solo follows the backdrop, the room docks bottom centre", () => {
     expect(normalizeFocusTimerCustomization(null)).toEqual(DEFAULT_FOCUS_TIMER_CUSTOMIZATION);
     expect(DEFAULT_FOCUS_TIMER_CUSTOMIZATION.solo).toMatchObject({
-      style: "backdrop",
       align: "backdrop",
       height: "backdrop",
       size: 1,
@@ -104,16 +100,16 @@ describe("focus timer customisation model", () => {
 
   it("clamps numbers, rejects unknown choices and keeps only valid keys", () => {
     const normalized = normalizeFocusTimerCustomization({
-      solo: { style: "neon", align: "left", height: "sideways", size: 9, dim: -1, blur: 99, backdrop: "official:3" },
+      solo: { style: "fantasy", align: "left", height: "sideways", size: 9, dim: -1, blur: 99, backdrop: "official:3" },
       room: { backdrop: "official:abc", density: "compact" },
       presets: {
         "official:4": { style: "fantasy", focalX: 2, position: "nowhere" },
         "custom:5": { style: "anime" },
+        "official:6": { style: "landscape", position: "left" },
         classic: {},
       },
     });
     expect(normalized.solo).toMatchObject({
-      style: "backdrop",
       align: "left",
       height: "backdrop",
       size: 1.3,
@@ -123,29 +119,35 @@ describe("focus timer customisation model", () => {
       backdrop: "same",
     });
     expect(normalized.room).toMatchObject({ backdrop: "same", density: "compact", height: "bottom" });
-    expect(normalized.presets).toEqual({ "official:4": { style: "fantasy", focalX: 1 } });
+    // The retired per-preset "style" is dropped; the rest of the override survives.
+    expect(normalized.presets).toEqual({
+      "official:4": { focalX: 1 },
+      "official:6": { position: "left" },
+    });
+    expect(normalized.solo).not.toHaveProperty("style");
   });
 
   it("lets surface settings win over the preset, and the preset over the backdrop", () => {
     const composition = applyPresetOverride(
       { layoutKey: "landscape", position: "auto", focalX: 0.7, focalY: 0.4 },
-      { style: "anime", position: "right" }
+      { position: "right" }
     );
-    expect(composition).toEqual({ layoutKey: "anime", position: "right", focalX: 0.7, focalY: 0.4 });
+    // Any stored layout key resolves to the one framing, Classic.
+    expect(composition).toEqual({ layoutKey: "classic", position: "right", focalX: 0.7, focalY: 0.4 });
 
     const followed = resolveTimerPlacement(DEFAULT_FOCUS_TIMER_CUSTOMIZATION.solo, {
       layoutKey: "landscape",
       position: "auto",
       focalX: 0.7,
     });
-    // Landscape sits low; focalX 0.7 means the subject is right, so the timer docks left.
-    expect(followed).toMatchObject({ layoutKey: "landscape", align: "left", height: "bottom" });
+    // Classic sits low; focalX 0.7 means the subject is right, so the timer docks left.
+    expect(followed).toMatchObject({ layoutKey: "classic", align: "left", height: "bottom" });
 
     const chosen = resolveTimerPlacement(
-      { ...DEFAULT_FOCUS_TIMER_CUSTOMIZATION.solo, style: "fantasy", align: "right", height: "top", size: 1.2 },
-      { layoutKey: "landscape", position: "left", focalX: 0.7 }
+      { ...DEFAULT_FOCUS_TIMER_CUSTOMIZATION.solo, align: "right", height: "top", size: 1.2 },
+      { layoutKey: "anime", position: "left", focalX: 0.7 }
     );
-    expect(chosen).toMatchObject({ layoutKey: "fantasy", align: "right", height: "top", size: 1.2 });
+    expect(chosen).toMatchObject({ layoutKey: "classic", align: "right", height: "top", size: 1.2 });
     expect(getTimerHeightClasses("top")).toContain("mb-auto");
     expect(getTimerHeightClasses("bottom")).toContain("mt-auto");
   });
@@ -156,14 +158,14 @@ describe("focus timer customisation model", () => {
     const next = withPresetOverride(
       withSurfaceSettings(DEFAULT_FOCUS_TIMER_CUSTOMIZATION, "room", { align: "left", backdrop: "classic" }),
       "official:9",
-      { style: "fantasy" }
+      { position: "right" }
     );
     saveFocusTimerCustomization(next);
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(JSON.parse(localStorage.getItem(FOCUS_TIMER_CUSTOMIZATION_STORAGE_KEY)!).room.align).toBe("left");
     const first = loadFocusTimerCustomization();
     expect(first.room).toMatchObject({ align: "left", backdrop: "classic" });
-    expect(first.presets["official:9"]).toEqual({ style: "fantasy" });
+    expect(first.presets["official:9"]).toEqual({ position: "right" });
     expect(loadFocusTimerCustomization()).toBe(first);
 
     window.dispatchEvent(
@@ -180,34 +182,23 @@ describe("focus timer customisation model", () => {
 });
 
 describe("Solo layouts honour the person's placement", () => {
-  it("keeps each layout's own placement when none is given", () => {
-    const { unmount } = render(<LandscapeTimerLayout {...layoutProps()} />);
-    expect(screen.getByTestId("solo-timer-dock-landscape").closest("[data-timer-height]")).toHaveAttribute(
+  it("sits low in the frame when no placement is given", () => {
+    render(<ClassicTimerLayout {...layoutProps()} />);
+    expect(screen.getByTestId("solo-timer-dock-classic").closest("[data-timer-height]")).toHaveAttribute(
       "data-timer-height",
       "bottom"
     );
-    unmount();
-    render(<AnimeTimerLayout {...layoutProps({ layoutKey: "anime" })} />);
-    expect(screen.getByTestId("solo-timer-dock-anime").closest("[data-timer-height]")).toHaveAttribute(
-      "data-timer-height",
-      "middle"
-    );
   });
 
-  it.each([
-    ["anime", AnimeTimerLayout],
-    ["landscape", LandscapeTimerLayout],
-    ["fantasy", FantasyTimerLayout],
-  ] as const)("docks %s at the chosen side, height and size", (key, Layout) => {
+  it("docks at the chosen side, height and size", () => {
     render(
-      <Layout
+      <ClassicTimerLayout
         {...layoutProps({
-          layoutKey: key,
           placement: { align: "right", height: "top", size: 1.2, density: "compact" },
         })}
       />
     );
-    const wrapper = screen.getByTestId(`solo-timer-dock-${key}`).closest("[data-timer-height]") as HTMLElement;
+    const wrapper = screen.getByTestId("solo-timer-dock-classic").closest("[data-timer-height]") as HTMLElement;
     expect(wrapper).toHaveAttribute("data-timer-height", "top");
     expect(wrapper.className).toContain("mb-auto");
     expect(wrapper.className).toContain("md:self-end");
@@ -223,7 +214,6 @@ describe("Solo layouts honour the person's placement", () => {
     expect(screen.getByTestId("solo-timer-dock-classic")).toBeInTheDocument();
     const core = screen.getByTestId("solo-timer-dock-classic").closest("[data-timer-height]") as HTMLElement;
     expect(core).toHaveAttribute("data-timer-height", "bottom");
-    expect(core.className).toContain("justify-end");
     expect(core.className).toContain("md:self-start");
   });
 });
@@ -234,7 +224,7 @@ describe("Focus Room dock and backdrop", () => {
     myLiveSeconds: 90,
     isActionLoading: false,
     onAction: async () => {},
-    layoutKey: "anime",
+    layoutKey: "anime", // a stored legacy key still renders as Classic
   };
 
   it("docks bottom centre by default and follows the member's placement", () => {
@@ -286,7 +276,7 @@ describe("System Hub → Backdrops controls", () => {
       source: "official" as const,
       category: "Landscapes",
       url: "/forest.webp",
-      layout: "landscape",
+      layout: "classic",
       position: "auto",
       focalX: 0.7,
       focalY: 0.4,
@@ -314,11 +304,12 @@ describe("System Hub → Backdrops controls", () => {
     expect(preview).toHaveAttribute("data-timer-align", "left");
 
     fireEvent.click(within(screen.getByRole("group", { name: "Timer side" })).getByRole("button", { name: "Right" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fantasy" }));
     fireEvent.change(screen.getByLabelText("Timer size"), { target: { value: "1.15" } });
     fireEvent.change(screen.getByLabelText("Dim"), { target: { value: "0.3" } });
     let latest = onChange.mock.lastCall![0] as FocusTimerCustomization;
-    expect(latest.solo).toMatchObject({ align: "right", style: "fantasy", size: 1.15, dim: 0.3 });
+    expect(latest.solo).toMatchObject({ align: "right", size: 1.15, dim: 0.3 });
+    expect(latest.solo).not.toHaveProperty("style");
+    expect(screen.queryByText("Timer style")).toBeNull();
     expect(latest.room).toEqual(DEFAULT_FOCUS_TIMER_CUSTOMIZATION.room);
     expect(preview).toHaveAttribute("data-timer-align", "right");
 
@@ -335,7 +326,7 @@ describe("System Hub → Backdrops controls", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset Focus Room" }));
     latest = onChange.mock.lastCall![0] as FocusTimerCustomization;
     expect(latest.room).toEqual(DEFAULT_FOCUS_TIMER_CUSTOMIZATION.room);
-    expect(latest.solo.style).toBe("fantasy");
+    expect(latest.solo.align).toBe("right");
   });
 
   it("customises a preset locally, saving only what differs from Sylf's original", () => {
@@ -352,7 +343,7 @@ describe("System Hub → Backdrops controls", () => {
       },
     });
     const onSave = vi.fn();
-    const original = { layoutKey: "landscape" as const, position: "auto" as const, focalX: 0.7, focalY: 0.4 };
+    const original = { layoutKey: "classic" as const, position: "auto" as const, focalX: 0.7, focalY: 0.4 };
     const { unmount } = render(
       <PresetEditor
         preset={{ key: "official:9", name: "Quiet forest", url: "/forest.webp", original, current: original, customised: false }}
@@ -361,10 +352,16 @@ describe("System Hub → Backdrops controls", () => {
       />
     );
     expect(screen.queryByRole("button", { name: "Restore original" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Anime" }));
+    // Framing is no longer a choice: only the timer position is offered.
+    expect(screen.queryByText("Timer style")).toBeNull();
+    for (const name of ["Classic", "Anime", "Landscape", "Fantasy"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(screen.getByText("Timer position")).toBeInTheDocument();
+    expect(screen.getByText(/Sylf.s original: automatic placement\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Right/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSave).toHaveBeenCalledWith({ style: "anime", position: "right" });
+    expect(onSave).toHaveBeenCalledWith({ position: "right" });
     unmount();
 
     render(
@@ -374,7 +371,7 @@ describe("System Hub → Backdrops controls", () => {
           name: "Quiet forest",
           url: "/forest.webp",
           original,
-          current: { ...original, layoutKey: "anime" },
+          current: { ...original, position: "left" as const },
           customised: true,
         }}
         onClose={vi.fn()}

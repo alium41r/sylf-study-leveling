@@ -107,8 +107,6 @@ import {
 import TopRightBar from "@/app/components/TopRightBar";
 import { VirtualList } from "@/app/components/ui/VirtualList";
 import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
-import { AnimeTimerLayout } from "@/app/focus/components/layouts/AnimeTimerLayout";
-import { LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
 import { FocusScreen } from "@/app/focus/components/FocusScreen";
 import { getTimerSync } from "@/lib/timer-sync";
 
@@ -541,19 +539,6 @@ describe("Phase 5 Render, GPU & Lifecycle Optimizations", () => {
     });
     const { container: c1 } = render(<ClassicTimerLayout {...classicProps} />);
     expect(c1.querySelector(".bg-black\\/40")).toBeNull();
-
-    const animeProps = makeBaseFocusProps({
-      layoutKey: "anime",
-      background: null,
-    });
-    const { container: c2 } = render(<AnimeTimerLayout {...animeProps} />);
-    expect(c2.querySelector(".bg-black\\/35")).toBeNull();
-
-    const landscapeProps = makeBaseFocusProps({
-      layoutKey: "landscape",
-      background: null,
-    });
-    const { container: c3 } = render(<LandscapeTimerLayout {...landscapeProps} />);
-    expect(c3.querySelector(".bg-black\\/30")).toBeNull();
+    expect(c1.querySelector(".bg-black\\/30")).toBeNull();
   });
 });

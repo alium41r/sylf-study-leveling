@@ -308,7 +308,7 @@ describe("Focus Party & Solo Focus Background System Unification Rigorous Verifi
     });
 
     expect(screen.getByTestId("focus-bg-image")).toBeInTheDocument();
-    expect(screen.getByTestId("party-timer-dock-anime")).toBeInTheDocument();
+    expect(screen.getByTestId("party-timer-dock-classic")).toBeInTheDocument();
     expect(screen.getByText("Neon Cybercity")).toBeInTheDocument();
   });
 

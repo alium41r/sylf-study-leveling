@@ -3,9 +3,6 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import { FocusTimerLayoutRouter } from "@/app/focus/components/FocusTimerLayoutRouter";
 import { FocusTimerLayoutPreview } from "@/app/focus/components/FocusTimerLayoutPreview";
-import { LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
-import { AnimeTimerLayout } from "@/app/focus/components/layouts/AnimeTimerLayout";
-import { FantasyTimerLayout } from "@/app/focus/components/layouts/FantasyTimerLayout";
 import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
 import { FocusTimerLayoutProps } from "@/app/focus/components/FocusTimerLayoutProps";
 import { resolveEffectiveTimerPosition } from "@/lib/focus-background-types";
@@ -111,72 +108,29 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
   // Suite A: FocusTimerLayoutPreview — Rendering & Docking Parity
   // ──────────────────────────────────────────────────────────────────────────
   describe("Suite A: FocusTimerLayoutPreview Rendering & Positioning", () => {
-    it("1. renders Classic layout preview when layoutKey is 'classic'", () => {
-      const { container } = render(
-        <FocusTimerLayoutPreview layoutKey="classic" timerPosition="center" />
-      );
-      const preview = screen.getByTestId("focus-timer-layout-preview");
-      expect(preview).toBeDefined();
-      expect(preview.getAttribute("data-layout-key")).toBe("classic");
-    });
-
-    it("2. renders Anime layout preview when layoutKey is 'anime'", () => {
-      const { container } = render(
-        <FocusTimerLayoutPreview layoutKey="anime" timerPosition="center" />
-      );
-      const preview = screen.getByTestId("focus-timer-layout-preview");
-      expect(preview).toBeDefined();
-      expect(preview.getAttribute("data-layout-key")).toBe("anime");
-    });
-
-    it("3. renders Landscape layout preview when layoutKey is 'landscape'", () => {
-      const { container } = render(
-        <FocusTimerLayoutPreview layoutKey="landscape" timerPosition="center" />
-      );
-      const preview = screen.getByTestId("focus-timer-layout-preview");
-      expect(preview).toBeDefined();
-      expect(preview.getAttribute("data-layout-key")).toBe("landscape");
-    });
-
-    it("4. renders Fantasy layout preview when layoutKey is 'fantasy'", () => {
-      const { container } = render(
-        <FocusTimerLayoutPreview layoutKey="fantasy" timerPosition="center" />
-      );
-      const preview = screen.getByTestId("focus-timer-layout-preview");
-      expect(preview).toBeDefined();
-      expect(preview.getAttribute("data-layout-key")).toBe("fantasy");
-    });
-
-    it("5. changing layoutKey immediately reflects in preview container attribute", () => {
-      const { rerender } = render(
-        <FocusTimerLayoutPreview layoutKey="classic" timerPosition="center" />
-      );
-      expect(screen.getByTestId("focus-timer-layout-preview").getAttribute("data-layout-key")).toBe("classic");
-
-      rerender(<FocusTimerLayoutPreview layoutKey="landscape" timerPosition="center" />);
-      expect(screen.getByTestId("focus-timer-layout-preview").getAttribute("data-layout-key")).toBe("landscape");
-
-      rerender(<FocusTimerLayoutPreview layoutKey="anime" timerPosition="center" />);
-      expect(screen.getByTestId("focus-timer-layout-preview").getAttribute("data-layout-key")).toBe("anime");
-
-      rerender(<FocusTimerLayoutPreview layoutKey="fantasy" timerPosition="center" />);
-      expect(screen.getByTestId("focus-timer-layout-preview").getAttribute("data-layout-key")).toBe("fantasy");
-    });
+    it.each(["classic", "landscape", "anime", "fantasy", "unknown-layout"])(
+      "1. renders the Classic preview for the stored layoutKey %j",
+      (layoutKey) => {
+        render(<FocusTimerLayoutPreview layoutKey={layoutKey} timerPosition="center" />);
+        const preview = screen.getByTestId("focus-timer-layout-preview");
+        expect(preview.getAttribute("data-layout-key")).toBe("classic");
+      }
+    );
 
     it("6. LEFT docking sets timer-position attribute to 'left'", () => {
-      render(<FocusTimerLayoutPreview layoutKey="landscape" timerPosition="left" />);
+      render(<FocusTimerLayoutPreview layoutKey="classic" timerPosition="left" />);
       const preview = screen.getByTestId("focus-timer-layout-preview");
       expect(preview.getAttribute("data-timer-position")).toBe("left");
     });
 
     it("7. RIGHT docking sets timer-position attribute to 'right'", () => {
-      render(<FocusTimerLayoutPreview layoutKey="landscape" timerPosition="right" />);
+      render(<FocusTimerLayoutPreview layoutKey="classic" timerPosition="right" />);
       const preview = screen.getByTestId("focus-timer-layout-preview");
       expect(preview.getAttribute("data-timer-position")).toBe("right");
     });
 
     it("8. CENTER docking sets timer-position attribute to 'center'", () => {
-      render(<FocusTimerLayoutPreview layoutKey="landscape" timerPosition="center" />);
+      render(<FocusTimerLayoutPreview layoutKey="classic" timerPosition="center" />);
       const preview = screen.getByTestId("focus-timer-layout-preview");
       expect(preview.getAttribute("data-timer-position")).toBe("center");
     });
@@ -189,7 +143,7 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
 
     it("10. preview is aria-hidden, inert, pointer-events-none, and does not interfere with accessibility", () => {
       const { container } = render(
-        <FocusTimerLayoutPreview layoutKey="landscape" timerPosition="left" />
+        <FocusTimerLayoutPreview layoutKey="classic" timerPosition="left" />
       );
       const preview = screen.getByTestId("focus-timer-layout-preview");
       expect(preview.getAttribute("aria-hidden")).toBe("true");
@@ -201,15 +155,15 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
   // Suite B: Inner Alignment Decoupled from Outer Docking
   // ──────────────────────────────────────────────────────────────────────────
   describe("Suite B: Typography & Inner Alignment Decoupled from Docking", () => {
-    it("11. Landscape LEFT does NOT apply internal text-left or items-start to the timer card", () => {
+    it("11. Classic LEFT does NOT apply internal text-left or items-start to the timer card", () => {
       const props = createMockProps({
-        layoutKey: "landscape",
+        layoutKey: "classic",
         background: {
           ...createMockProps().background!,
           timerPosition: "left",
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
 
       // Digits must be centered
       const digits = screen.getByText("25:00");
@@ -228,15 +182,15 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
       expect(controls?.className).not.toContain("md:justify-start");
     });
 
-    it("12. Landscape RIGHT does NOT apply internal text-right to the timer card", () => {
+    it("12. Classic RIGHT does NOT apply internal text-right to the timer card", () => {
       const props = createMockProps({
-        layoutKey: "landscape",
+        layoutKey: "classic",
         background: {
           ...createMockProps().background!,
           timerPosition: "right",
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
 
       const digits = screen.getByText("25:00");
       expect(digits.className).toContain("text-center");
@@ -245,65 +199,6 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
       const hudCard = container.querySelector(".backdrop-blur-\\[6px\\]");
       expect(hudCard?.className).toContain("items-center");
       expect(hudCard?.className).toContain("text-center");
-    });
-
-    it("13. Anime left/right dock keeps internal pod composition stable and does not skew typography", () => {
-      const leftProps = createMockProps({
-        layoutKey: "anime",
-        background: {
-          ...createMockProps().background!,
-          timerPosition: "left",
-        },
-      });
-      const { container: leftContainer } = render(<AnimeTimerLayout {...leftProps} />);
-      const leftPod = leftContainer.querySelector(".backdrop-blur-xl");
-      expect(leftPod).toBeTruthy();
-      // Outer wrapper should dock left without forcing text-left on pod
-      const leftWrapper = leftPod?.parentElement;
-      expect(leftWrapper?.className).toContain("md:self-start");
-      expect(leftWrapper?.className).not.toContain("md:text-left");
-
-      const rightProps = createMockProps({
-        layoutKey: "anime",
-        background: {
-          ...createMockProps().background!,
-          timerPosition: "right",
-        },
-      });
-      const { container: rightContainer } = render(<AnimeTimerLayout {...rightProps} />);
-      const rightPod = rightContainer.querySelector(".backdrop-blur-xl");
-      const rightWrapper = rightPod?.parentElement;
-      expect(rightWrapper?.className).toContain("md:self-end");
-      expect(rightWrapper?.className).not.toContain("md:text-right");
-    });
-
-    it("14. Fantasy left/right dock keeps internal celestial composition stable", () => {
-      const leftProps = createMockProps({
-        layoutKey: "fantasy",
-        background: {
-          ...createMockProps().background!,
-          timerPosition: "left",
-        },
-      });
-      const { container: leftContainer } = render(<FantasyTimerLayout {...leftProps} />);
-      const leftPod = leftContainer.querySelector(".backdrop-blur-xl");
-      expect(leftPod).toBeTruthy();
-      const leftWrapper = leftPod?.parentElement;
-      expect(leftWrapper?.className).toContain("md:self-start");
-      expect(leftWrapper?.className).not.toContain("md:text-left");
-
-      const rightProps = createMockProps({
-        layoutKey: "fantasy",
-        background: {
-          ...createMockProps().background!,
-          timerPosition: "right",
-        },
-      });
-      const { container: rightContainer } = render(<FantasyTimerLayout {...rightProps} />);
-      const rightPod = rightContainer.querySelector(".backdrop-blur-xl");
-      const rightWrapper = rightPod?.parentElement;
-      expect(rightWrapper?.className).toContain("md:self-end");
-      expect(rightWrapper?.className).not.toContain("md:text-right");
     });
   });
 
@@ -315,42 +210,42 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
       // In app/focus/page.tsx, the old floating pause circle had style containing 'boxShadow: 0 0 28px rgba(245, 158, 11, 0.22)'
       // When rendering a layout with isPaused: true, it does not render the old circular overlay
       const props = createMockProps({
-        layoutKey: "landscape",
+        layoutKey: "classic",
         isPaused: true,
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       expect(container.querySelector(".rounded-full.border-2.w-16.h-16")).toBeNull();
     });
 
     it("16. SESSION PAUSED remains clearly visible inside the timer layout", () => {
       const props = createMockProps({
-        layoutKey: "landscape",
+        layoutKey: "classic",
         isPaused: true,
       });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
       expect(screen.getByText(/session paused/i)).toBeDefined();
     });
 
     it("17. Resume control remains prominent and functional when paused", () => {
       const onTogglePause = vi.fn();
       const props = createMockProps({
-        layoutKey: "landscape",
+        layoutKey: "classic",
         isPaused: true,
         onTogglePause,
       });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
       const resumeBtn = screen.getByRole("button", { name: /resume/i });
       expect(resumeBtn).toBeDefined();
     });
 
     it("18. Dock remains geometrically stable across paused and running states", () => {
-      const runningProps = createMockProps({ layoutKey: "landscape", isPaused: false });
-      const { container, rerender } = render(<LandscapeTimerLayout {...runningProps} />);
+      const runningProps = createMockProps({ layoutKey: "classic", isPaused: false });
+      const { container, rerender } = render(<ClassicTimerLayout {...runningProps} />);
       const runningDock = container.querySelector(".backdrop-blur-\\[6px\\]");
       const runningClasses = runningDock?.className;
 
-      const pausedProps = createMockProps({ layoutKey: "landscape", isPaused: true });
-      rerender(<LandscapeTimerLayout {...pausedProps} />);
+      const pausedProps = createMockProps({ layoutKey: "classic", isPaused: true });
+      rerender(<ClassicTimerLayout {...pausedProps} />);
       const pausedDock = container.querySelector(".backdrop-blur-\\[6px\\]");
       const pausedClasses = pausedDock?.className;
 
@@ -382,7 +277,7 @@ describe("Focus Backgrounds — Phase 6.1: Real Timer Preview, Docking & Pause C
 
     it("20. Changing layout style does not alter timer mechanics or accounting", () => {
       const classicProps = createMockProps({ layoutKey: "classic", elapsedSeconds: 500 });
-      const landscapeProps = createMockProps({ layoutKey: "landscape", elapsedSeconds: 500 });
+      const landscapeProps = createMockProps({ layoutKey: "classic", elapsedSeconds: 500 });
       const animeProps = createMockProps({ layoutKey: "anime", elapsedSeconds: 500 });
       const fantasyProps = createMockProps({ layoutKey: "fantasy", elapsedSeconds: 500 });
 

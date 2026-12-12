@@ -59,7 +59,7 @@ describe("Focus Backgrounds — Phase 6: Production Polish & Accessibility", () 
     focalX: 0.3,
     focalY: 0.5,
     timerPosition: "right",
-    layoutKey: "anime",
+    layoutKey: "classic",
     fileSize: 2048500,
     mimeType: "image/webp",
     createdAt: "2026-09-09T10:00:00Z",

@@ -43,7 +43,6 @@ interface Background {
   name: string;
   signedUrl?: string | null;
   publicUrl?: string;
-  layoutKey?: string;
 }
 interface Economy {
   currentBalance: number;
@@ -66,7 +65,6 @@ interface Data {
   catalog: {
     categories: {
       name: string;
-      layoutKey: string;
       backgrounds: Background[];
     }[];
   } | null;
@@ -215,10 +213,7 @@ function CollectionContent() {
   const personalBackgrounds = data.backgrounds?.backgrounds || [];
   const officialBackgrounds = (data.catalog?.categories || []).flatMap(
     (category) =>
-      (category.backgrounds || []).map((background) => ({
-        ...background,
-        layoutKey: category.layoutKey,
-      }))
+      category.backgrounds || []
   );
   const tracks = audio?.library || [];
   const current = sections.find((item) => item.id === section) ?? sections[0];
@@ -248,10 +243,10 @@ function CollectionContent() {
     matches(track.title, track.originalFilename)
   );
   const filteredPersonal = personalBackgrounds.filter((background) =>
-    matches(background.name, background.layoutKey)
+    matches(background.name)
   );
   const filteredOfficial = officialBackgrounds.filter((background) =>
-    matches(background.name, background.layoutKey)
+    matches(background.name)
   );
   const unitCount = inventory.reduce(
     (total, entry) => total + entry.quantity,
@@ -814,7 +809,6 @@ function BackgroundCard({
         </span>
       </div>
       <h3>{background.name}</h3>
-      <p>{background.layoutKey || "classic"} timer layout</p>
     </article>
   );
 }

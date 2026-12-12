@@ -3,16 +3,15 @@
 // ============================================================================
 // One device-local preference, read through useFocusBackground, that lets a
 // person shape the Focus timer page ("solo") and the Focus Room ("room"):
-//   - timer style, horizontal and vertical placement, size and detail density
+//   - horizontal and vertical placement, size and detail density
 //   - backdrop dim and blur, and (room only) a backdrop of its own
-//   - per-preset overrides of a built-in backdrop's timer style, placement and
+//   - per-preset overrides of a built-in backdrop's placement and
 //     focal point (personal backdrops keep their server-side editor)
 // Pure helpers: no React, no server imports, safe for web and mobile bundles.
 // ============================================================================
 import {
   FocusTimerLayoutKey,
   FocusTimerPosition,
-  isValidLayoutKey,
   isValidTimerPosition,
   normalizeLayoutKey,
   resolveEffectiveTimerPosition,
@@ -22,7 +21,6 @@ export const FOCUS_TIMER_CUSTOMIZATION_STORAGE_KEY = "sylf_focus_timer_custom_v1
 export const FOCUS_TIMER_CUSTOMIZATION_EVENT = "sylf:focus-timer-customization";
 
 export type TimerSurface = "solo" | "room";
-export type TimerStyleChoice = "backdrop" | FocusTimerLayoutKey;
 export type TimerAlignChoice = "backdrop" | "left" | "center" | "right";
 export type TimerHeightChoice = "backdrop" | "top" | "middle" | "bottom";
 export type TimerDensity = "default" | "compact";
@@ -33,7 +31,6 @@ export type TimerHeight = "top" | "middle" | "bottom";
 export type RoomBackdropChoice = "same" | string;
 
 export interface TimerSurfaceSettings {
-  style: TimerStyleChoice;
   align: TimerAlignChoice;
   height: TimerHeightChoice;
   /** Timer scale, 0.8–1.3. */
@@ -48,7 +45,6 @@ export interface TimerSurfaceSettings {
 }
 
 export interface PresetOverride {
-  style?: FocusTimerLayoutKey;
   position?: FocusTimerPosition;
   focalX?: number;
   focalY?: number;
@@ -67,19 +63,11 @@ export const TIMER_SIZE_MAX = 1.3;
 export const BACKDROP_DIM_MAX = 0.7;
 export const BACKDROP_BLUR_MAX = 16;
 
-const STYLE_CHOICES: readonly TimerStyleChoice[] = [
-  "backdrop",
-  "classic",
-  "anime",
-  "landscape",
-  "fantasy",
-];
 const ALIGN_CHOICES: readonly TimerAlignChoice[] = ["backdrop", "left", "center", "right"];
 const HEIGHT_CHOICES: readonly TimerHeightChoice[] = ["backdrop", "top", "middle", "bottom"];
 
 /** The Focus timer follows each backdrop's own composition by default. */
 export const DEFAULT_SOLO_SETTINGS: TimerSurfaceSettings = {
-  style: "backdrop",
   align: "backdrop",
   height: "backdrop",
   size: 1,
@@ -137,7 +125,6 @@ export function normalizeSurfaceSettings(
       ? value.backdrop
       : "same";
   return {
-    style: pick(value.style, STYLE_CHOICES, fallback.style),
     align: pick(value.align, ALIGN_CHOICES, fallback.align),
     height: pick(value.height, HEIGHT_CHOICES, fallback.height),
     size: clampNumber(value.size, TIMER_SIZE_MIN, TIMER_SIZE_MAX, fallback.size),
@@ -152,7 +139,6 @@ export function normalizePresetOverride(raw: unknown): PresetOverride | null {
   if (!raw || typeof raw !== "object") return null;
   const value = raw as Record<string, unknown>;
   const next: PresetOverride = {};
-  if (isValidLayoutKey(value.style)) next.style = value.style;
   if (isValidTimerPosition(value.position)) next.position = value.position;
   if (typeof value.focalX === "number" && Number.isFinite(value.focalX))
     next.focalX = clampNumber(value.focalX, 0, 1, 0.5);
@@ -274,7 +260,7 @@ export function applyPresetOverride(
   override: PresetOverride | null | undefined
 ): BackdropComposition {
   return {
-    layoutKey: override?.style ?? normalizeLayoutKey(base.layoutKey),
+    layoutKey: normalizeLayoutKey(base.layoutKey),
     position:
       override?.position ??
       (isValidTimerPosition(base.position) ? base.position : "auto"),
@@ -283,9 +269,9 @@ export function applyPresetOverride(
   };
 }
 
-/** What a style draws by default: Landscape sits low, the others mid-screen. */
-export function defaultTimerHeight(layoutKey: FocusTimerLayoutKey): TimerHeight {
-  return layoutKey === "landscape" ? "bottom" : "middle";
+/** Where the timer sits by default: low in the frame, clear of the artwork. */
+export function defaultTimerHeight(): TimerHeight {
+  return "bottom";
 }
 
 export interface ResolvedTimerPlacement {
@@ -303,15 +289,14 @@ export function resolveTimerPlacement(
   settings: TimerSurfaceSettings,
   composition: { layoutKey: string | null | undefined; position?: string | null; focalX?: number | null }
 ): ResolvedTimerPlacement {
-  const layoutKey =
-    settings.style === "backdrop" ? normalizeLayoutKey(composition.layoutKey) : settings.style;
+  const layoutKey = normalizeLayoutKey(composition.layoutKey);
   return {
     layoutKey,
     align:
       settings.align === "backdrop"
         ? resolveEffectiveTimerPosition(composition.position, composition.focalX)
         : settings.align,
-    height: settings.height === "backdrop" ? defaultTimerHeight(layoutKey) : settings.height,
+    height: settings.height === "backdrop" ? defaultTimerHeight() : settings.height,
     size: settings.size,
     density: settings.density,
     dim: settings.dim,

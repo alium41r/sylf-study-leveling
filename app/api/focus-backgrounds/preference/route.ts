@@ -21,7 +21,7 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { CANONICAL_CLASSIC_SLUG } from "@/lib/focus-background-client";
 import { getUserBackgroundSignedUrl } from "@/lib/supabase-storage";
-import { isValidFocusBackgroundSource, FocusBackgroundSource } from "@/lib/focus-background-types";
+import { isValidFocusBackgroundSource, FocusBackgroundSource, normalizeLayoutKey } from "@/lib/focus-background-types";
 
 export const dynamic = "force-dynamic";
 
@@ -214,7 +214,7 @@ export async function GET(req: NextRequest) {
             focalX: customBg.focalX,
             focalY: customBg.focalY,
             timerPosition: customBg.timerPosition,
-            layoutKey: customBg.layoutKey ?? "classic",
+            layoutKey: normalizeLayoutKey(customBg.layoutKey),
             fileSize: customBg.fileSize,
             mimeType: customBg.mimeType,
             createdAt: customBg.createdAt.toISOString(),
@@ -432,7 +432,7 @@ export async function PATCH(req: NextRequest) {
             focalX: bg.focalX,
             focalY: bg.focalY,
             timerPosition: bg.timerPosition,
-            layoutKey: bg.layoutKey ?? "classic",
+            layoutKey: normalizeLayoutKey(bg.layoutKey),
             fileSize: bg.fileSize,
             mimeType: bg.mimeType,
             createdAt: bg.createdAt.toISOString(),

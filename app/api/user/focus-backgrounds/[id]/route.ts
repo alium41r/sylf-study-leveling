@@ -15,7 +15,6 @@ import {
   normalizeTimerPosition,
   isValidTimerPosition,
   normalizeLayoutKey,
-  isValidLayoutKey,
 } from "@/lib/focus-background-types";
 
 export const dynamic = "force-dynamic";
@@ -120,12 +119,7 @@ export async function PATCH(
     }
 
     if (layoutKey !== undefined) {
-      if (!isValidLayoutKey(layoutKey)) {
-        return NextResponse.json(
-          { error: "layoutKey must be one of 'classic', 'anime', 'landscape', 'fantasy'." },
-          { status: 400 }
-        );
-      }
+      // One timer framing: an older client's layoutKey is accepted and stored as "classic".
       dataToUpdate.layoutKey = normalizeLayoutKey(layoutKey);
     }
 
@@ -173,7 +167,7 @@ export async function PATCH(
         focalX: updated.focalX,
         focalY: updated.focalY,
         timerPosition: updated.timerPosition,
-        layoutKey: updated.layoutKey ?? "classic",
+        layoutKey: normalizeLayoutKey(updated.layoutKey),
         fileSize: updated.fileSize,
         mimeType: updated.mimeType,
         createdAt: updated.createdAt,

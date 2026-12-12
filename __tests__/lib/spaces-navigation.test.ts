@@ -35,8 +35,6 @@ describe("spaces navigation catalog", () => {
       "/notes": "workspace",
       "/system": "workspace",
       "/resources": "workspace",
-      "/admin/background-studio": "workspace",
-      "/studio/backgrounds": "workspace",
       "/locker": "world",
       "/shop": "world",
       "/inventory": "world",
@@ -59,7 +57,11 @@ describe("spaces navigation catalog", () => {
     expect(destinationForPath("/shop")?.id).toBe("shop");
     expect(destinationForPath("/inventory")?.id).toBe("shop");
     expect(destinationForPath("/social/chat/1")?.id).toBe("social");
-    expect(destinationForPath("/studio/backgrounds")?.id).toBe("studio");
+    // Studio left the Workspace rail for the System Hub's admin area; its old addresses redirect to /settings/studio.
+    for (const path of ["/studio", "/studio/backgrounds", "/admin/background-studio", "/settings/studio"]) {
+      expect([path, destinationForPath(path)]).toEqual([path, null]);
+      expect([path, spaceForPath(path)]).toEqual([path, "home"]);
+    }
     expect(destinationForPath("/planner")).toBeNull();
     expect(destinationForPath("/profile/kai")).toBeNull();
   });
@@ -77,10 +79,10 @@ describe("spaces navigation catalog", () => {
     }
   });
 
-  it("shows Studio only to administrators", () => {
+  it("keeps Studio off the rail for everyone, administrators included", () => {
     expect(destinationsFor("workspace").map((d) => d.id)).toEqual(["notes", "sylvie"]);
     expect(destinationsFor("workspace", { resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
-    expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources", "studio"]);
+    expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
     expect(destinationsFor("home").map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
     expect(destinationsFor("world").map((d) => d.id)).toEqual(["locker", "shop"]);
   });
@@ -170,7 +172,8 @@ describe("restoration", () => {
     expect(hrefForSpace("world", {})).toBe("/locker");
     expect(hrefForSpace("home", { home: "calendar" })).toBe("/calendar");
     expect(hrefForSpace("world", { world: "shop" })).toBe("/inventory");
-    expect(hrefForSpace("workspace", { workspace: "studio" })).toBe("/notes");
-    expect(hrefForSpace("workspace", { workspace: "studio" }, { isAdmin: true })).toBe("/admin/background-studio");
+    // A remembered Studio from before it moved is dropped, so the Space opens on its first page.
+    expect(parseSpacesMemory('{"workspace":"studio"}')).toEqual({});
+    expect(hrefForSpace("workspace", { workspace: "studio" } as never, { isAdmin: true })).toBe("/notes");
   });
 });

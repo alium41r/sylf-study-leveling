@@ -42,6 +42,7 @@ vi.mock("@/app/components/AuthProvider", () => ({
     token: "mock-token",
     user: { id: 1, name: "Ali", email: "test@example.com" },
   }),
+  useOptionalUser: () => ({ id: 1, name: "Test", email: "test@example.com", resources: "approved" }),
 }));
 
 // Helper test component to inspect context
@@ -869,7 +870,7 @@ describe("Focus Tools Dock & Expandable Window System", () => {
       fireEvent.change(input, { target: { value: "Explain Snell's law" } });
       expect(input.value).toBe("Explain Snell's law");
 
-      const resetButton = screen.getByTitle(/Reset Active Chat/i);
+      const resetButton = screen.getByTitle(/New conversation/i);
       fireEvent.click(resetButton);
 
       expect(screen.getByText("What can I help you with?")).toBeDefined();
@@ -963,9 +964,9 @@ describe("Focus Tools Dock & Expandable Window System", () => {
         );
       });
 
-      expect(screen.getByTitle(/Start New Chat Session/i)).toBeDefined();
+      expect(screen.getByTitle(/New conversation/i)).toBeDefined();
 
-      const historyBtn = screen.getByTitle(/View All Past Conversations/i);
+      const historyBtn = screen.getByTitle(/Conversation history/i);
       expect(historyBtn).toBeDefined();
 
       await act(async () => {

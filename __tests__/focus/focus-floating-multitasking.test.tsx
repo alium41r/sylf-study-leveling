@@ -34,6 +34,7 @@ vi.mock("@/app/components/AuthProvider", () => ({
     token: "mock-token",
     user: { id: 1, name: "Ali", email: "test@example.com" },
   }),
+  useOptionalUser: () => ({ id: 1, name: "Test", email: "test@example.com", resources: "approved" }),
 }));
 
 // Test harness with timer simulation to verify timer isolation

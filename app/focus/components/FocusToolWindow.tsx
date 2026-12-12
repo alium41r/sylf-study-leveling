@@ -9,6 +9,9 @@ import AiAssistantTool from "./tools/AiAssistantTool";
 import AudioMixerTool from "./tools/AudioMixerTool";
 import ScratchpadTool from "./tools/ScratchpadTool";
 import FormulasTool from "./tools/FormulasTool";
+import ResourcesTool from "./tools/ResourcesTool";
+import { ToolHeaderSlotContext } from "./ToolHeaderSlot";
+import { useOptionalUser } from "@/app/components/AuthProvider";
 import { SylvieIcon } from "@/app/components/icons";
 import { FocusScalePopover, ScaleStepperRow, focusScaleStepButtonClass } from "./FocusScalePopover";
 import {
@@ -35,6 +38,7 @@ import {
   Minimize2,
   GripHorizontal,
   ALargeSmall,
+  LibraryBig,
 } from "lucide-react";
 
 export const TOOL_CONFIG: Record<
@@ -46,6 +50,7 @@ export const TOOL_CONFIG: Record<
   audio: { title: "ACOUSTICS MIXER", icon: Headphones, color: "text-emerald-400" },
   notes: { title: "FOCUS SCRATCHPAD", icon: FileText, color: "text-amber-400" },
   formulas: { title: "FORMULAS & REFERENCE", icon: BookOpen, color: "text-cyan-400" },
+  resources: { title: "RESOURCES", icon: LibraryBig, color: "text-violet-400" },
 };
 
 // ──────────────────────────────────────────────────────────────────
@@ -129,6 +134,14 @@ function FloatingWindowItem({
   const canResize = !isMobile && !isMaximized && !isMinimized;
   const currentConfig = TOOL_CONFIG[toolId];
   const Icon = currentConfig?.icon || SylvieIcon;
+  // The tool's own controls (Sylvie's new chat and history) live in this window's title bar; see ToolHeaderSlot.
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  // A tool with its own title-bar controls gives up the grip and the spelled-out title (its icon names it) to make room.
+  const toolHasActions = toolId === "ai";
+  const user = useOptionalUser();
+  const switcherTools = (["calculator", "ai", "audio", "notes", "formulas", "resources"] as const).filter(
+    (tId) => tId !== "resources" || user?.resources === "approved" || toolId === "resources"
+  );
 
   // ── Refs ──────────────────────────────────────────────────────
   // positionerRef: the outer <div> that owns translate3d(x,y,0).
@@ -517,16 +530,16 @@ function FloatingWindowItem({
           title="Drag to reposition window"
           aria-label={`Drag ${currentConfig.title} window`}
         >
-          {/* Left: Drag Grip + Icon + Title */}
-          <div className="flex items-center gap-2 min-w-0">
-            <GripHorizontal className="w-3.5 h-3.5 opacity-40 group-hover:opacity-80 transition-opacity shrink-0 hidden sm:block" />
+          {/* Left: Drag Grip + Icon + Title (the title gives way first in a narrow window) */}
+          <div className="flex items-center gap-2 min-w-[28px] shrink-[4]">
+            <GripHorizontal className={`w-3.5 h-3.5 opacity-40 group-hover:opacity-80 transition-opacity shrink-0 hidden ${toolHasActions ? "" : "sm:block"}`} />
             <div
               className={`p-1.5 rounded-lg bg-bg-abyss border border-border-subtle shrink-0 ${currentConfig.color}`}
             >
               <Icon className="w-3.5 h-3.5" />
             </div>
             <span
-              className="text-xs font-bold tracking-widest uppercase text-accent-text-light truncate"
+              className={`text-xs font-bold tracking-widest uppercase text-accent-text-light truncate ${toolHasActions ? "sr-only" : ""}`}
               style={{ fontFamily: "var(--aloft-font-interface)" }}
             >
               {currentConfig.title}
@@ -535,12 +548,15 @@ function FloatingWindowItem({
 
           {/* Right: Tool Switcher & Window Controls */}
           <div
-            className="flex items-center gap-1.5 shrink-0 text-text-muted"
+            className="flex items-center gap-1.5 min-w-0 text-text-muted"
             onPointerDown={(e) => e.stopPropagation()}
           >
-            {/* Quick Switch / Open Icons */}
-            <div className="flex items-center gap-0.5 bg-bg-abyss/90 border border-border-subtle/80 p-0.5 rounded-lg">
-              {(["calculator", "ai", "audio", "notes", "formulas"] as const).map((tId) => {
+            {/* The tool's own controls, when it has any */}
+            <div ref={setHeaderSlot} className="flex items-center gap-0.5 shrink-0 empty:hidden" data-testid={`tool-header-slot-${toolId}`} />
+
+            {/* Quick Switch / Open Icons: scrolls sideways when the window is too narrow for every icon */}
+            <div className="flex items-center gap-0.5 min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden bg-bg-abyss/90 border border-border-subtle/80 p-0.5 rounded-lg">
+              {switcherTools.map((tId) => {
                 const cfg = TOOL_CONFIG[tId];
                 const ToolIcon = cfg.icon;
                 const isCurrentWindow = toolId === tId;
@@ -722,16 +738,20 @@ function FloatingWindowItem({
             data-testid={`tool-content-${toolId}`}
             data-text-scale={textScale}
             style={
-              textScale !== DEFAULT_SCALE
+              // The reader zooms its own pages; CSS zoom would also skew where ink lands under the pen.
+              textScale !== DEFAULT_SCALE && toolId !== "resources"
                 ? ({ zoom: textScale, "--focus-tool-text-scale": textScale } as React.CSSProperties)
                 : undefined
             }
           >
-            {toolId === "calculator" && <CalculatorTool />}
-            {toolId === "ai" && <AiAssistantTool />}
-            {toolId === "audio" && <AudioMixerTool />}
-            {toolId === "notes" && <ScratchpadTool />}
-            {toolId === "formulas" && <FormulasTool />}
+            <ToolHeaderSlotContext.Provider value={headerSlot}>
+              {toolId === "calculator" && <CalculatorTool />}
+              {toolId === "ai" && <AiAssistantTool />}
+              {toolId === "audio" && <AudioMixerTool />}
+              {toolId === "notes" && <ScratchpadTool />}
+              {toolId === "formulas" && <FormulasTool />}
+              {toolId === "resources" && <ResourcesTool />}
+            </ToolHeaderSlotContext.Provider>
           </div>
         </div>
       </motion.div>

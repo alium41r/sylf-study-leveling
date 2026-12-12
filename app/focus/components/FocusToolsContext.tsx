@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
-export type ToolType = "calculator" | "ai" | "audio" | "notes" | "formulas" | null;
+export type ToolType = "calculator" | "ai" | "audio" | "notes" | "formulas" | "resources" | null;
 export type WindowMode = "normal" | "minimized";
 export type DockAnchor = "bottom-right" | "bottom-center" | "bottom-left" | "right" | "left" | "top-right" | "top-left";
 
@@ -268,7 +268,7 @@ export function FocusToolsProvider({
     if (typeof toolToClose === "string") {
       if (toolToClose === "scratchpad") validTool = "notes";
       else if (toolToClose === "audiomixer") validTool = "audio";
-      else if (["calculator", "ai", "audio", "notes", "formulas"].includes(toolToClose)) {
+      else if (["calculator", "ai", "audio", "notes", "formulas", "resources"].includes(toolToClose)) {
         validTool = toolToClose as NonNullable<ToolType>;
       }
     }
@@ -403,6 +403,10 @@ export function FocusToolsProvider({
           case "f":
             e.preventDefault();
             toggleTool("formulas");
+            break;
+          case "r":
+            e.preventDefault();
+            toggleTool("resources");
             break;
           case "d":
             e.preventDefault();

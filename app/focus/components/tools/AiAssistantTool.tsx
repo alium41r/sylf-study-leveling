@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Plus, History, RotateCcw, Trash2, X, GitBranch, Search } from "lucide-react";
+import { Plus, History, Trash2, X, GitBranch, Search } from "lucide-react";
 import { useFocusTools } from "../FocusToolsContext";
+import { ToolHeaderActions, useToolHeaderSlot } from "../ToolHeaderSlot";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
@@ -11,8 +12,12 @@ import { SylvieIcon } from "@/app/components/icons";
 import type { ChatSessionSummary } from "@/lib/ai/sylvie/chat-client";
 import styles from "@/app/components/system/chat/Chat.module.css";
 
+/** Matches the window's own title-bar buttons. */
+const HEADER_BUTTON = "p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-bg-abyss hover:text-text-primary data-[active]:text-accent-text-light data-[active]:bg-accent-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary";
+
 export default function AiAssistantTool() {
   const { subjectName, openTool } = useFocusTools();
+  const headerSlot = useToolHeaderSlot();
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false), [historyError, setHistoryError] = useState("");
   const [skills, setSkills] = useState<string[]>([]);
@@ -43,15 +48,16 @@ export default function AiAssistantTool() {
   }, [subjectName, openTool]);
   const newChat = () => { chat.selectSession(null); setInput(""); setHistoryOpen(false); };
   const title = sessions.find(session => session.id === chat.sessionId)?.title || "New conversation";
+  const actions = <>
+    <button type="button" className={headerSlot ? HEADER_BUTTON : styles.iconButton} title="New conversation" aria-label="New conversation" onClick={newChat}><Plus size={headerSlot ? 14 : 16} /></button>
+    <button type="button" className={headerSlot ? HEADER_BUTTON : styles.iconButton} title="Conversation history" aria-label="Conversation history" aria-expanded={historyOpen} data-active={historyOpen || undefined} onClick={() => setHistoryOpen(open => !open)}><History size={headerSlot ? 14 : 17} /></button>
+  </>;
   return <div className={styles.surface}>
-    <header className={styles.toolbar}>
+    {/* In a Focus window the two buttons sit in the window's own title bar, so the chat gets the space of a second bar. */}
+    {headerSlot ? <ToolHeaderActions slot={headerSlot}>{actions}</ToolHeaderActions> : <header className={styles.toolbar}>
       <div className={styles.toolbarTitle}><span>Sylvie</span><span className={styles.muted}>{subjectName || "Study assistant"}</span></div>
-      <div className={styles.toolbarActions}>
-        <button type="button" className={styles.iconButton} title="Start New Chat Session" aria-label="New conversation" onClick={newChat}><Plus size={16} /></button>
-        <button type="button" className={styles.iconButton} title="Reset Active Chat" aria-label="Reset active chat" onClick={newChat}><RotateCcw size={15} /></button>
-        <button type="button" className={styles.iconButton} title="View All Past Conversations" aria-label="Conversation history" aria-expanded={historyOpen} onClick={() => setHistoryOpen(open => !open)}><History size={17} /></button>
-      </div>
-    </header>
+      <div className={styles.toolbarActions}>{actions}</div>
+    </header>}
     {historyOpen ? <section className={styles.history} aria-label="Conversation history">
       <div className={styles.toolbar}><strong>Conversation History</strong><button type="button" className={styles.iconButton} aria-label="Close history" onClick={() => setHistoryOpen(false)}><X size={16} /></button></div>
       <button type="button" className={styles.textButton} onClick={newChat}><Plus size={15} />Start Blank Chat Session</button>

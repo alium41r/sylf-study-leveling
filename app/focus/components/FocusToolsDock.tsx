@@ -6,6 +6,7 @@ import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { useFocusTools, ToolType, DockAnchor } from "./FocusToolsContext";
 import { useAcoustics } from "@/app/components/AcousticsContext";
 import { SylvieIcon } from "@/app/components/icons";
+import { useOptionalUser } from "@/app/components/AuthProvider";
 import {
   Calculator,
   Headphones,
@@ -21,6 +22,7 @@ import {
   EyeOff,
   Layers,
   BatteryLow,
+  LibraryBig,
 } from "lucide-react";
 import { setFocusLowPower, useFocusLowPowerPreference } from "@/lib/focus-low-power";
 
@@ -33,6 +35,8 @@ interface DockItem {
   icon: React.ComponentType<{ className?: string }>;
   color: string;
   activeBorder: string;
+  /** Shown only to accounts with Resources access (the library is approved accounts only). */
+  resourcesOnly?: boolean;
 }
 
 /** Eye-Comfort dim control passed in by the Focus page (Light Mode only). */
@@ -56,7 +60,7 @@ export interface FocusToolsDockProps {
   defaultExpanded?: boolean;
 }
 
-const DOCK_ITEMS: DockItem[] = [
+const ALL_DOCK_ITEMS: DockItem[] = [
   {
     id: "calculator",
     label: "Calculator",
@@ -107,6 +111,17 @@ const DOCK_ITEMS: DockItem[] = [
     color: "text-cyan-400 group-hover:text-cyan-300",
     activeBorder: "border-cyan-400 bg-cyan-500/20 text-cyan-200 shadow-[0_0_12px_rgba(6,182,212,0.35)]",
   },
+  {
+    id: "resources",
+    label: "Resources",
+    shortLabel: "Papers",
+    description: "Past papers, worksheets and notes",
+    hotkey: "Alt+R",
+    icon: LibraryBig,
+    color: "text-violet-400 group-hover:text-violet-300",
+    activeBorder: "border-violet-400 bg-violet-500/20 text-violet-200 shadow-[0_0_12px_rgba(139,92,246,0.35)]",
+    resourcesOnly: true,
+  },
 ];
 
 export default function FocusToolsDock({
@@ -132,6 +147,9 @@ export default function FocusToolsDock({
     dockPosition,
     setDockPosition,
   } = useFocusTools();
+
+  const user = useOptionalUser();
+  const DOCK_ITEMS = ALL_DOCK_ITEMS.filter((item) => !item.resourcesOnly || user?.resources === "approved");
 
   const acoustics = useAcoustics();
   const isAudioPlaying = acoustics?.isPlaying || false;

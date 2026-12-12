@@ -298,3 +298,9 @@
   .zoom { height: 34px; }
   .pageJump input { height: 32px; }
 }
+
+/* A reader in a small window (the Focus page's Resources tool): the bar is slimmer and its tools never wrap onto a second row. */
+.reader[data-compact] .toolbar { min-height: 38px; padding: 2px 4px; gap: 2px; }
+.reader[data-compact] .center { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: center; }
+.reader[data-compact] .center::-webkit-scrollbar { display: none; }
+.reader[data-compact] .dock { right: 8px; bottom: 8px; }

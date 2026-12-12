@@ -390,6 +390,11 @@ export function AuthProvider({
 
 // ─── Hook ────────────────────────────────────────────────────
 
+/** The signed-in user, or null outside an AuthProvider (for surfaces that also render where no provider is mounted). */
+export function useOptionalUser(): UserStats | null {
+  return useContext(AuthContext)?.user ?? null;
+}
+
 export function useAuth() {
   const context = useContext(AuthContext);
   if (context === undefined) {

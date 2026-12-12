@@ -4,6 +4,7 @@ import { getClassInfo, COSMETICS_CATALOG } from "@/lib/cosmetics-catalog";
 import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../components/AuthProvider";
+import { WORLD_ENABLED } from "@/lib/sylf-world";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { ConfirmationModal } from "../../components/ConfirmationModal";
@@ -163,9 +164,12 @@ export function PublicProfileClient({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const isOwnProfile = Boolean(currentUser && currentUser.username.toLowerCase() === username.toLowerCase());
+
   useEffect(() => {
-    // Redirect if viewing own profile
-    if (currentUser && currentUser.username.toLowerCase() === username.toLowerCase()) {
+    // Your own profile opens Profile Studio in the Locker. While Sylf World is switched off (lib/sylf-world.ts) the Locker
+    // shows only its in-development screen, so your profile shows here, as others see it.
+    if (isOwnProfile && WORLD_ENABLED) {
       router.replace("/locker?tab=identity");
       return;
     }
@@ -196,7 +200,7 @@ export function PublicProfileClient({
     };
 
     fetchProfile();
-  }, [username, currentUser, authLoading, router, initialProfile]);
+  }, [username, currentUser, authLoading, router, initialProfile, isOwnProfile]);
 
   const handleMessage = async () => {
     if (!profile || actionLoading) return;
@@ -609,7 +613,7 @@ export function PublicProfileClient({
                     </AnimatePresence>
                   </div>
                 </div>
-              ) : (
+              ) : isOwnProfile ? null : (
                 <div className="relative">
                   <button
                     type="button"

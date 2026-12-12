@@ -7,6 +7,8 @@
  * no browser globals, so it is tested without a renderer.
  */
 
+import { WORLD_ENABLED } from "./sylf-world";
+
 export type SpaceId = "home" | "workspace" | "world";
 
 /** The order of the Spaces in the switcher. Transitions move in this direction, so the Spaces feel side by side. */
@@ -105,9 +107,22 @@ export function spaceForPath(pathname: string | null | undefined): SpaceId {
   return "home";
 }
 
-/** The destinations a person can see in a Space. */
-export function destinationsFor(space: SpaceId, { isAdmin = false, resources = false }: { isAdmin?: boolean; resources?: boolean } = {}): SpaceDestination[] {
+/** Who is looking, and whether Sylf World is switched on (lib/sylf-world.ts). */
+export interface DestinationOptions {
+  isAdmin?: boolean;
+  resources?: boolean;
+  world?: boolean;
+}
+
+/** The destinations a person can see in a Space. While Sylf World is switched off, its rail is empty. */
+export function destinationsFor(space: SpaceId, { isAdmin = false, resources = false, world = WORLD_ENABLED }: DestinationOptions = {}): SpaceDestination[] {
+  if (space === "world" && !world) return [];
   return SPACE_DESTINATIONS[space].filter((destination) => (!destination.adminOnly || isAdmin) && (!destination.resourcesOnly || resources));
+}
+
+/** A Space that is listed in the switcher but not open yet: Sylf World while it is switched off. */
+export function spaceInDevelopment(space: SpaceId, world: boolean = WORLD_ENABLED): boolean {
+  return space === "world" && !world;
 }
 
 /** Routes that draw no Spaces navigation: the landing and sign-in flows, full-screen focus, settings and parties. */
@@ -196,9 +211,12 @@ export function rememberPath(memory: SpacesMemory, pathname: string | null | und
   return { ...memory, [destination.space]: destination.id };
 }
 
-/** Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. */
-export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: { isAdmin?: boolean; resources?: boolean } = {}): string {
+/**
+ * Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. A Space
+ * with nothing to show yet (Sylf World while switched off) leads to its first page, which shows the in-development screen.
+ */
+export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: DestinationOptions = {}): string {
   const available = destinationsFor(space, options);
   const remembered = available.find((destination) => destination.id === memory[space]);
-  return (remembered ?? available[0]).href;
+  return (remembered ?? available[0] ?? SPACE_DESTINATIONS[space][0]).href;
 }

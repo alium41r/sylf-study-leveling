@@ -7,6 +7,7 @@ import { useAcoustics } from "./AcousticsContext";
 import { useCustomAudio } from "./CustomAudioContext";
 import { useFocusLowPower } from "@/lib/focus-low-power";
 import { useSettings } from "./SettingsContext";
+import { hidesWorldLink } from "@/lib/sylf-world";
 
 const STORAGE_KEY = "scholar_audio_controller_pos";
 const PADDING = 16;
@@ -496,6 +497,8 @@ export function AcousticsDynamicIsland() {
                     className="flex items-center gap-1.5 shrink-0 ml-2"
                     onPointerDownCapture={(e) => e.stopPropagation()}
                   >
+                    {/* The Locker is part of Sylf World, which may be switched off (lib/sylf-world.ts). */}
+                    {!hidesWorldLink("/locker?tab=acoustics") && (
                     <button
                       type="button"
                       onClick={() => {
@@ -507,6 +510,7 @@ export function AcousticsDynamicIsland() {
                     >
                       Locker ↗
                     </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

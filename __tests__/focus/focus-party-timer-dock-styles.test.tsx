@@ -3,10 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
 import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRoom";
 import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
-import { ClassicTimerDock } from "@/app/focus/components/layouts/ClassicTimerLayout";
-import { AnimeTimerDock, AnimeTimerLayout } from "@/app/focus/components/layouts/AnimeTimerLayout";
-import { LandscapeTimerDock, LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
-import { FantasyTimerDock, FantasyTimerLayout } from "@/app/focus/components/layouts/FantasyTimerLayout";
+import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
 import * as FocusPartyContextModule from "@/app/social/components/focus-party/FocusPartyContext";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
@@ -197,57 +194,21 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
   // 1. Solo Layouts 1:1 Preservation After Extraction
   // ──────────────────────────────────────────────────────────────────────────
   describe("1. Solo Layouts 1:1 Preservation", () => {
-    it("Solo Classic renders centered digital clock, shared session bar, and bottom controls", () => {
+    it("Solo Classic renders the digital clock, shared session bar, and controls", () => {
       const props = createMockSoloProps();
-      const { container } = render(<FocusTimerLayoutRouter {...props} layoutKey="classic" />);
+      render(<FocusTimerLayoutRouter {...props} layoutKey="classic" />);
       expect(screen.getByText("25:00")).toBeInTheDocument();
-      expect(screen.getByText("Advanced Arcane")).toBeInTheDocument();
-      expect(screen.getByText("Pause")).toBeInTheDocument();
-      expect(screen.getByText("End Session")).toBeInTheDocument();
-      expect(screen.getByText("25:00")).toHaveClass("font-mono");
-    });
-
-    it("Solo Anime renders pod, quest title, sub-timers, and action controls", () => {
-      const props = createMockSoloProps({
-        background: {
-          id: 101,
-          categoryId: 2,
-          name: "Neon",
-          storagePath: "a.webp",
-          publicUrl: "a.webp",
-          width: 1920,
-          height: 1080,
-          aspectRatio: 1.77,
-          focalX: 0.8,
-          focalY: 0.5,
-          timerPosition: "left",
-          sortOrder: 1,
-          isActive: true,
-        },
-      });
-      render(<AnimeTimerLayout {...props} />);
-      expect(screen.getByTestId("solo-timer-dock-anime")).toBeInTheDocument();
-      expect(screen.getByText("25:00")).toBeInTheDocument();
+      expect(screen.getAllByText("Advanced Arcane").length).toBeGreaterThan(0);
       expect(screen.getByText("Pause")).toBeInTheDocument();
       expect(screen.getByText("End")).toBeInTheDocument();
     });
 
-    it("Solo Landscape renders cinematic digits and minimal controls strip", () => {
+    it("Solo Classic renders cinematic digits and minimal controls strip", () => {
       const props = createMockSoloProps();
-      render(<LandscapeTimerLayout {...props} />);
-      expect(screen.getByTestId("solo-timer-dock-landscape")).toBeInTheDocument();
+      render(<ClassicTimerLayout {...props} />);
+      expect(screen.getByTestId("solo-timer-dock-classic")).toBeInTheDocument();
       expect(screen.getByText("25:00")).toBeInTheDocument();
       expect(screen.getByText("Pause")).toBeInTheDocument();
-    });
-
-    it("Solo Fantasy renders celestial liquid-glass clock with functional tick ring & astrolabe halo", () => {
-      const props = createMockSoloProps();
-      render(<FantasyTimerLayout {...props} />);
-      expect(screen.getByTestId("solo-timer-dock-fantasy")).toBeInTheDocument();
-      expect(screen.getByText("25:00")).toBeInTheDocument();
-      expect(screen.getByText("Pause")).toBeInTheDocument();
-      // Astrolabe svg exists
-      expect(document.querySelector(".fantasy-glow-breathe")).toBeTruthy();
     });
   });
 
@@ -255,7 +216,7 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
   // 2. Party Timer Dock Layout Selection via FocusPartyTimerLayoutRouter
   // ──────────────────────────────────────────────────────────────────────────
   describe("2. FocusPartyTimerLayoutRouter & Authentic Docks", () => {
-    it("routes 'classic' to authentic ClassicTimerDock with full Solo density", () => {
+    it("routes 'classic' to the Classic dock with full Solo density", () => {
       render(
         <FocusPartyTimerLayoutRouter
           myTimerState="FOCUSING"
@@ -271,55 +232,24 @@ describe("Focus Party Timer Dock Integration & Solo Parity", () => {
       expect(screen.getByTestId("pause-timer-btn")).toBeInTheDocument();
     });
 
-    it("routes 'anime' to authentic AnimeTimerDock with full Solo density", () => {
-      render(
-        <FocusPartyTimerLayoutRouter
-          myTimerState="FOCUSING"
-          myLiveSeconds={300}
-          isActionLoading={false}
-          onAction={vi.fn()}
-          layoutKey="anime"
-        />
-      );
-      const dock = screen.getByTestId("party-timer-dock-anime");
-      expect(dock).toBeInTheDocument();
-      expect(screen.getByTestId("my-live-timer")).toHaveTextContent("05:00");
-      expect(screen.getByTestId("pause-timer-btn")).toBeInTheDocument();
-    });
-
-    it("routes 'landscape' to authentic LandscapeTimerDock with full Solo density", () => {
-      render(
-        <FocusPartyTimerLayoutRouter
-          myTimerState="PAUSED"
-          myLiveSeconds={120}
-          isActionLoading={false}
-          onAction={vi.fn()}
-          layoutKey="landscape"
-        />
-      );
-      const dock = screen.getByTestId("party-timer-dock-landscape");
-      expect(dock).toBeInTheDocument();
-      expect(screen.getByTestId("my-live-timer")).toHaveTextContent("02:00");
-      expect(screen.getByTestId("resume-timer-btn")).toBeInTheDocument();
-    });
-
-    it("routes 'fantasy' to authentic FantasyTimerDock with full Solo celestial dial", () => {
-      render(
-        <FocusPartyTimerLayoutRouter
-          myTimerState="FOCUSING"
-          myLiveSeconds={45}
-          isActionLoading={false}
-          onAction={vi.fn()}
-          layoutKey="fantasy"
-        />
-      );
-      const dock = screen.getByTestId("party-timer-dock-fantasy");
-      expect(dock).toBeInTheDocument();
-      expect(screen.getByTestId("my-live-timer")).toHaveTextContent("00:45");
-      expect(screen.getByTestId("pause-timer-btn")).toBeInTheDocument();
-      // Functional tick ring and progress ring render inside SVG
-      expect(dock.querySelector("svg")).toBeTruthy();
-    });
+    it.each(["anime", "landscape", "fantasy", "unknown-layout"])(
+      "routes the stored legacy key %j to the Classic dock",
+      (layoutKey) => {
+        render(
+          <FocusPartyTimerLayoutRouter
+            myTimerState="PAUSED"
+            myLiveSeconds={120}
+            isActionLoading={false}
+            onAction={vi.fn()}
+            layoutKey={layoutKey}
+          />
+        );
+        expect(screen.getByTestId("party-timer-dock-classic")).toBeInTheDocument();
+        expect(screen.getByTestId("focus-party-timer-router")).toHaveAttribute("data-layout-key", "classic");
+        expect(screen.getByTestId("my-live-timer")).toHaveTextContent("02:00");
+        expect(screen.getByTestId("resume-timer-btn")).toBeInTheDocument();
+      }
+    );
 
     it("custom background routes to ClassicTimerDock in lower-center", () => {
       render(

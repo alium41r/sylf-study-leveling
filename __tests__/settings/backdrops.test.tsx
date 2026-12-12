@@ -50,7 +50,7 @@ const personal: UserFocusBackgroundClient = {
   focalX: 0.5,
   focalY: 0.5,
   timerPosition: "auto",
-  layoutKey: "landscape",
+  layoutKey: "classic",
   fileSize: 2048,
   mimeType: "image/webp",
   createdAt: "2026-10-17T00:00:00Z",
@@ -151,9 +151,10 @@ describe("Backdrops discovery and library", () => {
       screen.getByRole("button", { name: "Preview Quiet forest" })
     );
     expect(mocks.environment.selectBackground).not.toHaveBeenCalled();
+    // A category stored as "landscape" renders as the one framing, Classic.
     expect(heroPreview()).toHaveAttribute(
       "data-layout",
-      "landscape"
+      "classic"
     );
     expect(heroPreview()).toHaveAttribute(
       "data-position",
@@ -268,7 +269,7 @@ describe("Backdrop editor", () => {
       { key: "ArrowRight", shiftKey: true }
     );
     fireEvent.click(screen.getByRole("button", { name: "Right" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fantasy" }));
+    expect(screen.queryByText("Timer style")).toBeNull();
     fireEvent.change(screen.getByLabelText("Backdrop name"), {
       target: { value: "  New coast  " },
     });
@@ -283,7 +284,6 @@ describe("Backdrop editor", () => {
           focalX: 0.6,
           focalY: 0.5,
           timerPosition: "right",
-          layoutKey: "fantasy",
         }),
       })
     );

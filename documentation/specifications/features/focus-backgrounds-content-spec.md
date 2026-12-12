@@ -36,7 +36,7 @@ Sylf displays wallpapers using CSS `object-fit: cover` with focal-point coordina
 ### A. Anime (`/anime`)
 - **Atmosphere**: Vibrant, immersive study sanctums, lo-fi twilight bedrooms, rooftop vistas, rain-slicked train cabins, library corners.
 - **Subject Placement**: Strong focal character or key subject positioned intentionally to one side (e.g. `focalX: 0.25` or `0.75`).
-- **Timer Zone**: The opposite side must have clean, calm negative space (soft sky, calm wall, quiet shadow) where the `AnimeTimerLayout` floating glass pod can dock cleanly without obscuring the character's face.
+- **Timer Zone**: The opposite side must have clean, calm negative space (soft sky, calm wall, quiet shadow) where the Classic timer (`ClassicTimerLayout`) can dock cleanly without obscuring the character's face.
 - **Admin Configuration**:
   - `timerPosition`: `"left"` or `"right"` (opposite of character).
   - `focalX` / `focalY`: Centered on the character's eye line.
@@ -44,7 +44,7 @@ Sylf displays wallpapers using CSS `object-fit: cover` with focal-point coordina
 ### B. Landscapes (`/landscapes`)
 - **Atmosphere**: Expansive panoramic nature, misty mountain ridges, serene lakes, aurora borealis, alpine sunsets, tranquil forests.
 - **Subject Placement**: Broad scenic vistas with natural horizons placed along the upper or lower third lines.
-- **Timer Zone**: The `LandscapeTimerLayout` features floating typography docked in the lower third (left, right, or center). Avoid cluttering the lower third with heavy high-contrast jagged details that compete with timer digits.
+- **Timer Zone**: The Classic timer (`ClassicTimerLayout`, formerly "Landscape") features floating typography docked in the lower third (left, right, or center). Avoid cluttering the lower third with heavy high-contrast jagged details that compete with timer digits.
 - **Admin Configuration**:
   - `timerPosition`: `"auto"`, `"left"`, or `"right"`.
   - `focalX` / `focalY`: Centered on the scenic vista's primary horizon point.
@@ -52,7 +52,7 @@ Sylf displays wallpapers using CSS `object-fit: cover` with focal-point coordina
 ### C. Fantasy (`/fantasy`)
 - **Atmosphere**: Ancient scholar sanctuaries, grand arcana libraries, ethereal celestial towers, floating islands, astronomical observatories.
 - **Subject Placement**: Mythical architectural elements, celestial bodies, or scholar instruments.
-- **Timer Zone**: `FantasyTimerLayout` incorporates a celestial astrolabe dial and fine orbital linework. Ensure ample breathing room around the chosen quadrant so celestial tick marks and phase glows feel organic.
+- **Timer Zone**: The Classic timer (`ClassicTimerLayout`) is the only timer framing; the old Fantasy astrolabe dial was removed. Ensure ample breathing room around the chosen quadrant so the floating typography stays legible.
 - **Admin Configuration**:
   - `timerPosition`: `"left"`, `"right"`, or `"center"`.
   - `focalX` / `focalY`: Centered on the primary celestial or architectural anchor.

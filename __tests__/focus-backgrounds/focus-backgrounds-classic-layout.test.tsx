@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { FocusTimerLayoutRouter } from "@/app/focus/components/FocusTimerLayoutRouter";
-import { LandscapeTimerLayout } from "@/app/focus/components/layouts/LandscapeTimerLayout";
+import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
 import { FocusTimerLayoutProps } from "@/app/focus/components/FocusTimerLayoutProps";
 import { resolveEffectiveTimerPosition } from "@/lib/focus-background-types";
 
@@ -54,12 +54,12 @@ function createMockProps(overrides: Partial<FocusTimerLayoutProps> = {}): FocusT
       id: 3,
       slug: "landscapes",
       name: "Scenic Landscapes",
-      layoutKey: "landscape",
+      layoutKey: "classic",
       sortOrder: 2,
       isActive: true,
       backgrounds: [],
     },
-    layoutKey: "landscape",
+    layoutKey: "classic",
     formatTime: (sec: number) => {
       const m = Math.floor(sec / 60);
       const s = sec % 60;
@@ -69,56 +69,24 @@ function createMockProps(overrides: Partial<FocusTimerLayoutProps> = {}): FocusT
   };
 }
 
-describe("Phase 3B: Landscape Timer Experience", () => {
-  describe("1. FocusTimerLayoutRouter Selection & Fallback", () => {
-    it("renders LandscapeTimerLayout when layoutKey is 'landscape'", () => {
-      const props = createMockProps({ layoutKey: "landscape" });
-      const { container } = render(<FocusTimerLayoutRouter {...props} />);
+describe("Classic timer framing", () => {
+  describe("1. FocusTimerLayoutRouter Selection & Legacy Keys", () => {
+    it.each(["classic", "landscape", "anime", "fantasy", "non-existent-layout", "", null])(
+      "renders the Classic framing for the stored key %j",
+      (key) => {
+        const props = createMockProps({ layoutKey: key as string });
+        const { container } = render(<FocusTimerLayoutRouter {...props} />);
 
-      // Landscape features large digits and subtle tracking
-      expect(screen.getByText("25:00")).toBeDefined();
-      expect(screen.getByText("FOCUS")).toBeDefined();
-      expect(screen.getByText("Pomodoro")).toBeDefined();
-      // Should have the subtle progress line
-      expect(container.querySelector(".bg-white\\/15")).not.toBeNull();
-    });
-
-    it("renders AnimeTimerLayout when layoutKey is 'anime'", () => {
-      const props = createMockProps({ layoutKey: "anime" });
-      const { container } = render(<FocusTimerLayoutRouter {...props} />);
-
-      expect(screen.getByText("25:00")).toBeDefined();
-      // Anime layout features the glass card container
-      expect(container.querySelector(".bg-black\\/35")).not.toBeNull();
-    });
-
-    it("renders ClassicTimerLayout when layoutKey is 'classic'", () => {
-      const props = createMockProps({ layoutKey: "classic" });
-      const { container } = render(<FocusTimerLayoutRouter {...props} />);
-
-      expect(screen.getByText("25:00")).toBeDefined();
-      // Classic layout features the SVG circular meter
-      expect(container.querySelector("svg")).not.toBeNull();
-    });
-
-    it("falls back to ClassicTimerLayout for deferred 'fantasy' key", () => {
-      const props = createMockProps({ layoutKey: "fantasy" });
-      const { container } = render(<FocusTimerLayoutRouter {...props} />);
-
-      expect(screen.getByText("25:00")).toBeDefined();
-      expect(container.querySelector("svg")).not.toBeNull();
-    });
-
-    it("falls back to ClassicTimerLayout for corrupted or unknown keys", () => {
-      const props = createMockProps({ layoutKey: "non-existent-layout" });
-      const { container } = render(<FocusTimerLayoutRouter {...props} />);
-
-      expect(screen.getByText("25:00")).toBeDefined();
-      expect(container.querySelector("svg")).not.toBeNull();
-    });
+        // Classic features large digits, a subtle tracking row and a thin progress line
+        expect(screen.getByText("25:00")).toBeDefined();
+        expect(screen.getByText("FOCUS")).toBeDefined();
+        expect(screen.getByText("Pomodoro")).toBeDefined();
+        expect(container.querySelector(".bg-white\\/15")).not.toBeNull();
+      }
+    );
   });
 
-  describe("2. Positioning & Focal-X Heuristic in Landscape Layout", () => {
+  describe("2. Positioning & Focal-X Heuristic in Classic Layout", () => {
     it("docks left when explicit timerPosition is 'left'", () => {
       const props = createMockProps({
         background: {
@@ -127,7 +95,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.1, // Even if focalX is left, explicit 'left' setting wins
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-start");
       expect(dockZone).not.toBeNull();
     });
@@ -140,7 +108,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.9, // Even if focalX is right, explicit 'right' setting wins
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-end");
       expect(dockZone).not.toBeNull();
     });
@@ -153,7 +121,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.9,
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-center");
       expect(dockZone).not.toBeNull();
     });
@@ -166,7 +134,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.75, // Mountain peak on right -> negative space on left
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-start");
       expect(dockZone).not.toBeNull();
     });
@@ -179,7 +147,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.25, // Sunset on left -> negative space on right
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-end");
       expect(dockZone).not.toBeNull();
     });
@@ -192,7 +160,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
           focalX: 0.5,
         },
       });
-      const { container } = render(<LandscapeTimerLayout {...props} />);
+      const { container } = render(<ClassicTimerLayout {...props} />);
       const dockZone = container.querySelector(".md\\:self-center");
       expect(dockZone).not.toBeNull();
     });
@@ -202,7 +170,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
     it("invokes onTogglePause when Pause / Resume button is clicked", () => {
       const onTogglePause = vi.fn();
       const props = createMockProps({ isPaused: false, onTogglePause });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
 
       const pauseBtn = screen.getByRole("button", { name: /pause/i });
       fireEvent.click(pauseBtn);
@@ -212,7 +180,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
     it("renders Resume label and triggers callback when paused", () => {
       const onTogglePause = vi.fn();
       const props = createMockProps({ isPaused: true, onTogglePause });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
 
       const resumeBtn = screen.getByRole("button", { name: /resume/i });
       fireEvent.click(resumeBtn);
@@ -223,7 +191,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
     it("invokes onEndSession when End button is clicked", () => {
       const onEndSession = vi.fn();
       const props = createMockProps({ onEndSession });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
 
       const endBtn = screen.getByRole("button", { name: /end/i });
       fireEvent.click(endBtn);
@@ -237,14 +205,14 @@ describe("Phase 3B: Landscape Timer Experience", () => {
         onCompleteQuest,
       });
 
-      const { rerender } = render(<LandscapeTimerLayout {...propsWithQuest} />);
+      const { rerender } = render(<ClassicTimerLayout {...propsWithQuest} />);
       const completeBtn = screen.getByRole("button", { name: /complete quest/i });
       fireEvent.click(completeBtn);
       expect(onCompleteQuest).toHaveBeenCalledTimes(1);
 
       // Without questData, button should not render
       const propsWithoutQuest = createMockProps({ questData: null });
-      rerender(<LandscapeTimerLayout {...propsWithoutQuest} />);
+      rerender(<ClassicTimerLayout {...propsWithoutQuest} />);
       expect(screen.queryByRole("button", { name: /complete quest/i })).toBeNull();
     });
 
@@ -255,7 +223,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
         onTakeFlowBreak,
         elapsedSeconds: 1800,
       });
-      render(<LandscapeTimerLayout {...props} />);
+      render(<ClassicTimerLayout {...props} />);
 
       const nudgeBtn = screen.getByRole("button", { name: /stretch break/i });
       fireEvent.click(nudgeBtn);
@@ -308,7 +276,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
       );
     }
 
-    it("switching Classic -> Landscape -> Anime -> Classic does not reset or alter timer state", () => {
+    it("switching between stored layout keys does not reset or alter timer state", () => {
       render(<ParentTimerHarness />);
 
       // Initial Classic state
@@ -316,7 +284,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
       expect(screen.getByTestId("parent-paused").textContent).toBe("running");
       expect(screen.getByTestId("parent-phase").textContent).toBe("focus");
       expect(screen.getByTestId("parent-session").textContent).toBe("3");
-      expect(screen.getByText("25:42")).toBeDefined();
+      expect(screen.getByTestId("my-live-timer").textContent).toBe("25:42");
 
       // Switch to Landscape
       fireEvent.click(screen.getByTestId("set-landscape"));
@@ -324,7 +292,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
       expect(screen.getByTestId("parent-paused").textContent).toBe("running");
       expect(screen.getByTestId("parent-phase").textContent).toBe("focus");
       expect(screen.getByTestId("parent-session").textContent).toBe("3");
-      expect(screen.getByText("25:42")).toBeDefined();
+      expect(screen.getByTestId("my-live-timer").textContent).toBe("25:42");
 
       // Switch to Anime
       fireEvent.click(screen.getByTestId("set-anime"));
@@ -332,7 +300,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
       expect(screen.getByTestId("parent-paused").textContent).toBe("running");
       expect(screen.getByTestId("parent-phase").textContent).toBe("focus");
       expect(screen.getByTestId("parent-session").textContent).toBe("3");
-      expect(screen.getByText("25:42")).toBeDefined();
+      expect(screen.getByTestId("my-live-timer").textContent).toBe("25:42");
 
       // Switch back to Classic
       fireEvent.click(screen.getByTestId("set-classic"));
@@ -340,7 +308,7 @@ describe("Phase 3B: Landscape Timer Experience", () => {
       expect(screen.getByTestId("parent-paused").textContent).toBe("running");
       expect(screen.getByTestId("parent-phase").textContent).toBe("focus");
       expect(screen.getByTestId("parent-session").textContent).toBe("3");
-      expect(screen.getByText("25:42")).toBeDefined();
+      expect(screen.getByTestId("my-live-timer").textContent).toBe("25:42");
     });
   });
 });

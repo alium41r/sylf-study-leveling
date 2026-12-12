@@ -5,12 +5,15 @@
 // for official Focus Timer background categories and assets.
 // ============================================================================
 
-export const VALID_LAYOUT_KEYS = [
-  "classic",
-  "anime",
-  "landscape",
-  "fantasy",
-] as const;
+/**
+ * The timer has one framing, "Classic" (what was once called "Landscape").
+ * Earlier versions let people and admins pick between four framings and stored
+ * the choice as a string, so old preferences and database rows may still hold
+ * "classic", "anime", "landscape" or "fantasy". Every one of them, and anything
+ * unrecognised, renders as Classic: read stored values through
+ * normalizeLayoutKey and never branch on the legacy names.
+ */
+export const VALID_LAYOUT_KEYS = ["classic"] as const;
 
 export type FocusTimerLayoutKey = (typeof VALID_LAYOUT_KEYS)[number];
 
@@ -25,39 +28,22 @@ export interface LayoutKeyDefinition {
 export const LAYOUT_KEY_REGISTRY: Record<FocusTimerLayoutKey, LayoutKeyDefinition> = {
   classic: {
     key: "classic",
-    label: "Classic Sylf",
-    description: "Original central focus timer ring with obsidian HUD framing",
-  },
-  anime: {
-    key: "anime",
-    label: "Anime Framing",
-    description: "Composition tailored for artwork with off-center timer in negative space",
-  },
-  landscape: {
-    key: "landscape",
-    label: "Cinematic Landscape",
-    description: "Restrained wide-angle HUD with minimal peripheral obstruction",
-  },
-  fantasy: {
-    key: "fantasy",
-    label: "Fantasy & Sanctum",
-    description: "Rich atmospheric presentation tailored for grand scholar sanctums",
+    label: "Classic",
+    description: "Restrained wide-angle timer with minimal peripheral obstruction",
   },
 };
 
-/** Runtime guard checking whether a given string is a recognized layout key */
+/** Runtime guard for the current layout key (legacy values are not current). */
 export function isValidLayoutKey(key: unknown): key is FocusTimerLayoutKey {
   return typeof key === "string" && (VALID_LAYOUT_KEYS as readonly string[]).includes(key);
 }
 
 /**
- * Returns the layout key if recognized, or safely falls back to 'classic'.
- * Guarantees that future or corrupted keys never break the timer or UI.
+ * Collapses any stored layout value (including the retired "anime",
+ * "landscape" and "fantasy", null and corrupted strings) to the one framing.
  */
-export function normalizeLayoutKey(key: string | null | undefined): FocusTimerLayoutKey {
-  if (key && isValidLayoutKey(key)) {
-    return key;
-  }
+export function normalizeLayoutKey(key?: string | null): FocusTimerLayoutKey {
+  void key; // Every stored value, known or not, maps to the one framing.
   return DEFAULT_LAYOUT_KEY;
 }
 

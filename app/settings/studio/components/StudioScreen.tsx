@@ -27,10 +27,6 @@ import {
   Info,
 } from "lucide-react";
 import {
-  VALID_LAYOUT_KEYS,
-  LAYOUT_KEY_REGISTRY,
-  FocusTimerLayoutKey,
-  isValidLayoutKey,
   FocusTimerPosition,
   VALID_TIMER_POSITIONS,
   TIMER_POSITION_REGISTRY,
@@ -63,7 +59,6 @@ interface CategoryItem {
   slug: string;
   name: string;
   description: string | null;
-  layoutKey: FocusTimerLayoutKey;
   sortOrder: number;
   isActive: boolean;
   backgroundsCount: number;
@@ -137,7 +132,6 @@ export default function StudioScreen() {
   const [categoryName, setCategoryName] = useState("");
   const [categorySlug, setCategorySlug] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
-  const [categoryLayoutKey, setCategoryLayoutKey] = useState<FocusTimerLayoutKey>("classic");
   const [categoryIsActive, setCategoryIsActive] = useState(true);
   const [isSavingCategory, setIsSavingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
@@ -583,14 +577,12 @@ export default function StudioScreen() {
       setCategoryName(cat.name);
       setCategorySlug(cat.slug);
       setCategoryDescription(cat.description || "");
-      setCategoryLayoutKey(cat.layoutKey);
       setCategoryIsActive(cat.isActive);
     } else {
       setEditingCategory(null);
       setCategoryName("");
       setCategorySlug("");
       setCategoryDescription("");
-      setCategoryLayoutKey("classic");
       setCategoryIsActive(true);
     }
     setCategoryError(null);
@@ -613,7 +605,6 @@ export default function StudioScreen() {
         name: categoryName.trim(),
         slug: categorySlug.trim() || undefined,
         description: categoryDescription.trim() || null,
-        layoutKey: categoryLayoutKey,
         isActive: categoryIsActive,
       };
 
@@ -667,7 +658,7 @@ export default function StudioScreen() {
 
   // Filtered Backgrounds
   const displayedBackgrounds = useMemo(() => {
-    let all: (BackgroundItem & { categoryName: string; categorySlug: string; layoutKey: FocusTimerLayoutKey })[] = [];
+    let all: (BackgroundItem & { categoryName: string; categorySlug: string })[] = [];
 
     categories.forEach((cat) => {
       if (selectedCategorySlug === "all" || selectedCategorySlug === cat.slug) {
@@ -676,7 +667,6 @@ export default function StudioScreen() {
             ...bg,
             categoryName: cat.name,
             categorySlug: cat.slug,
-            layoutKey: cat.layoutKey,
           });
         });
       }
@@ -687,8 +677,7 @@ export default function StudioScreen() {
       all = all.filter(
         (bg) =>
           bg.name.toLowerCase().includes(q) ||
-          bg.categoryName.toLowerCase().includes(q) ||
-          bg.layoutKey.toLowerCase().includes(q)
+          bg.categoryName.toLowerCase().includes(q)
       );
     }
 
@@ -816,7 +805,6 @@ export default function StudioScreen() {
 
           {currentCategory && (
             <div className={styles.categoryBar}>
-              <span className={hub.pill} title="Timer layout">{currentCategory.layoutKey}</span>
               {!currentCategory.isActive && <span className={hub.pill}>Hidden from users</span>}
               <span className={styles.categoryActions}>
                 <button type="button" className={hub.secondaryButton} onClick={() => openCategoryModal(currentCategory)}>
@@ -868,7 +856,7 @@ export default function StudioScreen() {
                       <div className={styles.title}>
                         <h3 title={bg.name}>{bg.name}</h3>
                         <p>
-                          {bg.categoryName} · {bg.layoutKey} · timer {bg.timerPosition || "auto"}
+                          {bg.categoryName} · timer {bg.timerPosition || "auto"}
                         </p>
                       </div>
                       <div className={styles.actions}>
@@ -971,7 +959,7 @@ export default function StudioScreen() {
                 <select value={uploadCategoryId} onChange={(e) => setUploadCategoryId(parseInt(e.target.value, 10))} required>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.layoutKey})
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -1134,20 +1122,6 @@ export default function StudioScreen() {
                   onChange={(e) => setCategorySlug(e.target.value.toLowerCase().replace(/[^a-z0-9-_]+/g, "-"))}
                   required
                 />
-              </Field>
-              <Field label="Timer layout" note={LAYOUT_KEY_REGISTRY[categoryLayoutKey]?.description}>
-                <select
-                  value={categoryLayoutKey}
-                  onChange={(e) => {
-                    if (isValidLayoutKey(e.target.value)) setCategoryLayoutKey(e.target.value);
-                  }}
-                >
-                  {VALID_LAYOUT_KEYS.map((key) => (
-                    <option key={key} value={key}>
-                      {LAYOUT_KEY_REGISTRY[key].label} ({key})
-                    </option>
-                  ))}
-                </select>
               </Field>
               <Field label="Description">
                 <textarea rows={2} placeholder="A short summary of this collection" value={categoryDescription} onChange={(e) => setCategoryDescription(e.target.value)} />

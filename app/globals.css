@@ -766,48 +766,6 @@ input[type="search"]::-webkit-search-results-decoration {
   animation: edge-flow 20s linear infinite;
 }
 
-/* ─── Fantasy Chronometer Breathing Glow ─────────────────────────── */
-@keyframes fantasyGlowBreathe {
-  0%, 100% {
-    opacity: 0.65;
-    scale: 0.992;
-  }
-  50% {
-    opacity: 1;
-    scale: 1.012;
-  }
-}
-
-.fantasy-glow-breathe {
-  animation: fantasyGlowBreathe 5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fantasy-glow-breathe {
-    animation: none !important;
-  }
-}
-
-/* ─── Classic Sylf Orbiting Liquid Glass Glow Bar (60s Revolution) ─── */
-@keyframes classicOrbit {
-  from {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -100;
-  }
-}
-
-.classic-orbiting-bar {
-  animation: classicOrbit 60s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .classic-orbiting-bar {
-    animation: none !important;
-  }
-}
-
 /* ─── Settings Panel ─────────────────────────────────────────── */
 .settings-overlay {
   position: fixed;
@@ -1252,8 +1210,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 [data-focus-low-power="true"] .progress-bar-fill::after,
 [data-focus-low-power="true"] .hp-fill.hp-low,
 [data-focus-low-power="true"] .animate-edge-flow,
-[data-focus-low-power="true"] .fantasy-glow-breathe,
-[data-focus-low-power="true"] .classic-orbiting-bar,
 [data-focus-low-power="true"] .animate-float,
 [data-focus-low-power="true"] .animate-glow,
 [data-focus-low-power="true"] .animate-exp-glow,
@@ -1265,8 +1221,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 [data-tab-hidden="true"] .progress-bar-fill::after,
 [data-tab-hidden="true"] .hp-fill.hp-low,
 [data-tab-hidden="true"] .animate-edge-flow,
-[data-tab-hidden="true"] .fantasy-glow-breathe,
-[data-tab-hidden="true"] .classic-orbiting-bar,
 [data-tab-hidden="true"] .animate-float,
 [data-tab-hidden="true"] .animate-glow,
 [data-tab-hidden="true"] .animate-exp-glow,
@@ -1278,8 +1232,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   .progress-bar-fill::after,
   .hp-fill.hp-low,
   .animate-edge-flow,
-  .fantasy-glow-breathe,
-  .classic-orbiting-bar,
   .animate-float,
   .animate-glow,
   .animate-exp-glow,

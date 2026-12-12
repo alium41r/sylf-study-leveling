@@ -7,7 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-admin";
-import { isValidLayoutKey, VALID_LAYOUT_KEYS } from "@/lib/focus-background-types";
+import { normalizeLayoutKey } from "@/lib/focus-background-types";
 import { deleteMultipleBackgroundFiles } from "@/lib/supabase-storage";
 
 export async function PATCH(
@@ -57,17 +57,9 @@ export async function PATCH(
       dataToUpdate.description = description ? description.trim() : null;
     }
 
+    // One timer framing: an older client's layoutKey is accepted and stored as "classic".
     if (layoutKey !== undefined) {
-      if (isValidLayoutKey(layoutKey)) {
-        dataToUpdate.layoutKey = layoutKey;
-      } else {
-        return NextResponse.json(
-          {
-            error: `Invalid layoutKey "${layoutKey}". Allowed keys: ${VALID_LAYOUT_KEYS.join(", ")}.`,
-          },
-          { status: 400 }
-        );
-      }
+      dataToUpdate.layoutKey = normalizeLayoutKey(layoutKey);
     }
 
     if (typeof sortOrder === "number") {

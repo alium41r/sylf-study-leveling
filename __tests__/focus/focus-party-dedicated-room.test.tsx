@@ -434,7 +434,7 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
       // Background renderer shows the image wallpaper
       expect(screen.getByTestId("focus-bg-image")).toBeInTheDocument();
       // Party timer presentation uses Anime visual styling
-      expect(screen.getByTestId("party-timer-dock-anime")).toBeInTheDocument();
+      expect(screen.getByTestId("party-timer-dock-classic")).toBeInTheDocument();
       expect(screen.getByText("Neon Alley")).toBeInTheDocument();
       // Member stage remains completely rendered and intact
       expect(screen.getByTestId("focus-party-member-stage")).toBeInTheDocument();
@@ -488,7 +488,7 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
       expect(stored.backgroundId).toBe(103);
 
       // Timer style updates to Fantasy celestial treatment
-      expect(screen.getByTestId("party-timer-dock-fantasy")).toBeInTheDocument();
+      expect(screen.getByTestId("party-timer-dock-classic")).toBeInTheDocument();
     });
 
     it("Party selects custom background -> uses custom signed URL and Classic timer treatment", async () => {
@@ -557,7 +557,7 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
       });
 
       // Timer dock switched to landscape, but elapsed and collective times are invariant
-      expect(screen.getByTestId("party-timer-dock-landscape")).toBeInTheDocument();
+      expect(screen.getByTestId("party-timer-dock-classic")).toBeInTheDocument();
       expect(screen.getByTestId("collective-focus-timer")).toHaveTextContent("12:00");
       expect(screen.getByTestId("my-live-timer")).toHaveTextContent("09:00");
       expect(mockStartTimer).not.toHaveBeenCalled();

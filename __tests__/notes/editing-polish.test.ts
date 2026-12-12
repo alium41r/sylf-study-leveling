@@ -12,11 +12,6 @@ import {
   stylusButton,
 } from "@/lib/notes/stylus";
 import {
-  NOTES_CLIPBOARD_TYPE,
-  readNotesClipboard,
-  writeNotesClipboard,
-} from "@/lib/notes/clipboard";
-import {
   DEFAULT_NOTE_STYLE,
   notesPreferencesSchema,
   type NoteStyle,
@@ -28,7 +23,7 @@ import { createNotesVault } from "@/lib/notes/vault";
 import { NotesSession } from "@/lib/notes/session";
 import { InkModel } from "@/lib/notes/ink";
 import { digest } from "@/lib/notes/bytes";
-import { notebookLayout, NOTEBOOK_GAP } from "@/lib/notes/notebook-layout";
+import { stackPages } from "@/lib/notes/reader";
 
 const cleanups: (() => void | Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -37,16 +32,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const sample = [10, 20, 0.5, 0, 0, 0, 0, 0] as [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
 const inkStyle = {
   tool: "pen" as const,
   color: "#242830",
@@ -55,14 +40,6 @@ const inkStyle = {
   brush: "perfect-freehand/1.2.3:sylf-1" as const,
 };
 
-function transfer() {
-  const data = new Map<string, string>();
-  return {
-    files: [] as File[],
-    setData: (type: string, value: string) => data.set(type, value),
-    getData: (type: string) => data.get(type) || "",
-  } as unknown as DataTransfer;
-}
 
 async function createTestLibrary() {
   const libraryId = newId();
@@ -229,38 +206,6 @@ describe("stylus buttons", () => {
     expect(
       notesPreferencesSchema.parse({ stylus: { barrel: "highlighter" } }).stylus
     ).toEqual({ barrel: "highlighter", eraserEnd: "eraser" });
-  });
-});
-
-describe("notes clipboard", () => {
-  it("round-trips handwriting in Sylf's format", () => {
-    const data = transfer();
-    writeNotesClipboard(data, [{ style: inkStyle as never, points: [sample] }]);
-    const read = readNotesClipboard(data);
-    expect(read.notes?.strokes).toHaveLength(1);
-    expect(read.notes?.strokes[0].points[0][0]).toBe(10);
-    expect(read.text).toBe("");
-  });
-  it("ignores malformed or hostile payloads", () => {
-    const data = transfer();
-    data.setData(
-      NOTES_CLIPBOARD_TYPE,
-      '{"version":1,"strokes":[{"style":{},"points":[[1]]}]}'
-    );
-    expect(readNotesClipboard(data).notes).toBeUndefined();
-    data.setData(NOTES_CLIPBOARD_TYPE, "not json");
-    expect(readNotesClipboard(data).notes).toBeUndefined();
-  });
-  it("reads plain text and image files", () => {
-    const data = transfer();
-    data.setData("text/plain", "Hello");
-    (data as unknown as { files: File[] }).files = [
-      new File(["x"], "a.png", { type: "image/png" }),
-      new File(["x"], "a.exe", { type: "application/octet-stream" }),
-    ];
-    const read = readNotesClipboard(data);
-    expect(read.text).toBe("Hello");
-    expect(read.images).toHaveLength(1);
   });
 });
 
@@ -617,100 +562,25 @@ describe("page customization scope with NotesLibrary", () => {
   });
 });
 
-describe("scroll stability and stylus touch interaction", () => {
-  it("preserves exact pixel scroll offset during continuous page expansion", () => {
-    // When page 1 expands from 1100 to 2000 px, content on page 1 does not stretch.
-    // The scroll position within page 1 must remain identical (prevScale === scale).
-    const prevScale = 1.0;
-    const currentScale = 1.0;
-    const previousItems = [
-      { pageId: "p1", top: 24, height: 1100, width: 800 },
-      { pageId: "p2", top: 1148, height: 1100, width: 800 },
-    ];
-    const nextItems = [
-      { pageId: "p1", top: 24, height: 2000, width: 800 },
-      { pageId: "p2", top: 2048, height: 1100, width: 800 },
-    ];
-
-    const currentScrollTop = 500; // reading/writing on page 1
-    const anchor = previousItems[0];
-    const next = nextItems[0];
-
-    // Compute updated scrollTop under unscaled layout expansion rule
-    const updatedScrollTop =
-      currentScale === prevScale
-        ? next.top + (currentScrollTop - anchor.top)
-        : next.top +
-          ((currentScrollTop - anchor.top) / anchor.height) * next.height;
-
-    expect(updatedScrollTop).toBe(500); // Zero jitter!
-  });
-
-  it("shifts scroll position down by delta height when viewing a lower page", () => {
-    // When viewing page 2 and page 1 expands by 900px, page 2 moves down by 900px.
-    // The viewport must move down by 900px so page 2 remains at the exact same visible position.
-    const prevScale = 1.0;
-    const currentScale = 1.0;
-    const previousItems = [
-      { pageId: "p1", top: 24, height: 1100, width: 800 },
-      { pageId: "p2", top: 1148, height: 1100, width: 800 },
-    ];
-    const nextItems = [
-      { pageId: "p1", top: 24, height: 2000, width: 800 },
-      { pageId: "p2", top: 2048, height: 1100, width: 800 },
-    ];
-
-    const currentScrollTop = 1200; // 52px into page 2
-    const anchor = previousItems[1];
-    const next = nextItems[1];
-
-    const updatedScrollTop =
-      currentScale === prevScale
-        ? next.top + (currentScrollTop - anchor.top)
-        : next.top +
-          ((currentScrollTop - anchor.top) / anchor.height) * next.height;
-
-    expect(updatedScrollTop).toBe(2100); // 2048 + 52 = 2100, exactly tracks page 2!
-  });
-});
-
 describe("continuous vs paged mode behaviors", () => {
-  it("renders 0 gap between pages in continuous mode for a seamless infinite sheet", () => {
-    const pages = [
-      { pageId: "p1", height: 1100, width: 800, streamId: "s1", extensions: {} },
-      { pageId: "p2", height: 1100, width: 800, streamId: "s2", extensions: {} },
-      { pageId: "p3", height: 1100, width: 800, streamId: "s3", extensions: {} },
-    ];
-    // In continuous mode, gap is 0
-    const continuous = notebookLayout(pages, 1, 0);
-    expect(continuous.items).toHaveLength(3);
-    expect(continuous.items[0].top).toBe(0);
-    expect(continuous.items[0].height).toBe(1100);
-    expect(continuous.items[1].top).toBe(1100); // exactly touches p1, 0 gap!
-    expect(continuous.items[1].height).toBe(1100);
-    expect(continuous.items[2].top).toBe(2200); // exactly touches p2, 0 gap!
+  const pages = [
+    { width: 800, height: 1100 },
+    { width: 800, height: 1100 },
+    { width: 800, height: 1100 },
+  ];
+  it("lays continuous pages edge to edge as one sheet and paged pages a gap apart", () => {
+    // The workspace stacks continuous notebooks with no gap and paged ones 16 px apart (shared page-layout).
+    const continuous = stackPages(pages, 1, 800, 0);
+    expect(continuous.rows.map((row) => row.top)).toEqual([0, 1100, 2200]);
     expect(continuous.height).toBe(3300);
-
-    // In paged mode, gap is NOTEBOOK_GAP (24)
-    const paged = notebookLayout(pages, 1, NOTEBOOK_GAP);
-    expect(paged.items[0].top).toBe(24);
-    expect(paged.items[1].top).toBe(24 + 1100 + 24);
-    expect(paged.height).toBe(24 + 1100 + 24 + 1100 + 24 + 1100 + 24);
+    const paged = stackPages(pages, 1, 800, 16);
+    expect(paged.rows.map((row) => row.top)).toEqual([16, 1132, 2248]);
+    expect(paged.height).toBe(16 + 3 * (1100 + 16));
   });
-
-  it("determines lower 30% writing threshold for automatic page creation in paged mode", () => {
-    const pageHeight = 1000;
-    const lower30Threshold = pageHeight * 0.70; // 700px
-
-    const isLower30 = (y: number) => y >= lower30Threshold;
-
-    // Writing above 70% (e.g. 500px, 699px) does not trigger new page
-    expect(isLower30(500)).toBe(false);
-    expect(isLower30(699)).toBe(false);
-
-    // Writing in lower 30% (e.g. 700px, 850px, 950px) triggers new page
-    expect(isLower30(700)).toBe(true);
-    expect(isLower30(850)).toBe(true);
-    expect(isLower30(950)).toBe(true);
+  it("keeps the page in view still when a page above it grows", () => {
+    const before = stackPages(pages, 1, 800, 0);
+    const after = stackPages([{ width: 800, height: 2000 }, ...pages.slice(1)], 1, 800, 0);
+    const scroll = before.rows[1].top + 52;
+    expect(after.rows[1].top + (scroll - before.rows[1].top)).toBe(2052);
   });
 });

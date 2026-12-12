@@ -3,3 +3,4 @@ export * from "./ink-scene";
 export * from "./page-layout";
 export * from "./tool-state";
 export * from "./scene-face";
+export * from "./rich-text-blocks";

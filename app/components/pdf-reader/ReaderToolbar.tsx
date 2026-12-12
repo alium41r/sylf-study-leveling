@@ -15,14 +15,14 @@ import type { SyncStatus } from "./annotation-sync";
 import type { ReaderMode } from "./InkCanvas";
 import s from "./Reader.module.css";
 
-type Tool = "pen" | "highlighter" | "eraser" | "lasso";
-const TOOLS: { value: Tool; label: string; icon: React.ReactNode }[] = [
+export type Tool = "pen" | "highlighter" | "eraser" | "lasso";
+export const TOOLS: { value: Tool; label: string; icon: React.ReactNode }[] = [
   { value: "pen", label: "Pen", icon: <PenLine size={17} aria-hidden /> },
   { value: "highlighter", label: "Highlighter", icon: <Highlighter size={17} aria-hidden /> },
   { value: "eraser", label: "Eraser", icon: <Eraser size={17} aria-hidden /> },
   { value: "lasso", label: "Select", icon: <Lasso size={17} aria-hidden /> },
 ];
-const STATUS: Record<SyncStatus, { label: string; icon: React.ReactNode }> = {
+export const STATUS: Record<SyncStatus, { label: string; icon: React.ReactNode }> = {
   loading: { label: "Loading ink", icon: <LoaderCircle size={15} className={s.spin} aria-hidden /> },
   saved: { label: "Saved", icon: <Check size={15} aria-hidden /> },
   saving: { label: "Saving", icon: <LoaderCircle size={15} className={s.spin} aria-hidden /> },
@@ -47,12 +47,12 @@ interface Props {
   selection: ToolbarSelection | null;
 }
 
-function Icon({ label, icon, pressed, ...rest }: { label: string; icon: React.ReactNode; pressed?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Icon({ label, icon, pressed, ...rest }: { label: string; icon: React.ReactNode; pressed?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" aria-label={label} title={label} aria-pressed={pressed} className={s.tool} {...rest}>{icon}</button>;
 }
 
 /** The dot showing the colour and size in hand; it opens the choices for the current tool. */
-function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(next: InkToolState): void; quick: readonly string[] }) {
+export function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(next: InkToolState): void; quick: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -154,7 +154,7 @@ export default function ReaderToolbar(p: Props) {
 }
 
 /** The page number, typed freely and applied on Enter or when the field is left, so it can be cleared and retyped. */
-function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage(index: number): void }) {
+export function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage(index: number): void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     const n = Number(draft);

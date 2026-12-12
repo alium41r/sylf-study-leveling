@@ -68,12 +68,12 @@ import {
   CardGridSkeleton,
   ListSkeleton,
 } from "@/app/components/ui/DeferredLoading";
+import WorkspaceSkeleton from "./workspace/WorkspaceSkeleton";
 import s from "../Notes.module.css";
-const InkEditor = lazy(() => import("./NotebookWorkspace"));
+const DocumentWorkspace = lazy(() => import("./workspace/DocumentWorkspace"));
 const ImageThumbnail = lazy(() => import("./ImageThumbnail"));
 const InkThumbnail = lazy(() => import("./InkThumbnail"));
 const PdfThumbnail = lazy(() => import("./PdfThumbnail"));
-const PdfWorkspace = lazy(() => import("./PdfWorkspace"));
 const emptySnapshot: LibrarySnapshot = {
   notes: [],
   folders: [],
@@ -1199,60 +1199,34 @@ export default function NotesScreen() {
                       </button>
                     </div>
                   )}
-                  <Suspense
-                    fallback={
-                      <ListSkeleton
-                        rows={4}
-                        showHeader
-                        minHeight={360}
-                        label="Loading editor…"
-                        className="p-6"
-                      />
-                    }
-                  >
-                    {isPdf ? (
-                      <PdfWorkspace
-                        key={`${note.id}:${editorGeneration}`}
-                        library={library}
-                        note={note}
-                        pageId={resolvedPage}
-                        onBack={() => void run(back)}
-                        onError={onError}
-                        onState={onState}
-                        registerLeave={registerLeave}
-                        diagnostics={diagnostics}
-                      />
-                    ) : (
-                      <InkEditor
-                        key={`${note.id}:${editorGeneration}`}
-                        library={library}
-                        note={note}
-                        pageId={resolvedPage}
-                        onBack={() => void run(back)}
-                        onPage={(page) => void run(() => open(note.id, page))}
-                        onVisiblePage={(page) =>
-                          selectURL(
-                            notesResourceURL({
-                              version: 1,
-                              type: "sylf-note",
-                              libraryId: library.repository.libraryId,
-                              documentId: note.id,
-                              pageId: page,
-                            })
-                          )
-                        }
-                        onError={onError}
-                        onState={onState}
-                        registerLeave={registerLeave}
-                        diagnostics={diagnostics}
-                        onDetails={() =>
-                          setModal({ type: "manage", id: note.id })
-                        }
-                        onHistory={() =>
-                          setModal({ type: "history", id: note.id })
-                        }
-                      />
-                    )}
+                  <Suspense fallback={<WorkspaceSkeleton />}>
+                    <DocumentWorkspace
+                      key={`${note.id}:${editorGeneration}`}
+                      library={library}
+                      note={note}
+                      pageId={resolvedPage}
+                      onBack={() => void run(back)}
+                      onVisiblePage={
+                        isPdf
+                          ? undefined
+                          : (page) =>
+                              selectURL(
+                                notesResourceURL({
+                                  version: 1,
+                                  type: "sylf-note",
+                                  libraryId: library.repository.libraryId,
+                                  documentId: note.id,
+                                  pageId: page,
+                                })
+                              )
+                      }
+                      onError={onError}
+                      onState={onState}
+                      registerLeave={registerLeave}
+                      diagnostics={diagnostics}
+                      onDetails={() => setModal({ type: "manage", id: note.id })}
+                      onHistory={() => setModal({ type: "history", id: note.id })}
+                    />
                   </Suspense>
                 </>
               )

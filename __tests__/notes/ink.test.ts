@@ -15,7 +15,6 @@ import {
 } from "@/lib/notes/ink";
 import {
   inkOutline,
-  InkSpatialIndex,
   hitInk,
   insidePolygon,
   lassoInk,
@@ -306,21 +305,13 @@ describe("Sylf vector ink operations", () => {
     });
     expect(() => other.strokes()).toThrow(/lineage/);
   });
-  it("uses spatial culling and segment-aware eraser hits rather than only sampled vertices", () => {
+  it("uses segment-aware eraser hits rather than only sampled vertices", () => {
     const ink = model();
     draw(ink, [
       [0, 0, 0.5, 0, 0, 0, 0, 0],
       [100, 0, 0.5, 10, 0, 0, 0, 0],
     ]);
-    const s = ink.strokes()[0],
-      index = new InkSpatialIndex();
-    index.sync([s]);
-    expect(index.query({ x: 48, y: 0, width: 4, height: 4 }).has(s.id)).toBe(
-      true
-    );
-    expect(index.query({ x: 900, y: 900, width: 4, height: 4 }).has(s.id)).toBe(
-      false
-    );
+    const s = ink.strokes()[0];
     expect(hitInk(s, 50, 2, 3)).toBe(true);
     expect(hitInk(s, 50, 80, 3)).toBe(false);
     expect(
@@ -347,8 +338,6 @@ describe("Sylf vector ink operations", () => {
         { x: 0, y: 10 },
       ])
     ).toBe(true);
-    index.sync([]);
-    expect(index.query({ x: 0, y: 0, width: 100, height: 100 }).size).toBe(0);
   });
 });
 describe("ink through the encrypted production foundation", () => {

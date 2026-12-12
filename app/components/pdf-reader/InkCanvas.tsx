@@ -28,12 +28,27 @@ export interface InkCanvasProps {
   onPagePinch?(phase: "start" | "move" | "end", scale: number, x: number, y: number): void;
   /** A pen was seen: the reader may make fingers scroll, as tablets expect. */
   onPenSeen?(): void;
+  /**
+   * Where a pointer is on the page, in page units, when the surface is not a plain box on screen (a PDF page the student rotated).
+   * Without it the camera and the canvas's own box place the pointer.
+   */
+  pagePoint?(clientX: number, clientY: number): Point;
+  /** The colour ink is shown in, for a dark page that adapts its ink; the stored colour never changes. */
+  displayColor?(color: string): string;
 }
+
 
 type Sample = [number, number, number, number, number, number, number, number];
 /** A pointer that was cancelled before this handler ran cannot be captured; the stroke still works without capture. */
 const capture = (element: Element, pointer: number) => { try { element.setPointerCapture(pointer); } catch { /* Not capturable. */ } };
-const SELECTION = "#4a6cf7";
+const SELECTION_FALLBACK = "#4a6cf7";
+/** The student's accent, read once from the theme: a canvas cannot read a CSS variable itself. */
+const accentOf = (element: Element | null) => {
+  if (!element || typeof getComputedStyle === "undefined") return SELECTION_FALLBACK;
+  const style = getComputedStyle(element);
+  const value = style.getPropertyValue("--aloft-accent").trim() || style.getPropertyValue("--accent-primary").trim();
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : SELECTION_FALLBACK;
+};
 
 export default function InkCanvas(props: InkCanvasProps) {
   const base = useRef<HTMLCanvasElement>(null);
@@ -50,6 +65,8 @@ export default function InkCanvas(props: InkCanvasProps) {
   // Where a mouse or a hovering pen is while the eraser is in hand, so its reach shows before it touches anything.
   const hover = useRef<Point | null>(null);
   const dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1);
+  const accent = useRef<string | null>(null);
+  const selectionColor = () => (accent.current ??= accentOf(live.current));
 
   const pathFor = (stroke: RenderStroke) => {
     const cached = paths.current.get(stroke.id);
@@ -78,14 +95,14 @@ export default function InkCanvas(props: InkCanvasProps) {
       const moving = drag && selection.includes(stroke.id);
       if (!moving && (b.x > view.x + view.width || b.y > view.y + view.height || b.x + b.width < view.x || b.y + b.height < view.y)) continue;
       ctx.globalAlpha = stroke.opacity;
-      ctx.fillStyle = stroke.color;
+      ctx.fillStyle = latest.current.displayColor ? latest.current.displayColor(stroke.color) : stroke.color;
       if (moving) { ctx.save(); ctx.translate(drag.dx, drag.dy); ctx.fill(pathFor(stroke)); ctx.restore(); } else ctx.fill(pathFor(stroke));
     }
     ctx.globalAlpha = 1;
     const box = selection.length ? scene.boundsOf(selection) : null;
     if (box) {
       ctx.setLineDash([6 / camera.zoom, 4 / camera.zoom]);
-      ctx.strokeStyle = SELECTION; ctx.lineWidth = 1.2 / camera.zoom;
+      ctx.strokeStyle = selectionColor(); ctx.lineWidth = 1.2 / camera.zoom;
       ctx.strokeRect(box.x - 6 + (drag?.dx ?? 0), box.y - 6 + (drag?.dy ?? 0), box.width + 12, box.height + 12);
       ctx.setLineDash([]);
     }
@@ -110,12 +127,12 @@ export default function InkCanvas(props: InkCanvasProps) {
     if (!g) return;
     if (g.kind === "draw" && g.style) {
       ctx.globalAlpha = inkOpacity(g.style);
-      ctx.fillStyle = g.style.color;
+      ctx.fillStyle = latest.current.displayColor ? latest.current.displayColor(g.style.color) : g.style.color;
       const d = liveOutline(g.style.shape ? shapeSamples(g.points, g.style.shape) : g.points, g.style);
       if (d) ctx.fill(new Path2D(d));
       ctx.globalAlpha = 1;
     } else if (g.kind === "lasso" && g.path.length > 1) {
-      ctx.setLineDash([5 / zoom, 4 / zoom]); ctx.strokeStyle = SELECTION; ctx.lineWidth = 1.4 / zoom; ctx.fillStyle = "rgba(74,108,247,0.06)";
+      ctx.setLineDash([5 / zoom, 4 / zoom]); ctx.strokeStyle = selectionColor(); ctx.lineWidth = 1.4 / zoom; ctx.fillStyle = `${selectionColor()}10`;
       ctx.beginPath(); g.path.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
     }
   };
@@ -131,7 +148,7 @@ export default function InkCanvas(props: InkCanvasProps) {
     drawBase();
     requestLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- drawing reads the latest props through a ref
-  }, [props.width, props.height, props.camera.x, props.camera.y, props.camera.zoom, props.selection, props.tool.tool, props.tool.eraserSize, props.mode, props.scene, dpr]);
+  }, [props.width, props.height, props.camera.x, props.camera.y, props.camera.zoom, props.selection, props.tool.tool, props.tool.eraserSize, props.mode, props.scene, props.displayColor, dpr]);
   useEffect(() => {
     const scene = props.scene;
     return () => {
@@ -150,6 +167,8 @@ export default function InkCanvas(props: InkCanvasProps) {
 
   // Read the transform once per event, even when it carries many digitizer samples.
   const pointMapper = () => {
+    const custom = latest.current.pagePoint;
+    if (custom) return (event: PointerEvent): Point => custom(event.clientX, event.clientY);
     const rect = live.current!.getBoundingClientRect();
     const { camera, width, height } = latest.current;
     const sx = rect.width ? width / rect.width : 1;

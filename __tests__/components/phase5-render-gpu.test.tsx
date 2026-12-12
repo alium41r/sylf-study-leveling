@@ -46,6 +46,7 @@ vi.mock("@/app/components/AuthProvider", () => ({
     user: testMocks.user,
     refreshStats: vi.fn(),
   }),
+  useOptionalUser: () => testMocks.user,
 }));
 
 vi.mock("@/app/components/SettingsContext", () => ({

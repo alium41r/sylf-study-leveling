@@ -6,6 +6,7 @@ import { OwnCompanionPreview } from "@/app/components/companion/OwnCompanionPrev
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Clock3,
@@ -37,6 +38,7 @@ const MarkdownRenderer = lazy(() => import("@/app/components/MarkdownRenderer"))
 
 export function DashboardDesignScreen() {
   const router = useRouter();
+  const { openProfile } = useProfileModal();
   const [isInsightsExpanded, setIsInsightsExpanded] = useState(false);
   const {
     user,
@@ -620,12 +622,7 @@ export function DashboardDesignScreen() {
                           <span className={styles.presenceDot} />
                         </div>
                         <div className={styles.friendDetails}>
-                          <Link
-                            href={`/profile/${friend.username}`}
-                            className={styles.friendName}
-                          >
-                            {friend.name || friend.username}
-                          </Link>
+                          <button type="button" className={styles.friendName} onClick={() => openProfile(friend.username)}>{friend.name || friend.username}</button>
                           <span className={styles.friendMeta}>
                             Lv. {friend.level} • {friend.todayMinutes}m today
                           </span>
@@ -666,12 +663,7 @@ export function DashboardDesignScreen() {
                           />
                         </div>
                         <div className={styles.friendDetails}>
-                          <Link
-                            href={`/profile/${friend.username}`}
-                            className={styles.friendName}
-                          >
-                            {friend.name || friend.username}
-                          </Link>
+                          <button type="button" className={styles.friendName} onClick={() => openProfile(friend.username)}>{friend.name || friend.username}</button>
                           <span className={styles.friendMeta}>Lv. {friend.level}</span>
                         </div>
                       </div>

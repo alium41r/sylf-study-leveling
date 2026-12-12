@@ -16,6 +16,7 @@ const { dashboardData } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/hooks/useDashboardData", () => ({ useDashboardData: () => dashboardData }));
+vi.mock("@/app/components/ProfileModalContext", () => ({ useProfileModal: () => ({ openProfile: vi.fn() }) }));
 
 import { DashboardScreen } from "@/app/dashboard/components/DashboardScreen";
 
@@ -32,11 +33,12 @@ describe("dashboard progression overview", () => {
     render(<DashboardScreen />);
     const overview = within(screen.getByRole("region", { name: "Scholar Identity and Progression" }));
     // While Sylf World is in development the profile card stands in for the pixel artwork, and nothing links into World.
-    expect(overview.getByRole("img", { name: "Scholar's profile photo" })).toBeInTheDocument();
     expect(overview.getByRole("heading", { name: "Scholar" })).toBeInTheDocument();
     expect(overview.getByText("@scholar")).toBeInTheDocument();
     expect(overview.getByText("Novice")).toBeInTheDocument();
-    expect(overview.getByRole("link", { name: "View profile" })).toHaveAttribute("href", "/profile/scholar");
+    // The card is the socials profile card: View profile opens the profile modal, not a separate page.
+    expect(overview.getByRole("button", { name: /View profile/ })).toBeInTheDocument();
+    expect(overview.queryByRole("link", { name: /View profile/ })).toBeNull();
     expect(overview.queryByRole("link", { name: /Locker/ })).toBeNull();
     const metrics = within(overview.getByRole("region", { name: "Metrics" }));
     expect(metrics.getByText("4")).toBeInTheDocument();

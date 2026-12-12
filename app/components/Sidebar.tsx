@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, NotebookPen, LibraryBig, LogOut, UserRound } from "lucide-react";
+import { Bell, NotebookPen, LibraryBig, LogOut, Sprout, UserRound } from "lucide-react";
 import { SylvieIcon, ObjectiveTargetIcon } from "@/app/components/icons";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -25,6 +25,7 @@ import {
   SPACE_ORDER,
   destinationsFor,
   indexForKey,
+  spaceInDevelopment,
   transitionDirection,
   type DestinationId,
   type SpaceDestination,
@@ -722,6 +723,18 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                 <SpaceGlyph name={SPACE_GLYPH[id]} size={18} active={id === spaces.space} />
                 <span className="font-sans text-xs font-bold tracking-wide">{SPACE_LABELS[id]}</span>
                 {id === spaces.space ? <span className="sr-only"> (current)</span> : null}
+                {spaceInDevelopment(id) ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      data-space-soon
+                      className="absolute right-1 top-1 rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-tight tracking-wide text-[var(--text-secondary)]"
+                    >
+                      Soon
+                    </span>
+                    <span className="sr-only">, in development</span>
+                  </>
+                ) : null}
               </button>
             );
           })}
@@ -746,6 +759,17 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             animate={{ opacity: 1, x: 0 }}
             transition={reduced ? { duration: 0.12 } : { opacity: { duration: 0.18 }, x: { type: "spring", stiffness: 210, damping: 32, mass: 1 } }}
           >
+            {spaceInDevelopment(viewed.space) ? (
+              <div data-space-in-development className="flex items-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] px-3 py-3 text-[var(--text-secondary)]">
+                <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center text-[var(--accent-text,var(--accent-primary))]">
+                  <Sprout size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-sans text-sm font-semibold tracking-wide text-[var(--text-primary)]">In development</span>
+                  <span className="block text-xs">This space is still being built.</span>
+                </span>
+              </div>
+            ) : null}
             {viewedDestinations.map((destination) => {
               const selected = destination.id === spaces.destination?.id;
               return (

@@ -27,6 +27,7 @@ import {
 } from "@/lib/system-collection";
 import { LibraryEmpty, SystemLibrary } from "../../components/SystemLibrary";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
+import { WORLD_ENABLED, hidesWorldLink } from "@/lib/sylf-world";
 import { CardGridSkeleton } from "@/app/components/ui/DeferredLoading";
 import styles from "../../components/SystemLibrary.module.css";
 
@@ -129,6 +130,13 @@ const SECTIONS = [
   },
 ] as const;
 
+/**
+ * Items come from the Shop and the companion from the Locker's studio: both are Sylf World. While World is switched off
+ * (lib/sylf-world.ts) their sections, counts and the links into the Locker are hidden; the rest of the collection stays.
+ */
+const WORLD_SECTIONS: readonly Section[] = ["items", "character"];
+const visibleSections = (world: boolean) => SECTIONS.filter((item) => world || !WORLD_SECTIONS.includes(item.id));
+
 export function CollectionSettingsScreen() {
   const { user } = useAuth();
   return <CollectionContent key={user?.id || "guest"} />;
@@ -137,7 +145,9 @@ export function CollectionSettingsScreen() {
 function CollectionContent() {
   const { user } = useAuth();
   const audio = useContext(CustomAudioContext);
-  const [section, setSection] = useState<Section>("items");
+  const world = WORLD_ENABLED;
+  const sections = visibleSections(world);
+  const [section, setSection] = useState<Section>(sections[0].id);
   const sheetRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (sheetRef.current) sheetRef.current.scrollTop = 0;
@@ -211,7 +221,7 @@ function CollectionContent() {
       }))
   );
   const tracks = audio?.library || [];
-  const current = SECTIONS.find((item) => item.id === section)!;
+  const current = sections.find((item) => item.id === section) ?? sections[0];
   const search = query.trim().toLowerCase();
   const matches = (...values: (string | undefined)[]) =>
     !search || values.some((value) => value?.toLowerCase().includes(search));
@@ -263,11 +273,15 @@ function CollectionContent() {
           <h2 className={styles.summaryTitle}>A world of your own.</h2>
         </div>
         <div className={styles.metrics}>
-          <Metric
-            value={data.inventory ? unitCount : null}
-            label="Owned items"
-          />
-          <Metric value={counts.character} label="Available styles" />
+          {world && (
+            <>
+              <Metric
+                value={data.inventory ? unitCount : null}
+                label="Owned items"
+              />
+              <Metric value={counts.character} label="Available styles" />
+            </>
+          )}
           <Metric value={counts.backgrounds} label="Personal images" />
           <Metric value={counts.audio} label="Local tracks" />
         </div>
@@ -293,7 +307,7 @@ function CollectionContent() {
       <div className={styles.folio}>
         <aside className={styles.index} aria-label="Collection index">
           <p className={styles.indexLabel}>Collection index</p>
-          {SECTIONS.map(({ id, title, icon: Icon }) => (
+          {sections.map(({ id, title, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -318,7 +332,7 @@ function CollectionContent() {
             <span>
               Volume 01 ·{" "}
               {String(
-                SECTIONS.findIndex((item) => item.id === section) + 1
+                sections.findIndex((item) => item.id === section) + 1
               ).padStart(2, "0")}
             </span>
           </div>
@@ -327,10 +341,12 @@ function CollectionContent() {
               <h2>{current.title}</h2>
               <p>{current.note}</p>
             </div>
-            <Link className={styles.actionLink} href={current.href}>
-              {current.action}
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
+            {!hidesWorldLink(current.href, world) && (
+              <Link className={styles.actionLink} href={current.href}>
+                {current.action}
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </Link>
+            )}
           </div>
           {section !== "economy" && section !== "profile" && (
             <div className={styles.tools}>
@@ -598,8 +614,10 @@ function CollectionContent() {
                           : "A soundtrack of your own"
                       }
                     >
-                      Import tracks in Locker → Acoustics. Audio stays on this
-                      device.
+                      {world
+                        ? "Import tracks in Locker → Acoustics."
+                        : "Import tracks from the audio mixer in a focus session."}{" "}
+                      Audio stays on this device.
                     </LibraryEmpty>
                   )}
                   <p className={styles.notice}>

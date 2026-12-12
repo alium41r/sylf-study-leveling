@@ -16,6 +16,16 @@ import {
   resetMockApiInterception,
 } from "@/mobile/src/adapters/api/mock-api";
 
+// Sylf World's switch (lib/sylf-world.ts). These tests cover the Shop as it is with World on, which is what switching it
+// back on restores; "while Sylf World is switched off" covers the mobile client as it ships now.
+const world = vi.hoisted(() => ({ enabled: true }));
+vi.mock("@/lib/sylf-world", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/sylf-world")>()),
+  get WORLD_ENABLED() {
+    return world.enabled;
+  },
+}));
+
 // Use mobile navigation adapter for next/navigation
 vi.mock("next/navigation", async () => import("@/mobile/src/adapters/navigation/next-navigation"));
 
@@ -49,6 +59,7 @@ vi.mock("@/app/components/AuthProvider", () => ({
 
 describe("Phase 1D-F: Canonical Shop & Inventory Alias Parity", () => {
   beforeEach(() => {
+    world.enabled = true;
     window.location.hash = "";
     resetMockShopState();
     resetMockApiInterception();
@@ -302,4 +313,31 @@ describe("Phase 1D-F: Canonical Shop & Inventory Alias Parity", () => {
 
     window.fetch = originalFetch;
   });
+});
+
+describe("Mobile Sylf World routes while Sylf World is switched off", () => {
+  beforeEach(() => {
+    world.enabled = false;
+    window.location.hash = "";
+  });
+
+  afterEach(() => {
+    world.enabled = true;
+  });
+
+  it.each(["/locker", "/shop", "/inventory", "/shop/item/1", "/locker/identity"])(
+    "shows the in-development screen at %s",
+    async (path) => {
+      window.location.hash = `#${path}`;
+      render(
+        <NavigationProvider initialPath={path}>
+          <MobileRouteOutlet />
+        </NavigationProvider>
+      );
+      expect(await screen.findByRole("heading", { name: "Sylf World", level: 1 })).toBeDefined();
+      expect(screen.getByText("In development")).toBeDefined();
+      expect(screen.queryByRole("button", { name: /hunter forms/i })).toBeNull();
+      expect(screen.queryByText(/Sub-Route/)).toBeNull();
+    }
+  );
 });

@@ -28,6 +28,7 @@ import {
   SystemBriefingIcon,
 } from "./DashboardIcons";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
+import { hidesWorldLink } from "@/lib/sylf-world";
 import { DesignLabBar } from "./DesignLabBar";
 import styles from "../styles/DashboardDesign.module.css";
 
@@ -203,7 +204,7 @@ export function DashboardDesignScreen() {
             {/* Compact Standalone Character Card */}
             <div
               className={styles.characterCard}
-              title="Enter Companion Customizer in Locker"
+              title={hidesWorldLink("/locker") ? undefined : "Enter Companion Customizer in Locker"}
             >
               <div className={styles.avatarFrame}>
                 <OwnCompanionPreview config={characterCfg} size={110} label="Dashboard design companion" />
@@ -215,6 +216,8 @@ export function DashboardDesignScreen() {
                     <span className={styles.avatarTagDot} />
                     Pixel Companion
                   </span>
+                  {/* The customizer is in the Locker (Sylf World), which may be switched off (lib/sylf-world.ts). */}
+                  {!hidesWorldLink("/locker?tab=identity&view=customizer") && (
                   <Link
                     href="/locker?tab=identity&view=customizer"
                     className={styles.quietCustomizeLink}
@@ -223,6 +226,7 @@ export function DashboardDesignScreen() {
                     <span>Customize</span>
                     <ArrowUpRight size={10} />
                   </Link>
+                  )}
                 </div>
 
                 <div className={styles.identityDetailsRow}>

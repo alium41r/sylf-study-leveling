@@ -1,0 +1,95 @@
+/* The Sylf World placeholder: one raised Aloft card, a little above the middle of the page. */
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 18px 20px 32px;
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin: 14vh auto 0;
+  padding: 32px 28px 28px;
+  text-align: center;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: calc(var(--aloft-radius-xl, 20px) * 1.2);
+}
+@supports (corner-shape: squircle) {
+  .card {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 1.8);
+  }
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: var(--aloft-radius-lg, 14px);
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+@supports (corner-shape: squircle) {
+  .icon {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-lg, 14px) * 1.8);
+  }
+}
+
+.tag {
+  padding: 3px 10px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: 999px;
+  font-family: var(--aloft-font-interface, inherit);
+  font-size: var(--aloft-type-caption-size, 12px);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+.card h1 {
+  margin: 2px 0 0;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: var(--aloft-type-title-size, 28px);
+  line-height: var(--aloft-type-title-line, 1.25);
+  letter-spacing: var(--aloft-type-title-tracking, -0.02em);
+  text-transform: var(--aloft-voice-case, none);
+  font-weight: 400;
+}
+
+.card p {
+  margin: 0 0 10px;
+  max-width: 30ch;
+  font-size: var(--aloft-type-body-size, 15px);
+  line-height: var(--aloft-type-body-line, 1.5);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+.back {
+  text-decoration: none;
+}
+
+@media (max-width: 767px) {
+  .card {
+    margin-top: 8vh;
+    padding: 28px 20px 24px;
+  }
+}
+
+@media (pointer: coarse) {
+  .back {
+    --aloft-control-size: 46px;
+  }
+}

@@ -11,10 +11,12 @@ import {
   rememberPath,
   showsSpacesNavigation,
   spaceForPath,
+  spaceInDevelopment,
   spaceForShortcut,
   spacesMemoryKey,
   transitionDirection,
 } from "@/lib/spaces-navigation";
+import { WORLD_ENABLED } from "@/lib/sylf-world";
 
 describe("spaces navigation catalog", () => {
   it("puts every navigable web page in the right Space", () => {
@@ -84,7 +86,26 @@ describe("spaces navigation catalog", () => {
     expect(destinationsFor("workspace", { resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
     expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
     expect(destinationsFor("home").map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
-    expect(destinationsFor("world").map((d) => d.id)).toEqual(["locker", "shop"]);
+    expect(destinationsFor("world", { world: true }).map((d) => d.id)).toEqual(["locker", "shop"]);
+  });
+
+  it("keeps Sylf World listed but empty while it is switched off", () => {
+    expect(WORLD_ENABLED).toBe(false);
+    expect(destinationsFor("world")).toEqual([]);
+    expect(destinationsFor("world", { world: false, isAdmin: true, resources: true })).toEqual([]);
+    expect(spaceInDevelopment("world")).toBe(true);
+    expect(spaceInDevelopment("world", true)).toBe(false);
+    expect(spaceInDevelopment("home")).toBe(false);
+    expect(spaceInDevelopment("workspace")).toBe(false);
+    // The switcher still lists it, and its pages still belong to it, so their addresses show the in-development screen.
+    expect(SPACE_ORDER).toContain("world");
+    expect(spaceForPath("/locker")).toBe("world");
+    expect(spaceForPath("/inventory")).toBe("world");
+    // Choosing it leads to its first page, whatever was remembered.
+    expect(hrefForSpace("world", {})).toBe("/locker");
+    expect(hrefForSpace("world", { world: "shop" })).toBe("/locker");
+    // Other Spaces are untouched.
+    expect(destinationsFor("home", { world: false }).map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
   });
 
   it("hides the navigation on the same routes the previous sidebar did", () => {
@@ -171,7 +192,7 @@ describe("restoration", () => {
     expect(hrefForSpace("workspace", {})).toBe("/notes");
     expect(hrefForSpace("world", {})).toBe("/locker");
     expect(hrefForSpace("home", { home: "calendar" })).toBe("/calendar");
-    expect(hrefForSpace("world", { world: "shop" })).toBe("/inventory");
+    expect(hrefForSpace("world", { world: "shop" }, { world: true })).toBe("/inventory");
     // A remembered Studio from before it moved is dropped, so the Space opens on its first page.
     expect(parseSpacesMemory('{"workspace":"studio"}')).toEqual({});
     expect(hrefForSpace("workspace", { workspace: "studio" } as never, { isAdmin: true })).toBe("/notes");

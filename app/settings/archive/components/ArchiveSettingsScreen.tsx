@@ -33,8 +33,18 @@ import {
   type ArchiveEntry,
   type ContentBlock,
 } from "@/lib/archive-catalog";
+import { WORLD_ENABLED } from "@/lib/sylf-world";
 import { useSystemAppearance } from "../../components/useSystemAppearance";
 import styles from "./ArchiveSettingsScreen.module.css";
+
+/**
+ * Entries that guide people through Sylf World: the Shop, Locker items, the companion customizer and Profile Studio, all in
+ * the Locker or the Shop. While World is switched off (lib/sylf-world.ts) the codex leaves them out.
+ */
+const WORLD_ARCHIVE_ENTRY_IDS: readonly string[] = ["inv_shop", "inv_equipment", "inv_character", "inv_profile"];
+const ENTRIES: readonly ArchiveEntry[] = WORLD_ENABLED
+  ? ARCHIVE_ENTRIES
+  : ARCHIVE_ENTRIES.filter((entry) => !WORLD_ARCHIVE_ENTRY_IDS.includes(entry.id));
 
 const CHAPTERS: {
   name: ArchiveCategory;
@@ -95,7 +105,7 @@ function parseStoredIds(snapshot: string): string[] {
             value.filter(
               (id): id is string =>
                 typeof id === "string" &&
-                ARCHIVE_ENTRIES.some((entry) => entry.id === id)
+                ENTRIES.some((entry) => entry.id === id)
             )
           ),
         ]
@@ -196,15 +206,15 @@ export function ArchiveSettingsScreen() {
 
   const activeIndex = Math.max(
     0,
-    ARCHIVE_ENTRIES.findIndex((entry) => entry.id === activeId)
+    ENTRIES.findIndex((entry) => entry.id === activeId)
   );
-  const activeEntry = ARCHIVE_ENTRIES[activeIndex];
+  const activeEntry = ENTRIES[activeIndex];
   const chapterIndex = CHAPTERS.findIndex(
     (chapter) => chapter.name === activeEntry.categoryId
   );
   const chapter = CHAPTERS[chapterIndex];
   const ChapterIcon = chapter.icon;
-  const chapterEntries = ARCHIVE_ENTRIES.filter(
+  const chapterEntries = ENTRIES.filter(
     (entry) => entry.categoryId === chapter.name
   );
   const chapterEntryIndex = chapterEntries.findIndex(
@@ -215,7 +225,7 @@ export function ArchiveSettingsScreen() {
 
   const filteredEntries = useMemo(
     () =>
-      ARCHIVE_ENTRIES.filter((entry) => {
+      ENTRIES.filter((entry) => {
         if (indexView === "bookmarks" && !favorites.includes(entry.id))
           return false;
         return (
@@ -249,11 +259,11 @@ export function ArchiveSettingsScreen() {
     0
   );
   const readingMinutes = Math.max(1, Math.ceil(wordCount / 180));
-  const previousEntry = ARCHIVE_ENTRIES[activeIndex - 1];
-  const nextEntry = ARCHIVE_ENTRIES[activeIndex + 1];
+  const previousEntry = ENTRIES[activeIndex - 1];
+  const nextEntry = ENTRIES[activeIndex + 1];
 
   function selectEntry(id: string) {
-    const entry = ARCHIVE_ENTRIES.find((item) => item.id === id);
+    const entry = ENTRIES.find((item) => item.id === id);
     if (!entry) return;
     setContentsOpen(false);
     setCollapsedChapters((previous) =>
@@ -302,7 +312,7 @@ export function ArchiveSettingsScreen() {
             A field guide to your world.
             <span>
               {CHAPTERS.length} chapters <i aria-hidden="true">·</i>{" "}
-              {ARCHIVE_ENTRIES.length} entries
+              {ENTRIES.length} entries
             </span>
           </p>
         </header>
@@ -417,7 +427,7 @@ export function ArchiveSettingsScreen() {
                   </div>
                 ) : (
                   CHAPTERS.map((item) => {
-                    const entries = ARCHIVE_ENTRIES.filter(
+                    const entries = ENTRIES.filter(
                       (entry) => entry.categoryId === item.name
                     );
                     const collapsed = collapsedChapters.includes(item.name);
@@ -480,7 +490,7 @@ export function ArchiveSettingsScreen() {
                           onClick={() => selectEntry(id)}
                         >
                           {
-                            ARCHIVE_ENTRIES.find((entry) => entry.id === id)
+                            ENTRIES.find((entry) => entry.id === id)
                               ?.title
                           }
                           <ArrowRight size={12} aria-hidden="true" />
@@ -536,7 +546,7 @@ export function ArchiveSettingsScreen() {
                       title={item.name}
                       onClick={() =>
                         selectEntry(
-                          ARCHIVE_ENTRIES.find(
+                          ENTRIES.find(
                             (entry) => entry.categoryId === item.name
                           )!.id
                         )
@@ -641,7 +651,7 @@ export function ArchiveSettingsScreen() {
                             Further reading
                           </h3>
                           {activeEntry.related.map((id) => {
-                            const entry = ARCHIVE_ENTRIES.find(
+                            const entry = ENTRIES.find(
                               (item) => item.id === id
                             );
                             return entry ? (
@@ -652,7 +662,7 @@ export function ArchiveSettingsScreen() {
                               >
                                 <span>{entry.title}</span>
                                 <span className={styles.relatedPage}>
-                                  p. {ARCHIVE_ENTRIES.indexOf(entry) * 2 + 1}
+                                  p. {ENTRIES.indexOf(entry) * 2 + 1}
                                   <ArrowRight size={12} aria-hidden="true" />
                                 </span>
                               </button>
@@ -699,7 +709,7 @@ export function ArchiveSettingsScreen() {
                     </button>
                     <span className={styles.position}>
                       {String(activeIndex + 1).padStart(2, "0")}{" "}
-                      <i aria-hidden="true">/</i> {ARCHIVE_ENTRIES.length}
+                      <i aria-hidden="true">/</i> {ENTRIES.length}
                     </span>
                     <button
                       type="button"
@@ -751,7 +761,7 @@ function IndexEntry({
       onClick={() => onSelect(entry.id)}
     >
       <span className={styles.entryNumber} aria-hidden="true">
-        {String(ARCHIVE_ENTRIES.indexOf(entry) + 1).padStart(2, "0")}
+        {String(ENTRIES.indexOf(entry) + 1).padStart(2, "0")}
       </span>
       <span>{entry.title}</span>
       {bookmarked && (

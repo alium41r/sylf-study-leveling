@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
-import { SPACE_LABELS, SPACE_ORDER, fitSwitcher, indexForKey, type SpaceId } from "@/lib/spaces-navigation";
+import { SPACE_LABELS, SPACE_ORDER, fitSwitcher, indexForKey, spaceInDevelopment, type SpaceId } from "@/lib/spaces-navigation";
 import { CORNER_GLYPH, SPACE_GLYPH, SpaceGlyph } from "./SpaceGlyph";
 
 /** The corner control's size and place. The rail centres under it. */
@@ -225,6 +225,8 @@ export function SpacesSwitcher({
           >
             {SPACE_ORDER.map((id, index) => {
               const selected = id === current;
+              // A Space that is not open yet (Sylf World while switched off) stays listed, quietly tagged.
+              const soon = spaceInDevelopment(id);
               // Each tab arrives as the growing plate reaches it, which is what lets the bar skip clipping.
               const delay = reduced ? 0 : (0.2 + (index / SPACE_ORDER.length) * 0.45) * 0.26;
               return (
@@ -246,7 +248,7 @@ export function SpacesSwitcher({
                     href={hrefFor(id)}
                     data-space={id}
                     aria-current={selected ? "true" : undefined}
-                    aria-label={labelled ? undefined : SPACE_LABELS[id]}
+                    aria-label={labelled ? undefined : soon ? `${SPACE_LABELS[id]}, in development` : SPACE_LABELS[id]}
                     tabIndex={open && selected ? 0 : -1}
                     onClick={() => close()}
                     className={`flex items-center justify-center gap-2 rounded-xl transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary hover:bg-[var(--surface-raised)] ${
@@ -257,6 +259,18 @@ export function SpacesSwitcher({
                     <SpaceGlyph name={SPACE_GLYPH[id]} size={18} />
                     {labelled ? (
                       <span className="whitespace-nowrap font-sans text-sm font-bold tracking-wide">{SPACE_LABELS[id]}</span>
+                    ) : null}
+                    {labelled && soon ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          data-space-soon
+                          className="whitespace-nowrap rounded-full border border-[var(--border-subtle)] px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none tracking-wide text-[var(--text-secondary)]"
+                        >
+                          Soon
+                        </span>
+                        <span className="sr-only">, in development</span>
+                      </>
                     ) : null}
                   </Link>
                 </motion.div>

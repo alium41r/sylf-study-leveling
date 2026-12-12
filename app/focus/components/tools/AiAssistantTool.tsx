@@ -5,6 +5,7 @@ import { Plus, History, Trash2, X, GitBranch, Search } from "lucide-react";
 import { useFocusTools } from "../FocusToolsContext";
 import { ToolHeaderActions, useToolHeaderSlot } from "../ToolHeaderSlot";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
+import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/ImageDrop";
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
 import { useOpenDocumentAttachment } from "./useOpenDocumentAttachment";
@@ -39,6 +40,7 @@ export default function AiAssistantTool() {
   const { send: sendChat, draft: input, setDraft: setInput } = chat;
   // A paper or worksheet open in Resources: the question the student names is attached as one small picture.
   useOpenDocumentAttachment({ draft: input, images: chat.media.images, addFiles: chat.media.addFiles, remove: chat.media.remove });
+  const drop = useImageDrop(chat.media.addFiles, !chat.busy && !chat.loading && !historyOpen);
   const confirm = useCallback((token: string) => { void sendChat("Confirm change", null, token); }, [sendChat]);
   const answer = useCallback((choice: string) => { void sendChat(choice, null, undefined, { asAnswer: true }); }, [sendChat]);
   const retryStep = useCallback((title: string) => { void sendChat(`Retry the step "${title}"`); }, [sendChat]);
@@ -55,7 +57,8 @@ export default function AiAssistantTool() {
     <button type="button" className={headerSlot ? HEADER_BUTTON : styles.iconButton} title="New conversation" aria-label="New conversation" onClick={newChat}><Plus size={headerSlot ? 14 : 16} /></button>
     <button type="button" className={headerSlot ? HEADER_BUTTON : styles.iconButton} title="Conversation history" aria-label="Conversation history" aria-expanded={historyOpen} data-active={historyOpen || undefined} onClick={() => setHistoryOpen(open => !open)}><History size={headerSlot ? 14 : 17} /></button>
   </>;
-  return <div className={styles.surface}>
+  return <div className={styles.surface} {...drop.dropProps}>
+    <ImageDropOverlay visible={drop.dragging} />
     {/* In a Focus window the two buttons sit in the window's own title bar, so the chat gets the space of a second bar. */}
     {headerSlot ? <ToolHeaderActions slot={headerSlot}>{actions}</ToolHeaderActions> : <header className={styles.toolbar}>
       <div className={styles.toolbarTitle}><span>Sylvie</span><span className={styles.muted}>{subjectName || "Study assistant"}</span></div>

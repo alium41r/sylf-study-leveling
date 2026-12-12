@@ -2680,6 +2680,12 @@ async function notesGroup(t) {
   const page = await t.rect('[data-testid=ink-view]');
   await t.drag({ x: page.x + 80, y: page.y + 120 }, { x: page.x + 320, y: page.y + 150 }, 20, 12);
   checks.mouseStrokeInks = (await inked()) > 30;
+  // A trackpad stroke let go while still moving has no saved part yet, and some browsers end it with lost capture before the lift.
+  // It must stay on the page rather than vanish as a cancel.
+  const beforeMovingRelease = await inked();
+  await js(`(() => { const c = document.querySelector('[data-testid=ink-view] canvas[aria-label="Writing surface"]'); const r = c.getBoundingClientRect(); const fire = (kind, x, y, buttons) => c.dispatchEvent(new PointerEvent(kind, { pointerId: 1, pointerType: 'mouse', clientX: r.left + x, clientY: r.top + y, bubbles: true, cancelable: true, isPrimary: true, button: 0, buttons })); fire('pointerdown', 60, 200, 1); for (let x = 70; x <= 330; x += 10) fire('pointermove', x, 200 + (x % 40) / 2, 1); fire('lostpointercapture', 345, 210, 0); fire('pointerup', 345, 210, 0); return true; })()`);
+  await t.sleep(400);
+  checks.movingReleaseKeepsStroke = (await inked()) > beforeMovingRelease + 30;
   results.penStroke = await pen('[data-testid=ink-view] canvas[aria-label="Writing surface"]', wave(80, 240));
   results.penStroke2 = await pen('[data-testid=ink-view] canvas[aria-label="Writing surface"]', wave(80, 330, 200));
   await t.sleep(300);

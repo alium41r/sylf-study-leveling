@@ -359,9 +359,13 @@ class SylfInkView(context: Context, appContext: AppContext) : ExpoView(context, 
     erasePoints.clear(); erasePoints.add(x); erasePoints.add(y)
   }
 
-  private fun finish(event: MotionEvent, cancelled: Boolean) {
+  private fun finish(event: MotionEvent, cancelEvent: Boolean) {
     val type = strokeType
     val i = event.findPointerIndex(pointer)
+    // A finger's cancelled gesture is dropped (a palm, or the page taking the touch to scroll), and so is any pointer Android itself
+    // flags as accidental. A pen or mouse stroke already drawn is kept: it was meant, even if the system took the gesture at its end.
+    val accidental = (event.flags and MotionEvent.FLAG_CANCELED) != 0
+    val cancelled = cancelEvent && (accidental || pointerName(type) == "touch")
     when (kind) {
       Kind.DRAW -> {
         if (i >= 0 && !cancelled) sample(event, i, -1, lift = true)

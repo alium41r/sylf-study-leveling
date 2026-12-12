@@ -10,8 +10,8 @@ a-level-resources/
   notes/<code or subject>/<any name>.pdf
 ```
 
-1. **Fetch** (optional): `node scripts/resources/fetch-papers.mjs` downloads Further Mathematics 9231 papers and mark
-   schemes, 2020 to 2026, into `past-papers/`. `--dry-run` only lists what is available; `--with-reports` adds examiner
+1. **Fetch** (optional): `node scripts/resources/fetch-papers.mjs` downloads Further Mathematics 9231 (the default) or,
+   with `--subject 9618`, Computer Science papers, mark schemes and inserts, 2020 to 2026, into `past-papers/`. `--dry-run` only lists what is available; `--with-reports` adds examiner
    reports and grade thresholds. Running it again skips what is already here.
 2. **Import:** `node scripts/resources/library.mjs import` uploads every PDF to the bucket and
    records it as a draft. `--dry-run` shows what it would do. Files it cannot place are listed in `import-report.json`.

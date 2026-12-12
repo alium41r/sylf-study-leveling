@@ -78,7 +78,7 @@ export const RESOURCE_SUBJECTS: readonly ResourceSubject[] = [
     code: "9618", slug: "computer-science", name: "Computer Science", board: "CAIE", level: "AS & A Level",
     papers: [
       { component: "1", name: "Theory Fundamentals" },
-      { component: "2", name: "Problem-solving and Programming" },
+      { component: "2", name: "Fundamental Problem-solving and Programming Skills" },
       { component: "3", name: "Advanced Theory" },
       { component: "4", name: "Practical" },
     ],

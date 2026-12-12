@@ -129,9 +129,14 @@ export default function NotesToolbar(p: Props) {
             {inking ? <Icon label={p.tool.penOnly ? "Fingers move the page" : "Fingers write"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
           </>
         ) : null}
-        <span className={r.divider} aria-hidden />
-        <Icon label="Undo" icon={<Undo2 size={17} aria-hidden />} onClick={p.onUndo} disabled={!p.canUndo} />
-        <Icon label="Redo" icon={<Redo2 size={17} aria-hidden />} onClick={p.onRedo} disabled={!p.canRedo} />
+        {/* Typed text has its own undo in the editor (Ctrl/⌘+Z); these undo the page's ink and PDF marks. */}
+        {p.kind === "pdf" || p.mode === "write" ? (
+          <>
+            <span className={r.divider} aria-hidden />
+            <Icon label="Undo" icon={<Undo2 size={17} aria-hidden />} onClick={p.onUndo} disabled={!p.canUndo} />
+            <Icon label="Redo" icon={<Redo2 size={17} aria-hidden />} onClick={p.onRedo} disabled={!p.canRedo} />
+          </>
+        ) : null}
       </div>
 
       <span className={r.status} data-status={save.tone} role="status" aria-label={save.label} title={save.label}>{save.icon}</span>

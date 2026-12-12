@@ -1,26 +1,8 @@
-import { getProfileDossier } from "@/lib/profile-service";
-import { PublicProfileClient } from "./PublicProfileClient";
+import { OpenProfile } from "./OpenProfile";
 
-export const dynamic = "force-dynamic";
-
-interface PageProps {
-  params: Promise<{ username: string }>;
-}
-
-export default async function PublicProfilePage(props: PageProps) {
-  const params = await props.params;
-  const { username } = params;
-
-  // Server-side pre-fetch to eliminate client fetch waterfall
-  const result = await getProfileDossier(username, null);
-
-  return (
-    <PublicProfileClient
-      username={username}
-      initialProfile={result.profile}
-      initialRelationship={result.relationship}
-      initialPermissions={result.permissions}
-      initialError={result.error}
-    />
-  );
+// Sylf has one profile: the socials profile modal. This address stays so old links and bookmarks still work; it opens
+// that modal over the Dashboard.
+export default async function ProfileLinkPage(props: { params: Promise<{ username: string }> }) {
+  const { username } = await props.params;
+  return <OpenProfile username={decodeURIComponent(username)} />;
 }

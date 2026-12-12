@@ -1,25 +1,20 @@
-/* Sits in the Dashboard overview's left column. Semantic tokens only: works on light, dark and custom grounds. */
+/* The socials profile card in the Dashboard overview's left column. Its colours come from the student's Profile Studio
+   style (--ps-* variables from compileProfileStyleVars), as on the Social card; the site tokens are only fallbacks. */
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ps-line, var(--line));
   border-radius: var(--aloft-radius-lg);
-  background: var(--page);
+  background: var(--ps-surface-bg, var(--page));
+  color: var(--ps-ink, var(--ink));
 }
-
-/* The student's banner, or a quiet wash of their accent when they have none. */
-.banner {
-  height: 84px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, var(--accent-dim, color-mix(in srgb, var(--accent) 22%, transparent)), transparent 70%),
-    color-mix(in srgb, var(--accent) 10%, var(--surface));
-}
-.banner img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.inner { position: relative; z-index: 2; display: flex; flex-direction: column; }
 
 .body {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -28,36 +23,27 @@
   text-align: center;
 }
 
-.avatar {
+.edit {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
-  width: 96px;
-  height: 96px;
-  margin-top: -48px;
-  margin-bottom: 0.45rem;
-  overflow: hidden;
-  border: 4px solid var(--page);
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--ps-line, var(--line));
   border-radius: 50%;
-  background: var(--surface);
-  color: var(--muted);
-  box-shadow: 0 0 0 1px var(--line);
+  background: var(--ps-pill-bg, var(--surface));
+  color: var(--ps-ink, var(--ink));
+  cursor: pointer;
 }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.edit:focus-visible, .link:focus-visible { outline: 2px solid var(--ps-accent, var(--accent)); outline-offset: 3px; }
 
-.name {
-  max-width: 100%;
-  margin: 0;
-  overflow: hidden;
-  color: var(--ink);
-  font-family: var(--aloft-font-voice);
-  font-size: 1.45rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.avatarRow { position: relative; display: flex; justify-content: center; margin-top: -46px; margin-bottom: 0.35rem; }
+.thought { position: absolute; left: calc(50% + 44px); bottom: 6px; max-width: 150px; text-align: left; }
 
-.handle { margin: 0; color: var(--muted); font-size: 12px; }
+.name { max-width: 100%; margin: 0; overflow: hidden; font-size: 1.4rem; font-weight: inherit; line-height: 1.2; }
+.handle { margin: 0; color: var(--ps-ink-muted, var(--muted)); font-size: 12px; }
 
 .meta {
   display: flex;
@@ -66,12 +52,11 @@
   justify-content: center;
   gap: 0 0.35rem;
   margin: 0.35rem 0 0;
-  color: var(--muted);
+  color: var(--ps-ink-muted, var(--muted));
   font-size: 12px;
   font-weight: 500;
 }
-.title { color: var(--accent); font-weight: 600; }
-.dot { opacity: 0.6; }
+.title { color: var(--ps-accent, var(--accent)); font-weight: 600; }
 
 .link {
   display: inline-flex;
@@ -79,18 +64,20 @@
   gap: 4px;
   min-height: 32px;
   margin-top: 0.4rem;
-  color: var(--accent);
+  padding: 0 0.85rem;
+  border: 1px solid var(--ps-line, var(--line));
+  border-radius: 999px;
+  background: var(--ps-pill-bg, var(--surface));
+  color: var(--ps-ink, var(--ink));
   font-size: 12px;
   font-weight: 600;
-  text-decoration: none;
+  cursor: pointer;
 }
-.link:hover { text-decoration: underline; text-underline-offset: 4px; }
-.link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--aloft-radius-xs); }
 
 /* Phone-width overview: the column is narrow, so the card tightens. */
 @container (max-width: 620px) {
-  .banner { height: 52px; }
-  .avatar { width: 64px; height: 64px; margin-top: -32px; border-width: 3px; }
+  .avatarRow { margin-top: -34px; }
+  .thought { display: none; }
   .name { font-size: 1.05rem; }
   .handle { display: none; }
   .meta { font-size: 10px; }

@@ -118,6 +118,23 @@ export default function PageContentBox({
       }}
       onPointerDownCapture={onSelect}
       onFocusCapture={onSelect}
+      onMouseDown={(e) => {
+        // The box is as tall as it was drawn; its text may be one line. A press in the empty part below types at the end. On
+        // mousedown (which taps also send), whose default would otherwise move focus off the editor straight after.
+        if (box.kind === "image" || !enabled) return;
+        const target = e.target as HTMLElement;
+        if (target.closest('[contenteditable="true"], [data-notes-box-control], button, a, input, select, textarea')) return;
+        const editor = ref.current?.querySelector<HTMLElement>('[contenteditable="true"]');
+        if (!editor) return;
+        e.preventDefault();
+        editor.focus({ preventScroll: true });
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        range.collapse(false);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }}
     >
       {enabled && selected && (
         <div className={s.boxHandles} data-notes-box-control>

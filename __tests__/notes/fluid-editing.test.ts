@@ -8,7 +8,7 @@ import {
   PDFRawStream,
   decodePDFRawStream,
 } from "pdf-lib";
-import { notebookLayout, notebookWindow } from "@/lib/notes/notebook-layout";
+import { nearView, stackPages } from "@/lib/notes/reader";
 import { snapBox, contentGroups } from "@/lib/notes/content-layout";
 import { editPageContent, type ContentPage } from "@/lib/notes/content-edit";
 import { PageBoxes } from "@/lib/notes/text-boxes";
@@ -118,21 +118,14 @@ describe("fluid notebook interaction", () => {
       )
     ).toBe(true);
   });
-  it("windows hundreds of heterogeneous and retained pages with exact gaps", () => {
-    const pages = Array.from({ length: 500 }, (_, i) => ({
-      ...makePage().page,
-      height: i % 3 ? 1100 : 2000,
-      extensions: { archived: i === 17 },
-    }));
-    const layout = notebookLayout(pages, 0.75);
-    expect(layout.items).toHaveLength(499);
-    const index = 330,
-      target = layout.items[index];
-    const visible = notebookWindow(layout.items, target.top, 900);
-    expect(visible.some((p) => p.pageId === target.pageId)).toBe(true);
-    expect(visible.length).toBeLessThan(5);
-    expect(layout.items[1].top).toBe(layout.items[0].top + 2000 * 0.75 + 24);
-    expect(notebookWindow(layout.items, 0, 0)).toHaveLength(0);
+  it("windows hundreds of heterogeneous pages to the few near the view", () => {
+    const sizes = Array.from({ length: 500 }, (_, i) => ({ width: 800, height: i % 3 ? 1100 : 2000 }));
+    const stack = stackPages(sizes, 0.75, 800, 16);
+    const target = stack.rows[330];
+    const near = stack.rows.filter((row) => nearView(row, target.top, 900));
+    expect(near).toContain(target);
+    expect(near.length).toBeLessThan(5);
+    expect(stack.rows[1].top).toBe(stack.rows[0].top + 2000 * 0.75 + 16);
   });
   it("snaps to centers and peer edges within a screen-space tolerance", () => {
     const box = {

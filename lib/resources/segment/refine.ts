@@ -3,8 +3,8 @@
 // - Mark-scheme crops snap to the table's own ruled lines, top and bottom, and take the table's full width with its outer
 //   borders, so a row block reads as a complete piece of table instead of one cut off mid-row. A crop left with nothing between
 //   its lines (the foot of a repeated header) is dropped.
-// - Any crop whose edge runs through ink (the foot of the barcode printed above a question paper's content) moves to the
-//   nearest clear row, so no stray line is left at its edge.
+// - Any crop whose edge runs through ink moves to the nearest clear row, in or out: past the foot of the barcode printed above a
+//   question paper's content, or out to the top of a superscript or the foot of a fraction the text's line heights miss.
 //
 // Pure: it works on an ink map of the page (one byte per pixel: 2 dark, 1 faint, 0 paper), which the ingest script renders.
 // Ruled lines are found from dark pixels only; an edge counts as clear only where there is no faint ink either, so not even the
@@ -59,32 +59,52 @@ export function horizontalRules(map: InkMap, minShare = 0.3): Rule[] {
   return rules;
 }
 
-/** True when no pixel of the row at y, between x0 and x1, has any ink. */
-function clearRow(map: InkMap, y: number, x0: number, x1: number): boolean {
+/** True when no pixel of the row at y, between x0 and x1, has ink at or above `level` (1: any ink, 2: dark ink only). */
+function clearRow(map: InkMap, y: number, x0: number, x1: number, level: 1 | 2 = 1): boolean {
   const py = Math.round(y * map.scale);
   if (py < 0 || py >= map.height) return true;
   const a = Math.max(0, Math.floor(x0 * map.scale));
   const b = Math.min(map.width, Math.ceil(x1 * map.scale));
-  for (let x = a; x < b; x++) if (map.ink[py * map.width + x]) return false;
+  for (let x = a; x < b; x++) if (map.ink[py * map.width + x] >= level) return false;
   return true;
 }
 
 const STEP = 0.5;
 
 /**
- * Moves an edge that runs through ink to the nearest clear row inside the crop, at most `maxShift` units in. An edge already on
- * clear paper, or one that would have to move further (ink that really belongs to the question), is left alone.
+ * Moves an edge that runs through ink to the nearest clear row, at most `maxShift` units either way: inward past the foot of the
+ * barcode or a neighbour's descender, outward to take in the rest of a raised superscript or a fraction's denominator, which the
+ * text's line heights do not reach. An edge already on clear paper, or one with no clear row near it (ink that really belongs to
+ * the question, like a diagram the edge runs through), is left alone.
+ *
+ * Some copies carry a faint watermark across the whole page, so no row is ever free of faint ink. A cut through dark ink is
+ * therefore judged by dark ink, then nudged past the mark's soft fringe where the paper allows; an edge through faint ink alone
+ * moves only inward to truly clear paper, as before.
  */
 export function clearEdges(region: Region, map: InkMap, maxShift = 8): Region {
   const x0 = region.x, x1 = region.x + region.width;
-  let top = region.y, bottom = region.y + region.height;
-  // Half a unit of margin past the first clear row, so the fringe of the mark cut off cannot show at the edge.
-  if (!clearRow(map, top, x0, x1)) {
-    for (let y = top + STEP; y <= top + maxShift; y += STEP) if (clearRow(map, y, x0, x1)) { top = y + STEP; break; }
-  }
-  if (!clearRow(map, bottom, x0, x1)) {
-    for (let y = bottom - STEP; y >= bottom - maxShift; y -= STEP) if (clearRow(map, y, x0, x1)) { bottom = y - STEP; break; }
-  }
+  const find = (from: number, dir: 1 | -1, level: 1 | 2, limit = maxShift) => {
+    for (let d = STEP; d <= limit; d += STEP) if (clearRow(map, from + dir * d, x0, x1, level)) return from + dir * d;
+    return null;
+  };
+  /** `inward` is the direction into the crop: +1 for its top edge, -1 for its bottom. */
+  const move = (edge: number, inward: 1 | -1) => {
+    if (clearRow(map, edge, x0, x1)) return edge;
+    if (clearRow(map, edge, x0, x1, 2)) {
+      const clear = find(edge, inward, 1);
+      return clear === null ? edge : clear + inward * STEP;
+    }
+    const inside = find(edge, inward, 2), outside = find(edge, -inward as 1 | -1, 2);
+    if (inside === null && outside === null) return edge;
+    const goIn = outside === null || (inside !== null && Math.abs(inside - edge) <= Math.abs(outside - edge));
+    const row = goIn ? inside! : outside!, dir = (goIn ? inward : -inward) as 1 | -1;
+    // Half a unit past the first clear row (and past the fringe, when the paper is truly clear just beyond), so nothing of the
+    // mark shows at the edge.
+    const paper = clearRow(map, row, x0, x1) ? row : find(row, dir, 1, 2) ?? row;
+    return paper + dir * STEP;
+  };
+  const top = move(region.y, 1);
+  const bottom = move(region.y + region.height, -1);
   if (bottom - top < 6) return region;
   return { ...region, y: round(top), height: round(bottom - top) };
 }
@@ -130,6 +150,39 @@ export function refineSchemeRegions(regions: readonly Region[], inkFor: (page: n
     if (snapped) out.push(snapped);
   }
   return out;
+}
+
+/**
+ * Where one crop ends exactly where another begins on the same page (a question's lead-in and its first part), the shared line can
+ * run through a fraction or a brace that neither edge alone can get clear of. Both move together to the nearest row free of dark
+ * ink: first downward (up to 14 units), so the lead-in keeps all of its own text, otherwise upward (up to 8). Every copy of a
+ * region (a lead-in is listed under each part it introduces) moves alike. Changes the lists in place.
+ */
+export function splitSharedEdges(lists: Region[][], inkFor: (page: number) => InkMap | null): void {
+  const all = lists.flat();
+  const moves = new Map<string, number>();
+  const key = (page: number, y: number) => `${page}:${round(y)}`;
+  for (const a of all) {
+    const edge = a.y + a.height;
+    if (moves.has(key(a.page, edge))) continue;
+    const shared = all.some((b) => b !== a && b.page === a.page && Math.abs(b.y - edge) < 0.15 && b.x < a.x + a.width && a.x < b.x + b.width);
+    const map = shared ? inkFor(a.page) : null;
+    if (!map || clearRow(map, edge, a.x, a.x + a.width, 2)) continue;
+    let to: number | null = null;
+    for (let d = STEP; d <= 14 && to === null; d += STEP) if (clearRow(map, edge + d, a.x, a.x + a.width, 2)) to = edge + d;
+    for (let d = STEP; d <= 8 && to === null; d += STEP) if (clearRow(map, edge - d, a.x, a.x + a.width, 2)) to = edge - d;
+    if (to !== null) moves.set(key(a.page, edge), round(to));
+  }
+  if (!moves.size) return;
+  for (const list of lists) {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      const top = moves.get(key(r.page, r.y)), bottom = moves.get(key(r.page, r.y + r.height));
+      if (top === undefined && bottom === undefined) continue;
+      const y0 = top ?? r.y, y1 = bottom ?? r.y + r.height;
+      if (y1 - y0 >= 6) list[i] = { ...r, y: round(y0), height: round(y1 - y0) };
+    }
+  }
 }
 
 /** Question-paper crops: only edges cut through ink move. */

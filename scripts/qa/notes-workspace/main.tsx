@@ -1,4 +1,6 @@
 /** Isolated QA entry: real shared UI, repository and transport; synthetic HTTP is supplied by Playwright. Never imported by production. */
+// Must run before anything else can call fetch: the hand-testing network (only with ?fake in the address).
+import "./fake-network";
 import React, { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { NavigationProvider } from "@/mobile/src/adapters/navigation/NavigationContext";
@@ -19,7 +21,7 @@ import { InkModel } from "@/lib/notes/ink";
 import { PdfMarkup, pdfPageMaps } from "@/lib/notes/pdf";
 import { inspectPdf, openPdf } from "@/lib/notes/pdf-reader";
 import { exportAnnotatedPdf } from "@/lib/notes/pdf-export";
-import { InkRenderer } from "@/lib/notes/ink-renderer";
+import { InkScene, liveOutline } from "@/lib/notes/reader";
 import { PageBoxes } from "@/lib/notes/text-boxes";
 import { renderDrivePdf, renderNotesPagePreview } from "@/lib/notes/drive-pdf";
 import { IndexedDbNotesRepository } from "@/lib/notes/repository";
@@ -42,7 +44,8 @@ qa.qa = {
   openPdf,
   exportAnnotatedPdf,
   InkModel,
-  InkRenderer,
+  InkScene,
+  liveOutline,
   renderDrivePdf,
   renderNotesPagePreview,
   PageBoxes,

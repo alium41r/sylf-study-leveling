@@ -133,7 +133,7 @@ try {
   await page.waitForFunction(() => window.qa?.library?.snapshot().ready);
   const result = await page.evaluate(async () => {
     document.getElementById("root").style.display = "none";
-    const { InkModel, InkRenderer, Y } = window.qa,
+    const { InkModel, InkScene, liveOutline, Y } = window.qa,
       doc = new Y.Doc(),
       ink = new InkModel(doc),
       style = {
@@ -167,26 +167,44 @@ try {
     Y.applyUpdate(copy, encoded);
     const loaded = new InkModel(copy),
       hydrateMs = performance.now() - hydrateStart;
-    const base = document.createElement("canvas"),
-      live = document.createElement("canvas"),
-      renderer = new InkRenderer(base, live, 800, 1100);
-    renderer.resize(1024, 768);
-    renderer.fit();
+    // The shared ink path every Notes and Resources page draws with (lib/notes/reader InkScene + InkCanvas's fills).
+    const base = document.createElement("canvas");
+    base.width = 1024;
+    base.height = 768;
+    const g = base.getContext("2d"),
+      scene = new InkScene(copy),
+      zoom = 1024 / 800;
+    const draw = (dx, dy) => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, base.width, base.height);
+      g.setTransform(zoom, 0, 0, zoom, dx, dy);
+      for (const stroke of scene.strokes()) {
+        g.globalAlpha = stroke.opacity;
+        g.fillStyle = stroke.color;
+        g.fill(new Path2D(stroke.d));
+      }
+    };
     const strokes = loaded.strokes();
     const cold = performance.now();
-    renderer.draw(strokes, loaded.paper());
+    draw(0, 0);
     const coldRenderMs = performance.now() - cold;
     const pan = [];
     for (let i = 0; i < 20; i++) {
-      renderer.pan(-2, -2);
       const t = performance.now();
-      renderer.draw(strokes, loaded.paper());
+      draw(-2 * i, -2 * i);
       pan.push(performance.now() - t);
     }
+    const overlay = (points, brush = style) => {
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, base.width, base.height);
+      g.setTransform(zoom, 0, 0, zoom, 0, 0);
+      const d = liveOutline(points, brush);
+      if (d) g.fill(new Path2D(d));
+    };
     const active = [];
     for (let i = 0; i < 100; i++) {
       const t = performance.now();
-      renderer.overlay({ points: strokes[i].points, style });
+      overlay(strokes[i].points);
       active.push(performance.now() - t);
     }
     const longPoints = Array.from({ length: 4096 }, (_, i) => [
@@ -202,7 +220,7 @@ try {
       longFrames = [];
     for (let i = 0; i < 100; i++) {
       const t = performance.now();
-      renderer.overlay({ points: longPoints, style });
+      overlay(longPoints);
       longFrames.push(performance.now() - t);
     }
     const stats = (list) => {
@@ -223,7 +241,6 @@ try {
       pan: stats(pan),
       activeLayer: stats(active),
       active4096Samples: stats(longFrames),
-      cache: renderer.metrics(),
       environment:
         "Headless Chromium desktop; 5,000 strokes / 320,000 original samples; isolated production model/renderer. No physical input-to-display claim.",
     };
@@ -279,15 +296,12 @@ try {
       const frames = [];
       for (let i = 0; i < 30; i++) {
         const t = performance.now();
-        renderer.overlay({
-          points: longPoints,
-          style: {
-            ...style,
-            nib,
-            pressure: 1,
-            smoothing: 0.65,
-            opacity: nib === "pencil" ? 0.65 : 1,
-          },
+        overlay(longPoints, {
+          ...style,
+          nib,
+          pressure: 1,
+          smoothing: 0.65,
+          opacity: nib === "pencil" ? 0.65 : 1,
         });
         frames.push(performance.now() - t);
       }
@@ -368,7 +382,7 @@ try {
     };
     persisted.close();
     opened.release();
-    renderer.close();
+    scene.close?.();
     loaded.close();
     copy.destroy();
     ink.close();

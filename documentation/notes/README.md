@@ -2,6 +2,7 @@
 
 Notes now has rich-text, paper/handwriting and PDF editors, a shared encrypted local document foundation and Google Drive broker/adapter. Live Google acceptance, deployment setup, physical-device, academic-year history and live-throughput qualification remain explicit release gates; local fixtures do not establish those results.
 
+- [Notes editor](editor.md) — the current web editor: one Native-style workspace for notebooks and PDFs on the shared paged view, ink scene and writing surface; virtualisation, loading states and what was not carried over.
 - [Notes interface and unified pages](interface.md) — dedicated full-workspace editing, one note with text/ink layers, premium library, import workflows; [Phase 1 report](reports/2026-10-23-interface-phase-1/report.md), [creative tools Phase 2](reports/2026-10-23-creative-phase-2/report.md), [fluid editing Phase 3](reports/2026-10-24-fluid-phase-3/report.md).
 - [24 October combined deployment](reports/2026-10-24-combined-deployment/report.md) — combined working-tree release, including other agents' Notes changes; qualification and live deployment status.
 - [Cold first-download repair](reports/2026-10-23-cold-restore/report.md) — empty-origin history rereads, progressive activation, visible first-download failures and safe canonical handoff; deployment status recorded in the report.

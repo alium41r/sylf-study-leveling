@@ -42,7 +42,7 @@ vi.mock("@/lib/notes/library", () => ({
   },
 }));
 vi.mock("@/lib/client-data-cache", () => ({ fetchCachedJSON: mocks.cached }));
-vi.mock("@/app/notes/components/NotebookWorkspace", async () => {
+vi.mock("@/app/notes/components/workspace/DocumentWorkspace", async () => {
   const React = await import("react");
   return {
     default: function Editor(props: {

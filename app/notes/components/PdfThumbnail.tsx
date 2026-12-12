@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { NotesLibrary, NoteSummary } from "@/lib/notes/library";
-import { InkModel } from "@/lib/notes/ink";
-import { InkRenderer } from "@/lib/notes/ink-renderer";
+import { InkScene } from "@/lib/notes/reader";
 import {
   PdfMarkup,
   pdfPageMaps,
@@ -60,18 +59,16 @@ export default function PdfThumbnail({
         pool =
           suppliedPool ||
           new PdfDocumentPool(library, note.view.descriptor.assets);
-      let ink: InkModel | undefined,
+      let ink: InkScene | undefined,
         markup: PdfMarkup | undefined,
-        renderer: InkRenderer | undefined,
         release: (() => void) | undefined;
       try {
         library.session.assert();
         if (cancelled) return;
-        ink = new InkModel(
-          loaded.doc,
-          () => false,
-          pdfPageMaps(loaded.doc).ink
-        );
+        ink = new InkScene(loaded.doc, {
+          writable: () => false,
+          records: pdfPageMaps(loaded.doc).ink,
+        });
         markup = new PdfMarkup(loaded.doc, () => false);
         const displayed = displayedPageSize(page),
           scale = size / displayed.width;
@@ -97,18 +94,6 @@ export default function PdfThumbnail({
           }).promise;
         }
         if (cancelled) return;
-        const overlay = document.createElement("canvas"),
-          live = document.createElement("canvas");
-        renderer = new InkRenderer(
-          overlay,
-          live,
-          page.width,
-          page.height,
-          !!page.originalAssetId
-        );
-        renderer.resize(page.width * scale, page.height * scale);
-        renderer.viewport = { zoom: scale, x: 0, y: 0 };
-        renderer.draw(ink.strokes(), ink.paper());
         const m = pageRotationMatrix(
           page.width,
           page.height,
@@ -116,7 +101,16 @@ export default function PdfThumbnail({
         );
         ctx.save();
         ctx.setTransform(m[0], m[1], m[2], m[3], m[4] * scale, m[5] * scale);
-        ctx.drawImage(overlay, 0, 0, page.width * scale, page.height * scale);
+        // The same finished outlines the page draws (lib/notes/reader InkScene), at the thumbnail's scale.
+        ctx.save();
+        ctx.scale(scale, scale);
+        for (const stroke of ink.strokes()) {
+          ctx.globalAlpha = stroke.opacity;
+          ctx.fillStyle = stroke.color;
+          ctx.fill(new Path2D(stroke.d));
+        }
+        ctx.restore();
+        ctx.globalAlpha = 1;
         for (const mark of markup.marks()) {
           if (cancelled) return;
           ctx.fillStyle = mark.color;
@@ -165,7 +159,6 @@ export default function PdfThumbnail({
       } finally {
         release?.();
         if (!suppliedPool) pool.close();
-        renderer?.close();
         ink?.close();
         markup?.close();
         loaded.doc.destroy();

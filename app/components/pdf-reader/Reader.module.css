@@ -248,11 +248,12 @@
   background: var(--aloft-sunken, var(--surface-sunken, var(--bg-base)));
 }
 
+/* The scrolled content, which a pinch scales on screen. No standing will-change: on a long document that would keep a layer the
+   size of every page; a transform promotes it only while one is set. */
 .stage {
   position: absolute;
   inset: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
 
 .scroller {

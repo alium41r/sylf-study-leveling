@@ -4,6 +4,8 @@ Current implementation: interface redesign Phases 1–3, 24 October 2026. See th
 
 ## Library and editor
 
+> The editor half of this section, and the handwriting input it describes, is superseded by the [editor contract](editor.md) (12 December 2026). The library, layers, boxes and page studio below are unchanged.
+
 The library has a parent-first collapsible folder tree, folder cards, search, sorting, favorites, Trash, subjects, grid/list presentation and recovery. Prepared page thumbnails render actual text, images, paper and ink in their authored positions through the same bounded page renderer used for readable PDF copies. Other cards retain indexed text, original image assets and PDF previews. Visible previews are serialized and disposable; no second preview database is created. History previews pass their retained descriptor and revision heads, rather than reading the current document.
 
 New note creates one note with typing and handwriting available. PDF, image and native archive imports use the existing encrypted asset/document owners. Legacy flow notes and typed/ink notebooks retain their identities and original adapters.

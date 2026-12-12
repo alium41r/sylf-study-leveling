@@ -4,44 +4,17 @@
 import { memo, useEffect, useState, type ReactNode } from "react";
 import { Image, Text as RNText, View } from "react-native";
 import * as Y from "yjs";
+import { hasText, readBlocks, type TextBlock, type TextRun } from "@sylf/shared";
 
 export interface TextLook { size: number; line: number; ink: string; soft: string; font?: string }
 export const BODY = 16;
 export const lineFor = (spacing: number | null) => spacing ?? Math.round(BODY * 1.6);
 const HEADING = { 1: 1.7, 2: 1.32, 3: 1.12 } as Record<number, number>;
 
-type Mark = Record<string, unknown>;
-interface Run { text: string; marks: Mark }
-interface Block { id: string; type: string; props: Record<string, unknown>; runs: Run[]; children: Block[] }
-
-function runsOf(element: Y.XmlElement): Run[] {
-  const runs: Run[] = [];
-  for (const child of element.toArray()) {
-    if (child instanceof Y.XmlText) for (const op of child.toDelta() as { insert: unknown; attributes?: Mark }[]) { if (typeof op.insert === "string") runs.push({ text: op.insert, marks: op.attributes ?? {} }); }
-    else if (child instanceof Y.XmlElement) runs.push(...runsOf(child));
-  }
-  return runs;
-}
-
-/** blockGroup > blockContainer > (content element, blockGroup?) */
-export function readBlocks(fragment: Y.XmlFragment | Y.XmlElement): Block[] {
-  const blocks: Block[] = [];
-  for (const node of fragment.toArray()) {
-    if (!(node instanceof Y.XmlElement)) continue;
-    if (node.nodeName === "blockGroup") { blocks.push(...readBlocks(node)); continue; }
-    if (node.nodeName !== "blockContainer") continue;
-    const [content, group] = node.toArray().filter((n): n is Y.XmlElement => n instanceof Y.XmlElement);
-    if (!content) continue;
-    blocks.push({ id: String(node.getAttribute("id") ?? blocks.length), type: content.nodeName, props: content.getAttributes() as Record<string, unknown>, runs: runsOf(content), children: group ? readBlocks(group) : [] });
-  }
-  return blocks;
-}
-
-/** Whether a page has any typed text or picture on it. */
-export function hasText(doc: Y.Doc) {
-  const walk = (blocks: Block[]): boolean => blocks.some((b) => b.runs.some((r) => r.text.trim()) || b.type === "image" || walk(b.children));
-  return walk(readBlocks(doc.getXmlFragment("body")));
-}
+// Reading the fragment is shared with the web's Notes (lib/notes/reader/rich-text-blocks), through @sylf/shared.
+type Run = TextRun;
+type Block = TextBlock;
+export { readBlocks, hasText };
 
 const HIGHLIGHT: Record<string, string> = { yellow: "#fbf3db", red: "#fbe4e4", green: "#ddedea", blue: "#ddebf1", purple: "#eae4f2", pink: "#f4dfeb", orange: "#f6e9d9", gray: "#ebeced", brown: "#e9e5e3" };
 

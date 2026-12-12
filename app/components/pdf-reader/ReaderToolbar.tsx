@@ -4,6 +4,7 @@
 // corner of the pages (ReaderDock). Every label lives in aria-label and title, not on screen. Built from Aloft tokens, so
 // every theme, shape and colour the student chose applies.
 import { useEffect, useRef, useState } from "react";
+import { useShownZoom, type ZoomPreview } from "./paged-view";
 import {
   ArrowLeft, Check, CloudOff, Crosshair, Eraser, Hand, Highlighter, Lasso, LoaderCircle, Minus, PenLine, Plus, Redo2, Spline, Trash2,
   TriangleAlert, Undo2,
@@ -15,14 +16,14 @@ import type { SyncStatus } from "./annotation-sync";
 import type { ReaderMode } from "./InkCanvas";
 import s from "./Reader.module.css";
 
-type Tool = "pen" | "highlighter" | "eraser" | "lasso";
-const TOOLS: { value: Tool; label: string; icon: React.ReactNode }[] = [
+export type Tool = "pen" | "highlighter" | "eraser" | "lasso";
+export const TOOLS: { value: Tool; label: string; icon: React.ReactNode }[] = [
   { value: "pen", label: "Pen", icon: <PenLine size={17} aria-hidden /> },
   { value: "highlighter", label: "Highlighter", icon: <Highlighter size={17} aria-hidden /> },
   { value: "eraser", label: "Eraser", icon: <Eraser size={17} aria-hidden /> },
   { value: "lasso", label: "Select", icon: <Lasso size={17} aria-hidden /> },
 ];
-const STATUS: Record<SyncStatus, { label: string; icon: React.ReactNode }> = {
+export const STATUS: Record<SyncStatus, { label: string; icon: React.ReactNode }> = {
   loading: { label: "Loading ink", icon: <LoaderCircle size={15} className={s.spin} aria-hidden /> },
   saved: { label: "Saved", icon: <Check size={15} aria-hidden /> },
   saving: { label: "Saving", icon: <LoaderCircle size={15} className={s.spin} aria-hidden /> },
@@ -47,12 +48,12 @@ interface Props {
   selection: ToolbarSelection | null;
 }
 
-function Icon({ label, icon, pressed, ...rest }: { label: string; icon: React.ReactNode; pressed?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function Icon({ label, icon, pressed, ...rest }: { label: string; icon: React.ReactNode; pressed?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" aria-label={label} title={label} aria-pressed={pressed} className={s.tool} {...rest}>{icon}</button>;
 }
 
 /** The dot showing the colour and size in hand; it opens the choices for the current tool. */
-function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(next: InkToolState): void; quick: readonly string[] }) {
+export function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(next: InkToolState): void; quick: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -154,7 +155,7 @@ export default function ReaderToolbar(p: Props) {
 }
 
 /** The page number, typed freely and applied on Enter or when the field is left, so it can be cleared and retyped. */
-function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage(index: number): void }) {
+export function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage(index: number): void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     const n = Number(draft);
@@ -181,15 +182,18 @@ function PageJump({ page, pages, onPage }: { page: number; pages: number; onPage
 }
 
 /** Page and zoom, floating small in the corner of the pages. Pinch and Ctrl/⌘ + wheel zoom too. */
-export function ReaderDock({ page, pages, onPage, zoom, onZoomIn, onZoomOut, onFit }: {
+export function ReaderDock({ page, pages, onPage, zoom: laidOut, zoomPreview, onZoomIn, onZoomOut, onFit }: {
   page: number;
   pages: number;
   onPage(index: number): void;
   zoom: number;
+  /** A pinch in progress: the label follows the fingers. */
+  zoomPreview?: ZoomPreview;
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onFit?: () => void;
 }) {
+  const zoom = useShownZoom(laidOut, zoomPreview);
   return (
     <div className={s.dock} role="toolbar" aria-label="Page and zoom">
       {pages ? <PageJump page={page} pages={pages} onPage={onPage} /> : null}

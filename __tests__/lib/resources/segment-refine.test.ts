@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearEdges, horizontalRules, refineSchemeRegions, snapToTable, type InkMap } from "@/lib/resources/segment";
+import { clearEdges, horizontalRules, refineSchemeRegions, snapToTable, splitSharedEdges, type InkMap } from "@/lib/resources/segment";
 
 // A 100 × 100 page at one pixel per unit. 2 is dark ink, 1 faint (a soft edge or watermark), 0 paper.
 function page(paint: (set: (x0: number, x1: number, y0: number, y1: number, value?: number) => void) => void): InkMap {
@@ -51,6 +51,47 @@ describe("crop tidying", () => {
     const tidied = clearEdges({ page: 1, x: 5, y: 18, width: 90, height: 60 }, top);
     expect(tidied.y).toBe(22);
     expect(tidied.y + tidied.height).toBe(78);
+  });
+
+  it("moves an edge out of a barcode on a page that carries a faint watermark everywhere", () => {
+    // No row is free of faint ink, so the edge goes to the first row free of dark ink.
+    const marked = page((set) => {
+      set(0, 99, 0, 99, 1);
+      set(0, 99, 0, 20);
+      set(10, 80, 30, 36);
+    });
+    expect(clearEdges({ page: 1, x: 5, y: 18, width: 90, height: 60 }, marked).y).toBe(21);
+    // An edge through the watermark alone stays.
+    const plain = { page: 1, x: 5, y: 50, width: 90, height: 40 };
+    expect(clearEdges(plain, marked)).toEqual(plain);
+  });
+
+  it("moves an edge out to take in a superscript or a fraction's foot that it cuts", () => {
+    // A line of text from 30 to 40 with an exponent rising to 27, and a denominator dropping to 52 below the next line.
+    const maths = page((set) => {
+      set(10, 80, 30, 40);
+      set(60, 64, 27, 29);
+      set(10, 80, 44, 49);
+      set(30, 36, 50, 52);
+    });
+    const cut = clearEdges({ page: 1, x: 5, y: 28, width: 90, height: 23 }, maths);
+    expect(cut.y).toBeLessThan(27);
+    expect(cut.y + cut.height).toBeGreaterThan(52);
+  });
+
+  it("moves a boundary two crops share, as one, down past a tall fraction into the gap above the part", () => {
+    // The lead-in's last line has a fraction from 40 to 58; the part's first line starts at 62. The finder split them at 50.
+    const maths = page((set) => {
+      set(10, 80, 40, 58);
+      set(10, 80, 62, 70);
+    });
+    const leadIn = { page: 1, x: 5, y: 10, width: 90, height: 40 }, part = { page: 1, x: 5, y: 50, width: 90, height: 40 };
+    const lists = [[leadIn], [part], [{ ...leadIn }]];
+    splitSharedEdges(lists, () => maths);
+    expect(lists[0][0].y + lists[0][0].height).toBeGreaterThan(58);
+    expect(lists[0][0].y + lists[0][0].height).toBeLessThan(62);
+    expect(lists[1][0].y).toBe(lists[0][0].y + lists[0][0].height);
+    expect(lists[2][0]).toEqual(lists[0][0]);
   });
 
   it("leaves an edge on clear paper, and one inside ink that runs on further, where it is", () => {

@@ -1686,7 +1686,52 @@
 
 /* ─── Responsive ─── */
 
+/* Edit / Preview switch: phones and narrow tablets show one pane at a time. */
+.paneSwitch {
+  display: none;
+}
+
 @media (max-width: 899px) {
+  .paneSwitch {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+    margin: 8px 12px;
+    padding: 3px;
+    border: 1px solid var(--aloft-line, var(--border-subtle, rgba(255, 255, 255, 0.1)));
+    border-radius: var(--aloft-radius-control, 10px);
+    background: var(--aloft-sunken, var(--surface-2, rgba(0, 0, 0, 0.22)));
+  }
+
+  .paneSwitchBtn {
+    flex: 1 1 0;
+    min-height: 40px;
+    border: 1px solid transparent;
+    border-radius: calc(var(--aloft-radius-control, 10px) - 2px);
+    background: transparent;
+    color: var(--aloft-ink-soft, var(--text-secondary, #9ea7ba));
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .paneSwitchBtnActive {
+    background: var(--aloft-accent-wash, var(--accent-primary-dim, rgba(127, 104, 236, 0.16)));
+    border-color: var(--aloft-accent-line, var(--border-active, rgba(127, 104, 236, 0.45)));
+    color: var(--aloft-accent-ink, var(--accent-text-light, #c4b5fd));
+  }
+
+  .splitBody[data-pane="edit"] .previewCol {
+    display: none;
+  }
+
+  /* Preview pane: hide the controls but keep the Save / Discard bar reachable. */
+  .splitBody[data-pane="preview"] .tabBar,
+  .splitBody[data-pane="preview"] .editorScroll {
+    display: none;
+  }
+
   .splitBody {
     display: flex;
     flex-direction: column;
@@ -1731,19 +1776,55 @@
 }
 
 @media (max-width: 600px) {
+  /* Icon-only header actions keep the bar on one row. */
+  .btnLabel {
+    display: none;
+  }
+
+  .topActions .btnGhost {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
+    justify-content: center;
+  }
+
+  .iconAction,
+  .closeBtn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .tabBtn {
+    min-height: 44px;
+  }
+
+  /* 16px stops iOS Safari zooming the page when a field takes focus. */
+  .input,
+  .textarea,
+  .searchInput {
+    font-size: 16px;
+  }
+
   .topBar {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     padding: 10px 12px;
     gap: 8px;
   }
 
   .topTitleGroup {
     flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .topTitle {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .topActions {
-    width: 100%;
-    justify-content: flex-end;
+    flex: 0 0 auto;
+    gap: 6px;
   }
 
   .editorScroll {

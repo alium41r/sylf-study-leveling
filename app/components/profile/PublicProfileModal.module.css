@@ -490,7 +490,17 @@ a.socialChip:hover {
 
 @media (max-width: 640px) {
   .modalOverlay {
-    padding: 8px;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+
+  /* Studio fills the phone screen instead of floating at 92% height. */
+  .modalShellStudio {
+    height: 100%;
+    max-height: none;
   }
 
   .cardInnerPad {

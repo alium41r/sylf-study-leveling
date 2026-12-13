@@ -447,6 +447,8 @@ export function ProfileCustomizationStudio({
   const [future, setFuture] = useState<ProfileStyleConfig[]>([]);
   const [previewMotion, setPreviewMotion] = useState(true);
   const [paletteFamily, setPaletteFamily] = useState<string>("all");
+  // Narrow screens show one pane at a time (editor or live preview); wide screens show both.
+  const [mobilePane, setMobilePane] = useState<"edit" | "preview">("edit");
   const lastPushRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -524,6 +526,13 @@ export function ProfileCustomizationStudio({
 
   useEffect(() => {
     scrollRef.current?.scrollTo?.({ top: 0, behavior: "instant" });
+  }, [activeTab]);
+
+  // The tab bar scrolls sideways on phones; keep the chosen section in view.
+  useEffect(() => {
+    document
+      .getElementById(`studio-tab-${activeTab}`)
+      ?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [activeTab]);
 
   const handleRandomize = () => commitStyle(randomizeProfileStyle(draft.style));
@@ -1573,13 +1582,13 @@ export function ProfileCustomizationStudio({
               <Redo2 size={15} />
             </button>
           </div>
-          <button type="button" className={styles.btnGhost} onClick={handleRandomize} title="Build a harmonised random look">
+          <button type="button" className={styles.btnGhost} onClick={handleRandomize} title="Build a harmonised random look" aria-label="Surprise me">
             <Shuffle size={14} />
-            Surprise me
+            <span className={styles.btnLabel}>Surprise me</span>
           </button>
-          <button type="button" className={styles.btnGhost} onClick={handleResetToDefaultStyle} title="Reset to the default Aloft look">
+          <button type="button" className={styles.btnGhost} onClick={handleResetToDefaultStyle} title="Reset to the default Aloft look" aria-label="Reset">
             <RotateCcw size={14} />
-            Reset
+            <span className={styles.btnLabel}>Reset</span>
           </button>
           <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -1587,7 +1596,26 @@ export function ProfileCustomizationStudio({
         </div>
       </div>
 
-      <div className={styles.splitBody}>
+      <div className={styles.paneSwitch} role="group" aria-label="Studio view">
+        <button
+          type="button"
+          className={cx(styles.paneSwitchBtn, mobilePane === "edit" && styles.paneSwitchBtnActive)}
+          aria-pressed={mobilePane === "edit"}
+          onClick={() => setMobilePane("edit")}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className={cx(styles.paneSwitchBtn, mobilePane === "preview" && styles.paneSwitchBtnActive)}
+          aria-pressed={mobilePane === "preview"}
+          onClick={() => setMobilePane("preview")}
+        >
+          Preview
+        </button>
+      </div>
+
+      <div className={styles.splitBody} data-pane={mobilePane}>
         <div className={styles.editorCol}>
           <div className={styles.tabBar} role="tablist" aria-label="Profile Studio sections">
             {STUDIO_TABS.map(({ id, label, Icon }) => {

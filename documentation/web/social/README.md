@@ -77,6 +77,7 @@
   - `DecoratedAvatar` with `plate` cuts the backing plate to the avatar shape.
 - **Studio UI**:
   - Six tabs: Presets, Identity, Decorations, Effects, Banner & BG, Colours & Card. Each tab uses the shared `StudioGallery` (search, category chips, `LazyMount` previews that animate only on hover, focus or selection).
+  - Phones and narrow tablets (under 900px) show one pane at a time: an **Edit / Preview** switch (`data-pane` on the split body) swaps the editor for the live preview, the Save / Discard bar stays reachable in both, header actions collapse to icons under 600px, text fields use 16px so iOS Safari does not zoom, and the studio fills the screen inside the safe areas.
   - The Colours & Card palette shows each two-tone pair as a miniature card (avatar, name and handle lines in the pair's own colours), with a sheen on hover.
   - Switching tabs jumps the editor back to the top instantly.
   - Undo and redo coalesce edits made within 450 ms (`⌘Z` / `⇧⌘Z`).

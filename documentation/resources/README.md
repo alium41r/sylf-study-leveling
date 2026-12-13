@@ -17,6 +17,7 @@ Resources (`/resources`, in the Workspace rail) is the student library for **Cam
 | Library content | R2 and `ResourceDocument` | Further Mathematics 9231: 312 past papers (question papers and mark schemes, 2020 to May/June 2026), imported and published 11 December 2026. |
 | Question bank | `ResourceQuestion`, `ResourceQuestionPart`, `lib/resources/syllabus/`, `lib/resources/segment/`, `lib/resources/worksheets/tagging.ts`, `families.ts`, `scripts/resources/question-bank.mjs` | 9231: 1,088 questions and 2,518 parts, every part tagged and confirmed. Migration `20261211010000_resource_question_bank`. See Worksheets. |
 | Worksheet generator | `lib/resources/worksheets/`, `lib/resources/server/worksheets.ts`, `app/api/resources/worksheets`, `app/resources/components/WorksheetBuilder.tsx`, `WorksheetScreen.tsx`, `app/resources/worksheets/[id]` | Builder, preview, PDF in the reader, and Sylvie's `buildWorksheet` tool. Self-marking and mastery input come later. See Worksheets. |
+| My library | `app/resources/library/`, `app/resources/components/MyLibraryScreen.tsx`, `MyLibraryDialogs.tsx`, `lib/resources/library.ts`, `lib/resources/server/library.ts`, `app/api/resources/library/` | The student's own work in one place: past papers, topicals and notes they have written on, and their worksheets. Search, filter by type and folder, sort, pin, rename, file in folders, delete. See My library. Needs migration `20261213000000_resource_my_library` applied. |
 | Studio upload, search | — | Later phases. |
 
 ## Subjects
@@ -69,6 +70,17 @@ Cambridge papers are copyrighted. Resources is therefore closed by default and o
 - **Phase 5, worksheets (in force).**
   - Generated worksheets carry no Sylf name, logo, URL or account details in headers, footers, metadata or file names. PDF metadata `Producer` and `Creator` are empty; the title is the only metadata.
   - Each question keeps its Cambridge reference (for example `9231/11/M/J/21 Q4(b) · 7 marks`).
+
+## My library
+
+`/resources/library`, reached from the button in the Resources home header (and on mobile through `MobileRouteOutlet`). It is a view over what the student has already done, not a second store:
+
+- **What is in it.** Every document the student has ink on (`ResourceAnnotation`) whose file is still published, as a past paper, topical or note, and every worksheet of theirs. Opening a document without writing on it does not add it. A PDF opened from the device has no library record and is not listed.
+- **Organising.** `ResourceLibraryItem` holds the student's own name, pin and folder for one `documentKey`; `ResourceLibraryFolder` holds their folders (up to 50, names 1 to 40 characters, unique per student). Both are decoration: an item row is only written for a key the student owns (ink on it, or their worksheet), and is removed with that work. Deleting a folder files its contents under "No folder".
+- **Deleting.** Deleting an entry deletes the student's ink on it and, for a worksheet, the worksheet (as `DELETE /api/resources/worksheets/<id>` does). The paper, topical or note stays in Resources. The dialog says so before it asks, and the delete cannot be undone.
+- **API.** `GET /api/resources/library` (entries and folders), `PATCH` and `DELETE /api/resources/library/items` (by `key`), `POST /api/resources/library/folders`, `PATCH` and `DELETE /api/resources/library/folders/<id>`. All go through `requireResourcesAccess`, scope every query to the session's user and are rate-limited.
+- **Design.** The screen uses the Aloft kit (`Segmented`, `ChipGroup`, `Button`, `IconButton`, `Toggle`, `TextField`) and `Resources`' squircle raised cards; colour, radius, border and type are theme tokens in `MyLibrary.module.css`, so every theme and custom accent applies.
+- **Pure logic.** Filtering, sorting, counts, name validation and the line under a title are in `lib/resources/library.ts` (`__tests__/lib/resources/library.test.ts`); the screen is covered by `__tests__/app/resources/my-library.test.tsx`.
 
 ## Files
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { RESOURCE_SECTIONS, RESOURCE_SUBJECTS, resourcesHref } from "@/lib/resources/catalog";
+import { LibraryBig } from "lucide-react";
+import { RESOURCE_SECTIONS, RESOURCE_SUBJECTS, myLibraryHref, resourcesHref } from "@/lib/resources/catalog";
 import s from "../Resources.module.css";
 import { SECTION_ICONS } from "./resource-icons";
 
@@ -9,6 +10,10 @@ export default function ResourcesScreen() {
     <div className={s.root}>
       <header className={s.pageHeader}>
         <h1>Resources</h1>
+        <Link href={myLibraryHref()} className={s.libraryLink} data-resource="my-library">
+          <LibraryBig size={16} aria-hidden="true" />
+          My library
+        </Link>
       </header>
       <ul className={s.grid} aria-label="Resources">
         {RESOURCE_SECTIONS.map(({ id, title, detail, tool }) => {

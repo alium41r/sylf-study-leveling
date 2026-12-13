@@ -839,3 +839,28 @@
   border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
   border-radius: var(--aloft-radius-lg, 16px);
 }
+
+/* ─── My library: the way in from the Resources home, at the end of its header ─────────────────────────────── */
+.libraryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  min-height: var(--aloft-control-size, 36px);
+  padding: 0 calc(var(--aloft-control-size, 36px) * 0.42);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-md, 10px);
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  color: var(--aloft-ink, var(--text-primary));
+  text-decoration: none;
+  transition: border-color var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
+}
+.libraryLink:hover {
+  border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.libraryLink:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}

@@ -1,0 +1,434 @@
+/* My library follows Aloft like the rest of Resources: colour, radius, border, shadow and type are all theme tokens, with the
+   legacy semantic tokens as fallbacks, so a theme or custom accent restyles it without a rule of its own. */
+.root {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 18px 24px 24px;
+  color: var(--aloft-ink, var(--text-primary));
+}
+.trail {
+  display: flex;
+  padding: 0 2px 10px;
+  flex-shrink: 0;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 6px 6px;
+  margin-left: -6px;
+  border-radius: var(--aloft-radius-md, 10px);
+  font-size: var(--aloft-type-small-size, 14px);
+  font-weight: 600;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--aloft-ink, var(--text-primary));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+}
+.back:focus-visible,
+.open:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+.pageHeader {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 2px 18px;
+  flex-shrink: 0;
+}
+.pageHeader h1 {
+  margin: 0;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: var(--aloft-type-title-size, 30px);
+  line-height: var(--aloft-type-title-line, 1.25);
+  letter-spacing: var(--aloft-type-title-tracking, -0.02em);
+  text-transform: var(--aloft-voice-case, none);
+  font-weight: 400;
+}
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.subtitle {
+  margin: 0;
+  font-size: var(--aloft-type-small-size, 14px);
+  line-height: var(--aloft-type-small-line, 1.44);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--aloft-radius-lg, 14px);
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+@supports (corner-shape: squircle) {
+  .icon {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-lg, 14px) * 1.8);
+  }
+}
+/* Leave room for the shell's desktop fullscreen control. */
+@media (min-width: 768px) {
+  .pageHeader {
+    padding-right: 56px;
+  }
+}
+
+/* ─── Find and organise ─────────────────────────────────────────────────────────────────────────────────────── */
+.root > .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 28px;
+  padding: 14px 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 20px);
+  flex-shrink: 0;
+}
+@supports (corner-shape: squircle) {
+  .root > .bar {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 1.6);
+  }
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 100%;
+  min-height: var(--aloft-control-size, 36px);
+  padding: 0 12px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-md, 10px);
+  background: var(--aloft-sunken, var(--surface-2));
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.search:focus-within {
+  border-color: var(--aloft-accent, var(--accent-primary));
+  outline: 2px solid var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+  outline-offset: 1px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  font: inherit;
+  font-size: var(--aloft-type-body-size, 15px);
+}
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.filterWide {
+  flex-basis: 100%;
+}
+.filterLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.folderRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.resultLine {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 14px 2px 10px;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+/* ─── The work: one squircle card each ──────────────────────────────────────────────────────────────────────── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cell {
+  display: flex;
+  min-width: 0;
+}
+.cell > .card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+  min-height: 176px;
+  padding: 16px;
+  border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
+  border-radius: calc(var(--aloft-radius-xl, 20px) * 1.2);
+  transition: border-color var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
+}
+@supports (corner-shape: squircle) {
+  .cell > .card {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-xl, 20px) * 2);
+  }
+}
+.cell > .card:hover,
+.cell > .card:focus-within {
+  border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+}
+.cell > .card[data-pinned="true"] {
+  border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+}
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.kindIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: var(--aloft-radius-md, 10px);
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+@supports (corner-shape: squircle) {
+  .kindIcon {
+    corner-shape: squircle;
+    border-radius: calc(var(--aloft-radius-md, 10px) * 1.8);
+  }
+}
+.cardTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-sm, 6px);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag[data-folder="true"] {
+  border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  border-radius: var(--aloft-radius-md, 10px);
+  color: inherit;
+  text-decoration: none;
+}
+.cardTitle {
+  font-family: var(--aloft-font-interface, inherit);
+  font-size: var(--aloft-type-heading-size, 19px);
+  line-height: var(--aloft-type-heading-line, 1.3);
+  letter-spacing: var(--aloft-type-heading-tracking, -0.006em);
+  font-weight: 600;
+  color: var(--aloft-ink, var(--text-primary));
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.open:hover .cardTitle {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.cardDetail {
+  font-size: var(--aloft-type-small-size, 14px);
+  line-height: var(--aloft-type-small-line, 1.44);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.progress {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.actions button[aria-pressed="true"] {
+  color: var(--aloft-accent-ink, var(--accent-text));
+}
+
+/* ─── Empty, error, notice ──────────────────────────────────────────────────────────────────────────────────── */
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 24px;
+  border: 1px dashed var(--aloft-line, var(--border-subtle));
+  border-radius: calc(var(--aloft-radius-xl, 20px) * 1.2);
+  background: var(--aloft-sunken, var(--surface-2));
+  text-align: center;
+}
+.empty p {
+  margin: 0;
+  max-width: 44ch;
+  font-size: var(--aloft-type-body-size, 15px);
+  line-height: var(--aloft-type-body-line, 1.5);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.emptyBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--aloft-accent-ink, var(--accent-text));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.notice {
+  position: sticky;
+  bottom: 16px;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+  font-size: var(--aloft-type-small-size, 14px);
+}
+
+/* ─── Dialogs ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: calc(var(--aloft-radius-xl, 20px) * 1.2);
+  color: var(--aloft-ink, var(--text-primary));
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--aloft-ground, #000) 55%, transparent);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+}
+.dialogTitle {
+  margin: 0;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: var(--aloft-type-heading-size, 19px);
+  line-height: var(--aloft-type-heading-line, 1.3);
+  font-weight: 600;
+  text-transform: var(--aloft-voice-case, none);
+}
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.body,
+.hint {
+  margin: 0;
+  font-size: var(--aloft-type-body-size, 15px);
+  line-height: var(--aloft-type-body-line, 1.5);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.body strong {
+  color: var(--aloft-ink, var(--text-primary));
+  overflow-wrap: anywhere;
+}
+.hint {
+  font-size: var(--aloft-type-small-size, 14px);
+  margin-top: -8px;
+}
+.problem {
+  margin: 0;
+  font-size: var(--aloft-type-small-size, 14px);
+  color: var(--status-error, var(--aloft-critical, #c0392b));
+}
+.dialogButtons {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dialogButtons button[data-danger="true"] {
+  background: var(--status-error, var(--aloft-critical, #c0392b));
+  color: #fff;
+}
+
+@media (max-width: 767px) {
+  .root {
+    padding: 16px 12px 12px;
+  }
+  .grid {
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cell > .card {
+    min-height: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cell > .card {
+    transition: none;
+  }
+}

@@ -239,10 +239,12 @@ model User {
   planItemQuests            PlanItemQuest[]
 
   // Resources
-  resourceAnnotations ResourceAnnotation[]
-  resourceFileOpens   ResourceFileOpen[]
-  resourceWorksheets  ResourceWorksheet[]
-  resourceAttempts    ResourceQuestionAttempt[]
+  resourceAnnotations    ResourceAnnotation[]
+  resourceFileOpens      ResourceFileOpen[]
+  resourceWorksheets     ResourceWorksheet[]
+  resourceLibraryFolders ResourceLibraryFolder[]
+  resourceLibraryItems   ResourceLibraryItem[]
+  resourceAttempts       ResourceQuestionAttempt[]
 
   // AI
   aiMemories     AiMemory[]
@@ -1849,6 +1851,40 @@ model ResourceAnnotation {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, documentKey, page])
+}
+
+/// A folder in a student's My library (lib/resources/library.ts). Folders are the student's own way to organise what they work on.
+model ResourceLibraryFolder {
+  id        String                @id @default(uuid()) @db.Uuid
+  userId    Int
+  name      String
+  position  Int                   @default(0)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     ResourceLibraryItem[]
+
+  @@unique([userId, name])
+}
+
+/// What a student has changed about one piece of their work in My library: a name of their own, a folder, a pin. The work itself
+/// is the student's ink (`ResourceAnnotation`) or worksheet; this row only decorates it and is removed with it.
+model ResourceLibraryItem {
+  id          String                 @id @default(uuid()) @db.Uuid
+  userId      Int
+  /// `pdf:<sha256>` or `worksheet:<id>` (lib/resources/annotation-keys.ts).
+  documentKey String
+  /// The student's own name for it; null keeps the document's.
+  title       String?
+  pinned      Boolean                @default(false)
+  folderId    String?                @db.Uuid
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder      ResourceLibraryFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, documentKey])
+  @@index([folderId])
 }
 
 /// A file in the Resources library (lib/resources/server/r2.ts). The PDF lives in the private R2 bucket under its SHA-256, so the

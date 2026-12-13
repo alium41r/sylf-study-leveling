@@ -102,6 +102,9 @@ export const resourcePaper = (subject: ResourceSubject, slug: string | null | un
 export const resourcesHref = (section?: ResourceSectionId, subject?: string, paper?: string): string =>
   !section ? "/resources" : !subject ? `/resources/${section}` : paper ? `/resources/${section}/${subject}/${paperSlug(paper)}` : `/resources/${section}/${subject}`;
 
+/** My library: the student's own work across every section. Not a section, so it has no subjects and `parseResourcesPath` does not read it. */
+export const myLibraryHref = (): string => "/resources/library";
+
 export type ResourcesRoute =
   | { view: "home" }
   | { view: "section"; section: ResourceSection }

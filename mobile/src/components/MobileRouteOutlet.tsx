@@ -64,6 +64,7 @@ const ResourcesGate = React.lazy(() => import("@/app/resources/components/Resour
 const ResourceSectionScreen = React.lazy(() => import("@/app/resources/components/ResourceSectionScreen"));
 const ResourceSubjectScreen = React.lazy(() => import("@/app/resources/components/ResourceSubjectScreen"));
 const ResourceReaderScreen = React.lazy(() => import("@/app/resources/components/ResourceReaderScreen"));
+const MyLibraryScreen = React.lazy(() => import("@/app/resources/components/MyLibraryScreen"));
 const ResourcePaperScreen = React.lazy(() => import("@/app/resources/components/ResourcePaperScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
 
@@ -207,6 +208,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/calendar": () => <CalendarScreen />,
   "/notes": () => <NotesScreen />,
   "/resources": () => <ResourcesGate><ResourcesScreen /></ResourcesGate>,
+  "/resources/library": () => <ResourcesGate><MyLibraryScreen /></ResourcesGate>,
   "/shop": () => <ShopScreen />,
   "/inventory": () => <ShopScreen />,
   "/settings": () => <SettingsIndexController />,

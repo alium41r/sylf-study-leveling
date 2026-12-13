@@ -170,7 +170,7 @@ Slices A to D. `reports/expansion-part-3/report.md`, with evidence. `handoffs/ex
 
 [Stage plan §9 and §10](README.md#9-quality-gates). In addition:
 
-- Planner: the whole journey on fixtures, with each stop state, on real SQL. `node scripts/test/test-backend-postgres.mjs --suite planner` and `--suite planner-v2` with Node 24, as the [harness](../handoffs/stage-3.md#6-harness) shows.
+- Planner: the whole journey on fixtures, with each stop state, on real SQL. `node scripts/test/test-backend-postgres.mjs --suite planner` and `--suite planner-v2` with Node 24, as the harness shows.
 - Sylvie: confirmation replay and expiry.
 - Social: two accounts, blocked and non-member cases, over HTTP and over Realtime.
 - Parties: two clients, offline, leave, replay. `node scripts/test/test-backend-postgres.mjs --suite timer`.

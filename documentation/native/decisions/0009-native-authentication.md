@@ -1,6 +1,6 @@
 # ADR 0009 — Native authentication (risk R1)
 
-**Status: Proposed. Designed in Phase 11, built in Phase 12 (1 November 2026), for the owner to review.** Nothing is deployed. [What Phase 12 built differently](#as-built-in-phase-12) comes first, because it overrides the record below it. The design's evidence is the [Phase 11 report](../reports/phase-11/report.md).
+**Status: Proposed. Designed in Phase 11, built in Phase 12 (1 November 2026), for the owner to review.** Nothing is deployed. [What Phase 12 built differently](#as-built-in-phase-12) comes first, because it overrides the record below it. The design's evidence is the Phase 11 report.
 
 ## As built in Phase 12
 

@@ -7,14 +7,14 @@
 | This page | The whole stage: structure, order, rules and gates |
 | [Feature map](feature-map.md) | What exists, on Web and Native, with evidence |
 | [Blueprint](blueprint.md) | The redesign: every surface, its structure, states and motion |
-| [Part 1 report](../reports/expansion-part-1/report.md), [urgent issues](../reports/expansion-part-1/urgent-issues.md), [Part 2 handoff](../handoffs/expansion-part-1.md) | What the audit proved, and where to start next |
+| Part 1 report, urgent issues, Part 2 handoff | What the audit proved, and where to start next |
 | [Part 1: audit and design blueprint](part-1-audit-and-blueprint.md) | The first brief, now complete |
 | [Part 2: study, progression and personalization](part-2-study-progression-personalization.md) | The second brief |
 | [Part 3: social systems, Sylvie and AI Planner](part-3-social-sylvie-planner.md) | The third brief |
 | [Part 4: integration, optimization and polish](part-4-integration-polish.md) | The fourth brief |
 | [ADR 0013](../decisions/0013-expansion-stage.md), [0014](../decisions/0014-home-hub-and-workspace-scope.md), [0015](../decisions/0015-session-modes-focus-environment-and-parties.md), [0016](../decisions/0016-realtime-streaming-and-remote-media.md) | The decisions this plan rests on |
 
-**A fresh session starts here.** Read this page, then the current part's brief, then the latest handoff in [`handoffs/`](../handoffs/README.md). Each brief lists what else to read. Follow the [repository instructions](../../../AGENTS.md).
+**A fresh session starts here.** Read this page, then the current part's brief, then the latest handoff in `handoffs/`. Each brief lists what else to read. Follow the [repository instructions](../../../AGENTS.md).
 
 ## 1. Goal
 
@@ -43,9 +43,9 @@ Phases 14 to 17 keep their numbers and their scope (Confirmed). Stages keep thei
 
 | # | Item | Who | Source |
 | --- | --- | --- | --- |
-| E0-1 | The owner reviews Stage 3. ADRs 0009 to 0012 are accepted or changed | Owner | [Stage 3 handoff](../handoffs/stage-3.md) |
+| E0-1 | The owner reviews Stage 3. ADRs 0009 to 0012 are accepted or changed | Owner | Stage 3 handoff |
 | E0-2 | **A committed baseline.** Over 400 paths are changed or untracked at HEAD `f5a900b`, including all of `native/`, `documentation/native/` and eleven migrations. Nothing here is safe to build on until it is committed | Owner authorizes, then either | [Deployment checklist](../backend/deployment-checklist.md) §1 |
-| E0-3 | The final local set passes on that commit | Agent | [Verification report](../reports/stage-3-verification/report.md) |
+| E0-3 | The final local set passes on that commit | Agent | Verification report |
 | E0-4 | By-hand tablet checks: landscape, split screen, pop-up, S Pen, timer dock numbers 1, 2 and 8 to 14, the owner's judgment of feel (numbers 15 to 35) | Owner, with explicit authorization | [Tablet checklist](../handoffs/tablet-checklist.md) |
 | E0-5 | Backup restore, a locked-device read of secure storage, the dock panel, and five sign-in cycles with `dumpsys meminfo` | Owner, with explicit authorization | Tablet checklist |
 | E0-6 | Spaces check's World step, which `uiautomator` cannot read, has a replacement | Agent | Verification report |
@@ -54,20 +54,20 @@ Phases 14 to 17 keep their numbers and their scope (Confirmed). Stages keep thei
 
 **Not gates for local work, and each is required before Part 4 can finish:** real OAuth, a hosted database check, and deployment. **Production still has the fixed defects until the owner deploys,** S-1 above all, and the deployment checklist should not wait for this stage.
 
-**State at the start of Part 1.** The owner started Part 1 with these items open, and told me to make a recovery baseline without committing. So **E0-2 is met for Part 1 only:** a [rehearsed baseline](../reports/expansion-part-1/recovery-baseline.md) exists, and **the commit is still required before Part 2 changes application code.** E0-1 and E0-3 to E0-8 stay open, and Part 2 step 0 takes them.
+**State at the start of Part 1.** The owner started Part 1 with these items open, and told me to make a recovery baseline without committing. So **E0-2 is met for Part 1 only:** a rehearsed baseline exists, and **the commit is still required before Part 2 changes application code.** E0-1 and E0-3 to E0-8 stay open, and Part 2 step 0 takes them.
 
 **The tablet stays out of bounds** until the owner authorizes each run. Authorization does not carry between parts. Security prompts and device settings are never touched without approval.
 
 ## 4. What the audit found
 
-Native reaches 26 of 155 routes. Every core loop works, and most of a student's control over their own life is still on the web. The [feature map](feature-map.md) has the evidence, and the [Part 1 report](../reports/expansion-part-1/report.md) has the method. The findings that shaped this plan:
+Native reaches 26 of 155 routes. Every core loop works, and most of a student's control over their own life is still on the web. The [feature map](feature-map.md) has the evidence, and the Part 1 report has the method. The findings that shaped this plan:
 
 - A Native-only student always reads as offline, and HP penalties never reconcile for them (A-1, A-2, proved).
 - There is no onboarding, and a student cannot write subjects, quests, goals or their schedule (A-3, A-4). Today can't even tick a quest (A-23).
 - Timer modes live inside a web component, so they need extracting before anything else can use them (A-5).
 - AI Planner V2's client is not portable, and it is off by default (A-7, A-8). It works by polling, so streaming is an improvement, not a dependency.
 - Native has no Realtime client, and Electron's security rules shape where it can live (A-11, [ADR 0016](../decisions/0016-realtime-streaming-and-remote-media.md)).
-- **New, and urgent:** cosmetics aren't checked, chat has no limits, email change needs no password, and stored image addresses aren't validated ([urgent issues](../reports/expansion-part-1/urgent-issues.md)).
+- **New, and urgent:** cosmetics aren't checked, chat has no limits, email change needs no password, and stored image addresses aren't validated (urgent issues).
 
 **Part 1 removed work too.** Chat history already pages backwards (A-12). `calendar/month` needs no repair (A-6). Password reset needs a route, not an email service (A-25). V2 plans don't use the classic replanning routes. 30 of 32 shared modules are portable, so far less needs extracting than feared (A-26).
 
@@ -111,7 +111,7 @@ Above the Spaces:
 
 ## 6. Architecture rules
 
-Everything in [Stage 3 handoff §1 and §7](../handoffs/stage-3.md#1-architecture) still holds. This stage adds to it.
+Everything in Stage 3 handoff §1 and §7 still holds. This stage adds to it.
 
 | One authority | Owner | Change in this stage |
 | --- | --- | --- |
@@ -185,13 +185,13 @@ There is one `plan` module under `spaces/home/`, one set of reads, and no second
 - **Stop and ask** when a fix touches a ledger, an RPC, RLS, a migration that changes existing data, the web app's visible behavior, or a security decision.
 - **Do not recreate** what exists. Additive read fields and small reads are fine, as in Phase 13. A new table needs a reason, a migration, `SCHEMA_BUILD_VERSION`, and the owner's approval.
 - **Web keeps working.** Extraction and repairs run web's own tests, and mobile checks when a shared client changes.
-- **Hosted services are never touched.** Disposable databases only, and hosted variables are blanked on every command ([harness](../handoffs/stage-3.md#6-harness)).
+- **Hosted services are never touched.** Disposable databases only, and hosted variables are blanked on every command (harness).
 
 ## 9. Quality gates
 
 **Every slice.** Owner named. Reads typed and parsed against the real server. Five states present. Unit tests, and regression tests for every defect fixed. `npm run verify` in `native/`, root typecheck, ESLint on changed files. The journey still passes. Reviewed by eye in at least three themes, light and dark, one custom color set, and four window shapes. The current guide is updated.
 
-**Every part.** The full local set from the [verification report](../reports/stage-3-verification/report.md), with no new failure. A student journey extended to cover the part. Electron checks. Mobile checks if a shared client changed. A build, for any server or routing change. A report in `reports/expansion-part-<n>/`, a handoff in `handoffs/expansion-part-<n>.md`, and an explicit stop for the owner. Tablet results where the owner authorized a run, and a clear list of what was not run.
+**Every part.** The full local set from the verification report, with no new failure. A student journey extended to cover the part. Electron checks. Mobile checks if a shared client changed. A build, for any server or routing change. A report in `reports/expansion-part-<n>/`, a handoff in `handoffs/expansion-part-<n>.md`, and an explicit stop for the owner. Tablet results where the owner authorized a run, and a clear list of what was not run.
 
 **Budgets, finalized by Part 1 (Proposed).** Memory figures are provisional, because no tablet ran in Part 1. Part 2's device spikes confirm them.
 
@@ -254,7 +254,7 @@ Each has a default, so work can proceed if the owner agrees with it. The Part na
 | E-8 | HP on Native | Shown quietly in Progress, and the heartbeat ships with it | Part 2 A |
 | E-9 | The word: Codex or Archive? | Codex, which is web's own title | Part 2 D |
 | E-10 | A daily ceiling on credited study (I-2) | None, as today | Part 4 |
-| E-11 | New dependencies, listed with versions in the [Part 1 report](../reports/expansion-part-1/report.md#7-dependencies) | Approve for the spike. Keep only what passes | Part 2 step 0 |
+| E-11 | New dependencies, listed with versions in the Part 1 report | Approve for the spike. Keep only what passes | Part 2 step 0 |
 | E-12 | Does a Workspace student keep any view of the week? | No. The Timer's picker lists today's quests, because that starts a session. Everything else is one Space away | Part 2 C |
 | E-13 | **Should party time count as study,** and through which owner? It appears not to today (U-7) | Yes, through `StudySession`, so one record holds all study | Before Part 3 D |
 | E-14 | Approve the urgent server repairs (U-2, U-3, U-4, U-6) for Part 2 step 0? | Yes, each reproduced first, with web's tests | Before Part 2 |

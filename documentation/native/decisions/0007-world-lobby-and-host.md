@@ -1,6 +1,6 @@
 # ADR 0007 — World lobby and host
 
-**Status: Accepted with Phase 9 (31 October 2026), and approved by the owner in the Phase 10 brief. Decision 8 is replaced by [ADR 0008](0008-study-session-and-timer-dock.md), decision 30.** This builds on [ADR 0001](0001-technology-stack.md) and [ADR 0004](0004-global-spaces-shell.md). The current contract is the [World guide](../world/README.md), and the evidence is in the [Phase 9 report](../reports/phase-9/report.md).
+**Status: Accepted with Phase 9 (31 October 2026), and approved by the owner in the Phase 10 brief. Decision 8 is replaced by [ADR 0008](0008-study-session-and-timer-dock.md), decision 30.** This builds on [ADR 0001](0001-technology-stack.md) and [ADR 0004](0004-global-spaces-shell.md). The current contract is the [World guide](../world/README.md), and the evidence is in the Phase 9 report.
 
 **Confirmed** came from the owner's brief or master plan. **Proposed** is a decision from this phase that the owner can still change.
 

@@ -1,8 +1,8 @@
 # Expansion stage: Web-to-Native feature map
 
-**Written 1 November 2026 from `f5a900b` plus its uncommitted changes, then verified and corrected by [Expansion Part 1](../reports/expansion-part-1/report.md).** This is the authoritative map for the [Expansion stage](README.md). Source, tests, schema and configuration win over anything here.
+**Written 1 November 2026 from `f5a900b` plus its uncommitted changes, then verified and corrected by Expansion Part 1.** This is the authoritative map for the [Expansion stage](README.md). Source, tests, schema and configuration win over anything here.
 
-**How it was verified.** A static inventory of all 155 routes ([`route-inventory.json`](../reports/expansion-part-1/evidence/route-inventory.json)). About 175 requests as a bearer client, against a production build on a disposable local database, including a second and third student ([contract probes](../reports/expansion-part-1/evidence/)). An import walk of 32 shared modules ([`portability.json`](../reports/expansion-part-1/evidence/portability.json)). Reading web workflows and Native's screens. **Nothing ran on a device, on Hermes, against a hosted service or a real AI provider.** Rows marked ✓ were proved by a request.
+**How it was verified.** A static inventory of all 155 routes (`route-inventory.json`). About 175 requests as a bearer client, against a production build on a disposable local database, including a second and third student (contract probes). An import walk of 32 shared modules (`portability.json`). Reading web workflows and Native's screens. **Nothing ran on a device, on Hermes, against a hosted service or a real AI provider.** Rows marked ✓ were proved by a request.
 
 ## Status after Expansion Part 2 (4 November 2026)
 
@@ -88,7 +88,7 @@ These were not in an earlier report, except where noted.
 | **A-15** | **Native has no avatar or companion drawing.** It has `react-native-svg` and no Skia. The Pixel Display engine is portable and its renderer is Canvas 2D. | `native/apps/sylf/package.json`, master plan §6.1 | Part 1 chooses the renderer before Parts 2 and 3 need it |
 | **A-16** | **Web's mode, wake lock and fullscreen behavior has no native equivalent.** No keep-awake, audio or notification dependency is installed. | `native/apps/sylf/package.json` | New dependencies need approval. Decision E-11 |
 | **A-17** | **Account deletion has no native surface.** Stores normally require it in-app for an app that creates accounts. An unverified account confirms with a password, and a verified one with an emailed code, so both paths are needed. | `app/api/user/account/delete/route.ts`, Stage 3 handoff §3 | Must, Part 2 slice E |
-| **A-18** ✓ | **Cosmetics and titles are not checked against ownership.** Any account can set any value, including free-text titles. | `app/api/cosmetics/route.ts`, `app/api/profile/customization/route.ts` | [U-2](../reports/expansion-part-1/urgent-issues.md), before Part 2 slice E |
+| **A-18** ✓ | **Cosmetics and titles are not checked against ownership.** Any account can set any value, including free-text titles. | `app/api/cosmetics/route.ts`, `app/api/profile/customization/route.ts` | U-2, before Part 2 slice E |
 | **A-19** ✓ | **Messages have no limit:** 1,000,000 characters accepted, and 40 in 337 ms. Only 14 of 155 routes are rate limited. | Contract probe | U-3, before Part 3 slice C |
 | **A-20** ✓ | **Image addresses are not validated,** and hostile ones are served to other people. | Contract probe | U-6. Native loads approved hosts only |
 | **A-21** | **No scheduler for three server jobs exists in the repository.** | No `vercel.json` or workflows | U-5, owner checks |
@@ -237,7 +237,7 @@ These were not in an earlier report, except where noted.
 | ID | Priority | Issue | Where it goes |
 | --- | --- | --- | --- |
 | A-1, A-2 | High | Presence and HP for a Native-only student | Part 2 A |
-| A-18 | **High** | Cosmetic ownership ([U-2](../reports/expansion-part-1/urgent-issues.md)) | Part 2 step 0 on approval |
+| A-18 | **High** | Cosmetic ownership (U-2) | Part 2 step 0 on approval |
 | S-17, A-19 | **High, raised by Part 1** | Messages have no length or rate limit (U-3) | Part 2 step 0 on approval |
 | S-12 | **High, raised by Part 1** | Email change needs no password (U-4) | Part 2 step 0, decision E-5 |
 | A-20 | Medium | Stored image addresses (U-6) | Part 2 step 0 on approval |

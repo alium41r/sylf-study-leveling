@@ -45,7 +45,7 @@ The owner asked for Sylvie to live on the Workspace's dot grid, writing her work
 
 ## Stage 6 addendum (19 November 2026)
 
-The full inspection ([report](../workspace/sylvie-canvas/reports/stage-6/README.md)) and the owner's requests during it.
+The full inspection (report) and the owner's requests during it.
 
 18. **She chooses the structure; code only lays it out.** A card may name its branch (`branch=<words>` on `:::card`, read by `cards.ts` as plain words). Each branch is its own line under the turn (`FlowCard.lane` in `layoutThread`), branches in the order she started them and cards in the order she wrote them, kept level and in order as cards grow; each turn settles before the next is placed. Branch lines grow from the question down one shared line (`treeBranches`), drawn as dashes. Which branches to make, and what goes in them, is never written in code or in her instructions.
 19. **Her canvas instructions are architecture, not subject matter.** `canvas.md` gives formats, tools and rules only, with no subject, exam board or worked example (a test fails if one returns). Behaviour that needs judgement (correct worked examples, sensible drawings) comes from thinking, not from rules for one subject.

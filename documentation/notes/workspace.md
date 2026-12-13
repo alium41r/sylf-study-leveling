@@ -1,6 +1,6 @@
 # Sylf Notes workspace and Drive contract
 
-**Current implementation: Phases 3–7 and the 23 October 2026 seamless-startup and Drive-cleanup repairs.** Read this with the [durable foundation](foundation.md). Run evidence and release limits belong to the [Phase 3 report](reports/phase-3/report.md). This is implemented behavior; it does not certify a live deployment.
+**Current implementation: Phases 3–7 and the 23 October 2026 seamless-startup and Drive-cleanup repairs.** Read this with the [durable foundation](foundation.md). Run evidence and release limits belong to the Phase 3 report. This is implemented behavior; it does not certify a live deployment.
 
 ## Owners and entry points
 
@@ -10,11 +10,11 @@ The shared screen calls `POST /api/notes/unlock?bootstrap=1` once for connection
 
 On an enrolled local device, the library decrypts at most 50 cached document projections for its first view. This derived metadata is validated against scope and heads, and source validation still occurs before editing. Catalog Yjs/history replay, full metadata paging, search and cloud reconciliation continue after the handle is exposed. Local document cards stay available while organization is loading; creation/import/folder controls remain gated until catalog readiness. Deep links outside the initial page show an opening state until paging completes. Catalog replay failure does not permanently poison explicit recovery. A fresh device exposes recovery controls while downloading its original library and never creates a replacement catalog before successful discovery. No background task can cross session closure or change ownership.
 
-This removes local/cloud work from the opening dependency chain; it does not promise zero cold authentication, script loading or device-decryption latency. A completely reloaded encrypted vault still needs authenticated online unlock. See the [opening repair report](reports/2026-10-23-fast-opening/report.md).
+This removes local/cloud work from the opening dependency chain; it does not promise zero cold authentication, script loading or device-decryption latency. A completely reloaded encrypted vault still needs authenticated online unlock. See the opening repair report.
 
 ### First download and deployment addresses
 
-The subsequent [cold-restore repair](reports/2026-10-23-cold-restore/report.md) addresses a different origin with an empty local repository. Verified pages become visible after their existing atomic activation; they no longer wait for the entire pull or derived publishing. A restored original catalog enables organization; missing catalogs are never replaced before complete discovery. First-download errors stay visible even if some notes have arrived. A failed first download pauses with retry controls instead of an unexplained spinner. Optional view-position writes are skipped until the organization stream is available, preserving old positions and allowing saved document content to drain/navigate independently.
+The subsequent cold-restore repair addresses a different origin with an empty local repository. Verified pages become visible after their existing atomic activation; they no longer wait for the entire pull or derived publishing. A restored original catalog enables organization; missing catalogs are never replaced before complete discovery. First-download errors stay visible even if some notes have arrived. A failed first download pauses with retry controls instead of an unexplained spinner. Optional view-position writes are skipped until the organization stream is available, preserving old positions and allowing saved document content to drain/navigate independently.
 
 Verified pack caching is LRU with a 16 MiB payload and 128-file cap, replacing the four-file count cap that repeatedly evicted tiny history packs before a cold dependency walk could activate them. Identical concurrent reads share a promise; discovery performs at most four reads in its dependency-search batch and two concurrent enumeration reads. Provider hashes, pack validation, causal closure, transactions and full-discovery requirements before cleanup remain unchanged. Cache bounds do not claim a whole-browser heap limit; large closures beyond the cache can still incur rereads.
 
@@ -48,9 +48,9 @@ Back up the server encryption key **and** database rows containing wrapped vault
 
 Authenticated connection reads advertise the canonical `notesUrl` plus `localAccess` for an exact trusted request origin. An existing verified connection unlocks automatically on that same Sylf site; it does not require another Google consent or an Open Notes button. First-time/revoked-consent OAuth still uses the registered canonical callback, with a drained same-tab handoff. Legacy/untrusted origins retain a validated same-tab fallback rather than opening another tab. Only stable UUID resource references are carried over; OAuth/query state is not. Malformed destinations fail closed. No arbitrary hosting-domain wildcard or CORS expansion was added.
 
-Use the permanent Sylf address for normal visits. Historical immutable deployment URLs retain their original code. Browser storage remains origin-scoped: permitting a new authenticated deployment does not transfer another origin's unsynchronized browser data or remove its retained copy. No unlocked editor is automatically redirected across origins. See the [seamless-startup repair](reports/2026-10-23-seamless-notes/report.md) for qualification and deployment status.
+Use the permanent Sylf address for normal visits. Historical immutable deployment URLs retain their original code. Browser storage remains origin-scoped: permitting a new authenticated deployment does not transfer another origin's unsynchronized browser data or remove its retained copy. No unlocked editor is automatically redirected across origins. See the seamless-startup repair for qualification and deployment status.
 
-The additive Prisma models contain connection/binding metadata, purpose-bound encrypted credentials/vault key, refresh revisions/leases, provisioning proof and temporary OAuth state. They contain no note content, document previews, search text or attachments. The metadata migration enables RLS and revokes direct anonymous/authenticated-role access. Deployed APIs use the authenticated server broker. Phase qualification did not run a hosted migration. The [22 October database audit](../infrastructure/reports/2026-10-22-database-migrations/report.md) subsequently applied it and verified RLS/browser denial. Live provider and deployment acceptance remain separate gates.
+The additive Prisma models contain connection/binding metadata, purpose-bound encrypted credentials/vault key, refresh revisions/leases, provisioning proof and temporary OAuth state. They contain no note content, document previews, search text or attachments. The metadata migration enables RLS and revokes direct anonymous/authenticated-role access. Deployed APIs use the authenticated server broker. Phase qualification did not run a hosted migration. The 22 October database audit subsequently applied it and verified RLS/browser denial. Live provider and deployment acceptance remain separate gates.
 
 Provisioning uses a user-visible **Sylf Notes** folder, a stable library descriptor and a fresh create/read/hash probe before activation. Root identity is retained before subsequent network work. Root discovery/validation also binds a SHA-256 realm of the exact canonical origin, so staging and production cannot accidentally share discovery just because numeric user IDs and OAuth clients match. Unscoped legacy roots require explicit review rather than automatic enrolment. Retry discovery refuses ambiguous roots, another Google account, changed library identity or a missing established/discovered old descriptor. It never substitutes a newly empty root for an unavailable enrolled library. Header repair separately re-verifies the current original cloud descriptor, quarantines the damaged local header and refuses a newer reader version.
 
@@ -82,18 +82,18 @@ The [current paper/handwriting contract](ink.md) extends the same notebook, stre
 
 ## Phase 5 PDFs
 
-The [PDF contract](pdf.md) adds immutable originals, virtualized reading, editable ink/markup, retained page management and derived study-copy exports to the same Notes owners. Stable page references and catalog resume state are shared with future consumers. It adds no Workspace implementation or live-provider claim; qualification is recorded in the [Phase 5 report](reports/phase-5/report.md).
+The [PDF contract](pdf.md) adds immutable originals, virtualized reading, editable ink/markup, retained page management and derived study-copy exports to the same Notes owners. Stable page references and catalog resume state are shared with future consumers. It adds no Workspace implementation or live-provider claim; qualification is recorded in the Phase 5 report.
 
 ## Phase 6 resource lifecycle and recovery controls
 
 Rich-text image resolution belongs to a mounted editor. `imageResolver(documentId)` deduplicates concurrent resolutions within that view and returns an explicit `close`. Leaving the editor releases its Blob URLs; another editor's lease stays valid. Failed/closed asynchronous opens release streams, and a late image read cannot create a URL after owner/view closure. Original encrypted assets, native references and history are unchanged. This bounds closed-view Blob retention; it does not cap the size or decoded bitmap cost of images in an open note.
 
-Recovery shows scan progress, allows cancellation, and cancels on dialog closure/unmount. A cancelled check does not claim success or change originals. Success describes the retained revisions included in the check. Independent portable copies remain an explicit user action; there is no automatic independent backup service. See [Phase 6 report](reports/phase-6/report.md) for the actual backup restore drill and remaining release gates.
+Recovery shows scan progress, allows cancellation, and cancels on dialog closure/unmount. A cancelled check does not claim success or change originals. Success describes the retained revisions included in the check. Independent portable copies remain an explicit user action; there is no automatic independent backup service. See Phase 6 report for the actual backup restore drill and remaining release gates.
 
 
 ## Phase 7 cloud pacing and Drive organization
 
-The [Phase 7 report](reports/phase-7/report.md) distinguishes local implementation,
+The Phase 7 report distinguishes local implementation,
 existing deployed behavior and live acceptance gates. These changes do not deploy
 themselves or authorize production infrastructure updates.
 
@@ -196,7 +196,7 @@ rechecked. Unique packs, revision IDs, ancestor objects, assets, descriptors and
 probes are retained. A download racing duplicate retirement can refresh and retry
 an exact-hash surviving pack; missing unique data still fails verification.
 There is no native history pruning, epoch retirement or compaction migration.
-See the [cleanup qualification report](reports/2026-10-23-drive-cleanup/report.md).
+See the cleanup qualification report.
 
 The portable archive and publication transfer limit is 256 MiB in memory. Rich-text
 PDF rendering is additionally bounded to 200,000 characters, 200 pages and 64 MiB
@@ -228,4 +228,4 @@ The [current interface contract](interface.md) adds shared text/ink page layers,
 
 ## Creative tools interface update
 
-The [current interface contract](interface.md) describes Phase 2 brushes, immutable precision cuts, page templates/defaults and independent text/image boxes. The existing native adapters, encrypted catalog/repository, synchronization and recovery remain their owners. See the [Phase 2 report](reports/2026-10-23-creative-phase-2/report.md) for the exact local qualification.
+The [current interface contract](interface.md) describes Phase 2 brushes, immutable precision cuts, page templates/defaults and independent text/image boxes. The existing native adapters, encrypted catalog/repository, synchronization and recovery remain their owners. See the Phase 2 report for the exact local qualification.

@@ -1,6 +1,6 @@
 # Sylf — Repository Audit & Architecture Modernization Blueprint
 
-> **Consolidation note (13 November 2026).** This is an unadopted, read-only proposal written by another agent on 2 November 2026 in the Antigravity worktree `repository_architecture_audit_blueprint`. It covers the web tree (`app/`, `lib/`, `mobile/`, `__tests__/`) only and does not consider `native/`, which is now Sylf's primary client. None of its phases have been started. Treat its figures as a 2 November snapshot and get the owner's approval before acting on it. See the [consolidation report](../../infrastructure/reports/2026-11-13-repository-consolidation/README.md).
+> **Consolidation note (13 November 2026).** This is an unadopted, read-only proposal written by another agent on 2 November 2026 in the Antigravity worktree `repository_architecture_audit_blueprint`. It covers the web tree (`app/`, `lib/`, `mobile/`, `__tests__/`) only and does not consider `native/`, which is now Sylf's primary client. None of its phases have been started. Treat its figures as a 2 November snapshot and get the owner's approval before acting on it. See the consolidation report.
 
 **Status:** Phase 1 Complete (Research, Audit & Blueprint Only — Awaiting Review)  
 **Date:** November 2, 2026  

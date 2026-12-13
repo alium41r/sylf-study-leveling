@@ -1,6 +1,6 @@
 # Circle on Sylf Native
 
-Home's fourth destination, for people. Three views chosen with `SubNav`: **People**, **Messages**, **Parties**, plus two sheets on the page header: **Notifications** and **Blocked**. Built in [Part 3](../expansion/part-3-social-sylvie-planner.md) slices C and D, verified on a real server in [Part 4](../reports/expansion-part-4/report.md). Source wins over this page.
+Home's fourth destination, for people. Three views chosen with `SubNav`: **People**, **Messages**, **Parties**, plus two sheets on the page header: **Notifications** and **Blocked**. Built in [Part 3](../expansion/part-3-social-sylvie-planner.md) slices C and D, verified on a real server in Part 4. Source wins over this page.
 
 | View | Does | Reads and writes |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ A party session is the **one** study session with a room attached ([ADR 0015](..
 
 ## Realtime
 
-An optional nudge, off unless `EXPO_PUBLIC_SYLF_REALTIME_URL` and `EXPO_PUBLIC_SYLF_REALTIME_KEY` are set. A change event only invalidates a resource tag and the screen re-reads through REST, which applies the server's block and membership checks. It runs only signed in and in front. While "live", the 30 s polls slow to 180 s (rooms 15 s to 120 s). **Row-level security was probed:** with the grants Realtime needs, an outsider sees no message of a conversation and a participant sees it ([RLS audit](../reports/expansion-part-4/evidence/rls-audit.json)). **The grants are not in the migration history**: on a database built from it, `authenticated` holds no `SELECT` on `Message` or `ConversationParticipant`, so Realtime delivers nothing and the fallback carries on. Granting them is an owner decision (see the deployment checklist).
+An optional nudge, off unless `EXPO_PUBLIC_SYLF_REALTIME_URL` and `EXPO_PUBLIC_SYLF_REALTIME_KEY` are set. A change event only invalidates a resource tag and the screen re-reads through REST, which applies the server's block and membership checks. It runs only signed in and in front. While "live", the 30 s polls slow to 180 s (rooms 15 s to 120 s). **Row-level security was probed:** with the grants Realtime needs, an outsider sees no message of a conversation and a participant sees it (RLS audit). **The grants are not in the migration history**: on a database built from it, `authenticated` holds no `SELECT` on `Message` or `ConversationParticipant`, so Realtime delivers nothing and the fallback carries on. Granting them is an owner decision (see the deployment checklist).
 
 ## Rules that hold
 

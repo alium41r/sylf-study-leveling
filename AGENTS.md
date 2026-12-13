@@ -12,7 +12,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 ## Git baseline
 
-- `main` is the single baseline (consolidated 13 November 2026; see the [consolidation report](documentation/infrastructure/reports/2026-11-13-repository-consolidation/README.md)). Sylf Native in `native/` is the primary client and wins over older implementations.
+- `main` is the single baseline (consolidated 13 November 2026). Sylf Native in `native/` is the primary client and wins over older implementations.
 - Start each task on a branch from `main`, in its own worktree when another agent may be active. Commit work before ending a session; do not leave large uncommitted trees behind, and never edit files another worktree owns.
 - Keep `refs/backup/*` refs until the owner removes them.
 
@@ -33,9 +33,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 | `__tests__/` | Vitest suites grouped by app/lib/feature area. |
 | `prisma/` | Schema and ordered migration history. |
 | `public/` | Runtime static assets served by the app. |
-| `assets/` | Non-runtime source/design artwork, `sylvs/` vector sources, `media/`, and reference screenshots; never served at runtime. |
+| `assets/` | Non-runtime source artwork (`branding/`, `pixel-companion/`); never served at runtime. |
 | `scripts/` | Build, asset, database, test, verify, security, and QA utilities; see `scripts/README.md`. |
-| `config/` | Auxiliary TypeScript/Vitest/SVGO configuration; framework configs stay at the root. |
+| `config/` | Auxiliary TypeScript/Vitest configuration; framework configs stay at the root. |
 | `mobile/` | Vite/Capacitor client; `mobile/dist/` is generated and ignored. |
 | `tools/ai-agent/` | Independent development agent package; not part of the web build. |
 | `documentation/` | Current contracts, indexes, reports, evidence, security, research, specifications, and the design-system reference set. |
@@ -66,7 +66,7 @@ Preserve polling fallbacks for Supabase Realtime and in-process fallbacks for Re
 ## Documentation
 
 - Start at the [documentation index](documentation/README.md) and relevant feature index/current contract. Source, tests, schema, and configuration resolve discrepancies. Reports/audits and QA evidence describe their own run; phase specs are design inputs, not proof of current behavior. `FINAL`/`ARCHITECTURE` filenames do not establish current requirements.
-- Consult the [design index](documentation/design/README.md) before using the `documentation/design/design-system/` reference set: its generic master and older landing guidance have explicit limitations. `archive/` holds dormant material; `antigravity project template/` is a starter, not Sylf's architecture specification.
+- Consult the [design index](documentation/design/README.md) before using the `documentation/design/design-system/` reference set: its generic master and older landing guidance have explicit limitations. `archive/` holds dormant legacy catalog material (`archive/legacy_catalog/shop-items.legacy.ts`).
 - Update current docs when behavior changes. Put new reports in `documentation/<feature>/reports/<task-or-phase>/`, with evidence beside them; preserve established evidence/writer paths described by the indexes. Link detailed contracts instead of copying them here.
 - Load only documentation relevant to the current task. Do not exhaustively read historical reports, evidence, or unrelated feature documentation unless the task requires it.
 

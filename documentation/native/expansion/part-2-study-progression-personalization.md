@@ -1,6 +1,6 @@
 # Expansion Part 2 — Study experience, progression and personalization
 
-**Brief for a fresh session, updated by Part 1 on 1 November 2026. Not started, and it needs the owner's authorization.** The [stage plan](README.md) holds the rules and gates. Start from the [Part 2 handoff](../handoffs/expansion-part-1.md).
+**Brief for a fresh session, updated by Part 1 on 1 November 2026. Not started, and it needs the owner's authorization.** The [stage plan](README.md) holds the rules and gates. Start from the Part 2 handoff.
 
 ## Goal
 
@@ -14,7 +14,7 @@ Make Native the place a student organizes and does their studying: a real first 
 
 ## Read first
 
-[Stage plan](README.md), [Part 2 handoff](../handoffs/expansion-part-1.md), [blueprint](blueprint.md), [feature map](feature-map.md), [urgent issues](../reports/expansion-part-1/urgent-issues.md), ADRs [0014](../decisions/0014-home-hub-and-workspace-scope.md) and [0015](../decisions/0015-session-modes-focus-environment-and-parties.md), then the guide for the slice in hand.
+[Stage plan](README.md), Part 2 handoff, [blueprint](blueprint.md), [feature map](feature-map.md), urgent issues, ADRs [0014](../decisions/0014-home-hub-and-workspace-scope.md) and [0015](../decisions/0015-session-modes-focus-environment-and-parties.md), then the guide for the slice in hand.
 
 **Skill:** `sylf-ui-implementation` applies to all UI here.
 
@@ -49,7 +49,7 @@ Make Native the place a student organizes and does their studying: a real first 
 | Run the device spikes, with authorization | Below |
 | Add a second and third student to the journey harness | Part 3 needs it, and so does slice D's Standing |
 
-Each repair is reproduced first on real PostgreSQL, ships with a regression test, keeps web's suites passing, and stops for the owner if it would remove something a real account holds. The probe scripts' requests in the [evidence](../reports/expansion-part-1/evidence/) are the reproductions.
+Each repair is reproduced first on real PostgreSQL, ships with a regression test, keeps web's suites passing, and stops for the owner if it would remove something a real account holds. The probe scripts' requests in the evidence are the reproductions.
 
 | Device spike | Proves | If it fails |
 | --- | --- | --- |

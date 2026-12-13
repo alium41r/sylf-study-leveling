@@ -10,7 +10,7 @@
 
 Sylf is a full-stack student study, focus, and progression platform built on **Next.js 16.2.9 (App Router)**, **React 19.2.4**, **strict TypeScript 5**, **Tailwind CSS 4 + CSS Modules**, **Prisma 7.8.0 + PostgreSQL (`pg` adapter)**, and a **Vite 8.3.0 + Capacitor 8.5.1** Android client (`mobile/`, `android/`).
 
-Following the earlier housekeeping passes on **2 October 2026** ([documentation housekeeping](../../infrastructure/reports/documentation-housekeeping-2026-10-02/report.md)) and **19 October 2026** ([repository reorganization](../../infrastructure/reports/2026-10-19-repository-reorganization/report.md)), the repository root, scripts, auxiliary configurations, source artwork, and documentation trees are **substantially cleaner and well-indexed**.
+Following the earlier housekeeping passes on **2 October 2026** (documentation housekeeping) and **19 October 2026** (repository reorganization), the repository root, scripts, auxiliary configurations, source artwork, and documentation trees are **substantially cleaner and well-indexed**.
 
 However, our deep static and dependency-graph analysis of **1,581 executable/schema/test files** (`app/`: 560, `lib/`: 434, `__tests__/`: 424, `scripts/`: 77, `prisma/`: 72, `mobile/`: 11, `config/`: 3) reveals that while the **outer shell** of the repository was cleaned up, the **internal module organization inside `lib/`, `app/`, and `__tests__/`** has accumulated structural debt as major subsystems (Planner V1/V2, Sylvie AI, Personal/Shared/External Calendar, Local-First Encrypted Notes, and Pixel Display) scaled rapidly.
 

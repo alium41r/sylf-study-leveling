@@ -13,6 +13,5 @@ This directory holds alternate or opt-in configuration:
 | `tsconfig.planner-worker.json` | `npm run planner:worker:build` (emits `dist/planner-worker/`). |
 | `tsconfig.planner-v2-phase0.json`, `tsconfig.planner-v2-phase2.json` | Historical Planner V2 phase qualification. |
 | `vitest.planner-v2-postgres.config.ts`, `vitest.planner-v2-live.config.ts` | Opt-in Planner V2 PostgreSQL/live suites. |
-| `svgo.config.mjs` | Sylv SVG vectorization/optimization scripts. |
 
 Paths inside these files are relative to `config/`; the repository root is `..`.

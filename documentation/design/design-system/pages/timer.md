@@ -55,7 +55,7 @@ This page-specific design direction overrides `MASTER.md` for `/timer`. It harmo
 - At 540px or less, compact labels and a shorter daily-focus card leave more room for the two lists. Complete action names remain available to assistive technology.
 - Add Subject appears below a populated subject list; an empty list uses its own add action. Menus and the existing create/edit/delete dialogs retain their behavior.
 - Container queries measure the space left by the shared sidebar. Surface, text, and accent colors use the app's semantic appearance tokens, including custom backgrounds.
-- See the [responsive layout verification](../../reports/timer-mobile-columns/report.md) for the checked viewports and states.
+- See the responsive layout verification for the checked viewports and states.
 
 
 ### Active Focus Session Bar (`/focus`)
@@ -64,4 +64,4 @@ This page-specific design direction overrides `MASTER.md` for `/timer`. It harmo
 - Keep the bar centered and compact, with a subdued translucent semantic surface, fine dividers, small regular text, and a steady status dot. Avoid animated dots, glow, shadows, bold uppercase environment labels, and a visible shortcut badge. The existing Alt+B shortcut remains available.
 - Below 640px, hide the mode and environment name to leave room for the subject; keep the environment icon button at least 44px square. Long titles truncate with full context in their title attributes. Keyboard focus remains visible.
 - Use the same presentation in inert environment previews. Timer engines, layout docking positions, shared party docks, and background preferences retain their existing owners. The mirror-tab notice reserves space above the bar.
-- See the [session bar verification](../../reports/focus-session-bar/report.md) for viewport and appearance evidence.
+- See the session bar verification for viewport and appearance evidence.

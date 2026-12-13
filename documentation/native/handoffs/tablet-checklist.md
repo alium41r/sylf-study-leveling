@@ -1,6 +1,6 @@
 # Sylf Native — Samsung tablet verification, Phases 7 to 13
 
-**Status, 1 November 2026: much of this has run.** Results are in the [Stage 3 verification report](../reports/stage-3-verification/report.md). Passed in portrait: P1 to P6, P8 to P23, Parts 4 and 6 except Spaces past World and the layouts memory budget, and Part 7. **Still to do:** P7, landscape, split screen and pop-up, dock numbers 1, 2 and 8 to 14, and Part 5. Device settings still need the owner's approval, and do not dismiss a security prompt.
+**Status, 1 November 2026: much of this has run.** Results are in the Stage 3 verification report. Passed in portrait: P1 to P6, P8 to P23, Parts 4 and 6 except Spaces past World and the layouts memory budget, and Part 7. **Still to do:** P7, landscape, split screen and pop-up, dock numbers 1, 2 and 8 to 14, and Part 5. Device settings still need the owner's approval, and do not dismiss a security prompt.
 
 **What remains is on the [Expansion stage's entry gate](../expansion/README.md#3-entry-gate),** and Part 1 waits for it unless the owner accepts an item in writing. Nothing here runs without the owner's authorization.
 
@@ -50,7 +50,7 @@ If that shows Avast or Play Protect, **stop and ask the owner.**
 
 ## Part 1. Does it run, sign in and save a session (about 30 minutes)
 
-**Against a local server only. Never a hosted one.** On the Mac, start `node scripts/test/run-backend-local.mjs --serve --build` with the overrides from the [Stage 3 handoff](stage-3.md#6-harness). A device reaches it through a reversed port, so its origin stays `http://127.0.0.1`, the only plain-http origin the client accepts. This build keeps `DEV_TOOLS` on, as `build:android` does today.
+**Against a local server only. Never a hosted one.** On the Mac, start `node scripts/test/run-backend-local.mjs --serve --build` with the overrides from the Stage 3 handoff. A device reaches it through a reversed port, so its origin stays `http://127.0.0.1`, the only plain-http origin the client accepts. This build keeps `DEV_TOOLS` on, as `build:android` does today.
 
 ```bash
 adb reverse tcp:3111 tcp:3111
@@ -255,7 +255,7 @@ npm run android:r15-check -- --scenario=views --minutes=6 --in-app --out=<file>
 
 ## Part 8. Report
 
-Add an Android section to the [Phase 13 report](../reports/phase-13/report.md), update R1, R12 and R15 in the [master plan](../master-plan.md#81-major-technical-risks), and list anything that failed before fixing it. If the owner authorized only part of this, say which part ran.
+Add an Android section to the Phase 13 report, update R1, R12 and R15 in the [master plan](../master-plan.md#81-major-technical-risks), and list anything that failed before fixing it. If the owner authorized only part of this, say which part ran.
 
 ---
 
@@ -272,7 +272,7 @@ Run in portrait and landscape, on a build made after `npx expo prebuild` (three 
 
 ## Phase 14 additions (5 November 2026)
 
-Run on the tablet by the agent with `adb input stylus` and `npm run android:notes-check` ([report](../reports/phase-14/report.md#3-verification)): library, writing, eraser, finger scrolling, persistence, whiteboard, typed note, PDF import and annotation, split layout. **Still by hand, with the S Pen:**
+Run on the tablet by the agent with `adb input stylus` and `npm run android:notes-check` (report): library, writing, eraser, finger scrolling, persistence, whiteboard, typed note, PDF import and annotation, split layout. **Still by hand, with the S Pen:**
 
 1. Write a paragraph quickly: does ink keep up, with no gap at the start of a stroke and no change in shape at pen-up?
 2. Pressure and tilt: press harder and lighter; tilt the pencil nib. Lines should thicken and thin.
@@ -299,7 +299,7 @@ Run on the tablet by the agent with `adb input stylus` and `npm run android:note
 
 ## Notes input and toolbar (12 November 2026, unrun)
 
-From the [quality pass](../reports/2026-11-12-notes-workspace-quality/README.md). Needs a fresh build with the changed native module.
+From the quality pass. Needs a fresh build with the changed native module.
 
 - [ ] Sweep the eraser fast across a page of many strokes: every stroke it crosses goes, with no lag behind the pen. One Undo brings the sweep back, for both Strokes and Precise.
 - [ ] Erase, tap Pen and write at once: the stroke writes. Repeat quickly ten times.
@@ -313,7 +313,7 @@ From the [quality pass](../reports/2026-11-12-notes-workspace-quality/README.md)
 
 ## Native Speed Plan (Phases 0–7) Tablet Verification (2 December 2026 — Core Live Run Complete on `app.sylf.client.perf`)
 
-From branch `perf/native-speed` ([Live Tablet Optimization Report](../performance/reports/tablet-optimization/README.md) · [Final Report](../performance/reports/final/README.md) · [Owner Handoff](native-speed.md)). Core build, functional, cold/warm launch, HTTP count, keep-alive, CPU/RAM/VSYNC/thermal, and background hygiene checks ran on Galaxy Tab S9 FE (`R52Y10745WJ` / `SM_X510`) side-by-side as `app.sylf.client.perf` against the local fixture server (leaving owner's `app.sylf.client` untouched and zero Avast/Play Protect prompts). Airplane Mode / offline queue (`S2`, `S3` offline replay, `S4`), Reset Local Cache / account switch (`S6`), and multi-theme visual sweep (`S7`) remain to be run when convenient.
+From branch `perf/native-speed` (Live Tablet Optimization Report · Final Report · Owner Handoff). Core build, functional, cold/warm launch, HTTP count, keep-alive, CPU/RAM/VSYNC/thermal, and background hygiene checks ran on Galaxy Tab S9 FE (`R52Y10745WJ` / `SM_X510`) side-by-side as `app.sylf.client.perf` against the local fixture server (leaving owner's `app.sylf.client` untouched and zero Avast/Play Protect prompts). Airplane Mode / offline queue (`S2`, `S3` offline replay, `S4`), Reset Local Cache / account switch (`S6`), and multi-theme visual sweep (`S7`) remain to be run when convenient.
 
 > [!CAUTION]
 > **Avast One / Google Play Protect rule:** After `npm run android:install`, run `adb shell dumpsys window | grep mCurrentFocus`. If Avast One ("Suspicious app") or Google Play Protect ("Send app for a security check?") appears, **STOP IMMEDIATELY and ask the owner** — never dismiss or alter security software settings.
@@ -336,7 +336,7 @@ npm run android:smoke
 ```
 
 ### Verification Checklist
-- [x] **S1. Cold & warm launch with SQLite WAL SWR (`sylf-cache.db`):** Verified on `SM_X510` (`app.sylf.client.perf`, 2 Dec 2026): cold launch `286 ms`, signed-in force-stop warm launch **`239 ms`** on Home Today (`289 ms` on Plan) with zero `FirstRun`/Sign-In flash, `libexpo-sqlite.so` active, and strictly **`2` HTTP requests** (`POST /api/user/heartbeat` + `GET /api/native/home`). See [tablet-optimization report](../performance/reports/tablet-optimization/README.md).
+- [x] **S1. Cold & warm launch with SQLite WAL SWR (`sylf-cache.db`):** Verified on `SM_X510` (`app.sylf.client.perf`, 2 Dec 2026): cold launch `286 ms`, signed-in force-stop warm launch **`239 ms`** on Home Today (`289 ms` on Plan) with zero `FirstRun`/Sign-In flash, `libexpo-sqlite.so` active, and strictly **`2` HTTP requests** (`POST /api/user/heartbeat` + `GET /api/native/home`). See tablet-optimization report.
 - [ ] **S2. Offline read cache & restart:** Enable Airplane Mode on the tablet, force-stop and relaunch. Home, Plan, Progress, and Circle render last-known cached data cleanly with the subtle `StaleIndicator` / Offline cue and no infinite spinners. *(Requires device setting toggle — not changed during automated run.)*
 - [ ] **S3. Optimistic quest tick & offline sync (`MutationQueue`):** Online optimistic quest tick verified on `SM_X510` (`0 of 2 done` -> `1 of 2 done` immediately, `PATCH /api/quests/31` in `2 ms`). Airplane Mode offline replay (`Saved offline`, Study Schedule edit, Calendar event creation, reconnect FIFO drain) still pending owner-authorized Airplane Mode check.
 - [ ] **S4. Server-authoritative boundary check:** With Airplane Mode ON, attempt to claim an achievement or message Sylvie. Confirm both stay online-first with honest offline feedback (never queued in `MutationQueue`, never pre-crediting XP).
@@ -351,7 +351,7 @@ npm run android:smoke
 
 ## Liquid Glass (4 December 2026, unrun)
 
-From the [Liquid Glass report](../reports/2026-12-04-liquid-glass/README.md). On tablets glass is frosted (no live blur), so these checks are about legibility, light and motion. The contract is the [Liquid Glass guide](../design/liquid-glass.md).
+From the Liquid Glass report. On tablets glass is frosted (no live blur), so these checks are about legibility, light and motion. The contract is the [Liquid Glass guide](../design/liquid-glass.md).
 
 - [ ] Choose **Liquid Glass** in Theme Studio, then open Design System Showcase › Glass (chapter 17) in Day and in Night: the readouts say `frosted` and a 90% tint; the floating panel and the pill read as glass (rim, sheen, shadow), and every line of text on them is easy to read.
 - [ ] Touch and hold a quiet button, the switch, and the slider thumb: light blooms from the finger and drains on release; the switch knob and the thumb swell and clear into a lens. Nothing stutters while holding.

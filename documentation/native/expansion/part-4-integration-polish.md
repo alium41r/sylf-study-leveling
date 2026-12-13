@@ -14,7 +14,7 @@ Turn Parts 2 and 3 into one product. Prove it end to end, secure and optimize it
 
 ## Read first
 
-[Stage plan](README.md), the Part 2 and Part 3 handoffs, [feature map](feature-map.md), [Stage 3 handoff §5 and §8](../handoffs/stage-3.md#5-for-the-owner-in-order), [Phase 11 report](../reports/phase-11/report.md) §4 and §5, [tablet checklist](../handoffs/tablet-checklist.md).
+[Stage plan](README.md), the Part 2 and Part 3 handoffs, [feature map](feature-map.md), Stage 3 handoff §5 and §8, Phase 11 report §4 and §5, [tablet checklist](../handoffs/tablet-checklist.md).
 
 ## Order
 
@@ -72,7 +72,7 @@ Measure with `node scripts/test/test-backend-postgres.mjs --out <dir> --label x 
 | Every route Native reaches | SQL count, p50, bytes, in a table beside Phase 11's |
 | N+1 and unbounded reads | None on a Native path |
 | New indexes | Justified by a number, with `CONCURRENTLY` where a table is large. P-5's is already written |
-| Static flags to measure | 27 routes with an unbounded `findMany` in [`route-inventory.json`](../reports/expansion-part-1/evidence/route-inventory.json), and P-10, P-11. Empty-data timings from Part 1 prove nothing about these |
+| Static flags to measure | 27 routes with an unbounded `findMany` in `route-inventory.json`, and P-10, P-11. Empty-data timings from Part 1 prove nothing about these |
 | Caching | P-7's leaderboard value at scale |
 | Response size | Native fields only. Additive small reads where a screen pulls too much |
 | Web | Any shared route change keeps web's numbers |

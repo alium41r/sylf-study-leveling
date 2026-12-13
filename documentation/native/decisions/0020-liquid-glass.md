@@ -1,6 +1,6 @@
 # ADR 0020 — Liquid Glass
 
-**Proposed, 4 December 2026 (branch `native/liquid-glass`), until the owner reviews it.** Builds on [ADR 0003](0003-design-system-and-theme-engine.md) (themes as data across independent axes, colors solved against their surfaces, one motion function). The current contract is the [Liquid Glass guide](../design/liquid-glass.md); the evidence is in the [Liquid Glass report](../reports/2026-12-04-liquid-glass/README.md).
+**Proposed, 4 December 2026 (branch `native/liquid-glass`), until the owner reviews it.** Builds on [ADR 0003](0003-design-system-and-theme-engine.md) (themes as data across independent axes, colors solved against their surfaces, one motion function). The current contract is the [Liquid Glass guide](../design/liquid-glass.md); the evidence is in the Liquid Glass report.
 
 ## Context
 

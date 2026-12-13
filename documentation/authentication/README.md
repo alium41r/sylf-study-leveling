@@ -45,4 +45,4 @@ The original monolithic celestial SVG remains as source material. The superseded
 
 ## Verification
 
-See the [mobile form-first follow-up](reports/mobile-form-first/report.md), the [edge-vine follow-up](reports/edge-vines/report.md), the [greeting layout follow-up](reports/companion-greeting/report.md) and the [floating-island report](reports/floating-island/report.md) for production screenshots, checks, performance samples, and limitations. Regression coverage lives in `__tests__/auth/auth-experience.test.tsx`; the existing companion/eye tests verify the reused character.
+See the mobile form-first follow-up, the edge-vine follow-up, the greeting layout follow-up and the floating-island report for production screenshots, checks, performance samples, and limitations. Regression coverage lives in `__tests__/auth/auth-experience.test.tsx`; the existing companion/eye tests verify the reused character.

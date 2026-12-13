@@ -1,6 +1,6 @@
 # ADR 0002 — Sylf Native workspace foundation
 
-**Status: Accepted with Phase 3 (30 October 2026), subject to the owner's Phase 3 review.** This implements [ADR 0001](0001-technology-stack.md). The evidence is in the [Phase 3 report](../reports/phase-3/report.md), and the working guide is [`native/README.md`](../../../native/README.md).
+**Status: Accepted with Phase 3 (30 October 2026), subject to the owner's Phase 3 review.** This implements [ADR 0001](0001-technology-stack.md). The evidence is in the Phase 3 report, and the working guide is [`native/README.md`](../../../native/README.md).
 
 ## Decisions
 

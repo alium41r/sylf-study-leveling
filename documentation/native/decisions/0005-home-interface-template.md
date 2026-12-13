@@ -1,6 +1,6 @@
 # ADR 0005 — Home interface template
 
-**Status: Accepted with Phase 6 (30 October 2026), subject to the owner's Phase 6 review.** This builds on [ADR 0003](0003-design-system-and-theme-engine.md) and [ADR 0004](0004-global-spaces-shell.md). The current contract is the [Home guide](../home/README.md), and the evidence is in the [Phase 6 report](../reports/phase-6/report.md).
+**Status: Accepted with Phase 6 (30 October 2026), subject to the owner's Phase 6 review.** This builds on [ADR 0003](0003-design-system-and-theme-engine.md) and [ADR 0004](0004-global-spaces-shell.md). The current contract is the [Home guide](../home/README.md), and the evidence is in the Phase 6 report.
 
 Labels follow the master plan: **Confirmed** came from the owner's briefs, **Proposed** is a Phase 6 decision the owner can still change.
 

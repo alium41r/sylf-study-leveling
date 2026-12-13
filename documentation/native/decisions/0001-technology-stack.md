@@ -1,6 +1,6 @@
 # ADR 0001 — Sylf Native technology stack and platform architecture
 
-**Status: Accepted (Phase 2 approved by the owner, 30 October 2026).** Evidence, measurements and limitations are in the [Phase 2 report](../reports/phase-2/report.md). The [master plan](../master-plan.md) gives the product context. Version numbers are those verified on the date above; Phase 3 re-checks them when it pins dependencies.
+**Status: Accepted (Phase 2 approved by the owner, 30 October 2026).** Evidence, measurements and limitations are in the Phase 2 report. The [master plan](../master-plan.md) gives the product context. Version numbers are those verified on the date above; Phase 3 re-checks them when it pins dependencies.
 
 ## Context
 
@@ -39,7 +39,7 @@ Sylf Native must deliver three Spaces (Home, Workspace, World) as a premium, lar
 | Authentication | A new **native session** mode on the existing backend (Phase 11–12). Tokens are kept in secure storage, preserving the `tokenVersion` revocation guarantees of `lib/auth-server.ts`. Web cookie behavior is unchanged. |
 | Background timer, audio and notifications | Native modules: an iOS Live Activity/ActivityKit plus local notifications, and an Android foreground service plus notifications. A durable native timer journal (SQLite) mirrors `lib/timer-sync.ts` semantics. Audio uses a native player with background playback. |
 | World game engine | **Deferred to Phase 15.** Phase 9 builds an engine-agnostic `WorldHost` (mount, suspend, save, teardown, memory report) with a placeholder viewport. Shortlist: Godot via LibGodot embedding, Unity as a Library, or a WebGPU/WebGL JS engine. |
-| Repository | A new top-level `native/` npm workspace with its **own lockfile and dependency tree**. Sylf `lib/` is consumed in place through a validated Metro resolver rule, and the root web package is unchanged. See the [report's repository proposal](../reports/phase-2/report.md#4-proposed-repository-structure-and-package-boundaries). |
+| Repository | A new top-level `native/` npm workspace with its **own lockfile and dependency tree**. Sylf `lib/` is consumed in place through a validated Metro resolver rule, and the root web package is unchanged. See the report's repository proposal. |
 | Builds and deployment | EAS Build (cloud) or local Gradle/Xcode for mobile, with EAS Update for JS-only updates where store policy allows. Desktop uses electron-builder (or Electron Forge) with signed and notarized DMG/MSIX and an update channel. All pipelines are set up in Phase 17. |
 
 ## Why this is the simplest architecture that meets the whole vision

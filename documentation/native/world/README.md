@@ -1,6 +1,6 @@
 # Sylf World
 
-**Phases 9 and 10, 31 October 2026.** The current contract for the World Space in Sylf Native: a lobby at the gate, and the foundation a game will plug into. Source wins if anything here disagrees: [`native/packages/spaces/src/world`](../../../native/packages/spaces/src/world/) and [`native/apps/sylf/src/spaces/world`](../../../native/apps/sylf/src/spaces/world/). Decisions are in [ADR 0007](../decisions/0007-world-lobby-and-host.md), and the evidence is in the [Phase 9 report](../reports/phase-9/report.md).
+**Phases 9 and 10, 31 October 2026.** The current contract for the World Space in Sylf Native: a lobby at the gate, and the foundation a game will plug into. Source wins if anything here disagrees: [`native/packages/spaces/src/world`](../../../native/packages/spaces/src/world/) and [`native/apps/sylf/src/spaces/world`](../../../native/apps/sylf/src/spaces/world/). Decisions are in [ADR 0007](../decisions/0007-world-lobby-and-host.md), and the evidence is in the Phase 9 report.
 
 Labels: **Confirmed** came from the owner's brief or master plan. **Proposed** is a decision from this phase the owner can still change.
 

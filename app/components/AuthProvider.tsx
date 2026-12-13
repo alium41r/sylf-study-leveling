@@ -112,6 +112,9 @@ function areUserStatsEqual(previous: UserStats, next: UserStats): boolean {
   return isDeepEqual(previous, next);
 }
 
+/** A tab that returns from hiding re-reads the account's stats when its last read is older than this. */
+export const STATS_REVALIDATE_AFTER_HIDDEN_MS = 20_000;
+
 function isDocumentVisible(): boolean {
   return (
     typeof document === "undefined" ||
@@ -158,8 +161,9 @@ export function AuthProvider({
   const needsRetry = useRef(false);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef(true);
-  const inflightRefresh = useRef<{ epoch: number; sequence: number; promise: Promise<void> } | null>(null);
+  const inflightRefresh = useRef<{ epoch: number; sequence: number; promise: Promise<void>; again: boolean } | null>(null);
   const refreshStatsRef = useRef<() => Promise<void>>(async () => {});
+  const lastReadAtRef = useRef(0);
 
   const clearRetryTimer = useCallback(() => {
     if (retryTimerRef.current !== null) {
@@ -234,6 +238,9 @@ export function AuthProvider({
   const refreshStats = useCallback(async (overrideEpoch?: number) => {
     const epoch = overrideEpoch ?? updateEpoch.current;
     if (inflightRefresh.current && inflightRefresh.current.epoch === epoch) {
+      // A caller asking now wants the server's state as of now. The read already in flight may have been answered before
+      // the change that prompted this call (a settled study session), so read once more when it finishes.
+      inflightRefresh.current.again = true;
       return inflightRefresh.current.promise;
     }
     clearRetryTimer();
@@ -247,6 +254,7 @@ export function AuthProvider({
           // An older read must not undo Apply/equip, login or logout.
           if (epoch !== updateEpoch.current || sequence !== refreshSequence.current) return;
           needsRetry.current = false;
+          lastReadAtRef.current = Date.now();
           clearRetryTimer();
           if (owner.current !== null && owner.current !== data.id) { clearClientCache(); clearPixelCreations(); }
           owner.current = data.id;
@@ -282,8 +290,12 @@ export function AuthProvider({
         }
       }
     })();
-    inflightRefresh.current = { epoch, sequence, promise };
-    return promise;
+    const entry = { epoch, sequence, promise: undefined as unknown as Promise<void>, again: false };
+    entry.promise = promise.then(() => {
+      if (entry.again && isMountedRef.current && epoch === updateEpoch.current) return refreshStatsRef.current();
+    });
+    inflightRefresh.current = entry;
+    return entry.promise;
   }, [clearRetryTimer, scheduleRetry]);
 
   useEffect(() => {
@@ -294,6 +306,7 @@ export function AuthProvider({
   useEffect(() => {
     let cancelled = false;
     isMountedRef.current = true;
+    if (lastReadAtRef.current === 0) lastReadAtRef.current = Date.now();
     if (initialUser?.id) {
       void setClientCacheOwner(initialUser.id);
     }
@@ -311,7 +324,10 @@ export function AuthProvider({
     };
     const visible = () => {
       if (isDocumentVisible()) {
-        retry();
+        // Another tab or device may have settled study time while this tab was hidden; its totals are only as new as the
+        // last read.
+        if (!needsRetry.current && Date.now() - lastReadAtRef.current > STATS_REVALIDATE_AFTER_HIDDEN_MS) void refreshStats();
+        else retry();
       } else {
         clearRetryTimer();
       }

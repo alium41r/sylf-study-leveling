@@ -64,7 +64,7 @@ export default function TimerSyncWorker() {
       syncRetrySchedule(status.pending);
     });
     const accepted = sync.onAccepted(() => {
-      for (const key of ["/api/subjects", "/api/quests", "/api/user/stats", "/api/goals", "/api/calendar"]) invalidateClientCache(key);
+      for (const key of ["/api/subjects", "/api/quests", "/api/user/stats", "/api/goals", "/api/calendar", "/api/user/detailed-stats", "/api/profile/", "profile:"]) invalidateClientCache(key);
       // The dashboard bootstrap carries today's study totals and is re-seeded into the account on every page that reads it;
       // left cached it replays the pre-session totals for up to two minutes.
       invalidateClientKeys(["/api/dashboard/bootstrap", `dashboard_bootstrap:${ownerId}`]);

@@ -61,7 +61,7 @@ export function FriendRequestsModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 md:p-4"
     >
       {/* Backdrop */}
       <motion.div
@@ -79,22 +79,22 @@ export function FriendRequestsModal({
         initial="initial"
         animate="animate"
         exit="exit"
-        className="system-card relative w-full max-w-xl p-5 sm:p-6 z-10 flex flex-col max-h-[85vh] shadow-2xl border border-border-subtle bg-bg-panel/95 backdrop-blur-xl rounded-2xl"
+        className="system-card relative w-full max-w-xl p-3.5 md:p-6 z-10 flex flex-col max-h-[85dvh] shadow-2xl border border-border-subtle bg-bg-panel/95 backdrop-blur-xl rounded-xl md:rounded-2xl"
       >
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="absolute top-4 right-4 w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors"
+          className="absolute top-3 right-3 md:top-4 md:right-4 w-8 h-8 rounded-lg flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-white/[0.06] transition-colors"
         >
           ✕
         </button>
 
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-border-subtle pr-8">
+        <div className="flex items-center justify-between pb-3 mb-3 md:pb-4 md:mb-4 border-b border-border-subtle pr-8">
           <div>
-            <h2 className="text-xl font-bold font-serif uppercase tracking-wider text-accent-text-light">
+            <h2 className="text-lg md:text-xl font-bold font-serif uppercase tracking-wider text-accent-text-light">
               Friend Requests
             </h2>
             <p className="text-xs text-text-muted font-sans">

@@ -294,6 +294,34 @@
   font-size: calc(12.5px * var(--social-text-scale, 1));
 }
 
+@media (max-width: 767px) {
+  .root {
+    min-height: 260px;
+    padding: 18px 14px;
+    gap: 18px;
+  }
+
+  .center {
+    gap: 10px;
+  }
+
+  .title {
+    font-size: calc(17px * var(--social-text-scale, 1));
+  }
+
+  .join {
+    min-width: 150px;
+    height: 44px;
+    margin-top: 6px;
+    padding: 0 22px;
+    font-size: calc(14px * var(--social-text-scale, 1));
+  }
+
+  .loading {
+    min-height: 260px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .joinLive::after {
     animation: none;

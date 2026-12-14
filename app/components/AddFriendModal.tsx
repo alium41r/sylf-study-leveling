@@ -89,7 +89,7 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 md:p-4"
     >
       {/* Backdrop */}
       <motion.div
@@ -107,17 +107,17 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
         initial="initial"
         animate="animate"
         exit="exit"
-        className="system-card relative w-full max-w-md p-6 z-10 flex flex-col max-h-[80vh] shadow-2xl"
+        className="system-card relative w-full max-w-md p-4 md:p-6 z-10 flex flex-col max-h-[85dvh] md:max-h-[80vh] shadow-2xl"
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-text-muted hover:text-text-primary transition-colors"
+          className="absolute top-3 right-3 md:top-4 md:right-4 text-text-muted hover:text-text-primary transition-colors"
         >
           ✕
         </button>
 
         <h2
-          className="text-xl font-bold mb-4 font-sans uppercase tracking-wide text-accent-text-light"
+          className="text-lg md:text-xl font-bold mb-3 md:mb-4 font-sans uppercase tracking-wide text-accent-text-light"
         >
           ADD FRIEND
         </h2>

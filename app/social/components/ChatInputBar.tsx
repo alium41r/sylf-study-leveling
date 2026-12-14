@@ -84,7 +84,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
   };
 
   return (
-    <div className="p-2.5 sm:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0 relative bg-[var(--aloft-plane,var(--surface-1))]">
+    <div className="p-2 md:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0 relative bg-[var(--aloft-plane,var(--surface-1))]">
       {/* ─── Categorized Emoji Picker Drawer ─────────────────── */}
       <AnimatePresence>
         {showEmojiPicker && (

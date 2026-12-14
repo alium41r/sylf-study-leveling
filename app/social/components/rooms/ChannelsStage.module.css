@@ -1501,6 +1501,273 @@
   color: var(--aloft-ink-faint, var(--text-muted));
 }
 
+/* ─── Mobile (< 768px) Compact Sizing ────────────────────────────── */
+
+@media (max-width: 767px) {
+  .stageHeader {
+    min-height: 44px;
+    padding: 7px 12px;
+    gap: 8px;
+  }
+
+  .stageTitle {
+    font-size: calc(16px * var(--social-text-scale, 1));
+  }
+
+  .stageTopic {
+    font-size: calc(11.5px * var(--social-text-scale, 1));
+    padding-left: 8px;
+    max-width: 180px;
+  }
+
+  .stageActions {
+    gap: 6px;
+  }
+
+  .btnAccent,
+  .btnSecondary {
+    min-height: 30px;
+    padding: 4px 10px;
+    gap: 5px;
+    font-size: calc(12px * var(--social-text-scale, 1));
+    border-radius: 8px;
+  }
+
+  .btnGhost {
+    height: 26px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: calc(11.5px * var(--social-text-scale, 1));
+  }
+
+  .stageBody {
+    padding: 10px 12px 14px;
+    gap: 10px;
+  }
+
+  .storiesSection {
+    gap: 6px;
+  }
+
+  .sectionEyebrow {
+    font-size: calc(11px * var(--social-text-scale, 1));
+  }
+
+  .storiesStrip {
+    gap: 10px;
+    padding: 1px 0 2px;
+  }
+
+  .storyBtn {
+    min-width: 52px;
+    max-width: 64px;
+    gap: 4px;
+  }
+
+  .storyRing {
+    width: 48px;
+    height: 48px;
+    padding: 2px;
+  }
+
+  .storyPlusBadge {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
+  }
+
+  .storyLabel {
+    font-size: 10.5px;
+    max-width: 64px;
+  }
+
+  .emptyServerBox {
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .emptyServerText {
+    font-size: calc(12px * var(--social-text-scale, 1));
+    line-height: 1.35;
+  }
+
+  .emptyServerActions {
+    gap: 6px;
+  }
+
+  .compactServerStrip {
+    padding: 6px 10px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .requestsSection {
+    gap: 6px;
+  }
+
+  .requestsGrid {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .requestCard {
+    padding: 8px 10px;
+    gap: 8px;
+    border-radius: 10px;
+  }
+
+  .rosterControls {
+    gap: 7px;
+  }
+
+  .filterPills {
+    width: 100%;
+    gap: 5px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filterPills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filterPill {
+    height: 28px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: calc(11.5px * var(--social-text-scale, 1));
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .rosterRightControls {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .inlineSearch {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+
+  .searchInset {
+    height: 30px;
+    padding: 0 24px 0 28px;
+    font-size: calc(12px * var(--social-text-scale, 1));
+    border-radius: 8px;
+  }
+
+  .sortSelect {
+    height: 30px;
+    line-height: 30px;
+    padding: 0 24px 0 9px;
+    font-size: calc(11.5px * var(--social-text-scale, 1));
+    border-radius: 8px;
+  }
+
+  .friendsGrid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .friendCard {
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 11px;
+  }
+
+  .friendIdentityBtn {
+    gap: 10px;
+  }
+
+  .friendStatsBox {
+    padding: 6px 10px;
+    border-radius: 8px;
+  }
+
+  .friendActions {
+    gap: 6px;
+  }
+
+  .channelSearchBar {
+    padding: 6px 12px;
+    gap: 6px;
+  }
+
+  .messagesFeed {
+    padding: 10px 12px;
+    gap: 2px;
+  }
+
+  .channelIntro {
+    padding: 10px 0 12px;
+    margin-bottom: 8px;
+    gap: 4px;
+  }
+
+  .messageRow {
+    gap: 8px;
+    padding: 3px 6px;
+  }
+
+  .messageHoverTime {
+    display: none;
+  }
+
+  .composerWrap {
+    padding: 6px 10px 10px;
+  }
+
+  .composerForm {
+    padding: 6px 8px 6px 10px;
+    gap: 6px;
+    border-radius: 10px;
+  }
+
+  .composerInput {
+    font-size: calc(13px * var(--social-text-scale, 1));
+  }
+
+  .sidePanelHead {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
+  .sidePanelBody {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .sideCard {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .quickDialog {
+    width: calc(100vw - 16px);
+    max-height: min(460px, calc(100dvh - 32px));
+    border-radius: 14px;
+  }
+
+  .quickSearchHead {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .quickSearchInput {
+    font-size: 14px;
+  }
+
+  .quickFooter {
+    padding: 7px 12px;
+    font-size: 11px;
+  }
+}
+
 /* ─── Reduced Motion Rules ──────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {

@@ -812,9 +812,42 @@
     grid-template-columns: auto 1fr;
   }
 
-
   .hudRight {
     justify-content: flex-end;
+  }
+
+  .modalLayer {
+    padding: 10px;
+  }
+
+  .modal {
+    border-radius: 16px;
+    max-height: calc(100dvh - 20px);
+  }
+
+  .modalBanner {
+    padding: 12px 14px;
+  }
+
+  .modalTitle {
+    font-size: 22px;
+  }
+
+  .modalClose {
+    top: 10px;
+    right: 10px;
+  }
+
+  .searchWrap {
+    margin: 10px 12px 6px;
+  }
+
+  .modalFoot {
+    padding: 10px 12px;
+  }
+
+  .buddy {
+    --buddy: 96px;
   }
 }
 

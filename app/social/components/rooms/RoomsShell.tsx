@@ -434,9 +434,7 @@ export function RoomsShell({
         className={styles.root}
       >
         <div className={styles.mobileShell}>
-          <div className={styles.mobileStageWrap}>{stageNode}</div>
-
-          <nav aria-label="Social mobile navigation" className={styles.mobileBottomBar}>
+          <nav aria-label="Social mobile navigation" className={styles.mobileTopBar}>
             <button
               type="button"
               className={`${styles.mobileTabBtn} ${
@@ -444,7 +442,7 @@ export function RoomsShell({
               }`}
               onClick={() => setMobileDrawerOpen(true)}
             >
-              <Menu size={18} />
+              <Menu size={15} />
               <span>Rooms</span>
             </button>
 
@@ -455,7 +453,7 @@ export function RoomsShell({
               }`}
               onClick={openFriendsView}
             >
-              <Users size={18} />
+              <Users size={15} />
               <span>People</span>
             </button>
 
@@ -467,7 +465,7 @@ export function RoomsShell({
               onClick={openFocusPartyView}
             >
               <Flame
-                size={18}
+                size={15}
                 style={hasActiveParty ? { color: "var(--sr-accent-ink)" } : undefined}
               />
               <span>Room</span>
@@ -478,7 +476,7 @@ export function RoomsShell({
               className={styles.mobileTabBtn}
               onClick={() => setQuickSearchOpen(true)}
             >
-              <Search size={18} />
+              <Search size={15} />
               <span>Search</span>
             </button>
 
@@ -487,10 +485,12 @@ export function RoomsShell({
               className={styles.mobileTabBtn}
               onClick={() => openSettings("account")}
             >
-              <Settings size={18} />
+              <Settings size={15} />
               <span>Settings</span>
             </button>
           </nav>
+
+          <div className={styles.mobileStageWrap}>{stageNode}</div>
 
           {mobileDrawerOpen && (
             <>

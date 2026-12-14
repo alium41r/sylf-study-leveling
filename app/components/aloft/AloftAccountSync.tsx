@@ -18,14 +18,25 @@ export type SyncStatus = "idle" | "saving" | "saved" | "failed";
 interface SyncState { status: SyncStatus }
 interface Marker { userId: number; accent: string; ground: string }
 
-let state: SyncState = { status: "idle" };
+const IDLE_SYNC_STATE: SyncState = { status: "idle" };
+let state: SyncState = IDLE_SYNC_STATE;
 const listeners = new Set<() => void>();
 const setState = (next: SyncState) => { state = next; listeners.forEach((listener) => listener()); };
 let retryHandler: (() => void) | null = null;
 
+function subscribeSync(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+const getSyncSnapshot = () => state;
+const getServerSyncSnapshot = () => IDLE_SYNC_STATE;
+const triggerSyncRetry = () => retryHandler?.();
+
 export function useAloftSync(): SyncState & { retry: () => void } {
-  const current = useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => state, () => state);
-  return { ...current, retry: () => retryHandler?.() };
+  const current = useSyncExternalStore(subscribeSync, getSyncSnapshot, getServerSyncSnapshot);
+  return { status: current.status, retry: triggerSyncRetry };
 }
 
 function readMarker(userId: number): Marker | null {

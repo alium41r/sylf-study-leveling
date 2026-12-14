@@ -151,6 +151,11 @@ export function RankingsSettingsScreen() {
         staleMs: 120_000,
         storageKey: `rankings:${userId}:${sortBy}`,
         forceFresh: attempt > 0,
+        onUpdate: (updated) => {
+          if (active && updated) {
+            setResponse({ key: requestKey, data: updated, error: false });
+          }
+        },
       }
     )
       .then((result) => {

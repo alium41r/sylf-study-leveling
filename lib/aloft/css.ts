@@ -3,7 +3,7 @@
 // The web already routes almost every color through a shared semantic token layer (--app-canvas, --surface-1, --text-primary,
 // --accent-primary ...). Rather than teach hundreds of stylesheets about Aloft, this compiler fills that layer from the solved
 // Aloft palette, and adds the Aloft-only axes (shape, material, density, type, motion, icons, marker) as --aloft-* tokens plus
-// the Tailwind theme variables (--radius-*, --shadow-*, --spacing, --font-*), so every page follows the theme with no per-page code.
+// the Tailwind theme variables (--radius-*, --shadow-*, --font-*), so every page follows the theme with no per-page code.
 import { MATERIALS, SHAPES, DENSITIES, MARKERS, MOTION_CHARACTERS, INTENSITIES, RAMPS, ICON_STYLES, type Elevation, type MaterialTokens, type SpringTokens, type ThemeAxes } from "./axes";
 import { FONT_FAMILIES, type FontFamily, type FontId } from "./fonts";
 import { resolveGlass, type GlassBackdrop, type ResolvedGlass } from "./glass";
@@ -227,12 +227,15 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
 
     // ── Aloft: density, space, control ────────────────────────
     "--aloft-density": String(density.space),
+    "--aloft-density-scale": String(density.space),
+    "--aloft-space": `${+(0.25 * density.space).toFixed(4)}rem`,
     "--aloft-control": px(density.control.pointer), "--aloft-control-touch": px(density.control.touch),
     "--aloft-row": px(density.row.pointer), "--aloft-row-touch": px(density.row.touch),
 
     // ── Aloft: icons and marker ───────────────────────────────
     "--aloft-icon-stroke": String(icon.stroke), "--aloft-icon-cap": icon.cap, "--aloft-icon-join": icon.join === "miter" ? "miter" : "round",
     "--aloft-marker-width": px(marker.width), "--aloft-marker-height": px(marker.height), "--aloft-marker-radius": px(marker.radius),
+    "--aloft-marker-half": px((marker.rotate !== 0 ? marker.width * Math.SQRT2 : marker.width) / 2),
     "--aloft-marker-rotate": `${marker.rotate}deg`, "--aloft-marker-glow": marker.glow ? `0 0 10px ${accent.mote}` : "none",
     "--aloft-marker-gloss": marker.gloss ? `radial-gradient(circle at 32% 28%, ${glass?.specular ?? "rgba(255, 255, 255, 0.6)"} 0%, transparent 46%)` : "none",
 
@@ -275,7 +278,6 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
   vars["--font-mono"] = "var(--aloft-font-instrument)";
   vars["--radius-xs"] = px(r.xs); vars["--radius-sm"] = px(r.xs); vars["--radius-md"] = px(r.sm); vars["--radius-lg"] = px(r.md);
   vars["--radius-xl"] = px(r.lg); vars["--radius-2xl"] = px(r.xl); vars["--radius-3xl"] = px(Math.round(r.xl * 1.3)); vars["--radius-4xl"] = px(Math.round(r.xl * 1.7));
-  vars["--spacing"] = `${+(0.25 * density.space).toFixed(4)}rem`;
   const raised = withRing(shadows.raised);
   const float = withRing(shadows.float);
   vars["--shadow-2xs"] = raised === NO_SHADOW ? NO_SHADOW : raised; vars["--shadow-xs"] = vars["--shadow-2xs"]; vars["--shadow-sm"] = vars["--shadow-2xs"]; vars["--shadow-md"] = vars["--shadow-2xs"];

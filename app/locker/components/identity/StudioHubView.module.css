@@ -16,7 +16,7 @@
 .banner img { width:100%; height:100%; object-fit:cover; }
 .profileBody { padding:22px; }
 .profileIdentity { display:flex; align-items:center; gap:12px; margin-bottom:15px; }
-.profileIdentity > img, .avatar { width:64px; height:64px; border-radius:50%; object-fit:cover; }
+.profileIdentity > img, .avatar { width:64px; height:64px; border-radius:var(--aloft-radius-full); object-fit:cover; }
 .avatar { display:grid; place-items:center; background:var(--surface-raised); border:1px solid var(--border-subtle); }
 .profileIdentity span { color:var(--text-secondary); font-size:12px; }
 .pending { display:flex; gap:12px; align-items:center; border-top:1px solid var(--border-subtle); margin-top:20px; padding-top:16px; font-size:13px; }

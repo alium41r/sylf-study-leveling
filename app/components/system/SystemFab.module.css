@@ -22,11 +22,11 @@
   outline-offset: 5px;
 }
 
-/* Keep the enlarged character inside the pointer's hover target. */
+/* Keep the hover buffer tight to the launcher so it never swallows clicks on bottom-right page controls. */
 .launcher[data-attentive="true"]::after {
   content: '';
   position: absolute;
-  inset: -28px -6px 0 -24px;
+  inset: -4px;
   border-radius: 50%;
 }
 

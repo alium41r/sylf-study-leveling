@@ -221,6 +221,9 @@ describe("Profile System APIs", () => {
 
       vi.spyOn(prisma, "$transaction").mockImplementation((async (run: (tx: typeof prisma) => unknown) => run(prisma)) as never);
       const lock = vi.spyOn(prisma, "$queryRaw").mockResolvedValue([] as never);
+      vi.spyOn(prisma.user, "findUnique").mockResolvedValue({
+        characterConfig: {},
+      } as never);
       vi.spyOn(prisma.user, "update").mockResolvedValue({
         id: 999,
         username: "hunter_test",

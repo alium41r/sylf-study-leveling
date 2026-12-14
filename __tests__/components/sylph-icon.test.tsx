@@ -50,12 +50,13 @@ describe("Overlay & Focus Party safe centering CSS contracts", () => {
     expect(css).toMatch(/\.dialogShell\s*\{[\s\S]*max-width:\s*880px;[\s\S]*margin:\s*auto;/);
   });
 
-  it("centers Focus Party timer across the viewport with symmetric desktop tracks", () => {
+  it("centers Focus Party timer across the viewport with desktop grid tracks", () => {
     const css = fs.readFileSync(
       path.join(root, "app/social/components/focus-party/FocusParty.module.css"),
       "utf8"
     );
-    expect(css).toMatch(/\.roomBody\s*\{[\s\S]*grid-template-columns:\s*300px minmax\(0, 1fr\) 300px;/);
-    expect(css).toMatch(/\.roomStage\s*\{[\s\S]*align-items:\s*center;[\s\S]*justify-content:\s*safe center;/);
+    expect(css).toMatch(/\.roomBody\s*\{[\s\S]*grid-template-columns:\s*300px minmax\(0, 1fr\);/);
+    expect(css).toMatch(/\.roomStage\s*\{[\s\S]*grid-column:\s*1 \/ -1;[\s\S]*display:\s*flex;[\s\S]*flex-direction:\s*column;/);
+    expect(css).toMatch(/\.roomStage\[data-timer-align="left"\]\s*\{[\s\S]*grid-column:\s*2;/);
   });
 });

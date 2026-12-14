@@ -272,6 +272,8 @@
   color: var(--muted);
   font-size: 15px;
   line-height: 1.8;
+  max-width: 580px;
+  margin: 0 auto;
 }
 .heroActions {
   display: flex;

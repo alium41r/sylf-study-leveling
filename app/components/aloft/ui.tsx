@@ -47,8 +47,9 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
     if (!root.current || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(place);
     observer.observe(root.current);
+    for (const el of root.current.querySelectorAll('[role="radio"]')) observer.observe(el);
     return () => observer.disconnect();
-  }, [place]);
+  }, [place, options.length]);
   const index = Math.max(0, options.findIndex((option) => option.value === value));
   return (
     <div ref={root} role="radiogroup" aria-label={label} className={cx(styles.segmented, className)}>
@@ -206,7 +207,7 @@ export function ProgressBar({ value, label, showValue }: { value: number; label:
       <div className={styles.progressHead}><span>{label}</span>{showValue ? <span data-instrument>{percent}%</span> : null}</div>
       <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className={styles.progressTrack}>
         <span className={styles.progressFill} style={{ width: `${percent}%` }} />
-        <span className={styles.progressMark} style={{ left: `${percent}%` }}><Marker /></span>
+        <span className={styles.progressMark} style={{ left: `clamp(var(--aloft-marker-half, 4px), ${percent}%, calc(100% - var(--aloft-marker-half, 4px)))` }}><Marker /></span>
       </div>
     </div>
   );

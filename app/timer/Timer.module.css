@@ -348,12 +348,11 @@
   gap: 1rem;
   position: relative;
   z-index: 1;
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .itemCard:hover {
   z-index: 2;
-  transform: translateX(2px);
   border-color: var(--line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.14);
 }
@@ -361,7 +360,6 @@
 .itemCardOpenMenu,
 .itemCard:has(.dropdownMenu) {
   z-index: 50 !important;
-  transform: none !important;
   border-color: var(--line);
 }
 
@@ -389,14 +387,13 @@
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .playBtn:hover {
   background: var(--accent-dim);
   border-color: var(--accent-strong);
   color: var(--accent-strong);
-  transform: scale(1.05);
   box-shadow: 0 2px 10px var(--accent-dim);
 }
 
@@ -412,6 +409,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
   flex: 1;
 }
 
@@ -1065,7 +1063,7 @@
   border-radius: var(--aloft-radius-sm);
   cursor: pointer;
   box-shadow: 0 4px 15px -3px var(--accent-dim);
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, opacity 180ms ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1082,7 +1080,6 @@
 .btnSubmit:hover:not(:disabled) {
   background: var(--accent, #b7cbf7);
   color: var(--accent-fg, var(--accent-foreground, #ffffff)) !important;
-  transform: translateY(-1px);
   box-shadow: 0 6px 20px -2px var(--accent-mid);
   filter: brightness(1.08);
 }
@@ -1096,7 +1093,6 @@
 .btnSubmit:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
 }
 
 /* ─── Empty States ─────────────────────────────────────────── */
@@ -1502,7 +1498,8 @@
     display: none !important;
   }
 
-  .itemMeta {
+  .itemMeta,
+  .itemNote {
     white-space: normal;
     overflow-wrap: anywhere;
   }

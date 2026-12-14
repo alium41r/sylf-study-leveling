@@ -68,7 +68,7 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 2px 8px var(--shadow-sm, rgba(0, 0, 0, 0.2));
   display: inline-flex;
   align-items: center;
@@ -79,12 +79,11 @@
 .choice:hover {
   border-color: var(--accent-primary-mid);
   background: var(--accent-primary-dim, rgba(124, 58, 237, 0.12));
-  transform: translateY(-1px);
   box-shadow: 0 4px 14px var(--shadow-ambient, rgba(0, 0, 0, 0.3));
 }
 
 .choice:active {
-  transform: scale(0.98);
+  filter: brightness(0.94);
 }
 
 /*

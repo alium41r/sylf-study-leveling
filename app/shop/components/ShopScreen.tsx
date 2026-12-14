@@ -1,7 +1,7 @@
 "use client";
 import { OwnCompanionPreview } from "@/app/components/companion/OwnCompanionPreview";
 
-/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect, react-hooks/preserve-manual-memoization */
+/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect */
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -9,6 +9,7 @@ import { useAuth } from "@/app/components/AuthProvider";
 import { useRouter } from "next/navigation";
 import { CharacterConfig } from "@/lib/character-traits";
 import { fetchCachedJSON, invalidateClientKeys } from "@/lib/client-data-cache";
+import { apiFetch } from "@/lib/api-transport";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import {
   CardGridSkeleton,
@@ -151,6 +152,34 @@ export function ShopScreen() {
 
   // ─── Data Fetching ──────────────────────────────────────────
 
+  const applyShopData = useCallback(
+    (data: { catalog: any[]; inventory: any[] } | null) => {
+      if (!data) return;
+      if (Array.isArray(data.catalog)) {
+        setCatalog(data.catalog);
+      }
+
+      if (Array.isArray(data.inventory)) {
+        const idSet = new Set<number>();
+        const skuSet = new Set<string>();
+        const quantities: Record<number, number> = {};
+
+        data.inventory.forEach((inv: any) => {
+          idSet.add(inv.itemId);
+          quantities[inv.itemId] = inv.quantity || 1;
+          if (inv.item?.sku) {
+            skuSet.add(inv.item.sku);
+          }
+        });
+
+        setOwnedItemIds(idSet);
+        setOwnedSkus(skuSet);
+        setOwnedQuantities(quantities);
+      }
+    },
+    []
+  );
+
   const fetchShopData = useCallback(async () => {
     if (!userId) return;
     try {
@@ -163,38 +192,21 @@ export function ShopScreen() {
       }>(
         "/api/shop",
         {},
-        { ttlMs: 30_000, staleMs: 300_000, storageKey: `shop:data:${userId}` }
+        {
+          ttlMs: 30_000,
+          staleMs: 300_000,
+          storageKey: `shop:data:${userId}`,
+          onUpdate: applyShopData,
+        }
       );
 
-      if (data) {
-        if (Array.isArray(data.catalog)) {
-          setCatalog(data.catalog);
-        }
-
-        if (Array.isArray(data.inventory)) {
-          const idSet = new Set<number>();
-          const skuSet = new Set<string>();
-          const quantities: Record<number, number> = {};
-
-          data.inventory.forEach((inv: any) => {
-            idSet.add(inv.itemId);
-            quantities[inv.itemId] = inv.quantity || 1;
-            if (inv.item?.sku) {
-              skuSet.add(inv.item.sku);
-            }
-          });
-
-          setOwnedItemIds(idSet);
-          setOwnedSkus(skuSet);
-          setOwnedQuantities(quantities);
-        }
-      }
+      applyShopData(data);
     } catch (err) {
       console.error("Failed to fetch shop data:", err);
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, applyShopData]);
 
   useEffect(() => {
     if (authLoading || !userId) {
@@ -355,7 +367,7 @@ export function ShopScreen() {
     setFeedback(null);
 
     try {
-      const res = await fetch("/api/shop/purchase", {
+      const res = await apiFetch("/api/shop/purchase", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -601,7 +613,7 @@ export function ShopScreen() {
           {/* ═══ Left Column: Categories, Search, Cards (8 cols) ═══ */}
           <div className="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
             {/* Category Navigation Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+            <div className="flex flex-wrap items-center gap-2 pb-2">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -609,7 +621,7 @@ export function ShopScreen() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`${styles.tabBtn} ${isActive ? styles.tabBtnActive : styles.tabBtnInactive}`}
+                    className={`shrink-0 whitespace-nowrap ${styles.tabBtn} ${isActive ? styles.tabBtnActive : styles.tabBtnInactive}`}
                   >
                     <Icon className="w-4 h-4" />
                     <span>{tab.label}</span>

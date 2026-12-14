@@ -31,7 +31,20 @@ if (fs.existsSync(envPath)) {
 
 const connectionString = env.DIRECT_URL || process.env.DIRECT_URL;
 
-describe("Focus Backgrounds — Phase 5B: Live Database Cascade & Deletion Triggers", () => {
+let dbAvailable = false;
+if (connectionString) {
+  const probe = new pg.Pool({ connectionString, connectionTimeoutMillis: 1500 });
+  try {
+    await probe.query("SELECT 1");
+    dbAvailable = true;
+  } catch {
+    dbAvailable = false;
+  } finally {
+    await probe.end().catch(() => {});
+  }
+}
+
+describe.skipIf(!dbAvailable)("Focus Backgrounds — Phase 5B: Live Database Cascade & Deletion Triggers", () => {
   let pool: pg.Pool;
 
   beforeAll(() => {

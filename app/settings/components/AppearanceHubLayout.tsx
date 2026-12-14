@@ -17,7 +17,7 @@ export function AppearanceHubLayout({
   title,
   children,
 }: {
-  title: "Appearance" | "Backdrops";
+  title: "Appearance" | "Calendar" | "Backdrops";
   children: ReactNode;
 }) {
   return (

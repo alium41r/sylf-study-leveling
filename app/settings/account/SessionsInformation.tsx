@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ConfirmationModal } from "../../components/ConfirmationModal";
 import { SettingsRowGroup } from "../../components/SettingsRowGroup";
 import { SettingsRow } from "../../components/SettingsRow";
@@ -48,32 +48,61 @@ export default function SessionsInformation() {
     isOpen: false,
     sessionId: null,
   });
+  const mountedRef = useRef(true);
+  const requestGenRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const fetchSessions = useCallback(async () => {
+    const gen = ++requestGenRef.current;
     try {
       setIsLoading(true);
       setError(null);
 
+      const apply = (payload: { sessions?: SessionItem[]; error?: string } | null) => {
+        if (!mountedRef.current || requestGenRef.current !== gen) return;
+        if (payload && !payload.error) {
+          setSessions(payload.sessions || []);
+          setError(null);
+        }
+      };
+
       const data = await fetchCachedJSON<{ sessions?: SessionItem[]; error?: string }>(
         "/api/user/sessions",
         { credentials: "include" },
-        { ttlMs: 20_000, staleMs: 120_000 }
+        { ttlMs: 20_000, staleMs: 120_000, onUpdate: apply }
       );
+      if (!mountedRef.current || requestGenRef.current !== gen) return;
       if (data && !data.error) {
         setSessions(data.sessions || []);
       } else {
         setError(data?.error || "Failed to load sessions");
       }
     } catch (err) {
-      console.error("Error fetching sessions:", err);
-      setError("Unable to connect to session registry.");
+      if (mountedRef.current && requestGenRef.current === gen) {
+        console.error("Error fetching sessions:", err);
+        setError("Unable to connect to session registry.");
+      }
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestGenRef.current === gen) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    fetchSessions();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void fetchSessions();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchSessions]);
 
   const handleRevoke = (id: string) => {

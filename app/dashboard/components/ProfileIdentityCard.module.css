@@ -27,12 +27,13 @@
   position: absolute;
   top: 8px;
   right: 8px;
+  z-index: 3;
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
   border: 1px solid var(--ps-line, var(--line));
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full, 50%);
   background: var(--ps-pill-bg, var(--surface));
   color: var(--ps-ink, var(--ink));
   cursor: pointer;
@@ -61,25 +62,30 @@
 .link {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   min-height: 32px;
   margin-top: 0.4rem;
   padding: 0 0.85rem;
   border: 1px solid var(--ps-line, var(--line));
-  border-radius: 999px;
+  border-radius: var(--aloft-radius-control, 999px);
   background: var(--ps-pill-bg, var(--surface));
   color: var(--ps-ink, var(--ink));
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
 /* Phone-width overview: the column is narrow, so the card tightens. */
 @container (max-width: 620px) {
+  .body { padding: 0 0.65rem 0.9rem; }
+  .edit { top: -76px; right: 6px; width: 28px; height: 28px; }
   .avatarRow { margin-top: -34px; }
   .thought { display: none; }
   .name { font-size: 1.05rem; }
   .handle { display: none; }
   .meta { font-size: 10px; }
-  .link { min-height: 36px; font-size: 11px; }
+  .link { min-height: 34px; padding: 0 0.6rem; font-size: 11px; }
 }

@@ -83,8 +83,8 @@ export function AppearanceStep({
                 <Moon className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-sans font-bold text-sm text-ink m-0">Dark Mode (Default)</h3>
-                <p className="text-xs text-muted m-0">Stealth atmosphere & focused contrast</p>
+                <h3 className="font-sans font-bold text-sm text-text-primary m-0">Dark Mode (Default)</h3>
+                <p className="text-xs text-text-muted m-0">Stealth atmosphere & focused contrast</p>
               </div>
             </div>
             <div
@@ -108,8 +108,8 @@ export function AppearanceStep({
                 <Sun className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-sans font-bold text-sm text-ink m-0">Light Mode</h3>
-                <p className="text-xs text-muted m-0">Clean daylight & high readability</p>
+                <h3 className="font-sans font-bold text-sm text-text-primary m-0">Light Mode</h3>
+                <p className="text-xs text-text-muted m-0">Clean daylight & high readability</p>
               </div>
             </div>
             <div
@@ -171,8 +171,8 @@ export function AppearanceStep({
                 className={`${styles.modeCard} ${isSelected ? styles.modeCardSelected : ""}`}
               >
                 <div>
-                  <h3 className="font-sans font-bold text-sm text-ink m-0">{bg.name}</h3>
-                  <p className="text-xs text-muted m-0">{bg.desc}</p>
+                  <h3 className="font-sans font-bold text-sm text-text-primary m-0">{bg.name}</h3>
+                  <p className="text-xs text-text-muted m-0">{bg.desc}</p>
                 </div>
                 <div
                   className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
@@ -200,7 +200,7 @@ export function AppearanceStep({
         </div>
         <div className="flex flex-col gap-1 min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-sans font-bold text-sm text-ink truncate">
+            <span className="font-sans font-bold text-sm text-text-primary truncate">
               Preview: Daily Quest Complete
             </span>
             <span
@@ -214,7 +214,7 @@ export function AppearanceStep({
               +150 XP
             </span>
           </div>
-          <p className="text-xs text-muted m-0 truncate">
+          <p className="text-xs text-text-muted m-0 truncate">
             {selectedMode === "dark" ? "Dark Mode" : "Light Mode"} • {selectedBackground === "simple" || selectedBackground === "pure-black" ? "Pure Canvas" : selectedBackground === "void" ? "Deep Void" : "Custom Canvas"}
           </p>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ElementType, type ReactNode } from "react";
-import { normalizeAxes, resolveAxes, type AppearanceSnapshot, type AppearanceStore, type CompiledTheme, type Polarity, type ThemeAxes } from "@/lib/aloft";
+import { DEFAULT_PREFERENCE, normalizeAxes, resolveAxes, type AppearanceSnapshot, type AppearanceStore, type CompiledTheme, type Polarity, type ThemeAxes } from "@/lib/aloft";
 import { LiquidGlass } from "./LiquidGlass";
 import { NO_ACCESS, applyCompiled, buildSnapshot, compileCached, compileContext, getAloftStore, mirrorLegacyKeys, resolveMode, writeSnapshot, type BrowserAccess } from "./runtime";
 
@@ -37,6 +37,17 @@ function subscribeAccess(onChange: () => void) {
 const accessKey = () => [matches(QUERIES.dark), matches(QUERIES.contrast), matches(QUERIES.motion), matches(QUERIES.transparency)].map(Number).join("");
 const serverAccessKey = () => "1000";
 
+const SERVER_SNAPSHOT: AppearanceSnapshot = {
+  preference: DEFAULT_PREFERENCE,
+  preview: null,
+  canUndo: false,
+  canRedo: false,
+};
+const getServerSnapshot = () => SERVER_SNAPSHOT;
+const subscribeNoop = () => () => undefined;
+const getHydratedClient = () => true;
+const getHydratedServer = () => false;
+
 /** What the browser asks for, as a stable object: it changes identity only when a media query flips. */
 export function useBrowserAccess(): BrowserAccess {
   const key = useSyncExternalStore(subscribeAccess, accessKey, serverAccessKey);
@@ -45,7 +56,7 @@ export function useBrowserAccess(): BrowserAccess {
 
 export function AloftProvider({ children }: { children: ReactNode }) {
   const store = useMemo(() => getAloftStore(), []);
-  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, getServerSnapshot);
   const access = useBrowserAccess();
   const { preference } = snapshot;
   const axes = useMemo(() => resolveAxes(preference), [preference]);
@@ -59,12 +70,16 @@ export function AloftProvider({ children }: { children: ReactNode }) {
     const ease = !first.current && !theme.reducedMotion;
     first.current = false;
     if (ease) root.classList.add("aloft-switching");
+    else root.classList.remove("aloft-switching");
     applyCompiled(root, theme);
     mirrorLegacyKeys(axes, mode, theme.polarity);
-    const themeColor = document.querySelector('meta[name="theme-color"]:not([media])');
-    if (themeColor) themeColor.setAttribute("content", theme.ground);
+    const themeColorMetas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    themeColorMetas.forEach((meta) => meta.setAttribute("content", theme.ground));
     const timer = ease ? window.setTimeout(() => root.classList.remove("aloft-switching"), 320) : undefined;
-    return () => { if (timer) window.clearTimeout(timer); };
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      root.classList.remove("aloft-switching");
+    };
   }, [theme, axes, mode]);
 
   // The snapshot is what the next visit's boot script paints, so it follows the committed preference (never a gesture).
@@ -108,7 +123,7 @@ export function useAloftStore(): AppearanceStore {
 
 /** True once the browser has taken over from the server render, so a screen can show stored values without a mismatch. */
 export function useHydrated(): boolean {
-  return useSyncExternalStore(() => () => undefined, () => true, () => false);
+  return useSyncExternalStore(subscribeNoop, getHydratedClient, getHydratedServer);
 }
 
 interface ScopeProps {

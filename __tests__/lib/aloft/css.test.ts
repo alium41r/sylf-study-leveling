@@ -29,16 +29,21 @@ describe("Aloft CSS compiler", () => {
     }
   }
 
-  it("makes shape, density and material reach Tailwind's theme variables", () => {
+  it("makes shape, density and material reach Aloft tokens without hijacking Tailwind --spacing", () => {
     const voxel = compileTheme(THEME_PRESETS.voxel.axes, { mode: "dark" }).vars;
     expect(voxel["--radius-xl"]).toBe("0px");
     expect(voxel["--aloft-radius-full"]).toBe("0px");
     expect(voxel["--shadow-lg"]).toContain("4px");
+    expect(parseFloat(voxel["--aloft-marker-half"])).toBeGreaterThan(0);
     const studio = compileTheme(THEME_PRESETS.studio.axes, { mode: "light" }).vars;
     expect(studio["--shadow-md"]).toBe("0 0 #0000");
-    expect(parseFloat(studio["--spacing"])).toBeLessThan(0.25);
+    expect(studio["--spacing"]).toBeUndefined();
+    expect(parseFloat(studio["--aloft-space"])).toBeLessThan(0.25);
+    expect(studio["--aloft-density-scale"]).toBe("0.78");
     const cozy = compileTheme(THEME_PRESETS.cozy.axes, { mode: "light" }).vars;
-    expect(parseFloat(cozy["--spacing"])).toBeGreaterThan(0.25);
+    expect(cozy["--spacing"]).toBeUndefined();
+    expect(parseFloat(cozy["--aloft-space"])).toBeGreaterThan(0.25);
+    expect(cozy["--aloft-density-scale"]).toBe("1.2");
   });
 
   it("only paints glass for the glass material, and makes it solid when transparency is reduced", () => {

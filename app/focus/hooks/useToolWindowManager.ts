@@ -7,9 +7,11 @@ import {
   clampWindowSize,
   loadToolWindowPreferences,
   saveToolWindowPreference,
+  type DockEdge,
   type ResizeArea,
   type WindowBox,
   type WindowSize,
+  type WorkspaceBounds,
 } from "@/lib/focus-tool-window-preference";
 
 
@@ -35,6 +37,8 @@ export interface ManagedToolWindow {
   isFocused: boolean;
   isMinimized: boolean;
   isMaximized: boolean;
+  isDocked: boolean;
+  dockEdge: DockEdge | null;
   /** True when the user has resized this window (height is then fixed, even for the calculator). */
   hasCustomSize: boolean;
   prevRect?: WindowRect;
@@ -59,6 +63,7 @@ interface UseToolWindowManagerProps {
   dockAnchor: DockAnchor;
   minimizedTools: Record<string, boolean>;
   maximizedTools?: Record<string, boolean>;
+  dockedTools?: Partial<Record<NonNullable<ToolType>, DockEdge>>;
 }
 
 export function useToolWindowManager({
@@ -68,6 +73,7 @@ export function useToolWindowManager({
   dockAnchor,
   minimizedTools,
   maximizedTools = {},
+  dockedTools = {},
 }: UseToolWindowManagerProps) {
   // Synchronous initial viewport measurement with safe SSR fallback
   const [viewport, setViewport] = useState<ViewportSize>(() => {
@@ -160,39 +166,46 @@ export function useToolWindowManager({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Determine which tools to display
-  const rawDisplayedTools: NonNullable<ToolType>[] = useMemo(() => {
+  // Determine which floating tools to display + keep docked tools mounted for state retention
+  const floatingDisplayedTools: NonNullable<ToolType>[] = useMemo(() => {
+    const floatingOpen = openTools.filter((t) => !dockedTools[t]);
     if (isMultiToolMode) {
-      if (openTools.length > 0) return openTools.slice(-maxAllowed);
-      if (activeTool) return [activeTool];
+      if (floatingOpen.length > 0) return floatingOpen.slice(-maxAllowed);
+      if (activeTool && !dockedTools[activeTool]) return [activeTool];
       return [];
     }
-    // Single mode: only the active tool (or the last open tool)
-    if (activeTool) return [activeTool];
-    if (openTools.length > 0) return [openTools[openTools.length - 1]];
+    // Single mode: only the active floating tool (or the last floating open tool)
+    if (activeTool && !dockedTools[activeTool]) return [activeTool];
+    if (floatingOpen.length > 0) return [floatingOpen[floatingOpen.length - 1]];
     return [];
-  }, [isMultiToolMode, openTools, activeTool, maxAllowed]);
+  }, [isMultiToolMode, openTools, activeTool, maxAllowed, dockedTools]);
 
-  // Update slot allocations stably
+  const rawDisplayedTools: NonNullable<ToolType>[] = useMemo(() => {
+    const dockedOpen = openTools.filter((t) => Boolean(dockedTools[t]) && !floatingDisplayedTools.includes(t));
+    return [...floatingDisplayedTools, ...dockedOpen];
+  }, [floatingDisplayedTools, openTools, dockedTools]);
+
+  // Update slot allocations stably across floating tools
   const slotAssignments = useMemo(() => {
     const map = slotMapRef.current;
-    const currentTools = rawDisplayedTools;
+    const currentFloating = floatingDisplayedTools;
+    const mountedSet = new Set(rawDisplayedTools);
 
     if (!isMultiToolMode) {
-      // In single mode, the displayed tool is always in primary slot 0
       map.clear();
-      if (currentTools.length > 0) {
-        map.set(currentTools[0], 0);
+      if (currentFloating.length > 0) {
+        map.set(currentFloating[0], 0);
       }
       return map;
     }
 
-    // Clean up tools that are no longer open
-    const currentToolSet = new Set(currentTools);
+    // Clean up tools that are no longer open at all (keep custom positions for docked tools)
+    const floatingSet = new Set(currentFloating);
     for (const tool of Array.from(map.keys())) {
-      if (!currentToolSet.has(tool as NonNullable<ToolType>)) {
+      if (!floatingSet.has(tool as NonNullable<ToolType>)) {
         map.delete(tool);
-        // Clean up custom positions for closed tools
+      }
+      if (!mountedSet.has(tool as NonNullable<ToolType>)) {
         setCustomPositions((prev) => {
           if (!(tool in prev)) return prev;
           const next = { ...prev };
@@ -203,9 +216,9 @@ export function useToolWindowManager({
       }
     }
 
-    // Assign slots to any tools that don't have one yet
+    // Assign slots to any floating tools that don't have one yet
     const usedSlots = new Set(Array.from(map.values()));
-    for (const tool of currentTools) {
+    for (const tool of currentFloating) {
       if (!map.has(tool)) {
         let slot = 0;
         while (usedSlots.has(slot) && slot < maxAllowed) {
@@ -217,10 +230,10 @@ export function useToolWindowManager({
     }
 
     return map;
-  }, [rawDisplayedTools, isMultiToolMode, maxAllowed]);
+  }, [floatingDisplayedTools, rawDisplayedTools, isMultiToolMode, maxAllowed]);
 
-  // Synchronously compute and update Z-stack during render
-  const currentTools = rawDisplayedTools;
+  // Synchronously compute and update Z-stack during render (floating tools)
+  const currentTools = floatingDisplayedTools;
   const currentSet = new Set(currentTools);
   let currentStack = zStackRef.current.filter((t) => currentSet.has(t));
 
@@ -236,6 +249,18 @@ export function useToolWindowManager({
     currentStack = [...currentStack.filter((t) => t !== activeTool), activeTool];
   }
   zStackRef.current = currentStack;
+
+  // Measure the Focus workspace element in viewport coordinates (falls back to full viewport).
+  const getWorkspaceRect = useCallback((): WorkspaceBounds => {
+    if (typeof document !== "undefined") {
+      const wsEl = document.querySelector('[data-focus-workspace="true"]');
+      if (wsEl) {
+        const r = wsEl.getBoundingClientRect();
+        return { left: r.left, top: r.top, width: r.width, height: r.height };
+      }
+    }
+    return { left: 0, top: 0, width: viewport.width, height: viewport.height };
+  }, [viewport]);
 
   // Safe boundary calculation relative to the Focus workspace
   const getSafeBounds = useCallback(
@@ -377,6 +402,17 @@ export function useToolWindowManager({
       const isMinimized = !!minimizedTools[toolId];
       const isMaximized = !!maximizedTools[toolId];
 
+      // True complete fullscreen across both desktop and mobile
+      if (isMaximized) {
+        return {
+          x: 0,
+          y: 0,
+          width: viewport.width,
+          height: viewport.height,
+          zIndex: isFocused ? 62 : 60,
+        };
+      }
+
       if (isMobile) {
         // Mobile bottom sheet layout
         const mobileHeight = isMinimized
@@ -392,17 +428,6 @@ export function useToolWindowManager({
           width: viewport.width,
           height: mobileHeight,
           zIndex: isFocused ? 50 : 45,
-        };
-      }
-
-      // Maximized Desktop layout
-      if (isMaximized) {
-        return {
-          x: 16,
-          y: 72,
-          width: Math.max(320, viewport.width - 32),
-          height: Math.max(300, viewport.height - 150),
-          zIndex: isFocused ? 55 : 50,
         };
       }
 
@@ -504,20 +529,27 @@ export function useToolWindowManager({
 
   // Generate the managed window objects with deterministic rects
   const managedWindows: ManagedToolWindow[] = useMemo(() => {
-    const toolsToRender =
-      isMobile && rawDisplayedTools.length > 1
-        ? rawDisplayedTools.filter((t) => t === activeTool).length > 0
+    const dockedList = rawDisplayedTools.filter((t) => Boolean(dockedTools[t]));
+    const activeFloating =
+      isMobile && floatingDisplayedTools.length > 1
+        ? floatingDisplayedTools.includes(activeTool as NonNullable<ToolType>)
           ? [activeTool as NonNullable<ToolType>]
-          : [rawDisplayedTools[rawDisplayedTools.length - 1]]
-        : rawDisplayedTools;
+          : [floatingDisplayedTools[floatingDisplayedTools.length - 1]]
+        : floatingDisplayedTools;
+    const toolsToRender = [...activeFloating, ...dockedList];
 
     return toolsToRender.map((toolId) => {
+      const dockEdge = dockedTools[toolId] ?? null;
+      const isDocked = Boolean(dockEdge);
       const stack = zStackRef.current;
       const topTool = stack.length > 0 ? stack[stack.length - 1] : activeTool;
-      const isFocused = topTool === toolId || (toolsToRender.length === 1 && (activeTool === toolId || !activeTool));
+      const isFocused =
+        !isDocked &&
+        (topTool === toolId ||
+          (activeFloating.length === 1 && (activeTool === toolId || !activeTool)));
       const slotIndex = isMultiToolMode ? slotAssignments.get(toolId) ?? 0 : 0;
-      const isMinimized = !!minimizedTools[toolId];
-      const isMaximized = !!maximizedTools[toolId];
+      const isMinimized = !isDocked && !!minimizedTools[toolId];
+      const isMaximized = !isDocked && !!maximizedTools[toolId];
       const rect = calculateWindowRect(toolId, slotIndex, isFocused);
 
       const state: WindowState = isMinimized
@@ -534,25 +566,29 @@ export function useToolWindowManager({
         isFocused,
         isMinimized,
         isMaximized,
+        isDocked,
+        dockEdge,
         hasCustomSize: !isMobile && !isMaximized && Boolean(customSizes[toolId]),
         prevRect: preMaximizeRectsRef.current.get(toolId),
       };
     });
   }, [
     rawDisplayedTools,
+    floatingDisplayedTools,
     isMobile,
     activeTool,
     isMultiToolMode,
     slotAssignments,
     minimizedTools,
     maximizedTools,
+    dockedTools,
     calculateWindowRect,
     customSizes,
   ]);
 
   return {
     managedWindows,
-    displayedTools: rawDisplayedTools,
+    displayedTools: floatingDisplayedTools,
     isMobile,
     viewport,
     bringToFront,
@@ -561,5 +597,6 @@ export function useToolWindowManager({
     resetWindowSize,
     getSafeBounds,
     getResizeArea,
+    getWorkspaceRect,
   };
 }

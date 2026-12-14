@@ -229,7 +229,9 @@ describe("Focus tool window text size and resizing", () => {
 
     fireEvent.click(screen.getByText("Toggle Max Notes"));
     expect(screen.queryByTestId("tool-resize-notes-se")).toBeNull();
-    expect(positioner().style.width).toBe(`${1440 - 32}px`);
+    expect(positioner().style.width).toBe("1440px");
+    expect(positioner().style.height).toBe("900px");
+    expect(translate(positioner())).toEqual({ x: 0, y: 0 });
 
     fireEvent.click(screen.getByText("Toggle Max Notes"));
     expect(screen.getByTestId("tool-resize-notes-se")).toBeInTheDocument();

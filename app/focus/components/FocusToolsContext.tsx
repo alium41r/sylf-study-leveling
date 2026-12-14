@@ -3,8 +3,25 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import type { PdfSource } from "@/app/components/pdf-reader/pdf-engine";
 import type { WorksheetIndexChapter } from "@/lib/resources/worksheets/views";
+import type { DockEdge } from "@/lib/focus-tool-window-preference";
+import { SylvieIcon } from "@/app/components/icons";
+import { Calculator, Headphones, FileText, BookOpen, LibraryBig } from "lucide-react";
+
+export type { DockEdge } from "@/lib/focus-tool-window-preference";
 
 export type ToolType = "calculator" | "ai" | "audio" | "notes" | "formulas" | "resources" | null;
+
+export const TOOL_CONFIG: Record<
+  NonNullable<ToolType>,
+  { title: string; icon: React.ComponentType<{ className?: string }>; color: string }
+> = {
+  calculator: { title: "SYSTEM CALCULATOR", icon: Calculator, color: "text-blue-400" },
+  ai: { title: "SYLVIE", icon: SylvieIcon, color: "text-purple-400" },
+  audio: { title: "ACOUSTICS MIXER", icon: Headphones, color: "text-emerald-400" },
+  notes: { title: "FOCUS SCRATCHPAD", icon: FileText, color: "text-amber-400" },
+  formulas: { title: "FORMULAS & REFERENCE", icon: BookOpen, color: "text-cyan-400" },
+  resources: { title: "RESOURCES", icon: LibraryBig, color: "text-violet-400" },
+};
 export type WindowMode = "normal" | "minimized";
 export type DockAnchor = "bottom-right" | "bottom-center" | "bottom-left" | "right" | "left" | "top-right" | "top-left";
 
@@ -45,6 +62,8 @@ interface FocusToolsContextType {
   questTitle?: string;
   minimizedTools: Record<string, boolean>;
   maximizedTools: Record<string, boolean>;
+  dockedTools: Partial<Record<NonNullable<ToolType>, DockEdge>>;
+  dockedOrder: Record<DockEdge, NonNullable<ToolType>[]>;
   /** Published by the Resources tool while a reader is open, cleared when it closes. */
   openDocument: FocusOpenDocument | null;
   /** The page in view in that reader, from 1. */
@@ -59,6 +78,9 @@ interface FocusToolsContextType {
   restoreTool: (tool: NonNullable<ToolType>) => void;
   toggleToolMinimized: (tool: NonNullable<ToolType>) => void;
   toggleMaximizeTool: (tool: NonNullable<ToolType>) => void;
+  dockToolToEdge: (tool: NonNullable<ToolType>, edge: DockEdge) => void;
+  undockTool: (tool: NonNullable<ToolType>, opts?: { swapActiveIfSingle?: boolean }) => void;
+  undockAllFromEdge: (edge: DockEdge) => void;
   toggleMultiToolMode: () => void;
   setIsMultiToolMode: (enabled: boolean) => void;
   toggleDock: () => void;
@@ -86,6 +108,12 @@ export function FocusToolsProvider({
   const [openTools, setOpenTools] = useState<NonNullable<ToolType>[]>([]);
   const [minimizedTools, setMinimizedTools] = useState<Record<string, boolean>>({});
   const [maximizedTools, setMaximizedTools] = useState<Record<string, boolean>>({});
+  const [dockedTools, setDockedTools] = useState<Partial<Record<NonNullable<ToolType>, DockEdge>>>({});
+  const [dockedOrder, setDockedOrder] = useState<Record<DockEdge, NonNullable<ToolType>[]>>({
+    left: [],
+    right: [],
+    bottom: [],
+  });
   const [activeTool, setActiveTool] = useState<ToolType>(null);
   // Client-side UI state (hydrated safely in useEffect from localStorage)
   const [isMultiToolMode, setIsMultiToolMode] = useState<boolean>(false);
@@ -160,55 +188,51 @@ export function FocusToolsProvider({
       try {
         localStorage.setItem("focus_multi_tool_mode", String(enabled));
       } catch {}
-      if (!enabled) {
-        setOpenTools((current) => {
-          if (current.length <= 1) return current;
+      setOpenTools((current) => {
+        const docked = current.filter((t) => Boolean(dockedTools[t]));
+        const floating = current.filter((t) => !dockedTools[t]);
+        if (!enabled) {
+          if (floating.length <= 1) return current;
           const keepTool =
-            activeTool && current.includes(activeTool)
+            activeTool && floating.includes(activeTool)
               ? activeTool
-              : current[current.length - 1];
-          return keepTool ? [keepTool] : [];
-        });
-      } else {
-        setOpenTools((current) => {
-          const maxAllowed = getMaxOpenTools();
-          if (current.length > maxAllowed) {
-            return current.slice(-maxAllowed);
-          }
-          return current;
-        });
-      }
+              : floating[floating.length - 1];
+          return keepTool ? [...docked, keepTool] : docked;
+        }
+        const maxAllowed = getMaxOpenTools();
+        if (floating.length > maxAllowed) {
+          return [...docked, ...floating.slice(-maxAllowed)];
+        }
+        return current;
+      });
     },
-    [activeTool]
+    [activeTool, dockedTools]
   );
 
   const toggleMultiToolMode = useCallback(() => {
-    setIsMultiToolMode((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("focus_multi_tool_mode", String(next));
-      } catch {}
-      return next;
-    });
+    const nextMulti = !isMultiToolMode;
+    setIsMultiToolMode(nextMulti);
+    try {
+      localStorage.setItem("focus_multi_tool_mode", String(nextMulti));
+    } catch {}
     setOpenTools((current) => {
-      if (isMultiToolMode) {
-        // Toggling from ON to OFF
-        if (current.length <= 1) return current;
+      const docked = current.filter((t) => Boolean(dockedTools[t]));
+      const floating = current.filter((t) => !dockedTools[t]);
+      if (!nextMulti) {
+        if (floating.length <= 1) return current;
         const keepTool =
-          activeTool && current.includes(activeTool)
+          activeTool && floating.includes(activeTool)
             ? activeTool
-            : current[current.length - 1];
-        return keepTool ? [keepTool] : [];
-      } else {
-        // Toggling from OFF to ON
-        const maxAllowed = getMaxOpenTools();
-        if (current.length > maxAllowed) {
-          return current.slice(-maxAllowed);
-        }
-        return current;
+            : floating[floating.length - 1];
+        return keepTool ? [...docked, keepTool] : docked;
       }
+      const maxAllowed = getMaxOpenTools();
+      if (floating.length > maxAllowed) {
+        return [...docked, ...floating.slice(-maxAllowed)];
+      }
+      return current;
     });
-  }, [isMultiToolMode, activeTool]);
+  }, [isMultiToolMode, activeTool, dockedTools]);
 
   const focusTool = useCallback((tool: NonNullable<ToolType>) => {
     setActiveTool(tool);
@@ -249,11 +273,188 @@ export function FocusToolsProvider({
     setMaximizedTools((prev) => ({ ...prev, [tool]: !prev[tool] }));
   }, []);
 
+  const dockToolToEdge = useCallback(
+    (tool: NonNullable<ToolType>, edge: DockEdge) => {
+      setOpenTools((prev) => (prev.includes(tool) ? prev : [...prev, tool]));
+      setDockedTools((prev) => ({ ...prev, [tool]: edge }));
+      setDockedOrder((prev) => ({
+        left: prev.left.filter((t) => t !== tool).concat(edge === "left" ? [tool] : []),
+        right: prev.right.filter((t) => t !== tool).concat(edge === "right" ? [tool] : []),
+        bottom: prev.bottom.filter((t) => t !== tool).concat(edge === "bottom" ? [tool] : []),
+      }));
+      setMinimizedTools((prev) => {
+        if (!prev[tool]) return prev;
+        const next = { ...prev };
+        delete next[tool];
+        return next;
+      });
+      setMaximizedTools((prev) => {
+        if (!prev[tool]) return prev;
+        const next = { ...prev };
+        delete next[tool];
+        return next;
+      });
+      setActiveTool((curr) => {
+        if (curr !== tool) return curr;
+        const remainingFloating = openTools.filter(
+          (t) => t !== tool && !dockedTools[t] && !minimizedTools[t]
+        );
+        return remainingFloating.length > 0
+          ? remainingFloating[remainingFloating.length - 1]
+          : null;
+      });
+    },
+    [openTools, dockedTools, minimizedTools]
+  );
+
+  const undockTool = useCallback(
+    (tool: NonNullable<ToolType>, opts?: { swapActiveIfSingle?: boolean }) => {
+      const fromEdge = dockedTools[tool];
+      const floatingOthers = openTools.filter(
+        (t) => t !== tool && !dockedTools[t] && !minimizedTools[t]
+      );
+
+      let toolToTuck: NonNullable<ToolType> | null = null;
+      let toolToEvict: NonNullable<ToolType> | null = null;
+
+      if (!isMultiToolMode && opts?.swapActiveIfSingle !== false && fromEdge) {
+        // Smart swap in single-tool mode: tuck the current floating tool onto the vacated edge.
+        if (floatingOthers.length > 0) {
+          toolToTuck =
+            activeTool && floatingOthers.includes(activeTool)
+              ? activeTool
+              : floatingOthers[floatingOthers.length - 1];
+        }
+      } else if (isMultiToolMode) {
+        const maxAllowed = getMaxOpenTools();
+        if (floatingOthers.length >= maxAllowed) {
+          const overflow =
+            floatingOthers.find((t) => t !== activeTool) || floatingOthers[0];
+          if (overflow) {
+            if (fromEdge) toolToTuck = overflow;
+            else toolToEvict = overflow;
+          }
+        }
+      }
+
+      setDockedTools((prev) => {
+        const next = { ...prev };
+        delete next[tool];
+        if (toolToTuck && fromEdge) {
+          next[toolToTuck] = fromEdge;
+        }
+        return next;
+      });
+
+      setDockedOrder((prev) => {
+        const next: Record<DockEdge, NonNullable<ToolType>[]> = {
+          left: prev.left.filter((t) => t !== tool && t !== toolToTuck),
+          right: prev.right.filter((t) => t !== tool && t !== toolToTuck),
+          bottom: prev.bottom.filter((t) => t !== tool && t !== toolToTuck),
+        };
+        if (toolToTuck && fromEdge) {
+          next[fromEdge] = [...next[fromEdge], toolToTuck];
+        }
+        return next;
+      });
+
+      setMinimizedTools((prev) => {
+        if (!prev[tool]) return prev;
+        const next = { ...prev };
+        delete next[tool];
+        return next;
+      });
+
+      setOpenTools((prev) => {
+        let next = prev.includes(tool) ? prev : [...prev, tool];
+        if (toolToEvict) {
+          next = next.filter((t) => t !== toolToEvict);
+        }
+        if (!isMultiToolMode && !toolToTuck) {
+          // If swap was explicitly disabled in single mode, keep docked tools + newly undocked tool.
+          next = next.filter((t) => t === tool || Boolean(dockedTools[t]));
+        }
+        return next;
+      });
+
+      setIsToolbarHidden(false);
+      setWindowMode("normal");
+      setActiveTool(tool);
+    },
+    [dockedTools, openTools, minimizedTools, isMultiToolMode, activeTool]
+  );
+
+  const undockAllFromEdge = useCallback(
+    (edge: DockEdge) => {
+      const toolsOnEdge = dockedOrder[edge];
+      if (!toolsOnEdge || toolsOnEdge.length === 0) return;
+
+      const maxAllowed = getMaxOpenTools();
+      const toUndock = toolsOnEdge.slice(-maxAllowed);
+      const remainingOnEdge = toolsOnEdge.slice(0, toolsOnEdge.length - toUndock.length);
+
+      if (toUndock.length > 1 && !isMultiToolMode) {
+        setIsMultiToolMode(true);
+        try {
+          localStorage.setItem("focus_multi_tool_mode", "true");
+        } catch {}
+      }
+
+      const currentFloating = openTools.filter(
+        (t) => !dockedTools[t] && !toUndock.includes(t)
+      );
+      const overflowCount = Math.max(0, currentFloating.length + toUndock.length - maxAllowed);
+      const toTuck: NonNullable<ToolType>[] = [];
+      if (overflowCount > 0) {
+        const candidates = [
+          ...currentFloating.filter((t) => t !== activeTool),
+          ...currentFloating.filter((t) => t === activeTool),
+        ];
+        toTuck.push(...candidates.slice(0, overflowCount));
+      }
+
+      setDockedTools((prev) => {
+        const next = { ...prev };
+        for (const t of toUndock) {
+          delete next[t];
+        }
+        for (const t of toTuck) {
+          next[t] = edge;
+        }
+        return next;
+      });
+
+      setDockedOrder((prev) => ({
+        ...prev,
+        [edge]: [...remainingOnEdge, ...toTuck],
+      }));
+
+      setOpenTools((prev) => {
+        const next = [...prev];
+        for (const t of toUndock) {
+          if (!next.includes(t)) next.push(t);
+        }
+        return next;
+      });
+
+      setIsToolbarHidden(false);
+      setWindowMode("normal");
+      setActiveTool(toUndock[toUndock.length - 1]);
+    },
+    [dockedOrder, isMultiToolMode, openTools, dockedTools, activeTool]
+  );
+
   const openTool = useCallback(
     (tool: ToolType) => {
       if (!tool) {
         setActiveTool(null);
         setOpenTools([]);
+        setDockedTools({});
+        setDockedOrder({ left: [], right: [], bottom: [] });
+        return;
+      }
+      if (dockedTools[tool]) {
+        undockTool(tool);
         return;
       }
       setIsToolbarHidden(false);
@@ -268,74 +469,113 @@ export function FocusToolsProvider({
         return prev;
       });
       setOpenTools((prev) => {
+        const docked = prev.filter((t) => Boolean(dockedTools[t]) && t !== tool);
+        const floating = prev.filter((t) => !dockedTools[t]);
         if (isMultiToolMode) {
-          if (prev.includes(tool)) return prev;
+          if (floating.includes(tool)) return prev;
           const maxAllowed = getMaxOpenTools();
-          if (prev.length >= maxAllowed) {
-            // Replace the oldest non-active tool
-            const targetToRemove = prev.find((t) => t !== activeTool) || prev[0];
-            const filtered = prev.filter((t) => t !== targetToRemove);
-            return [...filtered, tool];
+          if (floating.length >= maxAllowed) {
+            // Replace the oldest non-active floating tool; preserve docked tools
+            const targetToRemove = floating.find((t) => t !== activeTool) || floating[0];
+            const filtered = floating.filter((t) => t !== targetToRemove);
+            return [...docked, ...filtered, tool];
           }
-          return [...prev, tool];
+          return [...docked, ...floating, tool];
         }
-        return [tool];
+        return [...docked, tool];
       });
     },
-    [isMultiToolMode, activeTool]
+    [isMultiToolMode, activeTool, dockedTools, undockTool]
   );
 
-  const closeTool = useCallback((toolToClose?: ToolType | unknown) => {
-    let validTool: NonNullable<ToolType> | undefined;
-    if (typeof toolToClose === "string") {
-      if (toolToClose === "scratchpad") validTool = "notes";
-      else if (toolToClose === "audiomixer") validTool = "audio";
-      else if (["calculator", "ai", "audio", "notes", "formulas", "resources"].includes(toolToClose)) {
-        validTool = toolToClose as NonNullable<ToolType>;
+  const closeTool = useCallback(
+    (toolToClose?: ToolType | unknown) => {
+      let validTool: NonNullable<ToolType> | undefined;
+      if (typeof toolToClose === "string") {
+        if (toolToClose === "scratchpad") validTool = "notes";
+        else if (toolToClose === "audiomixer") validTool = "audio";
+        else if (["calculator", "ai", "audio", "notes", "formulas", "resources"].includes(toolToClose)) {
+          validTool = toolToClose as NonNullable<ToolType>;
+        }
       }
-    }
 
-    setOpenTools((prev) => {
-      const target = validTool || activeTool || (prev.length > 0 ? prev[prev.length - 1] : null);
+      const floatingOpen = openTools.filter((t) => !dockedTools[t]);
+      const target =
+        validTool ||
+        activeTool ||
+        (floatingOpen.length > 0
+          ? floatingOpen[floatingOpen.length - 1]
+          : openTools.length > 0
+          ? openTools[openTools.length - 1]
+          : null);
+
       if (!target) {
         setActiveTool(null);
-        return [];
+        setOpenTools([]);
+        return;
       }
-      const updated = prev.filter((t) => t !== target);
-      setActiveTool((curr) => {
-        if (curr === target || !curr) {
-          return updated.length > 0 ? updated[updated.length - 1] : null;
-        }
-        return curr;
-      });
-      return updated;
-    });
 
-    if (validTool) {
-      setMinimizedTools((prev) => {
-        if (prev[validTool]) {
-          const next = { ...prev };
-          delete next[validTool];
-          return next;
+      setOpenTools((prev) => {
+        const updated = prev.filter((t) => t !== target);
+        setActiveTool((curr) => {
+          if (curr === target || !curr) {
+            const remainingFloating = updated.filter((t) => !dockedTools[t] && t !== target);
+            return remainingFloating.length > 0
+              ? remainingFloating[remainingFloating.length - 1]
+              : null;
+          }
+          return curr;
+        });
+        return updated;
+      });
+
+      setDockedTools((prev) => {
+        if (!prev[target]) return prev;
+        const next = { ...prev };
+        delete next[target];
+        return next;
+      });
+      setDockedOrder((prev) => {
+        if (
+          !prev.left.includes(target) &&
+          !prev.right.includes(target) &&
+          !prev.bottom.includes(target)
+        ) {
+          return prev;
         }
-        return prev;
+        return {
+          left: prev.left.filter((t) => t !== target),
+          right: prev.right.filter((t) => t !== target),
+          bottom: prev.bottom.filter((t) => t !== target),
+        };
+      });
+      setMinimizedTools((prev) => {
+        if (!prev[target]) return prev;
+        const next = { ...prev };
+        delete next[target];
+        return next;
       });
       setMaximizedTools((prev) => {
-        if (prev[validTool]) {
-          const next = { ...prev };
-          delete next[validTool];
-          return next;
-        }
-        return prev;
+        if (!prev[target]) return prev;
+        const next = { ...prev };
+        delete next[target];
+        return next;
       });
-    }
-  }, [activeTool]);
+    },
+    [activeTool, openTools, dockedTools]
+  );
 
   const toggleTool = useCallback(
     (tool: ToolType) => {
       if (!tool) return;
       setIsToolbarHidden(false);
       setWindowMode("normal");
+
+      // If it's currently docked to an edge strip, pull it out and focus it
+      if (dockedTools[tool]) {
+        undockTool(tool);
+        return;
+      }
 
       // If it's currently minimized, restore it
       if (minimizedTools[tool]) {
@@ -344,33 +584,37 @@ export function FocusToolsProvider({
       }
 
       setOpenTools((prev) => {
+        const docked = prev.filter((t) => Boolean(dockedTools[t]) && t !== tool);
+        const floating = prev.filter((t) => !dockedTools[t]);
         if (isMultiToolMode) {
-          if (prev.includes(tool)) {
-            const updated = prev.filter((t) => t !== tool);
-            setActiveTool((curr) => (curr === tool ? (updated[updated.length - 1] || null) : curr));
-            return updated;
+          if (floating.includes(tool)) {
+            const updatedFloating = floating.filter((t) => t !== tool);
+            setActiveTool((curr) =>
+              curr === tool ? updatedFloating[updatedFloating.length - 1] || null : curr
+            );
+            return [...docked, ...updatedFloating];
           } else {
             setActiveTool(tool);
             const maxAllowed = getMaxOpenTools();
-            if (prev.length >= maxAllowed) {
-              const targetToRemove = prev.find((t) => t !== activeTool) || prev[0];
-              const filtered = prev.filter((t) => t !== targetToRemove);
-              return [...filtered, tool];
+            if (floating.length >= maxAllowed) {
+              const targetToRemove = floating.find((t) => t !== activeTool) || floating[0];
+              const filtered = floating.filter((t) => t !== targetToRemove);
+              return [...docked, ...filtered, tool];
             }
-            return [...prev, tool];
+            return [...docked, ...floating, tool];
           }
         } else {
-          if (prev.includes(tool)) {
+          if (floating.includes(tool)) {
             setActiveTool(null);
-            return [];
+            return docked;
           } else {
             setActiveTool(tool);
-            return [tool];
+            return [...docked, tool];
           }
         }
       });
     },
-    [isMultiToolMode, activeTool, minimizedTools, restoreTool]
+    [isMultiToolMode, activeTool, minimizedTools, dockedTools, restoreTool, undockTool]
   );
 
   const toggleDock = useCallback(() => {
@@ -394,7 +638,13 @@ export function FocusToolsProvider({
           setIsDockExpanded(false);
           return;
         }
-        if (openTools.length > 0) {
+        if (activeTool && maximizedTools[activeTool]) {
+          e.preventDefault();
+          toggleMaximizeTool(activeTool);
+          return;
+        }
+        const floatingOpen = openTools.filter((t) => !dockedTools[t]);
+        if (floatingOpen.length > 0) {
           e.preventDefault();
           closeTool();
           return;
@@ -469,7 +719,19 @@ export function FocusToolsProvider({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [openTools, activeTool, isDockExpanded, toggleTool, closeTool, toggleDock, toggleToolbarHidden, toggleMultiToolMode]);
+  }, [
+    openTools,
+    activeTool,
+    isDockExpanded,
+    maximizedTools,
+    dockedTools,
+    toggleTool,
+    closeTool,
+    toggleDock,
+    toggleToolbarHidden,
+    toggleMultiToolMode,
+    toggleMaximizeTool,
+  ]);
 
   return (
     <FocusToolsContext.Provider
@@ -486,6 +748,8 @@ export function FocusToolsProvider({
         questTitle,
         minimizedTools,
         maximizedTools,
+        dockedTools,
+        dockedOrder,
         openDocument,
         openDocumentPage,
         setOpenDocument,
@@ -498,6 +762,9 @@ export function FocusToolsProvider({
         restoreTool,
         toggleToolMinimized,
         toggleMaximizeTool,
+        dockToolToEdge,
+        undockTool,
+        undockAllFromEdge,
         toggleMultiToolMode,
         setIsMultiToolMode: handleSetIsMultiToolMode,
         toggleDock,

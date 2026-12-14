@@ -6,6 +6,8 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  EDGE_PULL_THRESHOLD,
+  EDGE_SNAP_THRESHOLD,
   FOCUS_TIMER_SCALE_STORAGE_KEY,
   FOCUS_TOOL_WINDOW_PREFS_STORAGE_KEY,
   TIMER_SCALE_STEPS,
@@ -15,8 +17,11 @@ import {
   canStepScale,
   clampScale,
   clampWindowSize,
+  computePullOutPosition,
   computeResizedBox,
+  detectDockEdge,
   formatScalePercent,
+  getNearestDockEdge,
   loadTimerScale,
   loadToolWindowPreferences,
   sanitizeToolWindowPreferences,
@@ -208,5 +213,57 @@ describe("persistence", () => {
     expect(window.localStorage.getItem(FOCUS_TIMER_SCALE_STORAGE_KEY)).toBeNull();
     window.localStorage.setItem(FOCUS_TIMER_SCALE_STORAGE_KEY, "garbage");
     expect(loadTimerScale()).toBe(1);
+  });
+
+  it("persists headerCollapsed only when true and removes it when false", () => {
+    expect(sanitizeToolWindowPreferences({
+      notes: { headerCollapsed: true },
+      ai: { headerCollapsed: false },
+      audio: { headerCollapsed: "yes" },
+    })).toEqual({
+      notes: { headerCollapsed: true },
+    });
+
+    saveToolWindowPreference("notes", { headerCollapsed: true });
+    expect(loadToolWindowPreferences()).toEqual({ notes: { headerCollapsed: true } });
+
+    saveToolWindowPreference("notes", { headerCollapsed: false });
+    expect(loadToolWindowPreferences()).toEqual({});
+  });
+});
+
+describe("edge docking geometry", () => {
+  const workspace = { left: 0, top: 0, width: 1440, height: 900 };
+
+  it("detects left, right, and bottom edges within snap threshold", () => {
+    expect(detectDockEdge(20, 450, workspace)).toBe("left");
+    expect(detectDockEdge(1440 - EDGE_SNAP_THRESHOLD + 2, 450, workspace)).toBe("right");
+    expect(detectDockEdge(720, 900 - 10, workspace)).toBe("bottom");
+    expect(detectDockEdge(-30, 450, workspace)).toBe("left");
+    expect(detectDockEdge(720, 450, workspace)).toBeNull();
+    expect(detectDockEdge(720, 10, workspace)).toBeNull();
+  });
+
+  it("picks the nearest edge from window center", () => {
+    expect(getNearestDockEdge({ x: 20, y: 200, width: 400, height: 400 }, workspace)).toBe("left");
+    expect(getNearestDockEdge({ x: 1000, y: 200, width: 400, height: 400 }, workspace)).toBe("right");
+    expect(getNearestDockEdge({ x: 520, y: 480, width: 400, height: 400 }, workspace)).toBe("bottom");
+  });
+
+  it("computes clamped pull-out coordinates from each edge", () => {
+    const bounds = { minX: 16, maxX: 1004, minY: 70, maxY: 768 };
+    const size = { width: 420, height: 500 };
+
+    const fromLeft = computePullOutPosition("left", 10 + EDGE_PULL_THRESHOLD, 300, size, bounds);
+    expect(fromLeft.x).toBeGreaterThanOrEqual(bounds.minX);
+    expect(fromLeft.y).toBe(278);
+
+    const fromRight = computePullOutPosition("right", 1380, 300, size, bounds);
+    expect(fromRight.x).toBe(1000);
+    expect(fromRight.y).toBe(278);
+
+    const fromBottom = computePullOutPosition("bottom", 700, 820, size, bounds);
+    expect(fromBottom.x).toBe(490);
+    expect(fromBottom.y).toBe(344);
   });
 });

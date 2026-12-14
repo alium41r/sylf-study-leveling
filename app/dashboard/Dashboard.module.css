@@ -690,6 +690,8 @@
   .barsContainer {
     display: flex;
     flex-direction: column;
+    align-self: stretch;
+    width: 100%;
     gap: 0.45rem;
     padding-top: 0;
     padding-inline: 2px;

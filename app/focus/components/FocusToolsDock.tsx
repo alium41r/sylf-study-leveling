@@ -133,6 +133,7 @@ export default function FocusToolsDock({
     activeTool,
     openTools,
     minimizedTools,
+    dockedTools,
     restoreTool,
     focusTool,
     isMultiToolMode,
@@ -422,8 +423,8 @@ export default function FocusToolsDock({
     };
   }, [dockPosition, isMobile, clampDock]);
 
-  // Overlap Prevention on Mobile: If a visible (unminimized) tool window is active on mobile, hide the floating dock
-  const hasVisibleToolOnMobile = isMobile && openTools.some((t) => !minimizedTools[t]);
+  // Overlap Prevention on Mobile: If a visible (unminimized, undocked) tool window is active on mobile, hide the floating dock
+  const hasVisibleToolOnMobile = isMobile && openTools.some((t) => !minimizedTools[t] && !dockedTools[t]);
   if (hasVisibleToolOnMobile) {
     return null;
   }
@@ -521,9 +522,11 @@ export default function FocusToolsDock({
               <div className="grid grid-cols-3 gap-2">
                 {DOCK_ITEMS.map((item) => {
                   const Icon = item.icon;
-                  const isMinimized = !!minimizedTools[item.id];
+                  const dockEdge = dockedTools[item.id];
+                  const isDocked = Boolean(dockEdge);
+                  const isMinimized = !isDocked && !!minimizedTools[item.id];
                   const isOpen = openTools.includes(item.id);
-                  const isActive = (isOpen && !isMinimized) || activeTool === item.id;
+                  const isActive = (isOpen && !isMinimized && !isDocked) || activeTool === item.id;
                   return (
                     <button
                       key={item.id}
@@ -533,6 +536,8 @@ export default function FocusToolsDock({
                       className={`group relative flex flex-col items-center justify-center p-2 sm:p-2.5 rounded-xl border transition-all duration-150 cursor-pointer text-center ${
                         isMinimized
                           ? "border-amber-400/50 bg-amber-500/15 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.25)]"
+                          : isDocked
+                          ? "border-accent-primary/50 bg-accent-primary/15 text-accent-text-light shadow-sm"
                           : isActive
                           ? item.activeBorder
                           : "liquid-glass-dock-btn hover:border-white/20 hover:bg-white/[0.08]"
@@ -540,11 +545,13 @@ export default function FocusToolsDock({
                       title={
                         isMinimized
                           ? `${item.label} (Minimized • Click to restore)`
+                          : isDocked
+                          ? `${item.label} (Docked on ${dockEdge} • Click to pull out)`
                           : `${item.label} (${item.hotkey}) — ${item.description}`
                       }
                     >
                       <div className="relative mb-1">
-                        <Icon className={`w-5 h-5 transition-transform duration-150 group-hover:scale-110 ${isMinimized ? "text-amber-300" : isActive ? "text-accent-text-light" : item.color}`} />
+                        <Icon className={`w-5 h-5 transition-transform duration-150 group-hover:scale-110 ${isMinimized ? "text-amber-300" : isActive || isDocked ? "text-accent-text-light" : item.color}`} />
                         {item.id === "audio" && isAudioPlaying && (
                           <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                         )}
@@ -558,6 +565,10 @@ export default function FocusToolsDock({
                       {isMinimized ? (
                         <span className="text-[8px] font-mono font-bold text-amber-300 bg-amber-500/30 px-1 py-0.2 rounded mt-0.5 border border-amber-400/30">
                           MINIMIZED
+                        </span>
+                      ) : isDocked && dockEdge ? (
+                        <span className="text-[8px] font-mono font-bold text-accent-text-light bg-accent-primary/25 px-1.5 py-0.2 rounded mt-0.5 border border-accent-primary/40 uppercase">
+                          {dockEdge}
                         </span>
                       ) : (
                         <span className="text-[9px] font-mono text-text-muted/70 bg-black/20 px-1 py-0.2 rounded mt-0.5 border border-white/5">
@@ -875,6 +886,8 @@ export default function FocusToolsDock({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {DOCK_ITEMS.map((item) => {
                   const Icon = item.icon;
+                  const dockEdge = dockedTools[item.id];
+                  const isDocked = Boolean(dockEdge);
                   const isActive = activeTool === item.id;
                   return (
                     <button
@@ -888,9 +901,16 @@ export default function FocusToolsDock({
                         }
                         setShowMobileSheet(false);
                       }}
+                      title={
+                        isDocked
+                          ? `${item.label} (Docked on ${dockEdge} • Click to pull out)`
+                          : undefined
+                      }
                       className={`w-full flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 text-left ${
                         minimizedTools[item.id]
                           ? "bg-amber-500/10 border-amber-400/50 shadow-md"
+                          : isDocked
+                          ? "bg-accent-primary/15 border-accent-primary/50 shadow-md"
                           : isActive
                           ? "bg-accent-primary-dim/30 border-accent-primary-mid shadow-md"
                           : "bg-bg-abyss/80 border-border-subtle hover:border-accent-primary-mid/40 hover:bg-bg-abyss"
@@ -910,6 +930,11 @@ export default function FocusToolsDock({
                                 MINIMIZED
                               </span>
                             )}
+                            {isDocked && dockEdge && (
+                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono uppercase bg-accent-primary/20 text-accent-text-light border border-accent-primary/40">
+                                {dockEdge}
+                              </span>
+                            )}
                             {item.id === "audio" && isAudioPlaying && (
                               <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                                 PLAYING
@@ -923,7 +948,7 @@ export default function FocusToolsDock({
                       </div>
 
                       <span className="text-xs font-mono text-accent-text-light px-2 py-1 rounded bg-bg-panel border border-border-subtle">
-                        {item.hotkey}
+                        {isDocked && dockEdge ? dockEdge.toUpperCase() : item.hotkey}
                       </span>
                     </button>
                   );

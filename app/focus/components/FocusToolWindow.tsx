@@ -2,8 +2,9 @@
 
 import React, { useRef, useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { useFocusTools, ToolType } from "./FocusToolsContext";
+import { useFocusTools, TOOL_CONFIG, ToolType, type DockEdge } from "./FocusToolsContext";
 import { useToolWindowManager, ManagedToolWindow, SafeBounds } from "../hooks/useToolWindowManager";
+import FocusEdgeToolStrip from "./FocusEdgeToolStrip";
 import CalculatorTool from "./tools/CalculatorTool";
 import AiAssistantTool from "./tools/AiAssistantTool";
 import AudioMixerTool from "./tools/AudioMixerTool";
@@ -16,21 +17,21 @@ import { SylvieIcon } from "@/app/components/icons";
 import { FocusScalePopover, ScaleStepperRow, focusScaleStepButtonClass } from "./FocusScalePopover";
 import {
   DEFAULT_SCALE,
+  EDGE_PULL_THRESHOLD,
   TOOL_TEXT_SCALE_STEPS,
   clampScale,
+  computePullOutPosition,
   computeResizedBox,
+  detectDockEdge,
   loadToolWindowPreferences,
   saveToolWindowPreference,
   stepWindowBox,
   type ResizeArea,
   type ResizeEdge,
   type WindowBox,
+  type WorkspaceBounds,
 } from "@/lib/focus-tool-window-preference";
 import {
-  Calculator,
-  Headphones,
-  FileText,
-  BookOpen,
   X,
   ChevronDown,
   ChevronUp,
@@ -38,20 +39,15 @@ import {
   Minimize2,
   GripHorizontal,
   ALargeSmall,
-  LibraryBig,
+  PanelLeft,
+  PanelRight,
+  PanelBottom,
+  PanelRightClose,
+  PanelTopClose,
+  PanelTopOpen,
 } from "lucide-react";
 
-export const TOOL_CONFIG: Record<
-  NonNullable<ToolType>,
-  { title: string; icon: React.ComponentType<{ className?: string }>; color: string }
-> = {
-  calculator: { title: "SYSTEM CALCULATOR", icon: Calculator, color: "text-blue-400" },
-  ai: { title: "SYLVIE", icon: SylvieIcon, color: "text-purple-400" },
-  audio: { title: "ACOUSTICS MIXER", icon: Headphones, color: "text-emerald-400" },
-  notes: { title: "FOCUS SCRATCHPAD", icon: FileText, color: "text-amber-400" },
-  formulas: { title: "FORMULAS & REFERENCE", icon: BookOpen, color: "text-cyan-400" },
-  resources: { title: "RESOURCES", icon: LibraryBig, color: "text-violet-400" },
-};
+export { TOOL_CONFIG };
 
 // ──────────────────────────────────────────────────────────────────
 // Ephemeral drag runtime state — lives in refs, never in React state.
@@ -67,6 +63,8 @@ interface DragRuntime {
   latestY: number;
   isDragging: boolean;
   bounds: SafeBounds;
+  workspace: WorkspaceBounds;
+  snapEdge: DockEdge | null;
   rafId: number | null;
 }
 
@@ -93,6 +91,7 @@ interface FloatingWindowItemProps {
   windowData: ManagedToolWindow;
   isMobile: boolean;
   displayedTools: NonNullable<ToolType>[];
+  dockedTools: Partial<Record<NonNullable<ToolType>, DockEdge>>;
   activeTool: ToolType;
   isMultiToolMode: boolean;
   onFocus: (toolId: NonNullable<ToolType>) => void;
@@ -102,9 +101,14 @@ interface FloatingWindowItemProps {
   onToggleMaximize: (toolId: NonNullable<ToolType>) => void;
   onOpenTool: (toolId: NonNullable<ToolType>) => void;
   onDragEnd: (toolId: NonNullable<ToolType>, x: number, y: number) => void;
+  onDockToEdge: (toolId: NonNullable<ToolType>, edge: DockEdge) => void;
+  onSnapEdgeChange: (edge: DockEdge | null) => void;
   getSafeBounds: (toolId: NonNullable<ToolType>, width: number, height: number) => SafeBounds;
+  getWorkspaceRect: () => WorkspaceBounds;
   textScale: number;
   onTextScaleChange: (toolId: NonNullable<ToolType>, scale: number) => void;
+  isHeaderCollapsed: boolean;
+  onToggleHeaderCollapsed: (toolId: NonNullable<ToolType>) => void;
   onResizeEnd: (toolId: NonNullable<ToolType>, box: WindowBox) => void;
   onResetSize: (toolId: NonNullable<ToolType>) => void;
   getResizeArea: () => ResizeArea;
@@ -114,6 +118,7 @@ function FloatingWindowItem({
   windowData,
   isMobile,
   displayedTools,
+  dockedTools,
   activeTool,
   isMultiToolMode,
   onFocus,
@@ -123,15 +128,20 @@ function FloatingWindowItem({
   onToggleMaximize,
   onOpenTool,
   onDragEnd,
+  onDockToEdge,
+  onSnapEdgeChange,
   getSafeBounds,
+  getWorkspaceRect,
   textScale,
   onTextScaleChange,
+  isHeaderCollapsed,
+  onToggleHeaderCollapsed,
   onResizeEnd,
   onResetSize,
   getResizeArea,
 }: FloatingWindowItemProps) {
-  const { toolId, rect, isFocused, isMinimized, isMaximized, hasCustomSize } = windowData;
-  const canResize = !isMobile && !isMaximized && !isMinimized;
+  const { toolId, rect, isFocused, isMinimized, isMaximized, isDocked, hasCustomSize } = windowData;
+  const canResize = !isMobile && !isMaximized && !isMinimized && !isDocked;
   const currentConfig = TOOL_CONFIG[toolId];
   const Icon = currentConfig?.icon || SylvieIcon;
   // The tool's own controls (Sylvie's new chat and history) live in this window's title bar; see ToolHeaderSlot.
@@ -142,6 +152,50 @@ function FloatingWindowItem({
   const switcherTools = (["calculator", "ai", "audio", "notes", "formulas", "resources"] as const).filter(
     (tId) => tId !== "resources" || user?.resources === "approved" || toolId === "resources"
   );
+
+  const [isDockMenuOpen, setIsDockMenuOpen] = useState(false);
+  const [isQuickMenuOpen, setIsQuickMenuOpen] = useState(false);
+  const dockMenuRef = useRef<HTMLDivElement>(null);
+  const quickMenuContainerRef = useRef<HTMLDivElement>(null);
+  const lastStripPointerDownAtRef = useRef<number>(0);
+
+  // Close dock popover & collapsed quick menu on outside pointerdown or Escape
+  useEffect(() => {
+    if (!isDockMenuOpen && !isQuickMenuOpen) return;
+    const handlePointerDownOutside = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (isDockMenuOpen && dockMenuRef.current && !dockMenuRef.current.contains(target)) {
+        setIsDockMenuOpen(false);
+      }
+      if (
+        isQuickMenuOpen &&
+        quickMenuContainerRef.current &&
+        !quickMenuContainerRef.current.contains(target)
+      ) {
+        setIsQuickMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (isDockMenuOpen) {
+          e.stopPropagation();
+          setIsDockMenuOpen(false);
+        }
+        if (isQuickMenuOpen) {
+          e.stopPropagation();
+          setIsQuickMenuOpen(false);
+        }
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDownOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDownOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isDockMenuOpen, isQuickMenuOpen]);
+
+  // (No effect needed: isQuickMenuOpen is closed directly in the toggle/show handlers)
 
   // ── Refs ──────────────────────────────────────────────────────
   // positionerRef: the outer <div> that owns translate3d(x,y,0).
@@ -182,6 +236,7 @@ function FloatingWindowItem({
     onBringToFront(toolId);
 
     const bounds = getSafeBounds(toolId, rect.width, rect.height);
+    const workspace = getWorkspaceRect();
 
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -235,6 +290,8 @@ function FloatingWindowItem({
       latestY: startY,
       isDragging: false,
       bounds,
+      workspace,
+      snapEdge: null,
       rafId: null,
     };
   };
@@ -264,6 +321,12 @@ function FloatingWindowItem({
     drag.latestX = clampedX;
     drag.latestY = clampedY;
 
+    const snapEdge = detectDockEdge(e.clientX, e.clientY, drag.workspace);
+    if (snapEdge !== drag.snapEdge) {
+      drag.snapEdge = snapEdge;
+      onSnapEdgeChange(snapEdge);
+    }
+
     // Schedule at most ONE RAF — the RAF reads latest coordinates
     if (drag.rafId === null) {
       drag.rafId = requestAnimationFrame(() => {
@@ -288,20 +351,29 @@ function FloatingWindowItem({
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch { /* ignore */ }
 
+    onSnapEdgeChange(null);
+
     if (drag.isDragging) {
-      const finalX = drag.latestX;
-      const finalY = drag.latestY;
+      if (drag.snapEdge) {
+        if (positionerRef.current) {
+          positionerRef.current.style.willChange = "";
+        }
+        onDockToEdge(toolId, drag.snapEdge);
+      } else {
+        const finalX = drag.latestX;
+        const finalY = drag.latestY;
 
-      // Apply the final visual position immediately to prevent any flicker
-      if (positionerRef.current) {
-        positionerRef.current.style.transform = `translate3d(${finalX}px, ${finalY}px, 0)`;
-        positionerRef.current.style.willChange = "";
+        // Apply the final visual position immediately to prevent any flicker
+        if (positionerRef.current) {
+          positionerRef.current.style.transform = `translate3d(${finalX}px, ${finalY}px, 0)`;
+          positionerRef.current.style.willChange = "";
+        }
+
+        // Commit to React state — this causes a render where rect.x/rect.y
+        // equal finalX/finalY. The useEffect writes the same transform value,
+        // which is idempotent and invisible.
+        onDragEnd(toolId, finalX, finalY);
       }
-
-      // Commit to React state — this causes a render where rect.x/rect.y
-      // equal finalX/finalY. The useEffect writes the same transform value,
-      // which is idempotent and invisible.
-      onDragEnd(toolId, finalX, finalY);
     }
 
     dragRef.current = null;
@@ -316,20 +388,29 @@ function FloatingWindowItem({
       cancelAnimationFrame(drag.rafId);
     }
 
+    onSnapEdgeChange(null);
+
     if (drag.isDragging) {
-      const finalX = drag.latestX;
-      const finalY = drag.latestY;
+      if (drag.snapEdge) {
+        if (positionerRef.current) {
+          positionerRef.current.style.willChange = "";
+        }
+        onDockToEdge(toolId, drag.snapEdge);
+      } else {
+        const finalX = drag.latestX;
+        const finalY = drag.latestY;
 
-      if (positionerRef.current) {
-        positionerRef.current.style.transform = `translate3d(${finalX}px, ${finalY}px, 0)`;
-        positionerRef.current.style.willChange = "";
+        if (positionerRef.current) {
+          positionerRef.current.style.transform = `translate3d(${finalX}px, ${finalY}px, 0)`;
+          positionerRef.current.style.willChange = "";
+        }
+
+        onDragEnd(toolId, finalX, finalY);
       }
-
-      onDragEnd(toolId, finalX, finalY);
     }
 
     dragRef.current = null;
-  }, [toolId, onDragEnd]);
+  }, [toolId, onDragEnd, onDockToEdge, onSnapEdgeChange]);
 
   // ── Edge / corner resize: same pattern as drag (refs + one RAF) ──
 
@@ -441,10 +522,10 @@ function FloatingWindowItem({
           : toolId === "calculator" && !hasCustomSize && !isMaximized
           ? "auto"
           : `${rect.height}px`,
-        maxHeight: isMobile ? "92vh" : "calc(100vh - 80px)",
+        maxHeight: isMaximized ? "100dvh" : isMobile ? "92vh" : "calc(100vh - 80px)",
         zIndex: rect.zIndex,
         pointerEvents: "auto",
-        display: isMinimized ? "none" : "flex",
+        display: isMinimized || isDocked ? "none" : "flex",
       }}
       onPointerDown={() => {
         onFocus(toolId);
@@ -466,15 +547,19 @@ function FloatingWindowItem({
               }
         }
         transition={motionTransition}
-        className={`flex flex-col rounded-t-2xl md:rounded-2xl border bg-bg-abyss/95 backdrop-blur-2xl overflow-hidden select-text w-full h-full ${
-          isFocused
-            ? "border-accent-primary ring-1 ring-accent-primary/40 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
-            : "border-border-subtle opacity-95 hover:opacity-100 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
+        className={`relative flex flex-col overflow-hidden select-text w-full h-full ${
+          isMaximized
+            ? "rounded-none border-0 ring-0 shadow-none bg-bg-abyss"
+            : `rounded-t-2xl md:rounded-2xl border bg-bg-abyss/95 backdrop-blur-2xl ${
+                isFocused
+                  ? "border-accent-primary ring-1 ring-accent-primary/40 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
+                  : "border-border-subtle opacity-95 hover:opacity-100 shadow-[0_8px_24px_rgba(0,0,0,0.3)]"
+              }`
         }`}
         style={{ display: "flex", flexDirection: "column" }}
       >
-        {/* Mobile Multi-Tool Tab Bar (visible on small screens when > 1 tool open) */}
-        {isMobile && displayedTools.length > 1 && (
+        {/* Mobile Multi-Tool Tab Bar (visible on small screens when > 1 tool open and header not collapsed) */}
+        {isMobile && !isHeaderCollapsed && displayedTools.length > 1 && (
           <div
             className="flex items-center gap-1.5 p-2 bg-bg-abyss/95 border-b border-border-subtle overflow-x-auto select-none"
             style={{ pointerEvents: "auto" }}
@@ -518,15 +603,19 @@ function FloatingWindowItem({
           </div>
         )}
 
-        {/* Header Bar — Acts as the Dedicated Grab & Drag Handle */}
+        {/* Header Bar — Acts as the Dedicated Grab & Drag Handle.
+            Kept mounted (hidden via CSS when collapsed) so ToolHeaderSlot stays alive. */}
         <div
           onPointerDown={handleHeaderPointerDown}
           onPointerMove={handleHeaderPointerMove}
           onPointerUp={handleHeaderPointerUp}
           onPointerCancel={handleHeaderPointerUp}
           onLostPointerCapture={handleLostPointerCapture}
+          onDoubleClick={() => onToggleMaximize(toolId)}
           style={{ touchAction: "none" }}
-          className="flex items-center justify-between px-3.5 py-2.5 bg-bg-panel/85 border-b border-border-subtle select-none gap-2 cursor-grab active:cursor-grabbing group"
+          className={`${
+            isHeaderCollapsed ? "hidden" : "flex"
+          } items-center justify-between px-3.5 py-2.5 bg-bg-panel/85 border-b border-border-subtle select-none gap-2 cursor-grab active:cursor-grabbing group`}
           title="Drag to reposition window"
           aria-label={`Drag ${currentConfig.title} window`}
         >
@@ -550,6 +639,7 @@ function FloatingWindowItem({
           <div
             className="flex items-center gap-1.5 min-w-0 text-text-muted"
             onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
           >
             {/* The tool's own controls, when it has any */}
             <div ref={setHeaderSlot} className="flex items-center gap-0.5 shrink-0 empty:hidden" data-testid={`tool-header-slot-${toolId}`} />
@@ -667,6 +757,80 @@ function FloatingWindowItem({
               )}
             </FocusScalePopover>
 
+            {/* Dock-to-Side Picker */}
+            <div ref={dockMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid={`tool-dock-menu-${toolId}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDockMenuOpen((v) => !v);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  isDockMenuOpen
+                    ? "bg-accent-primary/20 text-accent-text-light"
+                    : "hover:bg-bg-abyss hover:text-text-primary"
+                }`}
+                title="Dock tool to side"
+                aria-label={`Dock ${currentConfig.title} to side`}
+                aria-expanded={isDockMenuOpen}
+              >
+                <PanelRightClose className="w-3.5 h-3.5" />
+              </button>
+              {isDockMenuOpen && (
+                <div
+                  data-testid={`tool-dock-popover-${toolId}`}
+                  role="menu"
+                  aria-label="Dock side options"
+                  className="absolute right-0 top-full mt-1.5 z-40 flex items-center gap-1 p-1 rounded-xl border border-border-subtle bg-bg-abyss/95 backdrop-blur-2xl shadow-2xl"
+                >
+                  {(
+                    [
+                      { edge: "left" as const, label: "Left", DockIcon: PanelLeft },
+                      { edge: "bottom" as const, label: "Bottom", DockIcon: PanelBottom },
+                      { edge: "right" as const, label: "Right", DockIcon: PanelRight },
+                    ] as const
+                  ).map(({ edge, label, DockIcon }) => (
+                    <button
+                      key={edge}
+                      type="button"
+                      data-testid={`tool-dock-${toolId}-${edge}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsDockMenuOpen(false);
+                        onDockToEdge(toolId, edge);
+                      }}
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-text-muted hover:text-text-primary hover:bg-bg-panel transition-colors cursor-pointer whitespace-nowrap"
+                      title={`Dock to ${label} edge`}
+                      aria-label={`Dock ${currentConfig.title} to ${edge}`}
+                    >
+                      <DockIcon className="w-3.5 h-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Hide Top Toolbar Button */}
+            <button
+              type="button"
+              data-testid={`tool-hide-header-${toolId}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsDockMenuOpen(false);
+                setIsQuickMenuOpen(false);
+                onToggleHeaderCollapsed(toolId);
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer"
+              title="Hide top toolbar"
+              aria-label={`Hide ${currentConfig.title} toolbar`}
+            >
+              <PanelTopClose className="w-3.5 h-3.5" />
+            </button>
+
             {/* Minimize Button */}
             <button
               type="button"
@@ -686,7 +850,7 @@ function FloatingWindowItem({
               )}
             </button>
 
-            {/* Optional Maximize Button */}
+            {/* Fullscreen / Maximize Button */}
             <button
               type="button"
               onClick={(e) => {
@@ -694,8 +858,12 @@ function FloatingWindowItem({
                 onToggleMaximize(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer"
-              title={isMaximized ? "Restore Window Size" : "Maximize Window"}
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                isMaximized
+                  ? "bg-accent-primary/20 text-accent-text-light"
+                  : "hover:bg-bg-abyss hover:text-text-primary"
+              }`}
+              title={isMaximized ? "Exit Fullscreen (Container mode)" : "Fullscreen"}
               aria-label={isMaximized ? `Restore ${currentConfig.title} Size` : `Maximize ${currentConfig.title}`}
             >
               {isMaximized ? (
@@ -721,6 +889,195 @@ function FloatingWindowItem({
             </button>
           </div>
         </div>
+
+        {/* Collapsed Topmost Header: Tiny Short Horizontal Strip + Quick Reveal Menu */}
+        {isHeaderCollapsed && !isMinimized && (
+          <div
+            ref={quickMenuContainerRef}
+            className="absolute top-0 inset-x-0 z-30 flex flex-col items-center pointer-events-none"
+          >
+            <button
+              type="button"
+              data-testid={`tool-collapsed-strip-${toolId}`}
+              aria-label={`Show tool options for ${currentConfig.title}`}
+              aria-expanded={isQuickMenuOpen}
+              title="Click for tools & bar · Drag to move"
+              style={{ touchAction: "none" }}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                lastStripPointerDownAtRef.current = Date.now();
+                if (!isMaximized && !isMobile) {
+                  handleHeaderPointerDown(e as unknown as React.PointerEvent<HTMLDivElement>);
+                }
+              }}
+              onPointerMove={(e) => {
+                if (!isMaximized && !isMobile) {
+                  handleHeaderPointerMove(e as unknown as React.PointerEvent<HTMLDivElement>);
+                }
+              }}
+              onPointerUp={(e) => {
+                const wasDragging = dragRef.current?.isDragging ?? false;
+                if (!isMaximized && !isMobile) {
+                  handleHeaderPointerUp(e as unknown as React.PointerEvent<HTMLDivElement>);
+                }
+                if (!wasDragging) {
+                  setIsQuickMenuOpen((prev) => !prev);
+                }
+              }}
+              onPointerCancel={(e) => {
+                if (!isMaximized && !isMobile) {
+                  handleHeaderPointerUp(e as unknown as React.PointerEvent<HTMLDivElement>);
+                }
+              }}
+              onLostPointerCapture={handleLostPointerCapture}
+              onClick={(e) => {
+                if (e.detail > 0 && Date.now() - lastStripPointerDownAtRef.current < 400) {
+                  return;
+                }
+                setIsQuickMenuOpen((prev) => !prev);
+              }}
+              className="pointer-events-auto group flex items-center justify-center px-5 py-1.5 cursor-pointer select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary"
+            >
+              <span className="block w-14 h-1.5 rounded-full bg-text-muted/50 group-hover:bg-accent-primary group-hover:w-20 transition-all shadow-sm" />
+            </button>
+
+            {isQuickMenuOpen && (
+              <div
+                data-testid={`tool-collapsed-menu-${toolId}`}
+                role="toolbar"
+                aria-label={`${currentConfig.title} quick controls`}
+                onPointerDown={(e) => e.stopPropagation()}
+                className="pointer-events-auto mt-1 flex flex-wrap items-center justify-center gap-1 px-2 py-1.5 rounded-xl border border-border-subtle bg-bg-abyss/95 backdrop-blur-2xl shadow-2xl max-w-[calc(100%-16px)]"
+              >
+                {/* Quick Tool Switcher */}
+                <div className="flex items-center gap-0.5 bg-bg-panel/80 border border-border-subtle/80 p-0.5 rounded-lg">
+                  {switcherTools.map((tId) => {
+                    const cfg = TOOL_CONFIG[tId];
+                    const ToolIcon = cfg.icon;
+                    const isCurrentWindow = toolId === tId;
+                    const isOpenElsewhere = displayedTools.includes(tId) && !isCurrentWindow;
+                    const isDockedElsewhere = Boolean(dockedTools[tId]);
+
+                    return (
+                      <button
+                        key={tId}
+                        type="button"
+                        onClick={() => {
+                          setIsQuickMenuOpen(false);
+                          if (isCurrentWindow) return;
+                          if (isMultiToolMode && isOpenElsewhere) {
+                            onFocus(tId);
+                            onBringToFront(tId);
+                          } else {
+                            onOpenTool(tId);
+                          }
+                        }}
+                        className={`relative p-1.5 rounded-md transition-all cursor-pointer ${
+                          isCurrentWindow
+                            ? "bg-accent-primary text-white shadow-sm"
+                            : isOpenElsewhere || isDockedElsewhere
+                            ? "text-accent-text-light bg-accent-primary/15 border border-accent-primary/40"
+                            : "text-text-muted hover:text-text-primary hover:bg-bg-panel"
+                        }`}
+                        title={
+                          isCurrentWindow
+                            ? `${cfg.title} (Active)`
+                            : isDockedElsewhere
+                            ? `Pull out ${cfg.title}`
+                            : isOpenElsewhere
+                            ? `Switch to ${cfg.title} (Open)`
+                            : `Open ${cfg.title}`
+                        }
+                        aria-label={`Open or switch to ${cfg.title}`}
+                      >
+                        <ToolIcon className="w-3.5 h-3.5" />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span className="w-px h-4 bg-border-subtle mx-0.5" aria-hidden="true" />
+
+                {/* Fullscreen <-> Container */}
+                <button
+                  type="button"
+                  data-testid={`tool-collapsed-fullscreen-${toolId}`}
+                  onClick={() => {
+                    onToggleMaximize(toolId);
+                    setIsQuickMenuOpen(false);
+                  }}
+                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                    isMaximized
+                      ? "bg-accent-primary/20 text-accent-text-light"
+                      : "text-text-muted hover:bg-bg-panel hover:text-text-primary"
+                  }`}
+                  title={isMaximized ? "Switch to Container Mode" : "Switch to Fullscreen"}
+                  aria-label={isMaximized ? "Switch to Container Mode" : "Switch to Fullscreen"}
+                >
+                  {isMaximized ? (
+                    <Minimize2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {/* Dock to side quick buttons */}
+                {(
+                  [
+                    { edge: "left" as const, DockIcon: PanelLeft },
+                    { edge: "bottom" as const, DockIcon: PanelBottom },
+                    { edge: "right" as const, DockIcon: PanelRight },
+                  ] as const
+                ).map(({ edge, DockIcon }) => (
+                  <button
+                    key={edge}
+                    type="button"
+                    data-testid={`tool-collapsed-dock-${toolId}-${edge}`}
+                    onClick={() => {
+                      setIsQuickMenuOpen(false);
+                      onDockToEdge(toolId, edge);
+                    }}
+                    className="p-1.5 rounded-lg text-text-muted hover:bg-bg-panel hover:text-text-primary transition-colors cursor-pointer"
+                    title={`Dock to ${edge}`}
+                    aria-label={`Dock ${currentConfig.title} to ${edge}`}
+                  >
+                    <DockIcon className="w-3.5 h-3.5" />
+                  </button>
+                ))}
+
+                {/* Show Normal Toolbar */}
+                <button
+                  type="button"
+                  data-testid={`tool-show-header-${toolId}`}
+                  onClick={() => {
+                    onToggleHeaderCollapsed(toolId);
+                    setIsQuickMenuOpen(false);
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-bg-panel/80 border border-border-subtle text-[11px] font-semibold text-text-primary hover:border-accent-primary/60 transition-colors cursor-pointer"
+                  title="Show normal toolbar"
+                  aria-label={`Show ${currentConfig.title} toolbar`}
+                >
+                  <PanelTopOpen className="w-3.5 h-3.5" />
+                  <span>Bar</span>
+                </button>
+
+                {/* Close Window */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickMenuOpen(false);
+                    onClose(toolId);
+                  }}
+                  className="p-1.5 rounded-lg text-text-muted hover:bg-red-500/20 hover:text-red-400 transition-colors cursor-pointer"
+                  title={`Close ${currentConfig.title} Window`}
+                  aria-label={`Close ${currentConfig.title} Window`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Tool Content Container — Keeps state alive in memory even when presentation is minimized */}
         <div
@@ -792,9 +1149,24 @@ export default function FocusToolWindow() {
     dockAnchor,
     minimizedTools,
     maximizedTools,
+    dockedTools,
+    dockedOrder,
     toggleToolMinimized,
     toggleMaximizeTool,
+    dockToolToEdge,
+    undockTool,
+    undockAllFromEdge,
   } = useFocusTools();
+
+  const [activeSnapEdge, setActiveSnapEdge] = useState<DockEdge | null>(null);
+  const pullOutCleanupRef = useRef<(() => void) | null>(null);
+
+  // Clean up any active pull-out window listeners on unmount
+  useEffect(() => {
+    return () => {
+      pullOutCleanupRef.current?.();
+    };
+  }, []);
 
   // Canonical window manager with Focus workspace measurement & z-order stack
   const {
@@ -807,6 +1179,7 @@ export default function FocusToolWindow() {
     resetWindowSize,
     getSafeBounds,
     getResizeArea,
+    getWorkspaceRect,
   } = useToolWindowManager({
     openTools,
     activeTool,
@@ -814,6 +1187,7 @@ export default function FocusToolWindow() {
     dockAnchor,
     minimizedTools,
     maximizedTools,
+    dockedTools,
   });
 
   // Per-tool content text size, persisted in localStorage. Read lazily:
@@ -827,10 +1201,26 @@ export default function FocusToolWindow() {
     return scales;
   });
 
+  const [collapsedHeaders, setCollapsedHeaders] = useState<Record<string, boolean>>(() => {
+    const collapsed: Record<string, boolean> = {};
+    for (const [toolId, pref] of Object.entries(loadToolWindowPreferences())) {
+      if (pref.headerCollapsed === true) collapsed[toolId] = true;
+    }
+    return collapsed;
+  });
+
   const handleTextScaleChange = useCallback((toolId: NonNullable<ToolType>, scale: number) => {
     const value = clampScale(scale, TOOL_TEXT_SCALE_STEPS);
     setTextScales((prev) => ({ ...prev, [toolId]: value }));
     saveToolWindowPreference(toolId, { textScale: value });
+  }, []);
+
+  const handleToggleHeaderCollapsed = useCallback((toolId: NonNullable<ToolType>) => {
+    setCollapsedHeaders((prev) => {
+      const next = !prev[toolId];
+      saveToolWindowPreference(toolId, { headerCollapsed: next });
+      return { ...prev, [toolId]: next };
+    });
   }, []);
 
   const isTest = process.env.NODE_ENV === "test";
@@ -843,33 +1233,142 @@ export default function FocusToolWindow() {
     [updateWindowPosition]
   );
 
+  // Live drag-to-pull-out from an edge dock strip onto the screen (uses window listeners
+  // because the source strip tab unmounts as soon as the tool undocks).
+  const handleStartPullOut = useCallback(
+    (toolId: NonNullable<ToolType>, edge: DockEdge, startEvent: React.PointerEvent<HTMLElement>) => {
+      pullOutCleanupRef.current?.();
+
+      const startX = startEvent.clientX;
+      const startY = startEvent.clientY;
+      const win = managedWindows.find((w) => w.toolId === toolId);
+      const size = { width: win?.rect.width ?? 420, height: win?.rect.height ?? 520 };
+      const bounds = getSafeBounds(toolId, size.width, size.height);
+      const workspace = getWorkspaceRect();
+
+      let detached = false;
+      let latestPos: { x: number; y: number } | null = null;
+      let latestSnapEdge: DockEdge | null = null;
+      let rafId: number | null = null;
+
+      const handleMove = (e: PointerEvent) => {
+        const inward =
+          edge === "left"
+            ? e.clientX - startX
+            : edge === "right"
+            ? startX - e.clientX
+            : startY - e.clientY;
+
+        if (!detached && inward >= EDGE_PULL_THRESHOLD) {
+          detached = true;
+          undockTool(toolId);
+          latestPos = computePullOutPosition(edge, e.clientX, e.clientY, size, bounds);
+          updateWindowPosition(toolId, latestPos.x, latestPos.y);
+          return;
+        }
+
+        if (detached) {
+          latestPos = computePullOutPosition(edge, e.clientX, e.clientY, size, bounds);
+          const snap = detectDockEdge(e.clientX, e.clientY, workspace);
+          if (snap !== latestSnapEdge) {
+            latestSnapEdge = snap;
+            setActiveSnapEdge(snap);
+          }
+          if (rafId === null) {
+            rafId = requestAnimationFrame(() => {
+              rafId = null;
+              if (latestPos) {
+                updateWindowPosition(toolId, latestPos.x, latestPos.y);
+              }
+            });
+          }
+        }
+      };
+
+      const cleanup = () => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        window.removeEventListener("pointermove", handleMove);
+        window.removeEventListener("pointerup", handleUp);
+        window.removeEventListener("pointercancel", handleUp);
+        pullOutCleanupRef.current = null;
+      };
+
+      const handleUp = () => {
+        cleanup();
+        setActiveSnapEdge(null);
+        if (!detached) {
+          undockTool(toolId);
+          return;
+        }
+        if (latestSnapEdge) {
+          dockToolToEdge(toolId, latestSnapEdge);
+        } else if (latestPos) {
+          updateWindowPosition(toolId, latestPos.x, latestPos.y);
+        }
+      };
+
+      pullOutCleanupRef.current = cleanup;
+      window.addEventListener("pointermove", handleMove);
+      window.addEventListener("pointerup", handleUp);
+      window.addEventListener("pointercancel", handleUp);
+    },
+    [managedWindows, getSafeBounds, getWorkspaceRect, undockTool, updateWindowPosition, dockToolToEdge]
+  );
+
+  const hasFullscreenWindow = managedWindows.some(
+    (w) => w.isMaximized && !w.isMinimized && !w.isDocked
+  );
+
   return (
-    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden" aria-live="polite">
-      <PresenceWrapper>
-        {managedWindows.map((windowData) => (
-          <FloatingWindowItem
-            key={windowData.toolId}
-            windowData={windowData}
-            isMobile={isMobile}
-            displayedTools={displayedTools}
-            activeTool={activeTool}
-            isMultiToolMode={isMultiToolMode}
-            onFocus={focusTool}
-            onBringToFront={bringToFront}
-            onClose={closeTool}
-            onToggleMinimized={toggleToolMinimized}
-            onToggleMaximize={toggleMaximizeTool}
-            onOpenTool={openTool}
-            onDragEnd={handleDragEnd}
-            getSafeBounds={getSafeBounds}
-            textScale={textScales[windowData.toolId] ?? DEFAULT_SCALE}
-            onTextScaleChange={handleTextScaleChange}
-            onResizeEnd={updateWindowBox}
-            onResetSize={resetWindowSize}
-            getResizeArea={getResizeArea}
-          />
-        ))}
-      </PresenceWrapper>
-    </div>
+    <>
+      <div
+        className={`fixed inset-0 pointer-events-none ${
+          hasFullscreenWindow ? "z-[60]" : "z-50"
+        } overflow-hidden`}
+        aria-live="polite"
+      >
+        <PresenceWrapper>
+          {managedWindows.map((windowData) => (
+            <FloatingWindowItem
+              key={windowData.toolId}
+              windowData={windowData}
+              isMobile={isMobile}
+              displayedTools={displayedTools}
+              dockedTools={dockedTools}
+              activeTool={activeTool}
+              isMultiToolMode={isMultiToolMode}
+              onFocus={focusTool}
+              onBringToFront={bringToFront}
+              onClose={closeTool}
+              onToggleMinimized={toggleToolMinimized}
+              onToggleMaximize={toggleMaximizeTool}
+              onOpenTool={openTool}
+              onDragEnd={handleDragEnd}
+              onDockToEdge={dockToolToEdge}
+              onSnapEdgeChange={setActiveSnapEdge}
+              getSafeBounds={getSafeBounds}
+              getWorkspaceRect={getWorkspaceRect}
+              textScale={textScales[windowData.toolId] ?? DEFAULT_SCALE}
+              onTextScaleChange={handleTextScaleChange}
+              isHeaderCollapsed={Boolean(collapsedHeaders[windowData.toolId])}
+              onToggleHeaderCollapsed={handleToggleHeaderCollapsed}
+              onResizeEnd={updateWindowBox}
+              onResetSize={resetWindowSize}
+              getResizeArea={getResizeArea}
+            />
+          ))}
+        </PresenceWrapper>
+      </div>
+
+      <FocusEdgeToolStrip
+        dockedOrder={dockedOrder}
+        activeSnapEdge={activeSnapEdge}
+        hidden={hasFullscreenWindow}
+        onClickTool={undockTool}
+        onCloseTool={closeTool}
+        onUndockAll={undockAllFromEdge}
+        onStartPullOut={handleStartPullOut}
+      />
+    </>
   );
 }

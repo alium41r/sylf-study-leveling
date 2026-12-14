@@ -28,6 +28,19 @@ export const TOOL_WINDOW_EDGE_MARGIN = 16;
 export const TOOL_WINDOW_SIZE_STEP = 48;
 
 export type ResizeEdge = "e" | "w" | "s" | "se" | "sw";
+export type DockEdge = "left" | "right" | "bottom";
+
+/** Distance (px) from a workspace edge where dragging a window snaps to dock. */
+export const EDGE_SNAP_THRESHOLD = 48;
+/** Inward drag distance (px) from a docked edge strip to detach into a floating window. */
+export const EDGE_PULL_THRESHOLD = 28;
+
+export interface WorkspaceBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
 
 export interface WindowSize {
   width: number;
@@ -51,6 +64,7 @@ export interface ToolWindowPreference {
   textScale?: number;
   width?: number;
   height?: number;
+  headerCollapsed?: boolean;
 }
 
 export type ToolWindowPreferences = Record<string, ToolWindowPreference>;
@@ -171,6 +185,81 @@ export function stepWindowBox(box: WindowBox, direction: 1 | -1, area: ResizeAre
   return { x: Math.round(x), y: Math.round(y), ...size };
 }
 
+// ─── Edge Docking Geometry ──────────────────────────────────────────────────
+
+/**
+ * Returns the nearest dockable workspace edge (`left`, `right`, or `bottom`)
+ * when a pointer enters within `threshold` px of that edge (or slightly past it),
+ * or `null` otherwise.
+ */
+export function detectDockEdge(
+  pointerX: number,
+  pointerY: number,
+  workspace: WorkspaceBounds,
+  threshold: number = EDGE_SNAP_THRESHOLD
+): DockEdge | null {
+  const distLeft = pointerX - workspace.left;
+  const distRight = workspace.left + workspace.width - pointerX;
+  const distBottom = workspace.top + workspace.height - pointerY;
+
+  const candidates: { edge: DockEdge; dist: number }[] = [
+    { edge: "left", dist: distLeft },
+    { edge: "right", dist: distRight },
+    { edge: "bottom", dist: distBottom },
+  ];
+
+  let best: { edge: DockEdge; dist: number } | null = null;
+  for (const candidate of candidates) {
+    if (candidate.dist >= -64 && candidate.dist <= threshold) {
+      if (!best || candidate.dist < best.dist) {
+        best = candidate;
+      }
+    }
+  }
+  return best ? best.edge : null;
+}
+
+/** Picks the closest dock edge (`left`, `right`, or `bottom`) from a window's center. */
+export function getNearestDockEdge(box: WindowBox, workspace: WorkspaceBounds): DockEdge {
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const distLeft = Math.abs(centerX - workspace.left);
+  const distRight = Math.abs(workspace.left + workspace.width - centerX);
+  const distBottom = Math.abs(workspace.top + workspace.height - centerY);
+
+  if (distBottom <= distLeft && distBottom <= distRight) return "bottom";
+  if (distLeft <= distRight) return "left";
+  return "right";
+}
+
+/**
+ * Computes a clamped floating window position when pulling a tool out from a
+ * docked edge strip, anchoring the window naturally under the pointer.
+ */
+export function computePullOutPosition(
+  edge: DockEdge,
+  pointerX: number,
+  pointerY: number,
+  size: WindowSize,
+  bounds: { minX: number; maxX: number; minY: number; maxY: number }
+): { x: number; y: number } {
+  const rawX =
+    edge === "left"
+      ? Math.max(bounds.minX, pointerX - 40)
+      : edge === "right"
+      ? pointerX - size.width + 40
+      : pointerX - size.width / 2;
+  const rawY =
+    edge === "bottom"
+      ? pointerY - size.height + 24
+      : pointerY - 22;
+
+  return {
+    x: Math.round(Math.max(bounds.minX, Math.min(bounds.maxX, rawX))),
+    y: Math.round(Math.max(bounds.minY, Math.min(bounds.maxY, rawY))),
+  };
+}
+
 // ─── Persistence ────────────────────────────────────────────────────────────
 
 /** Drop anything malformed from a stored preferences object. */
@@ -185,6 +274,9 @@ export function sanitizeToolWindowPreferences(raw: unknown): ToolWindowPreferenc
     if (isFiniteNumber(entry.width) && isFiniteNumber(entry.height)) {
       pref.width = Math.round(Math.max(TOOL_WINDOW_MIN_WIDTH, entry.width));
       pref.height = Math.round(Math.max(TOOL_WINDOW_MIN_HEIGHT, entry.height));
+    }
+    if (entry.headerCollapsed === true) {
+      pref.headerCollapsed = true;
     }
     if (Object.keys(pref).length > 0) result[toolId] = pref;
   }
@@ -211,6 +303,7 @@ export function saveToolWindowPreference(toolId: string, patch: ToolWindowPrefer
       if (merged[key] === undefined) delete merged[key];
     }
     if (merged.textScale === DEFAULT_SCALE) delete merged.textScale;
+    if (merged.headerCollapsed === false) delete merged.headerCollapsed;
     if (Object.keys(merged).length === 0) delete all[toolId];
     else all[toolId] = merged;
     window.localStorage.setItem(FOCUS_TOOL_WINDOW_PREFS_STORAGE_KEY, JSON.stringify(all));

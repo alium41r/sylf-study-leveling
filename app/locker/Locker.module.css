@@ -409,3 +409,29 @@
   border-color: var(--accent-strong);
   box-shadow: 0 0 24px -2px var(--accent-mid);
 }
+
+@media (max-width: 768px) {
+  .title {
+    font-size: 1.35rem;
+  }
+
+  .card {
+    border-radius: var(--aloft-radius-lg);
+  }
+
+  .soundscapeCard {
+    padding: 12px;
+    border-radius: var(--aloft-radius-lg);
+  }
+
+  .btnPrimaryAction,
+  .btnEmeraldAction {
+    padding: 7px 12px;
+    font-size: 11px;
+  }
+
+  .inputField {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}

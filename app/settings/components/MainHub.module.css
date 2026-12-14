@@ -268,20 +268,22 @@
     display: none;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .workspace {
-    padding: 22px 18px 48px;
+    padding: 12px 12px 28px;
   }
   .back {
-    margin-bottom: 23px;
+    margin-bottom: 12px;
   }
   .header {
-    margin-bottom: 25px;
-    padding-bottom: 22px;
-    gap: 20px;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    gap: 10px;
   }
   .header h1 {
     width: 100%;
+    font-size: 22px;
+    letter-spacing: -0.6px;
   }
   .navigation {
     margin: 0;
@@ -289,10 +291,20 @@
   }
   .navigation a {
     flex: 1;
-    padding: 0 10px;
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 11px;
+    gap: 5px;
   }
   .sectionHeading {
-    gap: 12px;
+    margin-bottom: 14px;
+    gap: 10px;
+  }
+  .primaryButton,
+  .secondaryButton {
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 11px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

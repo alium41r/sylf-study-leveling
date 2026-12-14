@@ -488,10 +488,10 @@
     width: 115px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .toolbar {
-    gap: 10px;
-    margin-bottom: 23px;
+    gap: 8px;
+    margin-bottom: 14px;
   }
   .sortLabel {
     gap: 8px;
@@ -500,20 +500,20 @@
     display: none;
   }
   .sortLabel select {
-    min-width: 118px;
+    min-width: 112px;
     font-size: 10px;
   }
   .standing {
-    padding: 20px;
+    padding: 14px;
     border-radius: var(--aloft-radius-lg);
-    gap: 0 18px;
+    gap: 0 14px;
   }
   .rankNumber {
-    font-size: 67px;
-    letter-spacing: -4px;
+    font-size: 48px;
+    letter-spacing: -2.5px;
   }
   .rankNumber > span {
-    font-size: 25px;
+    font-size: 20px;
   }
   .rankContext {
     font-size: 9px;
@@ -526,25 +526,25 @@
     gap: 8px;
   }
   .personalMetric strong {
-    font-size: 17px;
+    font-size: 16px;
   }
   .standingFoot {
     font-size: 8px;
     grid-column: 1 / -1;
     text-align: center;
-    margin-top: 14px;
+    margin-top: 10px;
   }
   .standing > a {
     grid-column: 1 / -1;
     justify-self: stretch;
   }
   .table th {
-    padding: 0 6px 13px;
+    padding: 0 6px 10px;
     font-size: 9px;
     white-space: nowrap;
   }
   .table td {
-    padding: 17px 6px;
+    padding: 12px 6px;
   }
   .table th:first-child {
     width: 54px;

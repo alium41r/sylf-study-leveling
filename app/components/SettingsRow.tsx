@@ -15,7 +15,7 @@ interface SettingsRowProps {
 export function SettingsRow({ label, description, icon, children, danger = false }: SettingsRowProps) {
   return (
     <div className={danger ? styles.configDangerRow : styles.configRow}>
-      <div className="flex items-center gap-3.5 flex-1 min-w-0 pr-2">
+      <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1 min-w-0 pr-1 sm:pr-2">
         {icon && (
           <div className="shrink-0 text-[var(--muted)]">
             {icon}
@@ -23,13 +23,13 @@ export function SettingsRow({ label, description, icon, children, danger = false
         )}
         <div className="flex-1 min-w-0">
           <h4
-            className={`font-sans font-bold text-sm tracking-wide flex items-center gap-2 ${
+            className={`font-sans font-bold text-[13px] sm:text-sm tracking-wide flex items-center gap-2 ${
               danger ? "text-red-500" : "text-[var(--ink)]"
             }`}
           >
             {label}
           </h4>
-          <div className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 leading-snug sm:leading-relaxed">
             {description}
           </div>
         </div>

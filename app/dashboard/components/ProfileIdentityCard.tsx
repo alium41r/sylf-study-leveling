@@ -42,7 +42,9 @@ export function ProfileIdentityCard({ user }: { user: ProfileIdentity }) {
       <ProfileBackgroundLayer style={style} />
       <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} surface={profileSurfaceTone(style)} accent={style.accentColor ?? style.nameColor} />
       <div className={styles.inner}>
-        <ProfileBanner bannerUrl={user.bannerUrl} style={style} height={84} />
+        <div className={styles.bannerWrap}>
+          <ProfileBanner bannerUrl={user.bannerUrl} style={style} height={84} />
+        </div>
         <div className={styles.body}>
           {username ? (
             <button type="button" className={styles.edit} aria-label="Customize profile" title="Customize profile" onClick={() => openProfile(username, { mode: "customize" })}>
@@ -50,25 +52,29 @@ export function ProfileIdentityCard({ user }: { user: ProfileIdentity }) {
             </button>
           ) : null}
           <div className={styles.avatarRow}>
-            <DecoratedAvatar avatarUrl={user.avatarUrl} name={user.name} username={username} size={84} style={style} presence={user.activeSessionStartedAt ? "studying" : "online"} plate plateWidth={4} />
+            <div className={styles.avatarScale}>
+              <DecoratedAvatar avatarUrl={user.avatarUrl} name={user.name} username={username} size={84} style={style} presence={user.activeSessionStartedAt ? "studying" : "online"} plate plateWidth={4} />
+            </div>
             {style.statusEmoji || style.statusText ? (
               <div className={styles.thought}><StatusThoughtBubble emoji={style.statusEmoji} text={style.statusText} compact /></div>
             ) : null}
           </div>
-          <h2 className={styles.name} aria-label={display}><StyledDisplayName name={display} style={style} tagSize="sm" /></h2>
-          {username ? (
-            <p className={styles.handle}>
-              @{username}
-              {style.pronouns ? <><span aria-hidden="true"> · </span>{style.pronouns}</> : null}
+          <div className={styles.identityText}>
+            <h2 className={styles.name} aria-label={display}><StyledDisplayName name={display} style={style} tagSize="sm" /></h2>
+            {username ? (
+              <p className={styles.handle}>
+                @{username}
+                {style.pronouns ? <><span aria-hidden="true"> · </span>{style.pronouns}</> : null}
+              </p>
+            ) : null}
+            <p className={styles.meta}>
+              <span className={styles.title}>{user.activeTitle || "Scholar"}</span>
+              <span aria-hidden="true">·</span>
+              <span>Lv {user.level || 1}</span>
+              <span aria-hidden="true">·</span>
+              <span>{user.hunterRank || "E"}-Rank</span>
             </p>
-          ) : null}
-          <p className={styles.meta}>
-            <span className={styles.title}>{user.activeTitle || "Scholar"}</span>
-            <span aria-hidden="true">·</span>
-            <span>Lv {user.level || 1}</span>
-            <span aria-hidden="true">·</span>
-            <span>{user.hunterRank || "E"}-Rank</span>
-          </p>
+          </div>
           {username ? (
             <button type="button" className={styles.link} onClick={() => openProfile(username)}>
               View profile <ArrowUpRight size={14} aria-hidden="true" />

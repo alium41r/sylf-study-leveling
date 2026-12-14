@@ -89,7 +89,7 @@ export function ChatHeader({
 
   return (
     <div
-      className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border border-[var(--aloft-line,var(--border-subtle))] shadow-card backdrop-blur-2xl flex flex-col gap-2 relative z-30 shrink-0 overflow-hidden"
+      className="px-2.5 py-2 md:px-4 md:py-3 rounded-xl md:rounded-2xl border border-[var(--aloft-line,var(--border-subtle))] shadow-card backdrop-blur-2xl flex flex-col gap-1.5 md:gap-2 relative z-30 shrink-0 overflow-hidden"
       style={{
         background:
           "linear-gradient(180deg, color-mix(in oklab, var(--aloft-accent, var(--accent-primary)) 14%, var(--aloft-plane, var(--surface-1, #ffffff))), var(--aloft-plane, var(--surface-1, #ffffff)))",

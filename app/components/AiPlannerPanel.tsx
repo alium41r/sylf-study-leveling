@@ -286,18 +286,18 @@ export default function AiPlannerPanel({
 
   if (success && !isGenerating) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-8 px-4 space-y-5">
+      <div className="flex flex-col items-center justify-center text-center py-5 px-3 sm:py-8 sm:px-4 space-y-3.5 sm:space-y-5">
         <div className="relative">
-          <div className="w-20 h-20 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
-            <CheckCircle2 className="w-10 h-10" />
+          <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.2)]">
+            <CheckCircle2 className="w-7 h-7 sm:w-10 sm:h-10" />
           </div>
           <div className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-bg-abyss border border-border-subtle text-accent-text-light">
             <SylvieIcon size={16} />
           </div>
         </div>
 
-        <div className="space-y-2 max-w-md">
-          <h3 className="text-xl font-bold font-sans text-text-primary tracking-wide">
+        <div className="space-y-1.5 sm:space-y-2 max-w-md">
+          <h3 className="text-lg sm:text-xl font-bold font-sans text-text-primary tracking-wide">
             Study Plan Generated
           </h3>
           <p className="text-xs text-text-secondary font-sans leading-relaxed">
@@ -342,22 +342,22 @@ export default function AiPlannerPanel({
 
   if (isQuotaExhausted && !isGenerating) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-8 px-4 space-y-5 relative">
+      <div className="flex flex-col items-center justify-center text-center py-5 px-3 sm:py-8 sm:px-4 space-y-3.5 sm:space-y-5 relative">
         {/* Ambient amber glow */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Glowing Lock Icon */}
         <div className="relative">
-          <div className="w-20 h-20 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex items-center justify-center text-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.22)] backdrop-blur-sm">
-            <Lock className="w-9 h-9 animate-pulse" />
+          <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-amber-500/10 border border-amber-500/35 flex items-center justify-center text-amber-400 shadow-[0_0_30px_rgba(245,158,11,0.22)] backdrop-blur-sm">
+            <Lock className="w-7 h-7 sm:w-9 sm:h-9 animate-pulse" />
           </div>
           <div className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-[#0d1117] border border-amber-500/40 text-amber-400 shadow-md">
-            <Clock className="w-4 h-4" />
+            <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </div>
         </div>
 
-        <div className="space-y-2 max-w-md relative z-10">
-          <h3 className="text-xl sm:text-2xl font-bold font-sans text-text-primary tracking-wide uppercase">
+        <div className="space-y-1.5 sm:space-y-2 max-w-md relative z-10">
+          <h3 className="text-lg sm:text-2xl font-bold font-sans text-text-primary tracking-wide uppercase">
             Weekly Planner Quota Reached
           </h3>
           <p className="text-xs sm:text-sm text-text-secondary font-sans leading-relaxed">
@@ -368,9 +368,9 @@ export default function AiPlannerPanel({
         </div>
 
         {/* Reset Information Card */}
-        <div className="w-full max-w-sm p-4 rounded-xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex items-center justify-between text-xs font-sans relative z-10 shadow-sm">
-          <div className="flex items-center gap-2.5 text-text-muted">
-            <Clock className="w-4 h-4 text-accent-text-light" />
+        <div className="w-full max-w-sm p-3 sm:p-4 rounded-xl bg-white/[0.03] border border-white/10 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 text-xs font-sans relative z-10 shadow-sm">
+          <div className="flex items-center gap-2 text-text-muted">
+            <Clock className="w-4 h-4 text-accent-text-light shrink-0" />
             <span className="font-semibold text-text-secondary">Quota Reset:</span>
           </div>
           <span className="font-bold font-mono text-accent-text-light bg-accent-primary/10 border border-accent-primary/25 px-2.5 py-1 rounded-lg">
@@ -379,11 +379,11 @@ export default function AiPlannerPanel({
         </div>
 
         {!embedded && (
-          <div className="w-full max-w-sm pt-2 relative z-10">
+          <div className="w-full max-w-sm pt-1 sm:pt-2 relative z-10">
             <button
               type="button"
               onClick={() => (onClose ? onClose() : resetForm())}
-              className="w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-colors shadow-sm"
+              className="w-full py-2.5 sm:py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-colors shadow-sm"
             >
               Close Planner
             </button>
@@ -395,9 +395,9 @@ export default function AiPlannerPanel({
 
   if (isGenerating) {
     return (
-      <div className="flex flex-col py-4 space-y-6">
-        <div className="flex justify-center mb-2">
-          <div className="relative w-20 h-20">
+      <div className="flex flex-col py-2 sm:py-4 space-y-4 sm:space-y-6">
+        <div className="flex justify-center mb-1 sm:mb-2">
+          <div className="relative w-14 h-14 sm:w-20 sm:h-20">
             <motion.div
               className="absolute inset-0 rounded-full border-t-2 border-accent-primary opacity-80"
               animate={{ rotate: 360 }}
@@ -409,13 +409,13 @@ export default function AiPlannerPanel({
               transition={{ duration: 1.8, repeat: Infinity, ease: "linear" }}
             />
             <div className="absolute inset-0 flex items-center justify-center text-accent-text-light">
-              <SylvieIcon size={26} className="animate-pulse" />
+              <SylvieIcon size={26} className="animate-pulse w-5 h-5 sm:w-[26px] sm:h-[26px]" />
             </div>
           </div>
         </div>
 
         {/* Thoughts Terminal */}
-        <div className="rounded-xl p-4 h-48 overflow-y-auto font-mono text-xs bg-bg-void border border-border-subtle text-accent-text-light shadow-inner">
+        <div className="rounded-xl p-3 sm:p-4 h-40 sm:h-48 overflow-y-auto font-mono text-xs bg-bg-void border border-border-subtle text-accent-text-light shadow-inner">
           {thoughts.map((t, i) => (
             <motion.div
               key={i}
@@ -442,9 +442,9 @@ export default function AiPlannerPanel({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3.5 sm:space-y-5">
       {error && (
-        <div className="p-3.5 bg-rose-500/15 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-sans font-bold flex items-center gap-2.5">
+        <div className="p-2.5 sm:p-3.5 bg-rose-500/15 border border-rose-500/40 text-rose-300 rounded-xl text-xs font-sans font-bold flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -452,7 +452,7 @@ export default function AiPlannerPanel({
 
       {/* Subject / Master Topic */}
       <div>
-        <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1.5">
+        <label className="block text-[11px] sm:text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1 sm:mb-1.5">
           What do you want to master?
         </label>
         <input
@@ -460,18 +460,18 @@ export default function AiPlannerPanel({
           value={goalTitle}
           onChange={(e) => setGoalTitle(e.target.value)}
           placeholder="e.g., AP Physics 1, AWS Cloud Practitioner, Quantum Mechanics..."
-          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
+          className="w-full rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary transition-all shadow-inner"
         />
       </div>
 
       {/* Custom In-App Calendar Date Picker */}
       <div>
-        <div className="flex justify-between items-center mb-1.5">
-          <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
+        <div className="flex justify-between items-center mb-1 sm:mb-1.5">
+          <label className="block text-[11px] sm:text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
             Deadline / Exam Date (Optional)
           </label>
           {targetDate && (
-            <span className="text-[11px] text-accent-text-light font-mono font-bold">
+            <span className="text-[10.5px] sm:text-[11px] text-accent-text-light font-mono font-bold">
               {targetDate}
             </span>
           )}
@@ -486,7 +486,7 @@ export default function AiPlannerPanel({
 
       {/* Syllabus / Topics */}
       <div>
-        <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1.5">
+        <label className="block text-[11px] sm:text-xs font-bold font-sans uppercase tracking-wider text-text-primary mb-1 sm:mb-1.5">
           Syllabus / Topics (Optional)
         </label>
         <textarea
@@ -494,17 +494,17 @@ export default function AiPlannerPanel({
           onChange={(e) => setSyllabusText(e.target.value)}
           placeholder="Paste your chapters, topics, or course outline here..."
           rows={3}
-          className="w-full rounded-xl px-4 py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-accent-primary transition-all shadow-inner leading-relaxed"
+          className="w-full rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 bg-bg-void border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted resize-none focus:outline-none focus:border-accent-primary transition-all shadow-inner leading-relaxed"
         />
       </div>
 
       {/* Target Effort Level Slider */}
       <div>
-        <div className="flex justify-between items-center mb-2">
-          <label className="block text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
+        <div className="flex justify-between items-center mb-1.5 sm:mb-2">
+          <label className="block text-[11px] sm:text-xs font-bold font-sans uppercase tracking-wider text-text-primary">
             Target Effort
           </label>
-          <span className="text-xs text-accent-text-light font-bold font-sans bg-accent-primary-dim px-3 py-1 rounded-full border border-accent-primary-mid">
+          <span className="text-[11px] sm:text-xs text-accent-text-light font-bold font-sans bg-accent-primary-dim px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full border border-accent-primary-mid">
             {effortLevel} hrs / week
           </span>
         </div>
@@ -517,7 +517,7 @@ export default function AiPlannerPanel({
           className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-bg-void border border-border-subtle"
           style={{ accentColor: "var(--accent-primary)" }}
         />
-        <div className="flex justify-between text-[10px] text-text-muted mt-1.5 font-sans font-medium">
+        <div className="flex justify-between text-[10px] text-text-muted mt-1 font-sans font-medium">
           <span>1 hr / wk</span>
           <span>40 hrs / wk</span>
         </div>
@@ -527,7 +527,7 @@ export default function AiPlannerPanel({
       <button
         type="button"
         onClick={handleGenerate}
-        className="w-full py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-2 flex items-center justify-center gap-2 shadow-md transition-opacity cursor-pointer hover:brightness-105"
+        className="w-full py-2.5 sm:py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-1 sm:mt-2 flex items-center justify-center gap-2 shadow-md transition-opacity cursor-pointer hover:brightness-105"
         style={{
           background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
           color: "#ffffff",

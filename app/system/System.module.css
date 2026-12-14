@@ -121,10 +121,28 @@
 /* ─── Workspace Header Area ────────────────────────────────── */
 .workspaceHeader {
   flex-shrink: 0;
-  padding: 0.4rem 1rem;
+  padding: 0.35rem 0.65rem;
   position: relative;
   z-index: 10;
   border-bottom: 1px solid var(--subtle-line);
+}
+
+@media (max-width: 768px) {
+  .headerTopRow {
+    gap: 0.5rem;
+  }
+  .headerLead {
+    gap: 0.4rem 0.6rem;
+  }
+  .headerIconButton {
+    width: 28px;
+    height: 28px;
+  }
+  .tabSwitcherButton {
+    min-width: 30px;
+    height: 26px;
+    padding: 0 6px;
+  }
 }
 
 @media (min-width: 640px) {

@@ -458,3 +458,60 @@
   letter-spacing: 0;
   vertical-align: middle;
 }
+
+@media (max-width: 767px) {
+  .hubBackdrop {
+    padding-block-start: calc(16px + env(safe-area-inset-top, 0px));
+    padding-block-end: calc(24px + env(safe-area-inset-bottom, 0px));
+    padding-inline-start: max(12px, env(safe-area-inset-left, 0px));
+    padding-inline-end: max(12px, env(safe-area-inset-right, 0px));
+  }
+
+  .backdropLayer {
+    background: color-mix(in srgb, var(--bg-void, #05050f) 94%, transparent);
+  }
+
+  .closeBtn {
+    top: max(12px, env(safe-area-inset-top, 0px));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    width: 38px;
+    height: 38px;
+  }
+
+  .headerWrapper {
+    margin-bottom: 16px;
+    padding-inline: 44px;
+  }
+
+  .title {
+    font-size: 1.5rem;
+  }
+
+  .panelGrid {
+    gap: 12px;
+  }
+
+  .categoryCard {
+    padding: 14px;
+  }
+
+  .categoryLabel {
+    margin-bottom: 10px;
+    font-size: 10px;
+  }
+
+  .categoryTiles {
+    gap: 8px;
+  }
+
+  .tile {
+    min-height: 76px;
+    padding: 12px 10px;
+    gap: 6px;
+  }
+
+  .tileWide {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+}

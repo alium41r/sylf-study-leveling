@@ -1617,7 +1617,12 @@
 
 /* ─── Compact / Landscape Responsive Guardrails ──────────────────────────── */
 
-@media (max-width: 420px) {
+@media (max-width: 768px) {
+  .root,
+  .rootRank {
+    --lu-dial-size: clamp(148px, 38vw, 196px);
+  }
+
   .frame {
     width: calc(100vw - 24px);
     height: calc(100svh - 28px);

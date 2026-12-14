@@ -8,6 +8,14 @@
   align-items: start;
   color: var(--text-primary);
 }
+@media (max-width: 768px) {
+  .studio {
+    gap: calc(var(--aloft-space, 0.25rem) * 4);
+  }
+  .controls {
+    gap: calc(var(--aloft-space, 0.25rem) * 3.5);
+  }
+}
 @media (min-width: 1180px) {
   .studio {
     grid-template-columns: minmax(0, 1fr) minmax(380px, 46%);

@@ -33,7 +33,7 @@ function getDropZoneClasses(edge: DockEdge): string {
     case "right":
       return "right-0 top-1/2 -translate-y-1/2 h-48 w-12 rounded-l-2xl border-y border-l flex-col";
     case "bottom":
-      return "bottom-0 left-1/2 -translate-x-1/2 w-56 h-11 rounded-t-2xl border-x border-t flex-row";
+      return "bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px))] md:bottom-0 left-1/2 -translate-x-1/2 w-56 h-11 rounded-t-2xl border-x border-t flex-row";
   }
 }
 
@@ -44,7 +44,7 @@ function getStripContainerClasses(edge: DockEdge): string {
     case "right":
       return "right-0 top-1/2 -translate-y-1/2 flex-col rounded-l-2xl border-y border-l py-2 px-1.5";
     case "bottom":
-      return "bottom-0 left-1/2 -translate-x-1/2 flex-row rounded-t-2xl border-x border-t px-2.5 py-1.5";
+      return "bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px))] md:bottom-0 left-1/2 -translate-x-1/2 flex-row rounded-t-2xl border-x border-t px-2.5 py-1.5";
   }
 }
 

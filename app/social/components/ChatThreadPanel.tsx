@@ -757,7 +757,7 @@ function ChatThreadPanelInner({
         <div
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 sm:p-5 space-y-0.5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 md:p-5 space-y-0.5"
           style={{ overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}
         >
           {hasMore && !searchQuery && (

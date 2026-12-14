@@ -72,8 +72,12 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
 
   const isSettingsScreen =
     pathname === "/settings" || Boolean(pathname?.startsWith("/settings/"));
+  const isChatScreen = Boolean(pathname?.startsWith("/social/chat"));
+  const hasSpacesNav = showsSpacesNavigation(pathname);
   const needsFloatingFabClearance =
-    !isStatic && !isFocusScreen && showsSpacesNavigation(pathname);
+    !isStatic && !isFocusScreen && hasSpacesNav;
+  const needsStaticBottomNavClearance =
+    isStatic && !isFocusScreen && hasSpacesNav && !isChatScreen;
 
   // Lock <html> and <body> while on static viewport routes
   useEffect(() => {
@@ -111,8 +115,10 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
           paddingBottom: isFocusScreen
             ? "0px"
             : needsFloatingFabClearance
-              ? "calc(5.5rem + env(safe-area-inset-bottom, 0px))"
-              : "env(safe-area-inset-bottom, 0px)",
+              ? "calc(var(--mobile-bottom-nav-height, 0px) + 5.5rem + env(safe-area-inset-bottom, 0px))"
+              : needsStaticBottomNavClearance
+                ? "calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px))"
+                : "env(safe-area-inset-bottom, 0px)",
           paddingLeft: isFocusScreen ? "0px" : "env(safe-area-inset-left, 0px)",
           paddingRight: isFocusScreen ? "0px" : "env(safe-area-inset-right, 0px)",
         }}

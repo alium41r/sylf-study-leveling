@@ -545,29 +545,29 @@
     flex-wrap: nowrap;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .activeStrip {
-    padding-bottom: 23px;
-    margin-bottom: 25px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
   }
   .modeList {
     gap: 8px;
   }
   .modeChoice {
-    flex: 0 0 156px;
+    flex: 0 0 144px;
     flex-direction: column;
-    gap: 11px;
-    padding: 15px 12px;
+    gap: 8px;
+    padding: 12px 10px;
     position: relative;
     border-radius: var(--aloft-radius-md);
   }
   .modeIcon {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
   .modeIcon svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
   }
   .choiceText strong {
     font-size: 11px;
@@ -577,18 +577,18 @@
   }
   .choiceTiming {
     font-size: 8px;
-    line-height: 1.6;
+    line-height: 1.5;
   }
   .choiceText svg {
     position: absolute;
-    right: 12px;
-    top: 22px;
+    right: 10px;
+    top: 16px;
   }
   .directoryHeading {
-    margin-bottom: 17px;
+    margin-bottom: 12px;
   }
   .configuration {
-    padding: 23px 18px 12px;
+    padding: 16px 14px 12px;
     border-radius: var(--aloft-radius-lg);
   }
   .detailHeading {

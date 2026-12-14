@@ -151,6 +151,13 @@
   font-weight: 700;
 }
 
+@media (max-width: 767px) {
+  .title {
+    font-size: 1.4rem;
+    gap: 8px;
+  }
+}
+
 /* ─── Cards & Surfaces ─────────────────────────────────────── */
 .card {
   background: var(--surface);

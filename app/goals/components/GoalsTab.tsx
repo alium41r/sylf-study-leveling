@@ -295,14 +295,14 @@ export function GoalsTab() {
   return (
     <div className="w-full">
       {/* ─── Action Header ──────────────────────────── */}
-      <div className="mb-6 flex flex-wrap justify-between items-center gap-3">
+      <div className="mb-3.5 md:mb-6 flex flex-wrap justify-between items-center gap-2 md:gap-3">
         <div>
           <h1 className={styles.title}>
-            <ObjectiveTargetIcon size={24} className="text-accent-primary shrink-0" />
+            <ObjectiveTargetIcon size={24} className="w-5 h-5 md:w-6 md:h-6 text-accent-primary shrink-0" />
             <span>Objectives</span>
           </h1>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 md:gap-2.5">
           {isSelectMode ? (
             <>
               <button 
@@ -314,14 +314,14 @@ export function GoalsTab() {
               {selectedGoalIds.length > 0 && (
                 <button 
                   onClick={handleBulkDelete}
-                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
+                  className="py-1.5 px-3 md:py-2 md:px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-[11px] md:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer whitespace-nowrap"
                 >
                   DELETE SELECTED ({selectedGoalIds.length})
                 </button>
               )}
             </>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3">
               <button 
                 onClick={() => setIsNewGoalPanelOpen(true)}
                 className={styles.btnPrimaryAction}
@@ -343,7 +343,7 @@ export function GoalsTab() {
       </div>
 
       {/* ─── Goals List ─────────────────────────────── */}
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2.5 md:gap-4">
         {goals.length === 0 ? (
           <div className={styles.emptyStateCard}>
             <div className={styles.emptyIconBox}>
@@ -380,7 +380,7 @@ export function GoalsTab() {
 
                   {/* Left Ambient Theme Indicator Strip */}
                   <div
-                    className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full transition-all duration-300"
+                    className="absolute left-0 top-2.5 bottom-2.5 md:top-3 md:bottom-3 w-1 rounded-r-full transition-all duration-300"
                     style={{
                       backgroundColor: goal.status === "ACTIVE" ? goalTheme.base : "var(--subtle-line)",
                       boxShadow: goal.status === "ACTIVE" ? `0 0 10px ${goalTheme.base}` : "none",
@@ -388,8 +388,8 @@ export function GoalsTab() {
                   />
 
                   {/* Header Row: Title & Actions */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-4 w-full pl-2">
-                    <div className="flex-1 min-w-0 flex gap-3">
+                  <div className="flex flex-col md:flex-row md:items-start justify-between gap-2 md:gap-3 mb-2.5 md:mb-4 w-full pl-1.5 md:pl-2">
+                    <div className="flex-1 min-w-0 flex gap-2.5 md:gap-3">
                       {isSelectMode && (
                         <div className={`mt-1 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedGoalIds.includes(goal.id) ? 'bg-red-500 border-red-500' : 'border-border-subtle'}`}>
                           {selectedGoalIds.includes(goal.id) && (
@@ -397,9 +397,9 @@ export function GoalsTab() {
                           )}
                         </div>
                       )}
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         {editingGoalId === goal.id ? (
-                          <div className="flex flex-col gap-2.5 mb-2">
+                          <div className="flex flex-col gap-2 mb-2">
                             <input 
                               type="text" 
                               value={editGoalTitle} 
@@ -409,17 +409,17 @@ export function GoalsTab() {
                             <textarea 
                               value={editGoalDescription} 
                               onChange={e => setEditGoalDescription(e.target.value)} 
-                              className={`${styles.inputField} min-h-16 resize-none`}
+                              className={`${styles.inputField} min-h-14 md:min-h-16 resize-none`}
                             />
                             <GoalColorPicker value={editGoalColor} onChange={setEditGoalColor} />
                           </div>
                         ) : (
                           <>
-                            <h3 className="text-lg sm:text-xl font-bold font-sans tracking-wide leading-tight group-hover:text-accent-text-light transition-colors" style={{ color: "var(--ink)" }}>
+                            <h3 className="text-base md:text-xl font-bold font-sans tracking-wide leading-tight group-hover:text-accent-text-light transition-colors break-words" style={{ color: "var(--ink)" }}>
                               {goal.title}
                             </h3>
                             {goal.description && (
-                              <div className="mt-1.5 text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+                              <div className="mt-1 md:mt-1.5 text-[11px] md:text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
                                 <MarkdownRenderer content={goal.description} compact />
                               </div>
                             )}
@@ -429,9 +429,9 @@ export function GoalsTab() {
                     </div>
 
                     {/* Status badge & Micro-actions */}
-                    <div className="flex items-center gap-2.5 self-end sm:self-start shrink-0">
+                    <div className="flex items-center justify-between md:justify-end gap-2 md:gap-2.5 w-full md:w-auto shrink-0">
                       <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold font-mono tracking-wider uppercase border shadow-sm"
+                        className="inline-flex items-center gap-1.5 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full text-[10px] md:text-[11px] font-bold font-mono tracking-wider uppercase border shadow-sm"
                         style={{
                           backgroundColor: goalTheme.dim,
                           borderColor: goalTheme.mid,
@@ -492,7 +492,7 @@ export function GoalsTab() {
                   </div>
 
                   {/* Telemetry & Metrics Row */}
-                  <div className="flex flex-wrap items-center gap-2 mb-4 pl-2">
+                  <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-2.5 md:mb-4 pl-1.5 md:pl-2">
                     {/* Timeline Badge */}
                     <div
                       className={`${styles.telemetryChip} ${
@@ -501,8 +501,8 @@ export function GoalsTab() {
                           : ""
                       }`}
                     >
-                      <Calendar size={13} className={isOverdue ? "text-rose-500" : "opacity-60"} />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
+                      <Calendar size={12} className={isOverdue ? "text-rose-500 shrink-0" : "opacity-60 shrink-0"} />
+                      <span className="tracking-wider text-[10px] md:text-[11px] font-semibold uppercase font-sans opacity-70">
                         Timeline:
                       </span>
                       {goal.targetDate ? (
@@ -513,7 +513,7 @@ export function GoalsTab() {
                           >
                             {formatGoalDeadline(goal.targetDate)}
                           </strong>
-                          <span className="text-[10px] opacity-60 font-mono">
+                          <span className="text-[9.5px] md:text-[10px] opacity-60 font-mono">
                             {formatTargetDateLabel(goal.targetDate)}
                           </span>
                         </span>
@@ -526,8 +526,8 @@ export function GoalsTab() {
 
                     {/* Intensity Badge */}
                     <div className={styles.telemetryChip}>
-                      <StreakFlameIcon size={13} className="text-amber-500" />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
+                      <StreakFlameIcon size={12} className="text-amber-500 shrink-0" />
+                      <span className="tracking-wider text-[10px] md:text-[11px] font-semibold uppercase font-sans opacity-70">
                         Intensity:
                       </span>
                       <strong>
@@ -543,13 +543,13 @@ export function GoalsTab() {
 
                     {/* Quests Count Badge */}
                     <div className={styles.telemetryChip}>
-                      <QuestEmblemIcon size={13} style={{ color: goalTheme.base }} />
-                      <span className="tracking-wider text-[11px] font-semibold uppercase font-sans opacity-70">
+                      <QuestEmblemIcon size={12} className="shrink-0" style={{ color: goalTheme.base }} />
+                      <span className="tracking-wider text-[10px] md:text-[11px] font-semibold uppercase font-sans opacity-70">
                         Quests:
                       </span>
                       <strong>{totalQuests}</strong>
                       {totalQuests > 0 && (
-                        <span className="text-[11px] opacity-60 font-mono">
+                        <span className="text-[10px] md:text-[11px] opacity-60 font-mono">
                           ({completedQuests} done)
                         </span>
                       )}
@@ -557,7 +557,7 @@ export function GoalsTab() {
                   </div>
 
                   {/* Deadline Action Button Row */}
-                  <div className="flex gap-2 pl-2">
+                  <div className="flex gap-1.5 md:gap-2 pl-1.5 md:pl-2">
                     {editingDeadlineId === goal.id ? (
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl border border-border-subtle bg-surface-1 w-full sm:w-auto">
                         <div className="w-full sm:w-64">
@@ -606,7 +606,7 @@ export function GoalsTab() {
           };
 
           const getGoalCardAttrs = (goal: Goal) => ({
-            className: `${styles.card} p-5 sm:p-6 w-full group ${
+            className: `${styles.card} p-3.5 md:p-6 w-full group ${
               isSelectMode ? 'cursor-pointer' : ''
             } ${
               isSelectMode && selectedGoalIds.includes(goal.id)
@@ -687,14 +687,14 @@ export function GoalsTab() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className={`${styles.modalContent} relative z-20 w-full max-w-lg sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-5 sm:p-7 flex flex-col gap-5`}
+              className={`${styles.modalContent} relative z-20 w-full max-w-lg sm:max-w-2xl max-h-[88dvh] md:max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-4 md:p-7 flex flex-col gap-3.5 md:gap-5`}
             >
               {/* Specular Top Highlight */}
               <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-accent-primary to-transparent opacity-60 pointer-events-none" />
 
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-1.5 md:gap-2 mb-0.5 md:mb-1">
                     <span className={styles.eyebrowDot} />
                     <span className={styles.eyebrow}>
                       Scholar Directive
@@ -706,15 +706,15 @@ export function GoalsTab() {
                 </div>
                 <button 
                   onClick={() => setIsNewGoalPanelOpen(false)}
-                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
+                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary shrink-0"
                 >
                   <X size={16} />
                 </button>
               </div>
               
-              <form onSubmit={handleCreateGoal} className="flex flex-col gap-4 flex-1 pb-6">
+              <form onSubmit={handleCreateGoal} className="flex flex-col gap-3 md:gap-4 flex-1 pb-2 md:pb-6">
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Objective Title
                   </label>
                   <input
@@ -728,11 +728,11 @@ export function GoalsTab() {
                 </div>
                 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description & Milestones (Optional)
                   </label>
                   <textarea
-                    className={`${styles.inputField} min-h-24 resize-none`}
+                    className={`${styles.inputField} min-h-16 md:min-h-24 resize-none`}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Break down syllabus coverage, chapters, and topics..."
@@ -741,7 +741,7 @@ export function GoalsTab() {
                 
                 {/* Cyber Accent Color Selector */}
                 <div>
-                  <label className="block mb-2 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1.5 md:mb-2 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Accent Theme
                   </label>
                   <GoalColorPicker value={goalColor} onChange={setGoalColor} />
@@ -749,11 +749,11 @@ export function GoalsTab() {
                 
                 {/* Target Date Input (Synchronized with Timeline Slider) */}
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <div className="flex items-center justify-between mb-1 md:mb-1.5">
+                    <label className="text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Target Date
                     </label>
-                    <span className="text-[11px] font-mono text-accent-text-light font-bold">
+                    <span className="text-[10.5px] md:text-[11px] font-mono text-accent-text-light font-bold">
                       {formatTargetDateLabel(sliderTargetDate)}
                     </span>
                   </div>
@@ -770,11 +770,11 @@ export function GoalsTab() {
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <div className="flex items-center justify-between mb-1 md:mb-1.5">
+                    <label className="text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Timeline: {targetWeeks} {targetWeeks === 1 ? "Week" : "Weeks"}
                     </label>
-                    <span className="text-[11px] font-mono text-accent-text-light font-bold">
+                    <span className="text-[10.5px] md:text-[11px] font-mono text-accent-text-light font-bold">
                       {targetWeeks * 7} Days
                     </span>
                   </div>
@@ -795,7 +795,7 @@ export function GoalsTab() {
                 </div>
                 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Daily Effort Level
                   </label>
                   <select
@@ -810,10 +810,10 @@ export function GoalsTab() {
                   </select>
                 </div>
                 
-                <div className="mt-auto pt-4">
+                <div className="mt-auto pt-2 md:pt-4">
                   <button
                     type="submit"
-                    className={`w-full py-3.5 ${styles.btnPrimaryAction}`}
+                    className={`w-full py-2.5 md:py-3.5 ${styles.btnPrimaryAction}`}
                   >
                     COMMIT OBJECTIVE
                   </button>
@@ -839,7 +839,7 @@ function GoalColorPicker({
   onChange: (token: GoalColorToken) => void;
 }) {
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 items-center">
+    <div className="grid grid-cols-6 gap-2 items-center">
       {GOAL_COLOR_TOKENS.map((token) => {
         const theme = GOAL_COLOR_PALETTE[token];
         const isSelected = value === token;
@@ -850,7 +850,7 @@ function GoalColorPicker({
             title={theme.name}
             aria-label={`Set ${theme.name} accent`}
             onClick={() => onChange(token)}
-            className="relative w-9 h-9 rounded-full transition-all flex items-center justify-center cursor-pointer"
+            className="relative w-8 h-8 md:w-9 md:h-9 rounded-full transition-all flex items-center justify-center cursor-pointer"
             style={{
               background: theme.swatch,
               boxShadow: isSelected

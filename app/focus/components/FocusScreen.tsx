@@ -1408,7 +1408,7 @@ function FocusContent() {
     <FocusToolsProvider subjectName={subjectName} questTitle={questData?.title}>
       <div
         data-focus-workspace="true"
-        className="h-full w-full max-h-[100dvh] flex flex-col justify-between items-center pt-6 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:py-8 px-4 select-none relative overflow-hidden bg-bg-void text-text-primary transition-colors duration-500 touch-none overscroll-none"
+        className="h-full w-full max-h-[100dvh] flex flex-col justify-between items-center pt-3 pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+3.5rem)] sm:py-8 px-3 sm:px-4 select-none relative overflow-hidden bg-bg-void text-text-primary transition-colors duration-500 touch-none overscroll-none"
         style={{
           height: "100dvh",
           maxHeight: "100dvh",
@@ -1501,7 +1501,7 @@ function FocusContent() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            className="fixed bottom-36 left-1/2 -translate-x-1/2 z-30 max-w-md w-[calc(100%-2rem)] px-4 py-3 rounded-xl border border-border-subtle bg-bg-panel backdrop-blur-xl text-center pointer-events-none"
+            className="fixed bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+5rem)] md:bottom-36 left-1/2 -translate-x-1/2 z-30 max-w-md w-[calc(100%-2rem)] px-4 py-3 rounded-xl border border-border-subtle bg-bg-panel backdrop-blur-xl text-center pointer-events-none"
           >
             <p className="text-xs font-sans font-semibold text-text-primary leading-relaxed">
               {endError}

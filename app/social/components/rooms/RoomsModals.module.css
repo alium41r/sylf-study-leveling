@@ -1406,3 +1406,37 @@
   background: var(--aloft-hover, rgba(255, 255, 255, 0.06));
   color: var(--aloft-ink, var(--text-primary, #f2f4f8));
 }
+
+@media (max-width: 767px) {
+  .dialog,
+  .dialogMd,
+  .dialogLg,
+  .dialogViewer {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 20px);
+    border-radius: 14px;
+  }
+
+  .panel {
+    max-height: calc(100dvh - 22px);
+  }
+
+  .header {
+    padding: 14px 14px 10px;
+    gap: 8px;
+  }
+
+  .title {
+    font-size: 16.5px;
+  }
+
+  .tabBar {
+    padding: 0 14px;
+    gap: 16px;
+  }
+
+  .tabBtn {
+    padding: 6px 2px 9px;
+    font-size: 13px;
+  }
+}

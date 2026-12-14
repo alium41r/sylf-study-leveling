@@ -1,0 +1,144 @@
+"use client";
+
+import Link from "next/link";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Sprout } from "lucide-react";
+import {
+  SPACE_LABELS,
+  destinationsFor,
+  spaceInDevelopment,
+  type SpaceDestination,
+  type SpaceId,
+} from "@/lib/spaces-navigation";
+import { prefetchRouteData } from "@/lib/client-prefetch";
+import { DESTINATION_ICONS } from "./Sidebar";
+
+export interface MobileBottomNavProps {
+  space: SpaceId;
+  activeDestination: SpaceDestination | null;
+  isAdmin: boolean;
+  resources: boolean;
+  userId?: number;
+  onSelectSpace: (space: SpaceId) => void;
+}
+
+/**
+ * Fixed horizontal bottom navigation bar for mobile (< 768px).
+ * Dynamically displays the destinations of the currently selected Space
+ * (Home, Workspace, or Sylf World's in-development state).
+ */
+export default function MobileBottomNav({
+  space,
+  activeDestination,
+  isAdmin,
+  resources,
+  userId,
+  onSelectSpace,
+}: MobileBottomNavProps) {
+  const reduced = useReducedMotion() ?? false;
+  const destinations = destinationsFor(space, { isAdmin, resources });
+  const inDev = spaceInDevelopment(space);
+
+  return (
+    <nav
+      aria-label={`${SPACE_LABELS[space]} navigation`}
+      data-testid="mobile-bottom-nav"
+      data-space={space}
+      className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t border-[var(--sidebar-border,var(--border-subtle))] liquid-glass-sidebar"
+      style={{
+        height: "calc(var(--mobile-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))",
+        paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      }}
+    >
+      <div className="h-full w-full flex items-center px-1.5">
+        <AnimatePresence mode="wait" initial={false}>
+          {inDev ? (
+            <motion.div
+              key={`${space}-dev`}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+              data-space-in-development
+              className="flex w-full items-center justify-between gap-2 px-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]">
+                  <Sprout size={15} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-sans text-xs font-semibold text-[var(--text-primary)]">
+                    {SPACE_LABELS[space]} — In development
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectSpace("home")}
+                className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-2)] px-2.5 py-1 font-sans text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-raised)] transition-colors"
+              >
+                Home
+              </button>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={space}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.14 }}
+              className="flex w-full items-center justify-around gap-1"
+            >
+              {destinations.map((destination) => {
+                const selected = destination.id === activeDestination?.id;
+                return (
+                  <Link
+                    key={destination.id}
+                    href={destination.href}
+                    draggable={false}
+                    data-destination={destination.id}
+                    aria-current={selected ? "page" : undefined}
+                    onTouchStart={() => prefetchRouteData(destination.href, userId)}
+                    onFocus={() => prefetchRouteData(destination.href, userId)}
+                    className={`relative flex flex-1 min-w-0 h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                      selected
+                        ? "bg-[var(--accent-primary-dim)] text-[var(--text-primary)]"
+                        : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    {selected ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-0.5 h-[2.5px] w-6 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
+                      />
+                    ) : null}
+                    <span
+                      className={`relative flex h-5 w-5 items-center justify-center [&>svg]:w-[18px] [&>svg]:h-[18px] ${
+                        selected
+                          ? "text-[var(--accent-text,var(--accent-primary))]"
+                          : "text-[var(--sidebar-fg,var(--text-secondary))]"
+                      }`}
+                    >
+                      {DESTINATION_ICONS[destination.id]}
+                      {destination.adminOnly ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500"
+                        />
+                      ) : null}
+                    </span>
+                    <span className="max-w-full truncate font-sans text-[10px] font-bold leading-none tracking-tight">
+                      {destination.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </nav>
+  );
+}

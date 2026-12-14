@@ -423,10 +423,10 @@ export function QuestsTab() {
   return (
     <div className="w-full">
       {/* Action Header */}
-      <div className="mb-6 flex flex-wrap justify-between items-center gap-2">
+      <div className="mb-3.5 md:mb-6 flex flex-wrap justify-between items-center gap-2">
         <div>
           <h1 className={styles.title}>
-            <QuestEmblemIcon size={24} className="text-accent-primary shrink-0" />
+            <QuestEmblemIcon size={24} className="w-5 h-5 md:w-6 md:h-6 text-accent-primary shrink-0" />
             <span>Objectives</span>
           </h1>
         </div>
@@ -442,14 +442,14 @@ export function QuestsTab() {
               {selectedQuestIds.length > 0 && (
                 <button 
                   onClick={handleBulkDelete}
-                  className="py-2 px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-xs sm:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer"
+                  className="py-1.5 px-3 md:py-2 md:px-4 bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 hover:border-red-500/60 rounded-xl text-red-400 text-[11px] md:text-sm font-bold font-sans tracking-wide uppercase transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] cursor-pointer whitespace-nowrap"
                 >
                   DELETE SELECTED ({selectedQuestIds.length})
                 </button>
               )}
             </>
           ) : (
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 md:gap-2.5">
               <button 
                 onClick={() => {
                   setQuestFormError(null);
@@ -499,34 +499,34 @@ export function QuestsTab() {
             className={styles.topHighlight}
             style={{ background: "linear-gradient(90deg, transparent, var(--accent-primary), transparent)" }}
           />
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-4 mb-2.5 md:mb-4">
             <div>
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid tracking-wider uppercase font-sans flex items-center gap-1.5 shadow-sm">
+              <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-1 md:mb-1.5">
+                <span className="text-[10px] md:text-[11px] font-bold px-2 md:px-2.5 py-0.5 rounded-full bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid tracking-wider uppercase font-sans flex items-center gap-1 md:gap-1.5 shadow-sm">
                   <StreakFlameIcon size={12} />
                   <span>Streak Quest</span>
                 </span>
-                <span className="text-xs font-sans font-medium" style={{ color: "var(--muted)" }}>
+                <span className="text-[11px] md:text-xs font-sans font-medium" style={{ color: "var(--muted)" }}>
                   Resets in {weeklyQuest.daysRemaining}d (Sunday 23:59)
                 </span>
               </div>
-              <h2 className="text-xl font-bold font-serif tracking-wide" style={{ color: "var(--ink)" }}>
+              <h2 className="text-base md:text-xl font-bold font-serif tracking-wide" style={{ color: "var(--ink)" }}>
                 Cumulative Focus
               </h2>
             </div>
             
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <span className="text-[10px] font-sans block uppercase tracking-wider font-bold" style={{ color: "var(--muted)" }}>Level-Scaled Payout</span>
+            <div className="flex items-center justify-between md:justify-end gap-3 md:gap-4 flex-wrap">
+              <div className="text-left md:text-right">
+                <span className="text-[9.5px] md:text-[10px] font-sans block uppercase tracking-wider font-bold" style={{ color: "var(--muted)" }}>Level-Scaled Payout</span>
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-accent-text-light font-sans">+{weeklyQuest.xpReward} XP</span>
-                  <span className="inline-flex items-center gap-1 text-sm font-bold text-accent-text-light/80 font-sans">
-                    <SylphIcon size={14} className="shrink-0" />
+                  <span className="text-xs md:text-sm font-bold text-accent-text-light font-sans">+{weeklyQuest.xpReward} XP</span>
+                  <span className="inline-flex items-center gap-1 text-xs md:text-sm font-bold text-accent-text-light/80 font-sans">
+                    <SylphIcon size={13} className="shrink-0" />
                     +{weeklyQuest.sylphReward} Sylph
                   </span>
                 </div>
               </div>
-              <span className={`px-3 py-1 text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm ${
+              <span className={`px-2.5 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm ${
                 weeklyQuest.isCompleted 
                   ? "bg-green-500/20 text-green-400 border-green-500/40" 
                   : "bg-accent-primary-dim text-accent-text-light border-accent-primary-mid"
@@ -537,8 +537,8 @@ export function QuestsTab() {
           </div>
 
           {/* Progress Bar & Stats */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs font-sans font-bold" style={{ color: "var(--muted)" }}>
+          <div className="space-y-1 md:space-y-1.5">
+            <div className="flex justify-between text-[11px] md:text-xs font-sans font-bold" style={{ color: "var(--muted)" }}>
               <span>{Math.floor(weeklyQuest.progressMinutes / 60)}h {weeklyQuest.progressMinutes % 60}m / 3h 00m</span>
               <span className="text-accent-text-light">{weeklyQuest.percentComplete}%</span>
             </div>
@@ -580,15 +580,15 @@ export function QuestsTab() {
             const goalTheme = quest.goal ? resolveGoalColor(quest.goal.color) : null;
             return (
               <>
-                  <div className="flex-1 min-w-0 mr-0 md:mr-4 flex items-start gap-3 md:gap-4">
+                  <div className="flex-1 min-w-0 mr-0 md:mr-4 flex items-start gap-2.5 md:gap-4">
                     {isSelectMode && (
-                      <div className={`mt-1.5 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedQuestIds.includes(quest.id) ? 'bg-red-500 border-red-500' : 'border-border-subtle'}`}>
+                      <div className={`mt-1 shrink-0 w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedQuestIds.includes(quest.id) ? 'bg-red-500 border-red-500' : 'border-border-subtle'}`}>
                         {selectedQuestIds.includes(quest.id) && (
                           <Check size={12} className="text-white" strokeWidth={3} />
                         )}
                       </div>
                     )}
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       {editingQuestId === quest.id ? (
                       <div className="flex flex-col gap-2 mb-2">
                         <input 
@@ -609,11 +609,11 @@ export function QuestsTab() {
                       </div>
                     ) : (
                       <>
-                        <h3 className="font-bold mb-1 flex items-center gap-2 flex-wrap font-sans text-base tracking-wide" style={{ color: "var(--ink)" }}>
+                        <h3 className="font-bold mb-0.5 md:mb-1 flex items-center gap-1.5 md:gap-2 flex-wrap font-sans text-sm md:text-base tracking-wide break-words" style={{ color: "var(--ink)" }}>
                           {quest.title}
                           {goalTheme && (
                             <span
-                              className="text-[0.65rem] font-sans font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-sm"
+                              className="text-[10px] md:text-[0.65rem] font-sans font-bold uppercase tracking-wider px-1.5 md:px-2 py-0.5 rounded-full border shadow-sm"
                               style={{
                                 color: goalTheme.light,
                                 background: goalTheme.dim,
@@ -624,10 +624,10 @@ export function QuestsTab() {
                             </span>
                           )}
                         </h3>
-                        <p className="text-xs mb-2 font-mono" style={{ color: "var(--muted)" }}>
+                        <p className="text-[11px] md:text-xs mb-1.5 md:mb-2 font-mono truncate" style={{ color: "var(--muted)" }}>
                           Part of: {quest.goal?.title || "Unknown Goal"} • {new Date(quest.scheduledFor).toLocaleDateString()}
                         </p>
-                        <div className="flex gap-3 text-sm">
+                        <div className="flex flex-wrap gap-2.5 md:gap-3 text-xs md:text-sm">
                           <span
                             className="font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
@@ -635,17 +635,17 @@ export function QuestsTab() {
                             +{quest.xpReward} XP
                           </span>
                           <span
-                            className="flex items-center gap-1.5 font-bold font-sans"
+                            className="flex items-center gap-1 font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
                           >
-                            <SylphIcon size={15} className="shrink-0" />
+                            <SylphIcon size={14} className="shrink-0" />
                             <span>
                               +{quest.sylphReward}
                               <span className="sr-only"> Sylph</span>
                             </span>
                           </span>
                           <span className="flex items-center gap-1 font-sans font-medium" style={{ color: "var(--muted)" }}>
-                            <FocusClockIcon size={13} className="text-accent-primary shrink-0" />
+                            <FocusClockIcon size={12} className="text-accent-primary shrink-0" />
                             <span>{quest.requiredMinutes} min</span>
                           </span>
                         </div>
@@ -653,10 +653,10 @@ export function QuestsTab() {
                     )}
                     </div>
                   </div>
-                  <div className="mt-4 md:mt-0 flex flex-col md:items-end gap-2">
+                  <div className="mt-2.5 md:mt-0 flex flex-row md:flex-col items-center md:items-end justify-between md:justify-start gap-2 shrink-0">
                     {goalTheme ? (
                       <span
-                        className="px-3 py-1 text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm"
+                        className="px-2 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm"
                         style={{
                           color: quest.status === "COMPLETED" ? "var(--accent-green)" : goalTheme.light,
                           background: goalTheme.dim,
@@ -676,7 +676,7 @@ export function QuestsTab() {
                       </span>
                     )}
                     
-                    <div className="flex items-center gap-1.5 mt-1">
+                    <div className="flex items-center gap-1.5 md:mt-1">
                       {editingQuestId === quest.id ? (
                         <>
                           <button
@@ -740,7 +740,7 @@ export function QuestsTab() {
               ? goalTheme.base
               : "var(--accent-primary)";
             return {
-              className: `${styles.card} flex flex-col md:flex-row md:items-center justify-between p-4 sm:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
+              className: `${styles.card} flex flex-col md:flex-row md:items-center justify-between p-3 md:p-5 rounded-xl w-full ${isSelectMode ? 'cursor-pointer' : ''} transition-all ${
                 isSelectMode && selectedQuestIds.includes(quest.id)
                   ? "!bg-red-900/20 !border-red-500/50"
                   : ""
@@ -767,7 +767,7 @@ export function QuestsTab() {
                 windowScroll
                 estimateItemHeight={136}
                 gap={16}
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-2.5 md:gap-4"
                 getKey={(quest) => quest.id}
                 renderItem={(quest) => (
                   <div key={quest.id} {...getCardAttrs(quest)}>
@@ -779,7 +779,7 @@ export function QuestsTab() {
           }
 
           return (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2.5 md:gap-4">
             <AnimatePresence mode="popLayout">
               {quests.map((quest) => (
                 <motion.div 
@@ -822,15 +822,15 @@ export function QuestsTab() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className={`relative z-10 w-full max-w-lg sm:max-w-2xl mx-auto sm:my-8 max-h-[90vh] sm:max-h-[85vh] overflow-y-auto rounded-2xl ${styles.modalContent} p-5 sm:p-7 flex flex-col gap-5`}
+              className={`relative z-10 w-full max-w-lg sm:max-w-2xl mx-auto sm:my-8 max-h-[88dvh] sm:max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl ${styles.modalContent} p-4 md:p-7 flex flex-col gap-3.5 md:gap-5`}
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className={styles.eyebrow}>
                     <span className={styles.eyebrowDot} />
                     Scholar Directive
                   </div>
-                  <h2 className={styles.title} style={{ fontSize: "1.5rem" }}>
+                  <h2 className={`${styles.title} text-xl md:text-2xl`}>
                     Dispatch New <em>Quest</em>
                   </h2>
                 </div>
@@ -840,14 +840,14 @@ export function QuestsTab() {
                     setQuestFormError(null);
                     setIsNewQuestPanelOpen(false);
                   }}
-                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
+                  className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary shrink-0"
                 >
                   <X size={16} />
                 </button>
               </div>
 
               {questFormError && (
-                <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-sans flex items-center justify-between gap-2 shadow-lg">
+                <div className="p-2.5 md:p-3 rounded-lg bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-sans flex items-center justify-between gap-2 shadow-lg">
                   <div className="flex items-center gap-2">
                     <span className="text-rose-400 font-bold">⚠️</span>
                     <span>{questFormError}</span>
@@ -862,9 +862,9 @@ export function QuestsTab() {
                 </div>
               )}
 
-              <form onSubmit={handleCreateQuest} className="flex flex-col gap-4 flex-1 pb-6">
+              <form onSubmit={handleCreateQuest} className="flex flex-col gap-3 md:gap-4 flex-1 pb-2 md:pb-6">
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Title
                   </label>
                   <input
@@ -878,20 +878,20 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description (Optional)
                   </label>
                   <textarea
-                    className={`${styles.inputField} min-h-24 resize-none`}
+                    className={`${styles.inputField} min-h-16 md:min-h-24 resize-none`}
                     value={newQuestDescription}
                     onChange={(e) => setNewQuestDescription(e.target.value)}
                     placeholder="Details about what this quest involves..."
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                   <div>
-                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                    <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Study Duration
                     </label>
                     <input
@@ -906,7 +906,7 @@ export function QuestsTab() {
                     <p className="text-[0.65rem] text-text-muted mt-1 font-sans">Clamped 15–240 min</p>
                   </div>
                   <div>
-                    <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                    <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Scheduled For
                     </label>
                     <CustomDatePicker
@@ -920,7 +920,7 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Difficulty
                   </label>
                   <select
@@ -936,7 +936,7 @@ export function QuestsTab() {
                 </div>
 
                 <div>
-                  <label className="block mb-1.5 text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
+                  <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Link to Objective (Optional)
                   </label>
                   <select
@@ -974,11 +974,11 @@ export function QuestsTab() {
                   )}
                 </div>
 
-                <div className="mt-auto pt-4">
+                <div className="mt-auto pt-2 md:pt-4">
                   <button
                     type="submit"
                     disabled={isSubmittingQuest}
-                    className={`w-full py-3.5 ${styles.btnPrimaryAction}`}
+                    className={`w-full py-2.5 md:py-3.5 ${styles.btnPrimaryAction}`}
                   >
                     {isSubmittingQuest ? (
                       <>

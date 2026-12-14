@@ -204,7 +204,7 @@ function AttributeRadar({ values }: { values: Record<CognitiveStatKey, number> }
   const valuePts = ORDER.map((o, i) => pt(i, (R * Math.min(100, values[o.key] ?? 0)) / 100));
 
   return (
-    <svg viewBox="0 0 300 300" className="w-full max-w-[320px] mx-auto select-none">
+    <svg viewBox="0 0 300 300" className="w-full max-w-[240px] md:max-w-[320px] mx-auto select-none">
       <circle cx={CX} cy={CY} r={3.5} fill="var(--ps-accent, var(--accent-primary))" opacity={0.9} />
       {rings.map((pts, k) => (
         <polygon key={k} points={pts} fill="none" stroke="var(--ps-line, var(--border-subtle))" strokeWidth={1} />

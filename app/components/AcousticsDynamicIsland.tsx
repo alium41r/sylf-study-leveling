@@ -227,12 +227,13 @@ export function AcousticsDynamicIsland() {
     const updateBoundsAndPosition = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      const bottomClearance = vw < 768 ? 56 : 0;
       setViewportBounds({ width: vw, height: vh });
 
       const savedPos = savedPosRef.current;
       if (savedPos) {
         const clampedX = Math.max(PADDING, Math.min(vw - PILL_WIDTH - PADDING, savedPos.x));
-        const clampedY = Math.max(PADDING, Math.min(vh - PILL_HEIGHT - PADDING, savedPos.y));
+        const clampedY = Math.max(PADDING, Math.min(vh - PILL_HEIGHT - PADDING - bottomClearance, savedPos.y));
         setPosition({ x: clampedX, y: clampedY });
         return;
       }
@@ -240,7 +241,7 @@ export function AcousticsDynamicIsland() {
       // Default bottom-right positioning
       setPosition({
         x: Math.max(PADDING, vw - PILL_WIDTH - 24),
-        y: Math.max(PADDING, vh - PILL_HEIGHT - 24),
+        y: Math.max(PADDING, vh - PILL_HEIGHT - 24 - bottomClearance),
       });
     };
 
@@ -408,7 +409,7 @@ export function AcousticsDynamicIsland() {
             left: PADDING,
             top: PADDING,
             right: Math.max(PADDING, viewportBounds.width - (isExpanded ? EXPANDED_WIDTH : PILL_WIDTH) - PADDING),
-            bottom: Math.max(PADDING, viewportBounds.height - PILL_HEIGHT - PADDING),
+            bottom: Math.max(PADDING, viewportBounds.height - PILL_HEIGHT - PADDING - (viewportBounds.width < 768 ? 56 : 0)),
           }}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}

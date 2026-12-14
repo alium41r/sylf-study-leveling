@@ -688,6 +688,39 @@
   transform: scale(1.12);
 }
 
+@media (max-width: 768px) {
+  .stepCard {
+    padding: 1rem;
+    gap: 1rem;
+    border-radius: var(--aloft-radius-lg);
+  }
+  .progressNav {
+    gap: 0.4rem;
+    padding: 0.25rem 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+  .progressItem {
+    font-size: 0.7rem;
+    gap: 0.35rem;
+  }
+  .stepTitle {
+    font-size: 1.3rem;
+  }
+  .stepSubtitle {
+    font-size: 0.85rem;
+  }
+  .loopCard {
+    padding: 0.75rem;
+  }
+  .modeCard {
+    padding: 0.75rem;
+  }
+  .swatchBtn {
+    width: 36px;
+    height: 36px;
+  }
+}
+
 /* ─── Compact Live Preview ─────────────────────────────────── */
 .previewBox {
   background: var(--elevated);

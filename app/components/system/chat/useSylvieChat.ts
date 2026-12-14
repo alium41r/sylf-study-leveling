@@ -111,11 +111,19 @@ export function useSylvieChat(options: Options) {
     setLoading(true);
     // The cache owns a shared in-flight GET. Cancelling one observer must not
     // cancel another surface/Strict Mode subscription to that same history.
-    fetchCachedJSON<{ messages?: StoredChatMessage[] }>(`/api/system-messages?limit=100&sessionId=${sessionId}`, {}, { ttlMs: 3000, staleMs: 120000, storageKey: `sys-msgs:${sessionId}` })
+    const applyMessages = (data: { messages?: StoredChatMessage[] } | null) => {
+      if (controller.signal.aborted || !data) return;
+      setMessages([...(data.messages || [])].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id).map(fromStored));
+    };
+    fetchCachedJSON<{ messages?: StoredChatMessage[] }>(
+      `/api/system-messages?limit=100&sessionId=${sessionId}`,
+      {},
+      { ttlMs: 3000, staleMs: 120000, storageKey: `sys-msgs:${sessionId}`, onUpdate: applyMessages },
+    )
       .then(data => {
         if (controller.signal.aborted) return;
         if (!data) throw new Error("Conversation history unavailable");
-        setMessages([...(data.messages || [])].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id).map(fromStored));
+        applyMessages(data);
       }).catch(() => { if (!controller.signal.aborted) setHistoryError("Couldn’t load this conversation. Try again."); })
       .finally(() => { settled = true; if (!controller.signal.aborted) setLoading(false); });
     return () => { if (!settled && history.current === controller) handledSession.current = undefined; controller.abort(); };

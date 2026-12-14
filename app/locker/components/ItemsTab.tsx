@@ -4,6 +4,7 @@ import { OwnCompanionPreview } from "@/app/components/companion/OwnCompanionPrev
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/app/components/AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import { CharacterConfig } from "@/lib/character-traits";
 import styles from "../Locker.module.css";
 import {
@@ -222,12 +223,14 @@ export function ItemsTab() {
     setTimeout(() => setFeedbackMsg(null), 3500);
   };
 
+  const userId = user?.id;
+
   // ─── Fetch Inventory ─────────────────────────────────────────
   const fetchInventory = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     try {
       setIsLoading(true);
-      const res = await fetch("/api/inventory");
+      const res = await apiFetch("/api/inventory");
       if (res.ok) {
         const data = await res.json();
         setInventory(data.inventory || []);
@@ -237,10 +240,16 @@ export function ItemsTab() {
     } finally {
       setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
-    fetchInventory();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void fetchInventory();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchInventory]);
 
   // ─── Equipped Slots Map ──────────────────────────────────────
@@ -333,7 +342,7 @@ export function ItemsTab() {
     );
 
     try {
-      const res = await fetch("/api/inventory/equip", {
+      const res = await apiFetch("/api/inventory/equip", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -681,7 +690,7 @@ export function ItemsTab() {
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold font-sans text-xs uppercase tracking-wider transition-all shrink-0 border ${
                         isActive
                           ? "bg-accent-primary text-white border-accent-primary shadow-[0_0_14px_var(--accent-primary-dim)]"
-                          : "bg-surface border-border-subtle text-text-secondary hover:text-text-primary hover:border-accent-primary/40"
+                          : "bg-surface-1 border-border-subtle text-text-secondary hover:text-text-primary hover:border-accent-primary/40"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -699,7 +708,7 @@ export function ItemsTab() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search vault..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-surface border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary shadow-sm"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-surface-1 border border-border-subtle text-xs font-sans text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary shadow-sm"
                 />
               </div>
             </div>

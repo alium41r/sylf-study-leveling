@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/app/components/AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import {
   ListSkeleton,
@@ -81,8 +82,8 @@ export function TimerScreen() {
     if (!user) return;
     try {
       const [subRes, questRes] = await Promise.all([
-        fetch("/api/subjects"),
-        fetch("/api/quests"),
+        apiFetch("/api/subjects"),
+        apiFetch("/api/quests"),
       ]);
 
       if (subRes.ok) {
@@ -164,7 +165,7 @@ export function TimerScreen() {
 
     // Authority check: query server to verify active session and dependent records
     try {
-      const res = await fetch(`/api/subjects/${subject.id}`);
+      const res = await apiFetch(`/api/subjects/${subject.id}`);
       if (res.ok) {
         const data = await res.json();
         setDeleteDependencies({
@@ -178,7 +179,7 @@ export function TimerScreen() {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
 
-    const res = await fetch(`/api/subjects/${deleteTarget.id}`, {
+    const res = await apiFetch(`/api/subjects/${deleteTarget.id}`, {
       method: "DELETE",
     });
     const data = await res.json();
@@ -204,7 +205,7 @@ export function TimerScreen() {
     if (!undoSubject) return;
     const target = undoSubject;
     try {
-      const res = await fetch(`/api/subjects/${target.id}/restore`, {
+      const res = await apiFetch(`/api/subjects/${target.id}/restore`, {
         method: "POST",
       });
       if (res.ok) {

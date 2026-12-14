@@ -16,6 +16,7 @@ import {
   seedClientCache,
 } from "@/lib/client-data-cache";
 import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
+import { apiFetch } from "@/lib/api-transport";
 
 const BRIEFING_CACHE_KEY =
   "/api/system-messages?type=DAILY_BRIEFING&global=true&limit=1&unreadOnly=true";
@@ -85,8 +86,8 @@ function normalizeBriefingPayload(raw: any): { messages: any[] } {
 
 /**
  * Shared production controller hook for the Sylf Dashboard.
- * Powers both canonical `/dashboard` and experimental `/dashboard-design`
- * with identical data fetching, cache policies, auth validation, and progression calculations.
+ * Powers `/dashboard` with consistent data fetching, cache policies,
+ * auth validation, and progression calculations.
  */
 export function useDashboardData(): DashboardData {
   const { user, isLoading, refreshStats, seedUser } = useAuth();
@@ -142,7 +143,7 @@ export function useDashboardData(): DashboardData {
       );
 
       try {
-        const res = await fetch("/api/system-messages", {
+        const res = await apiFetch("/api/system-messages", {
           method: "PATCH",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -187,7 +188,7 @@ export function useDashboardData(): DashboardData {
                 q.id === questId ? { ...q, status: "COMPLETED" } : q
               ),
         execute: async () => {
-          const res = await fetch(`/api/quests/${questId}`, {
+          const res = await apiFetch(`/api/quests/${questId}`, {
             method: "PATCH",
             credentials: "include",
             headers: { "Content-Type": "application/json" },
@@ -304,8 +305,11 @@ export function useDashboardData(): DashboardData {
   useEffect(() => {
     if (!isLoading && !user) {
       if (typeof window !== "undefined") {
-        document.cookie = "hunter_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-        window.location.href = "/login?force=true";
+        apiFetch("/api/auth/logout", { method: "POST", credentials: "include" })
+          .catch(() => {})
+          .finally(() => {
+            window.location.href = "/login?force=true";
+          });
       }
     }
   }, [isLoading, user]);

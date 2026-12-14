@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { useAuth } from "../../components/AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { resolveGoalColor } from "@/lib/goal-theme";
@@ -92,29 +93,51 @@ export function QuestsTab() {
     }
   };
 
-  const fetchQuests = (forceFresh = false) => {
-    if (!user) return;
+  const userId = user?.id;
+  const fetchQuests = useCallback((forceFresh = false) => {
+    if (!userId) return;
     Promise.all([
       // Stale-while-revalidate: repeat visits to /goals paint instantly.
       clientCache
         .fetchCachedJSON<Quest[]>(
           "/api/quests?all=true",
           {},
-          { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+          {
+            ttlMs: 15_000,
+            staleMs: 120_000,
+            forceFresh,
+            onUpdate: (fresh) => {
+              if (Array.isArray(fresh)) setQuests(fresh);
+            },
+          }
         )
         .catch(() => []),
       clientCache
         .fetchCachedJSON<WeeklyQuestSummary>(
           "/api/quests/weekly",
           {},
-          { ttlMs: 30_000, staleMs: 300_000, forceFresh }
+          {
+            ttlMs: 30_000,
+            staleMs: 300_000,
+            forceFresh,
+            onUpdate: (fresh) => {
+              setWeeklyQuest(fresh && !fresh.error ? fresh : null);
+            },
+          }
         )
         .catch(() => null),
       clientCache
         .fetchCachedJSON<GoalOption[]>(
           "/api/goals",
           {},
-          { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+          {
+            ttlMs: 15_000,
+            staleMs: 120_000,
+            forceFresh,
+            onUpdate: (fresh) => {
+              if (Array.isArray(fresh)) setGoals(fresh);
+            },
+          }
         )
         .catch(() => []),
     ])
@@ -125,16 +148,16 @@ export function QuestsTab() {
         setIsLoading(false);
       })
       .catch(console.error);
-  };
+  }, [userId]);
 
   const deferred = useDeferredLoading(isLoading, {
     stickyReady: true,
-    resetKey: user?.id ?? "guest",
+    resetKey: userId ?? "guest",
   });
 
   useEffect(() => {
     fetchQuests();
-  }, [user?.id]);
+  }, [fetchQuests]);
 
   if (!deferred.showContent) {
     if (!deferred.showSkeleton) {
@@ -155,7 +178,7 @@ export function QuestsTab() {
   const handleDeleteQuest = async (id: number) => {
     if (!confirm("Are you sure you want to delete this quest?")) return;
     try {
-      const res = await fetch(`/api/quests/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/quests/${id}`, { method: "DELETE" });
       if (!res.ok) return;
       setQuests(quests.filter(q => q.id !== id));
       setSelectedQuestIds(prev => prev.filter(selectedId => selectedId !== id));
@@ -169,7 +192,7 @@ export function QuestsTab() {
     if (selectedQuestIds.length === 0) return;
     if (!confirm(`Are you sure you want to delete ${selectedQuestIds.length} quests?`)) return;
     try {
-      const res = await fetch(`/api/quests`, {
+      const res = await apiFetch(`/api/quests`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedQuestIds })
@@ -213,7 +236,7 @@ export function QuestsTab() {
                 : q
             ),
       execute: async () => {
-        const res = await fetch(`/api/quests/${id}`, {
+        const res = await apiFetch(`/api/quests/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -266,7 +289,7 @@ export function QuestsTab() {
               q.id === quest.id ? { ...q, status: "COMPLETED" } : q
             ),
       execute: async () => {
-        const res = await fetch(`/api/quests/${quest.id}`, {
+        const res = await apiFetch(`/api/quests/${quest.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ status: "COMPLETED" }),
@@ -344,7 +367,7 @@ export function QuestsTab() {
         patch: (current) =>
           Array.isArray(current) ? [...current, optimisticQuest] : [...previousQuests, optimisticQuest],
         execute: async () => {
-          const res = await fetch("/api/quests", {
+          const res = await apiFetch("/api/quests", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -783,9 +806,9 @@ export function QuestsTab() {
           <motion.div
             key="new-quest-modal-backdrop"
             variants={backdropVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
           >
             <div
@@ -796,9 +819,9 @@ export function QuestsTab() {
             <motion.div
               key="new-quest-modal-content"
               variants={bottomSheetVariants}
-              initial="closed"
-              animate="open"
-              exit="closed"
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className={`relative z-10 w-full max-w-lg sm:max-w-2xl mx-auto sm:my-8 max-h-[90vh] sm:max-h-[85vh] overflow-y-auto rounded-2xl ${styles.modalContent} p-5 sm:p-7 flex flex-col gap-5`}
             >
               <div className="flex items-start justify-between">

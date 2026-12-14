@@ -2,6 +2,7 @@
 // The page view Notes and the Resources reader share. A pinch is previewed by scaling the scrolled content inside the scroller (so
 // pinching out shows the pages around the old view instead of a shrinking window), keeps the page point under the fingers, widens
 // the writing surfaces at 1× density while fingers are down, and lets the zoom label follow the fingers.
+import { useEffect } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { usePagedView, useShownZoom, type PagedView } from "@/app/components/pdf-reader/paged-view";
@@ -20,21 +21,54 @@ beforeAll(() => {
 afterAll(() => { for (const [key, d] of saved) if (d) Object.defineProperty(HTMLElement.prototype, key, d); });
 afterEach(cleanup);
 
-let paged: PagedView;
-function Label({ view }: { view: PagedView }) {
-  return <output data-testid="zoom">{Math.round(useShownZoom(view.zoom, view.zoomPreview) * 100)}</output>;
+type PagedHandle = Pick<
+  PagedView,
+  "stack" | "zoom" | "density" | "onPagePinch" | "slice"
+> & {
+  getScroller: () => HTMLDivElement | null;
+};
+
+let paged: PagedHandle;
+function Label({
+  zoom,
+  zoomPreview,
+}: {
+  zoom: number;
+  zoomPreview: PagedView["zoomPreview"];
+}) {
+  return <output data-testid="zoom">{Math.round(useShownZoom(zoom, zoomPreview) * 100)}</output>;
 }
-function Harness() {
-  const view = usePagedView({ sizes, gap: 16 });
-  paged = view;
+function Harness({ onView }: { onView: (view: PagedHandle) => void }) {
+  const {
+    area,
+    scroller,
+    stage,
+    stack,
+    zoom,
+    zoomPreview,
+    onScroll,
+    density,
+    onPagePinch,
+    slice,
+  } = usePagedView({ sizes, gap: 16 });
+  useEffect(() => {
+    onView({
+      stack,
+      zoom,
+      density,
+      onPagePinch,
+      slice,
+      getScroller: () => scroller.current,
+    });
+  }, [stack, zoom, density, onPagePinch, slice, scroller, onView]);
   return (
-    <div ref={view.area}>
-      <div ref={view.scroller} onScroll={view.onScroll}>
-        <div style={{ position: "relative", width: view.stack.width, height: view.stack.height }}>
-          <div ref={view.stage} data-testid="stage" />
+    <div ref={area}>
+      <div ref={scroller} onScroll={onScroll}>
+        <div style={{ position: "relative", width: stack.width, height: stack.height }}>
+          <div ref={stage} data-testid="stage" />
         </div>
       </div>
-      <Label view={view} />
+      <Label zoom={zoom} zoomPreview={zoomPreview} />
     </div>
   );
 }
@@ -46,8 +80,8 @@ const transformOf = (el: HTMLElement) => {
 
 describe("paged view pinch", () => {
   it("scales the scrolled content so the page point under the fingers stays under them", () => {
-    const { getByTestId } = render(<Harness />);
-    const scroller = paged.scroller.current!;
+    const { getByTestId } = render(<Harness onView={(v) => { paged = v; }} />);
+    const scroller = paged.getScroller()!;
     scroller.scrollTop = 300;
     scroller.scrollLeft = 0;
     fireEvent.scroll(scroller);
@@ -62,7 +96,7 @@ describe("paged view pinch", () => {
   });
 
   it("widens the writing surfaces at 1× density while fingers are down, and puts them back after", () => {
-    render(<Harness />);
+    render(<Harness onView={(v) => { paged = v; }} />);
     const row = paged.stack.rows[0];
     const before = paged.slice(row);
     expect(paged.density).toBeUndefined();
@@ -77,7 +111,7 @@ describe("paged view pinch", () => {
   });
 
   it("lets the zoom label follow the fingers, then shows the laid-out zoom", () => {
-    const { getByTestId } = render(<Harness />);
+    const { getByTestId } = render(<Harness onView={(v) => { paged = v; }} />);
     expect(getByTestId("zoom").textContent).toBe("100");
     act(() => paged.onPagePinch("start", 1, 400, 200));
     act(() => paged.onPagePinch("move", 1.5, 400, 200));

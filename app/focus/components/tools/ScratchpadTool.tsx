@@ -47,12 +47,15 @@ export default function ScratchpadTool() {
     subjectName ? subjectName.toLowerCase().replace(/\s+/g, "_") : "general"
   }`;
 
-  const defaultDraft: ScratchpadDraft = {
-    id: "draft-1",
-    title: "Draft 1",
-    content: "",
-    updatedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-  };
+  const defaultDraft = useMemo<ScratchpadDraft>(
+    () => ({
+      id: "draft-1",
+      title: "Draft 1",
+      content: "",
+      updatedAt: "",
+    }),
+    []
+  );
 
   const [drafts, setDrafts] = useState<ScratchpadDraft[]>(() => [defaultDraft]);
   const [activeDraftId, setActiveDraftId] = useState<string>("draft-1");
@@ -67,37 +70,44 @@ export default function ScratchpadTool() {
 
   // Load saved drafts from localStorage
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setDrafts(parsed);
-          setActiveDraftId(parsed[0].id);
-          return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setDrafts(parsed);
+            setActiveDraftId(parsed[0].id);
+            return;
+          }
         }
-      }
-      // Fallback: check legacy single draft
-      const legacyKey = `focus_scratchpad_${
-        subjectName ? subjectName.toLowerCase().replace(/\s+/g, "_") : "general"
-      }`;
-      const legacyText = localStorage.getItem(legacyKey);
-      if (legacyText) {
-        const migratedDraft: ScratchpadDraft = {
-          id: "draft-1",
-          title: "Draft 1",
-          content: legacyText,
-          updatedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        };
-        setDrafts([migratedDraft]);
-        setActiveDraftId("draft-1");
-      }
-    } catch {}
+        // Fallback: check legacy single draft
+        const legacyKey = `focus_scratchpad_${
+          subjectName ? subjectName.toLowerCase().replace(/\s+/g, "_") : "general"
+        }`;
+        const legacyText = localStorage.getItem(legacyKey);
+        if (legacyText) {
+          const migratedDraft: ScratchpadDraft = {
+            id: "draft-1",
+            title: "Draft 1",
+            content: legacyText,
+            updatedAt: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          };
+          setDrafts([migratedDraft]);
+          setActiveDraftId("draft-1");
+        }
+      } catch {}
+    });
+    return () => {
+      active = false;
+    };
   }, [storageKey, subjectName]);
 
   const activeDraft = useMemo(() => {
     return drafts.find((d) => d.id === activeDraftId) || drafts[0] || defaultDraft;
-  }, [drafts, activeDraftId]);
+  }, [drafts, activeDraftId, defaultDraft]);
 
   // Push state to undo stack
   const pushUndoState = useCallback((currentText: string) => {

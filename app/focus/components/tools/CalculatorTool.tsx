@@ -51,16 +51,23 @@ export default function CalculatorTool() {
 
   // Load history & Ans from localStorage
   useEffect(() => {
-    try {
-      const savedTape = localStorage.getItem("scholar_calc_tape");
-      if (savedTape) {
-        const parsed = JSON.parse(savedTape);
-        setHistory(parsed);
-        if (parsed.length > 0 && !isNaN(Number(parsed[0].result))) {
-          setAnsValue(Number(parsed[0].result));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const savedTape = localStorage.getItem("scholar_calc_tape");
+        if (savedTape) {
+          const parsed = JSON.parse(savedTape);
+          setHistory(parsed);
+          if (parsed.length > 0 && !isNaN(Number(parsed[0].result))) {
+            setAnsValue(Number(parsed[0].result));
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const persistHistory = (newItems: CalcHistoryItem[]) => {

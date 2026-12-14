@@ -64,20 +64,32 @@ export function ImageCropModal({
     panY: 0,
   });
 
-  // Reset parameters when imageSrc changes or modal opens
-  useEffect(() => {
-    if (isOpen && imageSrc) {
+  const cropResetKey = isOpen && imageSrc ? imageSrc : null;
+  const [prevCropResetKey, setPrevCropResetKey] = useState<string | null>(cropResetKey);
+  if (cropResetKey !== prevCropResetKey) {
+    setPrevCropResetKey(cropResetKey);
+    if (cropResetKey) {
       setZoom(1);
       setPan({ x: 0, y: 0 });
       setRotation(0);
       setIsFlipped(false);
-
-      const img = new Image();
-      img.onload = () => {
-        setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
-      };
-      img.src = imageSrc;
     }
+  }
+
+  // Load natural dimensions when imageSrc changes or modal opens
+  useEffect(() => {
+    if (!isOpen || !imageSrc) return;
+    let active = true;
+    const img = new Image();
+    img.onload = () => {
+      if (active) {
+        setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+      }
+    };
+    img.src = imageSrc;
+    return () => {
+      active = false;
+    };
   }, [isOpen, imageSrc]);
 
   // Handle Drag / Pan Events

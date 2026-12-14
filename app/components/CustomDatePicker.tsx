@@ -68,14 +68,16 @@ export default function CustomDatePicker({
   // View state: which month/year is currently being viewed
   const [viewYear, setViewYear] = useState(() => parsedValue?.year ?? today.getFullYear());
   const [viewMonth, setViewMonth] = useState(() => parsedValue?.month ?? today.getMonth());
+  const [syncedValue, setSyncedValue] = useState(value);
 
   // Sync view when value changes from outside
-  useEffect(() => {
+  if (value !== syncedValue) {
+    setSyncedValue(value);
     if (parsedValue) {
       setViewYear(parsedValue.year);
       setViewMonth(parsedValue.month);
     }
-  }, [value, parsedValue]);
+  }
 
   // Dynamic vertical orientation check (flip up if near bottom of viewport or scroll parent)
   useEffect(() => {

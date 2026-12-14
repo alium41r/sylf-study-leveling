@@ -26,13 +26,26 @@ function formatDuration(seconds: number): string {
   return `${m}m ${pad(s)}s`;
 }
 
+function readStoredSessionSummary(): SessionEndSummary | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(SESSION_SUMMARY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.durationSeconds === "number") {
+      return parsed;
+    }
+  } catch {}
+  return null;
+}
+
 /**
  * Global toast shown after a focus session ends. Auto-dismisses after ~3.5s.
  * Listens for the SESSION_ENDED_EVENT (client-side navigation) and also reads
  * SESSION_SUMMARY_KEY on mount (covers a hard reload right after ending).
  */
 export default function SessionEndToast() {
-  const [summary, setSummary] = useState<SessionEndSummary | null>(null);
+  const [summary, setSummary] = useState<SessionEndSummary | null>(() => readStoredSessionSummary());
 
   useEffect(() => {
     const handle = (e: Event) => {
@@ -45,20 +58,17 @@ export default function SessionEndToast() {
       }
     };
 
-    // Reload fallback: session ended right before a full page reload.
+    // Reload fallback: clear persisted summary after mount reads it.
     try {
-      const raw = localStorage.getItem(SESSION_SUMMARY_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.durationSeconds === "number") {
-          setSummary(parsed);
-        }
+      if (localStorage.getItem(SESSION_SUMMARY_KEY) !== null) {
         localStorage.removeItem(SESSION_SUMMARY_KEY);
       }
     } catch {}
 
     window.addEventListener(SESSION_ENDED_EVENT, handle);
-    return () => window.removeEventListener(SESSION_ENDED_EVENT, handle);
+    return () => {
+      window.removeEventListener(SESSION_ENDED_EVENT, handle);
+    };
   }, []);
 
   useEffect(() => {

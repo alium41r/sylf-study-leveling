@@ -96,7 +96,7 @@ export function useCalendarWorkspace(
     lastStudyRevisionRef.current = revision;
     const months = visibleMonthsKey ? visibleMonthsKey.split(",") : [];
     void Promise.all(
-      months.map(async (month) => {
+      months.map(async (month, index) => {
         const url = `/api/calendar/month?year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5)) - 1}`;
         const data = await fetchCachedJSON<MonthCalendarData>(
           url,
@@ -106,6 +106,17 @@ export function useCalendarWorkspace(
             staleMs: 60_000,
             storageKey: `calendar_month:${userId}:${month}`,
             forceFresh,
+            onUpdate: (updated) => {
+              if (!updated || controller.signal.aborted || epoch !== getClientSessionEpoch()) return;
+              setStudyState((previous) => {
+                if (previous.key !== key || previous.revision !== revision || index >= previous.data.length) {
+                  return previous;
+                }
+                const nextData = [...previous.data];
+                nextData[index] = updated;
+                return { ...previous, data: nextData, error: "" };
+              });
+            },
           }
         );
         if (!data) {
@@ -142,6 +153,15 @@ export function useCalendarWorkspace(
         staleMs: 60_000,
         storageKey: `calendar_personal:${userId}:${start}:${end}`,
         forceFresh,
+        onUpdate: (updated) => {
+          if (!updated || controller.signal.aborted || epoch !== getClientSessionEpoch()) return;
+          setPersonalState({
+            key,
+            revision: personalRevision,
+            data: updated,
+            error: "",
+          });
+        },
       }
     )
       .then((data) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
 
 export type ProfileModalMode = "view" | "customize";
 
@@ -36,10 +36,13 @@ export function ProfileModalProvider({ children }: { children: React.ReactNode }
     setMode("view");
   }, []);
 
+  const value = useMemo(
+    () => ({ isOpen, username, mode, setMode, openProfile, closeProfile }),
+    [isOpen, username, mode, openProfile, closeProfile]
+  );
+
   return (
-    <ProfileModalContext.Provider
-      value={{ isOpen, username, mode, setMode, openProfile, closeProfile }}
-    >
+    <ProfileModalContext.Provider value={value}>
       {children}
     </ProfileModalContext.Provider>
   );

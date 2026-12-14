@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { audioEngine, LayerGainMap } from "@/lib/acoustics/audio-engine";
+import { apiFetch, getApiTransportConfig, resolveApiUrl } from "@/lib/api-transport";
 import * as clientCache from "@/lib/client-data-cache";
 
 export interface AcousticTrack {
@@ -85,7 +86,12 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
       return tracksFetchPromiseRef.current;
     }
     hasFetchedTracksRef.current = true;
-    const promise = fetch("/api/acoustics")
+    const { getAuthHeader } = getApiTransportConfig();
+    const promise = (
+      getAuthHeader
+        ? apiFetch("/api/acoustics")
+        : fetch(resolveApiUrl("/api/acoustics"))
+    )
       .then(async (res) => (res.ok ? res.json().catch(() => null) : null))
       .then((data) => {
         const fetched: AcousticTrack[] = Array.isArray(data?.tracks) ? data.tracks : [];
@@ -234,6 +240,11 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
   }, [isPlaying, startFrequencyLoop, stopFrequencyLoop]);
 
   const playTrack = useCallback((track: AcousticTrack) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("sylf:audio-play-intent", { detail: { source: "acoustics" } })
+      );
+    }
     isPlayingRef.current = true;
     setActiveTrack(track);
     audioEngine.playTrack(track.audioUrl, track.defaultVolume || 0.75);
@@ -254,6 +265,20 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPlayIntent = (event: Event) => {
+      const source = (event as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === "custom") {
+        pause();
+      }
+    };
+    window.addEventListener("sylf:audio-play-intent", onPlayIntent);
+    return () => {
+      window.removeEventListener("sylf:audio-play-intent", onPlayIntent);
+    };
+  }, [pause]);
+
   const resume = useCallback(() => {
     if (!activeTrack && tracks.length === 0) {
       void ensureTracksLoaded().then((fetched) => {
@@ -268,6 +293,11 @@ function AcousticsRootProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (activeTrack) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("sylf:audio-play-intent", { detail: { source: "acoustics" } })
+        );
+      }
       isPlayingRef.current = true;
       if (audioEngine.getActiveTrackUrl() === activeTrack.audioUrl) {
         audioEngine.resume();

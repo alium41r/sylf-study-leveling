@@ -10,6 +10,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from "react";
 import { useAuth } from "@/app/components/AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import {
   readCachedEntry,
   seedClientCache,
@@ -134,13 +135,15 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
 
   // Synchronous refs for race condition guards & background lifecycle
   const activeSourceRef = useRef<FocusBackgroundSource>("classic");
-  activeSourceRef.current = activeSource;
-
   const activeCustomBackgroundRef = useRef<UserFocusBackgroundClient | null>(null);
-  activeCustomBackgroundRef.current = activeCustomBackground;
-
   const signedUrlExpiresAtRef = useRef<string | null>(null);
   const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const performSignedUrlRefreshRef = useRef<() => Promise<void>>(async () => {});
+
+  useEffect(() => {
+    activeSourceRef.current = activeSource;
+    activeCustomBackgroundRef.current = activeCustomBackground;
+  }, [activeSource, activeCustomBackground]);
 
   const clearLoadError = useCallback(() => {
     setLoadError(null);
@@ -159,9 +162,11 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     return preloadFocusImage(url);
   }, []);
 
+  const userId = user?.id ?? null;
+
   // Fetch personal custom backgrounds for authenticated user
   const fetchCustomBackgroundsList = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setCustomBackgrounds([]);
       setCustomBackgroundQuota(null);
       setCustomBackgroundsError(null);
@@ -171,7 +176,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     setIsLoadingCustomBackgrounds(true);
     setCustomBackgroundsError(null);
     try {
-      const res = await fetch("/api/user/focus-backgrounds", {
+      const res = await apiFetch("/api/user/focus-backgrounds", {
         method: "GET",
         credentials: "include",
       });
@@ -188,7 +193,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     } finally {
       setIsLoadingCustomBackgrounds(false);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   // Refresh scheduled timer execution
   const performSignedUrlRefresh = useCallback(async () => {
@@ -239,8 +244,14 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
     const expiresMs = new Date(res.signedUrlExpiresAt).getTime();
     const delay = Math.max(10_000, expiresMs - Date.now() - 5 * 60 * 1000);
-    refreshTimeoutRef.current = setTimeout(performSignedUrlRefresh, delay);
+    refreshTimeoutRef.current = setTimeout(() => {
+      void performSignedUrlRefreshRef.current();
+    }, delay);
   }, [preloadImage]);
+
+  useEffect(() => {
+    performSignedUrlRefreshRef.current = performSignedUrlRefresh;
+  }, [performSignedUrlRefresh]);
 
   // Schedule next signed URL refresh
   const scheduleSignedUrlRefresh = useCallback(
@@ -296,8 +307,8 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         // Fetch catalog, user custom backdrops, and server preference in parallel
         const [cat, serverPref] = await Promise.all([
           loadCatalog(),
-          user ? fetchServerPreference() : Promise.resolve(null),
-          user ? fetchCustomBackgroundsList() : Promise.resolve(),
+          userId ? fetchServerPreference() : Promise.resolve(null),
+          userId ? fetchCustomBackgroundsList() : Promise.resolve(),
         ]);
         if (!isMounted) return;
 
@@ -305,7 +316,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
 
         // Step A: Fast initial paint from local preference when not already superseded by server preference
         const localStored = loadStoredPreference();
-        const hasAuthoritativeServerPref = Boolean(user && serverPref && serverPref.version !== 0);
+        const hasAuthoritativeServerPref = Boolean(userId && serverPref && serverPref.version !== 0);
 
         if (!hasAuthoritativeServerPref) {
           if (localStored.source === "custom") {
@@ -354,7 +365,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         }
 
         // Step B: Authenticated Server Preference Reconciliation
-        if (user) {
+        if (userId) {
           if (!isMounted || !serverPref) return;
 
           if (serverPref.version === 0) {
@@ -482,7 +493,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
       isMounted = false;
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
     };
-  }, [preloadImage, user?.id, fetchCustomBackgroundsList, scheduleSignedUrlRefresh]);
+  }, [preloadImage, userId, fetchCustomBackgroundsList, scheduleSignedUrlRefresh]);
 
   // 2. Handle Sleeping / Background Tabs, Cross-Tab Sync & Connectivity
   useEffect(() => {

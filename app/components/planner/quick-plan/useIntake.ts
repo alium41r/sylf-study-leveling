@@ -94,7 +94,7 @@ export interface IntakeSession {
   expired: boolean;
   busy: boolean;
   generation: GenerationState;
-  act: (action: IntakeActionRequest) => Promise<IntakeView | null>;
+  act: (action: IntakeActionRequest, options?: { background?: boolean }) => Promise<IntakeView | null>;
   reload: () => Promise<void>;
   startFresh: () => Promise<void>;
   reapplyStale: () => Promise<void>;
@@ -171,6 +171,15 @@ export function useIntakeSession(
   const [staleAction, setStaleAction] = useState<IntakeActionRequest | null>(null);
   const [expired, setExpired] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyCountRef = useRef(0);
+  const startBusy = useCallback(() => {
+    busyCountRef.current += 1;
+    setBusy(true);
+  }, []);
+  const stopBusy = useCallback(() => {
+    busyCountRef.current = Math.max(0, busyCountRef.current - 1);
+    if (busyCountRef.current === 0) setBusy(false);
+  }, []);
   const [generation, setGeneration] = useState<GenerationState>({ phase: "IDLE" });
   const [researching, setResearching] = useState(false);
   /** A comparison is research-backed, so it shares the "working" state and says so. */
@@ -247,7 +256,13 @@ export function useIntakeSession(
 
   useEffect(() => {
     if (!enabled) return;
-    void restore();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void restore();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [enabled, restore]);
 
   // Leaving an intake that never produced a draft counts as abandonment — the one
@@ -262,14 +277,15 @@ export function useIntakeSession(
   );
 
   const act = useCallback(
-    (action: IntakeActionRequest): Promise<IntakeView | null> => {
+    (action: IntakeActionRequest, actionOptions?: { background?: boolean }): Promise<IntakeView | null> => {
+      const isBackground = Boolean(actionOptions?.background);
       const run = async (): Promise<IntakeView | null> => {
         const current = viewRef.current;
         if (!current) return null;
         counts.current.fieldsTouched = (counts.current.fieldsTouched ?? 0) + 1;
         if (started.current)
           intakeFirstInput(current.id, current.mode, counts.current);
-        setBusy(true);
+        if (!isBackground) startBusy();
         setNotice("");
         try {
           const next = await sendIntakeAction(current.id, action, current.version);
@@ -289,7 +305,7 @@ export function useIntakeSession(
           setNotice(describe(error));
           return null;
         } finally {
-          setBusy(false);
+          if (!isBackground) stopBusy();
         }
       };
       // Serialize: the next action reads the version the previous one produced.
@@ -297,7 +313,7 @@ export function useIntakeSession(
       queue.current = chained.catch(() => undefined);
       return chained;
     },
-    [apply, describe]
+    [apply, describe, startBusy, stopBusy]
   );
 
   const reapplyStale = useCallback(async () => {
@@ -338,7 +354,7 @@ export function useIntakeSession(
     const current = viewRef.current;
     if (!current) return;
     setNotice("");
-    setBusy(true);
+    startBusy();
     setGeneration({ phase: "RUNNING", stage: "Checking your available time…" });
     if (started.current)
       intakeFirstDraftRequested(current.id, current.mode, counts.current);
@@ -387,7 +403,7 @@ export function useIntakeSession(
       });
     } finally {
       abort.current = null;
-      setBusy(false);
+      stopBusy();
       options.onQuotaRefresh?.();
     }
 
@@ -424,14 +440,14 @@ export function useIntakeSession(
       if (bound) intakeCompleted(bound.id);
       setGeneration({ phase: "REVIEW", planId, revision, draft: revision.outputSnapshot });
     }
-  }, [act, describe, options]);
+  }, [act, describe, options, startBusy, stopBusy]);
 
   const confirm = useCallback(
     async (confirmOptions: { acknowledgeExclusions?: boolean } = {}) => {
       if (generation.phase !== "REVIEW") return;
       const { planId, revision } = generation;
       const draft = generation.draft;
-      setBusy(true);
+      startBusy();
       setNotice("");
       const body = {
         schemaVersion: 1 as const,
@@ -479,10 +495,10 @@ export function useIntakeSession(
           canRecover: false,
         });
       } finally {
-        setBusy(false);
+        stopBusy();
       }
     },
-    [generation, options]
+    [generation, options, startBusy, stopBusy]
   );
 
   /**
@@ -585,7 +601,7 @@ export function useIntakeSession(
       level: string | null;
       board: string | null;
       subjects: string[];
-    }) => act({ action: "setBackgroundCurriculum", ...input }),
+    }) => act({ action: "setBackgroundCurriculum", ...input }, { background: true }),
     [act]
   );
 

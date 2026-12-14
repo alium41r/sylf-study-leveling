@@ -23,23 +23,17 @@ interface FocusPartyFocusPageProps {
   params: Promise<{ id: string }>;
 }
 
-function FocusPartyRoomGate({ partyId }: { partyId: number }) {
-  let router: any = null;
-  try {
-    router = useRouter();
-  } catch {
-    router = { push: () => {}, replace: () => {} };
-  }
+function FocusPartyRoomGate() {
+  const router = useRouter();
 
   const { user, isLoading: isAuthLoading } = useAuth();
   const {
     party,
-    session,
     isLoading: isPartyLoading,
     error,
     enterFocus,
     myParticipant,
-  } = useFocusParty();
+  } = useFocusParty({ subscribeClock: false });
 
   // Validate authentication and party membership
   useEffect(() => {
@@ -120,7 +114,7 @@ export default function FocusPartyFocusPage({ params }: FocusPartyFocusPageProps
 
   return (
     <FocusPartyProvider partyIdOverride={partyId}>
-      <FocusPartyRoomGate partyId={partyId} />
+      <FocusPartyRoomGate />
     </FocusPartyProvider>
   );
 }

@@ -71,6 +71,7 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
 
   const [presence, setPresence] = useState<PagePresence | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [overlayEverOpened, setOverlayEverOpened] = useState(false);
   const [overlaySessionId, setOverlaySessionId] = useState<number | null>(null);
   const [chatQuota, setChatQuota] = useState<QuotaInfo | null>(null);
   const [plannerQuota, setPlannerQuota] = useState<QuotaInfo | null>(null);
@@ -147,7 +148,10 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
     if (!next) setOverlayOpen(false);
   }, []);
 
-  const openOverlay = useCallback(() => setOverlayOpen(true), []);
+  const openOverlay = useCallback(() => {
+    setOverlayEverOpened(true);
+    setOverlayOpen(true);
+  }, []);
   const closeOverlay = useCallback(() => setOverlayOpen(false), []);
 
   const setOverlaySession = useCallback(
@@ -221,8 +225,8 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
         </AnimatePresence>
       ) : null}
 
-      {/* ── Quick conversational overlay ── */}
-      {user && overlayOpen && !!presence ? (
+      {/* ── Quick conversational overlay (stays mounted after first open so AnimatePresence exit runs cleanly) ── */}
+      {user && overlayEverOpened ? (
         <SystemOverlay
           key={userId ?? "signed-out"}
           open={overlayOpen && !!presence}

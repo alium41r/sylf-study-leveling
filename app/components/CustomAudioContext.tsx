@@ -125,6 +125,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
   const rafRef = useRef<number | null>(null);
   const hasLoadedLibraryRef = useRef<boolean>(false);
   const mountedRef = useRef<boolean>(true);
+  const playRequestGenRef = useRef<number>(0);
 
   // Lazily import the store to avoid SSR issues
   const storeRef = useRef<typeof import("@/lib/acoustics/custom-audio-store") | null>(null);
@@ -212,12 +213,22 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
 
+    const onPlayIntent = (event: Event) => {
+      const source = (event as CustomEvent<{ source?: string }>).detail?.source;
+      if (source === "acoustics") {
+        playRequestGenRef.current += 1;
+        audioRef.current?.pause();
+      }
+    };
+    window.addEventListener("sylf:audio-play-intent", onPlayIntent);
+
     const subscribers = timeSubscribersRef.current;
 
     return () => {
       mountedRef.current = false;
       isPlayingRef.current = false;
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("sylf:audio-play-intent", onPlayIntent);
       stopTimeUpdates();
       subscribers.clear();
       if (audioRef.current) {
@@ -334,7 +345,14 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
       const audio = audioRef.current;
       if (!audio) return;
 
+      const gen = ++playRequestGenRef.current;
+
       // Pause built-in soundscape so they don't clash
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("sylf:audio-play-intent", { detail: { source: "custom" } })
+        );
+      }
       if (audioEngine.getIsPlaying()) {
         audioEngine.pause();
       }
@@ -348,10 +366,12 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
 
       try {
         const store = await getStore();
+        if (!mountedRef.current || gen !== playRequestGenRef.current) return;
 
         // Revoke previous URL if different track
-        if (activeUrlRef.current) {
-          store.revokePlaybackUrl(activeTrackIdRef.current || state.activeTrackId || "");
+        const prevTrackId = activeTrackIdRef.current || state.activeTrackId || "";
+        if (activeUrlRef.current && prevTrackId && prevTrackId !== id) {
+          store.revokePlaybackUrl(prevTrackId);
         }
         activeTrackIdRef.current = id;
 
@@ -360,6 +380,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
         }
 
         const url = await store.getPlaybackUrl(id);
+        if (!mountedRef.current || gen !== playRequestGenRef.current) return;
         if (!url) {
           setState((prev) => ({
             ...prev,
@@ -376,6 +397,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
         audio.loop = state.loop;
         await audio.play();
       } catch {
+        if (!mountedRef.current || gen !== playRequestGenRef.current) return;
         isPlayingRef.current = false;
         setState((prev) => ({
           ...prev,
@@ -389,11 +411,17 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
   );
 
   const pause = useCallback(() => {
+    playRequestGenRef.current += 1;
     audioRef.current?.pause();
   }, []);
 
   const resume = useCallback(() => {
     const audio = audioRef.current;
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("sylf:audio-play-intent", { detail: { source: "custom" } })
+      );
+    }
     if (audioEngine.getIsPlaying()) {
       audioEngine.pause();
     }
@@ -498,6 +526,7 @@ export function CustomAudioProvider({ children }: { children: React.ReactNode })
 
       // If removing the currently active track, stop playback
       if (state.activeTrackId === id) {
+        playRequestGenRef.current += 1;
         isPlayingRef.current = false;
         if (audioRef.current) {
           audioRef.current.pause();

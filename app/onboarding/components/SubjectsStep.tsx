@@ -68,7 +68,7 @@ export function SubjectsStep({
       onUpdateSubjects([
         ...subjects,
         {
-          id: `preset-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          id: `preset-${preset.defaultCode.toLowerCase()}`,
           name: preset.name,
           code: preset.defaultCode,
           examBoard: DEFAULT_EXAM_BOARD,
@@ -201,7 +201,7 @@ export function SubjectsStep({
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="text-xs font-sans font-bold uppercase tracking-wider text-muted hover:text-ink transition-colors flex items-center gap-1 cursor-pointer py-1"
+            className="text-xs font-sans font-bold uppercase tracking-wider text-text-muted hover:text-text-primary transition-colors flex items-center gap-1 cursor-pointer py-1"
           >
             <span>{showAdvanced ? "Hide Advanced Options" : "+ More details (Exam board, level, book details, color)"}</span>
             {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -315,7 +315,7 @@ export function SubjectsStep({
         {subjects.length === 0 ? (
           <div className="p-6 border border-dashed border-[var(--subtle-line)] rounded-xl text-center flex flex-col items-center justify-center gap-2">
             <BookOpen className="w-6 h-6 text-quiet opacity-60" aria-hidden="true" />
-            <p className="text-sm font-semibold text-muted m-0">
+            <p className="text-sm font-semibold text-text-muted m-0">
               No subjects added yet.
             </p>
             <p className="text-xs text-quiet m-0">

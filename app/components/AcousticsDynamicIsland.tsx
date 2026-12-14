@@ -27,10 +27,14 @@ function CustomAudioIslandSeeker({
 }) {
   const [time, setTime] = useState<number>(0);
   const isDraggingRef = useRef(false);
+  const lastUpdateMsRef = useRef(0);
 
   useEffect(() => {
     return customAudio.subscribeToTime((t) => {
-      if (!isDraggingRef.current) {
+      if (isDraggingRef.current) return;
+      const now = Date.now();
+      if (now - lastUpdateMsRef.current >= 250) {
+        lastUpdateMsRef.current = now;
         setTime(t);
       }
     });
@@ -76,11 +80,46 @@ function CustomAudioIslandSeeker({
   );
 }
 
+function ExpandedSpectrumVisualizer({
+  lowPower,
+  currentIsPlaying,
+  isCustomActive,
+  customPulse,
+}: {
+  lowPower: boolean;
+  currentIsPlaying: boolean;
+  isCustomActive: boolean;
+  customPulse: number;
+}) {
+  const acoustics = useAcoustics({ subscribeFrequency: !lowPower });
+  return (
+    <div className="flex items-end gap-1.5 h-8 px-2.5 py-1 bg-bg-abyss/90 rounded-xl border border-border-subtle">
+      {(isCustomActive
+        ? [30, 65, 90, 50, 75, 40, 85, 95, 60, 80, 45, 70, 88, 55, 35]
+        : acoustics.frequencyData
+      ).map((h, i) => (
+        <motion.div
+          key={i}
+          animate={{
+            height: `${currentIsPlaying ? (isCustomActive ? Math.max(20, h * (customPulse % 2 === 0 ? 1 : 0.65)) : h) : 20}%`,
+          }}
+          transition={{ duration: 0.1, ease: "easeOut" }}
+          className={`w-full rounded-full ${
+            currentIsPlaying
+              ? "bg-gradient-to-t from-accent-primary to-accent-primary-light"
+              : "bg-border-subtle"
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function AcousticsDynamicIsland() {
   const pathname = usePathname();
   // On the Focus page with low power on, the island's equalizer holds still instead of sampling every frame.
   const lowPower = useFocusLowPower(pathname === "/focus" || Boolean(pathname?.startsWith("/focus/")));
-  const acoustics = useAcoustics({ subscribeFrequency: !lowPower });
+  const acoustics = useAcoustics();
   const customAudio = useCustomAudio();
 
   const { isOpen: isSettingsOpen } = useSettings();
@@ -100,6 +139,7 @@ export function AcousticsDynamicIsland() {
   const autoHideTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isDraggingRef = useRef<boolean>(false);
   const dragStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const savedPosRef = useRef<Position | null>(null);
 
   // ─── Unified Audio Source Determination ────────────────────
   const isCustomActive = Boolean(
@@ -172,22 +212,29 @@ export function AcousticsDynamicIsland() {
 
   // ─── Initialize Coordinates & Viewport Listener ────────────
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Position;
+        if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
+          savedPosRef.current = parsed;
+        }
+      }
+    } catch {
+      // ignore parsing error
+    }
+
     const updateBoundsAndPosition = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       setViewportBounds({ width: vw, height: vh });
 
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as Position;
-          const clampedX = Math.max(PADDING, Math.min(vw - PILL_WIDTH - PADDING, parsed.x));
-          const clampedY = Math.max(PADDING, Math.min(vh - PILL_HEIGHT - PADDING, parsed.y));
-          setPosition({ x: clampedX, y: clampedY });
-          return;
-        } catch {
-          // ignore parsing error
-        }
+      const savedPos = savedPosRef.current;
+      if (savedPos) {
+        const clampedX = Math.max(PADDING, Math.min(vw - PILL_WIDTH - PADDING, savedPos.x));
+        const clampedY = Math.max(PADDING, Math.min(vh - PILL_HEIGHT - PADDING, savedPos.y));
+        setPosition({ x: clampedX, y: clampedY });
+        return;
       }
 
       // Default bottom-right positioning
@@ -198,8 +245,19 @@ export function AcousticsDynamicIsland() {
     };
 
     updateBoundsAndPosition();
-    window.addEventListener("resize", updateBoundsAndPosition);
-    return () => window.removeEventListener("resize", updateBoundsAndPosition);
+    let resizeRaf: number | null = null;
+    const handleResize = () => {
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        updateBoundsAndPosition();
+      });
+    };
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("resize", handleResize);
+      if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
+    };
   }, []);
 
   // ─── Auto-Hide & Inactivity Lifecycle ──────────────────────
@@ -265,6 +323,7 @@ export function AcousticsDynamicIsland() {
     );
 
     const newPos = { x: newX, y: newY };
+    savedPosRef.current = newPos;
     setPosition(newPos);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(newPos));
@@ -279,48 +338,61 @@ export function AcousticsDynamicIsland() {
     }
   };
 
-  // Dynamic rhythmic pulse for custom audio
-  const [customPulse, setCustomPulse] = useState(0);
-  useEffect(() => {
-    if (!currentIsPlaying || !isCustomActive || lowPower) return;
-    const interval = setInterval(() => {
-      setCustomPulse((prev) => (prev + 1) % 4);
-    }, 180);
-    return () => clearInterval(interval);
-  }, [currentIsPlaying, isCustomActive, lowPower]);
-
   // ─── Suppression Rules ─────────────────────────────────────
   const isSettingsRoute = pathname?.startsWith("/settings");
-  if (!position || !hasActiveTrack) {
-    return null;
-  }
   const isVisible = Boolean(
     currentIsPlaying ||
     isPausedRetained ||
     isExpanded ||
     (isHovered && hasActiveTrack)
   );
-  const shouldShow = Boolean(isVisible && !isSettingsRoute && !isSettingsOpen);
+  const shouldShow = Boolean(position && hasActiveTrack && isVisible && !isSettingsRoute && !isSettingsOpen);
+
+  // Dynamic rhythmic pulse for custom audio (gated on visibility & hidden tab)
+  const [customPulse, setCustomPulse] = useState(0);
+  const [isDocHidden, setIsDocHidden] = useState(() =>
+    typeof document !== "undefined" ? document.hidden || document.visibilityState === "hidden" : false
+  );
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibilityChange = () => {
+      setIsDocHidden(document.hidden || document.visibilityState === "hidden");
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, []);
+
+  useEffect(() => {
+    if (!shouldShow || isDocHidden || !currentIsPlaying || !isCustomActive || lowPower) return;
+    const interval = setInterval(() => {
+      setCustomPulse((prev) => (prev + 1) % 4);
+    }, 180);
+    return () => clearInterval(interval);
+  }, [shouldShow, isDocHidden, currentIsPlaying, isCustomActive, lowPower]);
+
+  if (!position || !hasActiveTrack) {
+    return null;
+  }
 
   // ─── Directional Expansion Calculation ─────────────────────
   const opensUpward = position.y > viewportBounds.height / 2;
   const opensLeftward = position.x > viewportBounds.width / 2;
 
-  // Mini Equalizer Bars
+  // Mini Equalizer Bars (static/lightweight when collapsed so pill never re-renders at 60fps)
   const miniBar1 = currentIsPlaying
     ? isCustomActive
       ? [50, 85, 40, 95][customPulse]
-      : Math.max(25, acoustics.frequencyData[1] || 25)
+      : 55
     : 25;
   const miniBar2 = currentIsPlaying
     ? isCustomActive
       ? [80, 50, 95, 60][customPulse]
-      : Math.max(35, acoustics.frequencyData[6] || 35)
+      : 85
     : 25;
   const miniBar3 = currentIsPlaying
     ? isCustomActive
       ? [60, 90, 45, 75][customPulse]
-      : Math.max(20, acoustics.frequencyData[11] || 20)
+      : 45
     : 25;
 
   return (
@@ -436,7 +508,7 @@ export function AcousticsDynamicIsland() {
                       e.stopPropagation();
                       handleTogglePlay();
                     }}
-                    className="w-7 h-7 rounded-full bg-accent-primary hover:opacity-90 active:scale-95 text-[var(--accent-foreground,#ffffff)] flex items-center justify-center transition-all shadow"
+                    className="w-7 h-7 rounded-full bg-accent-primary hover:opacity-90 text-[var(--accent-foreground,#ffffff)] flex items-center justify-center transition-opacity shadow"
                     title={currentIsPlaying ? "Pause" : "Play"}
                   >
                     {currentIsPlaying ? (
@@ -528,25 +600,12 @@ export function AcousticsDynamicIsland() {
                 </div>
 
                 {/* Live FFT Spectrum Visualizer */}
-                <div className="flex items-end gap-1.5 h-8 px-2.5 py-1 bg-bg-abyss/90 rounded-xl border border-border-subtle">
-                  {(isCustomActive
-                    ? [30, 65, 90, 50, 75, 40, 85, 95, 60, 80, 45, 70, 88, 55, 35]
-                    : acoustics.frequencyData
-                  ).map((h, i) => (
-                    <motion.div
-                      key={i}
-                      animate={{
-                        height: `${currentIsPlaying ? (isCustomActive ? Math.max(20, h * (customPulse % 2 === 0 ? 1 : 0.65)) : h) : 20}%`,
-                      }}
-                      transition={{ duration: 0.1, ease: "easeOut" }}
-                      className={`w-full rounded-full ${
-                        currentIsPlaying
-                          ? "bg-gradient-to-t from-accent-primary to-accent-primary-light"
-                          : "bg-border-subtle"
-                      }`}
-                    />
-                  ))}
-                </div>
+                <ExpandedSpectrumVisualizer
+                  lowPower={lowPower}
+                  currentIsPlaying={currentIsPlaying}
+                  isCustomActive={isCustomActive}
+                  customPulse={customPulse}
+                />
 
                 {/* Custom Audio Seeker (if custom audio is active) */}
                 {isCustomActive && (
@@ -606,7 +665,7 @@ export function AcousticsDynamicIsland() {
                     <button
                       type="button"
                       onClick={handleTogglePlay}
-                      className="w-9 h-9 rounded-xl bg-accent-primary hover:opacity-90 active:scale-95 text-white flex items-center justify-center transition-all shadow-md"
+                      className="w-9 h-9 rounded-xl bg-accent-primary hover:opacity-90 text-white flex items-center justify-center transition-opacity shadow-md"
                       title={currentIsPlaying ? "Pause" : "Play"}
                     >
                       {currentIsPlaying ? (

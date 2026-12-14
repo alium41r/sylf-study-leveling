@@ -190,7 +190,6 @@ export default function PlannerCopilot({
   useEffect(() => {
     const planId = view.planId;
     if (!planId || lifecycle !== "CONFIRMED") {
-      setReoffers([]);
       return;
     }
     let cancelled = false;
@@ -205,6 +204,8 @@ export default function PlannerCopilot({
       cancelled = true;
     };
   }, [view.planId, lifecycle, view.version]);
+
+  const activeReoffers = !view.planId || lifecycle !== "CONFIRMED" ? [] : reoffers;
 
   const answerReoffer = useCallback(
     async (offer: ReofferOffer, answer: "accept" | "decline") => {
@@ -620,7 +621,7 @@ export default function PlannerCopilot({
                 Syllabus Upload & Paste
               </h4>
               <p className="text-xs text-text-secondary mb-2">
-                I can't switch the syllabus from this chat. Uploading and pasting happen in the scope section.
+                I can&apos;t switch the syllabus from this chat. Uploading and pasting happen in the scope section.
               </p>
               <button
                 type="button"
@@ -692,7 +693,7 @@ export default function PlannerCopilot({
               {/* Unresolved items */}
               {unresolved.length > 0 && (
                 <div className={s.unresolvedBox}>
-                  <p className={s.unresolvedTitle}>I couldn't place yet:</p>
+                  <p className={s.unresolvedTitle}>I couldn&apos;t place yet:</p>
                   <ul className={s.unresolvedList}>
                     {unresolved.map((item, i) => (
                       <li key={i}>{item}</li>
@@ -736,7 +737,7 @@ export default function PlannerCopilot({
 
           {/* Reoffers for confirmed plan */}
           <ReofferOffers
-            offers={reoffers}
+            offers={activeReoffers}
             busy={busy}
             onAccept={(offer) => void answerReoffer(offer, "accept")}
             onDecline={(offer) => void answerReoffer(offer, "decline")}

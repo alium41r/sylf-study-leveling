@@ -70,9 +70,12 @@ export function IdentityTab() {
   const [saving, setSaving] = useState(false);
   const [saveToast, setSaveToast] = useState(false);
 
+  const userId = user?.id;
+  const [syncedUserId, setSyncedUserId] = useState<number | undefined>(() => user?.id);
+
   // ─── Initial Data Sync ─────────────────────────────────────
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
 
     apiFetch("/api/cosmetics")
       .then(async (res) => (res.ok ? res.json().catch(() => null) : null))
@@ -101,7 +104,7 @@ export function IdentityTab() {
       })
       .catch(console.error);
 
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
     const next = user?.characterConfig;
@@ -113,17 +116,16 @@ export function IdentityTab() {
     else setSaveError('Your equipped companion changed elsewhere. Your unapplied choices are retained; Reset uses the latest saved companion.');
   }, [user?.characterConfig, savedConfig, characterConfig]);
 
-  useEffect(() => {
-    if (user) {
-      if (user.characterConfig) {
-        setCharacterConfig(user.characterConfig);
-        setSavedConfig(user.characterConfig);
-      }
-      if (user.bannerUrl !== undefined) setBannerUrl(user.bannerUrl || "");
-      if (user.avatarUrl !== undefined) setAvatarUrl(user.avatarUrl || "");
-      if (user.bio !== undefined) setBio(user.bio || "");
+  if (user && syncedUserId !== user.id) {
+    setSyncedUserId(user.id);
+    if (user.characterConfig) {
+      setCharacterConfig(user.characterConfig);
+      setSavedConfig(user.characterConfig);
     }
-  }, [user?.id]);
+    if (user.bannerUrl !== undefined) setBannerUrl(user.bannerUrl || "");
+    if (user.avatarUrl !== undefined) setAvatarUrl(user.avatarUrl || "");
+    if (user.bio !== undefined) setBio(user.bio || "");
+  }
 
   if (!user) {
     return (

@@ -18,7 +18,8 @@ import React, {
   useRef,
   ReactNode,
 } from "react";
-import { fetchWithTimeout } from "@/lib/api-transport";
+import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
+import { parseSafeJson } from "@/lib/json-utils";
 import { useAuth } from "@/app/components/AuthProvider";
 import { getTimerSync, TIMER_SYNC_EVENT } from "@/lib/timer-sync";
 import { normalizeFocusTimestamp } from "@/lib/focus-party-types";
@@ -79,25 +80,30 @@ export interface FocusPartyContextValue {
   clearError: () => void;
 }
 
+export interface FocusPartyClockValue {
+  timerViews: Record<number, MemberTimerView>;
+  collectiveSeconds: number;
+  myTimerView: MemberTimerView | null;
+  myLiveSeconds: number;
+}
+
+const DEFAULT_FOCUS_PARTY_CLOCK: FocusPartyClockValue = {
+  timerViews: {},
+  collectiveSeconds: 0,
+  myTimerView: null,
+  myLiveSeconds: 0,
+};
+
+interface FocusPartyClockBridge {
+  getSnapshot: () => FocusPartyClockValue;
+  subscribe: (listener: (clock: FocusPartyClockValue) => void) => () => void;
+}
+
 const FocusPartyContext = createContext<FocusPartyContextValue | null>(null);
+const FocusPartyClockContext = createContext<FocusPartyClockValue | null>(null);
+const FocusPartyClockBridgeContext = createContext<FocusPartyClockBridge | null>(null);
 
 interface PartyResponse { error?: string; activeParty?: FocusPartySummaryView | null; pendingInvites?: FocusPartyInviteView[]; success?: boolean; partyId?: number; leaderId?: number; name?: string }
-
-async function parseSafeJson<T = PartyResponse>(
-  res: Response,
-  fallbackError: string
-): Promise<{ data: T | null; error: string | null }> {
-  const contentType = res.headers.get("content-type");
-  if (contentType && contentType.includes("application/json")) {
-    try {
-      const data = (await res.json()) as T;
-      return { data, error: null };
-    } catch {
-      return { data: null, error: fallbackError };
-    }
-  }
-  return { data: null, error: `${fallbackError} (${res.status})` };
-}
 
 export function FocusPartyProvider({
   children,
@@ -136,8 +142,8 @@ export function FocusPartyProvider({
     }
 
     try {
-      const res = await fetchWithTimeout(fetch, "/api/focus-party", { credentials: "include", cache: "no-store" });
-      const { data, error: parseErr } = await parseSafeJson(res, "Failed to load the Focus Room");
+      const res = await fetchWithTimeout(apiFetch as typeof fetch, "/api/focus-party", { credentials: "include", cache: "no-store" });
+      const { data, error: parseErr } = await parseSafeJson<PartyResponse>(res, "Failed to load the Focus Room");
       if (generation !== overviewGenerationRef.current) return;
       if (res.ok && data) {
         setPartySummary(data.activeParty || null);
@@ -172,38 +178,54 @@ export function FocusPartyProvider({
     },
   });
 
+  const {
+    party: rtParty,
+    session: rtSession,
+    timerViews: rawTimerViews,
+    collectiveSeconds: rtCollectiveSeconds,
+    connectionState,
+    isLoading: rtIsLoading,
+    error: rtError,
+    refresh: rtRefresh,
+    leaveParty: rtLeaveParty,
+    kickMember: rtKickMember,
+    inviteFriend: rtInviteFriend,
+    enterFocus: rtEnterFocus,
+    startTimer: rtStartTimer,
+    pauseTimer: rtPauseTimer,
+    resumeTimer: rtResumeTimer,
+  } = rt;
+
   // Keep partySummary synchronized if Realtime detects leader change or disband
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (rt.party?.party) {
-        setPartySummary(rt.party.party);
-      } else if (partyId && !rt.isLoading && rt.error && rt.error.includes("disbanded")) {
+      if (rtParty?.party) {
+        setPartySummary(rtParty.party);
+      } else if (partyId && !rtIsLoading && rtError && rtError.includes("disbanded")) {
         setPartySummary(null);
         setViewMode("lobby");
       }
     });
     return () => { cancelled = true; };
-  }, [rt.party, rt.isLoading, rt.error, partyId]);
+  }, [rtParty, rtIsLoading, rtError, partyId]);
 
   // Keep viewMode synced with party existence
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      if (!rt.party && !rt.isLoading && !rt.error && !partyId) {
+      if (!rtParty && !rtIsLoading && !rtError && !partyId) {
         setViewMode("lobby");
       }
     });
     return () => { cancelled = true; };
-  }, [rt.party, rt.isLoading, rt.error, partyId]);
+  }, [rtParty, rtIsLoading, rtError, partyId]);
 
   // ─── 3. Derived State Helpers ───────────────────────────────────────────
-  const party = rt.party;
-  const session = rt.session;
-  const rawTimerViews = rt.timerViews;
-  const connectionState = rt.connectionState;
+  const party = rtParty;
+  const session = rtSession;
 
   const hasActiveParty = Boolean(
     (partySummary || party?.party) && !party?.party?.disbandedAt
@@ -232,13 +254,13 @@ export function FocusPartyProvider({
     ...own, timerState: "LEFT" as const, isFocusing: false, currentStartedAt: null, leftAt: savedExit.endedAt,
     liveSeconds: savedExit.endedFocusSeconds ?? own.liveSeconds,
   } } : rawTimerViews, [savedExit, currentUserId, own, rawTimerViews]);
-  const collectiveSeconds = Math.max(0, rt.collectiveSeconds - Math.max(0, (own?.liveSeconds ?? 0) - (savedExit?.endedFocusSeconds ?? own?.liveSeconds ?? 0)));
+  const collectiveSeconds = Math.max(0, rtCollectiveSeconds - Math.max(0, (own?.liveSeconds ?? 0) - (savedExit?.endedFocusSeconds ?? own?.liveSeconds ?? 0)));
   useEffect(() => {
     if (!currentUserId) return;
     return getTimerSync(currentUserId).subscribe(() => setExitRevision(value => value + 1));
   }, [currentUserId]);
-  const refreshPartyRef = useRef(rt.refresh);
-  useEffect(() => { refreshPartyRef.current = rt.refresh; }, [rt.refresh]);
+  const refreshPartyRef = useRef(rtRefresh);
+  useEffect(() => { refreshPartyRef.current = rtRefresh; }, [rtRefresh]);
   useEffect(() => {
     const onSync = (event: Event) => {
       if ((event as CustomEvent<{ ownerId: number }>).detail?.ownerId === currentUserId) void refreshPartyRef.current();
@@ -255,8 +277,38 @@ export function FocusPartyProvider({
   const myTimerState: FocusTimerState = savedExit?.endedAt ? "LEFT" : myParticipant?.timerState ?? "NOT_STARTED";
   const myLiveSeconds: number = savedExit?.endedFocusSeconds ?? myTimerView?.liveSeconds ?? myParticipant?.accumulatedSeconds ?? 0;
 
-  const combinedError = actionError || rt.error;
-  const isLoading = isInitialLoading || (Boolean(partyId) && rt.isLoading && !party);
+  const clockValue = useMemo<FocusPartyClockValue>(
+    () => ({
+      timerViews,
+      collectiveSeconds,
+      myTimerView,
+      myLiveSeconds,
+    }),
+    [timerViews, collectiveSeconds, myTimerView, myLiveSeconds]
+  );
+  const latestClockRef = useRef<FocusPartyClockValue>(clockValue);
+  const clockListenersRef = useRef(new Set<(clock: FocusPartyClockValue) => void>());
+  useEffect(() => {
+    latestClockRef.current = clockValue;
+    for (const listener of clockListenersRef.current) {
+      listener(clockValue);
+    }
+  }, [clockValue]);
+  const clockBridge = useMemo<FocusPartyClockBridge>(
+    () => ({
+      getSnapshot: () => latestClockRef.current,
+      subscribe: (listener) => {
+        clockListenersRef.current.add(listener);
+        return () => {
+          clockListenersRef.current.delete(listener);
+        };
+      },
+    }),
+    []
+  );
+
+  const combinedError = actionError || rtError;
+  const isLoading = isInitialLoading || (Boolean(partyId) && rtIsLoading && !party);
 
   // ─── 4. Safe Action Dispatchers (Concurrency & Double-Submit Guarded) ────
   const isSubmittingRef = useRef(false);
@@ -289,13 +341,13 @@ export function FocusPartyProvider({
   const createParty = useCallback(
     async (name?: string) => {
       const res = await executeAction(async () => {
-        const response = await fetchWithTimeout(fetch, "/api/focus-party", {
+        const response = await fetchWithTimeout(apiFetch as typeof fetch, "/api/focus-party", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ name: name || "Focus Room" }),
         });
-        const { data, error: parseErr } = await parseSafeJson(response, "Failed to open a Focus Room");
+        const { data, error: parseErr } = await parseSafeJson<PartyResponse>(response, "Failed to open a Focus Room");
         if (!response.ok || !data) {
           throw new Error(data?.error || parseErr || "Failed to open a Focus Room");
         }
@@ -315,11 +367,11 @@ export function FocusPartyProvider({
   const joinParty = useCallback(
     async (targetPartyId: number) => {
       const res = await executeAction(async () => {
-        const response = await fetchWithTimeout(fetch, `/api/focus-party/${targetPartyId}/join`, {
+        const response = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${targetPartyId}/join`, {
           method: "POST",
           credentials: "include",
         });
-        const { data, error: parseErr } = await parseSafeJson(response, "Failed to join the Focus Room");
+        const { data, error: parseErr } = await parseSafeJson<PartyResponse>(response, "Failed to join the Focus Room");
         if (!response.ok || !data) {
           throw new Error(data?.error || parseErr || "Failed to join the Focus Room");
         }
@@ -340,7 +392,7 @@ export function FocusPartyProvider({
     if (!partyId) return { success: false, error: "No active party" };
 
     const res = await executeAction(async () => {
-      const result = await rt.leaveParty();
+      const result = await rtLeaveParty();
       if (!result.success) {
         throw new Error(result.error || "Failed to leave party");
       }
@@ -354,12 +406,12 @@ export function FocusPartyProvider({
       return { success: true };
     }
     return { success: false, error: res.error };
-  }, [executeAction, partyId, rt, fetchActivePartyOverview]);
+  }, [executeAction, partyId, rtLeaveParty, fetchActivePartyOverview]);
 
   const kickMember = useCallback(
     async (memberId: number) => {
       const res = await executeAction(async () => {
-        const result = await rt.kickMember(memberId);
+        const result = await rtKickMember(memberId);
         if (!result.success) {
           throw new Error(result.error || "Failed to remove member");
         }
@@ -367,13 +419,13 @@ export function FocusPartyProvider({
       });
       return { success: res.success, error: res.error };
     },
-    [executeAction, rt]
+    [executeAction, rtKickMember]
   );
 
   const inviteFriend = useCallback(
     async (friendId: number) => {
       const res = await executeAction(async () => {
-        const result = await rt.inviteFriend(friendId);
+        const result = await rtInviteFriend(friendId);
         if (!result.success) {
           throw new Error(result.error || "Failed to send invitation");
         }
@@ -381,19 +433,19 @@ export function FocusPartyProvider({
       });
       return { success: res.success, error: res.error };
     },
-    [executeAction, rt]
+    [executeAction, rtInviteFriend]
   );
 
   const respondToInvite = useCallback(
     async (inviteId: number, action: "ACCEPTED" | "DECLINED") => {
       const res = await executeAction(async () => {
-        const response = await fetchWithTimeout(fetch, `/api/focus-party/invites/${inviteId}`, {
+        const response = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/invites/${inviteId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ action }),
         });
-        const { data, error: parseErr } = await parseSafeJson(response, `Failed to ${action.toLowerCase()} invite`);
+        const { data, error: parseErr } = await parseSafeJson<PartyResponse>(response, `Failed to ${action.toLowerCase()} invite`);
         if (!response.ok || !data) {
           throw new Error(data?.error || parseErr || `Failed to ${action.toLowerCase()} invite`);
         }
@@ -416,7 +468,7 @@ export function FocusPartyProvider({
     async (durationGoalMinutes?: number, title?: string) => {
       if (savedExit?.endedAt && !savedExit.settled) return { success: false, error: "Your previous focus room exit is still syncing. Rejoin when it finishes." };
       const res = await executeAction(async () => {
-        const result = await rt.enterFocus(durationGoalMinutes, title);
+        const result = await rtEnterFocus(durationGoalMinutes, title);
         if (!result.success) {
           throw new Error(result.error || "Failed to enter Focus");
         }
@@ -429,41 +481,41 @@ export function FocusPartyProvider({
       }
       return { success: false, error: res.error };
     },
-    [executeAction, rt, savedExit]
+    [executeAction, rtEnterFocus, savedExit]
   );
 
   const startTimer = useCallback(async () => {
     const res = await executeAction(async () => {
-      const result = await rt.startTimer();
+      const result = await rtStartTimer();
       if (!result.success) {
         throw new Error(result.error || "Failed to start timer");
       }
       return result;
     });
     return { success: res.success, error: res.error };
-  }, [executeAction, rt]);
+  }, [executeAction, rtStartTimer]);
 
   const pauseTimer = useCallback(async () => {
     const res = await executeAction(async () => {
-      const result = await rt.pauseTimer();
+      const result = await rtPauseTimer();
       if (!result.success) {
         throw new Error(result.error || "Failed to pause timer");
       }
       return result;
     });
     return { success: res.success, error: res.error };
-  }, [executeAction, rt]);
+  }, [executeAction, rtPauseTimer]);
 
   const resumeTimer = useCallback(async () => {
     const res = await executeAction(async () => {
-      const result = await rt.resumeTimer();
+      const result = await rtResumeTimer();
       if (!result.success) {
         throw new Error(result.error || "Failed to resume timer");
       }
       return result;
     });
     return { success: res.success, error: res.error };
-  }, [executeAction, rt]);
+  }, [executeAction, rtResumeTimer]);
 
   const leaveFocus = useCallback(async () => {
     if (!currentUserId || !partyId || !session || !joinedAt || !exitKey) return { success: false, error: "Couldn't identify this focus room. Refresh its accepted state and retry." };
@@ -471,35 +523,57 @@ export function FocusPartyProvider({
       const sync = getTimerSync(currentUserId);
       sync.create({ ownerId: currentUserId, clientKey: exitKey, kind: "party", partyId, sessionId: session.id,
         startedAt: normalizeFocusTimestamp(session.startedAt)!, participationJoinedAt: joinedAt });
-      sync.finish(exitKey, myLiveSeconds, 0);
+      sync.finish(exitKey, latestClockRef.current.myLiveSeconds, 0);
       setViewMode("lobby");
       return { success: true };
     } catch {
       const error = "Couldn't save the focus room exit on this device. Free some device storage and retry.";
       setActionError(error); return { success: false, error };
     }
-  }, [currentUserId, partyId, session, joinedAt, exitKey, myLiveSeconds]);
+  }, [currentUserId, partyId, session, joinedAt, exitKey]);
 
   const refresh = useCallback(async () => {
-    await Promise.all([fetchActivePartyOverview(), rt.refresh()]);
-  }, [fetchActivePartyOverview, rt]);
+    await Promise.all([fetchActivePartyOverview(), rtRefresh()]);
+  }, [fetchActivePartyOverview, rtRefresh]);
 
   const clearError = useCallback(() => {
     setActionError(null);
   }, []);
 
-  const shownSession = useMemo(() => savedExit?.endedAt && session && currentUserId ? { ...session, collectiveSeconds,
-    members: session.members.map(member => member.userId === currentUserId ? { ...member, timerState: "LEFT" as const,
-      isFocusing: false, currentStartedAt: null, liveSeconds: myLiveSeconds, leftAt: savedExit.endedAt } : member) } : session,
-    [savedExit, session, currentUserId, collectiveSeconds, myLiveSeconds]);
+  const staticLiveSeconds = savedExit?.endedFocusSeconds ?? myParticipant?.accumulatedSeconds ?? 0;
+
+  const shownSession = useMemo(() => {
+    if (!(savedExit?.endedAt && session && currentUserId)) return session;
+    const exitedLive = savedExit.endedFocusSeconds ?? myParticipant?.accumulatedSeconds ?? 0;
+    const adjustedCollective = Math.max(
+      0,
+      session.collectiveSeconds - Math.max(0, (myParticipant?.liveSeconds ?? 0) - exitedLive)
+    );
+    return {
+      ...session,
+      collectiveSeconds: adjustedCollective,
+      members: session.members.map((member) =>
+        member.userId === currentUserId
+          ? {
+              ...member,
+              timerState: "LEFT" as const,
+              isFocusing: false,
+              currentStartedAt: null,
+              liveSeconds: exitedLive,
+              leftAt: savedExit.endedAt,
+            }
+          : member
+      ),
+    };
+  }, [savedExit, session, currentUserId, myParticipant]);
 
   const value = useMemo<FocusPartyContextValue>(
     () => ({
       partySummary,
       party,
       session: shownSession,
-      timerViews,
-      collectiveSeconds,
+      timerViews: DEFAULT_FOCUS_PARTY_CLOCK.timerViews,
+      collectiveSeconds: 0,
       connectionState,
       pendingInvites,
       viewMode,
@@ -511,9 +585,9 @@ export function FocusPartyProvider({
       isLeader,
       isInFocus,
       myParticipant,
-      myTimerView,
+      myTimerView: null,
       myTimerState,
-      myLiveSeconds,
+      myLiveSeconds: staticLiveSeconds,
       refresh,
       createParty,
       joinParty,
@@ -532,8 +606,6 @@ export function FocusPartyProvider({
       partySummary,
       party,
       shownSession,
-      timerViews,
-      collectiveSeconds,
       connectionState,
       pendingInvites,
       viewMode,
@@ -544,9 +616,8 @@ export function FocusPartyProvider({
       isLeader,
       isInFocus,
       myParticipant,
-      myTimerView,
       myTimerState,
-      myLiveSeconds,
+      staticLiveSeconds,
       refresh,
       createParty,
       joinParty,
@@ -565,15 +636,46 @@ export function FocusPartyProvider({
 
   return (
     <FocusPartyContext.Provider value={value}>
-      {children}
+      <FocusPartyClockBridgeContext.Provider value={clockBridge}>
+        <FocusPartyClockContext.Provider value={clockValue}>
+          {children}
+        </FocusPartyClockContext.Provider>
+      </FocusPartyClockBridgeContext.Provider>
     </FocusPartyContext.Provider>
   );
 }
 
-export function useFocusParty(): FocusPartyContextValue {
+export function useFocusPartyClock(): FocusPartyClockValue {
+  return useContext(FocusPartyClockContext) ?? DEFAULT_FOCUS_PARTY_CLOCK;
+}
+
+export function useFocusParty(options?: { subscribeClock?: boolean }): FocusPartyContextValue {
   const context = useContext(FocusPartyContext);
   if (!context) {
     throw new Error("useFocusParty must be used within a FocusPartyProvider");
   }
-  return context;
+  const bridge = useContext(FocusPartyClockBridgeContext);
+  const shouldSubscribe = options?.subscribeClock !== false;
+  const [clock, setClock] = useState<FocusPartyClockValue>(() =>
+    bridge ? bridge.getSnapshot() : DEFAULT_FOCUS_PARTY_CLOCK
+  );
+
+  useEffect(() => {
+    if (!shouldSubscribe || !bridge) return;
+    queueMicrotask(() => {
+      setClock(bridge.getSnapshot());
+    });
+    return bridge.subscribe(setClock);
+  }, [shouldSubscribe, bridge]);
+
+  return useMemo(() => {
+    if (!shouldSubscribe || !bridge) return context;
+    return {
+      ...context,
+      timerViews: clock.timerViews,
+      collectiveSeconds: clock.collectiveSeconds,
+      myTimerView: clock.myTimerView,
+      myLiveSeconds: clock.myLiveSeconds,
+    };
+  }, [context, clock, shouldSubscribe, bridge]);
 }

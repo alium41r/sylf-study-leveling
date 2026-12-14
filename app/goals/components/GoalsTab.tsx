@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useState, useEffect, useMemo, useSyncExternalStore } from "react";
 
 const emptySubscribe = () => () => {};
 const getClientHydrated = () => true;
 const getServerHydrated = () => false;
 import { useAuth } from "../../components/AuthProvider";
+import { apiFetch } from "@/lib/api-transport";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import MarkdownRenderer from "../../components/LazyMarkdownRenderer";
@@ -137,14 +138,23 @@ export function GoalsTab() {
     }
   };
 
-  const fetchGoals = (forceFresh = false) => {
-    if (!user) return;
+  const userId = user?.id;
+  const fetchGoals = useCallback((forceFresh = false) => {
+    if (!userId) return;
     // Stale-while-revalidate: repeat visits to /goals paint instantly.
     clientCache
       .fetchCachedJSON<Goal[]>(
         "/api/goals",
         {},
-        { ttlMs: 15_000, staleMs: 120_000, forceFresh }
+        {
+          ttlMs: 15_000,
+          staleMs: 120_000,
+          forceFresh,
+          onUpdate: (fresh) => {
+            setGoals(Array.isArray(fresh) ? fresh : []);
+            setIsLoading(false);
+          },
+        }
       )
       .then((data) => {
         setGoals(Array.isArray(data) ? data : []);
@@ -154,16 +164,16 @@ export function GoalsTab() {
         console.error(err);
         setIsLoading(false);
       });
-  };
+  }, [userId]);
 
   const deferred = useDeferredLoading(isLoading, {
     stickyReady: true,
-    resetKey: user?.id ?? "guest",
+    resetKey: userId ?? "guest",
   });
 
   useEffect(() => {
     fetchGoals();
-  }, [user?.id]);
+  }, [fetchGoals]);
 
   if (!deferred.showContent) {
     if (!deferred.showSkeleton) {
@@ -184,7 +194,7 @@ export function GoalsTab() {
   const handleDeleteGoal = async (id: number) => {
     if (!confirm("Are you sure you want to abandon this objective? All associated quests will be deleted.")) return;
     try {
-      const res = await fetch(`/api/goals/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/goals/${id}`, { method: "DELETE" });
       if (!res.ok) return;
       setGoals(goals.filter(g => g.id !== id));
       setSelectedGoalIds(prev => prev.filter(selectedId => selectedId !== id));
@@ -198,7 +208,7 @@ export function GoalsTab() {
     if (selectedGoalIds.length === 0) return;
     if (!confirm(`Are you sure you want to abandon ${selectedGoalIds.length} objectives? All associated quests will be deleted.`)) return;
     try {
-      const res = await fetch(`/api/goals`, {
+      const res = await apiFetch(`/api/goals`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: selectedGoalIds })
@@ -215,7 +225,7 @@ export function GoalsTab() {
 
   const handleSaveGoal = async (id: number) => {
     try {
-      const res = await fetch(`/api/goals/${id}`, {
+      const res = await apiFetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -237,7 +247,7 @@ export function GoalsTab() {
     if (!newDeadline) return;
     try {
       const derivedWeeks = targetDateToWeeks(newDeadline);
-      const res = await fetch(`/api/goals/${id}`, {
+      const res = await apiFetch(`/api/goals/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetDate: newDeadline, targetWeeks: derivedWeeks })
@@ -255,7 +265,7 @@ export function GoalsTab() {
   const handleCreateGoal = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch("/api/goals", {
+      const res = await apiFetch("/api/goals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -549,7 +559,7 @@ export function GoalsTab() {
                   {/* Deadline Action Button Row */}
                   <div className="flex gap-2 pl-2">
                     {editingDeadlineId === goal.id ? (
-                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl border border-subtle bg-surface w-full sm:w-auto">
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl border border-border-subtle bg-surface-1 w-full sm:w-auto">
                         <div className="w-full sm:w-64">
                           <CustomDatePicker
                             value={newDeadline}
@@ -661,9 +671,9 @@ export function GoalsTab() {
           <motion.div
             key="new-goal-modal-backdrop"
             variants={backdropVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
             <div
@@ -674,9 +684,9 @@ export function GoalsTab() {
             <motion.div
               key="new-goal-modal-content"
               variants={bottomSheetVariants}
-              initial="closed"
-              animate="open"
-              exit="closed"
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className={`${styles.modalContent} relative z-20 w-full max-w-lg sm:max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-5 sm:p-7 flex flex-col gap-5`}
             >
               {/* Specular Top Highlight */}

@@ -69,9 +69,10 @@ const ImmersiveModeContext = createContext<ImmersiveModeContextValue>({
 function syncThemeColorMeta() {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  const computed = window.getComputedStyle(root);
+  const inlineCanvas = root.style.getPropertyValue("--app-canvas").trim();
   const canvasColor =
-    computed.getPropertyValue("--app-canvas").trim() ||
+    inlineCanvas ||
+    window.getComputedStyle(root).getPropertyValue("--app-canvas").trim() ||
     root.style.backgroundColor ||
     (root.getAttribute("data-mode") === "light" ? "#f6f5f2" : "#000000");
 
@@ -85,7 +86,9 @@ function syncThemeColorMeta() {
     document.head.appendChild(meta);
   } else {
     existingMetas.forEach((meta) => {
-      meta.setAttribute("content", canvasColor);
+      if (meta.getAttribute("content") !== canvasColor) {
+        meta.setAttribute("content", canvasColor);
+      }
     });
   }
 }
@@ -230,15 +233,21 @@ export function ImmersiveModeProvider({ children }: { children: React.ReactNode 
       }
     }
 
+    let themeSyncFrame = 0;
     const themeObserver = new MutationObserver(() => {
-      syncThemeColorMeta();
+      if (themeSyncFrame) return;
+      themeSyncFrame = window.requestAnimationFrame(() => {
+        themeSyncFrame = 0;
+        syncThemeColorMeta();
+      });
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-mode", "data-app-background", "style", "class"],
+      attributeFilter: ["data-mode", "data-app-background", "data-surface-polarity", "data-aloft-ground"],
     });
 
     return () => {
+      if (themeSyncFrame) window.cancelAnimationFrame(themeSyncFrame);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
       window.removeEventListener("resize", handleViewportOrFullscreenChange);

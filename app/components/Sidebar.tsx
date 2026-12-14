@@ -39,7 +39,7 @@ import { SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
 const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
 
-interface SystemMessage {
+export interface SystemMessage {
   id: number;
   content: string;
   type: string;
@@ -54,7 +54,7 @@ const svgIcon = (d: string) => (
 );
 
 /** The web keeps its own page icons; only Today takes Native's glyph, since Home is now the Space. */
-const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
+export const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
   today: <SpaceGlyph name="today" size={22} />,
   objectives: <ObjectiveTargetIcon size={22} />,
   calendar: svgIcon("M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"),
@@ -69,7 +69,7 @@ const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
   shop: svgIcon("M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"),
 };
 
-function classifyNotification(n: SystemMessage) {
+export function classifyNotification(n: SystemMessage) {
   const content = n.content || "";
   let label = n.type || "SYSTEM";
   let style = "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";

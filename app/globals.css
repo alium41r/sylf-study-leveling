@@ -102,6 +102,7 @@
 
   /* Spacing */
   --spaces-rail-width: 84px; /* The Spaces rail, centred under the switcher's corner icon */
+  --mobile-bottom-nav-height: 56px; /* Fixed mobile bottom navigation bar height (< 768px) */
 
   /* Liquid Glass Tokens (UI/UX Pro Max Architecture) */
   --glass-liquid-bg: rgba(13, 17, 28, 0.68);
@@ -119,6 +120,12 @@
   /* Tailwind overrides */
   --background: var(--app-canvas, var(--bg-void));
   --foreground: var(--text-primary);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --mobile-bottom-nav-height: 0px;
+  }
 }
 
 /* ─── Light Mode Theme ──────────────────────────────────────── */

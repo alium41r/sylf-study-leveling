@@ -568,3 +568,94 @@
   box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
 }
 
+/* ─── Mobile Compact Overrides (<= 768px) ──────────────────── */
+@media (max-width: 768px) {
+  .goalsContainer {
+    overflow-x: hidden;
+  }
+
+  .topGlow {
+    height: 320px;
+  }
+
+  .tabSwitcher {
+    padding: 4px;
+    gap: 2px;
+  }
+
+  .telemetryChip {
+    padding: 3px 8px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .ghostBtn {
+    padding: 6px 11px;
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .actionIconBtn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .btnPrimaryAction {
+    padding: 6px 12px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .badgeCompleted,
+  .badgeFailed,
+  .badgeProgress,
+  .badgePending {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+
+  .progressTrack {
+    height: 7px;
+  }
+
+  .inputField {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    gap: 6px;
+  }
+
+  .title {
+    font-size: 1.25rem;
+    gap: 7px;
+  }
+
+  .emptyStateCard {
+    padding: 1.75rem 1rem;
+  }
+
+  .emptyIconBox {
+    width: 42px;
+    height: 42px;
+    margin-bottom: 0.75rem;
+  }
+
+  .emptyTitle {
+    font-size: 1rem;
+  }
+
+  .emptySubtitle {
+    font-size: 12px;
+    margin-bottom: 0.9rem;
+  }
+
+  .streakCard {
+    padding: 0.875rem;
+    margin-bottom: 1rem;
+  }
+}
+

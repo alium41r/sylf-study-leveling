@@ -54,9 +54,9 @@ function UnifiedObjectivesContent({ initialTab = "goals" }: GoalsScreenProps) {
       {/* Ambient Starlight Canvas Glow (Synchronized Dark / Light Mode) */}
       <div className={styles.topGlow} aria-hidden="true" />
 
-      <div className="w-full max-w-7xl mx-auto px-4 py-6 sm:p-8 relative z-10">
+      <div className="w-full max-w-7xl mx-auto px-3 py-3 md:p-8 relative z-10">
         {/* ─── Top Switcher Bar ──────────────────────────── */}
-        <div className="w-full flex justify-center items-center mb-8">
+        <div className="w-full flex justify-center items-center mb-4 md:mb-8">
           <div className={styles.tabSwitcher}>
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
@@ -66,7 +66,7 @@ function UnifiedObjectivesContent({ initialTab = "goals" }: GoalsScreenProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabChange(tab.id)}
-                  className={`relative px-6 sm:px-8 py-2.5 rounded-xl font-sans font-bold text-xs sm:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-2 cursor-pointer ${
+                  className={`relative px-4 py-1.5 md:px-8 md:py-2.5 rounded-lg md:rounded-xl font-sans font-bold text-[11px] md:text-sm tracking-widest uppercase transition-colors duration-200 z-10 shrink-0 flex items-center gap-1.5 md:gap-2 cursor-pointer ${
                     isActive ? "text-accent-text-light" : "hover:opacity-80"
                   }`}
                   style={{

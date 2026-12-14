@@ -587,7 +587,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   }
 
   return (
-    <div className="w-full flex-1 flex flex-col justify-between pt-4 pb-4 sm:pb-6 px-4 md:px-8 z-10 select-none">
+    <div className="w-full flex-1 flex flex-col justify-between pt-2 pb-2 sm:pt-4 sm:pb-6 px-2 sm:px-4 md:px-8 z-10 select-none">
       {/* ─── Lower-Third Cinematic HUD ─────────────────────────────────── */}
       {/* Positioned towards bottom so scenic vista remains wide open above */}
       <div

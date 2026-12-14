@@ -1673,3 +1673,73 @@
     max-width: none;
   }
 }
+
+/* Mobile viewport (<= 767px): compact toolbar, calendar cells, and agenda spacing */
+@media (max-width: 767px) {
+  .toolbar {
+    gap: 10px;
+  }
+  .periodNavigation h2 {
+    font-size: 1.25rem;
+  }
+  .toolbarActions {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .viewSwitch {
+    padding: 3px;
+  }
+  .viewSwitch button {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .primaryButton {
+    padding: 7px 10px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .secondaryButton,
+  .todayButton {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+  }
+  .utilityBar {
+    padding: 8px 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .monthStats > div {
+    padding: 10px 8px;
+  }
+  .monthStats strong {
+    font-size: 18px;
+  }
+  .monthCell {
+    min-height: 54px;
+    padding: 4px 2px;
+    gap: 2px;
+  }
+  .weekdayRow span {
+    padding: 8px 0;
+    font-size: 9px;
+  }
+  .dailyWorkspace,
+  .dayLayout .dailyWorkspace {
+    padding: 12px 12px 0;
+  }
+  .dailySection,
+  .dayLayout .dailySection {
+    padding: 10px 0;
+  }
+  .dayLayout .dailyHeader h3 {
+    font-size: 1.25rem;
+  }
+  .weekColumn {
+    padding: 9px 10px;
+    gap: 6px 10px;
+  }
+  .heatmapControls {
+    padding: 6px 10px;
+  }
+}

@@ -188,20 +188,20 @@ export default function FocusToolsDock({
   const getAnchorClasses = (anchor: DockAnchor) => {
     switch (anchor) {
       case "bottom-left":
-        return "bottom-6 left-6 md:left-8";
+        return "bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+0.75rem)] md:bottom-6 left-3 md:left-8";
       case "bottom-center":
-        return "bottom-6 left-1/2 -translate-x-1/2";
+        return "bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+0.75rem)] md:bottom-6 left-1/2 -translate-x-1/2";
       case "left":
-        return "left-6 top-1/2 -translate-y-1/2";
+        return "left-3 md:left-6 top-1/2 -translate-y-1/2";
       case "right":
-        return "right-6 top-1/2 -translate-y-1/2";
+        return "right-3 md:right-6 top-1/2 -translate-y-1/2";
       case "top-left":
-        return "top-6 left-6 md:left-8";
+        return "top-3 md:top-6 left-3 md:left-8";
       case "top-right":
-        return "top-6 right-6 md:right-8";
+        return "top-3 md:top-6 right-3 md:right-8";
       case "bottom-right":
       default:
-        return "bottom-6 right-6 md:right-8";
+        return "bottom-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+0.75rem)] md:bottom-6 right-3 md:right-8";
     }
   };
 

@@ -1628,3 +1628,172 @@
   }
 }
 
+/* Mobile viewport (<= 767px): single-column stack with compact horizontal item cards */
+@media (max-width: 767px) {
+  .contentWrapper {
+    padding: 0.75rem 0.75rem 2rem;
+  }
+
+  .headerArea {
+    margin-bottom: 0.75rem;
+  }
+
+  .title {
+    font-size: 1.4rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .subtitle {
+    font-size: 12px;
+    margin-bottom: 0.5rem;
+  }
+
+  .heroTimerCard {
+    padding: 0.85rem 0.75rem;
+    margin-bottom: 1rem;
+    gap: 0.35rem;
+  }
+
+  .heroDateBadge {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 3px 10px;
+  }
+
+  .heroClock {
+    font-size: 2.25rem;
+    margin: 0.15rem 0;
+  }
+
+  .heroCaption {
+    font-size: 11.5px;
+  }
+
+  .splitLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+  }
+
+  .columnArea {
+    gap: 0.5rem;
+  }
+
+  .sectionHeader {
+    min-height: 1.75rem;
+    margin-bottom: 0;
+  }
+
+  .sectionTitle {
+    font-size: 1.05rem;
+  }
+
+  .itemList {
+    gap: 0.5rem;
+  }
+
+  .itemCard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .itemMain {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .itemRight {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  .playBtn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .playLabel {
+    display: none;
+  }
+
+  .itemContent {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .itemTitleRow {
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin-bottom: 2px;
+  }
+
+  .tooltipWrapper {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .itemTitle {
+    width: auto;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .itemMeta {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .itemNote {
+    display: none;
+  }
+
+  .timerReadout {
+    font-size: 0.95rem;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .timerTargetMuted {
+    display: inline;
+    font-size: 0.75rem;
+    margin-top: 0;
+  }
+
+  .btnMenuTrigger {
+    width: 32px;
+    height: 32px;
+  }
+
+  .emptyState {
+    padding: 0.85rem 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .emptyIconCircle {
+    width: 32px;
+    height: 32px;
+  }
+
+  .emptyLink {
+    min-height: 34px;
+    padding: 4px 12px;
+    font-size: 11.5px;
+  }
+}
+

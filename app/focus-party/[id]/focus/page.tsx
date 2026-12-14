@@ -93,7 +93,7 @@ function FocusPartyRoomGate() {
   return (
     <main
       data-testid="dedicated-focus-room"
-      className="min-h-screen w-full bg-bg-void text-text-primary flex flex-col overflow-x-hidden"
+      className="min-h-[100dvh] w-full bg-bg-void text-text-primary flex flex-col overflow-x-hidden pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px))] md:pb-0"
     >
       <FocusPartyRoom />
     </main>

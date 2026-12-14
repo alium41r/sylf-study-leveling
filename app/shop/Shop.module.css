@@ -450,3 +450,61 @@
   box-shadow: var(--card-shadow-hover);
 }
 
+@media (max-width: 768px) {
+  .title {
+    font-size: 1.35rem;
+    gap: 8px;
+  }
+
+  .telemetryHud {
+    width: 100%;
+    justify-content: space-between;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .telemetryPill {
+    padding: 3px 8px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .telemetrySylph {
+    padding: 4px 10px;
+    gap: 6px;
+  }
+
+  .filterBar {
+    padding: 8px;
+    border-radius: var(--aloft-radius-lg);
+  }
+
+  .inputField {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .tabBtn {
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 5px;
+  }
+
+  .itemCard {
+    padding: 10px;
+    gap: 8px;
+    border-radius: var(--aloft-radius-lg);
+  }
+
+  .previewStage {
+    width: 156px;
+    min-height: 176px;
+  }
+
+  .btnPrimaryAction {
+    padding: 7px 12px;
+    font-size: 11px;
+    gap: 6px;
+  }
+}
+

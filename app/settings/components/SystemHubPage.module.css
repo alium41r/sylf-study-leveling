@@ -175,7 +175,7 @@
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 1.5rem 1rem 6rem;
+  padding: 0.875rem 0.75rem 2.5rem;
 }
 
 @media (min-width: 640px) {
@@ -956,9 +956,26 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .metricCard {
+    padding: 0.875rem 0.75rem;
+  }
+
+  .segmentedControl {
+    padding: 3px;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .segmentedItem {
+    padding: 5px 10px;
+    font-size: 0.6875rem;
+  }
+}
+
+@media (max-width: 768px) {
   .configSectionCard {
-    padding: 18px 16px;
+    padding: 14px 12px;
     border-radius: var(--aloft-radius-lg);
   }
 }
@@ -990,9 +1007,9 @@
   transition: all 0.2s ease;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .configDangerCard {
-    padding: 18px 16px;
+    padding: 14px 12px;
     border-radius: var(--aloft-radius-lg);
   }
 }
@@ -1168,6 +1185,27 @@
 
 .configDangerRow:hover {
   background: rgba(239, 68, 68, 0.08);
+}
+
+@media (max-width: 768px) {
+  .configRow,
+  .configDangerRow {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .configInput,
+  .configSelect {
+    height: 38px;
+    font-size: 0.875rem;
+  }
+
+  .configModalCard {
+    padding: 18px 16px;
+    border-radius: var(--aloft-radius-lg);
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
 }
 
 /* Switch Controls */

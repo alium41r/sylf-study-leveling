@@ -508,12 +508,12 @@ export function ShopScreen() {
       {/* ─── Ambient Starlight Canvas Glow ────────────────────────── */}
       <div className={styles.topGlow} aria-hidden="true" />
 
-      <div className="relative z-10 px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-6 pb-24 w-full flex flex-col gap-5 select-none">
+      <div className="relative z-10 px-3 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-3 sm:py-6 pb-8 sm:pb-24 w-full flex flex-col gap-3.5 sm:gap-5 select-none">
         {/* ─── Header & Telemetry HUD ─────────────────────────────── */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-[var(--subtle-line)] pb-4 mt-1">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5 sm:gap-4 border-b border-[var(--subtle-line)] pb-3 sm:pb-4 mt-0.5 sm:mt-1">
           <div>
             <h1 className={styles.title}>
-              <Store className="w-8 h-8 sm:w-10 sm:h-10 text-[var(--accent)] animate-pulse" />
+              <Store className="w-6 h-6 sm:w-10 sm:h-10 text-[var(--accent)] animate-pulse" />
               <span>Shop</span>
             </h1>
           </div>
@@ -558,7 +558,7 @@ export function ShopScreen() {
         </div>
 
         {/* ─── System Armory Forge Banner ─────────────────────────── */}
-        <div className={`${styles.banner} p-4 sm:p-5 flex items-center justify-between gap-4`}>
+        <div className={`${styles.banner} p-3 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-4`}>
           <div className={styles.topHighlight} aria-hidden="true" />
           <div className="flex items-center gap-3.5 relative z-10">
             <div className="p-2.5 rounded-xl bg-[var(--accent-dim)] border border-[var(--accent-mid)] text-[var(--accent)] shrink-0">
@@ -613,7 +613,7 @@ export function ShopScreen() {
           {/* ═══ Left Column: Categories, Search, Cards (8 cols) ═══ */}
           <div className="lg:col-span-8 xl:col-span-9 flex flex-col gap-4">
             {/* Category Navigation Tabs */}
-            <div className="flex flex-wrap items-center gap-2 pb-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 pb-1 sm:pb-2 overflow-x-auto scrollbar-none sm:flex-wrap">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
@@ -700,7 +700,7 @@ export function ShopScreen() {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
                 {filteredItems.map((item) => {
                   const isOwned = isItemOwned(item);
                   const isRankLocked = !isRankSufficient(

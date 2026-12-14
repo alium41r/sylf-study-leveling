@@ -742,7 +742,7 @@
   object-fit: contain;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .headerActions {
     width: 100%;
     margin-left: 0;
@@ -758,13 +758,13 @@
     min-width: 0;
   }
   .dialog {
-    padding: 18px;
+    padding: 14px;
   }
   .reorder {
     opacity: 1;
   }
   .toast {
     right: 12px;
-    bottom: 12px;
+    bottom: calc(12px + var(--mobile-bottom-nav-height, 0px));
   }
 }

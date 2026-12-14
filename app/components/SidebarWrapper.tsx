@@ -352,7 +352,7 @@ function MobileSpaceSwitcherPopover({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, pointerEvents: "none" }}
             transition={{ duration: 0.14 }}
-            className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] md:hidden"
+            className="fixed inset-0 z-40 bg-bg-overlay/60 backdrop-blur-[2px] md:hidden"
             aria-hidden="true"
             onClick={onClose}
           />

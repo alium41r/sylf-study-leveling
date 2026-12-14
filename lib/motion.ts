@@ -99,11 +99,19 @@ export const MOTION_TWEEN = {
 
 /** Modal backdrop fade */
 export const backdropVariants: Variants = {
-  initial: { opacity: 0 },
-  closed: { opacity: 0 },
-  animate: { opacity: 1 },
-  open: { opacity: 1 },
-  exit: { opacity: 0, transition: { duration: MOTION_DURATION.fast, ease: "easeOut" } },
+  initial: { opacity: 0, pointerEvents: "none" },
+  closed: {
+    opacity: 0,
+    pointerEvents: "none",
+    transition: { duration: MOTION_DURATION.micro, ease: "easeOut" },
+  },
+  animate: { opacity: 1, pointerEvents: "auto" },
+  open: { opacity: 1, pointerEvents: "auto" },
+  exit: {
+    opacity: 0,
+    pointerEvents: "none",
+    transition: { duration: MOTION_DURATION.micro, ease: "easeOut" },
+  },
 };
 
 /** Center modal dialog (scale + y slide from correct visual plane) */
@@ -114,6 +122,7 @@ export const modalDialogVariants: Variants = {
     opacity: 0,
     scale: 0.96,
     y: 8,
+    pointerEvents: "none",
     transition: { duration: MOTION_DURATION.micro, ease: "easeIn" },
   },
 };
@@ -171,6 +180,7 @@ export const cornerToastVariants: Variants = {
     opacity: 0,
     x: 40,
     scale: 0.95,
+    pointerEvents: "none",
     transition: { duration: MOTION_DURATION.fast, ease: "easeIn" },
   },
 };

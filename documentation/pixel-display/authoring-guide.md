@@ -421,7 +421,7 @@ If your asset is the first of a new *kind*, that is a contract change: update
 | --- | --- | --- |
 | [`study-scarf.ts`](../../lib/pixel-display/content/asset/reference/study-scarf.ts) | wearable | a raster asset with several planes and an attachment |
 | [`practice-wand.ts`](../../lib/pixel-display/content/asset/reference/practice-wand.ts) | held | a pivot that is not the centre, a plane-local palette, two states |
-| [`sylf-character.ts`](../../lib/pixel-display/content/asset/reference/sylf-character.ts) | character | wrapping derived/span geometry, a state per eye shape, clipping |
+| `sylf-character.ts` | character | wrapping derived/span geometry, a state per eye shape, clipping |
 
 All three are engineering reference assets, not production art. Copy the
 structure, not the pixels.

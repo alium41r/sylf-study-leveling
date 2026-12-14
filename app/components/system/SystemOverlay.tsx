@@ -68,31 +68,55 @@ export default function SystemOverlay({ open, presence, chatQuota, sessionId, on
   }, [actionsOpen]);
 
   const exhausted = chat.quotaReached || (chatQuota && !chatQuota.unlimited && chatQuota.remaining === 0);
-  return <AnimatePresence>{open && presence && <>
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .15 }} className={styles.scrim} onClick={close} aria-hidden="true" />
-    <motion.section ref={dialog} role="dialog" aria-modal="true" aria-label={`Sylvie quick assistant — ${presence.label} context`} tabIndex={-1}
-      initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduceMotion ? 0 : 8 }} transition={{ duration: reduceMotion ? 0 : .18 }} className={styles.dialog}>
-      <header className={styles.header}>
-        <div className={styles.identity}><SylvieIcon size={26} /><div className={styles.heading}><span className={styles.title}>Sylvie</span><span className={styles.context}>{presence.label}</span></div></div>
-        <div className={styles.headerActions}>
-          <div ref={actions} className={styles.actionsAnchor}>
-            <button type="button" className={chatStyles.iconButton} onClick={() => setActionsOpen(value => !value)} aria-label="Conversation options" title="Conversation options" aria-expanded={actionsOpen} aria-controls="system-conversation-options"><MoreHorizontal size={18} /></button>
-            {actionsOpen && <div id="system-conversation-options" className={styles.actionsMenu}>
-              <button type="button" onClick={newChat}><Plus size={16} />New conversation</button>
-              {presence.plannerHint && <button type="button" onClick={() => { cancelActiveDictation(); setActionsOpen(false); onOpenPlanner(); }}><CalendarDays size={16} />Create a study plan</button>}
-            </div>}
+  return <AnimatePresence>
+    {open && presence ? (
+      <motion.div
+        key="system-overlay-scrim"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0, pointerEvents: "none" }}
+        transition={{ duration: reduceMotion ? 0 : 0.14 }}
+        className={styles.scrim}
+        onClick={close}
+        aria-hidden="true"
+      />
+    ) : null}
+    {open && presence ? (
+      <motion.section
+        key="system-overlay-dialog"
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Sylvie quick assistant — ${presence.label} context`}
+        tabIndex={-1}
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: reduceMotion ? 0 : 8, pointerEvents: "none" }}
+        transition={{ duration: reduceMotion ? 0 : 0.16 }}
+        className={styles.dialog}
+      >
+        <header className={styles.header}>
+          <div className={styles.identity}><SylvieIcon size={26} /><div className={styles.heading}><span className={styles.title}>Sylvie</span><span className={styles.context}>{presence.label}</span></div></div>
+          <div className={styles.headerActions}>
+            <div ref={actions} className={styles.actionsAnchor}>
+              <button type="button" className={chatStyles.iconButton} onClick={() => setActionsOpen(value => !value)} aria-label="Conversation options" title="Conversation options" aria-expanded={actionsOpen} aria-controls="system-conversation-options"><MoreHorizontal size={18} /></button>
+              {actionsOpen && <div id="system-conversation-options" className={styles.actionsMenu}>
+                <button type="button" onClick={newChat}><Plus size={16} />New conversation</button>
+                {presence.plannerHint && <button type="button" onClick={() => { cancelActiveDictation(); setActionsOpen(false); onOpenPlanner(); }}><CalendarDays size={16} />Create a study plan</button>}
+              </div>}
+            </div>
+            <button type="button" className={chatStyles.iconButton} aria-label="Open in Sylvie workspace" title="Open in Sylvie workspace" onClick={() => { cancelActiveDictation(); chat.stop(); onOpenWorkspace(chat.sessionId); }}><ArrowUpRight size={17} /></button>
+            <button type="button" className={chatStyles.iconButton} aria-label="Close conversation" title="Close (Esc)" onClick={close}><X size={18} /></button>
           </div>
-          <button type="button" className={chatStyles.iconButton} aria-label="Open in Sylvie workspace" title="Open in Sylvie workspace" onClick={() => { cancelActiveDictation(); chat.stop(); onOpenWorkspace(chat.sessionId); }}><ArrowUpRight size={17} /></button>
-          <button type="button" className={chatStyles.iconButton} aria-label="Close conversation" title="Close (Esc)" onClick={close}><X size={18} /></button>
-        </div>
-      </header>
-      {contextNotice && <p className={styles.contextNotice}>{contextNotice}</p>}
-      <ChatConversation compact messages={chat.messages} busy={chat.busy} loading={chat.loading} historyError={chat.historyError} viewKey={chat.viewKey} onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference}
-        empty={<div className={chatStyles.empty}><SylvieIcon size={32} /><h2>{presence.greeting}</h2></div>} />
-      {!chat.messages.length && !chat.loading && <div className={styles.suggestions}>{presence.suggestions.map(suggestion => <button type="button" key={suggestion} onClick={() => send(suggestion)}>{suggestion}<ArrowUpRight size={12} /></button>)}</div>}
-      {exhausted && <p className={chatStyles.notice} role="status">Daily AI message limit reached. Planner requests and confirmations are still available.</p>}
-      <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} speechEnabled={open} images={chat.media.images} onFilesAdded={chat.media.addFiles} onImageRemove={chat.media.remove} imageError={chat.media.error} uploading={chat.uploading} value={input} onChange={setInput} onSend={() => send()} onStop={chat.stop} busy={chat.busy} disabled={chat.loading}
-        footer={chatQuota && <span>{chatQuota.unlimited ? "Unlimited" : `${chatQuota.remaining ?? "–"} messages left`}</span>} />
-    </motion.section>
-  </>}</AnimatePresence>;
+        </header>
+        {contextNotice && <p className={styles.contextNotice}>{contextNotice}</p>}
+        <ChatConversation compact messages={chat.messages} busy={chat.busy} loading={chat.loading} historyError={chat.historyError} viewKey={chat.viewKey} onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference}
+          empty={<div className={chatStyles.empty}><SylvieIcon size={32} /><h2>{presence.greeting}</h2></div>} />
+        {!chat.messages.length && !chat.loading && <div className={styles.suggestions}>{presence.suggestions.map(suggestion => <button type="button" key={suggestion} onClick={() => send(suggestion)}>{suggestion}<ArrowUpRight size={12} /></button>)}</div>}
+        {exhausted && <p className={chatStyles.notice} role="status">Daily AI message limit reached. Planner requests and confirmations are still available.</p>}
+        <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} speechEnabled={open} images={chat.media.images} onFilesAdded={chat.media.addFiles} onImageRemove={chat.media.remove} imageError={chat.media.error} uploading={chat.uploading} value={input} onChange={setInput} onSend={() => send()} onStop={chat.stop} busy={chat.busy} disabled={chat.loading}
+          footer={chatQuota && <span>{chatQuota.unlimited ? "Unlimited" : `${chatQuota.remaining ?? "–"} messages left`}</span>} />
+      </motion.section>
+    ) : null}
+  </AnimatePresence>;
 }

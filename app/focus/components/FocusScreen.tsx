@@ -16,7 +16,7 @@ import { useTimerLeadership } from "../hooks/useTimerLeadership";
 import { SESSION_ENDED_EVENT, SESSION_SUMMARY_KEY } from "@/app/components/SessionEndToast";
 import { useFocusBackground } from "../hooks/useFocusBackground";
 import { reconcileSessionSnapshot, type SessionActionV2 } from "@/lib/planner/v2/session-client";
-import { fetchWithTimeout } from "@/lib/api-transport";
+import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-sync";
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
@@ -31,7 +31,21 @@ import {
   createFocusClockStore,
   type FocusClockStore,
 } from "./FocusClockContext";
-import { AcousticsProvider } from "@/app/components/AcousticsContext";
+import * as AcousticsContextModule from "@/app/components/AcousticsContext";
+
+const { AcousticsProvider } = AcousticsContextModule;
+let resolvedUseAcoustics: (() => { playChime?: (chimeId?: string) => void }) | null = null;
+try {
+  if (
+    "useAcoustics" in AcousticsContextModule &&
+    typeof AcousticsContextModule.useAcoustics === "function"
+  ) {
+    resolvedUseAcoustics = AcousticsContextModule.useAcoustics;
+  }
+} catch {
+  resolvedUseAcoustics = null;
+}
+const useAcousticsHook = resolvedUseAcoustics ?? (() => ({ playChime: undefined }));
 import {
   createInitialSnapshot,
   deriveTimer,
@@ -80,6 +94,8 @@ function FocusContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   useEffect(() => { router.prefetch?.("/timer"); }, [router]);
+
+  const { playChime: playAcousticsChime } = useAcousticsHook();
 
   // Eye-Comfort Dimming (Light Mode only) — zero-IOPS client state
   const { isDimActive, isLightMode, toggleDim } = useFocusEyeComfort();
@@ -728,12 +744,17 @@ function FocusContent() {
   // ─── Fetch Quest Data if questId is present ────────
   useEffect(() => {
     if (!questId) return;
-    fetch(`/api/quests/${questId}`)
+    const controller = new AbortController();
+    apiFetch(`/api/quests/${questId}`, { signal: controller.signal })
       .then(async (res) => (res.ok ? res.json().catch(() => ({})) : {}))
       .then(data => {
-        if (data.id) setQuestData(data);
+        if (!controller.signal.aborted && data.id) setQuestData(data);
       })
-      .catch(console.error);
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        console.error(err);
+      });
+    return () => controller.abort();
   }, [questId]);
 
   // ─── Initialize Timer Based on Mode ────────────────
@@ -794,23 +815,10 @@ function FocusContent() {
     }
   }, [activeMode, questData, questId, setCountdown, isPrimary, isPrimaryRef]);
 
-  // ─── Notification chime (uses Web Audio API) ───────
+  // ─── Notification chime (delegates to AcousticsContext) ───────
   const playChime = useCallback(() => {
-    try {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      gain.gain.setValueAtTime(0.3, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.8);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.8);
-      osc.onended = () => { void ctx.close(); };
-    } catch { /* audio not available */ }
-  }, []);
+    playAcousticsChime?.();
+  }, [playAcousticsChime]);
 
   const acknowledgePhaseState = useCallback((paused: boolean) => {
     void flushSessionProgress(false, false, paused ? "PAUSE" : "RESUME");
@@ -941,10 +949,10 @@ function FocusContent() {
           typeof authUser.todayStudySeconds === "number";
 
         const [subRes, statsRes] = await Promise.all([
-          fetchWithTimeout(fetch, "/api/subjects"),
+          fetchWithTimeout(apiFetch as typeof fetch, "/api/subjects"),
           canReuseAuthStats
             ? Promise.resolve(null)
-            : fetchWithTimeout(fetch, "/api/user/stats"),
+            : fetchWithTimeout(apiFetch as typeof fetch, "/api/user/stats"),
         ]);
 
         if (cancelled) return;
@@ -1504,7 +1512,7 @@ function FocusContent() {
 
 
       <style>{`
-        @keyframes pulse {
+        @keyframes focusPulseRing {
           0%, 100% { opacity: 1; }
           50% { opacity: 0.4; }
         }
@@ -1513,12 +1521,18 @@ function FocusContent() {
       {/* Quest Completion Popup */}
       <AnimatePresence>
         {showQuestPopup && questData && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <motion.div
+            key="quest-completion-popup"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
+            className="fixed inset-0 z-50 flex items-center justify-center"
+          >
             {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, pointerEvents: "none" }}
               className="absolute inset-0 bg-bg-overlay backdrop-blur-md"
               onClick={() => setShowQuestPopup(false)}
             />
@@ -1543,7 +1557,7 @@ function FocusContent() {
                     if (questPopupTimeoutRef.current) clearTimeout(questPopupTimeoutRef.current);
                     await handleCompleteQuest();
                   }}
-                  className="w-full py-3.5 rounded-xl bg-green-500/15 hover:bg-green-500/25 text-green-600 dark:text-green-400 font-bold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] border border-green-500/30 shadow-lg"
+                  className="w-full py-3.5 rounded-xl bg-green-500/15 hover:bg-green-500/25 text-green-600 dark:text-green-400 font-bold transition-colors duration-200 border border-green-500/30 shadow-lg"
                 >
                   Yes, Quest Completed!
                 </button>
@@ -1556,13 +1570,13 @@ function FocusContent() {
                     phaseLabelRef.current = "QUEST OVERTIME";
                     setCountdown(null);
                   }}
-                  className="w-full py-3.5 rounded-xl bg-bg-panel hover:bg-bg-shadow text-text-primary font-bold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] border border-border-subtle"
+                  className="w-full py-3.5 rounded-xl bg-bg-panel hover:bg-bg-shadow text-text-primary font-bold transition-colors duration-200 border border-border-subtle"
                 >
                   No, I Need More Time (Overtime)
                 </button>
               </div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

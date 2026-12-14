@@ -1,11 +1,144 @@
 /**
  * Email Dispatch Engine
  * Supports Gmail SMTP (Nodemailer), Resend API, and development console logging.
+ *
+ * Production fails closed: without a configured provider nothing is logged or
+ * reported as sent, so one-time codes and verification links never reach stdout.
  */
 
+import "server-only";
 import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
 import addressparser from "nodemailer/lib/addressparser";
 import { buildWaitlistWelcomeEmail } from "@/lib/emails/waitlist-welcome";
+
+export type EmailResult = { sent: boolean; provider: string; error?: string };
+
+/** Escapes text for safe interpolation into HTML element content and quoted attributes. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+interface SmtpConfig {
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  requireTLS?: boolean;
+}
+
+function readSmtpConfig(): { user?: string; pass?: string; host: string; port: number } {
+  return {
+    user: process.env.SMTP_USER || process.env.GMAIL_USER,
+    pass: process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD,
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port: Number(process.env.SMTP_PORT) || 465,
+  };
+}
+
+// One pooled transport per distinct SMTP configuration, shared by every send.
+const transportCache = new Map<string, Transporter>();
+
+function getSmtpTransport(config: SmtpConfig): Transporter {
+  const key = JSON.stringify([config.host, config.port, config.user, config.pass, Boolean(config.requireTLS)]);
+  let transport = transportCache.get(key);
+  if (!transport) {
+    transport = nodemailer.createTransport({
+      host: config.host,
+      port: config.port,
+      secure: config.port === 465,
+      ...(config.requireTLS ? { requireTLS: true } : {}),
+      pool: true,
+      auth: { user: config.user, pass: config.pass },
+    });
+    transportCache.set(key, transport);
+  }
+  return transport;
+}
+
+export function resetEmailTransportCacheForTests(): void {
+  transportCache.clear();
+}
+
+interface DispatchMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** Overrides the default sender; otherwise EMAIL_FROM or a provider-appropriate default is used. */
+  fromName?: string;
+}
+
+interface DispatchOptions {
+  /** Short label for log lines; never put codes or links in it. */
+  label: string;
+  /** Development-only preview, called when no provider is configured outside production. */
+  devPreview?: () => void;
+}
+
+/**
+ * Sends one message through SMTP, else Resend. With neither configured it fails
+ * closed in production and only calls `devPreview` elsewhere.
+ */
+async function dispatchEmail(message: DispatchMessage, options: DispatchOptions): Promise<EmailResult> {
+  const smtp = readSmtpConfig();
+  const resendApiKey = process.env.RESEND_API_KEY;
+  const fromName = message.fromName ?? "Sylf";
+  const fromEmail = process.env.EMAIL_FROM || (smtp.user ? `"${fromName}" <${smtp.user}>` : `${fromName} <onboarding@resend.dev>`);
+
+  if (smtp.user && smtp.pass) {
+    try {
+      await getSmtpTransport({ host: smtp.host, port: smtp.port, user: smtp.user, pass: smtp.pass }).sendMail({
+        from: fromEmail,
+        to: message.to,
+        subject: message.subject,
+        text: message.text,
+        html: message.html,
+      });
+      console.log(`✅ [EMAIL DISPATCH] ${options.label} sent via SMTP`);
+      return { sent: true, provider: "smtp" };
+    } catch (err: unknown) {
+      console.error(`❌ [SMTP DISPATCH ERROR] ${options.label}:`, err instanceof Error ? err.message : "send failed");
+      return { sent: false, provider: "smtp", error: err instanceof Error ? err.message : "Send failed." };
+    }
+  }
+
+  if (resendApiKey) {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from: fromEmail, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
+      });
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => null);
+        console.error(`Resend Email Error (${options.label}):`, errorData);
+        return { sent: false, provider: "resend", error: errorData?.message || "Failed to send email" };
+      }
+      console.log(`✅ [EMAIL DISPATCH] ${options.label} sent via Resend`);
+      return { sent: true, provider: "resend" };
+    } catch (err: unknown) {
+      console.error(`Email Dispatch Error (${options.label}):`, err instanceof Error ? err.message : "send failed");
+      return { sent: false, provider: "resend", error: err instanceof Error ? err.message : "Send failed." };
+    }
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    console.error(`[EMAIL DISPATCH] No email provider is configured; ${options.label} was not sent.`);
+    return { sent: false, provider: "configuration", error: "No email provider is configured." };
+  }
+  if (options.devPreview) {
+    options.devPreview();
+    return { sent: true, provider: "console_dev" };
+  }
+  console.log(`[EMAIL DISPATCH - SYLF] No provider is configured, so ${options.label} was not sent.`);
+  return { sent: false, provider: "console_dev" };
+}
 
 export interface SendVerificationEmailParams {
   to: string;
@@ -17,16 +150,10 @@ export async function sendVerificationEmail({
   to,
   name,
   verificationUrl,
-}: SendVerificationEmailParams): Promise<{ sent: boolean; provider: string; error?: string }> {
+}: SendVerificationEmailParams): Promise<EmailResult> {
   const recipientName = name || "Scholar";
-  const resendApiKey = process.env.RESEND_API_KEY;
-  
-  // Gmail / SMTP configuration
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
-  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
-  const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
-  const smtpPort = Number(process.env.SMTP_PORT) || 465;
-  const fromEmail = process.env.EMAIL_FROM || (smtpUser ? `"Sylf" <${smtpUser}>` : "Sylf <onboarding@resend.dev>");
+  const safeName = escapeHtml(recipientName);
+  const safeUrl = escapeHtml(verificationUrl);
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -53,16 +180,16 @@ export async function sendVerificationEmail({
             <h1 class="title">Verify Scholar Identity</h1>
           </div>
           <p class="body-text">
-            Greetings, <strong>${recipientName}</strong>.<br/>
+            Greetings, <strong>${safeName}</strong>.<br/>
             An authentication request has been initialized for this email. Click the button below to confirm your Scholar identity and unlock system rankings.
           </p>
           <div class="btn-container">
-            <a href="${verificationUrl}" class="btn">CONFIRM IDENTITY</a>
+            <a href="${safeUrl}" class="btn">CONFIRM IDENTITY</a>
           </div>
           <p class="body-text" style="font-size: 12px; margin-bottom: 4px;">
             If the button does not work, copy and paste this verification link into your browser:
           </p>
-          <div class="code-box">${verificationUrl}</div>
+          <div class="code-box">${safeUrl}</div>
           <div class="footer">
             SYLF • Solo Leveling Study Platform<br/>
             If you did not initiate this request, you may safely ignore this message.
@@ -72,75 +199,25 @@ export async function sendVerificationEmail({
     </html>
   `;
 
-  // 1. If SMTP (e.g. Gmail) credentials are provided, dispatch via Nodemailer
-  if (smtpUser && smtpPass) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: {
-          user: smtpUser,
-          pass: smtpPass,
-        },
-      });
-
-      await transporter.sendMail({
-        from: fromEmail,
-        to,
-        subject: "Verify Your Scholar Account - Sylf",
-        text: `Greetings ${recipientName},\n\nPlease verify your scholar account by visiting this link:\n${verificationUrl}\n\nSylf`,
-        html: htmlContent,
-      });
-
-      console.log(`✅ [EMAIL DISPATCH SUCCESS] Sent verification email to ${to} via SMTP (${smtpHost})`);
-      return { sent: true, provider: "smtp" };
-    } catch (err: any) {
-      console.error("❌ [SMTP DISPATCH ERROR]:", err);
-      return { sent: false, provider: "smtp", error: err?.message };
-    }
-  }
-
-  // 2. If Resend API key is available, dispatch live email via Resend
-  if (resendApiKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [to],
-          subject: "Verify Your Scholar Account • Sylf",
-          html: htmlContent,
-        }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        console.error("Resend Email Error:", errorData);
-        return { sent: false, provider: "resend", error: errorData?.message || "Failed to send email" };
-      }
-
-      console.log(`✅ [EMAIL DISPATCH SUCCESS] Sent verification email to ${to} via Resend`);
-      return { sent: true, provider: "resend" };
-    } catch (err: any) {
-      console.error("Email Dispatch Error:", err);
-      return { sent: false, provider: "resend", error: err?.message };
-    }
-  }
-
-  // 3. Development / Console Fallback (No SMTP or API key configured)
-  console.log("\n=======================================================");
-  console.log("📨 [EMAIL DISPATCH - SYLF]");
-  console.log(`Recipient: ${to}`);
-  console.log(`Verification URL: ${verificationUrl}`);
-  console.log("To send real emails to inboxes, add SMTP_USER & SMTP_PASS (Gmail) or RESEND_API_KEY to your .env file.");
-  console.log("=======================================================\n");
-
-  return { sent: true, provider: "console_dev" };
+  return dispatchEmail(
+    {
+      to,
+      subject: "Verify Your Scholar Account - Sylf",
+      text: `Greetings ${recipientName},\n\nPlease verify your scholar account by visiting this link:\n${verificationUrl}\n\nSylf`,
+      html: htmlContent,
+    },
+    {
+      label: "Verification email",
+      devPreview: () => {
+        console.log("\n=======================================================");
+        console.log("📨 [EMAIL DISPATCH - SYLF]");
+        console.log(`Recipient: ${to}`);
+        console.log(`Verification URL: ${verificationUrl}`);
+        console.log("To send real emails to inboxes, add SMTP_USER & SMTP_PASS (Gmail) or RESEND_API_KEY to your .env file.");
+        console.log("=======================================================\n");
+      },
+    },
+  );
 }
 
 export interface SendSecurityOtpParams {
@@ -155,8 +232,9 @@ export async function sendSecurityOtpEmail({
   name,
   code,
   action,
-}: SendSecurityOtpParams): Promise<{ sent: boolean; provider: string; error?: string }> {
+}: SendSecurityOtpParams): Promise<EmailResult> {
   const recipientName = name || "Scholar";
+  const safeName = escapeHtml(recipientName);
   const isDelete = action === "DELETE_ACCOUNT";
   const isEmailChange = action === "CHANGE_EMAIL";
   const actionTitle = isEmailChange ? "Change Your Email Address" : isDelete ? "Permanent Account Deletion" : "Reset Hunter Progress";
@@ -172,12 +250,7 @@ export async function sendSecurityOtpEmail({
     ? "Account Deletion Security Code - Sylf"
     : "Reset Progress Security Code - Sylf";
 
-  const resendApiKey = process.env.RESEND_API_KEY;
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
-  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
-  const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
-  const smtpPort = Number(process.env.SMTP_PORT) || 465;
-  const fromEmail = process.env.EMAIL_FROM || (smtpUser ? `"Sylf Security" <${smtpUser}>` : "Sylf Security <onboarding@resend.dev>");
+
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -201,14 +274,14 @@ export async function sendSecurityOtpEmail({
         <div class="card">
           <div class="header">
             <div class="tag">SYLF • DANGER ZONE PROTOCOL</div>
-            <h1 class="title">${actionTitle}</h1>
+            <h1 class="title">${escapeHtml(actionTitle)}</h1>
           </div>
           <p class="body-text">
-            Greetings, <strong>${recipientName}</strong>.<br/>
-            ${actionDesc}
+            Greetings, <strong>${safeName}</strong>.<br/>
+            ${escapeHtml(actionDesc)}
           </p>
           <div class="otp-container">
-            <div class="otp-code">${code}</div>
+            <div class="otp-code">${escapeHtml(code)}</div>
             <div class="expiry">Expires in 10 minutes. Do not share this code with anyone.</div>
           </div>
           <div class="footer">
@@ -220,70 +293,26 @@ export async function sendSecurityOtpEmail({
     </html>
   `;
 
-  // 1. SMTP / Gmail
-  if (smtpUser && smtpPass) {
-    try {
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPass },
-      });
-
-      await transporter.sendMail({
-        from: fromEmail,
-        to,
-        subject,
-        text: `Greetings ${recipientName},\n\n${actionDesc}\n\nYour Verification Code: ${code}\n\nThis code will expire in 10 minutes.\n\nSylf`,
-        html: htmlContent,
-      });
-
-      console.log(`✅ [SECURITY OTP DISPATCH] Sent ${action} code to ${to} via SMTP`);
-      return { sent: true, provider: "smtp" };
-    } catch (err: any) {
-      console.error("❌ [SMTP SECURITY OTP ERROR]:", err);
-      return { sent: false, provider: "smtp", error: err?.message };
-    }
-  }
-
-  // 2. Resend API
-  if (resendApiKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [to],
-          subject,
-          html: htmlContent,
-        }),
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        return { sent: false, provider: "resend", error: errorData?.message || "Failed to send code" };
-      }
-
-      console.log(`✅ [SECURITY OTP DISPATCH] Sent ${action} code to ${to} via Resend`);
-      return { sent: true, provider: "resend" };
-    } catch (err: any) {
-      return { sent: false, provider: "resend", error: err?.message };
-    }
-  }
-
-  // 3. Dev Console
-  console.log("\n=======================================================");
-  console.log(`🔐 [SECURITY OTP DISPATCH - ${action}]`);
-  console.log(`Recipient: ${to}`);
-  console.log(`Verification Code: ${code}`);
-  console.log("Expires in: 10 minutes");
-  console.log("=======================================================\n");
-
-  return { sent: true, provider: "console_dev" };
+  return dispatchEmail(
+    {
+      to,
+      subject,
+      text: `Greetings ${recipientName},\n\n${actionDesc}\n\nYour Verification Code: ${code}\n\nThis code will expire in 10 minutes.\n\nSylf`,
+      html: htmlContent,
+      fromName: "Sylf Security",
+    },
+    {
+      label: `Security code (${action})`,
+      devPreview: () => {
+        console.log("\n=======================================================");
+        console.log(`🔐 [SECURITY OTP DISPATCH - ${action}]`);
+        console.log(`Recipient: ${to}`);
+        console.log(`Verification Code: ${code}`);
+        console.log("Expires in: 10 minutes");
+        console.log("=======================================================\n");
+      },
+    },
+  );
 }
 
 // ─── Waitlist Welcome / Thank-You ──────────────────────────────
@@ -349,14 +378,9 @@ export async function sendWaitlistWelcomeEmail(
   const headers = { "Auto-Submitted": "auto-generated" };
   try {
     if (provider === "smtp") {
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        requireTLS: true,
-        auth: { user: smtpUser!, pass: smtpPass! },
-      });
-      const result = await transporter.sendMail({
+      const result = await getSmtpTransport({
+        host: smtpHost, port: smtpPort, user: smtpUser!, pass: smtpPass!, requireTLS: true,
+      }).sendMail({
         from: fromEmail, to: params.to, replyTo, subject, text, html, headers,
       });
       // SMTP acceptance is not evidence of Gmail inbox placement.
@@ -385,28 +409,9 @@ export async function sendWaitlistWelcomeEmail(
 }
 
 /** Sends one plain security message through whichever provider is configured. With neither, it says so in the server log and keeps the link or address out of it. */
-async function sendSecurityNotice({ to, subject, text }: { to: string; subject: string; text: string }): Promise<{ sent: boolean; provider: string; error?: string }> {
-  const resendApiKey = process.env.RESEND_API_KEY;
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
-  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
-  const fromEmail = process.env.EMAIL_FROM || (smtpUser ? `"Sylf Security" <${smtpUser}>` : "Sylf Security <onboarding@resend.dev>");
-  const html = text.split("\n\n").map((part) => `<p>${part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`).join("");
-  try {
-    if (smtpUser && smtpPass) {
-      const smtpPort = Number(process.env.SMTP_PORT) || 465;
-      const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST || "smtp.gmail.com", port: smtpPort, secure: smtpPort === 465, auth: { user: smtpUser, pass: smtpPass } });
-      await transporter.sendMail({ from: fromEmail, to, subject, text, html });
-      return { sent: true, provider: "smtp" };
-    }
-    if (resendApiKey) {
-      const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${resendApiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: fromEmail, to: [to], subject, html }) });
-      return response.ok ? { sent: true, provider: "resend" } : { sent: false, provider: "resend", error: "Provider refused the message." };
-    }
-  } catch (error) {
-    return { sent: false, provider: "smtp", error: error instanceof Error ? error.message : "Send failed." };
-  }
-  console.log(`[EMAIL DISPATCH - SYLF] No provider is configured, so "${subject}" was not sent.`);
-  return { sent: false, provider: "console_dev" };
+async function sendSecurityNotice({ to, subject, text }: { to: string; subject: string; text: string }): Promise<EmailResult> {
+  const html = text.split("\n\n").map((part) => `<p>${escapeHtml(part)}</p>`).join("");
+  return dispatchEmail({ to, subject, text, html, fromName: "Sylf Security" }, { label: subject });
 }
 
 const maskEmail = (email: string) => { const [name, domain] = email.split("@"); return `${name.slice(0, 1)}***@${domain}`; };

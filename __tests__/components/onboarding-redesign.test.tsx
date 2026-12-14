@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 // Mock AuthProvider
 const mockLogin = vi.fn();
 const mockRefreshStats = vi.fn().mockResolvedValue({});
-let mockUser: any = {
+const mockUser: any = {
   id: 1,
   email: "scholar@sylf.app",
   name: "Scholar",

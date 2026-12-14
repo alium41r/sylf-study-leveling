@@ -48,7 +48,7 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
               key={idx}
               type="button"
               onClick={() => onSelectPrompt(item.text)}
-              className="px-3.5 py-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40 text-xs font-['Rajdhani'] font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all flex items-center gap-2 shadow-sm hover:scale-[1.02] active:scale-95 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40 text-xs font-['Rajdhani'] font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
               <span>{item.text}</span>

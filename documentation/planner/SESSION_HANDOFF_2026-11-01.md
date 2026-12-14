@@ -4,11 +4,11 @@
 
 **Resumption update, 2 November:** the missing full regression gate subsequently
 completed with 424 V2 + 225 legacy = 649 passes, no required skips and unchanged
-run source pins. See the [updated efficiency report](reports/2026-10-30-research-efficiency/README.md#verification).
+run source pins. See the updated efficiency report.
 The pause-era verification statements below remain historical; they must not
 override that newer receipt. A successful real-model journey is still separate.
 
-**Later 2 November continuation:** the user authorized frontend-only simplification. A user-submitted live request returned one settled Research response but stopped on a database lock timeout. The preview writer was corrected and the UI simplified without changing the backend workflow or native work. See the [latest report](reports/2026-11-02-workflow-ui/README.md) for the subsequent real Research success, capacity recovery, strict JSON repair correction and autonomous live retry. The 3 November report is the newer execution record. The earlier instruction to leave frontend markup untouched is superseded only within this newly authorized UI scope.
+**Later 2 November continuation:** the user authorized frontend-only simplification. A user-submitted live request returned one settled Research response but stopped on a database lock timeout. The preview writer was corrected and the UI simplified without changing the backend workflow or native work. See the latest report for the subsequent real Research success, capacity recovery, strict JSON repair correction and autonomous live retry. The 3 November report is the newer execution record. The earlier instruction to leave frontend markup untouched is superseded only within this newly authorized UI scope.
 
 Read this document first in the next session. It transfers the current work, user priorities, implemented architecture, actual evidence and unfinished verification. It supersedes historical status statements such as “begin Phase A” in older handoffs. It does not replace the underlying contracts or authorize a deployment or new paid experiment.
 
@@ -49,13 +49,13 @@ The original goal prioritized exceptional educational quality over efficiency. T
 ## 3. Read these authorities in order
 
 1. Current user instructions and repository [AGENTS.md](../../AGENTS.md). Inspect current source and consumers before editing. There is extensive concurrent dirty work.
-2. This handoff and the [current Research-efficiency report](reports/2026-10-30-research-efficiency/README.md).
+2. This handoff and the current Research-efficiency report.
 3. [Student workspace contract](STUDENT_WORKSPACE.md), especially resources/recovery, reference protocol, automatic workflow, provider reasoning and focused Research.
 4. [AI-first foundation contract](AI_FIRST_FOUNDATION.md).
-5. [Original approved architecture handoff](AI_FIRST_PLANNER_HANDOFF.md) and [proposal](reports/2026-10-25-ai-first-architecture-proposal/README.md). Their original phase/status/priority statements are historical; do not restart Phase A or infer implementation is absent.
-6. [Phase B implementation plan](reports/2026-10-25-ai-first-phase-a/PHASE_B_PLAN.md), [Steps 6–8 completion](reports/2026-10-27-ai-first-phase-b-steps6-8/README.md), and [Phase C handoff](reports/2026-10-27-ai-first-phase-b-steps6-8/PHASE_C_HANDOFF.md). Phase C execution is currently deferred.
-7. [Original Phase 3 workspace report](reports/2026-10-29-student-workspace/README.md) and [workflow/reasoning completion record](reports/2026-10-29-integration-bee-recovery/WORKFLOW_COMPLETION.md).
-8. The longer [integration-bee recovery log](reports/2026-10-29-integration-bee-recovery/README.md) only when investigating a relevant historical issue. It intentionally retains intermediate states and pending statements from earlier snapshots.
+5. [Original approved architecture handoff](AI_FIRST_PLANNER_HANDOFF.md) and proposal. Their original phase/status/priority statements are historical; do not restart Phase A or infer implementation is absent.
+6. Phase B implementation plan, Steps 6–8 completion, and Phase C handoff. Phase C execution is currently deferred.
+7. Original Phase 3 workspace report and workflow/reasoning completion record.
+8. The longer integration-bee recovery log only when investigating a relevant historical issue. It intentionally retains intermediate states and pending statements from earlier snapshots.
 
 Reports prove their own source snapshots. `FINAL`, “complete”, an old test count, an earlier running-server statement or a UI screenshot does not prove current readiness or live-model success. The [Planner index](README.md) links the other phase reports. Avoid rereading unrelated historical material before acting.
 
@@ -111,7 +111,7 @@ The latest diagnosed plan is **LUMS integration bee**, not the older separate `i
 
 The old private helper `/private/tmp/planner-bee-progress.cjs` targeted a different earlier plan. Do not blindly reuse it. Temporary helpers may no longer exist.
 
-Exact owned evidence is preserved in ignored, mode-restricted `backups/planner-research-efficiency-20261030/owned-latest-attempt.json`. Do not copy raw private provider traces or credentials into reports. The [bounded receipt](reports/2026-10-30-research-efficiency/evidence/latest-attempt-diagnostic.json) includes identities, usage and response digests.
+Exact owned evidence is preserved in ignored, mode-restricted `backups/planner-research-efficiency-20261030/owned-latest-attempt.json`. Do not copy raw private provider traces or credentials into reports. The bounded receipt includes identities, usage and response digests.
 
 ### Cause of the 18-minute failure
 
@@ -170,7 +170,7 @@ The latest source diff within this continuation was limited to the live SQL cast
 - Isolated, visibly labelled scripted display checks against the redesigned UI passed at desktop dark, phone 390×844 with a light custom background, and desktop 1440×900 light mode with a dark custom background. Received text appeared in an expanded block without horizontal overflow. The fixture tab/server were closed and viewport reset.
 - 529 frontend/native/mobile source files were snapshotted; the comparison showed no changes during this continuation. This is a dated preservation observation, not a guarantee that the other agent cannot make later changes.
 
-Receipts are under [checks-2026-11-01](reports/2026-10-30-research-efficiency/evidence/checks-2026-11-01/verification.json), [targeted PostgreSQL](reports/2026-10-30-research-efficiency/evidence/2026-11-01-stream-recheck/focused/postgres-harness-run.json) and its source-pin receipt. Actual-design and explicitly scripted screenshots are under that report's `evidence/ui/`.
+Receipts are under checks-2026-11-01, targeted PostgreSQL and its source-pin receipt. Actual-design and explicitly scripted screenshots are under that report's `evidence/ui/`.
 
 ### Not verified / interrupted
 

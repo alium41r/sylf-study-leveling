@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth-server";
 import { inviteFriend, mapFocusPartyError } from "@/lib/focus-party-service";
+import { parseStrictPositiveInt } from "@/lib/api-validation";
 
 /**
  * POST /api/focus-party/[id]/invite
@@ -23,24 +24,20 @@ export async function POST(
     }
 
     const { id } = await params;
-    const partyId = parseInt(id, 10);
-    if (isNaN(partyId)) {
+    const partyId = parseStrictPositiveInt(id);
+    if (partyId === null) {
       return NextResponse.json({ error: "Invalid party ID", code: "PARTY_NOT_FOUND" }, { status: 400 });
     }
 
-    let friendId: number | undefined;
+    let friendId: number | null = null;
     try {
       const body = await req.json();
-      if (typeof body.friendId === "number") {
-        friendId = body.friendId;
-      } else if (typeof body.friendId === "string") {
-        friendId = parseInt(body.friendId, 10);
-      }
+      friendId = parseStrictPositiveInt(body?.friendId);
     } catch {
       return NextResponse.json({ error: "Missing or invalid request body", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 
-    if (!friendId || isNaN(friendId)) {
+    if (friendId === null) {
       return NextResponse.json({ error: "Valid friendId is required", code: "VALIDATION_FAILED" }, { status: 400 });
     }
 

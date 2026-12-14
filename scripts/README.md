@@ -7,7 +7,7 @@ expect `process.cwd()` to be the root.
 | Directory | Purpose | Representative commands |
 | --- | --- | --- |
 | `build/` | Reproducible builds invoked by npm lifecycle scripts. | `npm run planner:worker:build`, `npm run calendar:recognition:build` |
-| `assets/` | Source-art pipelines and read-only image diagnostics. | `npm run sylv:vectorize`, `npm run sylv:optimize`, `node scripts/assets/prepare-pixel-companion-eyes.mjs` |
+| `assets/` | Source-art pipelines and read-only image diagnostics. | `node scripts/assets/prepare-pixel-companion-eyes.mjs`, `node scripts/assets/prepare-pixel-companion-base.mjs` |
 | `db/` | Migration application, disposable-data maintenance and local sync helpers. | `node scripts/db/apply-migration.mjs`, `node scripts/db/run-calendar-sync.mjs` |
 | `dev/` | Local development orchestration. | `npm run planner:dev` |
 | `qa/` | Browser/editor qualification harnesses and their fixtures. | `node scripts/qa/qa-planner-session.mjs` |
@@ -18,15 +18,14 @@ expect `process.cwd()` to be the root.
 
 ## Notes
 
-- Notes interface checks: [unified-page/browser harness](qa/notes-redesign/README.md), [creative-tools Phase 2](qa/notes-creative/README.md).
+- Notes interface checks: [creative-tools Phase 2](qa/notes-creative/README.md).
 
 - Database harnesses create disposable loopback databases and never read a hosted
   database URL. They are intentionally outside the default `npm test` run.
 - `test/lib/disposable-backend.mjs` builds the schema from all of `prisma/migrations/`,
   bridging what only `db push` ever created, and blanks every variable the source names.
   `test-backend-postgres.mjs`, `test-rls-audit-postgres.mjs` and `run-backend-local.mjs`
-  use it. The last starts the real server on a disposable database: see the
-  [Phase 11 handoff](../documentation/native/handoffs/phase-11.md#6-harness). The older
+  use it. The last starts the real server on a disposable database. The older
   `test-timer`, `test-pixel` and `test-planner-postgres.mjs` cannot bootstrap the current
   working-tree schema, so `test-backend-postgres.mjs --suite timer`, `planner`, `pixel` and
   `planner-v2` run those suites on the migrated schema. `run-backend-local.mjs --native-checks`
@@ -84,9 +83,8 @@ must remain intact. Installed Prisma introspection emits invalid one-to-one
 relations for some of those extra composite FKs; do not invent new unique indexes
 to satisfy that output. Never execute a Prisma semantic diff against production.
 
-Current hosted migration status, preservation checks, and the historical fresh
-bootstrap limitation are documented in the
-[22 October audit](../documentation/infrastructure/reports/2026-10-22-database-migrations/report.md).
+Current hosted migration status and preservation checks are verified directly via
+`node scripts/db/apply-migration.mjs --status` and `node scripts/test/test-backend-postgres.mjs`.
 
 ### Legacy Focus Party QA safety
 

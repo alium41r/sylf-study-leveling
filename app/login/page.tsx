@@ -63,14 +63,26 @@ function LoginForm() {
       if (response.ok) {
         login(data.user);
         const redirectTarget = searchParams.get("redirect");
-        const destination =
+        let isSafeRedirect = false;
+        if (
           redirectTarget &&
           redirectTarget.startsWith("/") &&
-          !redirectTarget.startsWith("//")
-            ? redirectTarget
-            : data.user.hasCompletedOnboarding
-              ? "/dashboard"
-              : "/onboarding";
+          !redirectTarget.startsWith("//") &&
+          !redirectTarget.startsWith("/\\")
+        ) {
+          try {
+            isSafeRedirect =
+              new URL(redirectTarget, window.location.origin).origin ===
+              window.location.origin;
+          } catch {
+            isSafeRedirect = false;
+          }
+        }
+        const destination = isSafeRedirect && redirectTarget
+          ? redirectTarget
+          : data.user.hasCompletedOnboarding
+            ? "/dashboard"
+            : "/onboarding";
         window.location.href = destination;
       } else {
         setError(data.error || "Login failed. Check your credentials.");

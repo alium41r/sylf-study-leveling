@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { backdropVariants, modalDialogVariants } from "@/lib/motion";
 
 interface SearchResult {
@@ -26,26 +26,39 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
 
   useEffect(() => {
     if (!query || query.length < 2) {
-      setResults([]);
       return;
     }
+
+    const controller = new AbortController();
+    let active = true;
 
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const res = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`);
-        if (res.ok) {
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
+        if (res.ok && active && !controller.signal.aborted) {
           const data = await res.json();
-          setResults(Array.isArray(data) ? data : []);
+          if (active && !controller.signal.aborted) {
+            setResults(Array.isArray(data) ? data : []);
+          }
         }
       } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
         console.error("Search error:", err);
       } finally {
-        setIsSearching(false);
+        if (active && !controller.signal.aborted) {
+          setIsSearching(false);
+        }
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [query]);
 
   const handleSendRequest = async (username: string) => {
@@ -75,7 +88,7 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
       key="add-friend-modal-container"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       {/* Backdrop */}
@@ -120,7 +133,14 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
             type="text"
             placeholder="Search by username..."
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setQuery(next);
+              if (next.length < 2) {
+                setResults([]);
+                setIsSearching(false);
+              }
+            }}
             className="input-field w-full text-xs font-sans"
             autoFocus
           />

@@ -149,7 +149,7 @@ export function SpacesSwitcher({
         />
       ) : null}
 
-      <div className="relative" style={{ height: SWITCHER_CONTROL }}>
+      <div className="pointer-events-none relative" style={{ height: SWITCHER_CONTROL }}>
         {/* The resting plate gives way as the bar arrives, or its corners would show through the bar's. */}
         <motion.div
           aria-hidden="true"
@@ -185,7 +185,7 @@ export function SpacesSwitcher({
           </>
         ) : null}
 
-        <div className="relative flex items-center" style={{ height: SWITCHER_CONTROL }}>
+        <div className="pointer-events-none relative flex items-center" style={{ height: SWITCHER_CONTROL }}>
           <div className="group pointer-events-auto relative">
             <button
               ref={icon}
@@ -195,7 +195,7 @@ export function SpacesSwitcher({
               aria-expanded={open}
               aria-controls="sylf-spaces-bar"
               onClick={() => (open ? close() : onOpenChange(true))}
-              className={`flex items-center justify-center rounded-2xl transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary active:scale-95 ${
+              className={`pointer-events-auto flex items-center justify-center rounded-2xl transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
                 open ? "text-[var(--text-primary)]" : "text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))]"
               }`}
               style={{ width: SWITCHER_CONTROL, height: SWITCHER_CONTROL }}
@@ -245,6 +245,7 @@ export function SpacesSwitcher({
                     ref={(node) => {
                       tabs.current[id] = node;
                     }}
+                    draggable={false}
                     href={hrefFor(id)}
                     data-space={id}
                     aria-current={selected ? "true" : undefined}

@@ -59,7 +59,7 @@ vi.mock("@/lib/prisma", () => ({
 }));
 
 describe("Phase 5C - Daily Briefing Tests", () => {
-  let user: any = { id: 1, timezone: "America/New_York" };
+  const user: any = { id: 1, timezone: "America/New_York" };
 
   afterAll(async () => {
     vi.restoreAllMocks();

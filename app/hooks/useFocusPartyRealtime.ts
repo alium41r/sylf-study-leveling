@@ -18,7 +18,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { attachRealtimeAuth, getSupabaseBrowser, isRealtimeConfigured } from "@/lib/supabase-browser";
-import { fetchWithTimeout } from "@/lib/api-transport";
+import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
+import { parseSafeJson } from "@/lib/json-utils";
 import {
   deriveMemberTimer,
   deriveCollectiveSeconds,
@@ -65,22 +66,6 @@ export interface UseFocusPartyRealtimeReturn {
 
 interface PartyResponse { error?: string; session?: FocusSessionView | null }
 
-async function parseSafeJson<T = PartyResponse>(
-  res: Response,
-  fallbackError: string
-): Promise<{ data: T | null; error: string | null }> {
-  const contentType = res.headers.get("content-type");
-  if (contentType && contentType.includes("application/json")) {
-    try {
-      const data = (await res.json()) as T;
-      return { data, error: null };
-    } catch {
-      return { data: null, error: fallbackError };
-    }
-  }
-  return { data: null, error: `${fallbackError} (${res.status})` };
-}
-
 export function useFocusPartyRealtime(
   partyId: number | null,
   currentUserId: number | null,
@@ -114,14 +99,14 @@ export function useFocusPartyRealtime(
 
     try {
       const [partyRes, sessionRes] = await Promise.all([
-        fetchWithTimeout(fetch, `/api/focus-party/${partyId}`, { credentials: "include", cache: "no-store" }),
-        fetchWithTimeout(fetch, `/api/focus-party/${partyId}/session`, { credentials: "include", cache: "no-store" }),
+        fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}`, { credentials: "include", cache: "no-store" }),
+        fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}/session`, { credentials: "include", cache: "no-store" }),
       ]);
 
       if (!isMountedRef.current || generation !== generationRef.current) return;
 
       if (!partyRes.ok) {
-        const { data: errData, error: parseErr } = await parseSafeJson(partyRes, "Failed to load party state");
+        const { data: errData, error: parseErr } = await parseSafeJson<PartyResponse>(partyRes, "Failed to load party state");
         setError(errData?.error || parseErr || "Failed to load party state");
         return;
       }
@@ -135,7 +120,7 @@ export function useFocusPartyRealtime(
       setError(null);
 
       if (sessionRes.ok) {
-        const { data: sessionData } = await parseSafeJson(sessionRes, "Invalid session format");
+        const { data: sessionData } = await parseSafeJson<PartyResponse>(sessionRes, "Invalid session format");
         setSession(sessionData?.session || null);
       } else {
         // A transient session read must not erase an accepted running timer.
@@ -411,19 +396,6 @@ export function useFocusPartyRealtime(
           }
         );
 
-        // Listen for participant timer state changes
-        channel.on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "FocusSessionMember",
-          },
-          () => {
-            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
-          }
-        );
-
         // Listen for ephemeral broadcast events (instant room notifications)
         channel.on(
           "broadcast",
@@ -479,19 +451,97 @@ export function useFocusPartyRealtime(
   }, [partyId, enabled, isAuthorizedMember, refresh, debouncedRefresh]);
 
   // ──────────────────────────────────────────────────────────────────────────
-  // 4. Action Dispatchers
+  // 4. Scoped FocusSessionMember Realtime Subscription (filtered by sessionId)
   // ──────────────────────────────────────────────────────────────────────────
   const sessionId = session?.id;
+  useEffect(() => {
+    let isDisposed = false;
+    let connectEpoch = 0;
+    let sessionMemberChannel: RealtimeChannel | null = null;
+
+    if (!partyId || !sessionId || !enabled || !isRealtimeConfigured() || !isAuthorizedMember) {
+      return () => { isDisposed = true; };
+    }
+
+    const isHidden = () =>
+      typeof document !== "undefined" &&
+      (document.hidden === true || document.visibilityState === "hidden");
+
+    const disconnect = () => {
+      connectEpoch++;
+      const activeChannel = sessionMemberChannel;
+      sessionMemberChannel = null;
+      if (activeChannel) {
+        try {
+          const sb = getSupabaseBrowser();
+          if (sb && typeof sb.removeChannel === "function") {
+            void sb.removeChannel(activeChannel);
+          } else {
+            void activeChannel.unsubscribe();
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const connect = () => {
+      if (isDisposed || isHidden() || sessionMemberChannel) return;
+      const epoch = ++connectEpoch;
+      (async () => {
+        const sb = await attachRealtimeAuth();
+        if (!sb || isDisposed || epoch !== connectEpoch || isHidden()) return;
+        const channel = sb.channel(`focus-party:${partyId}:session:${sessionId}`);
+        sessionMemberChannel = channel;
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "FocusSessionMember",
+            filter: `sessionId=eq.${sessionId}`,
+          },
+          () => {
+            if (!isDisposed && epoch === connectEpoch) debouncedRefresh();
+          }
+        );
+        channel.subscribe();
+      })().catch(() => {});
+    };
+
+    const handleVisibilityChange = () => {
+      if (isHidden()) {
+        disconnect();
+      } else {
+        connect();
+      }
+    };
+
+    if (!isHidden()) {
+      connect();
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      isDisposed = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      disconnect();
+    };
+  }, [partyId, sessionId, enabled, isAuthorizedMember, debouncedRefresh]);
+
+  // ──────────────────────────────────────────────────────────────────────────
+  // 5. Action Dispatchers
+  // ──────────────────────────────────────────────────────────────────────────
   const dispatchTimerAction = useCallback(async (action: "start" | "pause" | "resume" | "leave") => {
     if (!partyId) return { success: false, error: "No active party" };
     try {
-      const res = await fetchWithTimeout(fetch, `/api/focus-party/${partyId}/session/timer`, {
+      const res = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}/session/timer`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({ action, sessionId, expectedOwnerId: currentUserId }),
       });
-      const { data, error: parseError } = await parseSafeJson(res, "Timer action failed");
+      const { data, error: parseError } = await parseSafeJson<PartyResponse>(res, "Timer action failed");
       if (!res.ok) {
         return { success: false, error: data?.error || parseError || "Timer action failed" };
       }
@@ -511,13 +561,13 @@ export function useFocusPartyRealtime(
     async (durationGoalMinutes?: number, title?: string) => {
       if (!partyId) return { success: false, error: "No active party" };
       try {
-        const res = await fetchWithTimeout(fetch, `/api/focus-party/${partyId}/session`, {
+        const res = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}/session`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ durationGoalMinutes, title }),
         });
-        const { data, error: parseError } = await parseSafeJson(res, "Enter focus failed");
+        const { data, error: parseError } = await parseSafeJson<PartyResponse>(res, "Enter focus failed");
         if (!res.ok) {
           return { success: false, error: data?.error || parseError || "Enter focus failed" };
         }
@@ -533,11 +583,11 @@ export function useFocusPartyRealtime(
   const leaveParty = useCallback(async () => {
     if (!partyId) return { success: false, error: "No active party" };
     try {
-      const res = await fetchWithTimeout(fetch, `/api/focus-party/${partyId}`, {
+      const res = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}`, {
         method: "DELETE",
         credentials: "include",
       });
-      const { data, error: parseError } = await parseSafeJson(res, "Failed to leave party");
+      const { data, error: parseError } = await parseSafeJson<PartyResponse>(res, "Failed to leave party");
       if (!res.ok) {
         return { success: false, error: data?.error || parseError || "Failed to leave party" };
       }
@@ -555,11 +605,11 @@ export function useFocusPartyRealtime(
     async (memberId: number) => {
       if (!partyId) return { success: false, error: "No active party" };
       try {
-        const res = await fetchWithTimeout(fetch, `/api/focus-party/${partyId}/members/${memberId}`, {
+        const res = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}/members/${memberId}`, {
           method: "DELETE",
           credentials: "include",
         });
-        const { data, error: parseError } = await parseSafeJson(res, "Failed to remove member");
+        const { data, error: parseError } = await parseSafeJson<PartyResponse>(res, "Failed to remove member");
         if (!res.ok) {
           return { success: false, error: data?.error || parseError || "Failed to remove member" };
         }
@@ -576,13 +626,13 @@ export function useFocusPartyRealtime(
     async (friendId: number) => {
       if (!partyId) return { success: false, error: "No active party" };
       try {
-        const res = await fetchWithTimeout(fetch, `/api/focus-party/${partyId}/invite`, {
+        const res = await fetchWithTimeout(apiFetch as typeof fetch, `/api/focus-party/${partyId}/invite`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
           body: JSON.stringify({ friendId }),
         });
-        const { data, error: parseError } = await parseSafeJson(res, "Failed to send invite");
+        const { data, error: parseError } = await parseSafeJson<PartyResponse>(res, "Failed to send invite");
         if (!res.ok) {
           return { success: false, error: data?.error || parseError || "Failed to send invite" };
         }

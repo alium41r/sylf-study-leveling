@@ -464,7 +464,7 @@ export default function FocusToolsDock({
               ref={panelRef}
               initial={{ opacity: 0, scale: 0.94, y: isNearTop ? -10 : 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: isNearTop ? -10 : 10 }}
+              exit={{ opacity: 0, scale: 0.94, y: isNearTop ? -10 : 10, pointerEvents: "none" }}
               transition={{ type: "spring", damping: 26, stiffness: 380 }}
               className={`absolute ${isNearTop ? "top-full mt-2.5" : "bottom-full mb-2.5"} ${
                 isNearLeft ? "left-0" : "right-0"
@@ -801,7 +801,7 @@ export default function FocusToolsDock({
                   restoreTool(tId);
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-full bg-accent-primary/20 hover:bg-accent-primary/35 border border-accent-primary/50 text-accent-text-light text-[11px] font-sans font-bold uppercase tracking-wider transition-all cursor-pointer shadow-sm hover:scale-105 active:scale-95 shrink-0"
+                className="flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-full bg-accent-primary/20 hover:bg-accent-primary/35 border border-accent-primary/50 text-accent-text-light text-[11px] font-sans font-bold uppercase tracking-wider transition-colors cursor-pointer shadow-sm shrink-0"
                 title={`Restore ${item.label} (Click to reopen)`}
                 aria-label={`Restore ${item.label}`}
               >
@@ -819,9 +819,9 @@ export default function FocusToolsDock({
           <motion.div
             key="mobile-sheet-backdrop"
             variants={backdropVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className="fixed inset-0 z-50 flex flex-col justify-end"
           >
             {/* Backdrop */}
@@ -834,9 +834,9 @@ export default function FocusToolsDock({
             <motion.div
               key="mobile-sheet-drawer"
               variants={bottomSheetVariants}
-              initial="closed"
-              animate="open"
-              exit="closed"
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className="relative z-10 w-full bg-bg-panel/95 border-t border-border-active rounded-t-3xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto"
             >
               {/* Drag Handle Bar */}

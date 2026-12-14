@@ -82,8 +82,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: var(--aloft-radius-control, 10px);
   border: 1px solid transparent;
   background: var(--aloft-accent, var(--accent-primary));
@@ -93,17 +93,11 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    opacity var(--aloft-duration-settle, 150ms) ease,
-    transform var(--aloft-duration-settle, 150ms) var(--aloft-ease-lift, ease);
+  transition: opacity var(--aloft-duration-settle, 150ms) ease;
 }
 
 .btnAccent:hover {
   opacity: 0.92;
-}
-
-.btnAccent:active {
-  transform: translateY(var(--aloft-press-depth, 1px));
 }
 
 .btnAccent:disabled {
@@ -116,8 +110,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px;
+  min-height: 36px;
+  padding: 6px 14px;
   border-radius: var(--aloft-radius-control, 10px);
   border: 1px solid var(--aloft-line-strong, var(--border-strong));
   background: var(--aloft-raised, var(--surface-2));
@@ -525,6 +519,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -539,6 +534,7 @@
 .dmMeta {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -549,6 +545,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
 }
 
 .dmName {
@@ -891,7 +888,9 @@
   cursor: pointer;
   flex-shrink: 0;
   padding: 0;
-  width: 68px;
+  min-width: 68px;
+  width: auto;
+  max-width: 84px;
 }
 
 .storyBtn:hover {
@@ -952,7 +951,8 @@
 .storyLabel {
   font-size: 11.5px;
   font-weight: 500;
-  max-width: 68px;
+  max-width: 84px;
+  text-transform: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1021,6 +1021,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
+  overflow: hidden;
   padding: 10px 12px;
   border-radius: var(--aloft-radius-md, 12px);
   border: 1px solid var(--aloft-line, var(--sub-border));

@@ -136,7 +136,7 @@ export async function calculateDailyCapacity(
   const matrix: CapacityMatrix = {};
   
   // Create an array of valid date strings ordered chronologically for fast fallback lookup
-  let curr = new Date(startDateStr);
+  const curr = new Date(startDateStr);
   const end = new Date(endDateStr);
   while (curr <= end) {
     const dateStr = curr.toISOString().split("T")[0];
@@ -200,7 +200,7 @@ export function scheduleQuestsDeterministically(
   const currentCapacity = { ...capacityMatrix };
   
   // Create an array of valid date strings ordered chronologically for fast fallback lookup
-  let curr = new Date(startDateStr);
+  const curr = new Date(startDateStr);
   const end = new Date(endDateStr);
   const validDates: string[] = [];
   while (curr <= end) {
@@ -209,7 +209,7 @@ export function scheduleQuestsDeterministically(
   }
 
   for (const q of quests) {
-    let targetDate = q.proposedDate;
+    const targetDate = q.proposedDate;
     let scheduled = false;
 
     // 1. Try the LLM's proposed date first

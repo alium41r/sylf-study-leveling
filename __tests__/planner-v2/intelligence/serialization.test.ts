@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { mkdirSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   LearningBlueprintV2Schema, ModelLearningBlueprintV2Schema, JointLearningBlueprintV2Schema,
@@ -100,9 +102,11 @@ describe("shared artifact transport envelope", () => {
       plans: revisions.length, storedActivitiesPerPlan: E.outstandingActivitiesPerPlan, scopeNodesPerPlan: E.scopeNodes, phasesPerPlan: E.milestones,
       newActivities: E.newlyDetailedActivities, researchClaims: E.claims, checkpointBytes: plannerSerializedBytes(parsed), attemptTransportBytes: attemptBytes,
       blueprintBytes: plannerSerializedBytes(blueprint), revisionBytes: revisions.map(plannerSerializedBytes), changeSetBytes: plannerSerializedBytes(changeSet), envelopeBytes: E.serializedBytes };
-    const directory = "documentation/planner/reports/2026-10-03-phase-2/evidence";
-    mkdirSync(directory, { recursive: true });
-    writeFileSync(process.env.PLANNER_SERIALIZATION_EVIDENCE ?? `${directory}/step1-serialization.json`, `${JSON.stringify(evidence, null, 2)}\n`);
+    const outputPath =
+      process.env.PLANNER_SERIALIZATION_EVIDENCE ??
+      path.join(os.tmpdir(), "sylf-planner-v2-evidence", "step1-serialization.json");
+    mkdirSync(path.dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, `${JSON.stringify(evidence, null, 2)}\n`);
   });
 
   it("keeps the new-generation bound separate from retained detailed work", () => {

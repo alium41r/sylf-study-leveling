@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useRef } from "react";
+import { createContext, useContext, useState, useCallback, useMemo } from "react";
 
 interface SettingsContextValue {
   isOpen: boolean;
@@ -43,16 +43,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setOriginRoute(null);
   }, []);
 
+  const value = useMemo(
+    () => ({
+      isOpen,
+      openSettings,
+      closeSettings,
+      clearOriginRoute,
+      originRoute,
+    }),
+    [isOpen, openSettings, closeSettings, clearOriginRoute, originRoute]
+  );
+
   return (
-    <SettingsContext.Provider
-      value={{
-        isOpen,
-        openSettings,
-        closeSettings,
-        clearOriginRoute,
-        originRoute,
-      }}
-    >
+    <SettingsContext.Provider value={value}>
       {children}
     </SettingsContext.Provider>
   );

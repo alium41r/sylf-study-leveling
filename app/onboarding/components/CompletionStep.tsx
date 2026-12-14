@@ -71,7 +71,7 @@ export function CompletionStep({
       {isSubmitting ? (
         <div className="flex flex-col items-center justify-center py-6 gap-3">
           <Loader2 className="w-8 h-8 text-accent animate-spin" aria-hidden="true" />
-          <span className="text-xs font-mono tracking-widest text-muted uppercase">
+          <span className="text-xs font-mono tracking-widest text-text-muted uppercase">
             APPLYING CONFIGURATION...
           </span>
         </div>

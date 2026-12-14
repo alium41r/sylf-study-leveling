@@ -88,15 +88,15 @@ export const FocusTimerLayoutPreview = memo(function FocusTimerLayoutPreview({
 
   const normalizedKey = normalizeLayoutKey(layoutKey);
 
-  // Category-specific theme accent colors
+  // Category-specific theme accent colors using active semantic CSS variables
   const phaseColors: Record<string, string> = {
-    classic: "#6366f1", // Indigo
-    anime: "#ec4899",   // Pink
-    landscape: "#f59e0b", // Amber
-    fantasy: "#a855f7", // Purple
+    classic: "var(--accent)",
+    anime: "var(--accent-primary-light, var(--accent))",
+    landscape: "var(--accent-gold, var(--accent))",
+    fantasy: "var(--accent-purple, var(--accent))",
   };
 
-  const currentPhaseColor = phaseColors[normalizedKey] || "#6366f1";
+  const currentPhaseColor = phaseColors[normalizedKey] || "var(--accent)";
 
   // Static, deterministic preview props (no timer engine, no interval, no mutations)
   const previewProps: FocusTimerLayoutProps = {

@@ -14,6 +14,7 @@ import { AddFriendModal } from "@/app/components/AddFriendModal";
 import { FriendRequestsModal } from "@/app/components/FriendRequestsModal";
 import { ChatThreadPanel } from "./ChatThreadPanel";
 import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
+import { useFocusPartyClock } from "./focus-party/FocusPartyContext";
 import {
   SocialRoomsProvider,
   useSocialRooms,
@@ -40,6 +41,58 @@ function isEditableElement(target: EventTarget | null): boolean {
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
+interface PartyMetaForSidePanel {
+  id: number;
+  name: string;
+  memberCount: number;
+  isSessionLive: boolean;
+  members?: Array<{
+    userId: number;
+    name: string | null;
+    username: string;
+    avatarUrl: string | null;
+  }>;
+}
+
+function LiveYourPeopleStage({
+  needsStudyTicker,
+  ...props
+}: Omit<React.ComponentProps<typeof YourPeopleStage>, "nowMs"> & {
+  needsStudyTicker: boolean;
+}) {
+  const nowMs = useSocialStudyNow(needsStudyTicker);
+  return <YourPeopleStage {...props} nowMs={nowMs} />;
+}
+
+function LiveContextualSidePanel({
+  needsStudyTicker,
+  partyMeta,
+  ...props
+}: Omit<React.ComponentProps<typeof ContextualSidePanel>, "nowMs" | "partySummary"> & {
+  needsStudyTicker: boolean;
+  partyMeta: PartyMetaForSidePanel | null;
+}) {
+  const nowMs = useSocialStudyNow(needsStudyTicker);
+  const partyClock = useFocusPartyClock();
+
+  const partySummary = useMemo<SidePanelPartySummary | null>(() => {
+    if (!partyMeta) return null;
+    return {
+      id: partyMeta.id,
+      name: partyMeta.name,
+      memberCount: partyMeta.memberCount,
+      isSessionLive: partyMeta.isSessionLive,
+      collectiveSeconds: partyClock.collectiveSeconds,
+      members: partyMeta.members?.map((m) => ({
+        ...m,
+        timerState: partyClock.timerViews[m.userId]?.timerState,
+      })),
+    };
+  }, [partyMeta, partyClock.collectiveSeconds, partyClock.timerViews]);
+
+  return <ContextualSidePanel {...props} partySummary={partySummary} nowMs={nowMs} />;
 }
 
 function SocialRoomsWorkspace() {
@@ -111,7 +164,7 @@ function SocialRoomsWorkspace() {
     updatePrivacy,
   } = useSocialRooms();
 
-  const focusParty = useFocusParty();
+  const focusParty = useFocusParty({ subscribeClock: false });
   const { openProfile } = useProfileModal();
   const searchParams = useSearchParams();
 
@@ -125,7 +178,6 @@ function SocialRoomsWorkspace() {
       isPartySessionLive,
     [friends, isPartySessionLive]
   );
-  const nowMs = useSocialStudyNow(needsStudyTicker);
 
   // Local Focus Party invite feedback state
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
@@ -347,7 +399,7 @@ function SocialRoomsWorkspace() {
     return "Your people";
   }, [focusPartyView, activeView, activeConversation, activeServer, activeChannel]);
 
-  const partySummary = useMemo<SidePanelPartySummary | null>(() => {
+  const partyMeta = useMemo<PartyMetaForSidePanel | null>(() => {
     if (!hasActiveParty) return null;
     const summary = focusParty.partySummary;
     const fullParty = focusParty.party;
@@ -360,7 +412,6 @@ function SocialRoomsWorkspace() {
       name: m.name,
       username: m.username,
       avatarUrl: m.avatarUrl ?? null,
-      timerState: focusParty.timerViews[m.userId]?.timerState,
     }));
 
     return {
@@ -368,15 +419,12 @@ function SocialRoomsWorkspace() {
       name,
       memberCount: members?.length ?? summary?.memberCount ?? 0,
       isSessionLive: isPartySessionLive,
-      collectiveSeconds: focusParty.collectiveSeconds,
       members,
     };
   }, [
     hasActiveParty,
     focusParty.partySummary,
     focusParty.party,
-    focusParty.timerViews,
-    focusParty.collectiveSeconds,
     isPartySessionLive,
   ]);
 
@@ -463,14 +511,14 @@ function SocialRoomsWorkspace() {
     }
 
     return (
-      <YourPeopleStage
+      <LiveYourPeopleStage
+        needsStudyTicker={needsStudyTicker}
         currentUser={currentUserSummary}
         friends={friends}
         requests={requests}
         stories={stories}
         servers={servers}
         hasActiveParty={hasActiveParty}
-        nowMs={nowMs}
         actionLoadingRequestId={actionLoadingId}
         invitingFriendId={invitingFriendId}
         invitedFriendIds={invitedFriendIds}
@@ -512,7 +560,7 @@ function SocialRoomsWorkspace() {
     stories,
     servers,
     hasActiveParty,
-    nowMs,
+    needsStudyTicker,
     actionLoadingId,
     invitingFriendId,
     invitedFriendIds,
@@ -525,7 +573,8 @@ function SocialRoomsWorkspace() {
 
   const sidePanelNode = useMemo(
     () => (
-      <ContextualSidePanel
+      <LiveContextualSidePanel
+        needsStudyTicker={needsStudyTicker}
         activeView={activeView}
         isPartyView={focusPartyView}
         currentUser={currentUserSummary}
@@ -535,8 +584,7 @@ function SocialRoomsWorkspace() {
         servers={servers}
         folders={folders}
         hasActiveParty={hasActiveParty}
-        partySummary={partySummary}
-        nowMs={nowMs}
+        partyMeta={partyMeta}
         onClose={() => toggleWidget("sidePanel", false)}
         onOpenProfile={openProfile}
         onMessageFriend={(friendId) => void startDmWithFriend(friendId)}
@@ -549,6 +597,7 @@ function SocialRoomsWorkspace() {
       />
     ),
     [
+      needsStudyTicker,
       activeView,
       focusPartyView,
       currentUserSummary,
@@ -558,8 +607,7 @@ function SocialRoomsWorkspace() {
       servers,
       folders,
       hasActiveParty,
-      partySummary,
-      nowMs,
+      partyMeta,
       toggleWidget,
       openProfile,
       startDmWithFriend,

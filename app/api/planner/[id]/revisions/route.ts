@@ -5,6 +5,8 @@ import { DurableIdV2Schema } from "@/lib/planner/v2/contracts";
 import { ownedPlan } from "@/lib/planner/v2/server/intents";
 import { loadRevision } from "@/lib/planner/v2/server/revisions";
 import { rows, reject } from "@/lib/planner/v2/server/database";
+import { PlannerError } from "@/lib/planner/errors";
+import { parseStrictPositiveInt } from "@/lib/api-validation";
 export const dynamic = "force-dynamic";
 export function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return plannerRoute(req, async userId => {
@@ -19,7 +21,17 @@ export function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
         return loadRevision(sql, userId, revision);
       });
     }
-    return revision ? getRevision(userId, id, revision) : listRevisions(userId, id, Number(params.get("before") ?? 2147483647));
+    if (revision) return getRevision(userId, id, revision);
+    const beforeParam = params.get("before");
+    let before = 2147483647;
+    if (beforeParam !== null) {
+      const parsedBefore = parseStrictPositiveInt(beforeParam);
+      if (parsedBefore === null || parsedBefore > 2147483647) {
+        throw new PlannerError(400, "INVALID_REQUEST");
+      }
+      before = parsedBefore;
+    }
+    return listRevisions(userId, id, before);
   });
 }
 export function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {

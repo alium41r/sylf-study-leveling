@@ -1,6 +1,6 @@
 # Expansion Part 1 — Web-to-Native audit and design blueprint
 
-**Complete, 1 November 2026, awaiting the owner's review.** Results: the [report](../reports/expansion-part-1/report.md), [blueprint](blueprint.md), [feature map](feature-map.md), [urgent issues](../reports/expansion-part-1/urgent-issues.md) and [Part 2 handoff](../handoffs/expansion-part-1.md). **The device spikes in step 4 did not run, because no tablet run was authorized,** and they moved to Part 2 step 0. This brief is kept as the record of what was asked. It changed no product code.
+**Complete, 1 November 2026, awaiting the owner's review.** Results: the report, [blueprint](blueprint.md), [feature map](feature-map.md), urgent issues and Part 2 handoff. **The device spikes in step 4 did not run, because no tablet run was authorized,** and they moved to Part 2 step 0. This brief is kept as the record of what was asked. It changed no product code.
 
 ## Goal
 
@@ -14,7 +14,7 @@ Replace this plan's starting assumptions with verified facts, design every new s
 ## Read first
 
 1. [Stage plan](README.md), [feature map](feature-map.md), ADRs [0013](../decisions/0013-expansion-stage.md), [0014](../decisions/0014-home-hub-and-workspace-scope.md), [0015](../decisions/0015-session-modes-focus-environment-and-parties.md).
-2. [Stage 3 handoff](../handoffs/stage-3.md), [verification report](../reports/stage-3-verification/report.md), [Phase 11 report](../reports/phase-11/report.md) §2 to §7.
+2. Stage 3 handoff, verification report, Phase 11 report §2 to §7.
 3. [Design guide](../design/README.md), [Home](../home/README.md), [Workspace](../workspace/README.md), [Spaces](../spaces/README.md) and [backend](../backend/README.md) guides.
 4. For the audit: [timer](../../timer/README.md), [Calendar](../../calendar/README.md), [Sylvie](../../sylvie/README.md), [Planner index](../../planner/README.md), [Student workspace](../../planner/STUDENT_WORKSPACE.md), [System Hub](../../system-hub/README.md).
 

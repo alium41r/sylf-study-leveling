@@ -115,7 +115,7 @@ export function IdentityFields({
                   ? "text-red-400"
                   : usernameStatus === "available"
                   ? "text-green-400"
-                  : "text-muted"
+                  : "text-text-muted"
               }`}
             >
               {usernameMsg}
@@ -146,7 +146,7 @@ export function IdentityFields({
                 type="button"
                 onClick={onToggleShowPassword}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-muted hover:text-ink transition-colors cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-text-muted hover:text-text-primary transition-colors cursor-pointer"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>

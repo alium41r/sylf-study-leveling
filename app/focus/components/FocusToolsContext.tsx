@@ -87,37 +87,44 @@ export function FocusToolsProvider({
   const [minimizedTools, setMinimizedTools] = useState<Record<string, boolean>>({});
   const [maximizedTools, setMaximizedTools] = useState<Record<string, boolean>>({});
   const [activeTool, setActiveTool] = useState<ToolType>(null);
-  // Client-side UI state (hydrated safely in useEffect from localStorage)
-  const [isMultiToolMode, setIsMultiToolMode] = useState<boolean>(false);
+  // Client-side UI state (hydrated lazily with safe SSR fallback)
+  const [isMultiToolMode, setIsMultiToolMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem("focus_multi_tool_mode") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [isDockExpanded, setIsDockExpanded] = useState<boolean>(false);
-  const [isToolbarHidden, setIsToolbarHidden] = useState<boolean>(false);
+  const [isToolbarHidden, setIsToolbarHidden] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem("focus_toolbar_hidden") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [windowMode, setWindowMode] = useState<WindowMode>("normal");
-  const [dockAnchor, setDockAnchor] = useState<DockAnchor>("bottom-right");
-  const [dockPosition, setDockPosition] = useState<DockPosition | null>(null);
+  const [dockAnchor, setDockAnchor] = useState<DockAnchor>(() => {
+    if (typeof window === "undefined") return "bottom-right";
+    try {
+      return (localStorage.getItem("focus_dock_anchor") as DockAnchor) || "bottom-right";
+    } catch {
+      return "bottom-right";
+    }
+  });
+  const [dockPosition, setDockPosition] = useState<DockPosition | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const savedPos = localStorage.getItem("focus_dock_pos");
+      return savedPos ? JSON.parse(savedPos) : null;
+    } catch {
+      return null;
+    }
+  });
   const [openDocument, setOpenDocument] = useState<FocusOpenDocument | null>(null);
   const [openDocumentPage, setOpenDocumentPage] = useState(1);
-
-  // Restore dock anchor & position preferences from localStorage on mount
-  useEffect(() => {
-    try {
-      const savedAnchor = localStorage.getItem("focus_dock_anchor") as DockAnchor;
-      if (savedAnchor) {
-        setDockAnchor(savedAnchor);
-      }
-      const savedPos = localStorage.getItem("focus_dock_pos");
-      if (savedPos) {
-        setDockPosition(JSON.parse(savedPos));
-      }
-      const savedHidden = localStorage.getItem("focus_toolbar_hidden");
-      if (savedHidden !== null) {
-        setIsToolbarHidden(savedHidden === "true");
-      }
-      const savedMulti = localStorage.getItem("focus_multi_tool_mode");
-      if (savedMulti !== null) {
-        setIsMultiToolMode(savedMulti === "true");
-      }
-    } catch {}
-  }, []);
 
   const handleSetDockAnchor = useCallback((anchor: DockAnchor) => {
     setDockAnchor(anchor);

@@ -4,14 +4,11 @@ import { getSession } from "@/lib/auth-server";
 import { isClearOrSafeImageAddress } from "@/lib/image-address";
 import { mayAddToConversation } from "@/lib/block-service";
 import { toCompactConversationAvatarUrl, toCompactUserMediaUrl } from "@/lib/user-media";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
-
-function parseStrictPositiveInt(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const parsed = Number(raw);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
+const MAX_GROUP_NAME_LENGTH = 100;
+const MAX_ADD_MEMBERS_PER_REQUEST = 50;
 
 /**
  * GET /api/conversations/[id]
@@ -188,7 +185,16 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid conversation ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
     const userId = session.userId;
-    const body = await req.json();
+    const parsedBody = await readJsonBody<{
+      name?: unknown;
+      avatarUrl?: unknown;
+      addMemberIds?: unknown;
+      removeMemberIds?: unknown;
+    }>(req, { headers: NO_STORE_HEADERS });
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     if (
       body.removeMemberIds !== undefined &&
@@ -237,24 +243,55 @@ export async function PATCH(
     }
 
     // Adding answers to the same rules as creating: see mayAddToConversation.
-    if (Array.isArray(body.addMemberIds) && body.addMemberIds.length > 0) {
-      if (!body.addMemberIds.every((id: unknown) => Number.isSafeInteger(id) && (id as number) > 0)) {
-        return NextResponse.json({ error: "Invalid members" }, { status: 400 });
+    let uniqueAddMemberIds: number[] = [];
+    if (body.addMemberIds !== undefined) {
+      if (!Array.isArray(body.addMemberIds)) {
+        return NextResponse.json({ error: "Invalid members" }, { status: 400, headers: NO_STORE_HEADERS });
       }
-      const allowed = await Promise.all(body.addMemberIds.map((id: number) => mayAddToConversation(userId, id)));
-      if (allowed.includes(false)) {
-        return NextResponse.json({ error: "You can only add friends who accept messages." }, { status: 403 });
+      if (body.addMemberIds.length > MAX_ADD_MEMBERS_PER_REQUEST) {
+        return NextResponse.json(
+          { error: `Cannot add more than ${MAX_ADD_MEMBERS_PER_REQUEST} members at once.` },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      const parsedMemberIds = body.addMemberIds.map((mid: unknown) => parseStrictPositiveInt(mid));
+      if (parsedMemberIds.some((mid: number | null) => mid === null)) {
+        return NextResponse.json({ error: "Invalid members" }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      uniqueAddMemberIds = [...new Set<number>(parsedMemberIds as number[])];
+      // Bound DB pool concurrency rather than fanning out unbounded Promise.all.
+      for (const memberId of uniqueAddMemberIds) {
+        const isAllowed = await mayAddToConversation(userId, memberId);
+        if (!isAllowed) {
+          return NextResponse.json(
+            { error: "You can only add friends who accept messages." },
+            { status: 403, headers: NO_STORE_HEADERS }
+          );
+        }
       }
     }
 
     // Atomically update conversation fields
     const updateData: { name?: string | null; avatarUrl?: string | null } = {};
     if (body.name !== undefined) {
-      updateData.name = body.name ? body.name.trim() : null;
+      if (body.name !== null && typeof body.name !== "string") {
+        return NextResponse.json({ error: "Group name must be a string" }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+      const trimmedName = typeof body.name === "string" ? body.name.trim() : "";
+      if (trimmedName.length > MAX_GROUP_NAME_LENGTH) {
+        return NextResponse.json(
+          { error: `Group name must be at most ${MAX_GROUP_NAME_LENGTH} characters` },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
+      }
+      updateData.name = trimmedName || null;
     }
     if (!isClearOrSafeImageAddress(body.avatarUrl)) return NextResponse.json({ error: "Use an https image address." }, { status: 400 });
     if (body.avatarUrl !== undefined) {
-      const normalizedAvatar = body.avatarUrl ? (typeof body.avatarUrl === "string" ? body.avatarUrl.trim() : body.avatarUrl) : null;
+      const normalizedAvatar =
+        typeof body.avatarUrl === "string" && body.avatarUrl.trim()
+          ? body.avatarUrl.trim()
+          : null;
       if (!normalizedAvatar || !normalizedAvatar.startsWith(`/api/media/conversation/${conversationId}/avatar`)) {
         updateData.avatarUrl = normalizedAvatar;
       }
@@ -269,13 +306,12 @@ export async function PATCH(
     }
 
     // Add members (batched — no N+1 upsert/user.findUnique/systemMessage loop)
-    if (body.addMemberIds && Array.isArray(body.addMemberIds) && body.addMemberIds.length > 0) {
-      const uniqueMemberIds = [...new Set<number>(body.addMemberIds)];
-      const otherMemberIds = uniqueMemberIds.filter((memberId) => memberId !== userId);
+    if (uniqueAddMemberIds.length > 0) {
+      const otherMemberIds = uniqueAddMemberIds.filter((memberId) => memberId !== userId);
 
       const [, adder] = await Promise.all([
         prisma.conversationParticipant.createMany({
-          data: uniqueMemberIds.map((memberId) => ({ userId: memberId, conversationId })),
+          data: uniqueAddMemberIds.map((memberId) => ({ userId: memberId, conversationId })),
           skipDuplicates: true,
         }),
         otherMemberIds.length > 0
@@ -305,15 +341,16 @@ export async function PATCH(
     }
 
     // Remove members
-    if (body.removeMemberIds && Array.isArray(body.removeMemberIds)) {
+    if (Array.isArray(body.removeMemberIds) && body.removeMemberIds.length > 0) {
+      const removeIds = body.removeMemberIds as number[];
       await prisma.conversationParticipant.deleteMany({
         where: {
           conversationId,
-          userId: { in: body.removeMemberIds },
+          userId: { in: removeIds },
         },
       });
       // A-28: a group always keeps someone who can manage it. When its creator leaves, the member who has been in it longest takes over.
-      if (conversation.createdBy != null && body.removeMemberIds.includes(conversation.createdBy)) {
+      if (conversation.createdBy != null && removeIds.includes(conversation.createdBy)) {
         const successor = await prisma.conversationParticipant.findFirst({
           where: { conversationId },
           orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
@@ -337,7 +374,7 @@ export async function PATCH(
   } catch (error: unknown) {
     console.error("PATCH conversation error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: "Internal server error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

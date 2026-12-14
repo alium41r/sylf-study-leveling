@@ -109,11 +109,10 @@ export function DashboardScreen() {
       <div className={styles.dashboardContainer}>
         <div className={styles.topGlow} aria-hidden="true" />
         <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 relative z-10">
-          <p className="text-sm text-muted">Redirecting to login...</p>
+          <p className="text-sm text-text-muted">Redirecting to login...</p>
           <button
             onClick={() => {
               if (typeof window !== "undefined") {
-                document.cookie = "system_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT";
                 window.location.href = "/login?force=true";
               }
             }}
@@ -428,7 +427,7 @@ export function DashboardScreen() {
                             <div className="relative group/title cursor-default min-w-0">
                               <p className={styles.questTitle}>{quest.title}</p>
                               {/* Glassmorphism Hover Tooltip */}
-                              <div className="absolute left-0 top-full mt-1.5 hidden group-hover/title:block z-[100] bg-surface/95 backdrop-blur-xl text-ink text-xs p-2.5 rounded-lg shadow-xl border border-line whitespace-normal min-w-[180px] max-w-[280px]">
+                              <div className="absolute left-0 top-full mt-1.5 hidden group-hover/title:block z-[100] bg-surface-1/95 backdrop-blur-xl text-text-primary text-xs p-2.5 rounded-lg shadow-xl border border-border-subtle whitespace-normal min-w-[180px] max-w-[280px]">
                                 {quest.title}
                               </div>
                             </div>
@@ -519,7 +518,7 @@ export function DashboardScreen() {
                         • Resets in {activeWeeklyQuest.daysRemaining || 1}d
                       </span>
                     </span>
-                    <span className="font-semibold text-ink">
+                    <span className="font-semibold text-text-primary">
                       {activeWeeklyQuest.percentComplete || 0}%
                     </span>
                   </div>

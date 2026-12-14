@@ -90,7 +90,7 @@ Treat these app workload flags as study hints, never a medical diagnosis. Summar
         { maxTokens: 512, thinking: "disabled", singleAttempt: true, signal: AbortSignal.timeout(30_000) }
       );
 
-      let generatedText = response.text || "";
+      const generatedText = response.text || "";
 
       // We can also fallback to searching parts if Groq sends something differently, but usually text is populated.
       if (!generatedText && response.toolCalls) {

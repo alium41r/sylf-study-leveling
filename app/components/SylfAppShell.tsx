@@ -3,7 +3,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import SidebarWrapper from "./SidebarWrapper";
-import { showsSpacesNavigation, spaceForPath, transitionDirection, type SpaceId } from "@/lib/spaces-navigation";
+import { showsSpacesNavigation, spaceForPath, type SpaceId } from "@/lib/spaces-navigation";
 
 export interface SylfAppShellProps {
   children: React.ReactNode;
@@ -30,9 +30,8 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
 }
 
 /**
- * A Space change moves the page in from the side the new Space sits on in the switcher, as Sylf Native's SpaceStage
- * does: a short glide with a slight scale (none into Workspace), or a plain fade with reduced motion. Pages within one
- * Space change without it. Only transform and opacity animate, and nothing remounts.
+ * Cross-Space entrance fade. Uses opacity-only animation so `<main>` never shifts early click targets or temporarily
+ * becomes a containing block for `position: fixed` descendants.
  */
 function useSpaceEntrance(pathname: string | null) {
   const mainRef = useRef<HTMLElement>(null);
@@ -46,17 +45,10 @@ function useSpaceEntrance(pathname: string | null) {
     const node = mainRef.current;
     if (!node || typeof node.animate !== "function") return;
     const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const direction = transitionDirection(before.space, current.space);
-    const scale = current.space === "workspace" ? "" : " scale(0.985)";
-    const animation = reduced
-      ? node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "linear" })
-      : node.animate(
-          [
-            { opacity: 0, transform: `translate3d(${direction * 24}px, 0, 0)${scale}` },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: 340, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-        );
+    const animation = node.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: reduced ? 100 : 180,
+      easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+    });
     return () => animation.cancel();
   }, [pathname]);
 
@@ -80,6 +72,8 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
 
   const isSettingsScreen =
     pathname === "/settings" || Boolean(pathname?.startsWith("/settings/"));
+  const needsFloatingFabClearance =
+    !isStatic && !isFocusScreen && showsSpacesNavigation(pathname);
 
   // Lock <html> and <body> while on static viewport routes
   useEffect(() => {
@@ -112,9 +106,13 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
             : "flex-1 w-full min-w-0 flex flex-col"
         }
         style={{
-          // Focus screen handles its own fullscreen padding; other static/normal pages respect safe area insets
+          // Focus screen handles its own fullscreen padding; scrollable authenticated pages reserve clearance for the floating companion
           paddingTop: isSettingsScreen ? "env(safe-area-inset-top, 0px)" : "0px",
-          paddingBottom: isFocusScreen ? "0px" : "env(safe-area-inset-bottom, 0px)",
+          paddingBottom: isFocusScreen
+            ? "0px"
+            : needsFloatingFabClearance
+              ? "calc(5.5rem + env(safe-area-inset-bottom, 0px))"
+              : "env(safe-area-inset-bottom, 0px)",
           paddingLeft: isFocusScreen ? "0px" : "env(safe-area-inset-left, 0px)",
           paddingRight: isFocusScreen ? "0px" : "env(safe-area-inset-right, 0px)",
         }}

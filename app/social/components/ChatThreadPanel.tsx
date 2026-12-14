@@ -11,6 +11,7 @@ import { ChatDetailsDrawer } from "./ChatDetailsDrawer";
 import { ChatEmptyState } from "./ChatEmptyState";
 import { AlertCircle, X } from "lucide-react";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
+import { apiFetch } from "@/lib/api-transport";
 import { usePostgresChanges } from "@/app/hooks/usePostgresChanges";
 import { lockPageScroll } from "@/lib/scroll-lock";
 
@@ -62,10 +63,12 @@ function ChatThreadPanelInner({
 
   const onConversationReadRef = useRef(onConversationRead);
   const onBackRef = useRef(onBack);
+  const routerRef = useRef(router);
 
   useEffect(() => {
     onConversationReadRef.current = onConversationRead;
     onBackRef.current = onBack;
+    routerRef.current = router;
   });
 
   // Auto-dismiss error toast
@@ -156,10 +159,12 @@ function ChatThreadPanelInner({
     }
   }, [conversationId]);
 
+  const userId = user?.id ?? null;
+
   // Full load: conversation detail + recent messages
   const fetchChat = useCallback(
     async (silent = false, refresh = false) => {
-      if (!user) return;
+      if (!userId) return;
       try {
         const url = `/api/conversations/${conversationId}${refresh ? "?refresh=1" : ""}`;
         const apply = (
@@ -189,14 +194,14 @@ function ChatThreadPanelInner({
           if (embedded) {
             setUnavailable(true);
           } else {
-            router.push("/social");
+            routerRef.current.push("/social");
           }
         }
       } catch (err) {
         console.error("Failed to fetch chat", err);
       }
     },
-    [user, conversationId, mergeServerMessages, notifyReadOnce, embedded, router]
+    [userId, conversationId, mergeServerMessages, notifyReadOnce, embedded]
   );
 
   // Load older message page via cursor (`?before=<oldestId>`)
@@ -206,7 +211,7 @@ function ChatThreadPanelInner({
     if (!oldestNonOptimistic) return;
     setIsLoadingOlder(true);
     try {
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/conversations/${conversationId}?before=${oldestNonOptimistic.id}`,
         { credentials: "include" }
       );
@@ -234,8 +239,9 @@ function ChatThreadPanelInner({
       return false;
     }
     try {
-      const res = await fetch(
-        `/api/conversations/${conversationId}/messages?after=${lastServerIdRef.current}`
+      const res = await apiFetch(
+        `/api/conversations/${conversationId}/messages?after=${lastServerIdRef.current}`,
+        { credentials: "include" }
       );
       if (res.ok) {
         const data = await res.json();
@@ -324,13 +330,13 @@ function ChatThreadPanelInner({
       }
     };
 
-    const initTimer = setTimeout(() => {
+    queueMicrotask(() => {
       if (cancelled) return;
       void fetchChat();
       if (!isHidden()) {
         startTimers();
       }
-    }, 0);
+    });
 
     const handleVisibilityChange = () => {
       if (isHidden()) {
@@ -345,7 +351,6 @@ function ChatThreadPanelInner({
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       cancelled = true;
-      clearTimeout(initTimer);
       resetPollingBackoffRef.current = null;
       stopTimers();
       document.removeEventListener("visibilitychange", handleVisibilityChange);

@@ -144,10 +144,10 @@ export async function POST(
       },
       warning: deleteOldRes.ok ? undefined : "Old storage asset could not be deleted automatically.",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[replace] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to replace background image." },
+      { error: "Failed to replace background image." },
       { status: 500 }
     );
   }

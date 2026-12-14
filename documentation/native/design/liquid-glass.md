@@ -1,6 +1,6 @@
 # Liquid Glass
 
-**4 December 2026, branch `native/liquid-glass`. Proposed until the owner reviews it.** This is the current contract for Liquid Glass, the seventh built-in theme of Sylf Native's [Aloft design system](README.md). Source wins if anything here disagrees: [`theme/glass.ts`](../../../native/packages/design-system/src/theme/glass.ts) and the axis tables in [`theme/axes.ts`](../../../native/packages/design-system/src/theme/axes.ts). Decisions and their reasons are in [ADR 0020](../decisions/0020-liquid-glass.md). Verification is in the [Liquid Glass report](../reports/2026-12-04-liquid-glass/README.md).
+**4 December 2026, branch `native/liquid-glass`. Proposed until the owner reviews it.** This is the current contract for Liquid Glass, the seventh built-in theme of Sylf Native's [Aloft design system](README.md). Source wins if anything here disagrees: [`theme/glass.ts`](../../../native/packages/design-system/src/theme/glass.ts) and the axis tables in [`theme/axes.ts`](../../../native/packages/design-system/src/theme/axes.ts). Decisions and their reasons are in [ADR 0020](../decisions/0020-liquid-glass.md). Verification is in the Liquid Glass report.
 
 Sylf Native only. The website's appearance settings are unchanged.
 
@@ -186,7 +186,7 @@ The in-app **Design System Showcase** has a Liquid Glass chapter (17): floating 
 | The renderer probe runs only for glass | No other theme creates a WebGL context |
 | Live glass emerges instead of fading | No backdrop snap, and no transparent ancestors that would cut the blur off |
 
-Measured in Electron on the Mac (design check, [report](../reports/2026-12-04-liquid-glass/README.md)): the Segmented lens flowing between tabs runs at p50 16.7 ms and p95 18.4 ms per frame, against 18.2 ms for the Signature marker; switching to and from Liquid Glass stays under the 300 ms budget like every theme.
+Measured in Electron on the Mac (design check, report): the Segmented lens flowing between tabs runs at p50 16.7 ms and p95 18.4 ms per frame, against 18.2 ms for the Signature marker; switching to and from Liquid Glass stays under the 300 ms budget like every theme.
 
 ## 10. Accessibility
 

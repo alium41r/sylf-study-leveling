@@ -37,40 +37,40 @@ export function AccountSettingsScreen() {
         </div>
 
         {/* Quick-Jump Section Navigation */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-6 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2 pb-3 mb-6">
           <a
             href="#identity"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
           >
             Identity
           </a>
           <a
             href="#security"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
           >
             Security
           </a>
           <a
             href="#privacy"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
           >
             Privacy
           </a>
           <a
             href="#connections"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
           >
             Connected
           </a>
           <a
             href="#sessions"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
           >
             Sessions
           </a>
           <a
             href="#danger"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-all bg-red-500/10 border border-red-500/30 text-red-400 hover:border-red-500 shrink-0"
+            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-red-500/10 border border-red-500/30 text-red-400 hover:border-red-500 shrink-0 whitespace-nowrap"
           >
             Danger Zone
           </a>

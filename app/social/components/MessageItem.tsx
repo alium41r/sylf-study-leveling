@@ -275,7 +275,7 @@ export const MessageItem = memo(function MessageItem({
                     key={emoji}
                     type="button"
                     onClick={() => handleToggleReaction(emoji)}
-                    className="p-1 hover:scale-125 transition-transform text-xs cursor-pointer select-none"
+                    className="p-1 hover:bg-[var(--aloft-hover,var(--sub-surface))] rounded transition-colors text-xs cursor-pointer select-none"
                     title={`React ${emoji}`}
                   >
                     {emoji}

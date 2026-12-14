@@ -127,7 +127,7 @@
 .eyebrowDot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full);
   background: var(--accent);
   box-shadow: 0 0 8px var(--accent-strong);
 }
@@ -178,11 +178,10 @@
   text-align: center;
   position: relative;
   overflow: hidden;
-  transition: all 220ms ease;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
 }
 
 .statCard:hover {
-  transform: translateY(-2px);
   border-color: var(--accent-mid);
   box-shadow: var(--card-shadow-hover);
 }
@@ -234,14 +233,13 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 180ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
 .navBtn:hover {
   background: var(--surface-hover);
   border-color: var(--accent-mid);
   color: var(--ink);
-  transform: scale(1.04);
 }
 
 .ghostBtn {
@@ -301,23 +299,17 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, opacity 180ms ease;
 }
 
 .btnPrimaryAction:hover {
   box-shadow: 0 0 20px var(--accent-mid);
-  transform: translateY(-1px);
   filter: brightness(1.04);
-}
-
-.btnPrimaryAction:active {
-  transform: scale(0.98);
 }
 
 .btnPrimaryAction:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
   box-shadow: none;
 }
 
@@ -345,12 +337,11 @@
   overflow: hidden;
   touch-action: manipulation;
   cursor: pointer;
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
 }
 
 .dayCell:hover {
-  transform: scale(1.04);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
   z-index: 10;
 }

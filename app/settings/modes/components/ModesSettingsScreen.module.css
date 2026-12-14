@@ -40,6 +40,8 @@
 }
 .directory {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .directoryHeading {
   display: flex;
@@ -286,7 +288,7 @@
 .timelineLegend i {
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full);
   background: var(--hub-accent);
 }
 .timelineLegend > span:nth-child(2) i {
@@ -413,7 +415,7 @@
   display: block;
   width: 13px;
   height: 13px;
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full);
   background: var(--text-secondary);
   transform: translateX(3px);
   transition:
@@ -510,17 +512,17 @@
 }
 @media (max-width: 900px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 26px;
   }
   .modeList {
     display: flex;
     flex-direction: row;
     gap: 9px;
+    max-width: 100%;
     overflow-x: auto;
     scroll-snap-type: x proximity;
-    padding: 4px 4px 12px;
-    margin-inline: -4px;
+    padding: 4px 0 12px;
     scrollbar-width: thin;
     scrollbar-color: var(--hub-line) transparent;
   }

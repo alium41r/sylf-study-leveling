@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    let { name, slug, description, layoutKey, sortOrder, isActive } = body;
+    const { description, layoutKey, sortOrder, isActive } = body;
+    let { name, slug } = body;
 
     if (!name || typeof name !== "string" || name.trim().length < 2) {
       return NextResponse.json(
@@ -79,10 +80,10 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ category }, { status: 201 });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-background-categories] POST error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to create category." },
+      { error: "Failed to create category." },
       { status: 500 }
     );
   }

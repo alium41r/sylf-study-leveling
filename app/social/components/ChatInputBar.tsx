@@ -134,7 +134,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
                   key={idx}
                   type="button"
                   onClick={() => handleInsertEmoji(emoji)}
-                  className="w-8 h-8 rounded-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] flex items-center justify-center text-lg hover:scale-125 transition-transform cursor-pointer select-none"
+                  className="w-8 h-8 rounded-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] flex items-center justify-center text-lg transition-colors cursor-pointer select-none"
                 >
                   {emoji}
                 </button>
@@ -178,7 +178,7 @@ export function ChatInputBar({ onSendMessage, isSending, disabled }: ChatInputBa
           type="button"
           onClick={handleSend}
           disabled={!content.trim() || isSending || disabled}
-          className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 active:translate-y-0.5 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-all shrink-0 shadow-[0_3px_0_var(--accent-primary-dark,var(--accent-primary))] active:shadow-[0_1px_0_var(--accent-primary-dark,var(--accent-primary))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
+          className="h-9 sm:h-10 px-3 sm:px-4 rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-opacity shrink-0 shadow-[0_3px_0_var(--accent-primary-dark,var(--accent-primary))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
           title="Send message (Enter)"
         >
           <span className="flex items-center gap-1.5">

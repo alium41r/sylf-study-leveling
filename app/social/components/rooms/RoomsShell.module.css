@@ -186,8 +186,7 @@
   transition:
     color var(--sr-dur-settle) var(--sr-ease-settle),
     background-color var(--sr-dur-settle) var(--sr-ease-settle),
-    border-color var(--sr-dur-settle) var(--sr-ease-settle),
-    transform var(--sr-dur-settle) var(--sr-ease-settle);
+    border-color var(--sr-dur-settle) var(--sr-ease-settle);
 }
 
 .arrangeTriggerPill:hover,
@@ -196,10 +195,6 @@
   background: var(--sr-raised);
   border-color: var(--sr-line-strong);
   outline: none;
-}
-
-.arrangeTriggerPill:active {
-  transform: scale(0.97);
 }
 
 .middleBodyRow {
@@ -565,8 +560,7 @@
   flex-shrink: 0;
   transition:
     background-color var(--sr-dur-settle) var(--sr-ease-settle),
-    color var(--sr-dur-settle) var(--sr-ease-settle),
-    transform var(--sr-dur-settle) var(--sr-ease-settle);
+    color var(--sr-dur-settle) var(--sr-ease-settle);
 }
 
 .dockBtnCompact {
@@ -637,7 +631,7 @@
 /* Aloft Marker */
 .markerHorizontal {
   position: absolute;
-  bottom: -4px;
+  bottom: 2px;
   left: 50%;
   transform: translateX(-50%);
   width: var(--aloft-marker-width, 6px);

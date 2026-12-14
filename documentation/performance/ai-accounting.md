@@ -1,6 +1,6 @@
 # AI dispatch accounting
 
-Current implementation: `lib/ai/telemetry.ts`, `lib/ai/usage-logger.ts`, shared provider adapters, and the native Gemini dispatch wrapper. The [October 15 implementation report](reports/2026-10-15-ai-efficiency/report.md) records verification and limitations.
+Current implementation: `lib/ai/telemetry.ts`, `lib/ai/usage-logger.ts`, shared provider adapters, and the native Gemini dispatch wrapper. The October 15 implementation report records verification and limitations.
 
 ## Coverage and lifecycle
 
@@ -28,4 +28,4 @@ When the provider omits its cache breakdown, token cost assumes uncached input; 
 
 Receipts contain authenticated ownership plus numeric/fixed operational metadata, never conversation text, documents, search queries, credentials or raw provider errors. Owner scoping remains enforced by the existing authenticated API.
 
-Migration `20261015130000_ai_dispatch_telemetry` was applied to the configured Supabase project through `prisma migrate deploy` on October 15, 2026. All 29 telemetry columns match the current Prisma schema, indexes/constraints/permissions are preserved, and no pending or failed migrations remain. Prisma was regenerated; schema build version is 32. [Hosted verification](reports/2026-10-15-ai-telemetry-migration/report.md) covers rollback-only logging/cost/chat checks and separate, pre-existing schema differences outside telemetry. Any other environment still needs this migration before the updated application code.
+Migration `20261015130000_ai_dispatch_telemetry` was applied to the configured Supabase project through `prisma migrate deploy` on October 15, 2026. All 29 telemetry columns match the current Prisma schema, indexes/constraints/permissions are preserved, and no pending or failed migrations remain. Prisma was regenerated; schema build version is 32. Hosted verification covers rollback-only logging/cost/chat checks and separate, pre-existing schema differences outside telemetry. Any other environment still needs this migration before the updated application code.

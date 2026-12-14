@@ -261,14 +261,13 @@
   place-items: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1), color 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .playBtn:hover {
   background: var(--accent-strong);
   color: var(--accent-contrast);
   border-color: var(--accent-strong);
-  transform: scale(1.06);
   box-shadow: 0 0 14px var(--accent-dim);
 }
 
@@ -490,23 +489,17 @@
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, opacity 180ms ease;
 }
 
 .btnPrimaryAction:hover {
   box-shadow: 0 0 20px var(--accent-mid);
-  transform: translateY(-1px);
   filter: brightness(1.04);
-}
-
-.btnPrimaryAction:active {
-  transform: scale(0.98);
 }
 
 .btnPrimaryAction:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
   box-shadow: none;
 }
 

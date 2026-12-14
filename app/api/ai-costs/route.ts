@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
+import { TimezoneService } from "@/lib/timezone-service";
+import { getUserTimezone } from "@/lib/timezone-server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +24,8 @@ export async function GET(req: NextRequest) {
 
     const userId = session.userId;
 
-    const dayStart = new Date();
-    dayStart.setHours(0, 0, 0, 0);
+    const userTimezone = await getUserTimezone(userId).catch(() => "UTC");
+    const dayStart = TimezoneService.getStartOfDayUTC(userTimezone);
     const weekStart = new Date(dayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
 
     const rows = await prisma.aiUsageLog.findMany({

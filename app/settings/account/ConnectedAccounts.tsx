@@ -63,6 +63,16 @@ interface ConnectedAccountInfo {
   linkedAt?: string;
 }
 
+function buildConnectionsMap(
+  list: ConnectedAccountInfo[]
+): Record<string, ConnectedAccountInfo> {
+  const map: Record<string, ConnectedAccountInfo> = {};
+  list.forEach((c: ConnectedAccountInfo) => {
+    map[c.provider.toLowerCase()] = c;
+  });
+  return map;
+}
+
 export default function ConnectedAccounts() {
   const [connections, setConnections] = useState<Record<string, ConnectedAccountInfo>>({});
   const [, setIsLoading] = useState(true);
@@ -77,55 +87,99 @@ export default function ConnectedAccounts() {
     providerId: null,
   });
 
-  const fetchConnections = useCallback(async () => {
+  const fetchConnections = useCallback(async (isActive?: () => boolean) => {
+    const active = isActive ?? (() => true);
     try {
       const data = await fetchCachedJSON<{ connections?: ConnectedAccountInfo[] }>(
         "/api/user/connections",
         { credentials: "include" },
-        { ttlMs: 30_000, staleMs: 120_000 }
+        {
+          ttlMs: 30_000,
+          staleMs: 120_000,
+          onUpdate: (fresh) => {
+            if (active() && fresh?.connections) {
+              setConnections(buildConnectionsMap(fresh.connections));
+            }
+          },
+        }
       );
-      if (data?.connections) {
-        const map: Record<string, ConnectedAccountInfo> = {};
-        data.connections.forEach((c: ConnectedAccountInfo) => {
-          map[c.provider.toLowerCase()] = c;
-        });
-        setConnections(map);
+      if (active() && data?.connections) {
+        setConnections(buildConnectionsMap(data.connections));
       }
     } catch (err) {
       console.error("Failed to load connections:", err);
     } finally {
-      setIsLoading(false);
+      if (active()) {
+        setIsLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    let active = true;
+
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       const connected = searchParams.get("connected");
       const error = searchParams.get("error");
-      if (connected) {
-        setSuccessMessage(`Successfully connected your ${connected.toUpperCase()} account.`);
+      if (connected || error) {
         const url = new URL(window.location.href);
-        url.searchParams.delete("connected");
+        if (connected) {
+          url.searchParams.delete("connected");
+          invalidateClientCache("/api/user/connections");
+        }
+        if (error) {
+          url.searchParams.delete("error");
+        }
         window.history.replaceState({}, "", url.toString());
-        invalidateClientCache("/api/user/connections");
-        fetchConnections();
-      }
-      if (error) {
-        setErrorMessage(decodeURIComponent(error));
-        const url = new URL(window.location.href);
-        url.searchParams.delete("error");
-        window.history.replaceState({}, "", url.toString());
+        queueMicrotask(() => {
+          if (!active) return;
+          if (connected) {
+            setSuccessMessage(`Successfully connected your ${connected.toUpperCase()} account.`);
+          }
+          if (error) {
+            setErrorMessage(decodeURIComponent(error));
+          }
+        });
       }
     }
-  }, [fetchConnections]);
 
-  useEffect(() => {
-    fetchConnections();
-  }, [fetchConnections]);
+    const loadInitial = async () => {
+      try {
+        const data = await fetchCachedJSON<{ connections?: ConnectedAccountInfo[] }>(
+          "/api/user/connections",
+          { credentials: "include" },
+          {
+            ttlMs: 30_000,
+            staleMs: 120_000,
+            onUpdate: (fresh) => {
+              if (active && fresh?.connections) {
+                setConnections(buildConnectionsMap(fresh.connections));
+              }
+            },
+          }
+        );
+        if (active && data?.connections) {
+          setConnections(buildConnectionsMap(data.connections));
+        }
+      } catch (err) {
+        console.error("Failed to load connections:", err);
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void loadInitial();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleConnect = (providerId: string) => {
-    window.location.href = `/api/auth/oauth/${providerId}`;
+    window.location.assign(`/api/auth/oauth/${providerId}`);
   };
 
   const handleDisconnectClick = (providerId: string) => {
@@ -183,19 +237,19 @@ export default function ConnectedAccounts() {
           return (
             <div
               key={provider.id}
-              className="p-4 rounded-xl border border-[var(--sub-border)] bg-[var(--sub-surface)] flex items-center justify-between gap-3 transition-colors hover:border-[var(--line)]"
+              className="p-4 rounded-xl border border-[var(--sub-border)] bg-[var(--sub-surface)] flex flex-wrap items-center justify-between gap-3 transition-colors hover:border-[var(--line)] min-w-0"
             >
-              <div className="flex items-center gap-3.5 min-w-0">
+              <div className="flex items-center gap-3.5 min-w-0 flex-1">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-[var(--sub-border)] bg-[var(--chip-bg)]">
                   {provider.icon}
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h4 className="font-sans font-bold text-sm text-[var(--ink)]">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center flex-wrap gap-1.5 sm:gap-2 min-w-0">
+                    <h4 className="font-sans font-bold text-sm text-[var(--ink)] truncate">
                       {provider.name}
                     </h4>
                     <span
-                      className={`text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border ${
+                      className={`text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border shrink-0 whitespace-nowrap ${
                         isConnected
                           ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-500"
                           : "bg-[var(--chip-bg)] border-[var(--sub-border)] text-[var(--muted)]"

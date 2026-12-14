@@ -245,7 +245,16 @@ export function StatsSettingsScreen() {
     fetchCachedJSON<DetailedStats>(
       "/api/user/detailed-stats",
       {},
-      { ttlMs: 30_000, staleMs: 300_000, forceFresh: attempt > 0 }
+      {
+        ttlMs: 30_000,
+        staleMs: 300_000,
+        forceFresh: attempt > 0,
+        onUpdate: (updated) => {
+          if (active && updated) {
+            setResponse({ key: requestKey, data: updated, error: false });
+          }
+        },
+      }
     )
       .then((result) => {
         if (active) {

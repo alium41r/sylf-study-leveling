@@ -75,6 +75,24 @@ export default function OnboardingFlow() {
   // Determine if user authenticated through Google (no password set)
   const isGoogleSignup = user ? user.hasPassword === false : false;
 
+  const handleUsernameChange = useCallback((nextUsername: string) => {
+    setScholarUsername(nextUsername);
+    if (!isGoogleSignup) return;
+    if (!nextUsername) {
+      setUsernameStatus("idle");
+      setUsernameMsg("");
+    } else if (nextUsername.length < 3) {
+      setUsernameStatus("invalid");
+      setUsernameMsg("Handle must be at least 3 characters.");
+    } else if (!/^[a-z0-9_]+$/.test(nextUsername)) {
+      setUsernameStatus("invalid");
+      setUsernameMsg("Use lowercase letters, numbers, and underscores only.");
+    } else {
+      setUsernameStatus("checking");
+      setUsernameMsg("Checking availability...");
+    }
+  }, [isGoogleSignup]);
+
   // Debounced live username availability check
   useEffect(() => {
     if (!isGoogleSignup) return;
@@ -83,31 +101,25 @@ export default function OnboardingFlow() {
       clearTimeout(usernameDebounceRef.current);
     }
 
-    if (!scholarUsername) {
-      setUsernameStatus("idle");
-      setUsernameMsg("");
+    if (!scholarUsername || scholarUsername.length < 3 || !/^[a-z0-9_]+$/.test(scholarUsername)) {
       return;
     }
 
-    if (scholarUsername.length < 3) {
-      setUsernameStatus("invalid");
-      setUsernameMsg("Handle must be at least 3 characters.");
-      return;
-    }
-
-    if (!/^[a-z0-9_]+$/.test(scholarUsername)) {
-      setUsernameStatus("invalid");
-      setUsernameMsg("Use lowercase letters, numbers, and underscores only.");
-      return;
-    }
-
-    setUsernameStatus("checking");
-    setUsernameMsg("Checking availability...");
+    const controller = new AbortController();
+    let active = true;
 
     usernameDebounceRef.current = setTimeout(async () => {
+      if (active) {
+        setUsernameStatus("checking");
+        setUsernameMsg("Checking availability...");
+      }
       try {
-        const res = await fetch(`/api/auth/check-username?username=${encodeURIComponent(scholarUsername)}`);
+        const res = await fetch(
+          `/api/auth/check-username?username=${encodeURIComponent(scholarUsername)}`,
+          { signal: controller.signal }
+        );
         const data = await res.json();
+        if (!active || controller.signal.aborted) return;
         if (data.available) {
           setUsernameStatus("available");
           setUsernameMsg("✓ Handle is available");
@@ -115,13 +127,16 @@ export default function OnboardingFlow() {
           setUsernameStatus("taken");
           setUsernameMsg(data.error || "This handle is already taken.");
         }
-      } catch {
+      } catch (err) {
+        if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
         setUsernameStatus("idle");
         setUsernameMsg("");
       }
     }, 350);
 
     return () => {
+      active = false;
+      controller.abort();
       if (usernameDebounceRef.current) clearTimeout(usernameDebounceRef.current);
     };
   }, [scholarUsername, isGoogleSignup]);
@@ -234,7 +249,7 @@ export default function OnboardingFlow() {
             usernameStatus={usernameStatus}
             usernameMsg={usernameMsg}
             onNameChange={setScholarName}
-            onUsernameChange={setScholarUsername}
+            onUsernameChange={handleUsernameChange}
             onPasswordChange={setScholarPassword}
             onToggleShowPassword={() => setShowPassword(!showPassword)}
             onNext={() => setCurrentStep("SUBJECTS")}

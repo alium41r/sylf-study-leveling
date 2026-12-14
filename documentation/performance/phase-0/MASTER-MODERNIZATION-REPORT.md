@@ -2,7 +2,7 @@
 
 **Status:** audit and architecture deliverable; no roadmap implementation. **Measurement dates:** 11 and 14 September 2026. **Source anchor:** Sep 14 production build plus source inventory at 13:45:57 UTC. This report covers the web application. The recently added shared mobile screens and API transport are considered integration constraints; native Android performance was not profiled.
 
-**Concurrent work:** application files continued changing after that inventory. A new `lib/motion.ts`, root `MotionConfig reducedMotion="user"`, planner exit changes and settings migration were observed afterward. They belong to other work, have not been benchmarked here, and must be reconciled before implementing this roadmap. The motion inventory below describes the measured build and explicitly notes these newer developments. See the [source drift record](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/source-drift-20260914.json). Source links open the live files, which may now differ from the recorded hashes.
+**Concurrent work:** application files continued changing after that inventory. A new `lib/motion.ts`, root `MotionConfig reducedMotion="user"`, planner exit changes and settings migration were observed afterward. They belong to other work, have not been benchmarked here, and must be reconciled before implementing this roadmap. The motion inventory below describes the measured build and explicitly notes these newer developments. See the source drift record. Source links open the live files, which may now differ from the recorded hashes.
 
 ## 1. Findings and evidence quality
 
@@ -83,7 +83,7 @@ Times measure browser fetch through full response-body receipt. Sizes are decode
 
 All 55 requests returned HTTP 200. Goals and quests were empty for this session: those timings do not establish populated-list performance. Browser-to-server is local while server-to-DB crosses the network. Production colocation, compression, caches and cardinality will change results. Repeated decoding of large account/social responses remains relevant even when latency improves with colocation.
 
-The follow-up [payload attribution](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/payloads-20260914.json) identifies the large fields without retaining their values. Stats contains a **121,991 B inline banner** and **19,839 B inline avatar**, together **99.3%** of its JSON. Five friends contain **197,013 B** of inline avatars (**98.6%** of that response). Eight conversations repeat **484,898 B** of inline image fields (**98.5%**). This is a measured media-representation problem, not simply a consequence of large lists. Store versioned images behind appropriate object-storage/CDN URLs, return a small avatar thumbnail reference, and omit the banner from shell/roster projections. Preserve access rules for private images and existing images during a staged migration; do not dump private media into an unprotected bucket for speed.
+The follow-up payload attribution identifies the large fields without retaining their values. Stats contains a **121,991 B inline banner** and **19,839 B inline avatar**, together **99.3%** of its JSON. Five friends contain **197,013 B** of inline avatars (**98.6%** of that response). Eight conversations repeat **484,898 B** of inline image fields (**98.5%**). This is a measured media-representation problem, not simply a consequence of large lists. Store versioned images behind appropriate object-storage/CDN URLs, return a small avatar thumbnail reference, and omit the banner from shell/roster projections. Preserve access rules for private images and existing images during a staged migration; do not dump private media into an unprotected bucket for speed.
 
 Separate unauthenticated HTTP probes returned the expected `/dashboard` redirect and stats 401. They are retained as diagnostics, not mixed with authenticated timings. Public acoustics is a cached successful GET even without authentication.
 
@@ -111,7 +111,7 @@ Native browser controls were intermittent and did not yield a complete authentic
 
 ## 3. User bootstrap and navigation waterfalls
 
-Relevant sources: [root layout](/Users/aliumair/Desktop/sylf/app/layout.tsx), [AuthProvider](/Users/aliumair/Desktop/sylf/app/components/AuthProvider.tsx), [auth server](/Users/aliumair/Desktop/sylf/lib/auth-server.ts), [stats route](/Users/aliumair/Desktop/sylf/app/api/user/stats/route.ts), [DashboardScreen](/Users/aliumair/Desktop/sylf/app/dashboard/components/DashboardScreen.tsx).
+Relevant sources: root layout, AuthProvider, auth server, stats route, DashboardScreen.
 
 ```mermaid
 sequenceDiagram
@@ -165,7 +165,7 @@ Actual latency is code transfer/execution plus API/DB work. Perceived latency is
 
 ## 4. Frontend data and cache architecture
 
-The current inventory covers **411 app/lib TS/TSX/CSS files, 165 direct `fetch` call sites and 30 `fetchCachedJSON` sites**. These are static call sites, not runtime request counts. The artifact includes every detected site and import, including mutation and server fetches. Primary sources: [client cache](/Users/aliumair/Desktop/sylf/lib/client-data-cache.ts), [API transport](/Users/aliumair/Desktop/sylf/lib/api-transport.ts), [inventory](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/current-20260914/frontend-inventory.json).
+The current inventory covers **411 app/lib TS/TSX/CSS files, 165 direct `fetch` call sites and 30 `fetchCachedJSON` sites**. These are static call sites, not runtime request counts. The artifact includes every detected site and import, including mutation and server fetches. Primary sources: client cache, API transport, inventory.
 
 | Owner | Data / current behavior | Architectural issue |
 |---|---|---|
@@ -184,7 +184,7 @@ The current inventory covers **411 app/lib TS/TSX/CSS files, 165 direct `fetch` 
 
 ### Reproduced cache failures
 
-The [cache reproduction artifact](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/cache-reproductions-20260914.json) tests the actual module with a controlled clock/network:
+The cache reproduction artifact tests the actual module with a controlled clock/network:
 
 1. Two simultaneous URL-keyed reads make one request; the same reads with `storageKey: social:friends:7` make **two**. Lookup uses the cache key while insertion/deletion of the in-flight entry uses URL.
 2. A stale read returns version 1. Background work stores version 2, but the original mounted reader still has version 1. Only a later read sees version 2.
@@ -212,7 +212,7 @@ Mutations should update the canonical resource, then invalidate dependent aggreg
 
 ## 5. React rendering and lifecycle audit
 
-Sources: [AcousticsContext](/Users/aliumair/Desktop/sylf/app/components/AcousticsContext.tsx), [FocusScreen](/Users/aliumair/Desktop/sylf/app/focus/components/FocusScreen.tsx), [party hook](/Users/aliumair/Desktop/sylf/app/hooks/useFocusPartyRealtime.ts), [party context](/Users/aliumair/Desktop/sylf/app/social/components/focus-party/FocusPartyContext.tsx), [diagnostic tests](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/render-diagnostics.test.tsx).
+Sources: AcousticsContext, FocusScreen, party hook, party context, diagnostic tests.
 
 | Surface | Finding | Treatment and proof needed |
 |---|---|---|
@@ -288,7 +288,7 @@ Migrate one surface at a time: System Hub as the first modal host, then notifica
 
 ## 8. AI chat, DMs, groups and social
 
-Sources: [DM/group page](/Users/aliumair/Desktop/sylf/app/social/chat/[conversationId]/page.tsx), [conversation APIs](/Users/aliumair/Desktop/sylf/app/api/conversations), [SystemOverlay](/Users/aliumair/Desktop/sylf/app/components/system/SystemOverlay.tsx), [AI conversation panel](/Users/aliumair/Desktop/sylf/app/system/components/ConversationPanel.tsx), [AI chat endpoint](/Users/aliumair/Desktop/sylf/app/api/system-messages/chat/route.ts).
+Sources: DM/group page, conversation APIs, SystemOverlay, AI conversation panel, AI chat endpoint.
 
 ### DM and group timeline
 
@@ -322,7 +322,7 @@ Notifications read preferences, fetch a bounded 50-row window, then filter and r
 
 ## 9. Character Studio, media and assets
 
-Sources: [CharacterRenderer](/Users/aliumair/Desktop/sylf/app/components/character/CharacterRenderer.tsx), [CharacterStudioView](/Users/aliumair/Desktop/sylf/app/locker/components/identity/CharacterStudioView.tsx), [background hook](/Users/aliumair/Desktop/sylf/app/focus/hooks/useFocusBackground.ts), [asset inventory](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/current-20260914/bundle-assets.json).
+Sources: CharacterRenderer, CharacterStudioView, background hook, asset inventory.
 
 The public asset directory contains about **140.8 MB across 150 files** in the measurement inventory, including the temporary audit page. This is storage footprint, not a page download. Some raster sources are large: scholar-elena PNG is **8.78 MB, 1920×2400**, approximately **18.4 MB** for one RGBA decode; celestial-mage-lyra is **3000×3000**, approximately **36 MB** for one decoded frame. Browser texture/copy overhead can add more. Those images are not proven to be simultaneously loaded.
 
@@ -359,7 +359,7 @@ Connection establishment took **711 ms**. Row estimates were User 119, Message 9
 
 ### Pooling, caches and rate limits
 
-[Prisma setup](/Users/aliumair/Desktop/sylf/lib/prisma.ts) uses a pg adapter pool, max **20 production / 10 development**, 5 s connection timeout and 30 s requested statement timeout. Module singleton reuse in production is normal; absence of a development-style global assignment in production does not imply a new client per request. Development schema-reset/disconnect and repeated error-listener behavior are risks to inspect, not established production leaks.
+Prisma setup uses a pg adapter pool, max **20 production / 10 development**, 5 s connection timeout and 30 s requested statement timeout. Module singleton reuse in production is normal; absence of a development-style global assignment in production does not imply a new client per request. Development schema-reset/disconnect and repeated error-listener behavior are risks to inspect, not established production leaks.
 
 The configured URL used port **6543**. The probe found startup defaults of read-only **off** and statement timeout **2 min** despite startup options; explicit transaction-local settings were effective. Therefore verify timeout enforcement through this pooler before assuming the app's 30 s startup option works. The sampled DB allowed **60** backend connections and showed 9 idle, 1 active audit connection and 7 state-null entries. This is not saturation evidence. Client pool capacity, pooler client limits and backend DB connections are different quantities; do not claim a hard three-instance capacity by dividing 60 by 20.
 
@@ -369,7 +369,7 @@ The Upstash limiter uses fixed-window style `SET NX`/expiry plus increment, desp
 
 ## 11. Realtime lifecycle and capacity
 
-Sources: [Supabase browser client](/Users/aliumair/Desktop/sylf/lib/supabase-browser.ts), [Postgres changes hook](/Users/aliumair/Desktop/sylf/app/hooks/usePostgresChanges.ts), [presence hook](/Users/aliumair/Desktop/sylf/app/hooks/useRealtimePresence.ts), [party hook](/Users/aliumair/Desktop/sylf/app/hooks/useFocusPartyRealtime.ts).
+Sources: Supabase browser client, Postgres changes hook, presence hook, party hook.
 
 | Context | Logical channels in source | Timing/cleanup and concern |
 |---|---|---|
@@ -703,20 +703,20 @@ Before starting a phase, reconcile this snapshot with concurrent mobile and moti
 
 ## 18. Evidence index, commands and handoff
 
-All audit additions are under [this Phase 0 directory](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0). Temporary browser-only measurement HTML was served locally and removed from `public` after collection. The source HTML remains here as a repeatable diagnostic, not an application feature. Existing user changes were not reverted or refactored.
+All audit additions are under this Phase 0 directory. Temporary browser-only measurement HTML was served locally and removed from `public` after collection. The source HTML remains here as a repeatable diagnostic, not an application feature. Existing user changes were not reverted or refactored.
 
 | Evidence | File |
 |---|---|
-| Production public Lighthouse | [lighthouse-public-mobile.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/lighthouse-public-mobile.json) |
-| Authenticated API samples | [authenticated-20260914.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/authenticated-20260914.json) |
-| Payload field-size attribution | [payloads-20260914.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/payloads-20260914.json) |
-| Read-only DB timing/plans/publication | [database.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/database.json) |
-| Current bundle/assets/manifests | [bundle-assets.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/current-20260914/bundle-assets.json) |
-| Current source hashes/fetch/import inventory | [frontend-inventory.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/current-20260914/frontend-inventory.json) |
-| Cache reproductions | [cache-reproductions-20260914.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/cache-reproductions-20260914.json) |
-| React structural profiling | [render-diagnostics.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/render-diagnostics.json) |
-| Host/build environment | [environment-20260914.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/environment-20260914.json) |
-| Concurrent source changes | [source-drift-20260914.json](/Users/aliumair/Desktop/sylf/documentation/performance/phase-0/artifacts/source-drift-20260914.json) |
+| Production public Lighthouse | lighthouse-public-mobile.json |
+| Authenticated API samples | authenticated-20260914.json |
+| Payload field-size attribution | payloads-20260914.json |
+| Read-only DB timing/plans/publication | database.json |
+| Current bundle/assets/manifests | bundle-assets.json |
+| Current source hashes/fetch/import inventory | frontend-inventory.json |
+| Cache reproductions | cache-reproductions-20260914.json |
+| React structural profiling | render-diagnostics.json |
+| Host/build environment | environment-20260914.json |
+| Concurrent source changes | source-drift-20260914.json |
 | Build and diagnostic output | `artifacts/build.log`, `build-20260914.log`, `analyze.log`, `render-tests.log`, `static-20260914.log` |
 
 The older un-suffixed source/cache/bundle artifacts and unauthenticated HTTP probes preserve the Sep 11 baseline. Logs may be excluded by repository ignore rules; the JSON evidence and this report are the durable audit deliverables. Record/retain analyzer output outside `.next` when rerunning it because a subsequent build replaces that directory.

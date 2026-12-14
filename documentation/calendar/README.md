@@ -1,6 +1,6 @@
 # Calendar
 
-**22 October deployment update:** all Calendar SQL migrations are recorded as applied following the [database audit](../infrastructure/reports/2026-10-22-database-migrations/report.md). Existing columns, indexes, generated projections, triggers, permissions and data were verified before history reconciliation. The current shared Prisma schema cache version is 38; provider-account and scheduler acceptance below remain separate requirements.
+**22 October deployment update:** all Calendar SQL migrations are recorded as applied following the database audit. Existing columns, indexes, generated projections, triggers, permissions and data were verified before history reconciliation. The current shared Prisma schema cache version is 38; provider-account and scheduler acceptance below remain separate requirements.
 
 Sylf's calendar combines personal events, connected calendars and daily notes with the existing study schedule. The shared web/mobile entry point remains `app/components/Calendar/StudyCalendar.tsx`; it composes `app/calendar/components/CalendarWorkspace.tsx`.
 
@@ -44,7 +44,7 @@ Version 1/2 notebook readers, semantic annotation anchors and serial note recove
 
 Run `npm run test -- --run __tests__/calendar __tests__/planner/client-boundary.test.ts`, changed-file ESLint, web typecheck/build, and mobile build/verification. `node scripts/test/test-calendar-postgres.mjs` runs the focused persistence suite on disposable Docker PostgreSQL and never reads a hosted database URL. Without its dedicated test URL, the database suite is intentionally skipped by the ordinary test command.
 
-See the [Phase 1 report](reports/phase-1/report.md), [Phase 2 report](reports/phase-2/report.md), and [Phase 3 report](reports/phase-3/report.md) for dated implementation and verification evidence. Phase 2 resolves the earlier appearance import blocker using the existing contrast helper.
+See the Phase 1 report, Phase 2 report, and Phase 3 report for dated implementation and verification evidence. Phase 2 resolves the earlier appearance import blocker using the existing contrast helper.
 
 ## Sylvie calendar assistance (Phase 4)
 
@@ -58,7 +58,7 @@ Calendar proposals are bound to the existing user/session/message signature and 
 
 Study generation/replanning still uses **Review in Planner**, including when calendar questions need a grounded recommendation first. Existing guarded quest tools remain available for explicit task requests, and linked-plan rejection explains the Planner review route. Personal events never directly reserve or rewrite Planner capacity. No unfinished Planner V2 functionality is enabled. Basic assistance is available without Advanced Options; optional workload presentation still uses existing account preferences. There are no proactive AI notifications or automatic schedule changes.
 
-See [Phase 4 implementation, verification and handoff](reports/phase-4/report.md). Main owners: `lib/ai/sylvie/calendar-contracts.ts`, `calendar-tools.ts`, `turn-context.ts`, the existing chat executor/route, `lib/calendar/personal-service.ts`, and `lib/calendar/intelligence.ts`.
+See Phase 4 implementation, verification and handoff. Main owners: `lib/ai/sylvie/calendar-contracts.ts`, `calendar-tools.ts`, `turn-context.ts`, the existing chat executor/route, `lib/calendar/personal-service.ts`, and `lib/calendar/intelligence.ts`.
 
 ## Connected calendars (Phase 5)
 
@@ -66,7 +66,7 @@ Google Calendar and Outlook extend the existing event service, views and floatin
 
 `readUnifiedCalendarEvents` composes native and provider projections for display/intelligence; `readPersonalEvents` remains native-only for reminders. Incomplete/stale external coverage pauses free-time claims. The same signed Sylvie confirmations dispatch external changes, returning success only on provider acknowledgement and pending status otherwise. Schema cache version is **35**; migration `20261018020000_external_calendars` adds seven backend-only tables. Provider adapters and bounded worker live under `lib/calendar/external/`. Existing Planner authority is unchanged.
 
-The implementation and mocked/isolated validation are in this checkout. Real provider-account qualification, deployment and a production scheduler remain required. See the [Phase 5 architecture and validation report](reports/phase-5/report.md) and [exact provider/deployment setup guide](reports/phase-5/setup.md). Phase 6 adds native event-only collaboration and optional local handwriting recognition below; external-account qualification remains postponed.
+The implementation and mocked/isolated validation are in this checkout. Real provider-account qualification, deployment and a production scheduler remain required. See the Phase 5 architecture and validation report and exact provider/deployment setup guide. Phase 6 adds native event-only collaboration and optional local handwriting recognition below; external-account qualification remains postponed.
 
 
 ## Notebook intelligence and collaboration (Phase 6)
@@ -83,10 +83,10 @@ The implementation and mocked/isolated validation are in this checkout. Real pro
 
 The existing Sylvie gains `searchCalendarNotes` (up to eight private excerpts) and shared destinations/roles in `getCalendarConnections`. Existing read/event/proposal tools understand shared metadata and permissions. Shared writes retain signed confirmation and disclose the destination to the user. Search uses bounded canonical services; no new assistant, model routing or AI backend exists.
 
-Migration `20261018030000_calendar_completion`, generated Prisma client and schema cache version **36** are required. `npm run dev`, `npm run build` and mobile build scripts prepare the separate optional recognition worker/runtime through `scripts/build/build-calendar-recognition.mjs`; these generated assets must be deployed with `public/`. See [Phase 6 implementation, security, performance and final handoff](reports/phase-6/report.md). **The six implementation phases do not establish full production readiness: Phase 5 credentials, deployment/scheduler configuration and real Google/Outlook account tests remain mandatory.** Model-card licensing and physical stylus/WebView qualification are also recorded in that report.
+Migration `20261018030000_calendar_completion`, generated Prisma client and schema cache version **36** are required. `npm run dev`, `npm run build` and mobile build scripts prepare the separate optional recognition worker/runtime through `scripts/build/build-calendar-recognition.mjs`; these generated assets must be deployed with `public/`. See Phase 6 implementation, security, performance and final handoff. **The six implementation phases do not establish full production readiness: Phase 5 credentials, deployment/scheduler configuration and real Google/Outlook account tests remain mandatory.** Model-card licensing and physical stylus/WebView qualification are also recorded in that report.
 
 ## Headless Planner V2 capacity
 
-[Planner Phase B Step 4](../planner/reports/2026-10-26-ai-first-phase-b-step4/README.md) adds a compiler-v2-only capacity consumer. The production/v1 behavior described above stays unchanged. With explicitly accepted study windows, `lib/calendar/planning.ts` reads existing private/shared/external tables inside the Planner transaction, reusing Calendar's DTO, recurrence, override, civil-time and 30-minute coverage rules. It never requests sync, reads credentials/notes, writes Calendar data or calls a provider. Planning inclusion is independent of visibility; active shared membership is required. Pending external mutations and incomplete/stale/disconnected included sources prevent free-time claims.
+Planner Phase B Step 4 adds a compiler-v2-only capacity consumer. The production/v1 behavior described above stays unchanged. With explicitly accepted study windows, `lib/calendar/planning.ts` reads existing private/shared/external tables inside the Planner transaction, reusing Calendar's DTO, recurrence, override, civil-time and 30-minute coverage rules. It never requests sync, reads credentials/notes, writes Calendar data or calls a provider. Planning inclusion is independent of visibility; active shared membership is required. Pending external mutations and incomplete/stale/disconnected included sources prevent free-time claims.
 
 Planner retains opaque source fingerprints and busy intervals, then combines them with its existing actual/remaining/protected workload ledgers and allocator. Calendar events remain Calendar records; time blocks do not confer study-window consent. Internal interval witnesses are feasibility evidence, not appointments. Explicit versioned refresh and live source/currentness checks retain historical capacity without rewriting it. V2 publication and atomic ApplyService remain gated pending their later full live validation. See the [current capacity contract](../planner/AI_FIRST_FOUNDATION.md#calendar-capacity).

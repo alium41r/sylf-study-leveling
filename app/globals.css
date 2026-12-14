@@ -101,7 +101,7 @@
   --card-shadow: none;
 
   /* Spacing */
-  --spaces-rail-width: 80px; /* The Spaces rail, centred under the switcher's corner icon */
+  --spaces-rail-width: 84px; /* The Spaces rail, centred under the switcher's corner icon */
 
   /* Liquid Glass Tokens (UI/UX Pro Max Architecture) */
   --glass-liquid-bg: rgba(13, 17, 28, 0.68);
@@ -354,6 +354,27 @@ body.static-viewport #app-bg-layer {
     touch-action: manipulation;
   }
 
+  /* Controls never start a text selection or a drag: a few pixels of travel between press and release would otherwise
+     turn the click into a selection (or a link drag) and the browser drops it. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [role="radio"] {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  nav a,
+  a[role="button"],
+  a[role="tab"],
+  button img,
+  a[role="button"] img,
+  nav a img {
+    -webkit-user-drag: none;
+  }
+
   /* Mobile scroll container containment */
   .no-scrollbar::-webkit-scrollbar {
     display: none;
@@ -469,6 +490,7 @@ h1, h2 {
   font-weight: 600;
   letter-spacing: var(--aloft-voice-tracking, 0);
   text-transform: var(--aloft-voice-case, none);
+  text-rendering: geometricPrecision;
 }
 h3, h4, h5, h6 {
   font-family: var(--aloft-font-interface, system-ui, sans-serif);
@@ -610,17 +632,16 @@ h3, h4, h5, h6 {
   letter-spacing: 0.05em;
   border: none;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, box-shadow;
+  /* Press and hover never move or resize the button: a box that shifts between mousedown and mouseup loses the click. */
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.12s ease;
 }
 
 .btn-primary:hover {
   box-shadow: var(--glow-purple);
-  transform: translateY(-1px);
 }
 
 .btn-primary:active {
-  transform: scale(0.97) translateY(0);
+  filter: brightness(0.92);
 }
 
 .btn-secondary {
@@ -635,18 +656,16 @@ h3, h4, h5, h6 {
   letter-spacing: 0.05em;
   border: 1px solid var(--border-active);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, background, box-shadow;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.12s ease;
 }
 
 .btn-secondary:hover {
   background: var(--accent-primary-dim);
   box-shadow: var(--glow-purple);
-  transform: translateY(-1px);
 }
 
 .btn-secondary:active {
-  transform: scale(0.97) translateY(0);
+  filter: brightness(0.92);
 }
 
 .btn-danger {
@@ -661,17 +680,15 @@ h3, h4, h5, h6 {
   letter-spacing: 0.05em;
   border: none;
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, box-shadow;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), filter 0.12s ease;
 }
 
 .btn-danger:hover {
   box-shadow: var(--glow-red);
-  transform: translateY(-1px);
 }
 
 .btn-danger:active {
-  transform: scale(0.97) translateY(0);
+  filter: brightness(0.92);
 }
 
 /* ─── Form Inputs ────────────────────────────────────────────── */
@@ -776,12 +793,15 @@ input[type="search"]::-webkit-search-results-decoration {
   overflow-y: auto;
   opacity: 0;
   visibility: hidden;
+  /* Closed (and closing) takes no clicks, though visibility stays visible while the fade runs. */
+  pointer-events: none;
   transition: opacity 0.35s ease, visibility 0.35s ease;
 }
 
 .settings-overlay.settings-open {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
 }
 
 .settings-close-btn {
@@ -872,7 +892,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   background: var(--surface-raised, var(--bg-panel));
   border-color: var(--accent-primary-mid);
   box-shadow: 0 0 20px var(--accent-primary-dim), inset 0 0 20px rgba(0, 0, 0, 0.03);
-  transform: translateY(-2px);
 }
 
 html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"])) .settings-tile:hover {
@@ -918,7 +937,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   background: rgba(239, 68, 68, 0.14);
   border-color: rgba(239, 68, 68, 0.4);
   box-shadow: 0 0 20px rgba(239, 68, 68, 0.15);
-  transform: translateY(-2px);
 }
 
 .dark .settings-tile-danger:hover {
@@ -1317,12 +1335,11 @@ html[data-aloft-shape="block"] .rounded-full:not(.animate-spin):not([data-keep-r
   border-radius: 0;
 }
 
-/* Interface faces for what you operate, Instrument faces for what you measure. */
-button,
-[role="tab"],
-label,
-th,
-summary {
+/* Interface faces for what you operate, Instrument faces for what you measure. A theme's label case and tracking apply
+   only where a label opts in: forcing them onto every button, tab, label and table header widened fixed-width controls
+   (uppercase Voxel and Student) until their text spilled out. */
+.aloft-label,
+[data-aloft-label] {
   text-transform: var(--aloft-label-case, none);
   letter-spacing: var(--aloft-label-tracking, 0);
 }
@@ -1340,6 +1357,7 @@ blockquote,
 q {
   font-family: var(--aloft-font-voice, Georgia, serif);
   font-style: var(--aloft-quote-style, normal);
+  text-rendering: geometricPrecision;
 }
 
 /* Focus is always visible for keyboards, in the theme's own focus color. */
@@ -1351,11 +1369,13 @@ q {
   background: var(--accent-primary-mid);
 }
 
-/* Pressing: the surface gives a little, or (Extruded) really sinks. Individual transform properties never fight a
-   component's own transform. */
-:where(button, [role="button"], [role="tab"]):not(:disabled):not([aria-disabled="true"]):active {
-  scale: var(--aloft-press-scale, 1);
-  translate: 0 var(--aloft-press-depth, 0px);
+/* Pressing: the surface dims a little, as much as the theme's press asks for. The press never scales or moves the box:
+   a click lands on the element under both mousedown and mouseup, so a control that shrinks or sinks away from the
+   pointer mid-press drops clicks near its edges. Layered, so a component's own press styling still wins. */
+@layer base {
+  :where(button, [role="button"], [role="tab"]):not(:disabled):not([aria-disabled="true"]):active {
+    filter: brightness(calc(1 - (1 - var(--aloft-press-scale, 1)) * 1.6));
+  }
 }
 
 /* The theme eases in when it changes, instead of the whole screen snapping. */

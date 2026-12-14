@@ -8,7 +8,45 @@ import { PrivacyLevel } from "@/lib/privacy-types";
 import { fetchCachedJSON, clearClientCache } from "@/lib/client-data-cache";
 
 import styles from "@/app/settings/components/SystemHubPage.module.css";
-import { Eye, Shield, Users, Lock, Check, AlertCircle } from "lucide-react";
+import { Eye, Shield, Users, Check, AlertCircle } from "lucide-react";
+
+function PrivacySelect({
+  name,
+  value,
+  disabled,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  disabled: boolean;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+}) {
+  return (
+    <select
+      name={name}
+      value={value}
+      onChange={onChange}
+      disabled={disabled}
+      className={styles.configSelect}
+      style={{ width: "auto", minWidth: "150px", height: "38px", padding: "0 32px 0 12px", fontSize: "0.85rem" }}
+    >
+      <option value={PrivacyLevel.PUBLIC}>Public</option>
+      <option value={PrivacyLevel.GROUPS}>Groups & Friends</option>
+      <option value={PrivacyLevel.FRIENDS}>Friends Only</option>
+      <option value={PrivacyLevel.PRIVATE}>Private (Only Me)</option>
+    </select>
+  );
+}
+
+function stripPrivacyMeta(data: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(data)) {
+    if (k !== "id" && k !== "userId" && typeof v === "string") {
+      out[k] = v;
+    }
+  }
+  return out;
+}
 
 export default function PrivacyInformation() {
   const { user, isLoading } = useAuth();
@@ -29,30 +67,40 @@ export default function PrivacyInformation() {
   const [status, setStatus] = useState<{ type: "success" | "error" | null; message: string | null }>({ type: null, message: null });
   const [isFetching, setIsFetching] = useState(true);
 
+  const authUserId = user?.id;
+
   useEffect(() => {
+    let cancelled = false;
     async function fetchPrivacy() {
-      if (!user) return;
+      if (!authUserId) {
+        setIsFetching(false);
+        return;
+      }
       try {
-        // Stale-while-revalidate: reopening account paints instantly.
-        const data = await fetchCachedJSON<{ id?: number; userId?: number; [key: string]: any }>(
-          "/api/user/privacy",
-          {},
-          { ttlMs: 30_000, staleMs: 120_000 }
-        );
-        if (data) {
-          // Strip out id and userId
-          const { id, userId, ...settings } = data;
+        const apply = (data: Record<string, unknown> | null) => {
+          if (cancelled || !data) return;
+          const settings = stripPrivacyMeta(data);
           setPrivacyState(settings);
           setInitialState(settings);
-        }
+        };
+        // Stale-while-revalidate: reopening account paints instantly.
+        const data = await fetchCachedJSON<Record<string, unknown>>(
+          "/api/user/privacy",
+          {},
+          { ttlMs: 30_000, staleMs: 120_000, onUpdate: apply }
+        );
+        apply(data);
       } catch (err) {
         console.error("Failed to load privacy settings", err);
       } finally {
-        setIsFetching(false);
+        if (!cancelled) setIsFetching(false);
       }
     }
-    fetchPrivacy();
-  }, [user?.id]);
+    void fetchPrivacy();
+    return () => {
+      cancelled = true;
+    };
+  }, [authUserId]);
 
   const isDirty = initialState && JSON.stringify(privacyState) !== JSON.stringify(initialState);
 
@@ -120,22 +168,6 @@ export default function PrivacyInformation() {
     );
   }
 
-  const PrivacySelect = ({ name, value }: { name: string, value: string }) => (
-    <select
-      name={name}
-      value={value}
-      onChange={handleSelectChange}
-      disabled={isSaving}
-      className={styles.configSelect}
-      style={{ width: "auto", minWidth: "150px", height: "38px", padding: "0 32px 0 12px", fontSize: "0.85rem" }}
-    >
-      <option value={PrivacyLevel.PUBLIC}>Public</option>
-      <option value={PrivacyLevel.GROUPS}>Groups & Friends</option>
-      <option value={PrivacyLevel.FRIENDS}>Friends Only</option>
-      <option value={PrivacyLevel.PRIVATE}>Private (Only Me)</option>
-    </select>
-  );
-
   return (
     <form onSubmit={handleSave} className="space-y-6 pt-1 relative">
       {status.message && (
@@ -167,21 +199,21 @@ export default function PrivacyInformation() {
             label="Profile Visibility"
             description="Control who can view your profile at a baseline level."
           >
-            <PrivacySelect name="profileVisibility" value={privacyState.profileVisibility} />
+            <PrivacySelect name="profileVisibility" value={privacyState.profileVisibility} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
           
           <SettingsRow
             label="Show Online Status"
             description="Let others see when you are actively using the system."
           >
-            <PrivacySelect name="showOnlineStatus" value={privacyState.showOnlineStatus} />
+            <PrivacySelect name="showOnlineStatus" value={privacyState.showOnlineStatus} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
 
           <SettingsRow
             label="Broadcast Study Sessions"
             description="Display your active study sessions and current subject."
           >
-            <PrivacySelect name="showCurrentSession" value={privacyState.showCurrentSession} />
+            <PrivacySelect name="showCurrentSession" value={privacyState.showCurrentSession} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
         </SettingsRowGroup>
       </div>
@@ -197,21 +229,21 @@ export default function PrivacyInformation() {
             label="Show Study Hours"
             description="Display your total accumulated study time, streak, and cognitive stats."
           >
-            <PrivacySelect name="showStudyHours" value={privacyState.showStudyHours} />
+            <PrivacySelect name="showStudyHours" value={privacyState.showStudyHours} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
           
           <SettingsRow
             label="Show Hunter Rank"
             description="Make your current rank (E to S) and Level visible to others."
           >
-            <PrivacySelect name="showRank" value={privacyState.showRank} />
+            <PrivacySelect name="showRank" value={privacyState.showRank} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
           
           <SettingsRow
             label="Show Achievements"
             description="Allow others to see the titles and badges you have earned."
           >
-            <PrivacySelect name="showAchievements" value={privacyState.showAchievements} />
+            <PrivacySelect name="showAchievements" value={privacyState.showAchievements} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
         </SettingsRowGroup>
       </div>
@@ -227,14 +259,14 @@ export default function PrivacyInformation() {
             label="Allow Friend Requests"
             description="Let other scholars send you friend requests."
           >
-            <PrivacySelect name="allowFriendRequests" value={privacyState.allowFriendRequests} />
+            <PrivacySelect name="allowFriendRequests" value={privacyState.allowFriendRequests} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
           
           <SettingsRow
             label="Allow Direct Messages"
             description="Receive messages from users. Private disables all incoming DMs."
           >
-            <PrivacySelect name="allowDirectMessages" value={privacyState.allowDirectMessages} />
+            <PrivacySelect name="allowDirectMessages" value={privacyState.allowDirectMessages} disabled={isSaving} onChange={handleSelectChange} />
           </SettingsRow>
         </SettingsRowGroup>
       </div>

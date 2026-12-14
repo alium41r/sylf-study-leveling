@@ -67,8 +67,8 @@ const ClassicClockDigits = memo(function ClassicClockDigits({
       style={{
         fontVariantNumeric: "tabular-nums",
         textShadow: hasScenicBackdrop
-          ? `0 0 24px rgba(0,0,0,0.85), 0 0 16px ${phaseColor}40`
-          : `0 0 18px ${phaseColor}26`,
+          ? `0 0 24px rgba(0,0,0,0.85), 0 0 16px color-mix(in srgb, ${phaseColor} 25%, transparent)`
+          : `0 0 18px color-mix(in srgb, ${phaseColor} 15%, transparent)`,
       }}
     >
       {formatted}
@@ -184,7 +184,7 @@ const ClassicProgressLine = memo(function ClassicProgressLine({
         className="h-full w-full origin-left rounded-full transition-transform duration-300"
         style={{
           transform: `scaleX(${Math.max(0, Math.min(1, progressPercent / 100))})`,
-          background: `linear-gradient(90deg, ${phaseColor}cc, ${phaseColor})`,
+          background: `linear-gradient(90deg, color-mix(in srgb, ${phaseColor} 80%, transparent), ${phaseColor})`,
           boxShadow: `0 0 8px ${phaseColor}`,
         }}
       />
@@ -272,7 +272,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
                 inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25),
                 inset 0 -1px 1px 0 rgba(255, 255, 255, 0.05),
                 0 16px 36px -8px rgba(0, 0, 0, 0.65),
-                0 0 20px -2px ${phaseColor}15
+                0 0 20px -2px color-mix(in srgb, ${phaseColor} 8%, transparent)
               `,
             }
           : undefined
@@ -414,7 +414,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               }
               onClick={primaryAction.onClick}
               disabled={primaryAction.disabled || primaryAction.isLoading}
-              className={`flex items-center gap-2 px-5 py-2 rounded-full active:scale-95 border text-xs font-bold uppercase tracking-wider font-sans transition-all shadow-md cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center gap-2 px-5 py-2 rounded-full border text-xs font-bold uppercase tracking-wider font-sans transition-colors shadow-md cursor-pointer disabled:opacity-50 ${
                 isPaused
                   ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-300"
                   : hasScenicBackdrop
@@ -452,13 +452,13 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               data-testid={sec.testId}
               onClick={sec.onClick}
               disabled={sec.disabled || sec.isLoading}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-all cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-colors cursor-pointer disabled:opacity-50 ${
                 sec.variant === "end"
                   ? hasScenicBackdrop
-                    ? "bg-black/35 hover:bg-red-500/20 active:scale-95 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
-                    : "bg-[var(--surface-2)] hover:bg-red-500/15 active:scale-95 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
+                    ? "bg-black/35 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
+                    : "bg-[var(--surface-2)] hover:bg-red-500/15 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
                   : sec.variant === "complete"
-                  ? "w-full mt-1 flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 active:scale-95 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
+                  ? "w-full mt-1 flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
                   : sec.variant === "break"
                   ? "bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-400"
                   : hasScenicBackdrop

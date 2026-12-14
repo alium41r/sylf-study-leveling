@@ -34,7 +34,7 @@ function StageBody({ name }: { name: string }) {
         <blockquote>“Every proof starts with one line.”</blockquote>
       </div>
       <Segmented label="Session length" value={segment} onChange={setSegment} options={[{ value: "sprint", label: "Sprint" }, { value: "deep", label: "Deep work" }, { value: "review", label: "Review" }]} />
-      <div className="aloft-surface" data-level="raised" style={{ padding: "calc(var(--spacing) * 4)" }}>
+      <div className="aloft-surface" data-level="raised" style={{ padding: "calc(var(--aloft-space, 0.25rem) * 4)" }}>
         <div className={styles.stageReadout}>
           <Readout value="24:08" label="Remaining" large />
           <div className={styles.stageMeters}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { ToolType, DockAnchor, getMaxOpenTools } from "../components/FocusToolsContext";
 import {
   TOOL_WINDOW_EDGE_MARGIN,
@@ -12,6 +12,24 @@ import {
   type WindowSize,
 } from "@/lib/focus-tool-window-preference";
 
+
+/** Keep z-order aligned with displayed tools: prune closed, append newly opened. */
+function reconcileZOrder(
+  prev: NonNullable<ToolType>[],
+  displayed: NonNullable<ToolType>[]
+): NonNullable<ToolType>[] {
+  const currentSet = new Set<string>(displayed);
+  const next = prev.filter((t) => currentSet.has(t));
+  for (const tool of displayed) {
+    if (!next.includes(tool)) {
+      next.push(tool);
+    }
+  }
+  if (next.length === prev.length && next.every((t, i) => prev[i] === t)) {
+    return prev;
+  }
+  return next;
+}
 
 /** The Resources tool holds a PDF page, so it opens wider and taller than the other tools. */
 const resourcesWidth = (viewportWidth: number) => Math.max(320, Math.min(780, Math.round(viewportWidth * 0.55), viewportWidth - 32));
@@ -81,15 +99,20 @@ export function useToolWindowManager({
   const isTablet = viewport.width >= 768 && viewport.width < 1024;
   const maxAllowed = getMaxOpenTools();
 
-  // Persistent slot mapping: maps toolId -> assigned slot index (0, 1, 2)
-  const slotMapRef = useRef<Map<string, number>>(new Map());
+  // Determine which tools to display
+  const rawDisplayedTools: NonNullable<ToolType>[] = useMemo(() => {
+    if (isMultiToolMode) {
+      if (openTools.length > 0) return openTools.slice(-maxAllowed);
+      if (activeTool) return [activeTool];
+      return [];
+    }
+    // Single mode: only the active tool (or the last open tool)
+    if (activeTool) return [activeTool];
+    if (openTools.length > 0) return [openTools[openTools.length - 1]];
+    return [];
+  }, [isMultiToolMode, openTools, activeTool, maxAllowed]);
 
-  // ──────────────────────────────────────────────────────────────────
-  // CRITICAL: Custom positions live in STATE so commits trigger renders.
-  // This is the fix for the snap-back bug: the old ref-only approach
-  // had an async gap where Framer Motion's animate target used the
-  // stale pre-drag rect between commit and the next render.
-  // ──────────────────────────────────────────────────────────────────
+  const [slotMapState, setSlotMapState] = useState<Record<string, number>>({});
   const [customPositions, setCustomPositions] = useState<
     Record<string, { x: number; y: number }>
   >({});
@@ -107,15 +130,8 @@ export function useToolWindowManager({
     return sizes;
   });
 
-  // Prior rect before maximizing: maps toolId -> WindowRect
-  const preMaximizeRectsRef = useRef<Map<string, WindowRect>>(new Map());
-
   // Z-Order Stack: frontmost tool is at the end of the array
-  const zStackRef = useRef<NonNullable<ToolType>[]>([]);
-
-  // Revision counter for z-stack changes (z-stack is still a ref for perf,
-  // but we bump this when we need the z-order change to render)
-  const [, setZRevision] = useState<number>(0);
+  const [zOrder, setZOrder] = useState<NonNullable<ToolType>[]>(() => [...rawDisplayedTools]);
 
   // Track resize with immediate update and boundary clamping
   useEffect(() => {
@@ -160,82 +176,108 @@ export function useToolWindowManager({
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Determine which tools to display
-  const rawDisplayedTools: NonNullable<ToolType>[] = useMemo(() => {
-    if (isMultiToolMode) {
-      if (openTools.length > 0) return openTools.slice(-maxAllowed);
-      if (activeTool) return [activeTool];
-      return [];
-    }
-    // Single mode: only the active tool (or the last open tool)
-    if (activeTool) return [activeTool];
-    if (openTools.length > 0) return [openTools[openTools.length - 1]];
-    return [];
-  }, [isMultiToolMode, openTools, activeTool, maxAllowed]);
+  // Purely reconcile slot allocations and z-order when displayed tools or layout mode change
+  const displayKey = `${isMultiToolMode ? "m" : "s"}:${maxAllowed}:${rawDisplayedTools.join(",")}`;
+  const [prevDisplayKey, setPrevDisplayKey] = useState(displayKey);
+  if (displayKey !== prevDisplayKey) {
+    setPrevDisplayKey(displayKey);
+    const currentToolSet = new Set<string>(rawDisplayedTools);
+    setZOrder((prev) => reconcileZOrder(prev, rawDisplayedTools));
+    setSlotMapState((prev) => {
+      const next: Record<string, number> = {};
+      if (!isMultiToolMode) {
+        if (rawDisplayedTools.length > 0) {
+          next[rawDisplayedTools[0]] = 0;
+        }
+      } else {
+        for (const [tool, slot] of Object.entries(prev)) {
+          if (currentToolSet.has(tool)) next[tool] = slot;
+        }
+        const usedSlots = new Set(Object.values(next));
+        for (const tool of rawDisplayedTools) {
+          if (!(tool in next)) {
+            let slot = 0;
+            while (usedSlots.has(slot) && slot < maxAllowed) slot++;
+            next[tool] = slot;
+            usedSlots.add(slot);
+          }
+        }
+      }
+      const prevKeys = Object.keys(prev);
+      const nextKeys = Object.keys(next);
+      if (
+        prevKeys.length === nextKeys.length &&
+        nextKeys.every((k) => prev[k] === next[k])
+      ) {
+        return prev;
+      }
+      return next;
+    });
 
-  // Update slot allocations stably
+    if (isMultiToolMode) {
+      setCustomPositions((prev) => {
+        let changed = false;
+        const next: Record<string, { x: number; y: number }> = {};
+        for (const [tool, pos] of Object.entries(prev)) {
+          if (currentToolSet.has(tool)) {
+            next[tool] = pos;
+          } else {
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }
+
   const slotAssignments = useMemo(() => {
-    const map = slotMapRef.current;
-    const currentTools = rawDisplayedTools;
+    const next = new Map<string, number>();
 
     if (!isMultiToolMode) {
-      // In single mode, the displayed tool is always in primary slot 0
-      map.clear();
-      if (currentTools.length > 0) {
-        map.set(currentTools[0], 0);
+      if (rawDisplayedTools.length > 0) {
+        next.set(rawDisplayedTools[0], 0);
       }
-      return map;
+      return next;
     }
 
-    // Clean up tools that are no longer open
-    const currentToolSet = new Set(currentTools);
-    for (const tool of Array.from(map.keys())) {
-      if (!currentToolSet.has(tool as NonNullable<ToolType>)) {
-        map.delete(tool);
-        // Clean up custom positions for closed tools
-        setCustomPositions((prev) => {
-          if (!(tool in prev)) return prev;
-          const next = { ...prev };
-          delete next[tool];
-          return next;
-        });
-        preMaximizeRectsRef.current.delete(tool);
+    const currentToolSet = new Set<string>(rawDisplayedTools);
+    for (const [tool, slot] of Object.entries(slotMapState)) {
+      if (currentToolSet.has(tool)) {
+        next.set(tool, slot);
       }
     }
 
-    // Assign slots to any tools that don't have one yet
-    const usedSlots = new Set(Array.from(map.values()));
-    for (const tool of currentTools) {
-      if (!map.has(tool)) {
+    const usedSlots = new Set(Array.from(next.values()));
+    for (const tool of rawDisplayedTools) {
+      if (!next.has(tool)) {
         let slot = 0;
         while (usedSlots.has(slot) && slot < maxAllowed) {
           slot++;
         }
-        map.set(tool, slot);
+        next.set(tool, slot);
         usedSlots.add(slot);
       }
     }
 
-    return map;
-  }, [rawDisplayedTools, isMultiToolMode, maxAllowed]);
+    return next;
+  }, [slotMapState, rawDisplayedTools, isMultiToolMode, maxAllowed]);
 
-  // Synchronously compute and update Z-stack during render
-  const currentTools = rawDisplayedTools;
-  const currentSet = new Set(currentTools);
-  let currentStack = zStackRef.current.filter((t) => currentSet.has(t));
+  // Compute Z-stack purely in render
+  const zStack = useMemo(() => {
+    const currentSet = new Set(rawDisplayedTools);
+    let currentStack = zOrder.filter((t) => currentSet.has(t));
 
-  // Add any newly opened tools to the top of stack
-  for (const tool of currentTools) {
-    if (!currentStack.includes(tool)) {
-      currentStack.push(tool);
+    for (const tool of rawDisplayedTools) {
+      if (!currentStack.includes(tool)) {
+        currentStack.push(tool);
+      }
     }
-  }
 
-  // If activeTool is specified, ensure it is frontmost at top of stack
-  if (activeTool && currentStack.includes(activeTool) && currentStack[currentStack.length - 1] !== activeTool) {
-    currentStack = [...currentStack.filter((t) => t !== activeTool), activeTool];
-  }
-  zStackRef.current = currentStack;
+    if (activeTool && currentStack.includes(activeTool) && currentStack[currentStack.length - 1] !== activeTool) {
+      currentStack = [...currentStack.filter((t) => t !== activeTool), activeTool];
+    }
+    return currentStack;
+  }, [zOrder, rawDisplayedTools, activeTool]);
 
   // Safe boundary calculation relative to the Focus workspace
   const getSafeBounds = useCallback(
@@ -306,10 +348,10 @@ export function useToolWindowManager({
 
   // Bring tool to front of z-stack
   const bringToFront = useCallback((toolId: NonNullable<ToolType>) => {
-    const stack = zStackRef.current;
-    if (stack[stack.length - 1] === toolId) return;
-    zStackRef.current = [...stack.filter((t) => t !== toolId), toolId];
-    setZRevision((v) => v + 1);
+    setZOrder((prev) => {
+      if (prev[prev.length - 1] === toolId) return prev;
+      return [...prev.filter((t) => t !== toolId), toolId];
+    });
   }, []);
 
   // Update window position on drag end — commits to STATE (not just ref)
@@ -445,9 +487,8 @@ export function useToolWindowManager({
           clampedY = Math.max(area.top, Math.min(clampedY, area.bottom - windowHeight));
         }
 
-        const stack = zStackRef.current;
-        const stackIdx = stack.indexOf(toolId);
-        const zIndex = isFocused ? 50 + stack.length * 2 : 40 + (stackIdx >= 0 ? stackIdx * 2 : slotIndex);
+        const stackIdx = zStack.indexOf(toolId);
+        const zIndex = isFocused ? 50 + zStack.length * 2 : 40 + (stackIdx >= 0 ? stackIdx * 2 : slotIndex);
 
         return {
           x: Math.round(clampedX),
@@ -487,9 +528,8 @@ export function useToolWindowManager({
         }
       }
 
-      const stack = zStackRef.current;
-      const stackIdx = stack.indexOf(toolId);
-      const zIndex = isFocused ? 50 + stack.length * 2 : 40 + (stackIdx >= 0 ? stackIdx * 2 : slotIndex);
+      const stackIdx = zStack.indexOf(toolId);
+      const zIndex = isFocused ? 50 + zStack.length * 2 : 40 + (stackIdx >= 0 ? stackIdx * 2 : slotIndex);
 
       return {
         x: Math.round(targetX),
@@ -499,7 +539,7 @@ export function useToolWindowManager({
         zIndex,
       };
     },
-    [viewport, isMobile, isTablet, dockAnchor, minimizedTools, maximizedTools, getSafeBounds, getResizeArea, customPositions, customSizes]
+    [viewport, isMobile, isTablet, dockAnchor, minimizedTools, maximizedTools, getSafeBounds, getResizeArea, customPositions, customSizes, zStack]
   );
 
   // Generate the managed window objects with deterministic rects
@@ -511,9 +551,9 @@ export function useToolWindowManager({
           : [rawDisplayedTools[rawDisplayedTools.length - 1]]
         : rawDisplayedTools;
 
+    const topTool = zStack.length > 0 ? zStack[zStack.length - 1] : activeTool;
+
     return toolsToRender.map((toolId) => {
-      const stack = zStackRef.current;
-      const topTool = stack.length > 0 ? stack[stack.length - 1] : activeTool;
       const isFocused = topTool === toolId || (toolsToRender.length === 1 && (activeTool === toolId || !activeTool));
       const slotIndex = isMultiToolMode ? slotAssignments.get(toolId) ?? 0 : 0;
       const isMinimized = !!minimizedTools[toolId];
@@ -535,7 +575,7 @@ export function useToolWindowManager({
         isMinimized,
         isMaximized,
         hasCustomSize: !isMobile && !isMaximized && Boolean(customSizes[toolId]),
-        prevRect: preMaximizeRectsRef.current.get(toolId),
+        prevRect: undefined,
       };
     });
   }, [
@@ -548,6 +588,7 @@ export function useToolWindowManager({
     maximizedTools,
     calculateWindowRect,
     customSizes,
+    zStack,
   ]);
 
   return {

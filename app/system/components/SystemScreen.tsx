@@ -8,6 +8,7 @@ import ConversationPanel from "./ConversationPanel";
 import PlannerTab from "./PlannerTab";
 import { QuotaInfo } from "../../components/AiPlannerPanel";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
+import { apiFetch } from "@/lib/api-transport";
 import { motion } from "framer-motion";
 import { SylvieIcon } from "@/app/components/icons";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
@@ -115,7 +116,7 @@ export function SystemScreen() {
     setUsageData(null);
     if (!user) return;
     try {
-      const res = await fetch("/api/ai-costs");
+      const res = await apiFetch("/api/ai-costs");
       if (res.ok) setUsageData(await res.json());
     } catch (e) {
       console.error("Failed to fetch AI costs:", e);
@@ -134,22 +135,29 @@ export function SystemScreen() {
 
   // ── Deep links from the quick overlay (?session=<id>, ?tab=planner) ──
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const sessionParam = params.get("session");
-    const tabParam = params.get("tab");
-    const devParam = params.get("dev");
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const params = new URLSearchParams(window.location.search);
+      const sessionParam = params.get("session");
+      const tabParam = params.get("tab");
+      const devParam = params.get("dev");
 
-    if (sessionParam && !isNaN(Number(sessionParam))) {
-      setActiveSessionId(Number(sessionParam));
-      autoSelectRef.current = false;
-    }
-    if (tabParam === "planner") setTab("planner");
-    if (devParam === "true" || localStorage.getItem("sylf_dev_ai") === "true") {
-      setIsDevMode(true);
-    }
-    if (sessionParam || tabParam || devParam) {
-      window.history.replaceState({}, "", "/system");
-    }
+      if (sessionParam && !isNaN(Number(sessionParam))) {
+        setActiveSessionId(Number(sessionParam));
+        autoSelectRef.current = false;
+      }
+      if (tabParam === "planner") setTab("planner");
+      if (devParam === "true" || localStorage.getItem("sylf_dev_ai") === "true") {
+        setIsDevMode(true);
+      }
+      if (sessionParam || tabParam || devParam) {
+        window.history.replaceState({}, "", "/system");
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleTitleClick = () => {
@@ -168,9 +176,26 @@ export function SystemScreen() {
     });
   };
 
+  const userId = user?.id;
+  const mountedRef = useRef(true);
+  const quotasGenRef = useRef(0);
+  const sessionsGenRef = useRef(0);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // ── Quotas ────────────────────────────────────────────────────
   const fetchQuotas = useCallback(async (force = false) => {
-    if (!user) return;
+    if (!userId) return;
+    const gen = ++quotasGenRef.current;
+    const applyQuotas = (data: { chat?: QuotaInfo; planner?: QuotaInfo } | null) => {
+      if (!mountedRef.current || quotasGenRef.current !== gen || !data) return;
+      if (data.chat) setChatQuota(data.chat);
+      if (data.planner) setPlannerQuota(data.planner);
+    };
     try {
       if (force) {
         invalidateClientCache("/api/ai-usage");
@@ -180,48 +205,60 @@ export function SystemScreen() {
       const data = await fetchCachedJSON<{ chat?: QuotaInfo; planner?: QuotaInfo }>(
         "/api/ai-usage",
         {},
-        { ttlMs: force ? 0 : 30_000, staleMs: force ? 0 : 120_000, forceFresh: force }
+        {
+          ttlMs: force ? 0 : 30_000,
+          staleMs: force ? 0 : 120_000,
+          forceFresh: force,
+          onUpdate: applyQuotas,
+        }
       );
-      if (data) {
-        if (data.chat) setChatQuota(data.chat);
-        if (data.planner) setPlannerQuota(data.planner);
-      }
+      applyQuotas(data);
     } catch (e) {
       console.error("Failed to fetch quotas:", e);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
     fetchQuotas();
   }, [fetchQuotas]);
 
   // ── Sessions ──────────────────────────────────────────────────
-  const fetchSessions = useCallback(async () => {
-    if (!user) return;
+  const fetchSessions = useCallback(async (options?: { forceFresh?: boolean }) => {
+    if (!userId) return;
+    const forceFresh = options?.forceFresh === true;
+    const gen = ++sessionsGenRef.current;
+    const applySessions = (data: { sessions?: SystemChatSession[] } | null) => {
+      if (!mountedRef.current || sessionsGenRef.current !== gen || !data) return;
+      const nextSessions = data.sessions || [];
+      setSessions(nextSessions);
+      setActiveSessionId((prev) => {
+        // Never override an explicit user choice (deep link / new chat).
+        if (!autoSelectRef.current) return prev;
+        if (prev !== null && nextSessions.some((s: SystemChatSession) => s.id === prev)) return prev;
+        // Only the chat of this visit (today, Sylf still open) comes back; otherwise Sylvie opens on a new chat.
+        const remembered = visitChat();
+        return remembered !== null && nextSessions.some((s: SystemChatSession) => s.id === remembered) ? remembered : prev;
+      });
+    };
     try {
       // Stale-while-revalidate: reopening the workspace shows the last
       // session list instantly and refreshes in the background.
       const data = await fetchCachedJSON<{ sessions?: SystemChatSession[] }>(
         "/api/chats",
         {},
-        { ttlMs: 10_000, staleMs: 120_000, storageKey: `chats:${user?.id ?? 0}` }
+        {
+          ttlMs: 10_000,
+          staleMs: 120_000,
+          storageKey: `chats:${userId}`,
+          forceFresh,
+          onUpdate: applySessions,
+        }
       );
-      if (data) {
-        const sessions = data.sessions || [];
-        setSessions(sessions);
-        setActiveSessionId((prev) => {
-          // Never override an explicit user choice (deep link / new chat).
-          if (!autoSelectRef.current) return prev;
-          if (prev !== null && sessions.some((s: SystemChatSession) => s.id === prev)) return prev;
-          // Only the chat of this visit (today, Sylf still open) comes back; otherwise Sylvie opens on a new chat.
-          const remembered = visitChat();
-          return remembered !== null && sessions.some((s: SystemChatSession) => s.id === remembered) ? remembered : prev;
-        });
-      }
+      applySessions(data);
     } catch (e) {
       console.error("Failed to fetch sessions:", e);
     }
-  }, [user?.id]);
+  }, [userId]);
 
   useEffect(() => {
     fetchSessions();
@@ -242,14 +279,17 @@ export function SystemScreen() {
 
   const renameSession = async (id: number, newTitle: string) => {
     try {
-      await fetch(`/api/chats/${id}`, {
+      const res = await apiFetch(`/api/chats/${id}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ title: newTitle }),
       });
-      fetchSessions();
+      if (res.ok) {
+        invalidateClientCache("/api/chats");
+        await fetchSessions({ forceFresh: true });
+      }
     } catch (err) {
       console.error(err);
     }
@@ -257,15 +297,18 @@ export function SystemScreen() {
 
   const deleteSession = async (id: number) => {
     try {
-      await fetch(`/api/chats/${id}`, {
+      const res = await apiFetch(`/api/chats/${id}`, {
         method: "DELETE",
       });
-      if (activeSessionId === id) {
-        rememberVisitChat(null);
-        autoSelectRef.current = true;
-        setActiveSessionId(null);
+      if (res.ok) {
+        if (activeSessionId === id) {
+          rememberVisitChat(null);
+          autoSelectRef.current = true;
+          setActiveSessionId(null);
+        }
+        invalidateClientCache("/api/chats");
+        await fetchSessions({ forceFresh: true });
       }
-      fetchSessions();
     } catch (e) {
       console.error(e);
     }
@@ -289,7 +332,8 @@ export function SystemScreen() {
       );
     }
     fetchQuotas(true);
-    fetchSessions();
+    invalidateClientCache("/api/chats");
+    void fetchSessions({ forceFresh: true });
     if (result?.sessionId) {
       autoSelectRef.current = false;
       setActiveSessionId(result.sessionId);
@@ -300,6 +344,7 @@ export function SystemScreen() {
     autoSelectRef.current = false;
     setActiveSessionId(session.id);
     setSessions((prev) => [session, ...prev.filter((s) => s.id !== session.id)]);
+    invalidateClientCache("/api/chats");
   };
 
   return (
@@ -491,7 +536,7 @@ export function SystemScreen() {
               </button>
             </div>
             <p className="text-[10px] text-text-muted mb-4 font-sans">
-              Estimated costs from the rate table · deterministic replies skip the LLM and aren't
+              Estimated costs from the rate table · deterministic replies skip the LLM and aren&apos;t
               logged
             </p>
 

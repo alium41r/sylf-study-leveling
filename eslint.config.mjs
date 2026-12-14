@@ -18,6 +18,12 @@ const eslintConfig = defineConfig([
     "dist/**",
     "mobile/dist/**",
     "tools/**",
+    "documentation/**",
+    "archive/**",
+    "public/**",
+    "android/**",
+    "scratch/**",
+    ".claude/**",
     // Sylf Native has its own workspace, dependencies and ESLint config.
     "native/**",
     ".dsh-presets/**",

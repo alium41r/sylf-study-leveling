@@ -44,14 +44,14 @@ A read has a name in `packages/backend/src/reads.ts`, so a screen holds no path 
 **Canonical resource keys & narrow invalidation:** Shared resources use canonical keys in `native/apps/sylf/src/shell/resources.ts` (`user-stats`, `study-schedule`, `study-summary`, `subjects-totals`, `plan-quests`, `quests-today`, `quests-all`, `friends`, `focus-party`) seeded in one shot by `GET /api/native/home` on cold and warm launch (coalesced via `ensureHomeBootstrap`). Prefer `resources.invalidateKeys([...])` for surgical refreshes instead of broad tag storms; broad tags (`sessions`, `progress`, `today`, `traveller`, `subjects`, `circle`, `calendar`, `sylvie`) remain for cross-cutting settlements such as accepted study sessions.
 
 **Local-first writes (`MutationQueue`) vs. Server-authoritative actions:**
-- **Allowlisted user-owned mutations** (`USER_OWNED_MUTATION_KINDS` in `packages/backend/src/mutation-queue.ts`: `complete_quest`, `create_event`, `save_schedule`) apply an immediate synchronous `resources.patch(...)` write-through (`< 10 ms`), persist to `mutation_queue` (SQLite / IndexedDB), drain FIFO on reconnect/foreground (`backend.mutations.wake()`), coalesce consecutive `save_schedule` edits (LWW), and roll back cleanly on server refusal (`400`/`403`/`404`/`409`) or uncertain `complete_quest` timeout. See the full ownership matrix in [Phase 5 Report](../performance/reports/phase-5/README.md).
+- **Allowlisted user-owned mutations** (`USER_OWNED_MUTATION_KINDS` in `packages/backend/src/mutation-queue.ts`: `complete_quest`, `create_event`, `save_schedule`) apply an immediate synchronous `resources.patch(...)` write-through (`< 10 ms`), persist to `mutation_queue` (SQLite / IndexedDB), drain FIFO on reconnect/foreground (`backend.mutations.wake()`), coalesce consecutive `save_schedule` edits (LWW), and roll back cleanly on server refusal (`400`/`403`/`404`/`409`) or uncertain `complete_quest` timeout. See the full ownership matrix in Phase 5 Report.
 - **Strictly server-authoritative mutations** (XP/reward claims, study session settlement, Focus Parties & Realtime, AI/Sylvie & Planner Studio generation, quest creation / planner-linked edits) are **rejected** by `MutationQueue` (`MUTATION_KIND_FORBIDDEN`) and stay online-first via `client.send("POST", path, { body, schema })` (or `TimerSync` for sessions). Never fabricate XP or rewards locally.
 
 **A 401 is not always the end of a session.** One route answers 401 for a wrong password, and marks it `code: "password_incorrect"`, so it is never refreshed and replayed. The session has ended only when a refresh was refused, which carries `code: "session_ended"`, and only that signs the person out.
 
 **Time** goes through the journal, through the bridge. Never call `PATCH /api/sessions` from a screen.
 
-**Opt-in performance instrumentation (`perf.ts`):** `@sylf/backend` includes a PII-free, fixed-ring-buffer `PerfCollector` (`packages/backend/src/perf.ts`) paired with shell lifecycle marks (`apps/sylf/src/shell/perf.ts`). It is **off by default in production** and attaches `globalThis.__SYLF_PERF__` only when enabled (`EXPO_PUBLIC_SYLF_PERF=1`, `SYLF_PERF=1`, `?sylfPerf=1`, or `localStorage["sylf.perf.enabled"] = "1"`). See [Speed plan](../performance/README.md) and [Final Report](../performance/reports/final/README.md).
+**Opt-in performance instrumentation (`perf.ts`):** `@sylf/backend` includes a PII-free, fixed-ring-buffer `PerfCollector` (`packages/backend/src/perf.ts`) paired with shell lifecycle marks (`apps/sylf/src/shell/perf.ts`). It is **off by default in production** and attaches `globalThis.__SYLF_PERF__` only when enabled (`EXPO_PUBLIC_SYLF_PERF=1`, `SYLF_PERF=1`, `?sylfPerf=1`, or `localStorage["sylf.perf.enabled"] = "1"`). See [Speed plan](../performance/README.md) and Final Report.
 
 ## 3. The states a screen shows
 
@@ -133,7 +133,7 @@ Typed: `recentSessionsSchema`, `studySummarySchema`, `questPageSchema`, `userSta
 
 | Platform | Credential | Network | Verified |
 | --- | --- | --- | --- |
-| Electron | `safeStorage`, in `userData/session.bin`, mode 600. Memory only when encryption is unavailable | Node's `fetch` in main. **No system proxy** | Real window, real server, [`electron-backend-check.json`](../reports/phase-12/evidence/electron-backend-check.json) |
+| Electron | `safeStorage`, in `userData/session.bin`, mode 600. Memory only when encryption is unavailable | Node's `fetch` in main. **No system proxy** | Real window, real server, `electron-backend-check.json` |
 | Android, iOS | `expo-secure-store`, `WHEN_UNLOCKED_THIS_DEVICE_ONLY`, off Android's Auto Backup | Platform `fetch`, `credentials: "omit"` | **Node only,** through the integration suite. Android compiles. Nothing ran on a device |
 | Web build in a browser | None. `useBackend()` is `null` | None | |
 
@@ -141,7 +141,7 @@ Typed: `recentSessionsSchema`, `studySummarySchema`, `questPageSchema`, `userSta
 
 ## 8. Running it locally
 
-Hosted variables go on the command, as `AGENTS.md`'s harness section and the [Phase 12 handoff](../handoffs/phase-12.md#6-harness) show.
+Hosted variables go on the command, as `AGENTS.md`'s harness section and the Phase 12 handoff show.
 
 | Command | What it does |
 | --- | --- |

@@ -4,7 +4,7 @@
 8 October 2026. The engine sections below retain the original rationale; the
 following product rules supersede historical candidate sizes/catalog statements.
 User-artwork-only presentation supersedes every historical built-in character rule.
-Implementation evidence: [consolidation report](reports/phase-2-consolidation/report.md).
+Implementation evidence: consolidation report.
 
 ## Current product contract
 
@@ -26,7 +26,7 @@ the meters beside the artwork. At narrow content widths, artwork and meters shar
 the first row and metrics span the row below; this also accounts for the sidebar.
 The frame sits outside the artwork and its saved border. Meter decoration does
 not change progression values, and both meters expose accessible numeric values.
-See the [presentation report](reports/dashboard-presentation/report.md).
+See the presentation report.
 
 ### Native rendering and deterministic sampling
 
@@ -91,7 +91,7 @@ controls behind it. The frame strip can be collapsed independently and starts
 collapsed below 700px viewport height. Editor controls use semantic appearance
 tokens and shared motion timing, with reduced-motion overrides. These layout
 controls are session-local and do not change artwork or saved appearance.
-See the [workspace presentation report](reports/studio-workspace/report.md).
+See the workspace presentation report.
 
 Automatic creation animation respects authored timing, Once/Repeat and reduced
 motion. Reduced motion holds frame one and schedules no automatic frame timer.
@@ -169,7 +169,7 @@ assets and controls are removed; old `/companion-prototype` and development
 remains separate from the user-artwork system; old raster flags cannot enable it.
 Inventory product icons, reward/ownership records, profile cosmetics and all user
 artwork remain. `view=character-studio` resolves to Customizer for compatibility.
-See the [user artwork report](reports/user-artwork-only/report.md).
+See the user artwork report.
 
 ---
 
@@ -495,7 +495,7 @@ depend on a native canvas package. The strategy follows from that:
   scanner can fail.
 
 Coverage after Phase 8, updated by the
-[engineering audit](reports/engineering-audit/report.md): **457 tests across 20
+engineering audit: **457 tests across 20
 files** across `__tests__/pixel-display/` and `__tests__/dashboard/`, plus the
 `npm run typecheck:engine` compile-time boundary check and the four static
 application-boundary scans. The audit added three suites
@@ -509,7 +509,7 @@ hide.
 ## 9. Performance baseline
 
 Recorded, not targeted. Full measurements and method:
-[performance.json](reports/phase-1/evidence/performance.json).
+performance.json.
 
 At a 48 × 48 logical resolution, on a CPU-rasterised headless browser:
 
@@ -960,4 +960,4 @@ Current dispositions:
 
 Native/sampling, browser parity, desktop/touch flow, target-user authorization,
 transaction/RLS checks and production/mobile bundle verification are recorded in
-the [implementation evidence](reports/phase-2-consolidation/evidence/README.md).
+the implementation evidence.

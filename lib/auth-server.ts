@@ -18,6 +18,7 @@
 // middleware (proxy.ts). The middleware uses the pure cookie verification in
 // lib/auth only.
 // ============================================================================
+import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getBearerToken, getCookieSession, getCookieToken, isBrowserRequest, verifyNativeToken, type AuthTokenPayload } from "@/lib/auth";
 import { authSessionAllows, sessionLookup } from "@/lib/auth-session-service";

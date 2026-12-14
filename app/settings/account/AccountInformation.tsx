@@ -36,17 +36,19 @@ export default function AccountInformation() {
   const [verificationCooldown, setVerificationCooldown] = useState(0);
   const [verificationFeedback, setVerificationFeedback] = useState<string | null>(null);
 
-  // Initialize form data when user loads
-  useEffect(() => {
-    if (user) {
-      setFormData({
-        username: user.username || "",
-        name: user.name || "",
-        email: user.email || "",
-        timezone: user.timezone || "UTC",
-      });
-    }
-  }, [user]);
+  const userSyncKey = user
+    ? `${user.id}:${user.username ?? ""}:${user.name ?? ""}:${user.email ?? ""}:${user.timezone ?? ""}`
+    : "";
+  const [prevUserSyncKey, setPrevUserSyncKey] = useState("");
+  if (user && userSyncKey !== prevUserSyncKey) {
+    setPrevUserSyncKey(userSyncKey);
+    setFormData({
+      username: user.username || "",
+      name: user.name || "",
+      email: user.email || "",
+      timezone: user.timezone || "UTC",
+    });
+  }
 
   // Live clock tick
   useEffect(() => {

@@ -368,7 +368,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const userIdKey = user?.id ?? "guest";
   const router = useRouter();
   const searchParams = useSearchParams();
-  const focusParty = useFocusParty();
+  const focusParty = useFocusParty({ subscribeClock: false });
 
   const systemDark = usePrefersDarkScheme();
   const isPageVisible = useDocumentVisible();

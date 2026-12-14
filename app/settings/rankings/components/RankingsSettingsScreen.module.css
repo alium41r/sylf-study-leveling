@@ -44,16 +44,23 @@
   border: 1px solid var(--hub-line);
   border-radius: var(--aloft-radius-xl);
   overflow: hidden;
+  isolation: isolate;
+}
+.standing > * {
+  position: relative;
+  z-index: 1;
 }
 .standing::before {
   content: "";
   position: absolute;
   width: 155px;
   height: 155px;
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full);
   border: 1px solid var(--accent-primary-mid);
-  right: -95px;
-  top: 48px;
+  right: -118px;
+  top: 56px;
+  opacity: 0.4;
+  z-index: 0;
   pointer-events: none;
   box-shadow:
     0 0 0 18px color-mix(in srgb, var(--accent-text) 3%, transparent),
@@ -177,6 +184,8 @@
 }
 .board {
   min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
   padding-top: 7px;
 }
 .board > div:first-child {
@@ -195,9 +204,10 @@
   color: var(--text-secondary);
   padding: 0 10px 14px;
   border-bottom: 1px solid var(--hub-line);
+  white-space: nowrap;
 }
 .table th:first-child {
-  width: 58px;
+  width: 66px;
 }
 .table th:nth-child(3) {
   width: 76px;
@@ -239,7 +249,7 @@
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: var(--aloft-radius-full);
   background: var(--hub-soft);
   border: 1px solid var(--hub-line);
   font-size: 12px;
@@ -382,7 +392,7 @@
     padding: 23px;
   }
   .table th:first-child {
-    width: 45px;
+    width: 56px;
   }
   .table th:last-child {
     width: 92px;
@@ -529,17 +539,18 @@
     justify-self: stretch;
   }
   .table th {
-    padding: 0 5px 13px;
+    padding: 0 6px 13px;
     font-size: 9px;
+    white-space: nowrap;
   }
   .table td {
-    padding: 17px 5px;
+    padding: 17px 6px;
   }
   .table th:first-child {
-    width: 34px;
+    width: 54px;
   }
   .table th:last-child {
-    width: 78px;
+    width: 82px;
   }
   .table .grade {
     display: none;

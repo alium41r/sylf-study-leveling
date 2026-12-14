@@ -22,7 +22,6 @@ describe("spaces navigation catalog", () => {
   it("puts every navigable web page in the right Space", () => {
     const expected: Record<string, string> = {
       "/dashboard": "home",
-      "/dashboard-design": "home",
       "/home": "home",
       "/goals": "home",
       "/quests": "home",

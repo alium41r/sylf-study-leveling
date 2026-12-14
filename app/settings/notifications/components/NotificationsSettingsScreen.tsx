@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import BackToSettings from "@/app/components/BackToSettings";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -110,25 +110,49 @@ export function NotificationsSettingsScreen() {
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const requestGenRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // Fetch current preferences on load
   const fetchPreferences = useCallback(async () => {
+    const gen = ++requestGenRef.current;
     setIsLoading(true);
     try {
       const data = await fetchCachedJSON<{ preferences?: NotificationPreferences }>(
         "/api/notifications/preferences",
         { credentials: "include" },
-        { ttlMs: 20_000, staleMs: 120_000 }
+        {
+          ttlMs: 20_000,
+          staleMs: 120_000,
+          onUpdate: (updated) => {
+            if (!mountedRef.current || requestGenRef.current !== gen) return;
+            if (updated?.preferences) {
+              setPreferences(updated.preferences);
+            }
+          },
+        }
       );
 
+      if (!mountedRef.current || requestGenRef.current !== gen) return;
       if (data?.preferences) {
         setPreferences(data.preferences);
       }
     } catch (e) {
-      console.error("Failed to load notification preferences:", e);
-      setErrorMessage("Could not load preferences. Showing default settings.");
+      if (mountedRef.current && requestGenRef.current === gen) {
+        console.error("Failed to load notification preferences:", e);
+        setErrorMessage("Could not load preferences. Showing default settings.");
+      }
     } finally {
-      setIsLoading(false);
+      if (mountedRef.current && requestGenRef.current === gen) {
+        setIsLoading(false);
+      }
     }
   }, []);
 

@@ -1,6 +1,6 @@
 # Timer lifecycle and synchronization
 
-Current owners and guarantees for study timers and Focus Party timers. Source, tests, schema and configuration resolve discrepancies; the [2026-10-14 audit](reports/2026-10-14-lifecycle/report.md) records its original verification. The [notice and release follow-up](reports/2026-10-14-notice-release/report.md) records deployment checks and the transaction-pooler repair.
+Current owners and guarantees for study timers and Focus Party timers. Source, tests, schema and configuration resolve discrepancies; the 2026-10-14 audit records its original verification. The notice and release follow-up records deployment checks and the transaction-pooler repair.
 
 ## Owners
 

@@ -32,7 +32,7 @@ export function ConfirmationModal({
           key="confirmation-modal-container"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
           className={styles.configModalBackdrop}
         >
           {/* Backdrop */}
@@ -44,9 +44,9 @@ export function ConfirmationModal({
           {/* Modal */}
           <motion.div
             variants={modalDialogVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className={`${styles.configModalCard} ${
               danger ? styles.configModalCardDanger : ""
             } relative z-10 flex flex-col`}

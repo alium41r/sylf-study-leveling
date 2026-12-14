@@ -1,8 +1,8 @@
 # Planner Phase C qualification tools
 
-Current preparation: [corrected C01 report](../../../documentation/planner/reports/2026-10-28-phase-c-c01-corrected-preparation/README.md), [protocol](../../../documentation/planner/reports/2026-10-28-phase-c-c01-corrected-preparation/PROTOCOL.md) and [fresh approval request](../../../documentation/planner/reports/2026-10-28-phase-c-c01-corrected-preparation/APPROVAL_REQUEST.md). **This correction phase authorizes no paid calls.** Use Node 24.x from `.node-version`.
+Current preparation: corrected C01 report, protocol and fresh approval request. **This correction phase authorizes no paid calls.** Use Node 24.x from `.node-version`.
 
-The original bank/manifest, `prepare.mjs`, original preparation fixture and [first live evidence](../../../documentation/planner/reports/2026-10-28-phase-c-c01-live/README.md) are historical. Do not overwrite them or rerun their consumed authorization. Current callers still reuse their shared funding/metadata helpers and the existing durable services; there is no second Planner lifecycle or scheduler.
+The original bank/manifest, `prepare.mjs`, original preparation fixture and first live evidence are historical. Do not overwrite them or rerun their consumed authorization. Current callers still reuse their shared funding/metadata helpers and the existing durable services; there is no second Planner lifecycle or scheduler.
 
 ## Unpaid preparation
 

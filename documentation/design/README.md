@@ -11,7 +11,7 @@ Two documents need qualification:
 - [MASTER.md](design-system/MASTER.md) contains generated hospitality defaults and a rule that page directions override it. It is preserved; it is not presented here as a verified Sylf-wide implementation contract.
 - [Landing direction](design-system/pages/landing.md) contains historical video-renderer/playback descriptions and a reference to missing `docs/landing-companion-motion-qa.md`. Later [painted/SVG companion reports](../landing-companion/README.md) and [SVG capability evidence](../svg-companion/README.md) describe subsequent work. The older note stays in the design-system reference set, with that limitation explicit here.
 
-The [Focus background content specification](../specifications/features/focus-backgrounds-content-spec.md) remains the existing asset/content standard. The [Planner frontend design input](../planner/archive/frontend-redesign/PLANNER_FRONTEND_UX_GUIDE_AND_REDESIGN_SPEC.md) is archived separately from later implementation reports.
+The [Focus background content specification](../specifications/features/focus-backgrounds-content-spec.md) remains the existing asset/content standard. The Planner frontend design input is archived separately from later implementation reports.
 
 Source and design-reference artwork lives in [`assets/`](../../assets/README.md). Runtime screenshots are served from `public/landing/screenshots/`; the duplicate root screenshot folder was removed after SHA-256 verification.
 

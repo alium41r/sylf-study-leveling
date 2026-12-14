@@ -1,6 +1,6 @@
 # ADR 0004 — Global Spaces shell
 
-**Status: Accepted with Phase 5 (30 October 2026), subject to the owner's Phase 5 review.** This builds on [ADR 0002](0002-native-workspace-foundation.md) and [ADR 0003](0003-design-system-and-theme-engine.md). The current contract is the [Spaces shell guide](../spaces/README.md), and the evidence is in the [Phase 5 report](../reports/phase-5/report.md).
+**Status: Accepted with Phase 5 (30 October 2026), subject to the owner's Phase 5 review.** This builds on [ADR 0002](0002-native-workspace-foundation.md) and [ADR 0003](0003-design-system-and-theme-engine.md). The current contract is the [Spaces shell guide](../spaces/README.md), and the evidence is in the Phase 5 report.
 
 Labels follow the master plan: **Confirmed** came from the owner's briefs, **Proposed** is a Phase 5 decision the owner can still change.
 

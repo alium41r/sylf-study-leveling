@@ -1,8 +1,8 @@
 import { it,expect } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {auditC01Capacity,auditC01Schedule} from '@/scripts/qa/planner-phase-c/c01-calendar';
-const readC01=()=>JSON.parse(readFileSync('documentation/planner/reports/2026-10-28-phase-c-c01-corrected-preparation/evidence/input-drafts/PILOT_INPUT-anchor-2026-10-29.json','utf8')); // This immutable oracle accompanies the named earlier captured witness.
-const path='documentation/planner/reports/2026-10-28-phase-c-c01-corrected-preparation/evidence/qualification-matrix-1/SCRIPTED/calls/007-REVIEWER.json';
+const readC01=()=>JSON.parse(readFileSync('__tests__/planner-v2/fixtures/PILOT_INPUT-anchor-2026-10-29.json','utf8')); // This immutable oracle accompanies the named earlier captured witness.
+const path='__tests__/planner-v2/fixtures/007-REVIEWER.json';
 const packet=()=>JSON.parse(JSON.parse(readFileSync(path,'utf8')).messages[0].content).input;
 it('independently matches named civil dates, UTC instants, overlap union, existing work and both fixed deadlines',()=>{
  const input=packet(),snapshot=input.context.capacity.calendar;

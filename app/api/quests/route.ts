@@ -13,6 +13,7 @@ import { reserveQuota, releaseQuota } from "@/lib/ai/usage-limiter";
 import { calculateQuestRewards } from "@/lib/difficulty-engine";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
 import { nextPage, pageLimit } from "@/lib/pagination";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -53,7 +54,11 @@ export async function GET(req: NextRequest) {
     }
 
     if (goalId) {
-      where.goalId = parseInt(goalId);
+      const parsedGoalId = parseStrictPositiveInt(goalId);
+      if (parsedGoalId === null) {
+        return NextResponse.json({ error: "Invalid goalId" }, { status: 400 });
+      }
+      where.goalId = parsedGoalId;
     }
 
     const quests = await prisma.quest.findMany({
@@ -222,13 +227,23 @@ export async function POST(req: NextRequest) {
     }
 
     let subjectNodeId: number | undefined = undefined;
-    let subjectId: number | undefined = rawSubjectId ? Number(rawSubjectId) : undefined;
+    let subjectId: number | undefined = undefined;
+    if (rawSubjectId !== undefined && rawSubjectId !== null && rawSubjectId !== "") {
+      const parsedSubjectId = parseStrictPositiveInt(rawSubjectId);
+      if (parsedSubjectId === null) {
+        return NextResponse.json({ error: "Invalid subjectId" }, { status: 400 });
+      }
+      subjectId = parsedSubjectId;
+    }
     let scopeWeight = 0.25;
     let evaluatedNodeSnapshot: string | null = null;
 
     // 1. Evaluate Subject Node Binding & Scope Weight
-    if (rawSubjectNodeId) {
-      const parsedNodeId = Number(rawSubjectNodeId);
+    if (rawSubjectNodeId !== undefined && rawSubjectNodeId !== null && rawSubjectNodeId !== "") {
+      const parsedNodeId = parseStrictPositiveInt(rawSubjectNodeId);
+      if (parsedNodeId === null) {
+        return NextResponse.json({ error: "Invalid subjectNodeId" }, { status: 400 });
+      }
       const node = await prisma.subjectNode.findFirst({
         where: {
           id: parsedNodeId,
@@ -420,18 +435,27 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { ids } = body;
+    const parsedBody = await readJsonBody<{ ids?: unknown }>(req);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const { ids } = parsedBody.data;
 
     if (!Array.isArray(ids) || ids.length === 0) {
       return NextResponse.json({ error: "No IDs provided" }, { status: 400 });
     }
 
-    await assertNoLinkedQuests(session.userId, { id: { in: ids } });
+    const parsedIds = ids.map((item) => parseStrictPositiveInt(item));
+    if (parsedIds.some((item) => item === null)) {
+      return NextResponse.json({ error: "Invalid quest IDs" }, { status: 400 });
+    }
+    const validIds = [...new Set<number>(parsedIds as number[])];
+
+    await assertNoLinkedQuests(session.userId, { id: { in: validIds } });
     const result = await executionTransaction(session.userId, tx => tx.quest.deleteMany({
       where: {
         userId: session.userId,
-        id: { in: ids },
+        id: { in: validIds },
       },
     }));
 

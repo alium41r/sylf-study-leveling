@@ -178,10 +178,10 @@ export async function POST(req: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-backgrounds/upload] Unexpected error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to process image upload." },
+      { error: "Failed to process image upload." },
       { status: 500 }
     );
   }

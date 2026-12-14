@@ -1,7 +1,6 @@
 .root { position:relative; display:flex; flex-direction:column; gap:8px; height:100%; min-height:0; min-width:0; color:var(--text-primary); }
 .root button, .root select { font-family:inherit; }
-.root button { cursor:pointer; transition:transform var(--studio-motion-fast,.18s) var(--studio-motion-ease,ease), background-color var(--studio-motion-fast,.18s) ease, border-color var(--studio-motion-fast,.18s) ease; }
-.root button:not(:disabled):active { transform:scale(.96); }
+.root button { cursor:pointer; transition:background-color var(--studio-motion-fast,.18s) ease, border-color var(--studio-motion-fast,.18s) ease; }
 .root button:disabled { opacity:.4; cursor:not-allowed; }
 .root button:focus-visible, .root input:focus-visible, .root select:focus-visible, .root summary:focus-visible, .canvas:focus-visible { outline:2px solid var(--accent-primary); outline-offset:2px; }
 .header { display:flex; align-items:center; gap:12px; padding:10px 14px; border:1px solid var(--border-subtle); border-radius: var(--aloft-radius-lg); background:var(--surface-1); flex:none; }
@@ -104,7 +103,6 @@
 .spacingControl input[type=range] { width:100%; accent-color:var(--accent-primary); height:24px; }
 .inspectorFootnote { font-size:9px; color:var(--text-secondary); line-height:1.6; margin:16px 0 0; }
 .inspectorBackdrop { position:absolute; inset:0; z-index:40; background:var(--overlay-bg,#0008); border:0; cursor:default !important; }
-.inspectorBackdrop:not(:disabled):active { transform:none; }
 .notice { border:1px solid var(--border-subtle); border-left:3px solid var(--accent-primary); background:var(--surface-raised); color:var(--text-primary); padding:8px 12px; border-radius: var(--aloft-radius-md); font-size:11px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:none; }
 .notice button { min-height:30px; font-size:10px; }
 .overlay { position:fixed; inset:0; z-index:140; display:grid; place-items:center; padding:20px; background:var(--overlay-bg,#0009); animation:studioFade var(--studio-motion-fast,.18s) ease both; }
@@ -122,7 +120,6 @@
  .root button:not(:disabled):hover { border-color:var(--accent-primary); }
  .quietButton:not(:disabled):hover, .timelineToggle:not(:disabled):hover, .toolButton:not(:disabled):not([aria-pressed=true]):hover { background:var(--surface-raised); color:var(--text-primary); }
  .primary:not(:disabled):hover, .toolButton[aria-pressed=true]:hover, .tabs button[aria-pressed=true]:hover { filter:brightness(1.06); }
- .palette button:not(:disabled):hover { transform:translateY(-1px); }
 }
 @keyframes studioEnter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
 @keyframes studioFade { from { opacity:0; } to { opacity:1; } }
@@ -188,7 +185,7 @@
  .dialog { padding:18px; }
  .dialog .saveActions > button { width:auto; }
 }
-@media(prefers-reduced-motion:reduce) { .root *, .root button { animation:none; transition:none; scroll-behavior:auto; } .root button:not(:disabled):hover, .root button:not(:disabled):active { transform:none; filter:none; } }
+@media(prefers-reduced-motion:reduce) { .root *, .root button { animation:none; transition:none; scroll-behavior:auto; } .root button:not(:disabled):hover, .root button:not(:disabled):active { filter:none; } }
 @media(max-height:500px) and (min-width:601px) {
  .root { gap:4px; }
  .header { padding:5px 10px; }

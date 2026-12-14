@@ -13,6 +13,7 @@ import { sendEmailChangedNotice } from "@/lib/email";
 import { rateLimit } from "@/lib/rate-limit";
 import { checkSecurityCode } from "@/lib/security-code";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
+import { readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -24,7 +25,18 @@ export async function PATCH(req: NextRequest) {
     }
 
     const userId = session.userId;
-    const body = await req.json();
+    const parsedBody = await readJsonBody<{
+      username?: string;
+      name?: string;
+      email?: string;
+      timezone?: string;
+      currentPassword?: string;
+      code?: string;
+    }>(req);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
     let { username, name, email, timezone } = body;
     const { currentPassword, code } = body;
     let usedEmailCode: number | null = null;

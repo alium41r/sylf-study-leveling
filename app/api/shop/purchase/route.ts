@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { revalidateTag } from "next/cache";
+import { parseStrictPositiveInt } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -15,9 +16,9 @@ export async function POST(req: NextRequest) {
 
     const userId = session.userId;
     const body = await req.json().catch(() => ({}));
-    const itemId = Number(body.itemId);
+    const itemId = parseStrictPositiveInt(body.itemId);
 
-    if (!itemId || isNaN(itemId)) {
+    if (itemId === null) {
       return NextResponse.json({ error: "Valid itemId is required" }, { status: 400 });
     }
 
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Insufficient Sylph" }, { status: 400 });
     }
     if (message.includes("Insufficient rank")) {
-      return NextResponse.json({ error: message }, { status: 403 });
+      return NextResponse.json({ error: "Insufficient rank" }, { status: 403 });
     }
     if (message.includes("Item already owned")) {
       return NextResponse.json({ error: "Item already owned" }, { status: 400 });
@@ -84,6 +85,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Item not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Purchase failed" }, { status: 500 });
   }
 }

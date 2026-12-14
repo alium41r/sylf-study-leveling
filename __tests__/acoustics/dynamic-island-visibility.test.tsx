@@ -16,7 +16,7 @@ vi.mock("@/app/components/SettingsContext", () => ({
 }));
 
 // Mutable mock state for contexts
-let mockAcousticsState = {
+const mockAcousticsState = {
   activeTrack: {
     id: "nature-1",
     title: "Forest Wind & Leaves",
@@ -34,7 +34,7 @@ let mockAcousticsState = {
   setLayerVolume: vi.fn(),
 };
 
-let mockCustomAudioState = {
+const mockCustomAudioState = {
   activeTrackId: null as string | null,
   activeEntry: null as any,
   isPlaying: false,

@@ -84,6 +84,10 @@
   position: relative;
   display: inline-flex;
   max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   padding: 3px;
   gap: 2px;
   border: 1px solid var(--aloft-line);
@@ -91,15 +95,19 @@
   background: var(--aloft-sunken);
   isolation: isolate;
 }
+.segmented::-webkit-scrollbar {
+  display: none;
+}
 .segment {
   position: relative;
   z-index: 1;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: calc(var(--aloft-control-size, 36px) - 8px);
-  padding: 0 14px;
+  min-height: max(32px, var(--aloft-control-size, 36px));
+  padding: var(--seg-pt, 4px) 14px var(--seg-pb, 4px) var(--seg-pl, 26px);
   border: 0;
   border-radius: calc(var(--aloft-radius-control) - 2px);
   background: transparent;
@@ -118,6 +126,7 @@
   color: var(--text-primary);
 }
 .segment svg {
+  flex: none;
   width: 1.1em;
   height: 1.1em;
 }
@@ -131,22 +140,37 @@
   background: var(--surface-1);
   border: var(--aloft-border-raised) solid var(--aloft-border-color);
   box-shadow: var(--aloft-shadow-raised);
-  transition: translate var(--aloft-duration-lift) var(--aloft-ease-lift), width var(--aloft-duration-lift) var(--aloft-ease-lift);
+  transition: translate var(--aloft-duration-lift) cubic-bezier(0.22, 1, 0.36, 1), width var(--aloft-duration-lift) cubic-bezier(0.22, 1, 0.36, 1);
   box-sizing: border-box;
 }
-/* The Marker sits at the leading edge of a segment, or under its label when its body is a rule. */
+/* The Marker sits at the leading edge of a segment (with reserved left padding), or cleanly beneath its label for bar/rule. */
 .segmentedMarkerTrack :global(.aloft-marker) {
   position: absolute;
-  left: 7px;
-  top: 50%;
-  translate: 0 -50%;
+  left: var(--seg-mark-left, 9px);
+  top: var(--seg-mark-top, 50%);
+  bottom: var(--seg-mark-bottom, auto);
+  translate: var(--seg-mark-translate, 0 -50%);
 }
-:global(html[data-aloft-marker="bar"]) .segmentedMarkerTrack :global(.aloft-marker),
-:global(html[data-aloft-marker="rule"]) .segmentedMarkerTrack :global(.aloft-marker) {
-  left: 50%;
-  top: auto;
-  bottom: 4px;
-  translate: -50% 0;
+:global(html[data-aloft-marker="bar"]) .segmented,
+:global(html[data-aloft-marker="rule"]) .segmented,
+:global(.aloft-scope[data-aloft-marker="bar"]) .segmented,
+:global(.aloft-scope[data-aloft-marker="rule"]) .segmented {
+  --seg-pl: 14px;
+  --seg-pt: 3px;
+  --seg-pb: 8px;
+  --seg-mark-left: 50%;
+  --seg-mark-top: auto;
+  --seg-mark-bottom: 2px;
+  --seg-mark-translate: -50% 0;
+}
+:global(.aloft-scope:not([data-aloft-marker="bar"]):not([data-aloft-marker="rule"])) .segmented {
+  --seg-pl: 26px;
+  --seg-pt: 4px;
+  --seg-pb: 4px;
+  --seg-mark-left: 9px;
+  --seg-mark-top: 50%;
+  --seg-mark-bottom: auto;
+  --seg-mark-translate: 0 -50%;
 }
 
 /* ── Chips and cards ── */
@@ -182,8 +206,9 @@
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
   gap: 8px;
+  min-width: 0;
 }
 .card {
   display: grid;
@@ -469,6 +494,11 @@
 .progressMark {
   position: absolute;
   top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  pointer-events: none;
   translate: -50% -50%;
   transition: left var(--aloft-duration-glide) var(--aloft-ease-glide);
 }
@@ -503,6 +533,7 @@
 .fieldGroup {
   display: grid;
   gap: 10px;
+  min-width: 0;
 }
 .fieldHead {
   display: flex;

@@ -7,10 +7,9 @@ import crypto from "crypto";
 
 // ─── Rate Limiter ─────────────────────────────────────────────
 // Sliding 15-minute window, keyed by a salted SHA-256 hash of the
-// client identifier (IP/UserAgent). Raw IPs are NEVER stored.
-//  - With Upstash Redis configured: atomic INCR + NX-expire (survives
-//    serverless instance recycling — a shared pool of instances would
-//    otherwise each carry their own counter).
+// client IP. Raw IPs are NEVER stored.
+//  - With Upstash Redis configured: atomic Lua INCR + EXPIRE (survives
+//    serverless instance recycling and prevents TTL-less permanent lockouts).
 //  - Without Redis: in-process fallback (local dev / self-hosted).
 interface RateLimitBucket {
   count: number;
@@ -19,21 +18,35 @@ interface RateLimitBucket {
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const RATE_LIMIT_WINDOW_SECONDS = 900;
-const MAX_REQUESTS_PER_WINDOW = 5; // Max 5 signup attempts per 15 minutes
+const MAX_POST_REQUESTS_PER_WINDOW = 5; // Max 5 signup attempts per 15 minutes
+const MAX_GET_REQUESTS_PER_WINDOW = 30; // Max 30 pass lookups per 15 minutes
+
+const ATOMIC_WAITLIST_RL_LUA = `
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if count == 1 or ttl < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+  ttl = tonumber(ARGV[1])
+end
+return { count, ttl }
+`;
 
 // ─── In-memory fallback ───────────────────────────────────────
 const rateLimitMap = new Map<string, RateLimitBucket>();
 
-function checkInMemoryRateLimit(fingerprint: string): { allowed: boolean; retryAfterSeconds: number } {
+function checkInMemoryRateLimit(
+  bucketKey: string,
+  maxRequests: number
+): { allowed: boolean; retryAfterSeconds: number } {
   const now = Date.now();
-  const bucket = rateLimitMap.get(fingerprint);
+  const bucket = rateLimitMap.get(bucketKey);
 
   if (!bucket || now > bucket.resetTime) {
-    rateLimitMap.set(fingerprint, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
+    rateLimitMap.set(bucketKey, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
     return { allowed: true, retryAfterSeconds: 0 };
   }
 
-  if (bucket.count >= MAX_REQUESTS_PER_WINDOW) {
+  if (bucket.count >= maxRequests) {
     const retryAfter = Math.ceil((bucket.resetTime - now) / 1000);
     return { allowed: false, retryAfterSeconds: retryAfter };
   }
@@ -43,7 +56,7 @@ function checkInMemoryRateLimit(fingerprint: string): { allowed: boolean; retryA
 }
 
 // Clean up stale in-memory entries periodically (fallback only).
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [key, val] of rateLimitMap.entries()) {
     if (now > val.resetTime) {
@@ -51,38 +64,46 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000);
+cleanupInterval.unref?.();
 
 // ─── Redis-backed check (atomic; falls back on any failure) ───
-async function checkRateLimit(fingerprint: string): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+async function checkRateLimit(
+  bucketKey: string,
+  maxRequests: number
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
   const redis = getRedisInstance();
 
   if (!redis || process.env.NODE_ENV === "test") {
-    return checkInMemoryRateLimit(fingerprint);
+    return checkInMemoryRateLimit(bucketKey, maxRequests);
   }
 
   try {
-    const key = `waitlist:rl:${fingerprint}`;
-    // NX-set initializes the counter with a TTL; a concurrent first request
-    // that already set it simply leaves the TTL untouched.
-    await redis.set(key, 0, { ex: RATE_LIMIT_WINDOW_SECONDS, nx: true });
-    const count = await redis.incr(key);
+    const key = `waitlist:rl:${bucketKey}`;
+    const result = await redis.eval<[number], [number, number]>(
+      ATOMIC_WAITLIST_RL_LUA,
+      [key],
+      [RATE_LIMIT_WINDOW_SECONDS]
+    );
+    const count = Number(Array.isArray(result) ? result[0] : result);
+    const ttl = Number(Array.isArray(result) ? result[1] : RATE_LIMIT_WINDOW_SECONDS);
 
-    if (count > MAX_REQUESTS_PER_WINDOW) {
-      const ttl = await redis.ttl(key);
-      return { allowed: false, retryAfterSeconds: Math.max(1, ttl) };
+    if (count > maxRequests) {
+      return { allowed: false, retryAfterSeconds: Math.max(1, ttl > 0 ? ttl : RATE_LIMIT_WINDOW_SECONDS) };
     }
     return { allowed: true, retryAfterSeconds: 0 };
   } catch (err) {
     console.warn("[waitlist] Redis rate limit unavailable — using in-memory:", err);
-    return checkInMemoryRateLimit(fingerprint);
+    return checkInMemoryRateLimit(bucketKey, maxRequests);
   }
 }
 
 function getClientFingerprint(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for") || "";
-  const ip = forwarded.split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
-  const userAgent = req.headers.get("user-agent") || "unknown";
-  return crypto.createHash("sha256").update(`${ip}-${userAgent}-sylf-waitlist-salt`).digest("hex");
+  const ip =
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  return crypto.createHash("sha256").update(`${ip}-sylf-waitlist-salt`).digest("hex");
 }
 
 // ─── Request Validation Schema ─────────────────────────────────
@@ -126,9 +147,10 @@ function generateReferralCode(): string {
 }
 
 export async function POST(req: NextRequest) {
+  let parsedEmail: string | null = null;
   try {
     const fingerprint = getClientFingerprint(req);
-    const rateLimit = await checkRateLimit(fingerprint);
+    const rateLimit = await checkRateLimit(`post:${fingerprint}`, MAX_POST_REQUESTS_PER_WINDOW);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -155,6 +177,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { email, name, targetExam, scholarClass, referredBy } = parsed.data;
+    parsedEmail = email;
 
     // ─── Atomic Database Transaction ───────────────────────────
     const result = await prisma.$transaction(async (tx) => {
@@ -262,23 +285,23 @@ export async function POST(req: NextRequest) {
         ? "You're already on the waitlist! Here is your access pass."
         : "You've been added to the waitlist. We'll notify you as early access waves roll out.",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Race condition: two concurrent signups for the same new email can both
     // pass the existence check, then the second `create` hits the unique
     // constraint. Roll back gracefully instead of returning a 500 — the user
     // should still receive their pass. (The failed transaction also rolls back
     // the referrer increment, so the referrer is never double-counted.)
+    const errObj = error as { code?: string; meta?: { target?: unknown } } | null;
     const uniqueEmailViolation =
-      error?.code === "P2002" &&
-      (Array.isArray(error?.meta?.target)
-        ? error.meta.target.includes("email")
-        : String(error?.meta?.target ?? "").includes("email"));
+      errObj?.code === "P2002" &&
+      (Array.isArray(errObj?.meta?.target)
+        ? errObj.meta.target.includes("email")
+        : String(errObj?.meta?.target ?? "").includes("email"));
 
-    if (uniqueEmailViolation) {
+    if (uniqueEmailViolation && parsedEmail) {
       try {
-        const email = (await req.json()).email as string;
         const existing = await prisma.waitlistEntry.findUnique({
-          where: { email },
+          where: { email: parsedEmail },
         });
         if (existing) {
           const position = await prisma.waitlistEntry.count({
@@ -310,6 +333,21 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   try {
+    const fingerprint = getClientFingerprint(req);
+    const rateLimit = await checkRateLimit(`get:${fingerprint}`, MAX_GET_REQUESTS_PER_WINDOW);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many requests. Please wait a few minutes before trying again.",
+          retryAfter: rateLimit.retryAfterSeconds,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const code = searchParams.get("code")?.trim();
 
@@ -344,7 +382,7 @@ export async function GET(req: NextRequest) {
       scholarClass: entry.scholarClass,
       targetExam: entry.targetExam,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Waitlist GET Error]:", error);
     return NextResponse.json(
       { error: "Failed to retrieve access pass" },

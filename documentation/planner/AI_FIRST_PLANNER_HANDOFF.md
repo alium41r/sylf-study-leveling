@@ -8,13 +8,13 @@
 
 The user explicitly described this as the **newly approved Sylf Planner V2 AI-first architecture redesign** and requested this handoff for a fresh implementation conversation. That confirms approval of the direction below. The user's decisive priority update was: **prove exceptional, consistent educational quality first; optimize costs, tokens, latency, call count and efficiency later.**
 
-The detailed [25 October architecture proposal](reports/2026-10-25-ai-first-architecture-proposal/README.md) preserves the investigation and complete proposed design. Its historical header says awaiting review because it predates this approval. Do not rewrite that report to invent earlier approval; this handoff records the subsequent approval and distinguishes its scope. Numeric evaluation thresholds and unresolved implementation details in the proposal are not silently promoted into agreed contracts.
+The detailed 25 October architecture proposal preserves the investigation and complete proposed design. Its historical header says awaiting review because it predates this approval. Do not rewrite that report to invent earlier approval; this handoff records the subsequent approval and distinguishes its scope. Numeric evaluation thresholds and unresolved implementation details in the proposal are not silently promoted into agreed contracts.
 
 Read sources in this order when resolving a conflict:
 
 1. The current user's instructions and repository [AGENTS.md](../../AGENTS.md).
 2. This approved-direction handoff, with its explicit decision-status distinctions.
-3. The [detailed AI-first proposal](reports/2026-10-25-ai-first-architecture-proposal/README.md) for rationale and design detail, subject to the distinctions here.
+3. The detailed AI-first proposal for rationale and design detail, subject to the distinctions here.
 4. The [original V2 architecture](PLANNER_TARGET_ARCHITECTURE.md), retained execution invariants and current implementations/tests. Its old intelligence pipeline and efficiency ceilings are superseded as target direction, but remain actual code until versioned changes are implemented.
 5. Phase reports, audits and diagnostic receipts as evidence of their own runs. A historical report's COMPLETE status is not a current release claim; source and tests establish implemented behavior.
 
@@ -64,7 +64,7 @@ Historical totals increased as changesets landed: the earlier Step 6 snapshot re
 
 The original V2 split was sound, and AI already owned educational judgment. However, generation still asked one model invocation to design the education and serialize the internal learning artifact. Review and recovery also carried complex correspondence work within small budgets. Earlier failures included unsupported resource assumptions, contradictory stopping criteria, unnecessary workload, malformed JSON, false reviewer objections and repairs whose named fix left other serious defects.
 
-The [intelligence audit](reports/2026-10-09-step6-controlled-diagnostics/inputs/ASTRA_INTELLIGENCE_AUDIT.md) identified separate problems, not one universal cause:
+The intelligence audit identified separate problems, not one universal cause:
 
 - Dense model-facing serialization competing with educational design.
 - A representation bug in literal quotation grounding.
@@ -74,7 +74,7 @@ The [intelligence audit](reports/2026-10-09-step6-controlled-diagnostics/inputs/
 - Full-proposal repair causing unnecessary reproduction of unaffected content.
 - Repeated tuning against developmental cases instead of controlled diagnosis.
 
-The [three-changeset revision plan](reports/2026-10-09-step6-controlled-diagnostics/inputs/ASTRA_REVISION_PLAN.md) addressed concrete interface defects without changing the original single-repair architecture. Those changes are implemented. Do not reintroduce their bugs or report them as still unfixed. The present redesign goes further: separate natural strategy from translation, retain full educational intent, and allow substantive iterative improvement rather than one narrowly bounded repair.
+The three-changeset revision plan addressed concrete interface defects without changing the original single-repair architecture. Those changes are implemented. Do not reintroduce their bugs or report them as still unfixed. The present redesign goes further: separate natural strategy from translation, retain full educational intent, and allow substantive iterative improvement rather than one narrowly bounded repair.
 
 ### Diagnostic findings and limits
 
@@ -88,7 +88,7 @@ The [three-changeset revision plan](reports/2026-10-09-step6-controlled-diagnost
 | Low reviewer comparison | Sound case again exhausted 4,096 reasoning tokens; defective case delivered a correct grounded blocker with 2,531 reasoning + 317 final tokens | One valid correct judgment; Low did not establish reliable review. Do not call this 50% semantic accuracy |
 | Natural-versus-compact experiment | First local request failed with fetch failed; zero provider responses; three requests skipped | No plan-quality or interface comparison occurred. Network restriction was plausible, not conclusively established |
 
-Primary diagnostic records: [initial execution/evaluation](reports/2026-10-09-step6-controlled-diagnostics/initial-block/EXECUTION_REPORT.md), [Low comparison](reports/2026-10-09-step6-controlled-diagnostics/review-low/EXECUTION_REPORT.md), and [stopped free-plan comparison](reports/2026-10-10-step6-free-plan-experiment/EXECUTION_REPORT.md). Their independent reviewers were **AI agents, not human educational experts**. Scoring disagreements and limits to blinding are recorded rather than erased.
+Primary diagnostic records: initial execution/evaluation, Low comparison, and stopped free-plan comparison. Their independent reviewers were **AI agents, not human educational experts**. Scoring disagreements and limits to blinding are recorded rather than erased.
 
 The High/Low review receipts finished before a later Codex usage interruption delayed reporting. That interruption does not explain their recorded length finishes. Separate older sleep investigations affected some research/database runs, but cannot invalidate the independently observed truncations. Distinguish transport, sleep, quota, structured-output, grounding, educational, review, repair, allocation and budget failures.
 
@@ -415,7 +415,7 @@ Version readers before new writers. Existing active Plans, Quest IDs, session/re
 
 In-flight work must complete under its pinned compiler interpretation or be explicitly cancelled/restarted with visible accounting. Never parse a legacy full-proposal/targeted repair checkpoint as a new iterative strategy run. Old saved responses retain their original meanings. Temporary version dispatch/read compatibility is not permission to operate two permanent planning engines.
 
-Specify any additive migration through current SQL/Prisma processes, generate the client and update the schema build marker when fields change. The shared Prisma schema and migration tree have unrelated ongoing Notes/Calendar work; preserve it. The [migration operations index](../../scripts/README.md#database-migrations) and [22 October migration audit](../infrastructure/reports/2026-10-22-database-migrations/report.md) supersede assumptions that historical bootstrap limitations describe today's hosted catalog. Do not rewrite old migrations to clean up historical reports.
+Specify any additive migration through current SQL/Prisma processes, generate the client and update the schema build marker when fields change. The shared Prisma schema and migration tree have unrelated ongoing Notes/Calendar work; preserve it. The [migration operations index](../../scripts/README.md#database-migrations) and 22 October migration audit supersede assumptions that historical bootstrap limitations describe today's hosted catalog. Do not rewrite old migrations to clean up historical reports.
 
 Rollback must retain readers for already written new artifacts and cannot undo applied work by toggling a flag. No migration of past rewards/history is justified by intelligence redesign. Retire superseded compiler branches after drain/cutover rather than revive legacy writers for adopted Plans.
 
@@ -449,17 +449,17 @@ The essential decisions are contained above. These references let the next agent
 
 | Material | Repository reference |
 | --- | --- |
-| Full approved-direction design rationale | [25 October detailed proposal](reports/2026-10-25-ai-first-architecture-proposal/README.md) |
+| Full approved-direction design rationale | 25 October detailed proposal |
 | Original foundations and benchmark | [V2 target architecture](PLANNER_TARGET_ARCHITECTURE.md), especially sections 3–7, 10–19 and 24; the one-repair pipeline/resource settings are historical target policy now being revised |
-| Original system failures and provenance | [2 October end-to-end audit](reports/2026-10-02-end-to-end-audit/AUDIT.md), [final original architecture review](reports/2026-10-02-final-architecture-review/REVIEW.md) |
-| Frozen execution boundary/writer inventory | [Phase 0 index](reports/2026-10-02-phase-0/README.md), [contracts](reports/2026-10-02-phase-0/CONTRACTS.md), [execution writers](reports/2026-10-02-phase-0/EXECUTION_WRITERS.md) |
-| Durable implementation and recovery | [Phase 1 report](reports/2026-10-02-phase-1/README.md), [worker/runtime](reports/2026-10-02-phase-1/WORKER_RUNTIME.md), [adoption](reports/2026-10-02-phase-1/MIGRATION_ADOPTION.md) |
-| Intelligence/compiler implementation | [Phase 2 index](reports/2026-10-03-phase-2/README.md), [Step 2 context/provider](reports/2026-10-03-phase-2/STEP_2.md), [Step 3 conversation/research](reports/2026-10-03-phase-2/STEP_3.md), [Step 4 learning/allocation](reports/2026-10-03-phase-2/STEP_4.md), [Step 5 quality/compiler](reports/2026-10-03-phase-2/STEP_5.md), [Step 6 integration](reports/2026-10-03-phase-2/STEP_6.md) |
-| Open historical qualification | [live qualification](reports/2026-10-03-phase-2/LIVE_QUALIFICATION.md), [completion remains incomplete](reports/2026-10-03-phase-2/COMPLETION.md), [High investigation](reports/2026-10-03-phase-2/HIGH_REASONING.md), [disabled-thinking evidence](reports/2026-10-03-phase-2/THINKING_DISABLED_QUALIFICATION.md), [sleep investigation](reports/2026-10-03-phase-2/SLEEP_INVESTIGATION.md) |
-| Astra investigation and earlier narrower plan | [intelligence audit transcript](reports/2026-10-09-step6-controlled-diagnostics/inputs/ASTRA_INTELLIGENCE_AUDIT.md), [revision plan transcript](reports/2026-10-09-step6-controlled-diagnostics/inputs/ASTRA_REVISION_PLAN.md) |
-| Implemented interface corrections | [Changeset 1](reports/2026-10-09-step6-interface-changeset1/README.md), [Changeset 2](reports/2026-10-09-step6-interface-changeset2/README.md), [Changeset 3](reports/2026-10-09-step6-interface-changeset3/README.md) and their adjacent verification/source manifests |
-| Controlled diagnostics | [protocol/index](reports/2026-10-09-step6-controlled-diagnostics/README.md), [initial report](reports/2026-10-09-step6-controlled-diagnostics/initial-block/EXECUTION_REPORT.md), [Low report](reports/2026-10-09-step6-controlled-diagnostics/review-low/EXECUTION_REPORT.md) |
-| Incomplete interface comparison | [frozen free-plan protocol](reports/2026-10-10-step6-free-plan-experiment/README.md), [stopped execution report](reports/2026-10-10-step6-free-plan-experiment/EXECUTION_REPORT.md), [independent stopped-run assessment](reports/2026-10-10-step6-free-plan-experiment/evaluator/independent-stopped-run-assessment.md) |
+| Original system failures and provenance | 2 October end-to-end audit, final original architecture review |
+| Frozen execution boundary/writer inventory | Phase 0 index, contracts, execution writers |
+| Durable implementation and recovery | Phase 1 report, worker/runtime, adoption |
+| Intelligence/compiler implementation | Phase 2 index, Step 2 context/provider, Step 3 conversation/research, Step 4 learning/allocation, Step 5 quality/compiler, Step 6 integration |
+| Open historical qualification | live qualification, completion remains incomplete, High investigation, disabled-thinking evidence, sleep investigation |
+| Astra investigation and earlier narrower plan | intelligence audit transcript, revision plan transcript |
+| Implemented interface corrections | Changeset 1, Changeset 2, Changeset 3 and their adjacent verification/source manifests |
+| Controlled diagnostics | protocol/index, initial report, Low report |
+| Incomplete interface comparison | frozen free-plan protocol, stopped execution report, independent stopped-run assessment |
 | Calendar and shared assistant context | [Calendar contract](../calendar/README.md), [Sylvie runtime](../sylvie/README.md); reuse existing permissions/tools rather than another assistant backend |
 | Regression locations | [V2 contracts](../../__tests__/planner-v2/contracts/), [intelligence](../../__tests__/planner-v2/intelligence/), [PostgreSQL](../../__tests__/planner-v2/postgres/), including compact-blueprint, review-recovery, targeted-repair, compiler-quality, generation-integration, durable-core and worker-runtime cases |
 
@@ -479,4 +479,4 @@ Suggested opening instruction for the fresh conversation:
 
 The next agent can start Phase A from this document. Remaining work is concrete contract design and implementation against the cited owners, not recovery of missing conversation decisions.
 
-[Handoff verification](reports/2026-10-25-ai-first-architecture-proposal/evidence/handoff-verification.json) records local-reference/content checks and preservation of the inspected production sources and original proposal. It is documentation verification, not a new technical or educational qualification run.
+Handoff verification records local-reference/content checks and preservation of the inspected production sources and original proposal. It is documentation verification, not a new technical or educational qualification run.

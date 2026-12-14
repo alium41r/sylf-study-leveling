@@ -138,7 +138,7 @@ export default function PlannerModesChooser({
           key="planner-modes-chooser"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
           className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
           <motion.div
@@ -186,7 +186,7 @@ export default function PlannerModesChooser({
                 type="button"
                 onClick={onClose}
                 aria-label="Close planner modes"
-                className="shrink-0 min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-text-secondary hover:text-text-primary hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-95"
+                className="shrink-0 min-h-11 min-w-11 inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-text-secondary hover:text-text-primary hover:bg-white/[0.08] hover:border-white/20 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -210,7 +210,7 @@ export default function PlannerModesChooser({
                       type="button"
                       disabled={unavailable}
                       onClick={() => onSelect(option.mode)}
-                      className={`group w-full text-left flex items-center justify-between gap-3 p-3.5 sm:p-4 min-h-11 rounded-xl border border-white/10 bg-white/[0.02] ${hoverBorder} hover:bg-white/[0.05] hover:shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-all duration-200 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed`}
+                      className={`group w-full text-left flex items-center justify-between gap-3 p-3.5 sm:p-4 min-h-11 rounded-xl border border-white/10 bg-white/[0.02] ${hoverBorder} hover:bg-white/[0.05] hover:shadow-[0_4px_20px_rgba(0,0,0,0.3)] transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
                       <div className="flex items-start gap-3.5 min-w-0">
                         <span

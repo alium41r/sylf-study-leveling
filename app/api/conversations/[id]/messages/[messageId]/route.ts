@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { messageRefusal } from "@/lib/message-limits";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
+import { toCompactUserMediaUrl } from "@/lib/user-media";
 
 /**
  * PATCH /api/conversations/[id]/messages/[messageId]
@@ -19,13 +21,21 @@ export async function PATCH(
     }
 
     const { id, messageId } = await props.params;
-    const conversationId = parseInt(id);
-    const msgId = parseInt(messageId);
+    const conversationId = parseStrictPositiveInt(id);
+    const msgId = parseStrictPositiveInt(messageId);
+    if (conversationId === null || msgId === null) {
+      return NextResponse.json({ error: "Invalid conversation or message ID" }, { status: 400 });
+    }
     const userId = session.userId;
-    const body = await req.json();
+    const parsedBody = await readJsonBody<{ content?: unknown }>(req);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     const refusal = messageRefusal(body.content);
     if (refusal) return NextResponse.json({ error: refusal }, { status: 400 });
+    const content = (body.content as string).trim();
 
     // S3: current membership is required at mutation time, not just at fetch.
     const participant = await prisma.conversationParticipant.findUnique({
@@ -52,7 +62,7 @@ export async function PATCH(
     const updatedMessage = await prisma.message.update({
       where: { id: msgId },
       data: {
-        content: body.content.trim(),
+        content,
       },
       include: {
         sender: {
@@ -70,7 +80,22 @@ export async function PATCH(
       },
     });
 
-    return NextResponse.json(updatedMessage, { status: 200 });
+    return NextResponse.json(
+      {
+        ...updatedMessage,
+        sender: updatedMessage.sender
+          ? {
+              ...updatedMessage.sender,
+              avatarUrl: toCompactUserMediaUrl(
+                updatedMessage.sender.id,
+                "avatar",
+                updatedMessage.sender.avatarUrl
+              ),
+            }
+          : updatedMessage.sender,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("PATCH message error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -92,8 +117,11 @@ export async function DELETE(
     }
 
     const { id, messageId } = await props.params;
-    const conversationId = parseInt(id);
-    const msgId = parseInt(messageId);
+    const conversationId = parseStrictPositiveInt(id);
+    const msgId = parseStrictPositiveInt(messageId);
+    if (conversationId === null || msgId === null) {
+      return NextResponse.json({ error: "Invalid conversation or message ID" }, { status: 400 });
+    }
     const userId = session.userId;
 
     // S3: current membership is required at mutation time.

@@ -30,7 +30,7 @@ export default function SystemFab({ presence, chatQuota, onClick }: SystemFabPro
       type="button"
       initial={{ opacity: 0, y: reducedMotion ? 0 : 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: reducedMotion ? 0 : 12 }}
+      exit={{ opacity: 0, y: reducedMotion ? 0 : 12, pointerEvents: "none" }}
       transition={reducedMotion ? { duration: 0 } : MOTION_TWEEN.fade}
       onClick={onClick}
       onHoverStart={() => setHovered(true)}

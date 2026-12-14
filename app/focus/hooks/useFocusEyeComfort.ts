@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 /**
  * Focus Room — Light Mode Eye-Comfort Dimming Engine
@@ -16,6 +16,33 @@ import { useCallback, useEffect, useState } from "react";
  */
 
 export const FOCUS_DIM_STORAGE_KEY = "sylf_focus_light_dim";
+const DIM_CHANGE_EVENT = "sylf:focus-eye-comfort-dim";
+const getServerFalse = () => false;
+
+function subscribeDim(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === FOCUS_DIM_STORAGE_KEY) onStoreChange();
+  };
+  window.addEventListener(DIM_CHANGE_EVENT, onStoreChange);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(DIM_CHANGE_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function subscribeLightMode(onStoreChange: () => void): () => void {
+  if (typeof document === "undefined" || typeof MutationObserver === "undefined") {
+    return () => {};
+  }
+  const observer = new MutationObserver(onStoreChange);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-mode", "data-surface-polarity"],
+  });
+  return () => observer.disconnect();
+}
 
 /** Read the persisted dim flag (defaults to off). */
 export function getStoredDim(): boolean {
@@ -58,39 +85,19 @@ export interface FocusEyeComfortState {
 }
 
 export function useFocusEyeComfort(): FocusEyeComfortState {
-  const [isDimmed, setIsDimmed] = useState<boolean>(false);
-  const [isLightMode, setIsLightMode] = useState<boolean>(false);
-
-  // Hydrate preference + theme on mount (client-only; SSR-safe default false)
-  useEffect(() => {
-    setIsDimmed(getStoredDim());
-    setIsLightMode(isLightModeActive());
-  }, []);
-
-  // Watch `html[data-mode]` / `html[data-surface-polarity]` changes → the effect
-  // auto-deactivates the moment the user switches to a dark surface.
-  useEffect(() => {
-    if (typeof MutationObserver === "undefined") return;
-    const observer = new MutationObserver(() => {
-      setIsLightMode(isLightModeActive());
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-mode", "data-surface-polarity"],
-    });
-    return () => observer.disconnect();
-  }, []);
+  const isDimmed = useSyncExternalStore(subscribeDim, getStoredDim, getServerFalse);
+  const isLightMode = useSyncExternalStore(subscribeLightMode, isLightModeActive, getServerFalse);
 
   const toggleDim = useCallback(() => {
-    setIsDimmed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(FOCUS_DIM_STORAGE_KEY, next ? "1" : "0");
-      } catch {
-        // Memory-only fallback: dimming still works for this session.
-      }
-      return next;
-    });
+    const next = !getStoredDim();
+    try {
+      localStorage.setItem(FOCUS_DIM_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Memory-only fallback: ignore storage errors.
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(DIM_CHANGE_EVENT));
+    }
   }, []);
 
   // Keyboard shortcut: Shift+D or Meta(⌘)+D toggles dimming instantly.

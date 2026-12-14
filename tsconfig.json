@@ -42,6 +42,10 @@
     "archive",
     "scratch",
     "native",
-    "documentation/**/evidence/executed-sources/**"
+    "mobile",
+    "android",
+    "dist",
+    "documentation",
+    ".claude"
   ]
 }

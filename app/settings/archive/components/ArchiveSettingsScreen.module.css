@@ -921,7 +921,6 @@
 }
 .chapterTabs button:hover {
   color: var(--gilt);
-  transform: translateX(3px);
 }
 .chapterTabs button[aria-current="true"] {
   color: var(--ribbon-ink);
@@ -1144,8 +1143,7 @@
     font-size: 12px;
     box-shadow: none;
   }
-  .chapterTabs button[aria-current="true"],
-  .chapterTabs button:hover {
+  .chapterTabs button[aria-current="true"] {
     transform: translateY(-3px);
   }
   .spread {

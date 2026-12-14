@@ -145,13 +145,13 @@
   flex: 1;
   color: inherit;
   text-decoration: none;
-  transition: border-color var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease), scale var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
+  transition: border-color var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease), filter var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
 }
 .cell > .card:hover {
   border-color: var(--aloft-accent-line, var(--aloft-accent, var(--accent-primary)));
 }
 .cell > .card:active {
-  scale: var(--aloft-press-scale, 0.985);
+  filter: brightness(0.96);
 }
 .cell > .card:focus-visible {
   outline: 2px solid var(--aloft-accent, var(--accent-primary));
@@ -162,7 +162,7 @@
     transition: none;
   }
   .cell > .card:active {
-    scale: none;
+    filter: none;
   }
 }
 .count {

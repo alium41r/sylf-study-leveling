@@ -49,10 +49,10 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ ok: true, reorderedCount: orderedIds.length });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-backgrounds/reorder] Error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to reorder backgrounds." },
+      { error: "Failed to reorder backgrounds." },
       { status: 500 }
     );
   }

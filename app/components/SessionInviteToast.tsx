@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cornerToastVariants } from "@/lib/motion";
@@ -31,6 +31,10 @@ interface Invite {
 export function SessionInviteToast() {
   const router = useRouter();
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
   const { user } = useAuth();
   const userId = user?.id;
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -96,8 +100,7 @@ export function SessionInviteToast() {
 
     const scheduleInitialFetch = () => {
       if (isHidden()) return;
-      const isDashboardRoute =
-        pathname === "/dashboard" || pathname === "/dashboard-design";
+      const isDashboardRoute = pathnameRef.current === "/dashboard";
 
       if (isDashboardRoute) {
         const warmEntry = readCachedEntry<Invite[]>("/api/invites", {
@@ -157,7 +160,7 @@ export function SessionInviteToast() {
       unsubscribe();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [userId, pathname]);
+  }, [userId]);
 
   const handleAction = async (inviteId: number, action: "ACCEPTED" | "DECLINED", subjectId?: number) => {
     try {
@@ -197,8 +200,8 @@ export function SessionInviteToast() {
             key={invite.id}
             layout
             variants={cornerToastVariants}
-            initial="hidden"
-            animate="visible"
+            initial="initial"
+            animate="animate"
             exit="exit"
             className="system-card p-4 shadow-2xl flex flex-col gap-3 w-80 border-l-4 pointer-events-auto"
             style={{ borderLeftColor: "var(--accent-primary-light)" }}

@@ -9,6 +9,7 @@
 // Only a verified address counts: registering or changing to a listed address
 // proves nothing, and ADMIN_EMAILS may name someone who has not signed up yet.
 // ============================================================================
+import "server-only";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { type AuthTokenPayload } from "@/lib/auth";

@@ -31,7 +31,7 @@ export function calcFactorial(n: number): number {
     // Stirling / Lanczos Gamma approximation for non-integers if needed, or error
     if (n > 170) return Infinity;
     // Gamma(n+1)
-    let x = n;
+    const x = n;
     const g = 7;
     const p = [
       0.99999999999980993, 676.5203681218851, -1259.1392167224028,

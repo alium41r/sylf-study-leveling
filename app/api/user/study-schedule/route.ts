@@ -102,7 +102,7 @@ export async function PATCH(req: NextRequest) {
   } catch (error: unknown) {
     console.error("PATCH /api/user/study-schedule error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { error: "Internal server error" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

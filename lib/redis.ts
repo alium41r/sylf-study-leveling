@@ -6,6 +6,7 @@
 // are not configured, it silently degrades to a small in-process LRU cache so
 // local development and self-hosted deployments keep working with zero setup.
 // ============================================================================
+import "server-only";
 import { Redis } from "@upstash/redis";
 
 let client: Redis | null = null;

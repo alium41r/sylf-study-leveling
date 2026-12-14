@@ -510,7 +510,6 @@ async function executeCreateQuest(
   const aiQuestsToday = await tx.quest.count({
     where: {
       userId,
-      // @ts-ignore
       createdByAi: true,
       createdAt: { gte: startOfDayUtc }
     }
@@ -547,7 +546,6 @@ async function executeCreateQuest(
       sylphReward: rewards.sylph,
       scheduledFor,
       status: "PENDING",
-      // @ts-ignore
       createdByAi: true,
     },
   });

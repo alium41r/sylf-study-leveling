@@ -20,7 +20,7 @@ const GUEST_ONLY_ROUTES = ["/login", "/register"];
  * evaluated per request, so a prerendered or cached artifact cannot expose the
  * surface even if the page-level gate were bypassed.
  */
-const DEV_ONLY_ROUTE_PREFIXES = ["/dev"];
+const DEV_ONLY_ROUTE_PREFIXES = ["/dev", "/api/dev"];
 
 const PROTECTED_ROUTES = [
   "/dashboard",
@@ -36,6 +36,10 @@ const PROTECTED_ROUTES = [
   "/calendar",
   "/profile",
   "/focus",
+  "/focus-party",
+  "/shop",
+  "/studio",
+  "/admin",
   "/notes",
   "/resources",
 ];

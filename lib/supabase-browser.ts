@@ -23,11 +23,27 @@ let client: SupabaseClient | null = null;
 // but NOT page reloads — a reload simply re-mints through the cookie session.
 let cachedJwt: { token: string; expiresAt: number } | null = null;
 let inflightJwt: Promise<string | null> | null = null;
+let sessionEpoch = 0;
 const JWT_CACHE_MS = 25 * 60 * 1000; // minted tokens live 30min; refresh at 25min
 
 export function clearRealtimeJwt(): void {
+  sessionEpoch += 1;
   cachedJwt = null;
   inflightJwt = null;
+  const activeClient = client;
+  client = null;
+  if (activeClient) {
+    try {
+      void activeClient.removeAllChannels();
+    } catch {
+      // Ignore teardown errors during logout
+    }
+    try {
+      void activeClient.realtime.setAuth("");
+    } catch {
+      // Ignore teardown errors during logout
+    }
+  }
 }
 
 if (typeof window !== "undefined") {
@@ -81,6 +97,7 @@ export async function getRealtimeJwt(): Promise<string | null> {
   }
   if (inflightJwt) return inflightJwt;
 
+  const requestEpoch = sessionEpoch;
   inflightJwt = (async () => {
     try {
       const res = await fetch("/api/realtime/token", {
@@ -90,13 +107,16 @@ export async function getRealtimeJwt(): Promise<string | null> {
       if (!res.ok) return null;
       const data = (await res.json()) as { enabled?: boolean; token?: string };
       if (!data?.enabled || !data?.token) return null;
+      if (requestEpoch !== sessionEpoch) return null;
       cachedJwt = { token: data.token, expiresAt: Date.now() + JWT_CACHE_MS };
       return data.token;
     } catch (err) {
       console.warn("[realtime] failed to fetch minted JWT — staying on polling:", err);
       return null;
     } finally {
-      inflightJwt = null;
+      if (requestEpoch === sessionEpoch) {
+        inflightJwt = null;
+      }
     }
   })();
 
@@ -110,10 +130,10 @@ export async function attachRealtimeAuth(): Promise<SupabaseClient | null> {
   const jwt = await getRealtimeJwt();
   if (!jwt) return null;
   try {
-    await sb.auth.setSession({ access_token: jwt, refresh_token: jwt });
+    await sb.realtime.setAuth(jwt);
     return sb;
   } catch (err) {
-    console.warn("[realtime] setSession failed:", err);
+    console.warn("[realtime] setAuth failed:", err);
     return null;
   }
 }

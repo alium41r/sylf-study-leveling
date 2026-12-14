@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { DailyBriefingService } from "@/lib/ai/daily-briefing-service";
 import crypto from "crypto";
@@ -37,15 +38,15 @@ export async function GET(req: NextRequest) {
       let safeTz = tz;
       try {
         new Intl.DateTimeFormat("en-US", { timeZone: safeTz });
-      } catch (e) {
+      } catch {
         safeTz = "UTC"; // Safely fallback if user timezone is invalid
       }
 
       try {
         const formatter = new Intl.DateTimeFormat("en-US", { timeZone: safeTz, hour: "numeric", hour12: false });
-        const hour = parseInt(formatter.format(new Date()));
+        const hour = parseInt(formatter.format(new Date()), 10);
         return hour === 6;
-      } catch (e) {
+      } catch {
         return false;
       }
     });
@@ -55,18 +56,75 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Fetch a bounded batch of eligible users
-    // We only process users seen in the last 7 days
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    // We only process users seen in the last 7 days who do not already have a
+    // completed or actively-running briefing log for today.
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const tenMinutesAgo = new Date(now.getTime() - 10 * 60 * 1000);
 
-    const BATCH_SIZE = parseInt(process.env.BRIEFING_BATCH_SIZE || "50");
-    const CONCURRENCY_LIMIT = parseInt(process.env.BRIEFING_CONCURRENCY || "5");
+    const parsedBatch = parseInt(process.env.BRIEFING_BATCH_SIZE || "50", 10);
+    const BATCH_SIZE = Number.isFinite(parsedBatch) && parsedBatch > 0 ? parsedBatch : 50;
+    const parsedConcurrency = parseInt(process.env.BRIEFING_CONCURRENCY || "5", 10);
+    const CONCURRENCY_LIMIT = Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? parsedConcurrency : 5;
+
+    // Group active timezones by their local dateKey so a timezone already on
+    // tomorrow's date (e.g. UTC+13/+14) is never matched against yesterday's
+    // completed log from another timezone in the same batch.
+    const timezonesByDateKey = new Map<string, string[]>();
+    for (const tz of activeTimezones) {
+      let safeTz = tz;
+      try {
+        new Intl.DateTimeFormat("en-US", { timeZone: safeTz });
+      } catch {
+        safeTz = "UTC";
+      }
+      let dateKey: string;
+      try {
+        dateKey = new Intl.DateTimeFormat("en-CA", {
+          timeZone: safeTz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(now);
+      } catch {
+        dateKey = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "UTC",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(now);
+      }
+      const bucket = timezonesByDateKey.get(dateKey) ?? [];
+      bucket.push(tz);
+      timezonesByDateKey.set(dateKey, bucket);
+    }
+
+    const perDateExclusions: Prisma.UserWhereInput[] = Array.from(
+      timezonesByDateKey.entries()
+    ).map(([dateKey, tzs]) => ({
+      timezone: { in: tzs },
+      dailyBriefings: {
+        some: {
+          dateKey,
+          OR: [
+            { status: "COMPLETED" as const },
+            { status: "PENDING" as const, updatedAt: { gte: tenMinutesAgo } },
+          ],
+        },
+      },
+    }));
 
     const eligibleUsers = await prisma.user.findMany({
       where: {
         timezone: { in: activeTimezones },
         hasCompletedOnboarding: true,
         lastSeenAt: { gte: sevenDaysAgo },
+        NOT:
+          perDateExclusions.length === 1
+            ? perDateExclusions[0]
+            : { OR: perDateExclusions },
       },
+      orderBy: [{ id: "asc" }],
       select: { id: true, timezone: true },
       take: BATCH_SIZE, // Configurable bounded batch
     });
@@ -78,13 +136,11 @@ export async function GET(req: NextRequest) {
     let processedCount = 0;
     const running = new Set<Promise<void>>();
 
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-
     for (const user of eligibleUsers) {
       let safeTz = user.timezone;
       try {
         new Intl.DateTimeFormat("en-US", { timeZone: safeTz });
-      } catch (e) {
+      } catch {
         safeTz = "UTC";
       }
 
@@ -92,8 +148,8 @@ export async function GET(req: NextRequest) {
       let dateKey: string;
       try {
         const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: safeTz, year: "numeric", month: "2-digit", day: "2-digit" });
-        dateKey = formatter.format(new Date());
-      } catch (e) {
+        dateKey = formatter.format(now);
+      } catch {
         console.error("[DailyBriefing Cron] date formatting unavailable");
         continue;
       }
@@ -129,7 +185,7 @@ export async function GET(req: NextRequest) {
             },
           });
           claimed = true;
-        } catch (e) {
+        } catch {
           // Unique constraint violation means it's already PENDING or COMPLETED
           claimed = false;
         }
@@ -137,19 +193,34 @@ export async function GET(req: NextRequest) {
 
       if (!claimed) continue; // Skip if we didn't claim the slot
 
-      // Process the generation in the background pool
+      // Process the generation in the background pool — isolate per-user failures
+      // so one thrown exception never leaves a log stuck in PENDING or aborts the batch.
       const task = async () => {
-        const result = await DailyBriefingService.generateDailyBriefing(user.id, dateKey, safeTz);
+        try {
+          const result = await DailyBriefingService.generateDailyBriefing(user.id, dateKey, safeTz);
 
-        // Update the claim status
-        await prisma.dailyBriefingLog.update({
-          where: {
-            userId_dateKey: { userId: user.id, dateKey },
-          },
-          data: {
-            status: result.success ? "COMPLETED" : "FAILED",
-          },
-        });
+          // Update the claim status
+          await prisma.dailyBriefingLog.update({
+            where: {
+              userId_dateKey: { userId: user.id, dateKey },
+            },
+            data: {
+              status: result.success ? "COMPLETED" : "FAILED",
+            },
+          });
+        } catch (err) {
+          console.error(`[DailyBriefing Cron] briefing generation failed for user ${user.id}:`, err);
+          await prisma.dailyBriefingLog
+            .update({
+              where: {
+                userId_dateKey: { userId: user.id, dateKey },
+              },
+              data: {
+                status: "FAILED",
+              },
+            })
+            .catch(() => {});
+        }
       };
 
       const pending = task().finally(() => { running.delete(pending); processedCount++; });

@@ -13,14 +13,9 @@ import { durableSessions } from "@/lib/planner/v2/server/sessions-web";
 import { DurablePlannerError } from "@/lib/planner/v2/server/database";
 import { executionTransaction } from "@/lib/execution-coordination";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
-
-function parseStrictPositiveInt(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const parsed = Number(raw);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 const updateQuestSchema = z.object({
   title: z.string().min(1).optional(),
@@ -89,8 +84,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Invalid quest ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    const body = await req.json();
-    const validation = updateQuestSchema.safeParse(body);
+    const parsedBody = await readJsonBody(req, { headers: NO_STORE_HEADERS });
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const validation = updateQuestSchema.safeParse(parsedBody.data);
     if (!validation.success) {
       return NextResponse.json(
         { error: "Invalid data", details: validation.error.format() },
@@ -282,8 +280,8 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
         penalty *= 3; // Risk of Gate Key
       }
       
-      if (quest.isKamishWardActive) {
-        penalty = 0; // Shield intercepts damage
+      if (quest.isKamishWardActive || user.enableHpPenalty === false) {
+        penalty = 0; // Shield intercepts damage or HP penalty disabled
       }
 
       const newHp = Math.max(0, user.hp - penalty);
@@ -300,9 +298,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
           });
         }
 
-        const shieldText = quest.isKamishWardActive 
-          ? `\n\nKamish's Ward intercepted all damage.` 
-          : `\n\nPenalty: -${penalty} HP\nCurrent HP: ${newHp}/${user.maxHp}`;
+        const shieldText = quest.isKamishWardActive
+          ? `\n\nKamish's Ward intercepted all damage.`
+          : user.enableHpPenalty === false
+            ? `\n\nHP penalty is disabled.`
+            : `\n\nPenalty: -${penalty} HP\nCurrent HP: ${newHp}/${user.maxHp}`;
           
         await tx.systemMessage.create({
           data: {

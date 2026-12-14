@@ -1,8 +1,7 @@
 # Sylf — Final Performance Optimization & Modernization Report
 
-- **Phase 2 & Final Stabilization Report:** `documentation/performance/reports/2026-11-02-phase-2/report.md` (evidence)
-- **Phase 1 Report:** `documentation/performance/reports/2026-11-01-modernization/report.md` (evidence)
 - **Historical Audit Baseline (Sept 2026):** [`documentation/performance/phase-0/MASTER-MODERNIZATION-REPORT.md`](phase-0/MASTER-MODERNIZATION-REPORT.md)
+- **Archived Phase 1 & Phase 2 Evidence:** Historical run reports were consolidated into this summary and pruned during repository cleanup.
 
 ---
 
@@ -79,8 +78,7 @@ Every finding from [`documentation/performance/phase-0/MASTER-MODERNIZATION-REPO
 
 ### 3.1 Static Route JavaScript Bundle Sizes (Production Build)
 
-- Baseline evidence: `reports/2026-11-01-modernization/evidence/baseline/bundle-assets.json`
-- Final post-optimization evidence: `reports/2026-11-02-phase-2/evidence/after/bundle-assets.json`
+Measurements captured from the November 2026 modernization baseline and post-optimization production builds (consolidated here from the archived run artifacts):
 
 | Route | Before Raw JS (Bytes) | Final Raw JS (Bytes) | Raw Delta | Before Gzip (Bytes) | Final Gzip (Bytes) | Gzip Delta | Chunks (Before → Final) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |

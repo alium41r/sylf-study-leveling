@@ -89,10 +89,10 @@ export async function PATCH(
         publicUrl: getBackgroundPublicUrl(updated.storagePath),
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-backgrounds/[id]] PATCH error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to update background." },
+      { error: "Failed to update background." },
       { status: 500 }
     );
   }
@@ -141,10 +141,10 @@ export async function DELETE(
       storageDeleted: storageRes.ok,
       warning: storageRes.ok ? undefined : "Database record removed, but storage object deletion failed.",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-backgrounds/[id]] DELETE error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to delete background." },
+      { error: "Failed to delete background." },
       { status: 500 }
     );
   }

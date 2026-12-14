@@ -41,6 +41,11 @@
     "tools",
     "archive",
     "scratch",
-    "native"
+    "native",
+    "mobile",
+    "android",
+    "dist",
+    "documentation",
+    ".claude"
   ]
 }

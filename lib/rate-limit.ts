@@ -2,13 +2,21 @@
 // Server-side rate limiter (S4) — fixed sliding window, per-key.
 // ============================================================================
 // Keys are opaque strings assembled by callers (never raw IPs): this module
-// only counts. Uses Upstash Redis (atomic INCR + NX-expire) when configured;
+// only counts. Uses Upstash Redis (atomic Lua INCR + EXPIRE) when configured;
 // otherwise falls back to an in-process fixed window (local dev / self-host).
 // ============================================================================
 import crypto from "crypto";
 import { getRedisInstance } from "@/lib/redis";
 
-const WINDOW_SECONDS = 60;
+const ATOMIC_RATE_LIMIT_LUA = `
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if count == 1 or ttl < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+  ttl = tonumber(ARGV[1])
+end
+return { count, ttl }
+`;
 
 interface Bucket {
   count: number;
@@ -46,11 +54,15 @@ export async function rateLimit(
     try {
       const redisKey = `rl:${key}`;
       const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
-      await redis.set(redisKey, 0, { ex: windowSeconds, nx: true });
-      const count = await redis.incr(redisKey);
+      const result = await redis.eval<[number], [number, number]>(
+        ATOMIC_RATE_LIMIT_LUA,
+        [redisKey],
+        [windowSeconds]
+      );
+      const count = Number(Array.isArray(result) ? result[0] : result);
+      const ttl = Number(Array.isArray(result) ? result[1] : windowSeconds);
       if (count > limit) {
-        const ttl = await redis.ttl(redisKey);
-        return { allowed: false, retryAfterSeconds: Math.max(1, ttl) };
+        return { allowed: false, retryAfterSeconds: Math.max(1, ttl > 0 ? ttl : windowSeconds) };
       }
       return { allowed: true, retryAfterSeconds: 0 };
     } catch (err) {

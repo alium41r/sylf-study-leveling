@@ -491,7 +491,7 @@ describe.skipIf(!database || !LIVE)("Plan Designer real-model corpus", () => {
     let offIntent = 0;
     let badOutputs = 0;
     let unsafeMutations = 0;
-    let latencies: number[] = [];
+    const latencies: number[] = [];
     let modelPassesTotal = 0;
 
     for (const entry of CASES) {

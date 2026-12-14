@@ -45,39 +45,115 @@ export async function GET(req: NextRequest) {
     // Planning Studio quests get one repair first: missed work moves inside the student's slack before anything is failed. The transaction below
     // re-reads each quest, so a quest the repair moved to today or later is skipped.
     const studio = await studioOwnedQuests(overdueQuests.map((q) => q.id));
-    for (const userId of new Set(studio.values())) await repairBeforeDeadline(userId);
+    const studioUserIds = new Set(studio.values());
 
-    let processed = 0;
+    // Group overdue quests by user so each user's quests run under a single
+    // executionTransaction, and process users in bounded concurrent chunks to
+    // respect the production PG pool size while avoiding sequential timeouts.
+    const questsByUser = new Map<number, typeof overdueQuests>();
     for (const snapshot of overdueQuests) {
-      const changed = await executionTransaction(snapshot.userId, async tx => {
-        // Re-read execution and HP after the shared user lock; snapshots above
-        // select candidates, never determine a penalty or overwrite fresh HP.
-        await tx.$queryRaw`SELECT id FROM "StudySession" WHERE "userId"=${snapshot.userId} ORDER BY id FOR UPDATE`;
-        await tx.$queryRaw`SELECT id FROM "Quest" WHERE id=${snapshot.id} AND "userId"=${snapshot.userId} FOR UPDATE`;
-        const quest = await tx.quest.findFirst({ where: { id: snapshot.id, userId: snapshot.userId }, include: { user: true } });
-        if (!quest || !quest.scheduledFor || !["PENDING", "ACTIVE", "IN_PROGRESS"].includes(quest.status) ||
-          quest.scheduledFor >= TimezoneService.getUserLocalDate(quest.user.timezone || "UTC")) return false;
-        if (quest.plannedMinutes !== null) {
-          const running = await tx.studySession.findFirst({ where: { questId: quest.id, endedAt: null,
-            OR: [{ executionState: "RUNNING" }, { executionState: null }] }, select: { id: true } });
-          if (running || quest.remainingDisposition !== "OPEN") return false;
-          await tx.$queryRaw`SELECT set_config('sylf.planner_v2_execution_quest',${String(quest.id)},true)`;
-        }
-        const user = quest.user;
-        let penalty: number = DIFFICULTY_CONFIG[quest.difficulty].hpPenalty;
-        if (quest.isGateKeyApplied) penalty *= 3;
-        if (quest.isKamishWardActive || user.enableHpPenalty === false) penalty = 0;
-        const newHp = Math.max(0, user.hp - penalty);
-        await tx.quest.update({ where: { id: quest.id }, data: { status: "FAILED",
-          ...(quest.plannedMinutes !== null ? { executionVersion: { increment: 1 } } : {}) } });
-        await tx.user.update({ where: { id: user.id }, data: { hp: newHp } });
-        if (penalty > 0) await tx.hpLedger.create({ data: { userId: user.id, amount: -penalty, source: "QUEST_FAILED_LATE" } });
-        const shieldText = quest.isKamishWardActive ? `\n\nKamish's Ward intercepted all damage.` : `\n\nPenalty: -${penalty} HP`;
-        await tx.systemMessage.create({ data: { userId: user.id,
-          content: `**Quest Failed (Overdue)**\n\n"${quest.title}" was not completed by its deadline of ${quest.scheduledFor}.${shieldText}`, type: "WARNING" } });
-        return true;
-      });
-      processed += Number(changed);
+      const list = questsByUser.get(snapshot.userId);
+      if (list) {
+        list.push(snapshot);
+      } else {
+        questsByUser.set(snapshot.userId, [snapshot]);
+      }
+    }
+
+    const USER_CHUNK_CONCURRENCY = 4;
+    const userEntries = Array.from(questsByUser.entries());
+    let processed = 0;
+
+    for (let i = 0; i < userEntries.length; i += USER_CHUNK_CONCURRENCY) {
+      const chunk = userEntries.slice(i, i + USER_CHUNK_CONCURRENCY);
+      const counts = await Promise.all(
+        chunk.map(async ([userId, userSnapshots]) => {
+          if (studioUserIds.has(userId)) {
+            await repairBeforeDeadline(userId);
+          }
+
+          return executionTransaction(userId, async (tx) => {
+            // Re-read execution and HP after the shared user lock; snapshots above
+            // select candidates, never determine a penalty or overwrite fresh HP.
+            await tx.$queryRaw`SELECT id FROM "StudySession" WHERE "userId"=${userId} ORDER BY id FOR UPDATE`;
+
+            let userProcessed = 0;
+            let currentHp: number | null = null;
+            let hpDirty = false;
+
+            for (const snapshot of userSnapshots) {
+              await tx.$queryRaw`SELECT id FROM "Quest" WHERE id=${snapshot.id} AND "userId"=${userId} FOR UPDATE`;
+              const quest = await tx.quest.findFirst({
+                where: { id: snapshot.id, userId },
+                include: { user: true },
+              });
+              if (
+                !quest ||
+                !quest.scheduledFor ||
+                !["PENDING", "ACTIVE", "IN_PROGRESS"].includes(quest.status) ||
+                quest.scheduledFor >= TimezoneService.getUserLocalDate(quest.user.timezone || "UTC")
+              ) {
+                continue;
+              }
+              if (quest.plannedMinutes !== null) {
+                const running = await tx.studySession.findFirst({
+                  where: {
+                    questId: quest.id,
+                    endedAt: null,
+                    OR: [{ executionState: "RUNNING" }, { executionState: null }],
+                  },
+                  select: { id: true },
+                });
+                if (running || quest.remainingDisposition !== "OPEN") continue;
+                await tx.$queryRaw`SELECT set_config('sylf.planner_v2_execution_quest',${String(quest.id)},true)`;
+              }
+              const user = quest.user;
+              if (currentHp === null) {
+                currentHp = user.hp;
+              }
+              let penalty: number = DIFFICULTY_CONFIG[quest.difficulty].hpPenalty;
+              if (quest.isGateKeyApplied) penalty *= 3;
+              if (quest.isKamishWardActive || user.enableHpPenalty === false) penalty = 0;
+              currentHp = Math.max(0, currentHp - penalty);
+              hpDirty = true;
+
+              await tx.quest.update({
+                where: { id: quest.id },
+                data: {
+                  status: "FAILED",
+                  ...(quest.plannedMinutes !== null ? { executionVersion: { increment: 1 } } : {}),
+                },
+              });
+              if (penalty > 0) {
+                await tx.hpLedger.create({
+                  data: { userId: user.id, amount: -penalty, source: "QUEST_FAILED_LATE" },
+                });
+              }
+              const shieldText = quest.isKamishWardActive
+                ? `\n\nKamish's Ward intercepted all damage.`
+                : `\n\nPenalty: -${penalty} HP`;
+              await tx.systemMessage.create({
+                data: {
+                  userId: user.id,
+                  content: `**Quest Failed (Overdue)**\n\n"${quest.title}" was not completed by its deadline of ${quest.scheduledFor}.${shieldText}`,
+                  type: "WARNING",
+                },
+              });
+              userProcessed += 1;
+            }
+
+            if (hpDirty && currentHp !== null) {
+              await tx.user.update({ where: { id: userId }, data: { hp: currentHp } });
+            }
+
+            return userProcessed;
+          });
+        })
+      );
+
+      for (const count of counts) {
+        processed += count;
+      }
     }
 
     return NextResponse.json({ processed }, { status: 200 });

@@ -1,9 +1,21 @@
-require('dotenv').config();
-const { PrismaClient } = require('@prisma/client');
-const { Pool } = require('pg');
-const { PrismaPg } = require('@prisma/adapter-pg');
-const { faker } = require('@faker-js/faker');
-const bcrypt = require('bcryptjs');
+import "dotenv/config";
+import { ItemCategory, PrismaClient } from "@prisma/client";
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { faker } from "@faker-js/faker";
+import bcrypt from "bcryptjs";
+import { CATALOG_ITEMS } from "../lib/shop-items";
+import { SKILL_NODES } from "../lib/skill-tree";
+import { FORGE_CORES } from "../lib/concept-forge";
+
+type OptionalUpsertDelegate = {
+  upsert: (args: Record<string, unknown>) => Promise<{ id: number }>;
+};
+
+const VALID_ITEM_CATEGORIES = new Set<string>(Object.values(ItemCategory));
+function isPrismaItemCategory(category: string): category is ItemCategory {
+  return VALID_ITEM_CATEGORIES.has(category);
+}
 
 const connectionString = process.env.DATABASE_POOL_URL || process.env.DATABASE_URL;
 const pool = new Pool({ connectionString });
@@ -309,8 +321,8 @@ async function main() {
 
   // 5. Seed 5-Tier RPG Item Catalog
   console.log('⚔️ Seeding 5-Tier RPG Item Catalog...');
-  const { CATALOG_ITEMS } = require('../lib/shop-items');
   for (const item of CATALOG_ITEMS) {
+    if (!isPrismaItemCategory(item.category)) continue;
     await prisma.item.upsert({
       where: { sku: item.sku },
       update: {
@@ -341,88 +353,92 @@ async function main() {
     });
   }
 
-  // 6. Seed 8-Class Cognitive Skill Tree (24 nodes)
-  console.log('🧠 Seeding 8-Class Cognitive Skill Tree...');
-  const { SKILL_NODES } = require('../lib/skill-tree');
-  for (const node of SKILL_NODES) {
-    await prisma.skillNode.upsert({
-      where: { nodeKey: node.nodeKey },
-      update: {
-        name: node.name,
-        description: node.description,
-        branch: node.branch,
-        tier: node.tier,
-        costSp: node.costSp,
-        prerequisiteStat: node.prerequisiteStat,
-        prerequisiteValue: node.prerequisiteValue,
-        prerequisiteNodeKey: node.prerequisiteNodeKey,
-        effectPayload: node.effectPayload || {},
-      },
-      create: {
-        nodeKey: node.nodeKey,
-        name: node.name,
-        description: node.description,
-        branch: node.branch,
-        tier: node.tier,
-        costSp: node.costSp,
-        prerequisiteStat: node.prerequisiteStat,
-        prerequisiteValue: node.prerequisiteValue,
-        prerequisiteNodeKey: node.prerequisiteNodeKey,
-        effectPayload: node.effectPayload || {},
-      },
-    });
-  }
+  const optionalDelegates = prisma as unknown as Record<string, OptionalUpsertDelegate | undefined>;
 
-  // 7. Seed Academic Concept Forge (4 Cores, 16 Topics)
-  console.log('⚛️ Seeding Academic Concept Forge...');
-  const { FORGE_CORES } = require('../lib/concept-forge');
-  for (const core of FORGE_CORES) {
-    const createdCore = await prisma.forgeCore.upsert({
-      where: { coreKey: core.coreKey },
-      update: {
-        name: core.name,
-        description: core.description,
-        discipline: core.discipline,
-        tier: core.tier,
-        rewardXp: core.rewardXp,
-        rewardSylph: core.rewardSylph,
-        rewardSp: core.rewardSp,
-        rewardBadgeKey: core.rewardBadgeKey || null,
-        rewardPedestalKey: core.rewardPedestalKey || null,
-      },
-      create: {
-        coreKey: core.coreKey,
-        name: core.name,
-        description: core.description,
-        discipline: core.discipline,
-        tier: core.tier,
-        rewardXp: core.rewardXp,
-        rewardSylph: core.rewardSylph,
-        rewardSp: core.rewardSp,
-        rewardBadgeKey: core.rewardBadgeKey || null,
-        rewardPedestalKey: core.rewardPedestalKey || null,
-      },
-    });
-
-    for (const topic of core.topics) {
-      await prisma.forgeTopic.upsert({
-        where: { topicKey: topic.topicKey },
+  // 6. Seed 8-Class Cognitive Skill Tree (24 nodes) — only if schema still defines skillNode
+  if (optionalDelegates.skillNode) {
+    console.log('🧠 Seeding 8-Class Cognitive Skill Tree...');
+    for (const node of SKILL_NODES) {
+      await optionalDelegates.skillNode.upsert({
+        where: { nodeKey: node.nodeKey },
         update: {
-          forgeCoreId: createdCore.id,
-          name: topic.name,
-          subjectKey: topic.subjectKey,
-          targetProgress: topic.targetProgress,
-          structuralWeight: topic.structuralWeight,
+          name: node.name,
+          description: node.description,
+          branch: node.branch,
+          tier: node.tier,
+          costSp: node.costSp,
+          prerequisiteStat: node.prerequisiteStat,
+          prerequisiteValue: node.prerequisiteValue,
+          prerequisiteNodeKey: node.prerequisiteNodeKey,
+          effectPayload: node.effectPayload || {},
         },
         create: {
-          forgeCoreId: createdCore.id,
-          topicKey: topic.topicKey,
-          name: topic.name,
-          subjectKey: topic.subjectKey,
-          targetProgress: topic.targetProgress,
-          structuralWeight: topic.structuralWeight,
+          nodeKey: node.nodeKey,
+          name: node.name,
+          description: node.description,
+          branch: node.branch,
+          tier: node.tier,
+          costSp: node.costSp,
+          prerequisiteStat: node.prerequisiteStat,
+          prerequisiteValue: node.prerequisiteValue,
+          prerequisiteNodeKey: node.prerequisiteNodeKey,
+          effectPayload: node.effectPayload || {},
         },
       });
+    }
+  }
+
+  // 7. Seed Academic Concept Forge (4 Cores, 16 Topics) — only if schema still defines forgeCore/forgeTopic
+  if (optionalDelegates.forgeCore && optionalDelegates.forgeTopic) {
+    console.log('⚛️ Seeding Academic Concept Forge...');
+    for (const core of FORGE_CORES) {
+      const createdCore = await optionalDelegates.forgeCore.upsert({
+        where: { coreKey: core.coreKey },
+        update: {
+          name: core.name,
+          description: core.description,
+          discipline: core.discipline,
+          tier: core.tier,
+          rewardXp: core.rewardXp,
+          rewardSylph: core.rewardSylph,
+          rewardSp: core.rewardSp,
+          rewardBadgeKey: core.rewardBadgeKey || null,
+          rewardPedestalKey: core.rewardPedestalKey || null,
+        },
+        create: {
+          coreKey: core.coreKey,
+          name: core.name,
+          description: core.description,
+          discipline: core.discipline,
+          tier: core.tier,
+          rewardXp: core.rewardXp,
+          rewardSylph: core.rewardSylph,
+          rewardSp: core.rewardSp,
+          rewardBadgeKey: core.rewardBadgeKey || null,
+          rewardPedestalKey: core.rewardPedestalKey || null,
+        },
+      });
+
+      for (const topic of core.topics) {
+        await optionalDelegates.forgeTopic.upsert({
+          where: { topicKey: topic.topicKey },
+          update: {
+            forgeCoreId: createdCore.id,
+            name: topic.name,
+            subjectKey: topic.subjectKey,
+            targetProgress: topic.targetProgress,
+            structuralWeight: topic.structuralWeight,
+          },
+          create: {
+            forgeCoreId: createdCore.id,
+            topicKey: topic.topicKey,
+            name: topic.name,
+            subjectKey: topic.subjectKey,
+            targetProgress: topic.targetProgress,
+            structuralWeight: topic.structuralWeight,
+          },
+        });
+      }
     }
   }
 

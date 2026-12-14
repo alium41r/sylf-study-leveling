@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth-server";
 import { rateLimit } from "@/lib/rate-limit";
 import { selectedCompanionsForUsers } from "@/lib/pixel-companion-service";
 import { areUsersBlocked } from "@/lib/block-service";
+import { readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -70,8 +71,11 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = session.userId;
-    const body = await req.json();
-    const { username, receiverId } = body;
+    const parsedBody = await readJsonBody<{ username?: unknown; receiverId?: unknown }>(req);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const { username, receiverId } = parsedBody.data;
 
     const limit = await rateLimit(`friend-requests:${userId}`, { limit: 20, windowMs: 60_000 });
     if (!limit.allowed) return NextResponse.json({ error: "Too many requests. Wait a moment." }, { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } });

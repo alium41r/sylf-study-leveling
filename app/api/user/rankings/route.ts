@@ -1,16 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
-import { getCachedGlobalRankings } from "@/lib/cache-service";
+import {
+  getCachedGlobalRankings,
+  getCachedGlobalRankingsBySort,
+  getCachedTotalPlayersCount,
+  getUserGlobalRank,
+  LEADERBOARD_USER_SELECT,
+  mapUserToLeaderboardEntry,
+  type CachedLeaderboardEntry,
+  type RankingsSortBy,
+} from "@/lib/cache-service";
 import { isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
+function normalizeSortBy(raw: string | null): RankingsSortBy {
+  if (raw === "studyHours" || raw === "streak" || raw === "quests") {
+    return raw;
+  }
+  return "level";
+}
+
+function canViewerSeeOnLeaderboard(
+  entry: CachedLeaderboardEntry,
+  viewerId: number,
+  friendIds: Set<number>
+): boolean {
+  if (entry.id === viewerId) return true;
+  const relationship = friendIds.has(entry.id) ? Relationship.FRIEND : Relationship.PUBLIC;
+  return [
+    entry.privacy.profileVisibility,
+    entry.privacy.showRank,
+    entry.privacy.showStudyHours,
+  ].every((setting) => isVisible(setting, relationship));
+}
+
+function toPublicEntry(entry: CachedLeaderboardEntry, viewerId: number) {
+  return {
+    id: entry.id,
+    username: entry.username,
+    name: entry.name,
+    hunterRank: entry.hunterRank,
+    level: entry.level,
+    currentXP: entry.currentXP,
+    totalStudyMinutes: entry.totalStudyMinutes,
+    studyHours: entry.studyHours,
+    streakDays: entry.streakDays,
+    questsCompleted: entry.questsCompleted,
+    isCurrentUser: entry.id === viewerId,
+  };
+}
+
 /**
  * GET /api/user/rankings
  * Returns leaderboard data: global rankings + friend rankings.
- * Sortable by: level, totalStudyMinutes, streakDays, questsCompleted.
+ * Sortable by: level, studyHours, streak, quests.
  */
 export async function GET(req: NextRequest) {
   try {
@@ -21,15 +67,20 @@ export async function GET(req: NextRequest) {
 
     const userId = session.userId;
     const { searchParams } = new URL(req.url);
-    const sortBy = searchParams.get("sortBy") || "level";
+    const sortBy = normalizeSortBy(searchParams.get("sortBy"));
 
-    // Retrieve cached global leaderboard data and current user's friends in parallel
-    const [cachedUsers, friendships] = await Promise.all([
-      getCachedGlobalRankings(),
+    // Retrieve bounded cached global leaderboard, friendships, and total player count in parallel.
+    const [cachedUsers, friendships, cachedTotalPlayers] = await Promise.all([
+      typeof getCachedGlobalRankingsBySort === "function"
+        ? getCachedGlobalRankingsBySort(sortBy)
+        : getCachedGlobalRankings(),
       prisma.friendship.findMany({
         where: { OR: [{ userId }, { friendId: userId }] },
         select: { userId: true, friendId: true },
       }),
+      typeof getCachedTotalPlayersCount === "function"
+        ? getCachedTotalPlayersCount()
+        : Promise.resolve(0),
     ]);
 
     const friendIds = new Set<number>();
@@ -38,21 +89,10 @@ export async function GET(req: NextRequest) {
       friendIds.add(f.userId === userId ? f.friendId : f.userId);
     }
 
-    // The board shows rank and hours together, so a person is on it only if this viewer
-    // may see both. Everyone keeps their own place; the settings travel with the cached entry.
-    const leaderboard = cachedUsers
-      .filter(({ id, privacy }) => {
-        if (id === userId) return true;
-        const relationship = friendIds.has(id) ? Relationship.FRIEND : Relationship.PUBLIC;
-        return [privacy.profileVisibility, privacy.showRank, privacy.showStudyHours].every((setting) => isVisible(setting, relationship));
-      })
-      .map(({ id, username, name, hunterRank, level, currentXP, totalStudyMinutes, studyHours, streakDays, questsCompleted }) => ({
-        id, username, name, hunterRank, level, currentXP, totalStudyMinutes, studyHours, streakDays, questsCompleted,
-        isCurrentUser: id === userId,
-      }));
-
-    // Sort
-    const sortFn = (a: (typeof leaderboard)[0], b: (typeof leaderboard)[0]) => {
+    const sortFn = (
+      a: ReturnType<typeof toPublicEntry>,
+      b: ReturnType<typeof toPublicEntry>
+    ) => {
       switch (sortBy) {
         case "studyHours":
           return b.totalStudyMinutes - a.totalStudyMinutes;
@@ -66,27 +106,62 @@ export async function GET(req: NextRequest) {
       }
     };
 
-    leaderboard.sort(sortFn);
+    // The board shows rank and hours together, so a person is on it only if this viewer
+    // may see both. Everyone keeps their own place; the settings travel with the cached entry.
+    const globalLeaderboard = cachedUsers
+      .filter((entry) => canViewerSeeOnLeaderboard(entry, userId, friendIds))
+      .map((entry) => toPublicEntry(entry, userId))
+      .sort(sortFn);
 
-    // Assign ranks
-    const globalRankings = leaderboard.map((entry, idx) => ({
+    const globalRankings = globalLeaderboard.map((entry, idx) => ({
       ...entry,
       rank: idx + 1,
     }));
 
-    const friendRankings = globalRankings
-      .filter((e) => friendIds.has(e.id))
-      .map((entry, idx) => ({ ...entry, friendRank: idx + 1 }));
+    const globalRankById = new Map<number, number>();
+    for (const entry of globalRankings) {
+      globalRankById.set(entry.id, entry.rank);
+    }
 
-    // Find current user's position
-    const currentUserGlobalRank = globalRankings.find((e) => e.isCurrentUser)?.rank || 0;
+    // Query friend users (plus self) explicitly so friends outside the global top-N
+    // never vanish from the Friends leaderboard.
+    const friendIdList = Array.from(friendIds);
+    const friendRows = await prisma.user.findMany({
+      where: { id: { in: friendIdList } },
+      select: LEADERBOARD_USER_SELECT,
+    });
 
-    return NextResponse.json({
-      global: globalRankings.slice(0, 50), // Top 50
-      friends: friendRankings,
-      currentUserRank: currentUserGlobalRank,
-      totalPlayers: globalRankings.length,
-    }, { headers: NO_STORE_HEADERS });
+    const visibleFriends = friendRows
+      .map(mapUserToLeaderboardEntry)
+      .filter((entry) => canViewerSeeOnLeaderboard(entry, userId, friendIds))
+      .map((entry) => toPublicEntry(entry, userId))
+      .sort(sortFn);
+
+    // Find current user's global rank: use the cached slice if present, otherwise fall back
+    // to a targeted COUNT(*) query so users outside top-N still receive their real rank.
+    const cachedSelfRank = globalRankById.get(userId) ?? 0;
+    const currentUserGlobalRank =
+      cachedSelfRank > 0
+        ? cachedSelfRank
+        : typeof getUserGlobalRank === "function"
+          ? await getUserGlobalRank(userId, sortBy)
+          : 0;
+
+    const friendRankings = visibleFriends.map((entry, idx) => ({
+      ...entry,
+      rank: entry.id === userId ? currentUserGlobalRank : (globalRankById.get(entry.id) ?? 0),
+      friendRank: idx + 1,
+    }));
+
+    return NextResponse.json(
+      {
+        global: globalRankings.slice(0, 50), // Top 50
+        friends: friendRankings,
+        currentUserRank: currentUserGlobalRank,
+        totalPlayers: Math.max(cachedTotalPlayers, globalRankings.length),
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     console.error("GET rankings error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });

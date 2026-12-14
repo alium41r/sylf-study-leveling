@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { error: message || "Failed to unlock skill node" },
+      { error: "Failed to unlock skill node" },
       { status: 500, headers: NO_STORE_HEADERS }
     );
   }

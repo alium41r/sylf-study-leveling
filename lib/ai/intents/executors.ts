@@ -6,6 +6,7 @@
 // timezone via TimezoneService.
 // ============================================================
 
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { TimezoneService } from "../../timezone-service";
 import { getUserTimezone } from "../../timezone-server";
@@ -243,7 +244,7 @@ const quests: Executor = async (userId, params) => {
   const scope = params.timeScope || "today";
   const win = scopeWindow(tz, scope);
 
-  let where: any = { userId };
+  const where: Prisma.QuestWhereInput = { userId };
   if (win.date) {
     where.scheduledFor = win.date;
   } else if (win.startDate) {
@@ -361,7 +362,7 @@ const sessionSummary: Executor = async (userId, params) => {
   const totalMin = total._sum.durationMinutes || 0;
   if (totalCount === 0) return "No study sessions recorded yet.";
 
-  let where: any = { userId };
+  const where: Prisma.StudySessionWhereInput = { userId };
   let label = "total";
   if (scope !== "total") {
     const win = scopeWindow(tz, scope);

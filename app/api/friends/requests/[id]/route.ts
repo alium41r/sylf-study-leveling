@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
-
-function parseStrictPositiveInt(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const parsed = Number(raw);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 /**
  * PATCH /api/friends/requests/[id]
@@ -31,10 +26,13 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid request ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
     const userId = session.userId;
-    const body = await req.json();
-    const { action } = body;
+    const parsedBody = await readJsonBody<{ action?: unknown }>(req, { headers: NO_STORE_HEADERS });
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const { action } = parsedBody.data;
 
-    if (!["ACCEPT", "REJECT"].includes(action)) {
+    if (action !== "ACCEPT" && action !== "REJECT") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 

@@ -82,10 +82,10 @@ export async function PATCH(
     });
 
     return NextResponse.json({ category });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-background-categories/[id]] PATCH error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to update category." },
+      { error: "Failed to update category." },
       { status: 500 }
     );
   }
@@ -147,10 +147,10 @@ export async function DELETE(
       deletedBackgroundsCount: existing.backgrounds.length,
       storageDeletedCount,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[admin/focus-background-categories/[id]] DELETE error:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to delete category." },
+      { error: "Failed to delete category." },
       { status: 500 }
     );
   }

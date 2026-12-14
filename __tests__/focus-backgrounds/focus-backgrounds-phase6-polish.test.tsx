@@ -393,7 +393,7 @@ describe("Focus Backgrounds — Phase 6: Production Polish & Accessibility", () 
         });
 
         // Track active timer state to verify it remains unchanged
-        let timerState = { timeLeft: 1420, isRunning: true, sessionMinutes: 25 };
+        const timerState = { timeLeft: 1420, isRunning: true, sessionMinutes: 25 };
 
         const { result } = renderHook(() => useFocusBackground());
 

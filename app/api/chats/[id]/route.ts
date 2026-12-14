@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { removeChatImages, storedImages } from "@/lib/ai/sylvie/image-storage";
+import { parseStrictPositiveInt } from "@/lib/api-validation";
 
 export const dynamic = "force-dynamic";
+
+const MAX_CHAT_TITLE_LENGTH = 200;
 
 export async function PATCH(
   req: NextRequest,
@@ -16,14 +19,21 @@ export async function PATCH(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const sessionId = parseInt(params.id);
-    if (isNaN(sessionId)) {
+    const sessionId = parseStrictPositiveInt(params.id);
+    if (sessionId === null) {
       return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
     }
 
-    const body = await req.json();
-    if (!body.title) {
-      return NextResponse.json({ error: "Title is required" }, { status: 400 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body.title !== "string") {
+      return NextResponse.json({ error: "Title must be a non-empty string" }, { status: 400 });
+    }
+    const trimmedTitle = body.title.trim();
+    if (trimmedTitle.length === 0 || trimmedTitle.length > MAX_CHAT_TITLE_LENGTH) {
+      return NextResponse.json(
+        { error: `Title must be between 1 and ${MAX_CHAT_TITLE_LENGTH} characters` },
+        { status: 400 }
+      );
     }
 
     const session = await prisma.chatSession.findUnique({
@@ -36,7 +46,7 @@ export async function PATCH(
 
     const updated = await prisma.chatSession.update({
       where: { id: sessionId },
-      data: { title: body.title },
+      data: { title: trimmedTitle },
     });
 
     return NextResponse.json({ session: updated }, { status: 200 });
@@ -57,8 +67,8 @@ export async function DELETE(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const sessionId = parseInt(params.id);
-    if (isNaN(sessionId)) {
+    const sessionId = parseStrictPositiveInt(params.id);
+    if (sessionId === null) {
       return NextResponse.json({ error: "Invalid ID" }, { status: 400 });
     }
 

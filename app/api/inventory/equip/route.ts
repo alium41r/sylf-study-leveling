@@ -3,6 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { revalidateTag } from "next/cache";
+import { parseStrictPositiveInt } from "@/lib/api-validation";
+
+class InventoryItemNotFoundError extends Error {
+  constructor() {
+    super("Item not found in inventory");
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,9 +20,9 @@ export async function POST(req: NextRequest) {
 
     const userId = Number(session.userId);
     const body = await req.json().catch(() => ({}));
-    const inventoryId = Number(body.inventoryId);
+    const inventoryId = parseStrictPositiveInt(body.inventoryId);
 
-    if (!inventoryId || isNaN(inventoryId)) {
+    if (inventoryId === null) {
       return NextResponse.json({ error: "Valid inventoryId is required" }, { status: 400 });
     }
 
@@ -35,7 +42,7 @@ export async function POST(req: NextRequest) {
       });
 
       if (!target) {
-        throw new Error("Item not found in inventory");
+        throw new InventoryItemNotFoundError();
       }
 
       const nextEquipState = !target.isEquipped;
@@ -92,10 +99,13 @@ export async function POST(req: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (error instanceof InventoryItemNotFoundError) {
+      return NextResponse.json({ error: "Item not found in inventory" }, { status: 404 });
+    }
     console.error("POST /api/inventory/equip error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to toggle equipment state" },
+      { error: "Failed to toggle equipment state" },
       { status: 500 }
     );
   }

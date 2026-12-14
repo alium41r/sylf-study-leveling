@@ -8,21 +8,23 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 // production code assigns `req.onsuccess = fn`, the setter fires
 // the callback immediately with the pre-computed result.
 
+type EventHandler = () => void;
+
 function autoFireTarget(result: any) {
   const target: any = { result, error: null };
-  let _onsuccess: Function | null = null;
+  let _onsuccess: EventHandler | null = null;
   Object.defineProperty(target, "onsuccess", {
     get: () => _onsuccess,
-    set: (fn: Function) => {
+    set: (fn: EventHandler | null) => {
       _onsuccess = fn;
       // Fire immediately when handler is attached
       if (fn) fn();
     },
   });
-  let _onerror: Function | null = null;
+  let _onerror: EventHandler | null = null;
   Object.defineProperty(target, "onerror", {
     get: () => _onerror,
-    set: (fn: Function) => { _onerror = fn; },
+    set: (fn: EventHandler | null) => { _onerror = fn; },
   });
   return target;
 }
@@ -31,18 +33,18 @@ let mockTxError: any = null;
 
 function autoFireTx() {
   const target: any = { error: mockTxError };
-  let _oncomplete: Function | null = null;
-  let _onerror: Function | null = null;
+  let _oncomplete: EventHandler | null = null;
+  let _onerror: EventHandler | null = null;
   Object.defineProperty(target, "oncomplete", {
     get: () => _oncomplete,
-    set: (fn: Function) => {
+    set: (fn: EventHandler | null) => {
       _oncomplete = fn;
       if (!mockTxError && fn) fn();
     },
   });
   Object.defineProperty(target, "onerror", {
     get: () => _onerror,
-    set: (fn: Function) => {
+    set: (fn: EventHandler | null) => {
       _onerror = fn;
       if (mockTxError && fn) fn();
     },
@@ -120,12 +122,12 @@ function createFakeIDB() {
 
       // For the open request, we need onupgradeneeded + onsuccess.
       // onupgradeneeded fires first, then onsuccess.
-      let _onupgrade: Function | null = null;
-      let _onsuccess: Function | null = null;
+      let _onupgrade: EventHandler | null = null;
+      let _onsuccess: EventHandler | null = null;
 
       Object.defineProperty(req, "onupgradeneeded", {
         get: () => _onupgrade,
-        set: (fn: Function) => {
+        set: (fn: EventHandler | null) => {
           _onupgrade = fn;
           // Don't fire yet — wait for onsuccess to be set
         },
@@ -133,7 +135,7 @@ function createFakeIDB() {
 
       Object.defineProperty(req, "onsuccess", {
         get: () => _onsuccess,
-        set: (fn: Function) => {
+        set: (fn: EventHandler | null) => {
           _onsuccess = fn;
           // Fire both in order when onsuccess is set
           if (_onupgrade) _onupgrade();

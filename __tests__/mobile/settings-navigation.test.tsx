@@ -7,6 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { NavigationProvider } from "@/mobile/src/adapters/navigation/NavigationContext";
 import { MobileRouteOutlet } from "@/mobile/src/components/MobileRouteOutlet";
 import { SettingsProvider, useSettings } from "@/app/components/SettingsContext";
+import { ProfileModalProvider } from "@/app/components/ProfileModalContext";
 import { AloftProvider } from "@/app/components/aloft/AloftProvider";
 import {
   MOCK_STUDENT_USER,
@@ -276,9 +277,11 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     render(
       <NavigationProvider initialPath="/settings/badges">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
+        <ProfileModalProvider>
+          <SettingsProvider>
+            <MobileRouteOutlet />
+          </SettingsProvider>
+        </ProfileModalProvider>
       </NavigationProvider>
     );
 

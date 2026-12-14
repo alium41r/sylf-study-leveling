@@ -4,6 +4,7 @@ import { assertNoPlannerGoals, isPlannerConflict } from "@/lib/planner/server/mu
 import { z } from "zod";
 import { getSession } from "@/lib/auth-server";
 import { previewEffortAdjustment, EFFORT_CONFIG, type EffortLevel } from "@/lib/game-engine";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const adjustSchema = z.object({
   targetWeeks: z.number().int().min(1).max(52),
@@ -31,8 +32,16 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const validation = adjustSchema.safeParse(body);
+    const goalId = parseStrictPositiveInt(id);
+    if (goalId === null) {
+      return NextResponse.json({ error: "Invalid goal ID" }, { status: 400 });
+    }
+
+    const parsedBody = await readJsonBody(req);
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const validation = adjustSchema.safeParse(parsedBody.data);
     if (!validation.success) {
       return NextResponse.json(
         { error: "Invalid data", details: validation.error.format() },
@@ -43,7 +52,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
     // Get the existing goal
     return await executionTransaction(session.userId, async tx => {
     const goal = await tx.goal.findFirst({
-      where: { id: parseInt(id), userId: session.userId },
+      where: { id: goalId, userId: session.userId },
       include: { quests: true },
     });
 

@@ -10,6 +10,7 @@ import {
   targetDateToUtc,
   targetDateToWeeks,
 } from "@/lib/goal-theme";
+import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const updateGoalSchema = z.object({
   title: z.string().min(3, "Title must be at least 3 characters").optional(),
@@ -24,12 +25,6 @@ const updateGoalSchema = z.object({
 type RouteParams = { params: Promise<{ id: string }> };
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
-
-function parseStrictPositiveInt(raw: string): number | null {
-  if (!/^\d+$/.test(raw)) return null;
-  const parsed = Number(raw);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
 
 /**
  * GET /api/goals/[id]
@@ -85,8 +80,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Invalid goal ID" }, { status: 400, headers: NO_STORE_HEADERS });
     }
 
-    const body = await req.json();
-    const validation = updateGoalSchema.safeParse(body);
+    const parsedBody = await readJsonBody(req, { headers: NO_STORE_HEADERS });
+    if (!parsedBody.ok) {
+      return parsedBody.response;
+    }
+    const validation = updateGoalSchema.safeParse(parsedBody.data);
     if (!validation.success) {
       return NextResponse.json(
         { error: "Invalid data", details: validation.error.format() },

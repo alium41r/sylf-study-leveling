@@ -151,7 +151,7 @@ describe("Planner API Integration Test", () => {
     const body = response.body as any;
     const reader = body.getReader();
     const decoder = new TextDecoder();
-    let events = [];
+    const events: string[] = [];
 
     while (true) {
       const { done, value } = await reader.read();

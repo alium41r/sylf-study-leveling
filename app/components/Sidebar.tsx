@@ -11,8 +11,10 @@ import { useProfileModal } from "./ProfileModalContext";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { MOTION_SPRING } from "@/lib/motion";
 import { useSystemAI } from "./system/SystemAIProvider";
+import { apiFetch } from "@/lib/api-transport";
 import {
   fetchCachedJSON,
+  invalidateClientCache,
   invalidateClientKeys,
   patchClientCache,
   readCachedEntry,
@@ -164,13 +166,14 @@ function SpaceRail({
           <Link
             key={destination.id}
             href={destination.href}
+            draggable={false}
             data-roving
             data-destination={destination.id}
             aria-current={selected ? "page" : undefined}
             tabIndex={position === focusIndex ? 0 : -1}
             onMouseEnter={() => prefetchRouteData(destination.href, userId)}
             onFocus={() => prefetchRouteData(destination.href, userId)}
-            className={`group relative flex w-16 flex-col items-center justify-center gap-1 rounded-2xl transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+            className={`group relative flex w-[74px] flex-col items-center justify-center gap-1 rounded-2xl px-1 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
               selected
                 ? "bg-[var(--accent-primary-dim)] text-[var(--text-primary)]"
                 : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
@@ -187,7 +190,7 @@ function SpaceRail({
                 <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
               ) : null}
             </span>
-            <span className="max-w-full truncate font-sans text-[11px] font-bold leading-none tracking-wide">
+            <span className="max-w-full truncate font-sans text-[11px] font-bold leading-none tracking-normal">
               {destination.label}
               {destination.adminOnly ? <span className="sr-only"> (admin)</span> : null}
             </span>
@@ -198,7 +201,7 @@ function SpaceRail({
       <motion.span
         aria-hidden="true"
         data-testid="rail-marker"
-        className="pointer-events-none absolute left-[3px] top-0 w-[3px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
+        className="pointer-events-none absolute left-[2px] top-0 w-[3px] rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]"
         style={{ height: RAIL_MARKER }}
         initial={false}
         animate={{ y: focusIndex * (RAIL_ITEM + RAIL_GAP) + (RAIL_ITEM - RAIL_MARKER) / 2, opacity: index >= 0 ? 1 : 0 }}
@@ -308,6 +311,11 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   }, [showNotifications, mobile]);
 
   const hasLoadedInitialNotificationsRef = useRef(false);
+  const notifRequestSeqRef = useRef(0);
+  const pathnameRef = useRef(pathname);
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
   const refreshStatsRef = useRef(refreshStats);
   useEffect(() => {
     refreshStatsRef.current = refreshStats;
@@ -387,12 +395,9 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
       applyNotifications(warm);
     }
 
-    const isDashboardRoute =
-      pathname === "/dashboard" || pathname === "/dashboard-design";
-
     const scheduleInitialFetch = () => {
       if (isHidden()) return;
-      if (isDashboardRoute) {
+      if (pathnameRef.current === "/dashboard") {
         // On /dashboard, /api/dashboard/bootstrap seeds /api/notifications via
         // seedClientCache; defer independent GET unless cache stays empty.
         const warmEntry = readCachedEntry<SystemMessage[]>("/api/notifications", {
@@ -470,7 +475,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
       window.removeEventListener("focus", handleUpdate);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [userId, mobile, pathname]);
+  }, [userId, mobile]);
 
   if (!user) return null;
 
@@ -480,29 +485,33 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
     const willOpen = !showNotifications;
     setShowNotifications(willOpen);
     if (willOpen) {
-      // Immediately refresh notifications on open
+      const seq = ++notifRequestSeqRef.current;
       try {
-        void fetchCachedJSON<SystemMessage[]>(
-          "/api/notifications",
-          {},
-          { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
-        )
-          .then((data) => Array.isArray(data) && setNotifications(data))
-          .catch(() => null);
-
         if (unreadCount > 0) {
-          await fetch("/api/notifications", {
+          const patchRes = await apiFetch("/api/notifications", {
             method: "PATCH",
             credentials: "include",
           });
-          setNotifications(notifications.map(n => ({ ...n, read: true })));
-          patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
-            Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
-          );
-          invalidateClientKeys([
-            "/api/dashboard/bootstrap",
-            ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
-          ]);
+          if (patchRes.ok && seq === notifRequestSeqRef.current) {
+            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+            patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+              Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
+            );
+            invalidateClientCache("/api/notifications");
+            invalidateClientKeys([
+              "/api/dashboard/bootstrap",
+              ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+            ]);
+          }
+        }
+
+        const fresh = await fetchCachedJSON<SystemMessage[]>(
+          "/api/notifications",
+          {},
+          { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
+        );
+        if (seq === notifRequestSeqRef.current && Array.isArray(fresh)) {
+          setNotifications(fresh);
         }
       } catch (e) {
         console.error(e);
@@ -511,13 +520,16 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   };
 
   const handleClearNotifications = async () => {
+    const seq = ++notifRequestSeqRef.current;
     try {
-      await fetch("/api/notifications", {
+      const res = await apiFetch("/api/notifications", {
         method: "DELETE",
         credentials: "include",
       });
+      if (!res.ok || seq !== notifRequestSeqRef.current) return;
       setNotifications([]);
       patchClientCache<SystemMessage[]>("/api/notifications", () => []);
+      invalidateClientCache("/api/notifications");
       invalidateClientKeys([
         "/api/dashboard/bootstrap",
         ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
@@ -580,7 +592,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
     });
 
   const footButton = (active: boolean) =>
-    `w-11 h-11 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+    `w-11 h-11 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
       active
         ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]"
         : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)] hover:text-[var(--accent-text,var(--accent-primary))]"
@@ -592,7 +604,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
       <button
         className={
           mobile
-            ? `w-10 h-10 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
+            ? `w-10 h-10 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
                 showNotifications
                   ? "border-2 border-accent-primary text-[var(--accent-text,var(--accent-primary))] bg-accent-primary/20"
                   : "border-[var(--border-subtle)] bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:border-accent-primary/50"
@@ -617,7 +629,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 6 }}
+            exit={{ opacity: 0, scale: 0.95, y: 6, pointerEvents: "none" }}
             transition={MOTION_SPRING.popover}
             className="absolute bottom-0 left-full ml-3 w-80 max-h-96 overflow-y-auto rounded-[var(--aloft-radius-xl)] p-4 custom-scrollbar z-[100] border border-[var(--border-subtle)]"
             style={{
@@ -669,7 +681,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         <div className={`relative ${showNotifications ? "z-50" : "z-20"}`}>
           <div className="flex items-center gap-2 mb-3">
             <button
-              className="pointer-events-auto w-10 h-10 flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 rounded-2xl text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+              className="pointer-events-auto w-10 h-10 flex items-center justify-center bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 rounded-2xl text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
               onClick={openSettings}
               aria-label="Open System Hub"
               title="System Hub"
@@ -682,7 +694,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
           <button
             type="button"
             onClick={handleOpenProfile}
-            className="w-full text-left transition-all duration-300 cursor-pointer rounded-2xl select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group relative z-0 overflow-hidden bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 active:scale-[0.98] p-3 block"
+            className="w-full text-left transition-colors duration-300 cursor-pointer rounded-2xl select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary group relative z-0 overflow-hidden bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/50 p-3 block"
             title="View Profile Card"
             aria-label="View Profile Card"
           >
@@ -776,10 +788,11 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                 <Link
                   key={destination.id}
                   href={destination.href}
+                  draggable={false}
                   aria-current={selected ? "page" : undefined}
                   onClick={() => onCloseMobile?.()}
                   onFocus={() => prefetchRouteData(destination.href, user?.id)}
-                  className={`relative flex h-12 items-center gap-3 rounded-2xl px-3 transition-colors duration-200 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                  className={`relative flex h-12 items-center gap-3 rounded-2xl px-3 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
                     selected
                       ? "bg-[var(--accent-primary-dim)] text-[var(--text-primary)] font-semibold"
                       : "text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
@@ -814,7 +827,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             }}
             aria-label={companionLabel}
             title={companionLabel}
-            className="group flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 text-[var(--sidebar-fg,var(--text-primary))] transition-colors duration-200 hover:border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] motion-reduce:transition-none"
+            className="group flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 text-[var(--sidebar-fg,var(--text-primary))] transition-colors duration-200 hover:border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] motion-reduce:transition-none"
           >
             <span className="truncate font-sans text-sm font-semibold tracking-wide">{companionLabel}</span>
             <span
@@ -842,7 +855,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             type="button"
             onClick={handleLogout}
             aria-label="Logout"
-            className="flex h-11 w-full items-center rounded-2xl border border-transparent text-sm text-[var(--text-muted)] hover:bg-rose-500/15 hover:border-rose-500/30 hover:text-rose-500 transition-colors duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50"
+            className="flex h-11 w-full items-center rounded-2xl border border-transparent text-sm text-[var(--text-muted)] hover:bg-rose-500/15 hover:border-rose-500/30 hover:text-rose-500 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50"
           >
             <span className="w-11 h-11 shrink-0 flex items-center justify-center">
               <LogOut size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -857,7 +870,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             <motion.div
               initial={{ opacity: 0, x: "100%" }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: "100%" }}
+              exit={{ opacity: 0, x: "100%", pointerEvents: "none" }}
               transition={MOTION_SPRING.drawer}
               className="absolute inset-0 z-50 bg-bg-panel p-4 flex flex-col h-full overflow-hidden shadow-2xl"
             >
@@ -940,8 +953,8 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
               aria-checked={companionVisible}
               aria-label={companionLabel}
               onClick={toggleCompanion}
-              className={`relative inline-flex h-[26px] w-11 shrink-0 cursor-pointer items-center rounded-full border p-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-1)] active:scale-95 ${
-                reduced ? "" : "transition-[background-color,border-color,box-shadow,transform] duration-200 motion-reduce:transition-none"
+              className={`relative inline-flex h-[26px] w-11 shrink-0 cursor-pointer items-center rounded-full border p-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-1)] ${
+                reduced ? "" : "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
               } ${
                 companionVisible
                   ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_-2px_var(--accent-primary-dim)]"
@@ -979,7 +992,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
               aria-label={`Account: ${displayName}`}
               aria-haspopup="menu"
               aria-expanded={accountOpen}
-              className={`w-11 h-11 flex items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+              className={`w-11 h-11 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
                 accountOpen ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)]" : "border-transparent hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)]"
               }`}
             >
@@ -1001,7 +1014,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                   onKeyDown={rovingKeyDown("vertical")}
                   initial={{ opacity: 0, scale: 0.95, y: 6 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 6 }}
+                  exit={{ opacity: 0, scale: 0.95, y: 6, pointerEvents: "none" }}
                   transition={MOTION_SPRING.popover}
                   className="absolute bottom-0 left-full z-[100] ml-3 w-64 rounded-[var(--aloft-radius-xl)] border border-[var(--border-subtle)] p-2"
                   style={{

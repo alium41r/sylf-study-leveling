@@ -227,7 +227,7 @@ export default function PlannerWorkspace({
                 type="button"
                 onClick={() => setMode(null)}
                 aria-label="Choose a different plan"
-                className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-semibold font-sans text-text-secondary hover:text-text-primary transition-all active:scale-95"
+                className="min-h-9 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.03] hover:bg-white/[0.08] text-xs font-semibold font-sans text-text-secondary hover:text-text-primary transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Plans</span>
@@ -380,7 +380,7 @@ export default function PlannerWorkspace({
                         entryRecommendation.prefill
                       )
                     }
-                    className="px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-sans uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-sm"
+                    className="px-4 py-2 rounded-xl bg-accent-primary text-white text-xs font-bold font-sans uppercase tracking-wider hover:brightness-110 transition-opacity shadow-sm"
                   >
                     Use {MODE_META[entryRecommendation.mode].title}
                   </button>

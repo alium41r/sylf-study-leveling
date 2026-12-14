@@ -171,7 +171,6 @@
   cursor: pointer;
   box-shadow: 0 4px 0 var(--accent-primary-dark);
   transition:
-    transform 140ms var(--ease-spring),
     box-shadow 140ms var(--ease-spring),
     filter 140ms ease;
 }
@@ -179,13 +178,12 @@
 
 .btnPrimary:hover:not(:disabled) {
   filter: brightness(1.08);
-  transform: translateY(-1px);
   box-shadow: 0 5px 0 var(--accent-primary-dark);
 }
 
 .btnPrimary:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 var(--accent-primary-dark);
+  filter: brightness(0.94);
+  box-shadow: 0 2px 0 var(--accent-primary-dark);
 }
 
 .btnPrimary:disabled {
@@ -250,12 +248,11 @@
   cursor: pointer;
   font-family: var(--cm-display);
   transition:
-    transform 150ms var(--ease-spring),
-    border-color 150ms ease;
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 .dockItem:hover {
-  transform: translateY(-2px);
   border-color: var(--border-active);
 }
 
@@ -513,12 +510,11 @@
   overflow: hidden;
   box-shadow: var(--card-shadow);
   transition:
-    transform 160ms var(--ease-spring),
-    border-color 160ms ease;
+    border-color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .squadCard:hover {
-  transform: translateY(-3px);
   border-color: var(--border-active);
 }
 
@@ -675,14 +671,12 @@
   cursor: pointer;
   transition:
     border-color 150ms ease,
-    background 150ms ease,
-    transform 150ms var(--ease-spring);
+    background 150ms ease;
 }
 
 .createTile:hover {
   border-color: var(--accent-primary-light);
   background: var(--accent-primary-dim);
-  transform: translateY(-3px);
 }
 
 .createIcon {

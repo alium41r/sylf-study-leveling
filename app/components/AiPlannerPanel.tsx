@@ -69,6 +69,13 @@ export default function AiPlannerPanel({
   const [isGenerating, setIsGenerating] = useState(false);
 
   const [localQuota, setLocalQuota] = useState<QuotaInfo | null>(propQuota || null);
+  const [seenPropQuota, setSeenPropQuota] = useState(propQuota);
+  if (propQuota !== seenPropQuota) {
+    setSeenPropQuota(propQuota);
+    if (propQuota !== undefined) {
+      setLocalQuota(propQuota);
+    }
+  }
   const [thoughts, setThoughts] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -76,13 +83,6 @@ export default function AiPlannerPanel({
 
   const thoughtsEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
-
-  // Sync prop quota to local quota
-  useEffect(() => {
-    if (propQuota !== undefined) {
-      setLocalQuota(propQuota);
-    }
-  }, [propQuota]);
 
   // Fetch latest quota on mount
   useEffect(() => {
@@ -312,7 +312,7 @@ export default function AiPlannerPanel({
             <button
               type="button"
               onClick={onViewConversation}
-              className="py-2.5 px-5 rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-all hover:brightness-105 active:scale-95"
+              className="py-2.5 px-5 rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-opacity hover:brightness-105"
               style={{
                 fontFamily: "var(--aloft-font-interface)",
                 fontWeight: 700,
@@ -383,7 +383,7 @@ export default function AiPlannerPanel({
             <button
               type="button"
               onClick={() => (onClose ? onClose() : resetForm())}
-              className="w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-all shadow-sm active:scale-98"
+              className="w-full py-3 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-accent-primary/50 text-xs font-sans font-bold text-text-primary uppercase tracking-wider transition-colors shadow-sm"
             >
               Close Planner
             </button>
@@ -527,7 +527,7 @@ export default function AiPlannerPanel({
       <button
         type="button"
         onClick={handleGenerate}
-        className="w-full py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-2 flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer hover:brightness-105 active:scale-[0.99]"
+        className="w-full py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-2 flex items-center justify-center gap-2 shadow-md transition-opacity cursor-pointer hover:brightness-105"
         style={{
           background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
           color: "#ffffff",

@@ -264,7 +264,11 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div
+        <motion.div
+          key="focus-bg-picker-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
           role="dialog"
           aria-modal="true"
@@ -274,8 +278,8 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+            exit={{ opacity: 0, pointerEvents: "none" }}
+            transition={{ duration: 0.16 }}
             className="absolute inset-0 bg-black/75 backdrop-blur-md"
             onClick={onClose}
           />
@@ -285,7 +289,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
             ref={dialogRef}
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 14 }}
+            exit={{ opacity: 0, scale: 0.96, y: 14, pointerEvents: "none" }}
             transition={{ type: "spring", damping: 30, stiffness: 380 }}
             className="relative z-10 w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] flex flex-col rounded-2xl border border-white/10 bg-[#0c0e14]/95 text-text-primary shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] backdrop-blur-2xl overflow-hidden"
           >
@@ -472,10 +476,10 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                           <div
                             key={bg.id}
                             onClick={() => handleCustomCardClick(bg)}
-                            className={`group relative rounded-2xl p-2.5 border transition-all duration-200 cursor-pointer select-none ${
+                            className={`group relative rounded-2xl p-2.5 border transition-colors duration-200 cursor-pointer select-none ${
                               isSelected
-                                ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15 scale-[1.01]"
-                                : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06] hover:scale-[1.01]"
+                                ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15"
+                                : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06]"
                             }`}
                             role="button"
                             tabIndex={0}
@@ -485,7 +489,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                                 handleCustomCardClick(bg);
                               }
                             }}
-                            aria-selected={isSelected}
+                            aria-pressed={isSelected}
                           >
                             {/* 16:9 Thumbnail Preview */}
                             <div className="aspect-video rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10">
@@ -555,10 +559,10 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                 <div className="max-w-md mx-auto py-6">
                   <div
                     onClick={() => handleCardClick(null)}
-                    className={`group relative rounded-2xl p-4 border transition-all duration-200 cursor-pointer select-none ${
+                    className={`group relative rounded-2xl p-4 border transition-colors duration-200 cursor-pointer select-none ${
                       isClassic
-                        ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15 scale-[1.01]"
-                        : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06] hover:scale-[1.01]"
+                        ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15"
+                        : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06]"
                     }`}
                     role="button"
                     tabIndex={0}
@@ -568,7 +572,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                         handleCardClick(null);
                       }
                     }}
-                    aria-selected={isClassic}
+                    aria-pressed={isClassic}
                   >
                     {/* Visual Preview Box */}
                     <div className="aspect-video rounded-xl relative overflow-hidden bg-bg-void border border-white/10 mb-3 flex items-center justify-center">
@@ -639,10 +643,10 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       <div
                         key={bg.id}
                         onClick={() => handleCardClick(bg)}
-                        className={`group relative rounded-2xl p-2.5 border transition-all duration-200 cursor-pointer select-none ${
+                        className={`group relative rounded-2xl p-2.5 border transition-colors duration-200 cursor-pointer select-none ${
                           isSelected
-                            ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15 scale-[1.01]"
-                            : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06] hover:scale-[1.01]"
+                            ? "border-accent-primary bg-accent-primary/10 ring-2 ring-accent-primary/50 shadow-xl shadow-accent-primary/15"
+                            : "border-white/10 bg-white/[0.02] hover:border-white/30 hover:bg-white/[0.06]"
                         }`}
                         role="button"
                         tabIndex={0}
@@ -652,7 +656,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                             handleCardClick(bg);
                           }
                         }}
-                        aria-selected={isSelected}
+                        aria-pressed={isSelected}
                       >
                         {/* 16:9 Thumbnail Image */}
                         <div className="aspect-video rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10">
@@ -722,13 +726,13 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
 
               <button
                 onClick={onClose}
-                className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-text-primary text-xs font-bold uppercase tracking-wider font-sans transition-all hover:scale-105 active:scale-95 border border-white/10 cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-text-primary text-xs font-bold uppercase tracking-wider font-sans transition-colors border border-white/10 cursor-pointer"
               >
                 Done
               </button>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

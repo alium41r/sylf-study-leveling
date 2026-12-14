@@ -597,7 +597,7 @@ export default function FormulasTool() {
             <button
               onClick={handleGenerateAiFormula}
               disabled={isGeneratingAi}
-              className="mt-1 flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-primary hover:bg-accent-primary-light text-white font-bold text-xs shadow-md shadow-accent-primary/25 transition-all active:scale-95 disabled:opacity-50"
+              className="mt-1 flex items-center gap-2 px-4 py-2 rounded-xl bg-accent-primary hover:bg-accent-primary-light text-white font-bold text-xs shadow-md shadow-accent-primary/25 transition-colors disabled:opacity-50"
             >
               {isGeneratingAi ? (
                 <>

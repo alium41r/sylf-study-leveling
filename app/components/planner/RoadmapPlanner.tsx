@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   UserInputV1Schema,
@@ -211,11 +211,11 @@ export default function RoadmapPlanner({
     copilotTurns: 0,
     warningsAccepted: 0,
   });
-  const beginIntake = () => {
+  const beginIntake = useCallback(() => {
     const id = crypto.randomUUID();
     intakeId.current = id;
     intakeStarted(id, "ROADMAP");
-  };
+  }, []);
   const touch = (field: string) => {
     touchedFields.current.add(field);
     if (intakeId.current)
@@ -266,23 +266,28 @@ export default function RoadmapPlanner({
   };
   const { ready: readinessReady, missingRequired: readinessMissing } =
     readinessFor(step);
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
   useEffect(() => {
     heading.current?.focus();
   }, [step, detail?.plan.id, receipt, expanding]);
   useEffect(() => {
+    const activeAbort = abort;
     void plannerFetch<Summary[]>("")
       .then((data) => {
         setSaved(data);
         const roadmaps = data.filter((plan) => plan.mode === "ROADMAP");
-        if (roadmaps.length === 0 && step === 0) {
+        if (roadmaps.length === 0 && stepRef.current === 0) {
           plannerTelemetry("planner_mode_selected", { mode: "ROADMAP" });
           beginIntake();
           setStep(1);
         }
       })
       .catch(() => {});
-    return () => abort.current?.abort();
-  }, []);
+    return () => activeAbort.current?.abort();
+  }, [beginIntake]);
   useEffect(() => {
     topicsCount.current = topics.length;
   }, [topics.length]);

@@ -107,7 +107,6 @@ export default function QuickPlan({
   const [goal, setGoal] = useState("");
   const [subject, setSubject] = useState("");
   const [date, setDate] = useState("");
-  const [showSubject, setShowSubject] = useState(false);
   const [customDaysOpen, setCustomDaysOpen] = useState(false);
   const [acceptedWarnings, setAcceptedWarnings] = useState<string[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
@@ -131,22 +130,20 @@ export default function QuickPlan({
   const handoffRequest = handoff && (handoff.kind === "NEW_PLAN" || view?.planId) ? handoff : undefined;
 
   const sylfInputRef = useRef<HTMLTextAreaElement | null>(null);
-  const hydrated = useRef(false);
+  const [hydratedViewId, setHydratedViewId] = useState<string | null>(null);
   const prefillApplied = useRef(false);
 
-  // Restore fields from brief on hydrate or prefill
-  useEffect(() => {
-    if (!view || hydrated.current) return;
-    hydrated.current = true;
-    const initialGoal = view.brief.goal.title || prefill?.goal || "";
-    setGoal(initialGoal);
-    const sub = view.brief.subject.name ?? prefill?.subject ?? "";
-    setSubject(sub);
-    if (sub.trim().length > 0) setShowSubject(true);
-    const initialDate = view.brief.target.examDate ?? view.brief.target.endDate ?? prefill?.targetDate ?? "";
-    setDate(initialDate);
+  // Restore local draft fields once when the brief hydrates (during render to avoid cascading effect renders)
+  if (view && hydratedViewId !== view.id) {
+    setHydratedViewId(view.id);
+    setGoal(view.brief.goal.title || prefill?.goal || "");
+    setSubject(view.brief.subject.name ?? prefill?.subject ?? "");
+    setDate(view.brief.target.examDate ?? view.brief.target.endDate ?? prefill?.targetDate ?? "");
+  }
 
-    // Apply prefill if server brief is empty
+  // Apply prefill mutations to the server brief if it is still empty
+  useEffect(() => {
+    if (!view) return;
     if (prefill && !prefillApplied.current) {
       prefillApplied.current = true;
       if (!view.brief.goal.title && prefill.goal) {
@@ -184,37 +181,44 @@ export default function QuickPlan({
   }, [isAssistantOpen, assistantBusy]);
 
   const act = session.act;
+  // Blur commits save in the background through the serialized action queue without setting session.busy,
+  // so clicking a sibling button directly from an edited field never disables the button mid-click.
   const commitGoal = () => {
     const title = goal.trim();
     if (!view || !title || title === view.brief.goal.title) return;
-    void act({ action: "setGoal", title });
+    void act({ action: "setGoal", title }, { background: true });
   };
   const commitSubject = () => {
     const name = subject.trim();
     if (!view || name === (view.brief.subject.name ?? "")) return;
-    void act({ action: "setSubject", subjectId: null, name: name || null });
+    void act({ action: "setSubject", subjectId: null, name: name || null }, { background: true });
   };
   const commitDate = () => {
     if (!view || !date || date === (view.brief.target.examDate ?? view.brief.target.endDate)) return;
-    void act({
-      action: "setTargetDate",
-      endDate: date,
-      ...(mode === "EXAM" ? { examDate: date } : {}),
-    });
+    void act(
+      {
+        action: "setTargetDate",
+        endDate: date,
+        ...(mode === "EXAM" ? { examDate: date } : {}),
+      },
+      { background: true }
+    );
   };
   const commitScope = (sync: ScopeSync) => {
-    void act({
-      action: "updateScopeUnits",
-      ...(sync.add.length ? { add: sync.add } : {}),
-      ...(sync.remove.length ? { remove: sync.remove } : {}),
-      ...(sync.rename.length ? { rename: sync.rename } : {}),
-    });
+    void act(
+      {
+        action: "updateScopeUnits",
+        ...(sync.add.length ? { add: sync.add } : {}),
+        ...(sync.remove.length ? { remove: sync.remove } : {}),
+        ...(sync.rename.length ? { rename: sync.rename } : {}),
+      },
+      { background: true }
+    );
   };
 
   const focusField = useCallback(
     (field: BriefField) => {
       if (field === "days") setCustomDaysOpen(true);
-      if (field === "subject") setShowSubject(true);
       if (field === "preparedness") {
         const panel = document.getElementById("quick-plan-preparedness");
         const details = panel?.closest("details");
@@ -304,7 +308,7 @@ export default function QuickPlan({
           aria-label={isAssistantOpen ? "Close Sylf Assistant" : "Ask Sylf Assistant"}
           aria-expanded={isAssistantOpen}
           disabled={assistantBusy}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold font-sans uppercase tracking-wider transition-all active:scale-95 ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold font-sans uppercase tracking-wider transition-colors ${
             isAssistantOpen
               ? "border-accent-primary bg-accent-primary/20 text-accent-text-light shadow-[0_0_12px_rgba(124,58,237,0.3)]"
               : "border-white/10 bg-white/[0.03] text-text-secondary hover:text-text-primary hover:bg-white/[0.08]"

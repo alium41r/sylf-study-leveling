@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId } from "react";
+import { useCallback, useEffect, useId } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -229,7 +229,7 @@ export default function SettingsPanel() {
     return lockPageScroll();
   }, [isOpen]);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     closeSettings();
     // If we're currently on a /settings/* route, navigate back to the origin page
     const target = originRoute && !originRoute.startsWith("/settings") ? originRoute : "/dashboard";
@@ -237,7 +237,7 @@ export default function SettingsPanel() {
       router.push(target);
     }
     clearOriginRoute();
-  };
+  }, [closeSettings, originRoute, pathname, router, clearOriginRoute]);
 
   // Close on Escape key press
   useEffect(() => {
@@ -249,7 +249,7 @@ export default function SettingsPanel() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, originRoute, pathname]);
+  }, [isOpen, handleClose]);
 
   // Don't render on public pages or when user is not logged in
   const PUBLIC_PATHS = ["/", "/companion-prototype", "/login", "/register", "/focus"];
@@ -271,9 +271,9 @@ export default function SettingsPanel() {
         <motion.div
           key="settings-backdrop"
           variants={backdropVariants}
-          initial="closed"
-          animate="open"
-          exit="closed"
+          initial="initial"
+          animate="animate"
+          exit="exit"
           className={`${styles.hubBackdrop} fixed inset-0 z-60 overflow-y-auto overscroll-contain`}
           onClick={(e) => {
             if (e.target === e.currentTarget) handleClose();
@@ -305,9 +305,9 @@ export default function SettingsPanel() {
             aria-labelledby={titleId}
             data-testid="system-hub-dialog"
             variants={modalDialogVariants}
-            initial="closed"
-            animate="open"
-            exit="closed"
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className={styles.dialogShell}
           >
             {/* Panel title */}

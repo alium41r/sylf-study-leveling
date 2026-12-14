@@ -391,11 +391,17 @@ export default function SessionSidebar({
       {/* ── Mobile Overlay Drawer ───────────────────────────────────────── */}
       <AnimatePresence>
         {isOpen && (
-          <div className="fixed inset-0 z-[70] md:hidden">
+          <motion.div
+            key="session-sidebar-mobile-root"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
+            className="fixed inset-0 z-[70] md:hidden"
+          >
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, pointerEvents: "none" }}
               onClick={onToggle}
               className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             />
@@ -408,7 +414,7 @@ export default function SessionSidebar({
             >
               <div className="flex-1 min-h-0 flex flex-col">{renderSidebarBody()}</div>
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
 

@@ -60,7 +60,7 @@ export function FriendRequestsModal({
       key="friend-requests-modal-container"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
       {/* Backdrop */}

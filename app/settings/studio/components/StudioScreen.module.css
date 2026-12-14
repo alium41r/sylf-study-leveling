@@ -215,11 +215,13 @@
   gap: 2px;
   padding: 2px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.18s;
 }
 .card:hover .reorder,
 .card:focus-within .reorder {
   opacity: 1;
+  pointer-events: auto;
 }
 .reorder button {
   display: inline-flex;

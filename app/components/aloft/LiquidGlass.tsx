@@ -74,6 +74,20 @@ function useLens(glass: ResolvedGlass | null) {
       }
     });
 
+    let frame = 0;
+    let lit: HTMLElement | null = null;
+
+    const detach = (el: HTMLElement) => {
+      const state = tracked.get(el);
+      if (!state) return;
+      window.clearTimeout(state.timer);
+      resizer.unobserve(el);
+      state.release();
+      clear(el);
+      tracked.delete(el);
+      if (lit === el) lit = null;
+    };
+
     const attach = (el: HTMLElement) => {
       if (tracked.has(el)) return;
       tracked.set(el, { release: () => undefined, key: null, w: 0, h: 0, r: 0 });
@@ -84,16 +98,24 @@ function useLens(glass: ResolvedGlass | null) {
       if (root instanceof HTMLElement && root.matches(SURFACES)) attach(root);
       root.querySelectorAll<HTMLElement>(SURFACES).forEach(attach);
     };
+    const unscan = (root: Node) => {
+      if (!(root instanceof HTMLElement)) return;
+      if (!root.isConnected && tracked.has(root)) detach(root);
+      root.querySelectorAll<HTMLElement>(SURFACES).forEach((el) => {
+        if (!el.isConnected) detach(el);
+      });
+    };
 
     scan(document.body);
     const mutations = new MutationObserver((records) => {
-      for (const record of records) record.addedNodes.forEach((node) => { if (node instanceof HTMLElement) scan(node); });
+      for (const record of records) {
+        record.removedNodes.forEach(unscan);
+        record.addedNodes.forEach((node) => { if (node instanceof HTMLElement) scan(node); });
+      }
     });
     mutations.observe(document.body, { childList: true, subtree: true });
 
     // The light follows the pointer, one frame at a time.
-    let frame = 0;
-    let lit: HTMLElement | null = null;
     let pending: { x: number; y: number; target: EventTarget | null } | null = null;
     const move = (event: PointerEvent) => {
       pending = { x: event.clientX, y: event.clientY, target: event.target };
@@ -124,8 +146,11 @@ function useLens(glass: ResolvedGlass | null) {
   }, [glass]);
 }
 
-/** Squash and stretch: x widens as y flattens, so a pressed pane keeps its volume. `q` is the flattening, negative when pressed. */
-const frame = (q: number) => `${+(1 - 0.6 * q).toFixed(4)} ${+(1 + q).toFixed(4)}`;
+/** Non-shrinking fluid release swell: keeps both axes >= 1 so a pressed control never shrinks out from under the pointer. */
+const swellFrame = (q: number) => {
+  const s = Math.max(0, q);
+  return `${+(1 + 0.55 * s).toFixed(4)} ${+(1 + 0.35 * s).toFixed(4)}`;
+};
 
 function useFluid(motion: MotionId, intensity: IntensityId, reduced: boolean) {
   useEffect(() => {
@@ -134,40 +159,64 @@ function useFluid(motion: MotionId, intensity: IntensityId, reduced: boolean) {
     if (reduced || amount === 0 || character.liquid === 0) return;
     // The more liquid the motion, the less damped the ring: water keeps moving after the finger leaves.
     const ring = { damping: character.lift.damping * (1 - 0.62 * character.liquid), stiffness: character.lift.stiffness * 1.25, mass: character.lift.mass };
-    const press = character.settle;
-    const held = new Map<Element, { amplitude: number; animation: Animation }>();
+    const held = new Map<Element, number>();
+    const activeAnimations = new WeakMap<Element, Animation>();
 
-    const play = (el: Element, from: number, to: number, spring: typeof ring, fill: "forwards" | "none") => {
-      const run = simulateSpring(spring, from, to);
-      return el.animate(run.values.map((q) => ({ scale: frame(q) })), { duration: run.duration, easing: "linear", fill });
+    const cancelActive = (el: Element) => {
+      const prev = activeAnimations.get(el);
+      if (prev) {
+        prev.cancel();
+        activeAnimations.delete(el);
+      }
+    };
+
+    const playRelease = (el: Element, amplitude: number) => {
+      if (typeof el.animate !== "function") return;
+      cancelActive(el);
+      const run = simulateSpring(ring, amplitude, 0);
+      const keyframes = [
+        { scale: "1 1" },
+        ...run.values.map((q) => ({ scale: swellFrame(q >= 0 ? q : -q * 0.25) })),
+        { scale: "1 1" },
+      ];
+      const animation = el.animate(keyframes, { duration: run.duration, easing: "linear", fill: "none" });
+      activeAnimations.set(el, animation);
+      const clearIfCurrent = () => {
+        if (activeAnimations.get(el) === animation) activeAnimations.delete(el);
+      };
+      animation.onfinish = clearIfCurrent;
+      animation.oncancel = clearIfCurrent;
     };
 
     const down = (event: PointerEvent) => {
       if (event.button > 0 || !(event.target instanceof Element)) return;
       const el = event.target.closest(PRESSABLE);
-      if (!el || el.matches(":disabled, [aria-disabled='true'], [data-no-fluid]") || held.has(el)) return;
+      if (!el || el.matches(":disabled, [aria-disabled='true'], [aria-hidden='true'], [data-no-fluid]") || held.has(el)) return;
       const box = el.getBoundingClientRect();
-      // A small control gives visibly; a wide card barely moves.
-      const amplitude = Math.min(0.07, Math.max(0.008, 3 / Math.max(1, Math.min(box.width, box.height))) * amount);
-      held.set(el, { amplitude, animation: play(el, 0, -amplitude, press, "forwards") });
+      // Keep the hit-box completely static during pointerdown so mouseup never misses the element's edges.
+      const amplitude = Math.min(0.05, Math.max(0.008, 2.5 / Math.max(1, Math.min(box.width, box.height))) * amount);
+      held.set(el, amplitude);
     };
     const up = () => {
-      for (const [el, { amplitude, animation }] of held) {
-        animation.cancel();
-        play(el, -amplitude, 0, ring, "none");
+      for (const [el, amplitude] of held) {
+        if (el.isConnected) playRelease(el, amplitude);
       }
+      held.clear();
+    };
+    const cancel = () => {
+      for (const el of held.keys()) cancelActive(el);
       held.clear();
     };
     document.addEventListener("pointerdown", down, { passive: true });
     document.addEventListener("pointerup", up, { passive: true });
-    document.addEventListener("pointercancel", up, { passive: true });
-    window.addEventListener("blur", up);
+    document.addEventListener("pointercancel", cancel, { passive: true });
+    window.addEventListener("blur", cancel);
     return () => {
       document.removeEventListener("pointerdown", down);
       document.removeEventListener("pointerup", up);
-      document.removeEventListener("pointercancel", up);
-      window.removeEventListener("blur", up);
-      up();
+      document.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
+      cancel();
     };
   }, [motion, intensity, reduced]);
 }

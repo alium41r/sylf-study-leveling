@@ -36,16 +36,13 @@ export function DeleteSubjectModal({
     return lockPageScroll();
   }, [isOpen]);
 
-  // Reset errors on open
-  useEffect(() => {
-    if (!isOpen) {
-      setErrorMessage(null);
-      setIsDeleting(false);
-      return;
-    }
+  // Reset errors on open/close transition
+  const [wasOpen, setWasOpen] = useState(isOpen);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
     setErrorMessage(null);
     setIsDeleting(false);
-  }, [isOpen]);
+  }
 
   // Escape key handler
   useEffect(() => {
@@ -77,12 +74,16 @@ export function DeleteSubjectModal({
     }
   };
 
-  if (!isOpen || !subject || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
 
   return createPortal(
     <AnimatePresence>
-      {isOpen && (
-        <div
+      {isOpen && subject && (
+        <motion.div
+          key="delete-subject-modal-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
           className={`${styles.modalOverlay} ${styles.timerContainer}`}
           role="alertdialog"
           aria-modal="true"
@@ -222,7 +223,7 @@ export function DeleteSubjectModal({
               </div>
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body

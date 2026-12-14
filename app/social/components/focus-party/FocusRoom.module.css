@@ -139,7 +139,7 @@
   white-space: nowrap;
   transition:
     opacity var(--aloft-duration-settle, 150ms) ease,
-    transform var(--aloft-duration-settle, 150ms) var(--aloft-ease-lift, ease);
+    filter var(--aloft-duration-settle, 150ms) ease;
 }
 
 .join:hover:not(:disabled) {
@@ -147,7 +147,7 @@
 }
 
 .join:active:not(:disabled) {
-  transform: translateY(var(--aloft-press-depth, 1px));
+  filter: brightness(0.94);
 }
 
 .join:disabled {

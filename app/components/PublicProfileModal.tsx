@@ -629,7 +629,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
       key="public-profile-modal-root"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.16 } }}
+      exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }}
       className={styles.modalOverlay}
       role="dialog"
       aria-modal="true"
@@ -1447,7 +1447,7 @@ function DiscordProfileCard({
                         type="button"
                         onClick={onToggleTrain}
                         title={showTrain ? "Close training" : "Train attributes"}
-                        className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-base transition-transform hover:scale-105 cursor-pointer"
+                        className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-base transition-opacity hover:opacity-90 cursor-pointer"
                         style={{
                           background: "var(--ps-accent, var(--accent-primary))",
                           color: "var(--ps-accent-on, #ffffff)",

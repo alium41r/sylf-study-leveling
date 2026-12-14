@@ -72,9 +72,9 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
       <motion.div
         className={styles.modalBackdrop}
         variants={backdropVariants}
-        initial="closed"
-        animate="open"
-        exit="closed"
+        initial="initial"
+        animate="animate"
+        exit="exit"
         onClick={onClose}
       />
       <motion.div
@@ -83,9 +83,9 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
         aria-labelledby="party-invite-title"
         className={styles.modal}
         variants={modalDialogVariants}
-        initial="closed"
-        animate="open"
-        exit="closed"
+        initial="initial"
+        animate="animate"
+        exit="exit"
       >
         <div className={styles.modalBanner}>
           <span className={styles.eyebrow}>{party?.party?.name ?? "Focus Room"}</span>

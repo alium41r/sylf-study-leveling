@@ -31,36 +31,38 @@ describe("Liquid Glass runtime", () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); document.documentElement.removeAttribute("style"); });
 
-  it("squashes a pressed control (wider, flatter) and lets it ring back out of phase on release", () => {
+  it("keeps pressed controls static on pointerdown and plays a non-shrinking release swell on pointerup", () => {
     wear("liquid");
     const button = renderButton();
     fireEvent.pointerDown(button, { button: 0 });
-    expect(animations).toHaveLength(1);
-    const [pressedX, pressedY] = animations[0].frames.at(-1)!.scale.split(" ").map(Number);
-    expect(pressedX).toBeGreaterThan(1);
-    expect(pressedY).toBeLessThan(1);
+    expect(animations).toHaveLength(0);
 
     fireEvent.pointerUp(button);
-    expect(animations[0].cancelled).toBe(true);
-    expect(animations).toHaveLength(2);
-    const ring = animations[1].frames.map((f) => f.scale.split(" ").map(Number));
-    // It overshoots: at some point it is taller and narrower than at rest.
-    expect(ring.some(([x, y]) => y > 1.005 && x < 0.998)).toBe(true);
+    expect(animations).toHaveLength(1);
+    const ring = animations[0].frames.map((f) => f.scale.split(" ").map(Number));
+    expect(ring.some(([x, y]) => x > 1 && y > 1)).toBe(true);
+    expect(ring.every(([x, y]) => x >= 1 && y >= 1)).toBe(true);
     const [lastX, lastY] = ring.at(-1)!;
     expect(lastX).toBeCloseTo(1, 3);
     expect(lastY).toBeCloseTo(1, 3);
+
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.pointerUp(button);
+    expect(animations[0].cancelled).toBe(true);
+    expect(animations).toHaveLength(2);
   });
 
-  it("presses a large card far less than a small button", () => {
+  it("swells a large card far less than a small button", () => {
     wear("liquid");
     const button = renderButton();
     fireEvent.pointerDown(button, { button: 0 });
-    const small = Math.abs(Number(animations[0].frames.at(-1)!.scale.split(" ")[1]) - 1);
     fireEvent.pointerUp(button);
+    const small = Math.max(...animations[0].frames.map((f) => Number(f.scale.split(" ")[1]) - 1));
     animations = [];
-    (Element.prototype.getBoundingClientRect as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 400, width: 600, height: 400, toJSON: () => ({}) });
+    (Element.prototype.getBoundingClientRect as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ x: 0, y: 0, left: 0, top: 0, right: 600, bottom: 400, width: 600, height: 400, toJSON: () => ({}) } as DOMRect);
     fireEvent.pointerDown(button, { button: 0 });
-    const large = Math.abs(Number(animations[0].frames.at(-1)!.scale.split(" ")[1]) - 1);
+    fireEvent.pointerUp(button);
+    const large = Math.max(...animations[0].frames.map((f) => Number(f.scale.split(" ")[1]) - 1));
     expect(large).toBeLessThan(small / 3);
   });
 

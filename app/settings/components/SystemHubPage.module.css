@@ -259,7 +259,6 @@
 }
 
 .metricCard:hover {
-  transform: translateY(-2px);
   border-color: var(--line);
   box-shadow: 0 10px 28px -4px var(--accent-dim);
 }
@@ -684,14 +683,13 @@
   border-radius: var(--aloft-radius-xl);
   position: relative;
   overflow: hidden;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: var(--card-shadow);
 }
 
 .achievementCard:hover {
   border-color: var(--line);
   box-shadow: var(--card-shadow-hover);
-  transform: translateY(-1px);
 }
 
 .achievementCardClaimable {
@@ -726,7 +724,7 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 0 16px var(--accent-mid);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: filter 0.2s ease, box-shadow 0.2s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -735,13 +733,12 @@
 }
 
 .claimBtn:hover {
-  transform: scale(1.02);
   filter: brightness(1.12);
   box-shadow: 0 0 22px var(--accent-strong);
 }
 
 .claimBtn:active {
-  transform: scale(0.98);
+  filter: brightness(0.95);
 }
 
 /* ─── Item & Cosmetic Cards ───────────────────────────────── */
@@ -755,13 +752,12 @@
   gap: 1rem;
   position: relative;
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: var(--card-shadow);
 }
 
 .itemCard:hover {
   border-color: var(--line);
-  transform: translateY(-2px);
   box-shadow: var(--card-shadow-hover);
 }
 
@@ -775,13 +771,12 @@
   gap: 0.75rem;
   position: relative;
   overflow: hidden;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: var(--card-shadow);
 }
 
 .cosmeticCard:hover {
   border-color: var(--line);
-  transform: translateY(-2px);
   box-shadow: var(--card-shadow-hover);
 }
 
@@ -1284,24 +1279,22 @@
   color: var(--accent-foreground, #ffffff);
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: filter 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 0 16px var(--accent-dim);
 }
 
 .btnPrimary:hover {
   filter: brightness(1.1);
-  transform: translateY(-1px);
   box-shadow: 0 0 22px var(--accent-glow);
 }
 
 .btnPrimary:active {
-  transform: translateY(0);
+  filter: brightness(0.95);
 }
 
 .btnPrimary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
   filter: none;
 }
 
@@ -1321,23 +1314,21 @@
   color: var(--ink);
   border: 1px solid var(--sub-border);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
 }
 
 .btnSecondary:hover {
   background: var(--sub-surface-hover);
   border-color: var(--line);
-  transform: translateY(-1px);
 }
 
 .btnSecondary:active {
-  transform: translateY(0);
+  filter: brightness(0.95);
 }
 
 .btnSecondary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
 }
 
 .btnDanger {
@@ -1356,23 +1347,21 @@
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.1);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), filter 0.15s ease;
   box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
 }
 
 .btnDanger:hover {
   background: #dc2626;
-  transform: translateY(-1px);
   box-shadow: 0 0 24px rgba(239, 68, 68, 0.4);
 }
 
 .btnDanger:active {
-  transform: translateY(0);
+  filter: brightness(0.95);
 }
 
 .btnDanger:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
 }
 

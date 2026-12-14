@@ -130,7 +130,7 @@ export default function TopRightBar() {
           {/* ─── Sylph Badge ───────────────────────────────────── */}
           <div
             title="Sylph (System Currency)"
-            className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-panel/40 backdrop-blur-md shadow-sm transition-all duration-200 hover:scale-105 active:scale-95 hover:border-accent-primary hover:shadow-[0_0_15px_var(--accent-primary-dim)] cursor-default"
+            className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full border border-border-subtle bg-bg-panel/40 backdrop-blur-md shadow-sm transition-colors duration-200 hover:border-accent-primary hover:shadow-[0_0_15px_var(--accent-primary-dim)] cursor-default"
           >
             <SylphIcon size={20} className="shrink-0 text-accent-text-light" />
             <span className="text-lg font-bold font-sans tracking-wide text-accent-text-light">
@@ -144,7 +144,7 @@ export default function TopRightBar() {
             title={`Weekly Streak: ${user.streakDays || 0} consecutive week${
               user.streakDays === 1 ? "" : "s"
             } hitting the 3h milestone`}
-            className={`pointer-events-auto cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-bg-panel/40 backdrop-blur-md shadow-lg transition-all duration-200 hover:scale-105 active:scale-95 ${
+            className={`pointer-events-auto cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-bg-panel/40 backdrop-blur-md shadow-lg transition-colors duration-200 ${
               isAnimating
                 ? "animate-streak-bounce border-yellow-400/80 shadow-yellow-500/50"
                 : "border-border-subtle hover:border-yellow-400/50 hover:shadow-lg"

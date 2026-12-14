@@ -160,8 +160,9 @@ export default function StudioScreen() {
       const data = await res.json();
       setCategories(data.categories || []);
 
-      if (data.categories?.length > 0 && uploadCategoryId === 0) {
-        setUploadCategoryId(data.categories[0].id);
+      if (data.categories?.length > 0) {
+        const firstId = data.categories[0].id;
+        setUploadCategoryId((currentId) => (currentId === 0 ? firstId : currentId));
       }
     } catch (err) {
       console.error("Fetch catalog error:", err);
@@ -169,7 +170,7 @@ export default function StudioScreen() {
     } finally {
       setLoading(false);
     }
-  }, [uploadCategoryId]);
+  }, []);
 
   useEffect(() => {
     if (!authLoading && user) {

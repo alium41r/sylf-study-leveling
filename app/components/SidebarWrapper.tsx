@@ -78,38 +78,38 @@ export default function SidebarWrapper() {
       {/* ─── Mobile Off-Canvas Drawer (Floating Liquid Glass Sheet) ────── */}
       {!isChatPage && (
         <AnimatePresence>
-          {isDrawerOpen && (
-            <>
-              {/* ─── Mobile Backdrop (closes drawer on tap) ─────────── */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.22, ease: "easeOut" }}
-                className="fixed inset-0 z-40 bg-bg-overlay backdrop-blur-sm md:hidden"
-                aria-hidden="true"
-                onClick={() => setIsMobileMenuOpen(false)}
-              />
+          {isDrawerOpen ? (
+            <motion.div
+              key="mobile-drawer-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, pointerEvents: "none" }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
+              className="fixed inset-0 z-40 bg-bg-overlay backdrop-blur-sm md:hidden"
+              aria-hidden="true"
+              onClick={() => setIsMobileMenuOpen(false)}
+            />
+          ) : null}
 
-              {/* ─── Drawer Sheet ─── */}
-              <motion.div
-                initial={{ x: "-100%", opacity: 0.7 }}
-                animate={{ x: 0, opacity: 1 }}
-                exit={{ x: "-100%", opacity: 0.7 }}
-                transition={MOTION_SPRING.drawer}
-                className="fixed left-3 z-50 w-[calc(100vw-2.5rem)] max-w-xs md:hidden shadow-2xl rounded-[calc(var(--aloft-radius-xl)_*_1.5)] overflow-hidden"
-                style={{
-                  top: "calc(0.75rem + env(safe-area-inset-top, 0px))",
-                  bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
-                }}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Spaces and pages"
-              >
-                <Sidebar mobile onCloseMobile={() => setIsMobileMenuOpen(false)} />
-              </motion.div>
-            </>
-          )}
+          {isDrawerOpen ? (
+            <motion.div
+              key="mobile-drawer-sheet"
+              initial={{ x: "-100%", opacity: 0.7 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: "-100%", opacity: 0.7, pointerEvents: "none" }}
+              transition={MOTION_SPRING.drawer}
+              className="fixed left-3 z-50 w-[calc(100vw-2.5rem)] max-w-xs md:hidden shadow-2xl rounded-[calc(var(--aloft-radius-xl)_*_1.5)] overflow-hidden"
+              style={{
+                top: "calc(0.75rem + env(safe-area-inset-top, 0px))",
+                bottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
+              }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Spaces and pages"
+            >
+              <Sidebar mobile onCloseMobile={() => setIsMobileMenuOpen(false)} />
+            </motion.div>
+          ) : null}
         </AnimatePresence>
       )}
     </>
@@ -141,14 +141,14 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
       }}
     >
       {/* Left: hamburger + pfp + name */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-1 items-center gap-[10px] min-w-0 overflow-hidden">
         <button
           type="button"
           onClick={onOpenMenu}
           aria-label={`Open navigation menu. Current Space: ${SPACE_LABELS[space]}`}
           aria-haspopup="dialog"
           title="Spaces"
-          className="w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] hover:border-border-active hover:text-[var(--accent-text,var(--accent-primary))] active:scale-95 transition-colors"
+          className="w-[40px] h-[40px] shrink-0 flex items-center justify-center rounded-2xl border border-border-subtle bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] hover:border-border-active hover:text-[var(--accent-text,var(--accent-primary))] transition-colors"
         >
           <SpaceGlyph name={CORNER_GLYPH[space]} size={20} active />
         </button>
@@ -156,22 +156,22 @@ function MobileTopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <button
           type="button"
           onClick={() => user?.username && openProfile(user.username)}
-          className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group active:scale-95 transition-all p-1 -m-1 rounded-lg hover:bg-bg-panel/50 focus:outline-none focus:ring-1 focus:ring-accent-primary"
+          className="flex flex-1 items-center gap-[10px] min-w-0 overflow-hidden text-left cursor-pointer group transition-colors p-1 -m-1 rounded-lg hover:bg-bg-panel/50 focus:outline-none focus:ring-1 focus:ring-accent-primary"
           title="View Profile Card"
           aria-label="View Profile Card"
         >
-          <div className="relative group-hover:ring-2 group-hover:ring-accent-primary/60 rounded-xl transition-all">
+          <div className="relative shrink-0 group-hover:ring-2 group-hover:ring-accent-primary/60 rounded-xl transition-shadow">
             <UserAvatar
               src={user?.avatarUrl}
               name={user?.name}
               username={user?.username}
               size="sm"
               shape="rounded"
-              className="w-9 h-9 group-hover:border-accent-primary transition-colors"
+              className="w-[36px] h-[36px] group-hover:border-accent-primary transition-colors"
             />
           </div>
 
-          <div className="min-w-0">
+          <div className="flex-1 min-w-0 overflow-hidden">
             <p className="text-xs font-bold font-sans uppercase tracking-wider text-text-primary group-hover:text-accent-primary-light transition-colors truncate">
               {user?.name || user?.username || "Scholar"}
             </p>

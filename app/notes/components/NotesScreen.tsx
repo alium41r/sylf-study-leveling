@@ -292,6 +292,9 @@ export default function NotesScreen() {
         // Optional subject associations never hold the Notes opening operation.
         void fetchCachedJSON<NotesSubject[]>("/api/subjects", undefined, {
           ttlMs: 60000,
+          onUpdate: (fresh) => {
+            if (!disposed) setSubjects(Array.isArray(fresh) ? fresh : []);
+          },
         })
           .then((loaded) => {
             if (!disposed) setSubjects(Array.isArray(loaded) ? loaded : []);

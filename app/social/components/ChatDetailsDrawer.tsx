@@ -69,10 +69,13 @@ export function ChatDetailsDrawer({
     ? conversation.participants.find((p) => p.id !== currentUserId)
     : null;
 
-  useEffect(() => {
+  const convSyncKey = `${conversation.id}:${conversation.name ?? ""}:${conversation.avatarUrl ?? ""}`;
+  const [seenConvSyncKey, setSeenConvSyncKey] = useState(convSyncKey);
+  if (seenConvSyncKey !== convSyncKey) {
+    setSeenConvSyncKey(convSyncKey);
     setGroupNameInput(conversation.name || "");
     setPreviewAvatarUrl(conversation.avatarUrl || "");
-  }, [conversation.name, conversation.avatarUrl]);
+  }
 
   // Client-side Image Compression & Resizing (Max 400px for group avatar)
   const processImageFile = (file: File, callback: (dataUrl: string) => void, maxDim: number = 400) => {
@@ -138,15 +141,15 @@ export function ChatDetailsDrawer({
   // Search scholars for group invite
   useEffect(() => {
     if (!searchQuery || searchQuery.length < 2 || !conversation.isGroup) {
-      setSearchResults([]);
       return;
     }
 
+    let cancelled = false;
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
         const res = await fetch(`/api/users/search?q=${encodeURIComponent(searchQuery)}`);
-        if (res.ok) {
+        if (!cancelled && res.ok) {
           const data = await res.json();
           const currentMemberIds = conversation.participants.map((p) => p.id);
           setSearchResults(data.filter((u: any) => !currentMemberIds.includes(u.id)));
@@ -154,12 +157,17 @@ export function ChatDetailsDrawer({
       } catch (err) {
         console.error("Search user error:", err);
       } finally {
-        setIsSearching(false);
+        if (!cancelled) setIsSearching(false);
       }
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [searchQuery, conversation.participants, conversation.isGroup]);
+
+  const visibleSearchResults = searchQuery.length >= 2 && conversation.isGroup ? searchResults : [];
 
   const handleSaveGroupName = async () => {
     if (!groupNameInput.trim() || groupNameInput.trim() === conversation.name) {
@@ -184,12 +192,18 @@ export function ChatDetailsDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 overflow-hidden flex justify-end">
+        <motion.div
+          key="chat-details-drawer-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
+          className="fixed inset-0 z-50 overflow-hidden flex justify-end"
+        >
           {/* Backdrop Blur */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            exit={{ opacity: 0, pointerEvents: "none" }}
             onClick={onClose}
             className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm transition-opacity"
           />
@@ -336,7 +350,7 @@ export function ChatDetailsDrawer({
                               setIsEditingAvatar((prev) => !prev);
                               setPreviewAvatarUrl(conversation.avatarUrl || "");
                             }}
-                            className="absolute inset-0 rounded-2xl bg-black/60 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity text-white"
+                            className="absolute inset-0 rounded-2xl bg-black/60 opacity-0 pointer-events-none group-hover/avatar:opacity-100 group-hover/avatar:pointer-events-auto group-focus-within/avatar:opacity-100 group-focus-within/avatar:pointer-events-auto flex items-center justify-center transition-opacity text-white"
                             title="Change group image"
                           >
                             <Camera className="w-5 h-5 drop-shadow" />
@@ -351,7 +365,7 @@ export function ChatDetailsDrawer({
                               setIsEditingAvatar((prev) => !prev);
                               setPreviewAvatarUrl(conversation.avatarUrl || "");
                             }}
-                            className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] shadow hover:scale-110 transition-transform"
+                            className="absolute -bottom-1 -right-1 p-1 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] shadow transition-colors"
                             title="Change group image"
                           >
                             <Camera className="w-3 h-3" />
@@ -670,9 +684,9 @@ export function ChatDetailsDrawer({
                     {/* Search Results */}
                     {isSearching ? (
                       <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-['Rajdhani']">Searching scholars...</p>
-                    ) : searchResults.length > 0 ? (
+                    ) : visibleSearchResults.length > 0 ? (
                       <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar mt-1">
-                        {searchResults.map((res) => (
+                        {visibleSearchResults.map((res) => (
                           <div
                             key={res.id}
                             className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between text-xs"
@@ -712,7 +726,7 @@ export function ChatDetailsDrawer({
               )}
             </div>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

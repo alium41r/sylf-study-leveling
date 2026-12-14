@@ -48,7 +48,7 @@ export interface SpaceDestination {
 /** Each Space's rail, in order. Hrefs are the routes the previous sidebar linked to. */
 export const SPACE_DESTINATIONS: Record<SpaceId, readonly SpaceDestination[]> = {
   home: [
-    { id: "today", space: "home", label: "Today", href: "/dashboard", matches: ["/dashboard", "/dashboard-design", "/home"] },
+    { id: "today", space: "home", label: "Today", href: "/dashboard", matches: ["/dashboard", "/home"] },
     { id: "objectives", space: "home", label: "Objectives", href: "/goals", matches: ["/goals", "/quests"] },
     { id: "calendar", space: "home", label: "Calendar", href: "/calendar", matches: ["/calendar"] },
     { id: "timer", space: "home", label: "Timer", href: "/timer", matches: ["/timer"] },

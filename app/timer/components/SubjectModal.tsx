@@ -55,30 +55,30 @@ export function SubjectModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Sync state when subject or mode changes
-  useEffect(() => {
-    if (!isOpen) {
-      setErrorMessage(null);
-      return;
-    }
-
-    if (mode === "edit" && subject) {
-      setName(subject.name || "");
-      setCode(subject.code || "");
-      setExamBoard(subject.examBoard || DEFAULT_EXAM_BOARD);
-      setLevel(subject.level || DEFAULT_ACADEMIC_LEVEL);
-      setSyllabusNote(subject.syllabusNote || "");
-      setColor(subject.color || DEFAULT_SUBJECT_COLOR);
-    } else {
-      setName("");
-      setCode("");
-      setExamBoard(DEFAULT_EXAM_BOARD);
-      setLevel(DEFAULT_ACADEMIC_LEVEL);
-      setSyllabusNote("");
-      setColor(DEFAULT_SUBJECT_COLOR);
-    }
+  // Sync state when modal opens or target subject/mode changes
+  const syncKey = isOpen ? `open:${mode}:${subject?.id ?? "new"}` : "closed";
+  const [seenSyncKey, setSeenSyncKey] = useState("");
+  if (seenSyncKey !== syncKey) {
+    setSeenSyncKey(syncKey);
     setErrorMessage(null);
-  }, [isOpen, mode, subject]);
+    if (isOpen) {
+      if (mode === "edit" && subject) {
+        setName(subject.name || "");
+        setCode(subject.code || "");
+        setExamBoard(subject.examBoard || DEFAULT_EXAM_BOARD);
+        setLevel(subject.level || DEFAULT_ACADEMIC_LEVEL);
+        setSyllabusNote(subject.syllabusNote || "");
+        setColor(subject.color || DEFAULT_SUBJECT_COLOR);
+      } else {
+        setName("");
+        setCode("");
+        setExamBoard(DEFAULT_EXAM_BOARD);
+        setLevel(DEFAULT_ACADEMIC_LEVEL);
+        setSyllabusNote("");
+        setColor(DEFAULT_SUBJECT_COLOR);
+      }
+    }
+  }
 
   // Lock scroll
   useEffect(() => {
@@ -172,7 +172,11 @@ export function SubjectModal({
   return createPortal(
     <AnimatePresence>
       {isOpen && (
-        <div
+        <motion.div
+          key="subject-modal-root"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
           className={`${styles.modalOverlay} ${styles.timerContainer}`}
           role="dialog"
           aria-modal="true"
@@ -364,7 +368,7 @@ export function SubjectModal({
               </div>
             </form>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body

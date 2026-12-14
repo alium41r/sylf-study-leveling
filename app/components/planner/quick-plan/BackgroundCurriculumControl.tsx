@@ -88,8 +88,10 @@ export default function BackgroundCurriculumControl({
   }
   const label = edited?.label ?? serverLabel;
   const subjects = edited?.subjects ?? serverSubjects;
-  const setLabel = (value: string) => setEdited({ label: value, subjects });
-  const setSubjects = (value: string) => setEdited({ label, subjects: value });
+  const setLabel = (value: string) =>
+    setEdited((prev) => ({ label: value, subjects: prev?.subjects ?? serverSubjects }));
+  const setSubjects = (value: string) =>
+    setEdited((prev) => ({ label: prev?.label ?? serverLabel, subjects: value }));
 
   const [open, setOpen] = useState(Boolean(background));
   const stated = Boolean(background?.label);
@@ -209,8 +211,7 @@ export default function BackgroundCurriculumControl({
             type="button"
             disabled={busy}
             onClick={() => {
-              setLabel("");
-              setSubjects("");
+              setEdited({ label: "", subjects: "" });
               onSave({ label: null, level: null, board: null, subjects: [] });
             }}
           >

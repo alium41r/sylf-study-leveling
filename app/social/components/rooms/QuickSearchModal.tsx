@@ -136,6 +136,7 @@ export function QuickSearchModal({
   }, [open]);
 
   const entries = useMemo<SearchEntry[]>(() => {
+    if (!open) return [];
     const items: SearchEntry[] = [];
 
     items.push({
@@ -294,6 +295,7 @@ export function QuickSearchModal({
 
     return items;
   }, [
+    open,
     conversations,
     currentUserId,
     folders,
@@ -307,6 +309,7 @@ export function QuickSearchModal({
   ]);
 
   const filtered = useMemo(() => {
+    if (!open) return [];
     const q = query.trim().toLowerCase();
     if (!q) return entries.slice(0, 24);
     const terms = q.split(/\s+/).filter(Boolean);
@@ -314,17 +317,18 @@ export function QuickSearchModal({
       const hay = `${item.label} ${item.subtitle ?? ""} ${item.keywords}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
-  }, [entries, query]);
+  }, [open, entries, query]);
 
   const safeActiveIndex =
     filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
 
   useEffect(() => {
+    if (!open) return;
     const el = listRef.current?.querySelector<HTMLElement>(
       `[data-qs-index="${safeActiveIndex}"]`
     );
-    el?.scrollIntoView({ block: "nearest" });
-  }, [safeActiveIndex]);
+    el?.scrollIntoView?.({ block: "nearest" });
+  }, [open, safeActiveIndex]);
 
   const closeModal = () => {
     setQuery("");

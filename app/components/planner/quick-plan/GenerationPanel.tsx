@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import type { CommitReceipt } from "@/lib/planner/contracts";
 import type { PlannerFinding } from "@/lib/planner/intake/findings";
 import type { GenerationState } from "./useIntake";
@@ -218,9 +219,9 @@ export default function GenerationPanel({
             calendar.
           </p>
           <div className={base.actions}>
-            <a className={base.primary} href="/planner">
+            <Link className={base.primary} href="/planner">
               Open the plan
-            </a>
+            </Link>
           </div>
         </div>
       )}

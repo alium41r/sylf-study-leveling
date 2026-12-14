@@ -387,9 +387,9 @@
   color: var(--aloft-accent-ink, var(--accent-text));
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .panel {
-    padding: 16px;
+    padding: 12px;
   }
   .chapterGrid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -398,7 +398,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .generateBar {
-    bottom: 8px;
+    bottom: calc(var(--mobile-bottom-nav-height, 0px) + 8px);
   }
 }
 @media (max-width: 400px) {
@@ -580,7 +580,7 @@
   outline-offset: -2px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .indexScrim {
     display: block;
   }

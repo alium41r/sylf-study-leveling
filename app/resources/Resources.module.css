@@ -108,20 +108,59 @@
   color: var(--aloft-ink-soft, var(--text-secondary));
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .root {
-    padding: 16px 12px 12px;
+    padding: 10px 10px 12px;
+  }
+  .trail {
+    padding: 0 2px 6px;
+  }
+  .back {
+    padding: 4px 8px 4px 4px;
+    font-size: 12.5px;
   }
   .pageHeader {
-    padding-bottom: 14px;
+    padding: 0 2px 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pageHeader h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+  .libraryLink {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
   }
   .grid {
-    gap: 12px;
+    gap: 8px;
   }
   .cell > .card {
-    min-height: 156px;
-    padding: 16px;
-    gap: 20px;
+    min-height: 118px;
+    padding: 12px;
+    gap: 12px;
+  }
+  .icon {
+    width: 36px;
+    height: 36px;
+  }
+  .title {
+    font-size: 15px;
+  }
+  .detail {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .count {
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .requestCard {
+    margin-top: 4vh;
+    padding: 20px 16px;
+    gap: 10px;
   }
 }
 @media (max-width: 359px) {
@@ -130,7 +169,7 @@
   }
 }
 /* Leave room for the shell's desktop fullscreen control. */
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .pageHeader {
     padding-right: 56px;
   }
@@ -272,15 +311,18 @@
   color: var(--aloft-ink-soft, var(--text-secondary));
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .subjectGrid {
-    gap: 12px;
+    gap: 8px;
   }
   .cell > .subjectCard {
-    min-height: 132px;
+    min-height: 108px;
+    padding: 12px;
+    gap: 10px;
   }
   .empty {
-    min-height: 140px;
+    min-height: 120px;
+    padding: 16px;
   }
 }
 @media (max-width: 359px) {
@@ -543,33 +585,81 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .paperGrid {
-    gap: 12px;
+    gap: 8px;
   }
   .cell > .paperCard {
-    min-height: 150px;
+    min-height: 118px;
+    padding: 12px;
+    gap: 10px;
+  }
+  .paperNumber {
+    width: 38px;
+    height: 38px;
+    font-size: 19px;
+  }
+  .paperCount {
+    font-size: 12px;
+    margin-top: 2px;
   }
   .root > .filterBar, .skeleton > .filterBar {
-    gap: 12px;
-    padding: 12px;
+    gap: 8px;
+    padding: 10px;
   }
   .filter {
     flex-basis: 100%;
+  }
+  .filterLabel {
+    font-size: 11px;
   }
   /* Years run in one row that scrolls sideways, so the bar leaves room for the papers. */
   .filterWide > [role="radiogroup"] {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
-    margin: 0 -12px;
-    padding: 0 12px 2px;
+    margin: 0 -10px;
+    padding: 0 10px 2px;
   }
   .filterWide > [role="radiogroup"] > * {
     flex: none;
   }
+  .resultLine {
+    padding: 10px 2px 2px;
+    font-size: 12.5px;
+    gap: 8px;
+  }
+  .yearGroup {
+    padding-top: 10px;
+  }
+  .yearTitle {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
   .sittingGrid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .sittingGrid > .sittingCard {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .sittingMeta {
+    font-size: 12.5px;
+  }
+  .fileLink {
+    min-height: 30px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  .docGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cell > .docCard {
+    min-height: 0;
+    padding: 12px;
+    gap: 10px;
   }
 }
 @media (max-width: 359px) {
@@ -633,9 +723,14 @@
     --aloft-control-size: 46px;
   }
 }
+@media (max-width: 768px) {
+  .root {
+    --aloft-control-size: 34px;
+  }
+}
 
 /* From tablet width up the filters stay pinned above the papers, so a filter is always one tap away while scrolling. */
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .root > .filterBar, .skeleton > .filterBar {
     position: sticky;
     top: 12px;

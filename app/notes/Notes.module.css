@@ -1254,15 +1254,17 @@
     font-size: 9px;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .root {
-    padding: 16px 12px 12px;
+    padding: 10px 10px 10px;
   }
   .pageHeader {
-    padding-bottom: 14px;
+    padding: 0 2px 10px;
+    gap: 8px;
   }
   .pageHeader h1 {
-    font-size: 26px;
+    font-size: 20px;
+    line-height: 1.2;
   }
   .workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -1275,7 +1277,8 @@
     display: flex;
     position: absolute;
     inset: 0 auto 0 0;
-    width: min(78vw, 260px);
+    width: min(76vw, 250px);
+    padding: 10px 8px 12px;
     z-index: 24;
     background: var(--surface-1);
     box-shadow: 10px 0 40px #0003;
@@ -1288,106 +1291,150 @@
     border: 0;
     z-index: 23;
   }
+  .navItem {
+    min-height: 36px;
+    padding: 6px 10px;
+    gap: 8px;
+    font-size: 12.5px !important;
+  }
+  .navSection {
+    padding: 12px 4px 2px 10px;
+  }
   .mobileNavToggle {
     display: flex;
     width: 32px;
     min-width: 32px;
+    height: 32px;
   }
   .libraryHeader {
-    min-height: 62px;
-    padding: 10px 12px;
-    gap: 5px;
+    min-height: 46px;
+    padding: 6px 10px;
+    gap: 4px;
   }
   .breadcrumb {
-    gap: 5px;
+    gap: 4px;
   }
   .breadcrumb > span {
     display: none;
   }
   .breadcrumb > strong {
-    max-width: 120px;
+    max-width: 110px;
     font-size: 11px;
   }
   .libraryControls {
-    gap: 3px;
+    gap: 2px;
   }
   .libraryControls > .iconButton {
     min-width: 32px;
     width: 32px;
+    height: 32px;
   }
   .createGroup .primary {
-    padding: 10px;
+    padding: 6px 10px;
+    min-height: 32px;
   }
   .createGroup .primary > span {
-    font-size: 11px;
+    font-size: 11.5px;
   }
   .createToggle {
-    min-width: 25px;
+    min-width: 24px;
+    height: 32px;
   }
   .collectionHeading {
-    padding: 24px 18px 14px;
+    padding: 12px 12px 8px;
   }
   .collectionHeading h2 {
-    font-size: 22px;
+    font-size: 18px;
   }
   .searchToolbar {
     gap: 6px;
-    padding: 0 18px 18px;
+    padding: 0 12px 10px;
+  }
+  .search {
+    height: 34px;
+    padding: 0 8px;
+    gap: 6px;
   }
   .searchToolbar > select {
-    width: 38px;
+    width: auto;
+    max-width: 88px;
+    min-height: 34px;
     color: var(--text-secondary);
-    font-size: 10px;
-    padding: 0;
+    font-size: 11px;
+    padding: 0 4px;
   }
   .viewToggle {
     gap: 0;
+    padding: 2px;
   }
   .viewToggle button {
     width: 28px;
+    height: 28px;
   }
   .collectionScroll {
-    padding: 0 18px 20px;
+    padding: 0 12px 14px;
   }
   .noteGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
   }
   .documentPreview {
-    padding: 18px 13px 10px;
-    height: 128px;
+    padding: 12px 10px 8px;
+    height: 112px;
   }
   .previewHeading {
     font-size: 10px;
   }
   .cardText {
-    padding: 13px 11px;
+    padding: 8px 8px 6px;
   }
   .cardText h3 {
     font-size: 12px;
-    margin-right: 20px;
+    margin-right: 24px;
   }
   .cardText p {
-    font-size: 9px;
+    font-size: 10px;
     gap: 4px;
   }
   .cardActions {
-    right: 5px;
-    bottom: 35px;
+    right: 4px;
+    bottom: 24px;
   }
   .cardActions button {
-    width: 25px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
   }
   .cardActions button:first-child {
     display: none;
   }
+  .noteList .cardOpen {
+    padding: 8px 44px 8px 0;
+    gap: 10px;
+  }
+  .noteList .documentPreview {
+    width: 38px;
+    min-width: 38px;
+    height: 46px;
+    padding: 4px;
+  }
+  .noteList .cardActions {
+    bottom: 14px;
+  }
+  .folderGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .folderCard {
+    padding: 10px;
+    gap: 5px;
+  }
   .onboarding {
-    padding: 25px 10px;
-    gap: 17px;
+    padding: 20px 10px;
+    gap: 14px;
   }
   .onboarding h2 {
-    font-size: 30px;
+    font-size: 24px;
   }
   .onboarding > p {
     font-size: 13px;
@@ -1396,65 +1443,69 @@
     flex-wrap: wrap;
     gap: 5px;
     font-size: 11px;
-    padding: 9px 12px;
+    padding: 8px 10px;
   }
   .notice > span {
-    min-width: 180px;
+    min-width: 160px;
   }
   .documentHeader {
-    padding: 12px 12px 10px;
-    gap: 7px;
+    padding: 8px 10px 6px;
+    gap: 5px;
   }
   .documentHeader > .iconButton {
     width: 30px;
     min-width: 30px;
+    height: 30px;
   }
   .titleInput {
-    font-size: 16px !important;
+    font-size: 15px !important;
   }
   .localStatus {
     font-size: 9px;
-    width: 70px;
+    width: 64px;
   }
   .formatBar {
-    padding: 0 10px 9px;
-    gap: 0;
+    padding: 0 8px 6px;
+    gap: 2px;
   }
   .formatBar > button {
-    min-width: 32px;
-    width: 32px;
-    height: 40px;
+    min-width: 30px;
+    width: 30px;
+    height: 34px;
   }
   .formatBar > select {
-    min-width: 58px;
+    min-width: 56px;
+    height: 34px;
   }
   .toolbarDivider {
-    margin: 0 3px;
+    margin: 0 2px;
   }
   .paper {
-    padding: 28px 18px 140px;
+    padding: 18px 12px 100px;
   }
   .pageTabs {
-    padding: 8px 12px;
+    padding: 6px 10px;
   }
   .dialog {
-    padding: 20px;
+    padding: 16px;
   }
   .historyRow {
-    gap: 7px;
+    gap: 6px;
   }
   .cloudStatus {
-    font-size: 10px !important;
-    padding: 7px 10px;
+    font-size: 11px !important;
+    padding: 4px 8px;
+    min-height: 30px;
+    gap: 5px;
   }
   .headerActions {
     gap: 4px;
   }
   .empty {
-    padding: 40px 12px;
+    padding: 28px 12px;
   }
   .empty h2 {
-    font-size: 20px;
+    font-size: 18px;
   }
   .empty p {
     font-size: 12px;
@@ -1523,7 +1574,7 @@
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .mainPane:has(.editorLayout) .breadcrumb > strong,
   .mainPane:has(.editorLayout) .breadcrumb > svg {
     display: none;
@@ -1536,7 +1587,7 @@
     display: none;
   }
   .cardText h3 {
-    margin-right: 36px;
+    margin-right: 26px;
   }
 }
 @media (pointer: coarse) {
@@ -1551,7 +1602,7 @@
 }
 
 /* Reserve the canonical desktop fullscreen control without covering Recovery. */
-@media (min-width: 768px) {
+@media (min-width: 769px) {
   .pageHeader {
     padding-right: 56px;
   }
@@ -1839,48 +1890,16 @@
     height: 210px;
   }
 }
-@media (max-width: 767px) {
-  .root {
-    padding: 12px 10px;
+@media (max-width: 768px) {
+  .root[data-notes-workspace] {
+    padding: max(8px, env(safe-area-inset-top)) 10px 10px;
   }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    border-radius: var(--aloft-radius-xl);
-  }
-  .libraryHeader {
-    padding: 14px 16px 0;
-  }
-  .collectionHeading {
-    padding: 26px 20px 18px;
-  }
-  .searchToolbar {
-    padding: 0 20px 22px;
-  }
-  .collectionScroll {
-    padding: 0 20px 24px;
-  }
-  .noteGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 14px;
-  }
-  .documentPreview {
-    height: 200px;
-    padding: 20px 14px;
-  }
-  .cardText {
-    padding: 12px 26px 2px 1px;
-  }
-  .cardText h3 {
-    font-size: 13px;
-  }
-  .folderGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .folderCard {
-    padding: 14px;
-  }
-  .searchToolbar > select {
-    width: 78px;
+  .cardActions button,
+  .viewToggle button,
+  .libraryControls > .iconButton,
+  .mobileNavToggle {
+    min-width: 30px;
+    min-height: 30px;
   }
 }
 .folderExpand {

@@ -363,7 +363,13 @@
   .menu, .sheet, .notice, .draft { animation: none; }
   .pageOpening, .skeletonPage::after { animation: none; }
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
   .title { display: none; }
   .sheet { width: 100%; border-left: 0; }
+  .sheetHead { min-height: 38px; padding: 4px 6px 4px 10px; }
+  .sheetBody { padding: 8px; }
+  .thumbs { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .formatSlot { min-height: 34px; padding: 2px 6px; }
+  .modeSwitch button { width: 28px; height: 28px; }
+  .menu { min-width: 190px; }
 }

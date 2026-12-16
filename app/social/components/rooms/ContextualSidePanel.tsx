@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Check,
   Copy,
@@ -96,21 +96,35 @@ export interface SocialPinnedMessage {
 
 const PINS_STORAGE_PREFIX = "sylf_social_pins_v1:";
 const PINS_UPDATED_EVENT = "sylf-social-pins-updated";
+const EMPTY_PINS: SocialPinnedMessage[] = [];
+let cachedPinKey = "";
+let cachedPinRaw: string | null = null;
+let cachedPinList: SocialPinnedMessage[] = EMPTY_PINS;
 
-function readPinnedMessages(scopeKey: string | null): SocialPinnedMessage[] {
-  if (!scopeKey || typeof window === "undefined") return [];
+function getPinnedMessagesSnapshot(scopeKey: string | null): SocialPinnedMessage[] {
+  if (!scopeKey || typeof window === "undefined") return EMPTY_PINS;
+  const storageKey = `${PINS_STORAGE_PREFIX}${scopeKey}`;
   try {
-    const raw = window.localStorage.getItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
-    if (!raw) return [];
+    const raw = window.localStorage.getItem(storageKey);
+    if (storageKey === cachedPinKey && raw === cachedPinRaw) {
+      return cachedPinList;
+    }
+    cachedPinKey = storageKey;
+    cachedPinRaw = raw;
+    if (!raw) {
+      cachedPinList = EMPTY_PINS;
+      return EMPTY_PINS;
+    }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    cachedPinList = Array.isArray(parsed) ? parsed : EMPTY_PINS;
+    return cachedPinList;
   } catch {
-    return [];
+    return EMPTY_PINS;
   }
 }
 
-function removePinnedMessage(scopeKey: string, id: string): SocialPinnedMessage[] {
-  const current = readPinnedMessages(scopeKey);
+function removePinnedMessage(scopeKey: string, id: string): void {
+  const current = getPinnedMessagesSnapshot(scopeKey);
   const next = current.filter((item) => item.id !== id);
   if (typeof window !== "undefined") {
     try {
@@ -126,7 +140,6 @@ function removePinnedMessage(scopeKey: string, id: string): SocialPinnedMessage[
       // Ignore storage errors
     }
   }
-  return next;
 }
 
 export function ContextualSidePanel({
@@ -164,38 +177,42 @@ export function ContextualSidePanel({
     return null;
   }, [activeView, isPartyView]);
 
-  const [pinnedMessages, setPinnedMessages] = useState<SocialPinnedMessage[]>(() =>
-    readPinnedMessages(pinScopeKey)
+  const subscribePins = useCallback(
+    (onStoreChange: () => void) => {
+      if (!pinScopeKey || typeof window === "undefined") return () => {};
+
+      const handlePinsUpdated = (e: Event) => {
+        const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+        if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+          onStoreChange();
+        }
+      };
+
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
+          onStoreChange();
+        }
+      };
+
+      window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+      window.addEventListener("storage", handleStorage);
+      return () => {
+        window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+        window.removeEventListener("storage", handleStorage);
+      };
+    },
+    [pinScopeKey]
   );
 
-  useEffect(() => {
-    setPinnedMessages(readPinnedMessages(pinScopeKey));
-    if (!pinScopeKey || typeof window === "undefined") return;
-
-    const handlePinsUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
-      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
-        setPinnedMessages(readPinnedMessages(pinScopeKey));
-      }
-    };
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
-        setPinnedMessages(readPinnedMessages(pinScopeKey));
-      }
-    };
-
-    window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, [pinScopeKey]);
+  const pinnedMessages = useSyncExternalStore(
+    subscribePins,
+    () => getPinnedMessagesSnapshot(pinScopeKey),
+    () => EMPTY_PINS
+  );
 
   const handleUnpin = (id: string) => {
     if (!pinScopeKey) return;
-    setPinnedMessages(removePinnedMessage(pinScopeKey, id));
+    removePinnedMessage(pinScopeKey, id);
   };
 
   const panelKind: "party" | "people" | "chat" | "server" = isPartyView

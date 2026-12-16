@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import {
@@ -36,21 +36,35 @@ interface PinnedMessageEntry {
 
 const PINS_STORAGE_PREFIX = "sylf_social_pins_v1:";
 const PINS_UPDATED_EVENT = "sylf-social-pins-updated";
+const EMPTY_DM_PINS: PinnedMessageEntry[] = [];
+let cachedDmPinKey = "";
+let cachedDmPinRaw: string | null = null;
+let cachedDmPinList: PinnedMessageEntry[] = EMPTY_DM_PINS;
 
-function readDmPins(scopeKey: string): PinnedMessageEntry[] {
-  if (typeof window === "undefined") return [];
+function getDmPinsSnapshot(scopeKey: string): PinnedMessageEntry[] {
+  if (typeof window === "undefined") return EMPTY_DM_PINS;
+  const storageKey = `${PINS_STORAGE_PREFIX}${scopeKey}`;
   try {
-    const raw = window.localStorage.getItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
-    if (!raw) return [];
+    const raw = window.localStorage.getItem(storageKey);
+    if (storageKey === cachedDmPinKey && raw === cachedDmPinRaw) {
+      return cachedDmPinList;
+    }
+    cachedDmPinKey = storageKey;
+    cachedDmPinRaw = raw;
+    if (!raw) {
+      cachedDmPinList = EMPTY_DM_PINS;
+      return EMPTY_DM_PINS;
+    }
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    cachedDmPinList = Array.isArray(parsed) ? parsed : EMPTY_DM_PINS;
+    return cachedDmPinList;
   } catch {
-    return [];
+    return EMPTY_DM_PINS;
   }
 }
 
-function unpinDmMessage(scopeKey: string, id: string): PinnedMessageEntry[] {
-  const next = readDmPins(scopeKey).filter((item) => item.id !== id);
+function unpinDmMessage(scopeKey: string, id: string): void {
+  const next = getDmPinsSnapshot(scopeKey).filter((item) => item.id !== id);
   if (typeof window !== "undefined") {
     try {
       if (next.length === 0) {
@@ -63,7 +77,6 @@ function unpinDmMessage(scopeKey: string, id: string): PinnedMessageEntry[] {
       // Ignore storage errors
     }
   }
-  return next;
 }
 
 interface ChatDetailsDrawerProps {
@@ -105,37 +118,42 @@ export function ChatDetailsDrawer({
   const [isAddingId, setIsAddingId] = useState<number | null>(null);
 
   const pinScopeKey = `dm:${conversation.id}`;
-  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessageEntry[]>(() =>
-    readDmPins(pinScopeKey)
+
+  const subscribeDmPins = useCallback(
+    (onStoreChange: () => void) => {
+      if (typeof window === "undefined") return () => {};
+
+      const handlePinsUpdated = (e: Event) => {
+        const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+        if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+          onStoreChange();
+        }
+      };
+
+      const handleStorage = (e: StorageEvent) => {
+        if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
+          onStoreChange();
+        }
+      };
+
+      window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+      window.addEventListener("storage", handleStorage);
+      return () => {
+        window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+        window.removeEventListener("storage", handleStorage);
+      };
+    },
+    [pinScopeKey]
   );
 
-  useEffect(() => {
-    setPinnedMessages(readDmPins(pinScopeKey));
-    if (typeof window === "undefined") return;
-
-    const handlePinsUpdated = (e: Event) => {
-      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
-      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
-        setPinnedMessages(readDmPins(pinScopeKey));
-      }
-    };
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
-        setPinnedMessages(readDmPins(pinScopeKey));
-      }
-    };
-
-    window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, [pinScopeKey]);
+  const pinnedMessages = useSyncExternalStore(
+    subscribeDmPins,
+    () => getDmPinsSnapshot(pinScopeKey),
+    () => EMPTY_DM_PINS
+  );
 
   const handleUnpinMessage = (id: string) => {
-    setPinnedMessages(unpinDmMessage(pinScopeKey, id));
+    unpinDmMessage(pinScopeKey, id);
   };
 
   const isGroupAdmin = conversation.isGroup && conversation.createdBy === currentUserId;

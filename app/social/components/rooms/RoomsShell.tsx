@@ -11,13 +11,9 @@ import React, {
   type ReactNode,
 } from "react";
 import {
+  ArrowLeft,
   Flame,
   LayoutGrid,
-  Menu,
-  Search,
-  Settings,
-  Users,
-  X,
 } from "lucide-react";
 import {
   clampChannelsWidth,
@@ -39,6 +35,7 @@ import {
   ArrangeWidgetFrame,
   useArrangeDragController,
 } from "./ArrangeOverlay";
+import { MobileSocialHub } from "./MobileSocialHub";
 import styles from "./RoomsShell.module.css";
 
 export interface RoomsShellProps {
@@ -92,13 +89,9 @@ export function RoomsShell({
     setChannelsWidth,
     appearanceVars,
     isPageVisible,
-    mobileDrawerOpen,
-    setMobileDrawerOpen,
-    openFriendsView,
-    openFocusPartyView,
-    setQuickSearchOpen,
-    openSettings,
-    activeView,
+    toggleWidget,
+    mobileScreen,
+    returnToMobileBrowse,
     focusPartyView,
     hasActiveParty,
   } = useSocialRooms();
@@ -106,15 +99,46 @@ export function RoomsShell({
   const isMobile = useMediaQuery("(max-width: 767px)");
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
-  // Close mobile drawer on Escape
+  // Toggle document.documentElement.dataset.socialChatActive when in mobile full-screen chat
   useEffect(() => {
-    if (!mobileDrawerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileDrawerOpen(false);
+    if (!isMobile || mobileScreen !== "chat") {
+      delete document.documentElement.dataset.socialChatActive;
+      return;
+    }
+    document.documentElement.dataset.socialChatActive = "true";
+    return () => {
+      delete document.documentElement.dataset.socialChatActive;
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileDrawerOpen, setMobileDrawerOpen]);
+  }, [isMobile, mobileScreen]);
+
+  // Left-edge swipe-right gesture on mobile chat stage to return to Browse
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const handleMobileChatTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const touch = e.touches[0];
+      if (!touch || touch.clientX > 28) {
+        swipeStartRef.current = null;
+        return;
+      }
+      swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+    },
+    []
+  );
+  const handleMobileChatTouchEnd = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const start = swipeStartRef.current;
+      swipeStartRef.current = null;
+      if (!start) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (dx > 72 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+        returnToMobileBrowse();
+      }
+    },
+    [returnToMobileBrowse]
+  );
 
   // ─── Resize Handle between Channels and Stage ───────────────────────────
   const [resizing, setResizing] = useState(false);
@@ -433,120 +457,55 @@ export function RoomsShell({
         style={appearanceVars as React.CSSProperties}
         className={styles.root}
       >
-        <div className={styles.mobileShell}>
-          <nav aria-label="Social mobile navigation" className={styles.mobileTopBar}>
-            <button
-              type="button"
-              className={`${styles.mobileTabBtn} ${
-                mobileDrawerOpen ? styles.mobileTabBtnActive : ""
-              }`}
-              onClick={() => setMobileDrawerOpen(true)}
-            >
-              <Menu size={15} />
-              <span>Rooms</span>
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.mobileTabBtn} ${
-                !focusPartyView && activeView.kind === "friends" ? styles.mobileTabBtnActive : ""
-              }`}
-              onClick={openFriendsView}
-            >
-              <Users size={15} />
-              <span>People</span>
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.mobileTabBtn} ${
-                focusPartyView ? styles.mobileTabBtnActive : ""
-              }`}
-              onClick={openFocusPartyView}
-            >
-              <Flame
-                size={15}
-                style={hasActiveParty ? { color: "var(--sr-accent-ink)" } : undefined}
-              />
-              <span>Room</span>
-            </button>
-
-            <button
-              type="button"
-              className={styles.mobileTabBtn}
-              onClick={() => setQuickSearchOpen(true)}
-            >
-              <Search size={15} />
-              <span>Search</span>
-            </button>
-
-            <button
-              type="button"
-              className={styles.mobileTabBtn}
-              onClick={() => openSettings("account")}
-            >
-              <Settings size={15} />
-              <span>Settings</span>
-            </button>
-          </nav>
-
-          <div className={styles.mobileStageWrap}>{stageNode}</div>
-
-          {mobileDrawerOpen && (
-            <>
-              <div
-                aria-hidden="true"
-                className={styles.mobileDrawerBackdrop}
-                onClick={() => setMobileDrawerOpen(false)}
-              />
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Channels and direct messages"
-                className={styles.mobileDrawerSheet}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "10px 14px",
-                    borderBottom: "1px solid var(--sr-line)",
-                  }}
+        {mobileScreen === "browse" ? (
+          <div className={styles.mobileShell}>
+            <MobileSocialHub />
+          </div>
+        ) : (
+          <div
+            className={styles.mobileChatStage}
+            onTouchStart={handleMobileChatTouchStart}
+            onTouchEnd={handleMobileChatTouchEnd}
+          >
+            {focusPartyView && (
+              <header className={styles.mobileFocusHeader}>
+                <button
+                  type="button"
+                  aria-label="Back to browse"
+                  className={styles.mobileBackBtn}
+                  onClick={returnToMobileBrowse}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700 }}>
-                    <SylfMark size={18} />
-                    <span>Channels</span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Close channels drawer"
-                    onClick={() => setMobileDrawerOpen(false)}
-                    style={{
-                      width: 44,
-                      height: 44,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      borderRadius: 10,
-                      border: "none",
-                      background: "transparent",
-                      color: "var(--sr-ink-soft)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <X size={18} />
-                  </button>
+                  <ArrowLeft size={20} />
+                </button>
+                <Flame
+                  size={18}
+                  style={hasActiveParty ? { color: "var(--sr-accent-ink)" } : undefined}
+                />
+                <span style={{ fontWeight: 700, fontSize: 16 }}>Focus Room</span>
+              </header>
+            )}
+
+            <div className={styles.mobileStageWrap}>{stageNode}</div>
+
+            {sidePanelVisible && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className={styles.mobileSideSheetBackdrop}
+                  onClick={() => toggleWidget("sidePanel", false)}
+                />
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Channel members and details"
+                  className={styles.mobileSideSheet}
+                >
+                  {sidePanelNode}
                 </div>
-                <div style={{ flex: "1 1 auto", minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                  {typeof channelsNode === "function"
-                    ? channelsNode({ compact: false })
-                    : channelsNode}
-                </div>
-              </div>
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+        )}
 
         {modalsNode}
       </div>

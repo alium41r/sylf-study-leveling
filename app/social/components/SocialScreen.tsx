@@ -125,6 +125,7 @@ function SocialRoomsWorkspace() {
     openFocusPartyView,
     openDmView,
     openServerChannelView,
+    returnToMobileBrowse,
     activeModal,
     setActiveModal,
     activeSettingsTab,
@@ -150,6 +151,7 @@ function SocialRoomsWorkspace() {
     joinServerByCode,
     leaveOrDeleteServer,
     sendServerMessage,
+    editServerMessage,
     deleteServerMessage,
     updateServerNickname,
     addServerChannel,
@@ -465,6 +467,18 @@ function SocialRoomsWorkspace() {
     [friends]
   );
 
+  const handleStageBack = useCallback(() => {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 767px)").matches
+    ) {
+      returnToMobileBrowse();
+      return;
+    }
+    openFriendsView();
+  }, [returnToMobileBrowse, openFriendsView]);
+
   const stageNode = useMemo(() => {
     if (focusPartyView) {
       return (
@@ -482,7 +496,7 @@ function SocialRoomsWorkspace() {
         <ChatThreadPanel
           conversationId={String(activeView.conversationId)}
           embedded
-          onBack={openFriendsView}
+          onBack={handleStageBack}
           onToggleSidePanel={() => toggleWidget("sidePanel")}
           onConversationRead={() => void refreshAll(true)}
         />
@@ -499,7 +513,9 @@ function SocialRoomsWorkspace() {
           localePrefs={localePrefs}
           sidePanelOpen={arrange.widgets.sidePanel.visible}
           reactionsByMessageId={reactionsByMessageId}
+          onBack={returnToMobileBrowse}
           onSendMessage={sendServerMessage}
+          onEditMessage={editServerMessage}
           onDeleteMessage={deleteServerMessage}
           onToggleReaction={handleToggleReaction}
           onInvite={(serverId) => setActiveModal({ kind: "invite", serverId })}
@@ -549,11 +565,13 @@ function SocialRoomsWorkspace() {
     arrange.widgets.sidePanel.visible,
     reactionsByMessageId,
     sendServerMessage,
+    editServerMessage,
     deleteServerMessage,
     handleToggleReaction,
     toggleWidget,
     openProfile,
-    openFriendsView,
+    handleStageBack,
+    returnToMobileBrowse,
     refreshAll,
     currentUserSummary,
     requests,

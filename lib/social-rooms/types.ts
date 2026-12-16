@@ -367,6 +367,12 @@ export type SocialView =
   | { kind: "dm"; conversationId: number }
   | { kind: "server"; serverId: string; channelId: string };
 
+export type MobileBrowseSpace =
+  | { kind: "dms" }
+  | { kind: "server"; serverId: string };
+
+export type MobileScreenStage = "browse" | "chat";
+
 export type SocialSettingsTab =
   | "account"
   | "profile"

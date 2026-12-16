@@ -1514,3 +1514,16 @@ html[data-aloft-glass="live"] :is(.liquid-glass-floating, .liquid-glass-dock, .l
     inset 0 -1px 1px -1px var(--aloft-glass-rim),
     inset 0 0 22px -8px var(--aloft-glass-rim);
 }
+
+/* ─── Mobile Social Distraction-Free Chat Focus Mode (< 768px) ─── */
+@media (max-width: 767px) {
+  html[data-social-chat-active="true"] [data-testid="mobile-bottom-nav"] {
+    display: none !important;
+  }
+  html[data-social-chat-active="true"] [data-sylf-shell] > main {
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+  [data-system-companion="true"][data-hide-mobile-social="true"] {
+    display: none !important;
+  }
+}

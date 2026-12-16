@@ -412,6 +412,28 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
       </div>
 
       <div className={styles.body} data-mobile-view={mobileView}>
+        {/* ─── Mobile Horizontal Tab Strip (<768px) ───────────── */}
+        <nav className={styles.mobileTabStrip} aria-label="Settings sections">
+          {NAV_GROUPS.flatMap((group) =>
+            group.items.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className={`${styles.mobileTabBtn} ${active ? styles.mobileTabBtnActive : ""}`}
+                >
+                  <Icon size={14} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })
+          )}
+        </nav>
+
         {/* ─── Left Navigation Rail ───────────────────────────── */}
         <aside className={styles.rail} aria-label="Settings categories">
           <div className={styles.railScroll}>
@@ -538,6 +560,17 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
             <LanguageTab localePrefs={localePrefs} onChangeLocalePrefs={onChangeLocalePrefs} />
           )}
           {activeTab === "about" && <AboutTab onClose={onClose} />}
+
+          <div className={styles.mobileAccountFooter}>
+            <Link href="/settings" onClick={onClose} className={styles.systemHubLink}>
+              <span>Open System Hub</span>
+              <ExternalLink size={12} />
+            </Link>
+            <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
+              <LogOut size={15} />
+              <span>Log out</span>
+            </button>
+          </div>
         </main>
       </div>
     </>

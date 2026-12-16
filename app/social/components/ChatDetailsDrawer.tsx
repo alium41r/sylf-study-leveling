@@ -23,8 +23,48 @@ import {
   Link2,
   Image as ImageIcon,
   Loader2,
+  Pin,
 } from "lucide-react";
 import { ParticipantProfile, ConversationDetail } from "./ChatHeader";
+
+interface PinnedMessageEntry {
+  id: string;
+  authorName: string;
+  content: string;
+  createdAt: string | number;
+}
+
+const PINS_STORAGE_PREFIX = "sylf_social_pins_v1:";
+const PINS_UPDATED_EVENT = "sylf-social-pins-updated";
+
+function readDmPins(scopeKey: string): PinnedMessageEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function unpinDmMessage(scopeKey: string, id: string): PinnedMessageEntry[] {
+  const next = readDmPins(scopeKey).filter((item) => item.id !== id);
+  if (typeof window !== "undefined") {
+    try {
+      if (next.length === 0) {
+        window.localStorage.removeItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
+      } else {
+        window.localStorage.setItem(`${PINS_STORAGE_PREFIX}${scopeKey}`, JSON.stringify(next));
+      }
+      window.dispatchEvent(new CustomEvent(PINS_UPDATED_EVENT, { detail: { scopeKey } }));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return next;
+}
 
 interface ChatDetailsDrawerProps {
   conversation: ConversationDetail;
@@ -63,6 +103,40 @@ export function ChatDetailsDrawer({
   const [searchResults, setSearchResults] = useState<{ id: number; username: string; name: string | null; hunterRank: string }[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isAddingId, setIsAddingId] = useState<number | null>(null);
+
+  const pinScopeKey = `dm:${conversation.id}`;
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessageEntry[]>(() =>
+    readDmPins(pinScopeKey)
+  );
+
+  useEffect(() => {
+    setPinnedMessages(readDmPins(pinScopeKey));
+    if (typeof window === "undefined") return;
+
+    const handlePinsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+        setPinnedMessages(readDmPins(pinScopeKey));
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
+        setPinnedMessages(readDmPins(pinScopeKey));
+      }
+    };
+
+    window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [pinScopeKey]);
+
+  const handleUnpinMessage = (id: string) => {
+    setPinnedMessages(unpinDmMessage(pinScopeKey, id));
+  };
 
   const isGroupAdmin = conversation.isGroup && conversation.createdBy === currentUserId;
   const otherParticipant = !conversation.isGroup
@@ -197,7 +271,7 @@ export function ChatDetailsDrawer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
-          className="fixed inset-0 z-50 overflow-hidden flex justify-end"
+          className="fixed inset-0 z-50 overflow-hidden flex items-end md:items-stretch justify-end"
         >
           {/* Backdrop Blur */}
           <motion.div
@@ -208,64 +282,74 @@ export function ChatDetailsDrawer({
             className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm transition-opacity"
           />
 
-          {/* Slide-over Drawer Panel */}
+          {/* Slide-over Drawer Panel (Bottom sheet on <768px, right drawer on >=768px) */}
           <motion.div
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ type: "spring", damping: 25, stiffness: 220 }}
-            className="relative w-full max-w-md bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border-l border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl h-full flex flex-col z-10 overflow-hidden"
+            className="relative w-full md:max-w-md h-[90dvh] max-h-[90dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border-t md:border-t-0 md:border-l border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl flex flex-col z-10 overflow-hidden"
           >
             {/* Drawer Header */}
-            <div className="p-5 border-b border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between shrink-0 bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))]">
+            <div className="px-4 py-3 md:p-5 border-b border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between shrink-0 bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))]">
               <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
                 {conversation.isGroup ? "Group Details & Roster" : "Direct Message Dossier"}
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-xl flex items-center justify-center text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+                aria-label="Close drawer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Scrollable Content */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-6 flex flex-col gap-6">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar p-4 md:p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-5 md:gap-6">
               {/* ─── Case 1: Direct Message Dossier ────────────────── */}
               {!conversation.isGroup && otherParticipant && (
                 <div className="flex flex-col gap-6">
                   {/* Avatar & Profile Card Preview */}
                   <div className="p-5 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col items-center text-center gap-3 relative overflow-hidden shadow-inner">
-                    <div className="relative">
-                      <div
-                        className="w-20 h-20 text-2xl rounded-2xl overflow-hidden shadow-xl flex items-center justify-center bg-[var(--aloft-raised,var(--surface-2,var(--bg-panel)))] border border-[var(--aloft-line,var(--border-subtle))] shrink-0"
-                      >
-                        {otherParticipant.avatarUrl ? (
-                          <img
-                            src={otherParticipant.avatarUrl}
-                            alt={otherParticipant.username}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <span className="font-bold font-['Rajdhani'] text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
-                            {(otherParticipant.name || otherParticipant.username || "S").charAt(0).toUpperCase()}
-                          </span>
-                        )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        openProfile(otherParticipant.username);
+                      }}
+                      className="flex flex-col items-center gap-2 bg-transparent border-0 p-0 cursor-pointer group/profile"
+                    >
+                      <div className="relative">
+                        <div
+                          className="w-20 h-20 text-2xl rounded-2xl overflow-hidden shadow-xl flex items-center justify-center bg-[var(--aloft-raised,var(--surface-2,var(--bg-panel)))] border border-[var(--aloft-line,var(--border-subtle))] shrink-0"
+                        >
+                          {otherParticipant.avatarUrl ? (
+                            <img
+                              src={otherParticipant.avatarUrl}
+                              alt={otherParticipant.username}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="font-bold font-['Rajdhani'] text-[color:var(--aloft-accent-ink,var(--accent-text-light))]">
+                              {(otherParticipant.name || otherParticipant.username || "S").charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] ${
+                            otherParticipant.isOnline ? "bg-emerald-500" : "bg-zinc-500"
+                          }`}
+                        />
                       </div>
-                      <span
-                        className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] ${
-                          otherParticipant.isOnline ? "bg-emerald-500" : "bg-zinc-500"
-                        }`}
-                      />
-                    </div>
 
-                    <div>
-                      <h3 className="text-xl font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))]">
-                        {otherParticipant.name || otherParticipant.username}
-                      </h3>
-                      <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-mono">@{otherParticipant.username}</p>
-                    </div>
+                      <div>
+                        <h3 className="text-xl font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] group-hover/profile:text-[color:var(--aloft-accent-ink,var(--accent-text-light))] transition-colors">
+                          {otherParticipant.name || otherParticipant.username}
+                        </h3>
+                        <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))] font-mono">@{otherParticipant.username}</p>
+                      </div>
+                    </button>
 
                     {/* Rank & Level Badges */}
                     <div className="flex items-center gap-2 mt-1">
@@ -607,14 +691,15 @@ export function ChatDetailsDrawer({
                         return (
                           <div
                             key={p.id}
-                            className="p-2.5 rounded-xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-[var(--aloft-line-strong,var(--border-strong))] transition-all flex items-center justify-between group"
+                            className="p-2 md:p-2.5 rounded-xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-[var(--aloft-line-strong,var(--border-strong))] transition-all flex items-center justify-between gap-2 group"
                           >
-                            <div
+                            <button
+                              type="button"
                               onClick={() => {
                                 onClose();
                                 openProfile(p.username);
                               }}
-                              className="flex items-center gap-3 cursor-pointer min-w-0"
+                              className="flex items-center gap-3 cursor-pointer flex-1 min-w-0 min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left"
                             >
                               <div className="relative shrink-0">
                                 <div className="w-8 h-8 rounded-lg overflow-hidden border border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-raised,var(--surface-2))] flex items-center justify-center">
@@ -646,15 +731,16 @@ export function ChatDetailsDrawer({
                                 </div>
                                 <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-mono">@{p.username}</span>
                               </div>
-                            </div>
+                            </button>
 
                             {/* Remove action for group admin */}
                             {!isMe && isGroupAdmin && (
                               <button
                                 type="button"
                                 onClick={() => onRemoveMember(p.id)}
-                                className="p-1.5 rounded text-rose-500 opacity-0 group-hover:opacity-100 hover:bg-rose-500/20 transition-all text-xs"
+                                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded flex items-center justify-center text-rose-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:bg-rose-500/20 transition-all text-xs shrink-0"
                                 title="Remove member from group"
+                                aria-label={`Remove ${p.name || p.username}`}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -724,6 +810,50 @@ export function ChatDetailsDrawer({
                   </div>
                 </div>
               )}
+              {/* ─── Pinned Messages Section ───────────────────────── */}
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-faint,var(--text-muted))] flex items-center gap-1.5">
+                    <Pin className="w-3.5 h-3.5" />
+                    <span>Pinned Messages ({pinnedMessages.length})</span>
+                  </span>
+                </div>
+
+                {pinnedMessages.length === 0 ? (
+                  <div className="p-3.5 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))]">
+                    <p className="text-xs text-[var(--aloft-ink-faint,var(--text-muted))]">
+                      No pinned messages yet.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                    {pinnedMessages.map((pin) => (
+                      <div
+                        key={pin.id}
+                        className="p-3 rounded-xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex items-start justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-xs font-bold font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] truncate">
+                            {pin.authorName}
+                          </span>
+                          <p className="text-xs text-[var(--aloft-ink-soft,var(--text-secondary))] line-clamp-2 break-words mt-0.5">
+                            {pin.content}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleUnpinMessage(pin.id)}
+                          className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg flex items-center justify-center text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors shrink-0"
+                          aria-label={`Unpin message from ${pin.authorName}`}
+                          title="Unpin message"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </motion.div>
         </motion.div>

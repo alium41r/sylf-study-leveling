@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Copy,
   Flame,
   Folder,
   MessageSquare,
+  Pin,
   Sparkles,
   UserPlus,
   Users,
@@ -86,6 +87,48 @@ function getLiveSeconds(friend: SocialFriend, nowMs: number): number {
   return friend.todaySeconds;
 }
 
+export interface SocialPinnedMessage {
+  id: string;
+  authorName: string;
+  content: string;
+  createdAt: string | number;
+}
+
+const PINS_STORAGE_PREFIX = "sylf_social_pins_v1:";
+const PINS_UPDATED_EVENT = "sylf-social-pins-updated";
+
+function readPinnedMessages(scopeKey: string | null): SocialPinnedMessage[] {
+  if (!scopeKey || typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function removePinnedMessage(scopeKey: string, id: string): SocialPinnedMessage[] {
+  const current = readPinnedMessages(scopeKey);
+  const next = current.filter((item) => item.id !== id);
+  if (typeof window !== "undefined") {
+    try {
+      if (next.length === 0) {
+        window.localStorage.removeItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
+      } else {
+        window.localStorage.setItem(`${PINS_STORAGE_PREFIX}${scopeKey}`, JSON.stringify(next));
+      }
+      window.dispatchEvent(
+        new CustomEvent(PINS_UPDATED_EVENT, { detail: { scopeKey } })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  return next;
+}
+
 export function ContextualSidePanel({
   activeView,
   isPartyView = false,
@@ -111,6 +154,49 @@ export function ContextualSidePanel({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [fallbackNowMs] = useState(() => Date.now());
   const nowMs = nowMsProp ?? fallbackNowMs;
+
+  const pinScopeKey = useMemo(() => {
+    if (isPartyView) return null;
+    if (activeView.kind === "dm") return `dm:${activeView.conversationId}`;
+    if (activeView.kind === "server") {
+      return `srv:${activeView.serverId}:${activeView.channelId}`;
+    }
+    return null;
+  }, [activeView, isPartyView]);
+
+  const [pinnedMessages, setPinnedMessages] = useState<SocialPinnedMessage[]>(() =>
+    readPinnedMessages(pinScopeKey)
+  );
+
+  useEffect(() => {
+    setPinnedMessages(readPinnedMessages(pinScopeKey));
+    if (!pinScopeKey || typeof window === "undefined") return;
+
+    const handlePinsUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+        setPinnedMessages(readPinnedMessages(pinScopeKey));
+      }
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === `${PINS_STORAGE_PREFIX}${pinScopeKey}`) {
+        setPinnedMessages(readPinnedMessages(pinScopeKey));
+      }
+    };
+
+    window.addEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(PINS_UPDATED_EVENT, handlePinsUpdated);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [pinScopeKey]);
+
+  const handleUnpin = (id: string) => {
+    if (!pinScopeKey) return;
+    setPinnedMessages(removePinnedMessage(pinScopeKey, id));
+  };
 
   const panelKind: "party" | "people" | "chat" | "server" = isPartyView
     ? "party"
@@ -163,7 +249,7 @@ export function ContextualSidePanel({
 
   return (
     <aside
-      className={`${styles.sidePanel} ${styles.interfaceText}`}
+      className={`${styles.sidePanel} ${styles.interfaceText} overflow-x-hidden`}
       aria-label={panelTitle}
     >
       <header className={styles.sidePanelHead}>
@@ -182,17 +268,16 @@ export function ContextualSidePanel({
           <button
             type="button"
             onClick={onClose}
-            className={styles.iconBtn}
-            style={{ width: 28, height: 28 }}
+            className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7`}
             aria-label="Close side panel"
             title="Close panel"
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         )}
       </header>
 
-      <div className={styles.sidePanelBody}>
+      <div className={`${styles.sidePanelBody} overflow-x-hidden pb-[calc(1rem+env(safe-area-inset-bottom,0px))]`}>
         {/* ─── PEOPLE VIEW ─────────────────────────────────────────── */}
         {panelKind === "people" && (
           <>
@@ -226,7 +311,7 @@ export function ContextualSidePanel({
                           <button
                             type="button"
                             onClick={() => onOpenProfile?.(friend.username)}
-                            className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
+                            className="flex items-center gap-2.5 flex-1 min-w-0 min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                           >
                             <DecoratedAvatar
                               avatarUrl={friend.avatarUrl}
@@ -261,8 +346,7 @@ export function ContextualSidePanel({
                             <button
                               type="button"
                               onClick={() => onMessageFriend(friend.id)}
-                              className={styles.iconBtn}
-                              style={{ width: 28, height: 28 }}
+                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7`}
                               title={`Message ${display}`}
                               aria-label={`Message ${display}`}
                             >
@@ -446,70 +530,165 @@ export function ContextualSidePanel({
               </div>
             </div>
 
+            {/* Pinned Messages */}
             <div className="flex flex-col gap-2">
-              <span className={styles.sectionEyebrow}>Members</span>
-              {activeConversation.participants.map((p) => {
-                const friend = friendById.get(p.id);
-                const studying = Boolean(friend?.isStudying);
-                const online = Boolean(friend?.isOnline ?? p.isOnline);
-                const display = p.name || p.username;
+              <div className="flex items-center justify-between">
+                <span className={`${styles.sectionEyebrow} flex items-center gap-1.5`}>
+                  <Pin size={11} />
+                  <span>Pinned messages</span>
+                </span>
+                <span
+                  className={`${styles.instrumentReadout} text-[11px]`}
+                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                >
+                  {pinnedMessages.length}
+                </span>
+              </div>
 
-                return (
-                  <div key={p.id} className={styles.sideCard} style={{ padding: "8px 10px" }}>
-                    <div className="flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onOpenProfile?.(p.username)}
-                        className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
-                      >
-                        <DecoratedAvatar
-                          avatarUrl={p.avatarUrl}
-                          name={display}
-                          username={p.username}
-                          size={28}
-                          style={extractProfileStyle(
-                            friend?.characterConfig ?? p.characterConfig
-                          )}
-                          presence={
-                            studying ? "studying" : online ? "online" : "offline"
-                          }
-                          compact
-                          fallbackClassName={styles.avatarFallback}
-                        />
-                        <span className="min-w-0 flex flex-col">
-                          <span className="text-[12.5px] font-semibold truncate">
-                            {display}
+              {pinnedMessages.length === 0 ? (
+                <div className={styles.sideCard}>
+                  <p
+                    className="text-[12px]"
+                    style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                  >
+                    No pinned messages yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {pinnedMessages.map((pin) => (
+                    <div
+                      key={pin.id}
+                      className={styles.sideCard}
+                      style={{ padding: "8px 10px" }}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-[12px] font-semibold truncate">
+                            {pin.authorName}
                           </span>
-                          <span
-                            className="text-[11px] truncate"
-                            style={{
-                              color: studying
-                                ? "var(--aloft-positive, var(--status-green))"
-                                : "var(--aloft-ink-faint, var(--text-muted))",
-                            }}
+                          <p
+                            className="text-[12px] leading-snug line-clamp-2 break-words mt-0.5"
+                            style={{ color: "var(--aloft-ink-soft, var(--text-secondary))" }}
                           >
-                            {studying ? "Studying" : online ? "Online" : `@${p.username}`}
-                          </span>
-                        </span>
-                      </button>
-
-                      {hasActiveParty && onInviteToParty && p.id !== currentUser?.id && (
+                            {pin.content}
+                          </p>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => onInviteToParty(p.id)}
-                          className={styles.iconBtn}
-                          style={{ width: 26, height: 26 }}
-                          title="Invite to Focus Room"
-                          aria-label={`Invite ${display} to Focus Room`}
+                          onClick={() => handleUnpin(pin.id)}
+                          className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-6 md:h-6 shrink-0`}
+                          aria-label={`Unpin message from ${pin.authorName}`}
+                          title="Unpin message"
                         >
-                          <Sparkles size={12} />
+                          <X size={13} />
                         </button>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
             </div>
+
+            {/* Grouped Members: Studying Now, Online, Offline */}
+            {(() => {
+              const studyingList: typeof activeConversation.participants = [];
+              const onlineList: typeof activeConversation.participants = [];
+              const offlineList: typeof activeConversation.participants = [];
+
+              for (const p of activeConversation.participants) {
+                const friend = friendById.get(p.id);
+                if (friend?.isStudying) studyingList.push(p);
+                else if (friend?.isOnline ?? p.isOnline) onlineList.push(p);
+                else offlineList.push(p);
+              }
+
+              const groups = [
+                { key: "studying", label: "Studying Now", items: studyingList, status: "studying" as const },
+                { key: "online", label: "Online", items: onlineList, status: "online" as const },
+                { key: "offline", label: "Offline", items: offlineList, status: "offline" as const },
+              ].filter((g) => g.items.length > 0);
+
+              return groups.map((group) => (
+                <div key={group.key} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className={styles.sectionEyebrow}>{group.label}</span>
+                    <span
+                      className={`${styles.instrumentReadout} text-[11px]`}
+                      style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                    >
+                      {group.items.length}
+                    </span>
+                  </div>
+
+                  {group.items.map((p) => {
+                    const friend = friendById.get(p.id);
+                    const display = p.name || p.username;
+                    const statusLabel =
+                      group.status === "studying"
+                        ? friend
+                          ? `Studying · ${formatStudyHHMMSS(getLiveSeconds(friend, nowMs))}`
+                          : "Studying"
+                        : group.status === "online"
+                          ? "Online"
+                          : `@${p.username}`;
+
+                    return (
+                      <div key={p.id} className={styles.sideCard} style={{ padding: "6px 10px" }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => onOpenProfile?.(p.username)}
+                            className="flex items-center gap-2.5 flex-1 min-w-0 min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left cursor-pointer"
+                          >
+                            <DecoratedAvatar
+                              avatarUrl={p.avatarUrl}
+                              name={display}
+                              username={p.username}
+                              size={30}
+                              style={extractProfileStyle(
+                                friend?.characterConfig ?? p.characterConfig
+                              )}
+                              presence={group.status}
+                              compact
+                              fallbackClassName={styles.avatarFallback}
+                            />
+                            <span className="min-w-0 flex flex-col">
+                              <span className="text-[12.5px] font-semibold truncate">
+                                {display}
+                              </span>
+                              <span
+                                className={`${styles.instrumentReadout} text-[11px] truncate`}
+                                style={{
+                                  color:
+                                    group.status === "studying"
+                                      ? "var(--aloft-positive, var(--status-green))"
+                                      : "var(--aloft-ink-faint, var(--text-muted))",
+                                }}
+                              >
+                                {statusLabel}
+                              </span>
+                            </span>
+                          </button>
+
+                          {hasActiveParty && onInviteToParty && p.id !== currentUser?.id && (
+                            <button
+                              type="button"
+                              onClick={() => onInviteToParty(p.id)}
+                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-[26px] md:h-[26px]`}
+                              title="Invite to Focus Room"
+                              aria-label={`Invite ${display} to Focus Room`}
+                            >
+                              <Sparkles size={12} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ));
+            })()}
 
             {folders.length > 0 && onToggleConversationInFolder && (
               <div className="flex flex-col gap-2">
@@ -602,107 +781,192 @@ export function ContextualSidePanel({
               </button>
             </div>
 
-            {/* Roles & Members */}
-            {activeServer.roles.map((role, idx) => {
-              const roleMembers = idx === 0 && currentUser
-                ? [
-                    {
-                      id: currentUser.id,
-                      name:
-                        activeServer.nicknames[currentUser.id] ||
-                        currentUser.name ||
-                        currentUser.username ||
-                        "You",
-                      username: currentUser.username || "you",
-                      avatarUrl: currentUser.avatarUrl,
-                      online: true,
-                    },
-                  ]
-                : [];
-              return (
-                <div key={role.id} className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="text-[10.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
-                      style={{
-                        border: `1px solid ${role.colour}`,
-                        color: role.colour,
-                      }}
+            {/* Pinned Messages */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className={`${styles.sectionEyebrow} flex items-center gap-1.5`}>
+                  <Pin size={11} />
+                  <span>Pinned messages</span>
+                </span>
+                <span
+                  className={`${styles.instrumentReadout} text-[11px]`}
+                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                >
+                  {pinnedMessages.length}
+                </span>
+              </div>
+
+              {pinnedMessages.length === 0 ? (
+                <div className={styles.sideCard}>
+                  <p
+                    className="text-[12px]"
+                    style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                  >
+                    No pinned messages yet.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {pinnedMessages.map((pin) => (
+                    <div
+                      key={pin.id}
+                      className={styles.sideCard}
+                      style={{ padding: "8px 10px" }}
                     >
-                      {role.name}
-                    </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-[12px] font-semibold truncate">
+                            {pin.authorName}
+                          </span>
+                          <p
+                            className="text-[12px] leading-snug line-clamp-2 break-words mt-0.5"
+                            style={{ color: "var(--aloft-ink-soft, var(--text-secondary))" }}
+                          >
+                            {pin.content}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleUnpin(pin.id)}
+                          className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-6 md:h-6 shrink-0`}
+                          aria-label={`Unpin message from ${pin.authorName}`}
+                          title="Unpin message"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Grouped Members: Studying Now, Online, Offline */}
+            {(() => {
+              const primaryRoleColor = activeServer.roles[0]?.colour;
+              type ServerMemberRow = {
+                id: number;
+                name: string;
+                username: string;
+                avatarUrl?: string | null;
+                characterConfig?: Record<string, unknown> | null;
+                status: "studying" | "online" | "offline";
+                studySeconds?: number;
+                roleColor?: string;
+              };
+
+              const seen = new Set<number>();
+              const rows: ServerMemberRow[] = [];
+
+              if (currentUser && currentUser.username) {
+                seen.add(currentUser.id);
+                rows.push({
+                  id: currentUser.id,
+                  name:
+                    activeServer.nicknames[currentUser.id] ||
+                    currentUser.name ||
+                    currentUser.username,
+                  username: currentUser.username,
+                  avatarUrl: currentUser.avatarUrl,
+                  characterConfig: currentUser.characterConfig,
+                  status: "online",
+                  roleColor: primaryRoleColor,
+                });
+              }
+
+              for (const f of friends) {
+                if (seen.has(f.id)) continue;
+                seen.add(f.id);
+                rows.push({
+                  id: f.id,
+                  name: activeServer.nicknames[f.id] || f.name || f.username,
+                  username: f.username,
+                  avatarUrl: f.avatarUrl,
+                  characterConfig: f.characterConfig,
+                  status: f.isStudying
+                    ? "studying"
+                    : f.isOnline
+                      ? "online"
+                      : "offline",
+                  studySeconds: f.isStudying ? getLiveSeconds(f, nowMs) : undefined,
+                });
+              }
+
+              const groups = [
+                {
+                  key: "studying",
+                  label: "Studying Now",
+                  items: rows.filter((r) => r.status === "studying"),
+                },
+                {
+                  key: "online",
+                  label: "Online",
+                  items: rows.filter((r) => r.status === "online"),
+                },
+                {
+                  key: "offline",
+                  label: "Offline",
+                  items: rows.filter((r) => r.status === "offline"),
+                },
+              ].filter((g) => g.items.length > 0);
+
+              return groups.map((group) => (
+                <div key={group.key} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className={styles.sectionEyebrow}>{group.label}</span>
                     <span
                       className={`${styles.instrumentReadout} text-[11px]`}
                       style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                     >
-                      {roleMembers.length}
+                      {group.items.length}
                     </span>
                   </div>
-                  {roleMembers.map((m) => (
-                    <div key={m.id} className={styles.sideCard} style={{ padding: "7px 10px" }}>
+                  {group.items.map((m) => (
+                    <div key={m.id} className={styles.sideCard} style={{ padding: "6px 10px" }}>
                       <button
                         type="button"
                         onClick={() => onOpenProfile?.(m.username)}
-                        className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
+                        className="flex items-center gap-2.5 w-full min-w-0 min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                       >
                         <DecoratedAvatar
                           avatarUrl={m.avatarUrl}
                           name={m.name}
                           username={m.username}
-                          size={26}
-                          style={extractProfileStyle(currentUser?.characterConfig)}
-                          presence="online"
+                          size={28}
+                          style={extractProfileStyle(m.characterConfig)}
+                          presence={m.status}
                           compact
                           fallbackClassName={styles.avatarFallback}
                         />
-                        <span
-                          className="text-[12.5px] font-semibold truncate"
-                          style={{ color: role.colour }}
-                        >
-                          {m.name}
+                        <span className="min-w-0 flex flex-col">
+                          <span
+                            className="text-[12.5px] font-semibold truncate"
+                            style={m.roleColor ? { color: m.roleColor } : undefined}
+                          >
+                            {m.name}
+                          </span>
+                          <span
+                            className={`${styles.instrumentReadout} text-[11px] truncate`}
+                            style={{
+                              color:
+                                m.status === "studying"
+                                  ? "var(--aloft-positive, var(--status-green))"
+                                  : "var(--aloft-ink-faint, var(--text-muted))",
+                            }}
+                          >
+                            {m.status === "studying" && typeof m.studySeconds === "number"
+                              ? `Studying · ${formatStudyHHMMSS(m.studySeconds)}`
+                              : m.status === "online"
+                                ? "Online"
+                                : `@${m.username}`}
+                          </span>
                         </span>
                       </button>
                     </div>
                   ))}
                 </div>
-              );
-            })}
-
-            {friends.filter((f) => f.isOnline || f.isStudying).length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className={styles.sectionEyebrow}>Online friends</span>
-                {friends
-                  .filter((f) => f.isOnline || f.isStudying)
-                  .slice(0, 8)
-                  .map((f) => {
-                    const display =
-                      activeServer.nicknames[f.id] || f.name || f.username;
-                    return (
-                      <div key={f.id} className={styles.sideCard} style={{ padding: "7px 10px" }}>
-                        <button
-                          type="button"
-                          onClick={() => onOpenProfile?.(f.username)}
-                          className="flex items-center gap-2 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
-                        >
-                          <DecoratedAvatar
-                            avatarUrl={f.avatarUrl}
-                            name={display}
-                            username={f.username}
-                            size={26}
-                            style={extractProfileStyle(f.characterConfig)}
-                            presence={f.isStudying ? "studying" : "online"}
-                            compact
-                            fallbackClassName={styles.avatarFallback}
-                          />
-                          <span className="text-[12.5px] font-medium truncate">
-                            {display}
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
+              ));
+            })()}
           </>
         )}
 
@@ -755,7 +1019,7 @@ export function ContextualSidePanel({
                       <button
                         type="button"
                         onClick={() => onOpenProfile?.(member.username)}
-                        className="flex items-center justify-between gap-2 w-full bg-transparent border-0 p-0 text-left cursor-pointer"
+                        className="flex items-center justify-between gap-2 w-full min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left cursor-pointer"
                       >
                         <span className="flex items-center gap-2 min-w-0">
                           <DecoratedAvatar

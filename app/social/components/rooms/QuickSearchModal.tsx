@@ -22,6 +22,7 @@ import type {
 } from "@/lib/social-rooms";
 import { ChannelIcon } from "./ChannelsSidebar";
 import styles from "./ChannelsStage.module.css";
+import modalStyles from "./RoomsModals.module.css";
 
 export interface QuickSearchModalProps {
   open: boolean;
@@ -372,7 +373,7 @@ export function QuickSearchModal({
       ref={dialogRef}
       closedby="any"
       aria-labelledby="quick-search-dialog-title"
-      className={`${styles.quickDialog} ${styles.interfaceText}`}
+      className={`${styles.quickDialog} ${modalStyles.quickDialogSheet} ${styles.interfaceText}`}
       onClose={(e) => {
         e.currentTarget.returnValue = "";
         closeModal();
@@ -423,7 +424,7 @@ export function QuickSearchModal({
               setQuery("");
               setActiveIndex(0);
             }}
-            className={styles.sectionPlusBtn}
+            className={`${styles.sectionPlusBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0`}
             aria-label="Clear quick search"
           >
             <X size={14} />
@@ -467,7 +468,7 @@ export function QuickSearchModal({
                   data-qs-index={idx}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => selectEntry(entry)}
-                  className={`${styles.quickResultItem} ${
+                  className={`${styles.quickResultItem} min-h-[44px] md:min-h-0 ${
                     active ? styles.quickResultItemActive : ""
                   }`}
                 >
@@ -501,9 +502,12 @@ export function QuickSearchModal({
         )}
       </div>
 
-      <div className={styles.quickFooter}>
-        <span className={styles.instrumentReadout}>↑↓ Navigate · ↵ Open · Esc Close</span>
-        <span className={styles.instrumentReadout}>⌘K / Ctrl+K</span>
+      <div className={`${styles.quickFooter} pb-[calc(8px+env(safe-area-inset-bottom,0px))] md:pb-2`}>
+        <span className={styles.instrumentReadout}>
+          <span className="hidden md:inline">↑↓ Navigate · ↵ Open · Esc Close</span>
+          <span className="md:hidden">Tap to jump</span>
+        </span>
+        <span className={`${styles.instrumentReadout} hidden md:inline`}>⌘K / Ctrl+K</span>
       </div>
     </dialog>
   );

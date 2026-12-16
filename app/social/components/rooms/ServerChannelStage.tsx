@@ -138,7 +138,16 @@ function formatMessageHeaderStamp(timestamp: number, localePrefs?: LocalePrefs):
   return `${dayStr} ${timeStr}`;
 }
 
-export function ServerChannelStage({
+export function ServerChannelStage(props: ServerChannelStageProps) {
+  return (
+    <ServerChannelStageInner
+      key={`${props.server.id}:${props.channel.id}`}
+      {...props}
+    />
+  );
+}
+
+function ServerChannelStageInner({
   server,
   channel,
   currentUserId,
@@ -187,7 +196,7 @@ export function ServerChannelStage({
   const feedEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const prevMsgCountRef = useRef(0);
+  const prevMsgCountRef = useRef(server.messages[channel.id]?.length ?? 0);
   const isNearBottomRef = useRef(true);
 
   const isPartyChannel = channel.kind === "voice" || channel.kind === "focus";
@@ -261,21 +270,6 @@ export function ServerChannelStage({
     const maxH = typeof window !== "undefined" && window.innerWidth < 768 ? 104 : 140;
     el.style.height = `${Math.min(el.scrollHeight, maxH)}px`;
   }, [draft]);
-
-  // Reset per-channel transient state on channel switch
-  useEffect(() => {
-    setReplyingTo(null);
-    setEditingMessage(null);
-    setActionSheetMsg(null);
-    setConfirmDeleteId(null);
-    setQuickInsertOpen(false);
-    setComposerEmojiOpen(false);
-    setIsScrolledUp(false);
-    setUnreadWhileScrolled(0);
-    prevMsgCountRef.current = messages.length;
-    isNearBottomRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [channel.id]);
 
   useEffect(() => {
     if (isPartyChannel || searchQuery) return;

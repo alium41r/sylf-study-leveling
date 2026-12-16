@@ -1036,8 +1036,8 @@ function ChatThreadPanelInner({
           isSending={isSending}
           placeholder={
             conversation.isGroup
-              ? `Message ${displayName}`
-              : `Message @${otherParticipant?.username || displayName}`
+              ? `Type a message in ${displayName}...`
+              : `Type a message to @${otherParticipant?.username || displayName}...`
           }
           replyingTo={
             replyingTo

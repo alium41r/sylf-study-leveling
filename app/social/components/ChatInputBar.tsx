@@ -274,7 +274,7 @@ export function ChatInputBar({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder || "Message..."}
+          placeholder={placeholder || "Type a message..."}
           title="Enter to send · Shift+Enter for a new line"
           rows={1}
           disabled={disabled}

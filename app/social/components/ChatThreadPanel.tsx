@@ -5,11 +5,19 @@ import { useAuth } from "@/app/components/AuthProvider";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { useRouter } from "next/navigation";
 import { ChatHeader, type ConversationDetail } from "./ChatHeader";
-import { MessageItem, type ChatMessage } from "./MessageItem";
+import {
+  MessageItem,
+  type ChatMessage,
+  type PinnedMessageRecord,
+  PINS_UPDATED_EVENT,
+  readPinnedMessages,
+  togglePinnedMessage,
+  writePinnedMessages,
+} from "./MessageItem";
 import { ChatInputBar } from "./ChatInputBar";
 import { ChatDetailsDrawer } from "./ChatDetailsDrawer";
 import { ChatEmptyState } from "./ChatEmptyState";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ChevronDown, ChevronUp, Pin, X } from "lucide-react";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
 import { apiFetch } from "@/lib/api-transport";
 import { usePostgresChanges } from "@/app/hooks/usePostgresChanges";
@@ -52,6 +60,19 @@ function ChatThreadPanelInner({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Reply & Pinned Messages
+  const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
+  const pinScopeKey = `dm:${conversationId}`;
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessageRecord[]>(() =>
+    readPinnedMessages(pinScopeKey)
+  );
+  const [pinsExpanded, setPinsExpanded] = useState(false);
+
+  // Scroll-to-Bottom Pill State
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
+  const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
+  const prevMsgCountRef = useRef(0);
+
   // Smart Scrolling Refs
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const isNearBottomRef = useRef(true);
@@ -77,6 +98,51 @@ function ChatThreadPanelInner({
     const t = setTimeout(() => setErrorToast(null), 4000);
     return () => clearTimeout(t);
   }, [errorToast]);
+
+  // Sync pinned messages across components (ChatDetailsDrawer / ContextualSidePanel)
+  useEffect(() => {
+    const syncPins = () => setPinnedMessages(readPinnedMessages(pinScopeKey));
+    syncPins();
+    const handleCustom = (e: Event) => {
+      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+        syncPins();
+      }
+    };
+    window.addEventListener(PINS_UPDATED_EVENT, handleCustom);
+    window.addEventListener("storage", syncPins);
+    return () => {
+      window.removeEventListener(PINS_UPDATED_EVENT, handleCustom);
+      window.removeEventListener("storage", syncPins);
+    };
+  }, [pinScopeKey]);
+
+  const pinnedIdSet = useMemo(
+    () => new Set(pinnedMessages.map((p) => String(p.id))),
+    [pinnedMessages]
+  );
+
+  const handleTogglePin = useCallback(
+    (msg: ChatMessage) => {
+      const next = togglePinnedMessage(pinScopeKey, {
+        id: String(msg.id),
+        authorName: msg.sender.name || msg.sender.username,
+        content: msg.content,
+        createdAt: msg.createdAt,
+      });
+      setPinnedMessages(next);
+    },
+    [pinScopeKey]
+  );
+
+  const handleUnpinById = useCallback(
+    (id: string) => {
+      const next = pinnedMessages.filter((p) => String(p.id) !== String(id));
+      writePinnedMessages(pinScopeKey, next);
+      setPinnedMessages(next);
+    },
+    [pinScopeKey, pinnedMessages]
+  );
 
   /** Merge server messages in, preserving pending optimistic bubbles. */
   const mergeServerMessages = useCallback((incoming: ChatMessage[]) => {
@@ -357,12 +423,29 @@ function ChatThreadPanelInner({
     };
   }, [user?.id, conversationId, pushConnected, fetchChat, fetchNewMessages]);
 
-  // Track if user is near bottom of scroll window (within 100px)
+  // Track if user is near bottom of scroll window (within 100px) & scrolled up (> 160px)
   const handleScroll = () => {
     if (!messagesContainerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
     const distanceFromBottom = scrollHeight - scrollTop - clientHeight;
     isNearBottomRef.current = distanceFromBottom <= 100;
+    const scrolledFarUp = distanceFromBottom > 160;
+    setIsScrolledUp(scrolledFarUp);
+    if (!scrolledFarUp) {
+      setUnreadWhileScrolled(0);
+    }
+  };
+
+  const scrollToLatest = () => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+    setUnreadWhileScrolled(0);
+    setIsScrolledUp(false);
   };
 
   // Smart Scroll Anchoring (container-only scroll so ancestor /social layout never shifts)
@@ -379,18 +462,32 @@ function ChatThreadPanelInner({
       }
     };
 
+    const delta = messages.length - prevMsgCountRef.current;
+    prevMsgCountRef.current = messages.length;
+
     if (!hasInitialScrolledRef.current) {
       scrollContainerToBottom("auto");
       hasInitialScrolledRef.current = true;
     } else if (justSentMessageRef.current || isNearBottomRef.current) {
       scrollContainerToBottom("smooth");
       justSentMessageRef.current = false;
+      setUnreadWhileScrolled(0);
+    } else if (delta > 0) {
+      setUnreadWhileScrolled((prev) => prev + delta);
     }
   }, [messages]);
 
   // Send Message with Optimistic Delivery
-  const handleSendMessage = async (content: string) => {
-    if (!content.trim() || isSending || !user) return;
+  const handleSendMessage = async (rawContent: string) => {
+    if (!rawContent.trim() || isSending || !user) return;
+
+    let content = rawContent.trim();
+    if (replyingTo) {
+      const replyAuthor = replyingTo.sender.name || replyingTo.sender.username;
+      const snippet = replyingTo.content.replace(/\s+/g, " ").trim().slice(0, 80);
+      content = `> **${replyAuthor}:** ${snippet}\n\n${content}`;
+      setReplyingTo(null);
+    }
 
     const tempId = -Date.now();
     const optimisticMsg: ChatMessage = {
@@ -705,17 +802,15 @@ function ChatThreadPanelInner({
     <div
       className={
         embedded
-          ? "w-full h-full min-h-0 flex-1 flex flex-col gap-2 sm:gap-3 overflow-hidden relative"
-          : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-2 sm:px-6 sm:py-4 gap-2 sm:gap-3 overflow-hidden bg-background md:bg-transparent"
+          ? "w-full h-full min-h-0 flex-1 flex flex-col gap-0 md:gap-3 overflow-hidden relative"
+          : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-0 md:px-6 md:py-4 gap-0 md:gap-3 overflow-hidden bg-background md:bg-transparent"
       }
       style={
         embedded
           ? undefined
           : {
-              paddingTop: "max(0.5rem, env(safe-area-inset-top, 0px))",
-              paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0px))",
-              paddingLeft: "max(0.5rem, env(safe-area-inset-left, 0px))",
-              paddingRight: "max(0.5rem, env(safe-area-inset-right, 0px))",
+              paddingLeft: "env(safe-area-inset-left, 0px)",
+              paddingRight: "env(safe-area-inset-right, 0px)",
             }
       }
     >
@@ -739,6 +834,7 @@ function ChatThreadPanelInner({
         conversation={conversation}
         currentUserId={user.id}
         onOpenDetails={() => setShowDetails(true)}
+        onOpenProfile={openProfile}
         isSearchOpen={isSearchOpen}
         onToggleSearch={() => {
           setIsSearchOpen((prev) => !prev);
@@ -752,7 +848,50 @@ function ChatThreadPanelInner({
       />
 
       {/* ─── Main Chat Viewport ────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-h-0 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-panel)))] border border-[var(--aloft-line,var(--border-subtle))] shadow-xl overflow-hidden relative">
+      <div className="flex-1 flex flex-col min-h-0 rounded-none md:rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-panel)))] border-0 md:border border-[var(--aloft-line,var(--border-subtle))] shadow-none md:shadow-xl overflow-hidden relative">
+        {/* Pinned Messages Banner */}
+        {pinnedMessages.length > 0 && (
+          <div className="border-b border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-raised,var(--surface-2))] shrink-0">
+            <button
+              type="button"
+              onClick={() => setPinsExpanded((prev) => !prev)}
+              className="w-full px-3.5 py-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-1.5">
+                <Pin className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
+                <span>{pinnedMessages.length} pinned</span>
+              </span>
+              {pinsExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </button>
+            {pinsExpanded && (
+              <div className="px-3.5 pb-2.5 flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+                {pinnedMessages.map((pin) => (
+                  <div
+                    key={pin.id}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--aloft-plane,var(--surface-1))] border border-[var(--aloft-line,var(--border-subtle))] text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="font-bold text-[var(--aloft-ink,var(--text-primary))] mr-1.5">
+                        {pin.authorName}:
+                      </span>
+                      <span className="text-[var(--aloft-ink-soft,var(--text-secondary))] truncate">
+                        {pin.content}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUnpinById(String(pin.id))}
+                      aria-label="Unpin message"
+                      className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] cursor-pointer shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {/* Message Stream Container */}
         <div
           ref={messagesContainerRef}
@@ -859,9 +998,12 @@ function ChatThreadPanelInner({
                     isFirstInCluster={isFirstInCluster}
                     isLastInCluster={isLastInCluster}
                     isGroup={conversation.isGroup}
+                    isPinned={pinnedIdSet.has(String(msg.id))}
                     onEdit={handleEditMessage}
                     onDelete={handleDeleteMessage}
                     onOpenProfile={openProfile}
+                    onReply={setReplyingTo}
+                    onTogglePin={handleTogglePin}
                   />
                 </div>
               );
@@ -869,8 +1011,45 @@ function ChatThreadPanelInner({
           )}
         </div>
 
+        {/* ─── Floating Jump-to-Latest Pill ─────────────────────── */}
+        {isScrolledUp && (
+          <div className="relative h-0 flex justify-center z-20">
+            <button
+              type="button"
+              onClick={scrollToLatest}
+              className="absolute bottom-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] text-xs font-semibold shadow-xl cursor-pointer hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+            >
+              <ArrowDown className="w-3.5 h-3.5" />
+              <span>Jump to latest</span>
+              {unreadWhileScrolled > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] text-[10px] font-bold">
+                  {unreadWhileScrolled}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
         {/* ─── Modern Input Bar & Emoji Picker ───────────────────── */}
-        <ChatInputBar onSendMessage={handleSendMessage} isSending={isSending} />
+        <ChatInputBar
+          onSendMessage={handleSendMessage}
+          isSending={isSending}
+          placeholder={
+            conversation.isGroup
+              ? `Type a message in ${displayName}...`
+              : `Type a message to @${otherParticipant?.username || displayName}...`
+          }
+          replyingTo={
+            replyingTo
+              ? {
+                  id: replyingTo.id,
+                  senderName: replyingTo.sender.name || replyingTo.sender.username,
+                  preview: replyingTo.content.replace(/\s+/g, " ").trim(),
+                }
+              : null
+          }
+          onCancelReply={() => setReplyingTo(null)}
+        />
       </div>
 
       {/* ─── Details Drawer ────────────────────────────────────── */}

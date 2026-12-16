@@ -23,7 +23,7 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
     pathname === "/system" ||
     pathname.startsWith("/system/") ||
     pathname === "/social" ||
-    pathname.startsWith("/social/chat") ||
+    pathname.startsWith("/social/") ||
     pathname === "/notes" ||
     pathname.startsWith("/resources/read/")
   );

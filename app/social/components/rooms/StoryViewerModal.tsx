@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight, Pause, Play, Trash2, X } from "lucide-react";
+import { useProfileModal } from "@/app/components/ProfileModalContext";
 import {
   STORY_BACKGROUNDS,
   type StoryEventRef,
@@ -97,6 +98,7 @@ function StoryViewerBody({
   onDeleteStory?: (storyId: string) => void | Promise<void>;
   onOpenEvent?: (eventRef: StoryEventRef) => void;
 }) {
+  const { openProfile } = useProfileModal();
   const initialIndex = useMemo(() => {
     if (!initialStoryId) return 0;
     const found = stories.findIndex((s) => s.id === initialStoryId);
@@ -117,6 +119,7 @@ function StoryViewerBody({
 
   const elapsedRef = useRef(0);
   const indexRef = useRef(clampedIndex);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     indexRef.current = clampedIndex;
@@ -210,6 +213,30 @@ function StoryViewerBody({
 
   if (!currentStory) return null;
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    if (!t) return;
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    if (!t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (dy > 72 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      onClose();
+      return;
+    }
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      if (dx < 0) goNext();
+      else goPrev();
+    }
+  };
+
   const isOwnStory = currentStory.authorId === currentUserId;
   const progressFraction = Math.min(1, Math.max(0, elapsedMs / STORY_DURATION_MS));
 
@@ -223,6 +250,8 @@ function StoryViewerBody({
       }
       tabIndex={-1}
       onKeyDown={handleKeyDown}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
       onPointerDown={() => setHolding(true)}
       onPointerUp={() => setHolding(false)}
       onPointerCancel={() => setHolding(false)}
@@ -256,7 +285,17 @@ function StoryViewerBody({
         </div>
 
         <div className={styles.viewerMetaRow}>
-          <div className={styles.viewerAuthor}>
+          <button
+            type="button"
+            className={`${styles.viewerAuthor} bg-transparent border-0 p-0 text-left cursor-pointer`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+              openProfile(currentStory.authorUsername);
+            }}
+            aria-label={`View ${currentStory.authorName}'s profile`}
+          >
             <span className={styles.viewerAvatar}>
               {currentStory.authorAvatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -277,7 +316,7 @@ function StoryViewerBody({
                 {formatRelativeTime(currentStory.createdAt, nowMs)}
               </span>
             </div>
-          </div>
+          </button>
 
           <div className={styles.viewerActions}>
             <button

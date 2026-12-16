@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 import { Lock } from "lucide-react";
 import { SylvieIcon } from "../icons";
@@ -18,6 +19,8 @@ interface SystemFabProps {
 
 /** The canonical Sylf companion opens the existing contextual conversation. */
 export default function SystemFab({ presence, chatQuota, onClick }: SystemFabProps) {
+  const pathname = usePathname();
+  const isSocialRoute = pathname === "/social" || Boolean(pathname?.startsWith("/social/"));
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const reducedMotion = useReducedMotion();
@@ -42,6 +45,7 @@ export default function SystemFab({ presence, chatQuota, onClick }: SystemFabPro
       className={styles.launcher}
       data-attentive={attentive}
       data-system-companion="true"
+      data-hide-mobile-social={isSocialRoute ? "true" : undefined}
     >
       <span className={styles.aura} aria-hidden="true" />
       <motion.span

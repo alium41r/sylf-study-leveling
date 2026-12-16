@@ -1115,7 +1115,8 @@
 }
 
 .avatarFallback,
-:global([data-social-rooms-root]) :global([class*="from-emerald-950"]) {
+.stageRoot :global([class*="from-emerald-950"]),
+.friendsGrid :global([class*="from-emerald-950"]) {
   background: var(--aloft-raised, var(--surface-2)) !important;
   background-image: none !important;
   color: var(--aloft-ink, var(--text-primary)) !important;
@@ -1328,6 +1329,216 @@
 .composerWrap {
   padding: 10px 20px 16px;
   flex-shrink: 0;
+  position: relative;
+}
+
+.dateDivider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 14px 0 8px;
+  gap: 10px;
+  user-select: none;
+}
+
+.dateDividerLine {
+  height: 1px;
+  flex: 1;
+  max-width: 80px;
+  background: var(--aloft-line, var(--sub-border));
+}
+
+.dateDividerPill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--aloft-ink-faint, var(--text-muted));
+  background: var(--aloft-raised, var(--surface-2));
+  border: 1px solid var(--aloft-line, var(--sub-border));
+}
+
+.replyQuote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  margin-bottom: 4px;
+  border-left: 2px solid var(--aloft-accent, var(--accent-primary));
+  border-radius: 0 6px 6px 0;
+  background: var(--aloft-sunken, var(--surface-2));
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font-size: 12px;
+  max-width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.replyQuote:hover {
+  background: var(--aloft-hover, var(--sub-surface));
+}
+
+.replyQuoteAuthor {
+  font-weight: 600;
+  color: var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)));
+  flex-shrink: 0;
+}
+
+.replyQuoteText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pinnedBanner {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--aloft-line, var(--sub-border));
+  background: var(--aloft-raised, var(--surface-2));
+  flex-shrink: 0;
+}
+
+.pinnedBannerTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.pinnedBannerTrigger:hover {
+  background: var(--aloft-hover, var(--sub-surface));
+}
+
+.pinnedBannerList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 16px 10px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.pinnedBannerItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--aloft-plane, var(--surface-1));
+  border: 1px solid var(--aloft-line, var(--sub-border));
+  font-size: 12px;
+}
+
+.scrollBottomWrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  z-index: 20;
+}
+
+.scrollBottomPill {
+  position: absolute;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--aloft-line-strong, var(--border-strong));
+  background: var(--aloft-float, var(--surface-raised, var(--surface-1)));
+  color: var(--aloft-ink, var(--text-primary));
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  z-index: 25;
+}
+
+.scrollBottomBadge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, var(--accent-foreground));
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.composerBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--aloft-raised, var(--surface-2));
+  border: 1px solid var(--aloft-line, var(--sub-border));
+  border-left: 3px solid var(--aloft-accent, var(--accent-primary));
+  font-size: 12px;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+
+.quickInsertPopover {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 12px;
+  width: min(290px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--aloft-float, var(--surface-raised, var(--surface-1)));
+  border: 1px solid var(--aloft-line-strong, var(--border-strong));
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quickInsertItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quickInsertItem:hover {
+  background: var(--aloft-hover, var(--sub-surface));
+}
+
+.messageFlashHighlight {
+  animation: msgFlash 1.4s ease-out;
+}
+
+@keyframes msgFlash {
+  0%, 30% {
+    background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  }
+  100% {
+    background: transparent;
+  }
 }
 
 .composerForm {
@@ -1505,9 +1716,10 @@
 
 @media (max-width: 767px) {
   .stageHeader {
-    min-height: 44px;
-    padding: 7px 12px;
+    min-height: 52px;
+    padding: max(6px, env(safe-area-inset-top, 0px)) 12px 6px;
     gap: 8px;
+    flex-wrap: nowrap;
   }
 
   .stageTitle {
@@ -1515,13 +1727,16 @@
   }
 
   .stageTopic {
-    font-size: calc(11.5px * var(--social-text-scale, 1));
-    padding-left: 8px;
-    max-width: 180px;
+    display: none;
+  }
+
+  .desktopOnlyAction {
+    display: none !important;
   }
 
   .stageActions {
     gap: 6px;
+    flex-shrink: 0;
   }
 
   .btnAccent,
@@ -1719,17 +1934,22 @@
   }
 
   .composerWrap {
-    padding: 6px 10px 10px;
+    padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px));
   }
 
   .composerForm {
     padding: 6px 8px 6px 10px;
     gap: 6px;
-    border-radius: 10px;
+    border-radius: 22px;
   }
 
   .composerInput {
-    font-size: calc(13px * var(--social-text-scale, 1));
+    font-size: calc(14px * var(--social-text-scale, 1));
+    max-height: 104px;
+  }
+
+  .messageActionsHover {
+    display: none !important;
   }
 
   .sidePanelHead {

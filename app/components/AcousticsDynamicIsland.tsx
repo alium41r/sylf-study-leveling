@@ -341,6 +341,7 @@ export function AcousticsDynamicIsland() {
 
   // ─── Suppression Rules ─────────────────────────────────────
   const isSettingsRoute = pathname?.startsWith("/settings");
+  const isSocialRoute = pathname === "/social" || Boolean(pathname?.startsWith("/social/"));
   const isVisible = Boolean(
     currentIsPlaying ||
     isPausedRetained ||
@@ -397,7 +398,7 @@ export function AcousticsDynamicIsland() {
     : 25;
 
   return (
-    <div className="fixed inset-0 z-40 pointer-events-none overflow-hidden select-none">
+    <div className={`fixed inset-0 z-40 pointer-events-none overflow-hidden select-none${isSocialRoute ? " hidden md:block" : ""}`}>
       <AnimatePresence>
         {shouldShow && (
           <motion.div

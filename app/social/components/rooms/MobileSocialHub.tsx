@@ -1,0 +1,1155 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  Flame,
+  FolderPlus,
+  LogOut,
+  MessageCircle,
+  MessageSquare,
+  MoreVertical,
+  Pencil,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  SquarePen,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { useProfileModal } from "@/app/components/ProfileModalContext";
+import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
+import { extractProfileStyle } from "@/lib/profile-style";
+import type {
+  LocalePrefs,
+  PresenceStatus,
+  SocialConversation,
+  SocialFriend,
+  StudyServer,
+} from "@/lib/social-rooms";
+import { useFocusParty } from "../focus-party";
+import { ChannelIcon } from "./ChannelsSidebar";
+import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
+import { formatStudyHHMMSS } from "./YourPeopleStage";
+import styles from "./MobileSocialHub.module.css";
+
+type BrowseTab = "chats" | "friends";
+type FriendFilter = "ALL" | "STUDYING" | "ONLINE";
+
+const STATUS_OPTIONS: Array<{ id: PresenceStatus; label: string; color: string }> = [
+  { id: "online", label: "Online", color: "#22c55e" },
+  { id: "studying", label: "Studying", color: "var(--sr-accent)" },
+  { id: "idle", label: "Idle", color: "#f59e0b" },
+  { id: "dnd", label: "Do Not Disturb", color: "#ef4444" },
+  { id: "invisible", label: "Invisible", color: "var(--sr-ink-faint)" },
+];
+
+function statusColor(status: PresenceStatus): string {
+  return STATUS_OPTIONS.find((s) => s.id === status)?.color ?? "#22c55e";
+}
+
+function getServerInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  return (name.trim().slice(0, 2) || "SY").toUpperCase();
+}
+
+function formatCompactTimestamp(iso: string | undefined, localePrefs?: LocalePrefs): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return "";
+  const now = new Date();
+  if (now.toDateString() === date.toDateString()) {
+    return date.toLocaleTimeString(localePrefs?.language || undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: (localePrefs?.timeFormat ?? "12h") === "12h",
+    });
+  }
+  return date.toLocaleDateString(localePrefs?.language || undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function getLiveFriendSeconds(friend: SocialFriend, nowMs: number): number {
+  if (friend.isStudying && friend.activeSessionStartedAt) {
+    const started = new Date(friend.activeSessionStartedAt).getTime();
+    if (Number.isFinite(started)) {
+      const elapsed = Math.max(0, Math.floor((nowMs - started) / 1000));
+      return (friend.completedTodaySeconds ?? friend.todaySeconds) + elapsed;
+    }
+  }
+  return friend.todaySeconds;
+}
+
+export function MobileSocialHub() {
+  const {
+    user,
+    friends,
+    requests,
+    conversations,
+    servers,
+    stories,
+    folders,
+    hasActiveParty,
+    activeView,
+    focusPartyView,
+    browseSpace,
+    setBrowseSpace,
+    openDmView,
+    openServerChannelView,
+    openFocusPartyView,
+    setQuickSearchOpen,
+    setActiveModal,
+    openSettings,
+    startDmWithFriend,
+    addServerChannel,
+    addServerCategory,
+    toggleServerCategoryCollapsed,
+    leaveOrDeleteServer,
+    updateServerNickname,
+    profileCard,
+    updateProfileCard,
+    localePrefs,
+  } = useSocialRooms();
+
+  const { openProfile } = useProfileModal();
+  const focusParty = useFocusParty({ subscribeClock: false });
+
+  const needsStudyTicker = useMemo(
+    () => friends.some((f) => f.isStudying && f.activeSessionStartedAt),
+    [friends]
+  );
+  const nowMs = useSocialStudyNow(needsStudyTicker);
+
+  const [tab, setTab] = useState<BrowseTab>("chats");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [friendFilter, setFriendFilter] = useState<FriendFilter>("ALL");
+
+  // Sheets / Popovers
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const [statusDraft, setStatusDraft] = useState(profileCard.customStatusText ?? "");
+  const [serverActionsOpen, setServerActionsOpen] = useState(false);
+  const [nicknamePromptOpen, setNicknamePromptOpen] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState("");
+  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
+  const [invitedFriendIds, setInvitedFriendIds] = useState<number[]>([]);
+
+  const unreadDmCount = useMemo(
+    () => conversations.filter((c) => c.hasUnread).length,
+    [conversations]
+  );
+  const dmRailBadge = unreadDmCount + requests.length;
+
+  const activeServer: StudyServer | null = useMemo(() => {
+    if (browseSpace.kind !== "server") return null;
+    return servers.find((s) => s.id === browseSpace.serverId) ?? null;
+  }, [browseSpace, servers]);
+
+  const userCharConfig =
+    (user as { characterConfig?: Record<string, unknown> | null } | null)?.characterConfig ?? null;
+
+  const studyingFriends = useMemo(
+    () => friends.filter((f) => f.isStudying),
+    [friends]
+  );
+
+  const filteredConversations = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const activeFolder = selectedFolderId
+      ? folders.find((f) => f.id === selectedFolderId) ?? null
+      : null;
+
+    return conversations.filter((c) => {
+      if (activeFolder && !activeFolder.conversationIds.includes(c.id)) {
+        return false;
+      }
+      if (!q) return true;
+      const partner = !c.isGroup
+        ? c.participants.find((p) => p.id !== user?.id) ?? c.participants[0]
+        : null;
+      const haystack = `${c.name} ${partner?.username ?? ""} ${partner?.name ?? ""} ${
+        c.lastMessage?.content ?? ""
+      }`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [conversations, folders, selectedFolderId, searchQuery, user?.id]);
+
+  const filteredFriends = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return friends
+      .filter((f) => {
+        if (friendFilter === "STUDYING" && !f.isStudying) return false;
+        if (friendFilter === "ONLINE" && !f.isOnline && !f.isStudying) return false;
+        if (!q) return true;
+        return `${f.name ?? ""} ${f.username}`.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (a.isStudying !== b.isStudying) return a.isStudying ? -1 : 1;
+        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        return (a.name || a.username).localeCompare(b.name || b.username);
+      });
+  }, [friends, friendFilter, searchQuery]);
+
+  const handleInviteFriend = async (friendId: number) => {
+    if (invitingFriendId !== null) return;
+    setInvitingFriendId(friendId);
+    try {
+      if (!focusParty.hasActiveParty) {
+        const created = await focusParty.createParty();
+        if (!created.success) return;
+      }
+      const res = await focusParty.inviteFriend(friendId);
+      if (res.success) {
+        setInvitedFriendIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
+      }
+    } finally {
+      setInvitingFriendId(null);
+    }
+  };
+
+  const handleCreateChannel = (serverId: string, categoryId?: string) => {
+    const target = servers.find((s) => s.id === serverId);
+    if (!target) return;
+    const targetCatId = categoryId || target.categories[0]?.id;
+    if (!targetCatId) return;
+    const count = target.categories.reduce((sum, c) => sum + c.channels.length, 0);
+    const nextId = `ch-room-${Date.now().toString(36)}`;
+    addServerChannel(serverId, targetCatId, {
+      id: nextId,
+      name: `room-${count + 1}`,
+      kind: "text",
+    });
+    openServerChannelView(serverId, nextId);
+  };
+
+  const handleCreateCategory = (serverId: string) => {
+    const target = servers.find((s) => s.id === serverId);
+    if (!target) return;
+    addServerCategory(serverId, {
+      id: `cat-${Date.now().toString(36)}`,
+      name: `Category ${target.categories.length + 1}`,
+      channels: [],
+    });
+  };
+
+  const renderConversationRow = (convo: SocialConversation) => {
+    const partner = !convo.isGroup
+      ? convo.participants.find((p) => p.id !== user?.id) ?? convo.participants[0] ?? null
+      : null;
+    const displayName = convo.isGroup
+      ? convo.name
+      : partner?.name || partner?.username || convo.name;
+    const avatarUrl = convo.isGroup ? convo.avatarUrl : partner?.avatarUrl ?? convo.avatarUrl;
+    const charConfig = partner?.characterConfig ?? null;
+    const isOnline = convo.isGroup
+      ? convo.participants.some((p) => p.id !== user?.id && p.isOnline)
+      : Boolean(partner?.isOnline);
+    const friendMatch = partner ? friends.find((f) => f.id === partner.id) : null;
+    const isStudying = Boolean(friendMatch?.isStudying);
+
+    const preview = convo.lastMessage
+      ? convo.isGroup
+        ? `${convo.lastMessage.senderName}: ${convo.lastMessage.content}`
+        : convo.lastMessage.content
+      : "No messages yet";
+
+    return (
+      <div
+        key={convo.id}
+        role="button"
+        tabIndex={0}
+        className={`${styles.dmRow} ${convo.hasUnread ? styles.dmRowUnread : ""}`}
+        onClick={() => openDmView(convo.id)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openDmView(convo.id);
+          }
+        }}
+      >
+        <button
+          type="button"
+          className={styles.avatarBtn}
+          aria-label={`View ${displayName} profile`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (partner?.username) {
+              openProfile(partner.username);
+            } else {
+              openDmView(convo.id);
+            }
+          }}
+        >
+          <DecoratedAvatar
+            avatarUrl={avatarUrl}
+            name={displayName}
+            username={partner?.username}
+            size={44}
+            style={extractProfileStyle(charConfig)}
+            presence={isStudying ? "studying" : isOnline ? "online" : "offline"}
+            compact
+          />
+        </button>
+
+        <div className={styles.dmMeta}>
+          <div className={styles.dmTopLine}>
+            <span className={styles.dmName}>{displayName}</span>
+            <span className={styles.dmTime}>
+              {formatCompactTimestamp(
+                convo.lastMessage?.createdAt ?? convo.updatedAt,
+                localePrefs
+              )}
+            </span>
+          </div>
+          <div className={styles.dmBottomLine}>
+            <span className={styles.dmPreview}>{preview}</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              {convo.isGroup && (
+                <span className={styles.groupPill}>
+                  {convo.participants.length}
+                </span>
+              )}
+              {convo.hasUnread && <span className={styles.unreadDot}>1</span>}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.hubRoot}>
+      {/* ─── Left Vertical Rail ──────────────────────────────────────────── */}
+      <nav aria-label="Servers and Direct Messages" className={styles.rail}>
+        <div
+          className={`${styles.railItemWrap} ${
+            browseSpace.kind === "dms" && !focusPartyView ? styles.railItemActive : ""
+          }`}
+        >
+          <span aria-hidden="true" className={styles.railPill} />
+          <button
+            type="button"
+            aria-label="Direct Messages"
+            className={styles.railBtn}
+            onClick={() => setBrowseSpace({ kind: "dms" })}
+          >
+            <MessageCircle size={20} />
+            {dmRailBadge > 0 && (
+              <span className={styles.railBadge}>
+                {dmRailBadge > 99 ? "99+" : dmRailBadge}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div
+          className={`${styles.railItemWrap} ${focusPartyView ? styles.railItemActive : ""}`}
+        >
+          {focusPartyView && <span aria-hidden="true" className={styles.railPill} />}
+          <button
+            type="button"
+            aria-label="Focus Room"
+            className={`${styles.railBtn} ${hasActiveParty ? styles.railBtnFocusActive : ""}`}
+            onClick={openFocusPartyView}
+          >
+            <Flame size={20} />
+          </button>
+        </div>
+
+        <div aria-hidden="true" className={styles.railDivider} />
+
+        <div className={styles.railServersList}>
+          {servers.map((srv) => {
+            const isSelected =
+              browseSpace.kind === "server" && browseSpace.serverId === srv.id;
+            return (
+              <div
+                key={srv.id}
+                className={`${styles.railItemWrap} ${
+                  isSelected ? styles.railItemActive : ""
+                }`}
+              >
+                {isSelected && <span aria-hidden="true" className={styles.railPill} />}
+                <button
+                  type="button"
+                  aria-label={srv.name}
+                  className={styles.railBtn}
+                  style={
+                    !isSelected && srv.accentHex
+                      ? {
+                          background: `color-mix(in oklab, ${srv.accentHex} 22%, var(--sr-raised))`,
+                          borderColor: `color-mix(in oklab, ${srv.accentHex} 45%, var(--sr-line))`,
+                        }
+                      : undefined
+                  }
+                  onClick={() => setBrowseSpace({ kind: "server", serverId: srv.id })}
+                >
+                  {srv.icon ? (
+                    <span style={{ fontSize: 18, lineHeight: 1 }}>{srv.icon}</span>
+                  ) : (
+                    <span>{getServerInitials(srv.name)}</span>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+
+          <div className={styles.railItemWrap}>
+            <button
+              type="button"
+              aria-label="Create or join server"
+              className={`${styles.railBtn} ${styles.railBtnAdd}`}
+              onClick={() => setActiveModal({ kind: "create-server", initialTab: "fresh" })}
+            >
+              <Plus size={20} />
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* ─── Right Browse Panel ──────────────────────────────────────────── */}
+      <section className={styles.browsePane} aria-label="Browse messages and channels">
+        {browseSpace.kind === "dms" || !activeServer ? (
+          <>
+            {/* DMs / Private Messages Header */}
+            <header className={styles.dmHeader}>
+              <div className={styles.dmHeaderLeft}>
+                <button
+                  type="button"
+                  className={styles.selfChip}
+                  aria-label="Set presence status"
+                  onClick={() => {
+                    setStatusDraft(profileCard.customStatusText ?? "");
+                    setStatusSheetOpen(true);
+                  }}
+                >
+                  <DecoratedAvatar
+                    avatarUrl={user?.avatarUrl}
+                    name={user?.name}
+                    username={user?.username}
+                    size={32}
+                    style={extractProfileStyle(userCharConfig)}
+                    compact
+                  />
+                  <span
+                    className={styles.presenceDot}
+                    style={{ background: statusColor(profileCard.status) }}
+                  />
+                </button>
+                <h1 className={styles.dmTitle}>Messages</h1>
+              </div>
+
+              <div className={styles.dmHeaderActions}>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label="Quick search"
+                  onClick={() => setQuickSearchOpen(true)}
+                >
+                  <Search size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label="Add friend"
+                  onClick={() => setActiveModal({ kind: "add-friend" })}
+                >
+                  <UserPlus size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label="New message or group"
+                  onClick={() => setActiveModal({ kind: "new-dm" })}
+                >
+                  <SquarePen size={18} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconBtn}
+                  aria-label="Social settings"
+                  onClick={() => openSettings("account")}
+                >
+                  <Settings size={18} />
+                </button>
+              </div>
+            </header>
+
+            {/* Search Filter Input */}
+            <div className={styles.searchRow}>
+              <div className={styles.searchInputWrap}>
+                <Search size={15} />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search DMs & friends..."
+                  aria-label="Search DMs and friends"
+                  className={styles.searchInput}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setSearchQuery("")}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--sr-ink-soft)",
+                      padding: 2,
+                      cursor: "pointer",
+                      display: "inline-flex",
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Pending Friend Requests Banner */}
+            {requests.length > 0 && (
+              <button
+                type="button"
+                className={styles.requestsBanner}
+                onClick={() => setActiveModal({ kind: "friend-requests" })}
+              >
+                <span className={styles.requestsBannerText}>
+                  {requests.length} pending friend{" "}
+                  {requests.length === 1 ? "request" : "requests"}
+                </span>
+                <ChevronRight size={16} style={{ color: "var(--sr-accent-ink)" }} />
+              </button>
+            )}
+
+            {/* Horizontal Stories & Active Studying Strip */}
+            <div className={styles.storiesStrip} aria-label="Stories and studying friends">
+              <button
+                type="button"
+                className={styles.storyItem}
+                onClick={() => setActiveModal({ kind: "new-story", initialTab: "picture" })}
+              >
+                <div className={`${styles.storyRing} ${styles.storyRingSelf}`}>
+                  <DecoratedAvatar
+                    avatarUrl={user?.avatarUrl}
+                    name={user?.name}
+                    username={user?.username}
+                    size={42}
+                    style={extractProfileStyle(userCharConfig)}
+                    compact
+                  />
+                  <span className={styles.storyPlusBadge}>
+                    <Plus size={11} />
+                  </span>
+                </div>
+                <span className={styles.storyLabel}>Your Story</span>
+              </button>
+
+              {stories.map((story) => (
+                <button
+                  key={story.id}
+                  type="button"
+                  className={styles.storyItem}
+                  onClick={() => setActiveModal({ kind: "view-story", storyId: story.id })}
+                >
+                  <div
+                    className={`${styles.storyRing} ${
+                      story.viewedByMe ? styles.storyRingViewed : ""
+                    }`}
+                  >
+                    <DecoratedAvatar
+                      avatarUrl={story.authorAvatarUrl}
+                      name={story.authorName}
+                      username={story.authorUsername}
+                      size={42}
+                      style={extractProfileStyle(null)}
+                      compact
+                    />
+                  </div>
+                  <span className={styles.storyLabel}>{story.authorName}</span>
+                </button>
+              ))}
+
+              {studyingFriends.map((friend) => (
+                <button
+                  key={`study-${friend.id}`}
+                  type="button"
+                  className={styles.storyItem}
+                  onClick={() => openProfile(friend.username)}
+                >
+                  <div className={styles.storyRing}>
+                    <DecoratedAvatar
+                      avatarUrl={friend.avatarUrl}
+                      name={friend.name}
+                      username={friend.username}
+                      size={42}
+                      style={extractProfileStyle(friend.characterConfig)}
+                      compact
+                    />
+                    <span className={styles.storyStudyPill}>Live</span>
+                  </div>
+                  <span className={styles.storyLabel}>
+                    {friend.name || friend.username}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* Segmented Control: Chats vs Friends */}
+            <div className={styles.segmentedWrap}>
+              <div className={styles.segmented} role="tablist" aria-label="Messages view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "chats"}
+                  className={`${styles.segmentBtn} ${
+                    tab === "chats" ? styles.segmentBtnActive : ""
+                  }`}
+                  onClick={() => setTab("chats")}
+                >
+                  <span>Chats</span>
+                  {unreadDmCount > 0 && (
+                    <span className={styles.unreadDot}>{unreadDmCount}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "friends"}
+                  className={`${styles.segmentBtn} ${
+                    tab === "friends" ? styles.segmentBtnActive : ""
+                  }`}
+                  onClick={() => setTab("friends")}
+                >
+                  <Users size={14} />
+                  <span>Friends ({friends.length})</span>
+                </button>
+              </div>
+            </div>
+
+            {tab === "chats" ? (
+              <>
+                {/* Chat Folders filter pills + Folder button */}
+                <div className={styles.chipsRow}>
+                  <button
+                    type="button"
+                    className={`${styles.chip} ${
+                      selectedFolderId === null ? styles.chipActive : ""
+                    }`}
+                    onClick={() => setSelectedFolderId(null)}
+                  >
+                    All
+                  </button>
+                  {folders.map((folder) => (
+                    <button
+                      key={folder.id}
+                      type="button"
+                      className={`${styles.chip} ${
+                        selectedFolderId === folder.id ? styles.chipActive : ""
+                      }`}
+                      onClick={() =>
+                        setSelectedFolderId((prev) =>
+                          prev === folder.id ? null : folder.id
+                        )
+                      }
+                    >
+                      <span>{folder.name}</span>
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={styles.chip}
+                    onClick={() => setActiveModal({ kind: "create-folder" })}
+                  >
+                    <FolderPlus size={12} />
+                    <span>+ Folder</span>
+                  </button>
+                </div>
+
+                <div className={styles.scrollFeed}>
+                  {filteredConversations.length === 0 ? (
+                    <div className={styles.emptyState}>
+                      {searchQuery
+                        ? "No matching conversations."
+                        : "No chats yet. Tap the compose icon above to start one."}
+                    </div>
+                  ) : (
+                    filteredConversations.map(renderConversationRow)
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Friends Filter Chips */}
+                <div className={styles.chipsRow}>
+                  <button
+                    type="button"
+                    className={`${styles.chip} ${
+                      friendFilter === "ALL" ? styles.chipActive : ""
+                    }`}
+                    onClick={() => setFriendFilter("ALL")}
+                  >
+                    All ({friends.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.chip} ${
+                      friendFilter === "STUDYING" ? styles.chipActive : ""
+                    }`}
+                    onClick={() => setFriendFilter("STUDYING")}
+                  >
+                    Studying ({studyingFriends.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.chip} ${
+                      friendFilter === "ONLINE" ? styles.chipActive : ""
+                    }`}
+                    onClick={() => setFriendFilter("ONLINE")}
+                  >
+                    Online ({friends.filter((f) => f.isOnline || f.isStudying).length})
+                  </button>
+                </div>
+
+                <div className={styles.scrollFeed}>
+                  {filteredFriends.length === 0 ? (
+                    <div className={styles.emptyState}>
+                      {searchQuery
+                        ? "No matching friends."
+                        : "No friends in this filter yet."}
+                    </div>
+                  ) : (
+                    filteredFriends.map((friend) => {
+                      const liveSec = getLiveFriendSeconds(friend, nowMs);
+                      const isInvited = invitedFriendIds.includes(friend.id);
+                      const isInviting = invitingFriendId === friend.id;
+                      return (
+                        <div key={friend.id} className={styles.friendRow}>
+                          <button
+                            type="button"
+                            className={styles.friendIdentity}
+                            onClick={() => openProfile(friend.username)}
+                          >
+                            <DecoratedAvatar
+                              avatarUrl={friend.avatarUrl}
+                              name={friend.name}
+                              username={friend.username}
+                              size={42}
+                              style={extractProfileStyle(friend.characterConfig)}
+                              presence={
+                                friend.isStudying
+                                  ? "studying"
+                                  : friend.isOnline
+                                    ? "online"
+                                    : "offline"
+                              }
+                              compact
+                            />
+                            <div className={styles.dmMeta}>
+                              <span className={styles.dmName}>
+                                {friend.name || friend.username}
+                              </span>
+                              <span className={styles.dmPreview}>
+                                {friend.isStudying
+                                  ? `Studying · ${formatStudyHHMMSS(liveSec)}`
+                                  : friend.isOnline
+                                    ? `Online · ${formatStudyHHMMSS(liveSec)} today`
+                                    : `@${friend.username}`}
+                              </span>
+                            </div>
+                          </button>
+
+                          <div className={styles.friendActions}>
+                            <button
+                              type="button"
+                              className={styles.friendActionBtn}
+                              aria-label={`Message ${friend.name || friend.username}`}
+                              onClick={() => void startDmWithFriend(friend.id)}
+                            >
+                              <MessageSquare size={14} />
+                              <span>Message</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`${styles.friendActionBtn} ${styles.friendActionBtnPrimary}`}
+                              disabled={isInviting || isInvited}
+                              aria-label={`Invite ${friend.name || friend.username} to study`}
+                              onClick={() => void handleInviteFriend(friend.id)}
+                            >
+                              {isInvited ? <Check size={14} /> : <Sparkles size={14} />}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Server Banner / Header */}
+            <header
+              className={styles.serverBanner}
+              style={{
+                background: activeServer.accentHex
+                  ? `linear-gradient(135deg, color-mix(in oklab, ${activeServer.accentHex} 28%, var(--sr-raised)), var(--sr-plane))`
+                  : `linear-gradient(135deg, var(--sr-accent-wash), var(--sr-plane))`,
+              }}
+            >
+              <div className={styles.serverBannerInfo}>
+                <h1 className={styles.serverName}>
+                  {activeServer.icon ? `${activeServer.icon} ` : ""}
+                  {activeServer.name}
+                </h1>
+                <span className={styles.serverMeta}>
+                  {friends.length + 1} Members ·{" "}
+                  {friends.filter((f) => f.isOnline || f.isStudying).length + 1} Online
+                  {studyingFriends.length > 0
+                    ? ` · ${studyingFriends.length} Studying`
+                    : ""}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label="Server actions"
+                onClick={() => setServerActionsOpen(true)}
+              >
+                <MoreVertical size={19} />
+              </button>
+            </header>
+
+            {/* Server Quick Action Bar */}
+            <div className={styles.serverActionBar}>
+              <button
+                type="button"
+                className={styles.serverSearchBtn}
+                onClick={() => setQuickSearchOpen(true)}
+              >
+                <Search size={15} />
+                <span>Search</span>
+              </button>
+              <button
+                type="button"
+                className={styles.serverPillBtn}
+                aria-label="Invite to server"
+                onClick={() =>
+                  setActiveModal({ kind: "invite", serverId: activeServer.id })
+                }
+              >
+                <UserPlus size={15} />
+                <span>Invite</span>
+              </button>
+              <button
+                type="button"
+                className={styles.serverPillBtn}
+                onClick={() => handleCreateChannel(activeServer.id)}
+              >
+                <Plus size={15} />
+                <span>Channel</span>
+              </button>
+            </div>
+
+            {/* Collapsible Categories & Channels */}
+            <div className={styles.scrollFeed}>
+              {activeServer.categories.map((cat) => (
+                <div key={cat.id} className={styles.categorySection}>
+                  <div className={styles.categoryHeader}>
+                    <button
+                      type="button"
+                      className={styles.categoryToggle}
+                      onClick={() =>
+                        toggleServerCategoryCollapsed(activeServer.id, cat.id)
+                      }
+                    >
+                      {cat.collapsed ? (
+                        <ChevronRight size={13} />
+                      ) : (
+                        <ChevronDown size={13} />
+                      )}
+                      <span>{cat.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.iconBtn}
+                      style={{ width: 28, height: 28 }}
+                      aria-label={`Add channel to ${cat.name}`}
+                      onClick={() => handleCreateChannel(activeServer.id, cat.id)}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+
+                  {!cat.collapsed &&
+                    cat.channels.map((ch) => {
+                      const isChannelActive =
+                        activeView.kind === "server" &&
+                        activeView.serverId === activeServer.id &&
+                        activeView.channelId === ch.id;
+                      const msgs = activeServer.messages[ch.id] ?? [];
+                      const lastMsg = msgs[msgs.length - 1];
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          className={`${styles.channelRow} ${
+                            isChannelActive ? styles.channelRowActive : ""
+                          }`}
+                          onClick={() =>
+                            openServerChannelView(activeServer.id, ch.id)
+                          }
+                        >
+                          <ChannelIcon channel={ch} size={17} />
+                          <div className={styles.channelTextWrap}>
+                            <span className={styles.channelName}>{ch.name}</span>
+                            {(ch.topic || lastMsg) && (
+                              <span className={styles.channelTopic}>
+                                {lastMsg
+                                  ? `${lastMsg.authorName}: ${lastMsg.content}`
+                                  : ch.topic}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* ─── Self Status Popover Sheet ───────────────────────────────────── */}
+      {statusSheetOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            className={styles.sheetBackdrop}
+            onClick={() => setStatusSheetOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Set presence status"
+            className={styles.bottomSheet}
+          >
+            <div className={styles.sheetHandle} />
+            <h2 className={styles.sheetTitle}>Your Status</h2>
+            <div className={styles.searchInputWrap}>
+              <input
+                type="text"
+                value={statusDraft}
+                onChange={(e) => setStatusDraft(e.target.value)}
+                placeholder="Set a custom status..."
+                className={styles.searchInput}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    updateProfileCard({ customStatusText: statusDraft.trim() });
+                    setStatusSheetOpen(false);
+                  }
+                }}
+              />
+              {statusDraft !== profileCard.customStatusText && (
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => {
+                    updateProfileCard({ customStatusText: statusDraft.trim() });
+                    setStatusSheetOpen(false);
+                  }}
+                >
+                  Save
+                </button>
+              )}
+            </div>
+            {STATUS_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={styles.sheetItem}
+                onClick={() => {
+                  updateProfileCard({
+                    status: opt.id,
+                    customStatusText: statusDraft.trim(),
+                  });
+                  setStatusSheetOpen(false);
+                }}
+              >
+                <span
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    background: opt.color,
+                    flexShrink: 0,
+                  }}
+                />
+                <span style={{ flex: 1 }}>{opt.label}</span>
+                {profileCard.status === opt.id && (
+                  <Check size={16} style={{ color: "var(--sr-accent-ink)" }} />
+                )}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* ─── Server Actions Sheet ────────────────────────────────────────── */}
+      {serverActionsOpen && activeServer && (
+        <>
+          <div
+            aria-hidden="true"
+            className={styles.sheetBackdrop}
+            onClick={() => setServerActionsOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Server actions"
+            className={styles.bottomSheet}
+          >
+            <div className={styles.sheetHandle} />
+            <h2 className={styles.sheetTitle}>{activeServer.name}</h2>
+
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                setServerActionsOpen(false);
+                setActiveModal({ kind: "invite", serverId: activeServer.id });
+              }}
+            >
+              <UserPlus size={16} />
+              <span>Invite People</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                setServerActionsOpen(false);
+                setActiveModal({ kind: "invite", serverId: activeServer.id });
+              }}
+            >
+              <Code2 size={16} />
+              <span>Export Server Code</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                setServerActionsOpen(false);
+                handleCreateChannel(activeServer.id);
+              }}
+            >
+              <Plus size={16} />
+              <span>Add Channel</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                setServerActionsOpen(false);
+                handleCreateCategory(activeServer.id);
+              }}
+            >
+              <FolderPlus size={16} />
+              <span>Add Category</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.sheetItem}
+              onClick={() => {
+                setServerActionsOpen(false);
+                setNicknameDraft(
+                  (user ? activeServer.nicknames[user.id] : "") ?? ""
+                );
+                setNicknamePromptOpen(true);
+              }}
+            >
+              <Pencil size={16} />
+              <span>Edit Nickname</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.sheetItem} ${styles.sheetItemDanger}`}
+              onClick={() => {
+                setServerActionsOpen(false);
+                leaveOrDeleteServer(activeServer.id);
+              }}
+            >
+              <LogOut size={16} />
+              <span>
+                {user && activeServer.ownerId === user.id
+                  ? "Delete Server"
+                  : "Leave Server"}
+              </span>
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ─── Edit Server Nickname Sheet ──────────────────────────────────── */}
+      {nicknamePromptOpen && activeServer && (
+        <>
+          <div
+            aria-hidden="true"
+            className={styles.sheetBackdrop}
+            onClick={() => setNicknamePromptOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit server nickname"
+            className={styles.bottomSheet}
+          >
+            <div className={styles.sheetHandle} />
+            <h2 className={styles.sheetTitle}>Edit Nickname in {activeServer.name}</h2>
+            <div className={styles.searchInputWrap}>
+              <input
+                type="text"
+                value={nicknameDraft}
+                onChange={(e) => setNicknameDraft(e.target.value)}
+                placeholder={user?.name || user?.username || "Server nickname"}
+                className={styles.searchInput}
+                autoFocus
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.sheetItem}
+              style={{
+                justifyContent: "center",
+                background: "var(--sr-accent)",
+                color: "var(--sr-accent-on)",
+                borderColor: "var(--sr-accent-line)",
+              }}
+              onClick={() => {
+                updateServerNickname(activeServer.id, nicknameDraft);
+                setNicknamePromptOpen(false);
+              }}
+            >
+              Save Nickname
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

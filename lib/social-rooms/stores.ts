@@ -577,6 +577,7 @@ export function appendChannelMessage(
     const prevMsgs = srv.messages[channelId] ?? [];
     const appended: ServerMessage = {
       ...message,
+      ...(message.replyToId ? { replyToId: message.replyToId } : {}),
       id: message.id ?? createId("msg"),
       channelId,
       createdAt: message.createdAt ?? Date.now(),
@@ -586,6 +587,35 @@ export function appendChannelMessage(
       messages: {
         ...srv.messages,
         [channelId]: [...prevMsgs, appended].slice(-MAX_MESSAGES_PER_CHANNEL),
+      },
+    };
+  });
+  return saveServers(userId, next);
+}
+
+export function editChannelMessage(
+  userId: number | string,
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  nextContent: string
+): StudyServer[] {
+  const trimmed = nextContent.trim();
+  if (!trimmed) return loadServers(userId);
+  const servers = loadServers(userId);
+  const next = servers.map((srv) => {
+    if (srv.id !== serverId) return srv;
+    const prevMsgs = srv.messages[channelId] ?? [];
+    const updatedMsgs = prevMsgs.map((msg) =>
+      msg.id === messageId
+        ? { ...msg, content: trimmed, editedAt: Date.now() }
+        : msg
+    );
+    return {
+      ...srv,
+      messages: {
+        ...srv.messages,
+        [channelId]: updatedMsgs,
       },
     };
   });

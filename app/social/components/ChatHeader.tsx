@@ -37,6 +37,7 @@ interface ChatHeaderProps {
   conversation: ConversationDetail;
   currentUserId: number;
   onOpenDetails: () => void;
+  onOpenProfile?: (username: string) => void;
   isSearchOpen: boolean;
   onToggleSearch: () => void;
   searchQuery: string;
@@ -67,6 +68,7 @@ export function ChatHeader({
   conversation,
   currentUserId,
   onOpenDetails,
+  onOpenProfile,
   isSearchOpen,
   onToggleSearch,
   searchQuery,
@@ -89,47 +91,55 @@ export function ChatHeader({
 
   return (
     <div
-      className="px-2.5 py-2 md:px-4 md:py-3 rounded-xl md:rounded-2xl border border-[var(--aloft-line,var(--border-subtle))] shadow-card backdrop-blur-2xl flex flex-col gap-1.5 md:gap-2 relative z-30 shrink-0 overflow-hidden"
+      className="min-h-[52px] px-2.5 pb-2 pt-[max(0.375rem,env(safe-area-inset-top,0px))] md:px-4 md:py-3 rounded-none md:rounded-2xl border-0 border-b md:border md:border-b-4 border-[var(--aloft-line,var(--border-subtle))] md:border-b-[color:color-mix(in_oklab,var(--accent-primary-dark,var(--aloft-accent,var(--accent-primary)))_72%,var(--aloft-ink,#000))] shadow-none md:shadow-card backdrop-blur-2xl flex flex-col gap-1.5 md:gap-2 relative z-30 shrink-0 overflow-hidden"
       style={{
         background:
           "linear-gradient(180deg, color-mix(in oklab, var(--aloft-accent, var(--accent-primary)) 14%, var(--aloft-plane, var(--surface-1, #ffffff))), var(--aloft-plane, var(--surface-1, #ffffff)))",
-        borderBottom:
-          "4px solid color-mix(in oklab, var(--accent-primary-dark, var(--aloft-accent, var(--accent-primary))) 72%, var(--aloft-ink, #000))",
       }}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2 md:gap-3">
         {/* Left: Back Action & Identity Info */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           {onBack ? (
             <button
               type="button"
               onClick={onBack}
               aria-label="Back to messages"
               title="Back"
-              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer shadow-sm"
+              className="w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border-0 md:border md:border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer md:shadow-sm"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 md:w-4 md:h-4" />
             </button>
           ) : (
             <Link
               href={conversation.isGroup ? "/social?tab=groups" : "/social?tab=messages"}
-              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer shadow-sm"
+              className="w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border-0 md:border md:border-[var(--aloft-line,var(--border-subtle))] shrink-0 flex items-center justify-center cursor-pointer md:shadow-sm"
               title="Back to Social Hub"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-5 h-5 md:w-4 md:h-4" />
             </Link>
           )}
 
-          {/* Clickable Header Identity Area (Opens Details) */}
-          <button
-            type="button"
-            onClick={onOpenDetails}
-            className="flex items-center gap-2.5 sm:gap-3 text-left min-w-0 p-1 rounded-xl hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-all group cursor-pointer"
-          >
-            {/* Avatar with Online Presence Dot */}
-            <div className="relative shrink-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+            {/* Avatar button: opens partner profile in 1:1 DMs, or details in Groups */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!conversation.isGroup && otherParticipant?.username && onOpenProfile) {
+                  onOpenProfile(otherParticipant.username);
+                } else {
+                  onOpenDetails();
+                }
+              }}
+              aria-label={
+                !conversation.isGroup && otherParticipant
+                  ? `View ${displayName} profile`
+                  : `View ${displayName} details`
+              }
+              className="relative shrink-0 p-0 border-0 bg-transparent rounded-xl cursor-pointer group focus:outline-none"
+            >
               {conversation.isGroup ? (
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-primary/25 to-accent-primary/10 border border-accent-primary/40 flex items-center justify-center text-[color:var(--aloft-accent-ink,var(--accent-text-light))] font-bold shadow-inner overflow-hidden">
+                <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-gradient-to-br from-accent-primary/25 to-accent-primary/10 border border-accent-primary/40 flex items-center justify-center text-[color:var(--aloft-accent-ink,var(--accent-text-light))] font-bold shadow-inner overflow-hidden">
                   {conversation.avatarUrl ? (
                     <img
                       src={conversation.avatarUrl}
@@ -137,12 +147,12 @@ export function ChatHeader({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Users className="w-5 h-5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
+                    <Users className="w-4 h-4 md:w-5 md:h-5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
                   )}
                 </div>
               ) : (
                 <div className="relative">
-                  <div className="w-10 h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-[var(--aloft-sunken,var(--surface-2,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] shrink-0">
+                  <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl overflow-hidden shadow-md flex items-center justify-center bg-[var(--aloft-sunken,var(--surface-2,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] shrink-0">
                     {otherParticipant?.avatarUrl ? (
                       <img
                         src={otherParticipant.avatarUrl}
@@ -165,27 +175,31 @@ export function ChatHeader({
                   />
                 </div>
               )}
-            </div>
+            </button>
 
-            {/* Name and Presence text */}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-bold text-lg sm:text-xl leading-none font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] truncate group-hover:text-[color:var(--aloft-accent-ink,var(--accent-text-light))] transition-colors">
+            {/* Clickable Title & Presence (Opens Details) */}
+            <button
+              type="button"
+              onClick={onOpenDetails}
+              className="min-w-0 flex-1 text-left p-1 rounded-xl hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-all group cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
+                <h1 className="font-bold text-base md:text-xl leading-none font-['Rajdhani'] text-[var(--aloft-ink,var(--text-primary))] truncate group-hover:text-[color:var(--aloft-accent-ink,var(--accent-text-light))] transition-colors">
                   {displayName}
                 </h1>
                 {!conversation.isGroup && otherParticipant?.hunterRank && (
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider shrink-0 ${rankStyle}`}>
                     {otherParticipant.hunterRank}
                   </span>
                 )}
                 {!conversation.isGroup && otherParticipant?.level && (
-                  <span className="text-[10px] font-mono text-[var(--aloft-ink-faint,var(--text-muted))] hidden sm:inline">
+                  <span className="text-[10px] font-mono text-[var(--aloft-ink-faint,var(--text-muted))] hidden sm:inline shrink-0">
                     Lv. {otherParticipant.level}
                   </span>
                 )}
               </div>
 
-              <div className="text-[11px] font-bold font-['Rajdhani'] text-[var(--aloft-ink-faint,var(--text-muted))] truncate flex items-center gap-1.5 mt-1">
+              <div className="text-[11px] font-bold font-['Rajdhani'] text-[var(--aloft-ink-faint,var(--text-muted))] truncate flex items-center gap-1.5 mt-0.5 md:mt-1">
                 {conversation.isGroup ? (
                   <span>
                     {conversation.participants.length} members ·{" "}
@@ -200,21 +214,22 @@ export function ChatHeader({
                   <span>Offline</span>
                 )}
               </div>
-            </div>
-          </button>
+            </button>
+          </div>
         </div>
 
         {/* Right Tools: Search & Details Drawer Toggle */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onToggleSearch}
-            className={`p-2 sm:p-2.5 rounded-xl transition-all border cursor-pointer ${
+            className={`w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl transition-all border flex items-center justify-center cursor-pointer ${
               isSearchOpen
                 ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] text-[color:var(--aloft-accent-ink,var(--accent-text-light))] border-accent-primary/50 shadow-[0_0_12px_var(--accent-primary-dim)]"
-                : "bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] border-[var(--aloft-line,var(--border-subtle))]"
+                : "bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] border-transparent md:border-[var(--aloft-line,var(--border-subtle))]"
             }`}
             title="Search in conversation"
+            aria-label="Search in conversation"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -222,8 +237,9 @@ export function ChatHeader({
           <button
             type="button"
             onClick={onOpenDetails}
-            className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] cursor-pointer"
+            className="w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-transparent md:border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-center cursor-pointer"
             title="Chat Details & Settings"
+            aria-label="Chat Details & Settings"
           >
             <Info className="w-4 h-4" />
           </button>
@@ -234,13 +250,17 @@ export function ChatHeader({
               onClick={onToggleSidePanel}
               aria-label="Toggle members panel"
               title="Members"
-              className="p-2 sm:p-2.5 rounded-xl bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-[var(--aloft-line,var(--border-subtle))] cursor-pointer"
+              className="w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-transparent md:border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-center cursor-pointer"
             >
               <Users className="w-4 h-4" />
             </button>
           )}
 
-          {!embedded && <ImmersiveModeButton variant="chat-header" />}
+          {!embedded && (
+            <div className="hidden md:inline-flex">
+              <ImmersiveModeButton variant="chat-header" />
+            </div>
+          )}
         </div>
       </div>
 

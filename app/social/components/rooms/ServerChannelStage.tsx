@@ -1,8 +1,20 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowLeft,
+  BarChart2,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Code2,
+  Copy,
+  CornerUpLeft,
+  Edit2,
+  Pin,
+  Plus,
   Search,
   SendHorizontal,
   SmilePlus,
@@ -21,6 +33,13 @@ import type {
 } from "@/lib/social-rooms";
 import { UserAvatar } from "@/app/components/UserAvatar";
 import { FocusPartySection } from "@/app/social/components/focus-party/FocusPartySection";
+import {
+  type PinnedMessageRecord,
+  PINS_UPDATED_EVENT,
+  readPinnedMessages,
+  togglePinnedMessage,
+  writePinnedMessages,
+} from "@/app/social/components/MessageItem";
 import { ChannelIcon } from "./ChannelsSidebar";
 import styles from "./ChannelsStage.module.css";
 
@@ -35,7 +54,19 @@ export interface ServerChannelStageProps {
   memberRoles?: Record<number, ServerRole | undefined>;
   /** Optional external reactions map: messageId -> { emoji -> userIds[] }. */
   reactionsByMessageId?: Record<string, Record<string, number[]>>;
-  onSendMessage: (serverId: string, channelId: string, content: string) => void;
+  onBack?: () => void;
+  onSendMessage: (
+    serverId: string,
+    channelId: string,
+    content: string,
+    replyToId?: string
+  ) => void;
+  onEditMessage?: (
+    serverId: string,
+    channelId: string,
+    messageId: string,
+    nextContent: string
+  ) => void;
   onDeleteMessage?: (serverId: string, channelId: string, messageId: string) => void;
   onToggleReaction?: (messageId: string, emoji: string) => void;
   onInvite: (serverId: string) => void;
@@ -44,8 +75,44 @@ export interface ServerChannelStageProps {
   onOpenProfile?: (username: string) => void;
 }
 
-const QUICK_EMOJIS = ["👍", "🔥", "✨", "📚", "💜"] as const;
+const QUICK_EMOJIS = ["❤️", "👍", "🔥", "😂", "✨", "📚"] as const;
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
+
+const QUICK_INSERTS = [
+  {
+    id: "checkin",
+    label: "Share Study Check-in",
+    icon: BookOpen,
+    template: "📚 **Study Check-in:** Focusing on ",
+  },
+  {
+    id: "code",
+    label: "Code / Formula Block",
+    icon: Code2,
+    template: "```\n\n```",
+  },
+  {
+    id: "poll",
+    label: "Quick Poll / Question",
+    icon: BarChart2,
+    template: "📊 **Quick Poll:** \n- Option A\n- Option B",
+  },
+] as const;
+
+function getDateSeparatorLabel(timestamp: number, localePrefs?: LocalePrefs): string {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return "";
+  const now = new Date();
+  if (date.toDateString() === now.toDateString()) return "Today";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return date.toLocaleDateString(localePrefs?.language || undefined, {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
+}
 
 function formatMessageTime(timestamp: number, localePrefs?: LocalePrefs): string {
   const date = new Date(timestamp);
@@ -71,7 +138,16 @@ function formatMessageHeaderStamp(timestamp: number, localePrefs?: LocalePrefs):
   return `${dayStr} ${timeStr}`;
 }
 
-export function ServerChannelStage({
+export function ServerChannelStage(props: ServerChannelStageProps) {
+  return (
+    <ServerChannelStageInner
+      key={`${props.server.id}:${props.channel.id}`}
+      {...props}
+    />
+  );
+}
+
+function ServerChannelStageInner({
   server,
   channel,
   currentUserId,
@@ -80,7 +156,9 @@ export function ServerChannelStage({
   sidePanelOpen = false,
   memberRoles,
   reactionsByMessageId,
+  onBack,
   onSendMessage,
+  onEditMessage,
   onDeleteMessage,
   onToggleReaction,
   onInvite,
@@ -95,7 +173,31 @@ export function ServerChannelStage({
     Record<string, Record<string, number[]>>
   >({});
   const [openReactionPickerId, setOpenReactionPickerId] = useState<string | null>(null);
+  const [replyingTo, setReplyingTo] = useState<ServerMessage | null>(null);
+  const [editingMessage, setEditingMessage] = useState<ServerMessage | null>(null);
+  const [actionSheetMsg, setActionSheetMsg] = useState<ServerMessage | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
+
+  const [quickInsertOpen, setQuickInsertOpen] = useState(false);
+  const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [pinsExpanded, setPinsExpanded] = useState(false);
+
+  const pinScopeKey = `srv:${server.id}:${channel.id}`;
+  const [pinnedMessages, setPinnedMessages] = useState<PinnedMessageRecord[]>(() =>
+    readPinnedMessages(pinScopeKey)
+  );
+
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
+  const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
+
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const longPressRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevMsgCountRef = useRef(server.messages[channel.id]?.length ?? 0);
+  const isNearBottomRef = useRef(true);
 
   const isPartyChannel = channel.kind === "voice" || channel.kind === "focus";
 
@@ -120,6 +222,12 @@ export function ServerChannelStage({
     [server.messages, channel.id]
   );
 
+  const messagesById = useMemo(() => {
+    const map = new Map<string, ServerMessage>();
+    for (const m of messages) map.set(m.id, m);
+    return map;
+  }, [messages]);
+
   const filteredMessages = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return messages;
@@ -131,18 +239,148 @@ export function ServerChannelStage({
     );
   }, [messages, searchQuery]);
 
+  // Sync pinned messages across components
   useEffect(() => {
-    if (!isPartyChannel && !searchQuery) {
+    const syncPins = () => setPinnedMessages(readPinnedMessages(pinScopeKey));
+    syncPins();
+    const handleCustom = (e: Event) => {
+      const detail = (e as CustomEvent<{ scopeKey?: string }>).detail;
+      if (!detail?.scopeKey || detail.scopeKey === pinScopeKey) {
+        syncPins();
+      }
+    };
+    window.addEventListener(PINS_UPDATED_EVENT, handleCustom);
+    window.addEventListener("storage", syncPins);
+    return () => {
+      window.removeEventListener(PINS_UPDATED_EVENT, handleCustom);
+      window.removeEventListener("storage", syncPins);
+    };
+  }, [pinScopeKey]);
+
+  const pinnedIdSet = useMemo(
+    () => new Set(pinnedMessages.map((p) => String(p.id))),
+    [pinnedMessages]
+  );
+
+  // Auto-resize composer textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const maxH = typeof window !== "undefined" && window.innerWidth < 768 ? 104 : 140;
+    el.style.height = `${Math.min(el.scrollHeight, maxH)}px`;
+  }, [draft]);
+
+  useEffect(() => {
+    if (isPartyChannel || searchQuery) return;
+    const delta = messages.length - prevMsgCountRef.current;
+    prevMsgCountRef.current = messages.length;
+    if (isNearBottomRef.current) {
       feedEndRef.current?.scrollIntoView({ block: "end" });
+      setUnreadWhileScrolled(0);
+    } else if (delta > 0) {
+      setUnreadWhileScrolled((prev) => prev + delta);
     }
   }, [messages.length, channel.id, isPartyChannel, searchQuery]);
+
+  const handleFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = distance <= 100;
+    const scrolledFarUp = distance > 160;
+    setIsScrolledUp(scrolledFarUp);
+    if (!scrolledFarUp) setUnreadWhileScrolled(0);
+  };
+
+  const scrollToLatest = () => {
+    feedEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    setUnreadWhileScrolled(0);
+    setIsScrolledUp(false);
+  };
+
+  const scrollToMessage = (messageId: string) => {
+    const el = document.getElementById(`srv-msg-${messageId}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setHighlightedMsgId(messageId);
+    setTimeout(() => setHighlightedMsgId((cur) => (cur === messageId ? null : cur)), 1500);
+  };
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = draft.trim();
     if (!trimmed) return;
-    onSendMessage(server.id, channel.id, trimmed);
+    if (editingMessage && onEditMessage) {
+      onEditMessage(server.id, channel.id, editingMessage.id, trimmed);
+      setEditingMessage(null);
+    } else {
+      isNearBottomRef.current = true;
+      onSendMessage(server.id, channel.id, trimmed, replyingTo?.id);
+      setReplyingTo(null);
+    }
     setDraft("");
+    setQuickInsertOpen(false);
+    setComposerEmojiOpen(false);
+  };
+
+  const handleTogglePin = useCallback(
+    (msg: ServerMessage) => {
+      const authorName =
+        server.nicknames[msg.authorId] || msg.authorName || msg.authorUsername;
+      const next = togglePinnedMessage(pinScopeKey, {
+        id: msg.id,
+        authorName,
+        content: msg.content,
+        createdAt: msg.createdAt,
+      });
+      setPinnedMessages(next);
+    },
+    [pinScopeKey, server.nicknames]
+  );
+
+  const handleUnpinById = useCallback(
+    (id: string) => {
+      const next = pinnedMessages.filter((p) => String(p.id) !== String(id));
+      writePinnedMessages(pinScopeKey, next);
+      setPinnedMessages(next);
+    },
+    [pinScopeKey, pinnedMessages]
+  );
+
+  const handleCopyText = async (msg: ServerMessage) => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedId(msg.id);
+      setTimeout(() => {
+        setCopiedId(null);
+        setActionSheetMsg(null);
+      }, 900);
+    } catch {
+      setActionSheetMsg(null);
+    }
+  };
+
+  const startReply = (msg: ServerMessage) => {
+    setEditingMessage(null);
+    setReplyingTo(msg);
+    setActionSheetMsg(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const startEdit = (msg: ServerMessage) => {
+    setReplyingTo(null);
+    setEditingMessage(msg);
+    setDraft(msg.content);
+    setActionSheetMsg(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const clearLongPress = () => {
+    if (longPressRef.current) {
+      clearTimeout(longPressRef.current);
+      longPressRef.current = null;
+    }
   };
 
   const handleToggleReaction = (messageId: string, emoji: string) => {
@@ -180,6 +418,17 @@ export function ServerChannelStage({
       {/* Channel Header */}
       <header className={styles.stageHeader}>
         <div className={styles.stageTitleGroup}>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className={styles.iconBtn}
+              aria-label="Back to channels"
+              title="Back"
+            >
+              <ArrowLeft size={16} />
+            </button>
+          )}
           <ChannelIcon channel={channel} size={18} />
           <h1
             id="server-channel-heading"
@@ -215,7 +464,7 @@ export function ServerChannelStage({
           <button
             type="button"
             onClick={() => onInvite(server.id)}
-            className={styles.btnSecondary}
+            className={`${styles.btnSecondary} ${styles.desktopOnlyAction}`}
             style={{ height: 32, padding: "0 11px", fontSize: 12.5 }}
           >
             <UserPlus size={14} />
@@ -225,7 +474,7 @@ export function ServerChannelStage({
           <button
             type="button"
             onClick={() => onExportCode(server.id)}
-            className={styles.btnSecondary}
+            className={`${styles.btnSecondary} ${styles.desktopOnlyAction}`}
             style={{ height: 32, padding: "0 11px", fontSize: 12.5 }}
           >
             <Code2 size={14} />
@@ -291,8 +540,61 @@ export function ServerChannelStage({
             </div>
           )}
 
+          {/* Pinned Messages Banner */}
+          {pinnedMessages.length > 0 && (
+            <div className={styles.pinnedBanner}>
+              <button
+                type="button"
+                onClick={() => setPinsExpanded((prev) => !prev)}
+                className={styles.pinnedBannerTrigger}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Pin size={13} style={{ color: "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))" }} />
+                  <span>{pinnedMessages.length} pinned</span>
+                </span>
+                {pinsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </button>
+              {pinsExpanded && (
+                <div className={styles.pinnedBannerList}>
+                  {pinnedMessages.map((pin) => (
+                    <div key={pin.id} className={styles.pinnedBannerItem}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          scrollToMessage(String(pin.id));
+                          setPinsExpanded(false);
+                        }}
+                        className="flex-1 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer truncate"
+                        style={{ color: "var(--aloft-ink, var(--text-primary))" }}
+                      >
+                        <strong className="mr-1.5">{pin.authorName}:</strong>
+                        <span style={{ color: "var(--aloft-ink-soft, var(--text-secondary))" }}>
+                          {pin.content}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUnpinById(String(pin.id))}
+                        className={styles.sectionPlusBtn}
+                        aria-label="Unpin message"
+                      >
+                        <X size={12} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Grouped Message Feed */}
-          <div className={styles.messagesFeed} role="log" aria-label={`#${channel.name} messages`}>
+          <div
+            ref={feedRef}
+            onScroll={handleFeedScroll}
+            className={styles.messagesFeed}
+            role="log"
+            aria-label={`#${channel.name} messages`}
+          >
             <div className={styles.channelIntro}>
               <div className="flex items-center gap-2">
                 <ChannelIcon channel={channel} size={20} />
@@ -322,8 +624,13 @@ export function ServerChannelStage({
             ) : (
               filteredMessages.map((msg, idx) => {
                 const prev = idx > 0 ? filteredMessages[idx - 1] : null;
+                const isNewDay =
+                  !prev ||
+                  new Date(prev.createdAt).toDateString() !==
+                    new Date(msg.createdAt).toDateString();
                 const isGrouped =
                   Boolean(prev) &&
+                  !isNewDay &&
                   prev!.authorId === msg.authorId &&
                   msg.createdAt - prev!.createdAt < GROUP_WINDOW_MS;
                 const displayName =
@@ -337,158 +644,393 @@ export function ServerChannelStage({
                 );
                 const isOwn = currentUserId !== null && msg.authorId === currentUserId;
                 const pickerOpen = openReactionPickerId === msg.id;
+                const isPinned = pinnedIdSet.has(String(msg.id));
+                const repliedMsg = msg.replyToId
+                  ? messagesById.get(msg.replyToId)
+                  : undefined;
+                const repliedAuthor = repliedMsg
+                  ? server.nicknames[repliedMsg.authorId] ||
+                    repliedMsg.authorName ||
+                    repliedMsg.authorUsername
+                  : "";
 
                 return (
-                  <div
-                    key={msg.id}
-                    className={`${styles.messageRow} ${
-                      !isGrouped ? styles.messageGroupStart : ""
-                    }`}
-                  >
-                    {/* Hover Actions */}
-                    <div className={styles.messageActionsHover}>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOpenReactionPickerId(pickerOpen ? null : msg.id)
-                        }
-                        className={styles.sectionPlusBtn}
-                        aria-label="Add reaction"
-                        title="Add reaction"
-                      >
-                        <SmilePlus size={14} />
-                      </button>
+                  <React.Fragment key={msg.id}>
+                    {isNewDay && (
+                      <div className={styles.dateDivider}>
+                        <span className={styles.dateDividerLine} />
+                        <span className={styles.dateDividerPill}>
+                          {getDateSeparatorLabel(msg.createdAt, localePrefs)}
+                        </span>
+                        <span className={styles.dateDividerLine} />
+                      </div>
+                    )}
 
-                      {pickerOpen && (
-                        <div className="flex items-center gap-0.5 px-1">
-                          {QUICK_EMOJIS.map((emoji) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              onClick={() => handleToggleReaction(msg.id, emoji)}
-                              className={styles.sectionPlusBtn}
-                              aria-label={`React with ${emoji}`}
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      {isOwn && onDeleteMessage && (
+                    <div
+                      id={`srv-msg-${msg.id}`}
+                      onTouchStart={() => {
+                        clearLongPress();
+                        longPressRef.current = setTimeout(() => {
+                          setActionSheetMsg(msg);
+                        }, 420);
+                      }}
+                      onTouchMove={clearLongPress}
+                      onTouchEnd={clearLongPress}
+                      onClick={(e) => {
+                        if (typeof window === "undefined" || window.innerWidth >= 768) return;
+                        const target = e.target as HTMLElement | null;
+                        if (target?.closest("a, button")) return;
+                        setActionSheetMsg(msg);
+                      }}
+                      className={`${styles.messageRow} ${
+                        !isGrouped ? styles.messageGroupStart : ""
+                      } ${highlightedMsgId === msg.id ? styles.messageFlashHighlight : ""}`}
+                    >
+                      {/* Hover Actions (Desktop) */}
+                      <div className={styles.messageActionsHover}>
                         <button
                           type="button"
                           onClick={() =>
-                            onDeleteMessage(server.id, channel.id, msg.id)
+                            setOpenReactionPickerId(pickerOpen ? null : msg.id)
                           }
                           className={styles.sectionPlusBtn}
-                          aria-label="Delete message"
-                          title="Delete message"
-                          style={{ color: "var(--aloft-critical, var(--status-red))" }}
+                          aria-label="Add reaction"
+                          title="Add reaction"
                         >
-                          <Trash2 size={14} />
+                          <SmilePlus size={14} />
                         </button>
-                      )}
-                    </div>
 
-                    {isGrouped ? (
-                      <span className={`${styles.messageHoverTime} ${styles.instrumentReadout}`}>
-                        {formatMessageTime(msg.createdAt, localePrefs)}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onOpenProfile?.(msg.authorUsername)}
-                        className="bg-transparent border-0 p-0 cursor-pointer shrink-0 mt-0.5"
-                        aria-label={`View ${displayName} profile`}
-                      >
-                        <UserAvatar
-                          src={msg.authorAvatarUrl}
-                          name={displayName}
-                          username={msg.authorUsername}
-                          size={36}
-                          fallbackClassName={styles.avatarFallback}
-                        />
-                      </button>
-                    )}
-
-                    <div className="flex-1 min-w-0">
-                      {!isGrouped && (
-                        <div className="flex items-baseline gap-2 flex-wrap mb-0.5">
-                          <button
-                            type="button"
-                            onClick={() => onOpenProfile?.(msg.authorUsername)}
-                            className="bg-transparent border-0 p-0 font-semibold text-[13.5px] cursor-pointer hover:underline"
-                            style={{
-                              color: role?.colour ?? "var(--aloft-ink, var(--text-primary))",
-                            }}
-                          >
-                            {displayName}
-                          </button>
-
-                          {role && (
-                            <span
-                              className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                              style={{
-                                border: `1px solid ${role.colour}`,
-                                color: role.colour,
-                              }}
-                            >
-                              {role.name}
-                            </span>
-                          )}
-
-                          <span
-                            className={`${styles.instrumentReadout} text-[11px]`}
-                            style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                          >
-                            {formatMessageHeaderStamp(msg.createdAt, localePrefs)}
-                          </span>
-                        </div>
-                      )}
-
-                      <p
-                        className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
-                        style={{ color: "var(--aloft-ink, var(--text-primary))" }}
-                      >
-                        {msg.content}
-                      </p>
-
-                      {reactionEntries.length > 0 && (
-                        <div className={styles.reactionRow}>
-                          {reactionEntries.map(([emoji, users]) => {
-                            const reacted = users.includes(currentUserId ?? 0);
-                            return (
+                        {pickerOpen && (
+                          <div className="flex items-center gap-0.5 px-1">
+                            {QUICK_EMOJIS.map((emoji) => (
                               <button
                                 key={emoji}
                                 type="button"
                                 onClick={() => handleToggleReaction(msg.id, emoji)}
-                                className={`${styles.reactionPill} ${
-                                  reacted ? styles.reactionPillActive : ""
-                                }`}
-                                aria-pressed={reacted}
+                                className={styles.sectionPlusBtn}
+                                aria-label={`React with ${emoji}`}
                               >
-                                <span>{emoji}</span>
-                                <span className={styles.instrumentReadout}>
-                                  {users.length}
-                                </span>
+                                {emoji}
                               </button>
-                            );
-                          })}
-                        </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => startReply(msg)}
+                          className={styles.sectionPlusBtn}
+                          aria-label="Reply"
+                          title="Reply"
+                        >
+                          <CornerUpLeft size={14} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(msg)}
+                          className={styles.sectionPlusBtn}
+                          aria-label={isPinned ? "Unpin message" : "Pin message"}
+                          title={isPinned ? "Unpin message" : "Pin message"}
+                          style={
+                            isPinned
+                              ? {
+                                  color:
+                                    "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))",
+                                }
+                              : undefined
+                          }
+                        >
+                          <Pin size={14} />
+                        </button>
+
+                        {isOwn && onEditMessage && (
+                          <button
+                            type="button"
+                            onClick={() => startEdit(msg)}
+                            className={styles.sectionPlusBtn}
+                            aria-label="Edit message"
+                            title="Edit message"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                        )}
+
+                        {isOwn && onDeleteMessage && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDeleteMessage(server.id, channel.id, msg.id)
+                            }
+                            className={styles.sectionPlusBtn}
+                            aria-label="Delete message"
+                            title="Delete message"
+                            style={{ color: "var(--aloft-critical, var(--status-red))" }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+
+                      {isGrouped ? (
+                        <span className={`${styles.messageHoverTime} ${styles.instrumentReadout}`}>
+                          {formatMessageTime(msg.createdAt, localePrefs)}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onOpenProfile?.(msg.authorUsername)}
+                          className="bg-transparent border-0 p-0 cursor-pointer shrink-0 mt-0.5"
+                          aria-label={`View ${displayName} profile`}
+                        >
+                          <UserAvatar
+                            src={msg.authorAvatarUrl}
+                            name={displayName}
+                            username={msg.authorUsername}
+                            size={36}
+                            fallbackClassName={styles.avatarFallback}
+                          />
+                        </button>
                       )}
+
+                      <div className="flex-1 min-w-0">
+                        {repliedMsg && (
+                          <button
+                            type="button"
+                            onClick={() => scrollToMessage(repliedMsg.id)}
+                            className={styles.replyQuote}
+                          >
+                            <CornerUpLeft size={12} className="shrink-0" />
+                            <span className={styles.replyQuoteAuthor}>@{repliedAuthor}</span>
+                            <span className={styles.replyQuoteText}>{repliedMsg.content}</span>
+                          </button>
+                        )}
+
+                        {!isGrouped && (
+                          <div className="flex items-baseline gap-2 flex-wrap mb-0.5">
+                            <button
+                              type="button"
+                              onClick={() => onOpenProfile?.(msg.authorUsername)}
+                              className="bg-transparent border-0 p-0 font-semibold text-[13.5px] cursor-pointer hover:underline"
+                              style={{
+                                color: role?.colour ?? "var(--aloft-ink, var(--text-primary))",
+                              }}
+                            >
+                              {displayName}
+                            </button>
+
+                            {role && (
+                              <span
+                                className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                style={{
+                                  border: `1px solid ${role.colour}`,
+                                  color: role.colour,
+                                }}
+                              >
+                                {role.name}
+                              </span>
+                            )}
+
+                            <span
+                              className={`${styles.instrumentReadout} text-[11px]`}
+                              style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                            >
+                              {formatMessageHeaderStamp(msg.createdAt, localePrefs)}
+                            </span>
+
+                            {isPinned && (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[10px] font-semibold"
+                                style={{
+                                  color:
+                                    "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))",
+                                }}
+                              >
+                                <Pin size={10} />
+                                Pinned
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        <p
+                          className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
+                          style={{ color: "var(--aloft-ink, var(--text-primary))" }}
+                        >
+                          {msg.content}
+                          {msg.editedAt && (
+                            <span
+                              className="ml-1.5 text-[10.5px]"
+                              style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                            >
+                              (edited)
+                            </span>
+                          )}
+                        </p>
+
+                        {reactionEntries.length > 0 && (
+                          <div className={styles.reactionRow}>
+                            {reactionEntries.map(([emoji, users]) => {
+                              const reacted = users.includes(currentUserId ?? 0);
+                              return (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  onClick={() => handleToggleReaction(msg.id, emoji)}
+                                  className={`${styles.reactionPill} ${
+                                    reacted ? styles.reactionPillActive : ""
+                                  }`}
+                                  aria-pressed={reacted}
+                                >
+                                  <span>{emoji}</span>
+                                  <span className={styles.instrumentReadout}>
+                                    {users.length}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </React.Fragment>
                 );
               })
             )}
             <div ref={feedEndRef} />
           </div>
 
+          {/* Floating Scroll-to-Bottom Pill */}
+          {isScrolledUp && (
+            <div className={styles.scrollBottomWrap}>
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                className={styles.scrollBottomPill}
+              >
+                <ArrowDown size={14} />
+                <span>Jump to latest</span>
+                {unreadWhileScrolled > 0 && (
+                  <span className={styles.scrollBottomBadge}>
+                    {unreadWhileScrolled}
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
           {/* Composer */}
           <div className={styles.composerWrap}>
+            {(replyingTo || editingMessage) && (
+              <div className={styles.composerBanner}>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {editingMessage ? (
+                    <>
+                      <Edit2 size={13} className="shrink-0" />
+                      <span className="font-semibold">Editing message</span>
+                    </>
+                  ) : (
+                    <>
+                      <CornerUpLeft size={13} className="shrink-0" />
+                      <span>Replying to</span>
+                      <strong className="truncate">
+                        {server.nicknames[replyingTo!.authorId] ||
+                          replyingTo!.authorName ||
+                          replyingTo!.authorUsername}
+                        :
+                      </strong>
+                      <span className="truncate opacity-80">{replyingTo!.content}</span>
+                    </>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplyingTo(null);
+                    if (editingMessage) {
+                      setEditingMessage(null);
+                      setDraft("");
+                    }
+                  }}
+                  className={styles.sectionPlusBtn}
+                  aria-label="Cancel"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            {quickInsertOpen && (
+              <div className={styles.quickInsertPopover}>
+                {QUICK_INSERTS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setDraft((prev) =>
+                          prev.trim() ? `${prev}\n${item.template}` : item.template
+                        );
+                        setQuickInsertOpen(false);
+                        textareaRef.current?.focus();
+                      }}
+                      className={styles.quickInsertItem}
+                    >
+                      <Icon
+                        size={15}
+                        style={{
+                          color:
+                            "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))",
+                        }}
+                      />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {composerEmojiOpen && (
+              <div
+                className={styles.quickInsertPopover}
+                style={{ left: "auto", right: 12, width: "auto" }}
+              >
+                <div className="flex items-center gap-1 p-1">
+                  {QUICK_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        setDraft((prev) => prev + emoji);
+                        setComposerEmojiOpen(false);
+                        textareaRef.current?.focus();
+                      }}
+                      className="w-9 h-9 rounded-lg flex items-center justify-center text-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer border-0 bg-transparent"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <form onSubmit={handleSubmit} className={styles.composerForm}>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickInsertOpen((p) => !p);
+                  setComposerEmojiOpen(false);
+                }}
+                className={styles.sectionPlusBtn}
+                aria-label="Quick insert"
+                title="Quick insert"
+              >
+                <Plus size={18} />
+              </button>
+
               <textarea
+                ref={textareaRef}
                 rows={1}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
@@ -502,6 +1044,20 @@ export function ServerChannelStage({
                 aria-label={`Message #${channel.name}`}
                 className={styles.composerInput}
               />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setComposerEmojiOpen((p) => !p);
+                  setQuickInsertOpen(false);
+                }}
+                className={styles.sectionPlusBtn}
+                aria-label="Insert emoji"
+                title="Insert emoji"
+              >
+                <SmilePlus size={18} />
+              </button>
+
               <button
                 type="submit"
                 disabled={!draft.trim()}
@@ -513,6 +1069,126 @@ export function ServerChannelStage({
               </button>
             </form>
           </div>
+
+          {/* Mobile Touch-First Message Action Sheet */}
+          {actionSheetMsg && (
+            <div
+              className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
+              onClick={() => {
+                setActionSheetMsg(null);
+                setConfirmDeleteId(null);
+              }}
+            >
+              <div
+                className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
+                  {QUICK_EMOJIS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      onClick={() => {
+                        handleToggleReaction(actionSheetMsg.id, emoji);
+                        setActionSheetMsg(null);
+                      }}
+                      className="flex-1 h-10 rounded-xl flex items-center justify-center text-xl hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => startReply(actionSheetMsg)}
+                    className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                  >
+                    <CornerUpLeft className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                    <span>Reply</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyText(actionSheetMsg)}
+                    className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                  >
+                    {copiedId === actionSheetMsg.id ? (
+                      <Check className="w-4 h-4 text-[color:var(--aloft-positive,var(--status-green,#10b981))]" />
+                    ) : (
+                      <Copy className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                    )}
+                    <span>{copiedId === actionSheetMsg.id ? "Copied!" : "Copy Text"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTogglePin(actionSheetMsg);
+                      setActionSheetMsg(null);
+                    }}
+                    className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                  >
+                    <Pin className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
+                    <span>
+                      {pinnedIdSet.has(String(actionSheetMsg.id))
+                        ? "Unpin Message"
+                        : "Pin Message"}
+                    </span>
+                  </button>
+
+                  {currentUserId !== null &&
+                    actionSheetMsg.authorId === currentUserId &&
+                    onEditMessage && (
+                      <button
+                        type="button"
+                        onClick={() => startEdit(actionSheetMsg)}
+                        className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                      >
+                        <Edit2 className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                        <span>Edit Message</span>
+                      </button>
+                    )}
+
+                  {currentUserId !== null &&
+                    actionSheetMsg.authorId === currentUserId &&
+                    onDeleteMessage &&
+                    (confirmDeleteId === actionSheetMsg.id ? (
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onDeleteMessage(server.id, channel.id, actionSheetMsg.id);
+                            setConfirmDeleteId(null);
+                            setActionSheetMsg(null);
+                          }}
+                          className="flex-1 py-2.5 rounded-xl bg-rose-500/15 text-[var(--aloft-critical,var(--status-red,#f43f5e))] font-semibold text-sm cursor-pointer"
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-4 py-2.5 rounded-xl bg-[var(--aloft-sunken,var(--surface-2))] text-[var(--aloft-ink-soft,var(--text-secondary))] text-sm cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(actionSheetMsg.id)}
+                        className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-critical,var(--status-red,#f43f5e))] hover:bg-rose-500/10 cursor-pointer text-left"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Delete Message</span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
     </section>

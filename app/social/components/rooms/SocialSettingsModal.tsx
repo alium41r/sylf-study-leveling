@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -320,6 +320,22 @@ export function SocialSettingsModal(props: SocialSettingsModalProps) {
   );
 }
 
+function subscribeMobileMedia(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function getMobileMediaSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
 function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }) {
   const {
     titleId,
@@ -347,6 +363,11 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
   } = props;
 
   const { user, refreshStats, logout } = useAuth();
+  const isMobileViewport = useSyncExternalStore(
+    subscribeMobileMedia,
+    getMobileMediaSnapshot,
+    () => false
+  );
   const [mobileView, setMobileView] = useState<"menu" | "detail">("detail");
   const [connections, setConnections] = useState<ConnectionItem[] | null>(null);
   const [connectionsError, setConnectionsError] = useState<string | null>(null);
@@ -412,67 +433,93 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
       </div>
 
       <div className={styles.body} data-mobile-view={mobileView}>
-        {/* ─── Left Navigation Rail ───────────────────────────── */}
-        <aside className={styles.rail} aria-label="Settings categories">
-          <div className={styles.railScroll}>
-            {user && (
-              <div className={styles.userMiniCard}>
-                <div className={styles.avatarWrap}>
-                  <UserAvatar
-                    src={user.avatarUrl}
-                    name={user.name}
-                    username={user.username}
-                    size="md"
-                    shape="circle"
-                  />
-                  <span
-                    className={styles.presenceDot}
-                    style={{ background: presenceDotColor(profileCard.status) }}
-                    title={profileCard.status}
-                  />
-                </div>
-                <div className={styles.userMeta}>
-                  <span className={styles.userDisplay}>{user.name || user.username}</span>
-                  <span className={styles.userHandle}>{user.username}</span>
-                </div>
-              </div>
+        {/* ─── Mobile Horizontal Tab Strip (<768px) ───────────── */}
+        {isMobileViewport && (
+          <nav className={styles.mobileTabStrip} aria-label="Settings sections">
+            {NAV_GROUPS.flatMap((group) =>
+              group.items.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectTab(item.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`${styles.mobileTabBtn} ${active ? styles.mobileTabBtnActive : ""}`}
+                  >
+                    <Icon size={14} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })
             )}
+          </nav>
+        )}
 
-            {NAV_GROUPS.map((group) => (
-              <div key={group.label} className={styles.navGroup}>
-                <div className={styles.navGroupLabel}>{group.label}</div>
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleSelectTab(item.id)}
-                      aria-current={active ? "page" : undefined}
-                      className={`${styles.navBtn} ${active ? styles.navBtnActive : ""}`}
-                    >
-                      {active && <span className={styles.navMarker} aria-hidden="true" />}
-                      <Icon size={15} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
+        {/* ─── Left Navigation Rail (>=768px) ─────────────────── */}
+        {!isMobileViewport && (
+          <aside className={styles.rail} aria-label="Settings categories">
+            <div className={styles.railScroll}>
+              {user && (
+                <div className={styles.userMiniCard}>
+                  <div className={styles.avatarWrap}>
+                    <UserAvatar
+                      src={user.avatarUrl}
+                      name={user.name}
+                      username={user.username}
+                      size="md"
+                      shape="circle"
+                    />
+                    <span
+                      className={styles.presenceDot}
+                      style={{ background: presenceDotColor(profileCard.status) }}
+                      title={profileCard.status}
+                    />
+                  </div>
+                  <div className={styles.userMeta}>
+                    <span className={styles.userDisplay}>{user.name || user.username}</span>
+                    <span className={styles.userHandle}>{user.username}</span>
+                  </div>
+                </div>
+              )}
 
-          <div className={styles.railFooter}>
-            <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
-              <LogOut size={15} />
-              <span>Log out</span>
-            </button>
-            <Link href="/settings" onClick={onClose} className={styles.systemHubLink}>
-              <span>Open System Hub</span>
-              <ExternalLink size={12} />
-            </Link>
-          </div>
-        </aside>
+              {NAV_GROUPS.map((group) => (
+                <div key={group.label} className={styles.navGroup}>
+                  <div className={styles.navGroupLabel}>{group.label}</div>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectTab(item.id)}
+                        aria-current={active ? "page" : undefined}
+                        className={`${styles.navBtn} ${active ? styles.navBtnActive : ""}`}
+                      >
+                        {active && <span className={styles.navMarker} aria-hidden="true" />}
+                        <Icon size={15} />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+
+            <div className={styles.railFooter}>
+              <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
+                <LogOut size={15} />
+                <span>Log out</span>
+              </button>
+              <Link href="/settings" onClick={onClose} className={styles.systemHubLink}>
+                <span>Open System Hub</span>
+                <ExternalLink size={12} />
+              </Link>
+            </div>
+          </aside>
+        )}
 
         {/* ─── Right Detail Pane ──────────────────────────────── */}
         <main className={styles.detail}>
@@ -538,6 +585,19 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
             <LanguageTab localePrefs={localePrefs} onChangeLocalePrefs={onChangeLocalePrefs} />
           )}
           {activeTab === "about" && <AboutTab onClose={onClose} />}
+
+          {isMobileViewport && (
+            <div className={styles.mobileAccountFooter}>
+              <Link href="/settings" onClick={onClose} className={styles.systemHubLink}>
+                <span>Open System Hub</span>
+                <ExternalLink size={12} />
+              </Link>
+              <button type="button" className={styles.logoutBtn} onClick={handleLogout}>
+                <LogOut size={15} />
+                <span>Log out</span>
+              </button>
+            </div>
+          )}
         </main>
       </div>
     </>

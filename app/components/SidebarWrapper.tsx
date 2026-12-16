@@ -49,6 +49,7 @@ export default function SidebarWrapper() {
   const pathname = usePathname();
   const isPublicPage = !showsSpacesNavigation(pathname);
   const isChatPage = pathname.startsWith("/social/chat");
+  const isSocialRoute = pathname === "/social" || pathname.startsWith("/social/");
   const routeSpace = spaceForPath(pathname);
 
   const [selectedSpace, setSelectedSpace] = useState<SpaceId>(routeSpace);
@@ -97,8 +98,8 @@ export default function SidebarWrapper() {
         }}
       />
 
-      {/* ─── Mobile Compact Top Bar & Space Switcher Popover (Hidden on chat page) ─── */}
-      {!isChatPage && (
+      {/* ─── Mobile Compact Top Bar & Space Switcher Popover (Hidden on Social routes) ─── */}
+      {!isSocialRoute && (
         <>
           <MobileTopBar
             activeSpace={selectedSpace}
@@ -112,16 +113,19 @@ export default function SidebarWrapper() {
             onSelectSpace={handleSelectSpace}
             onClose={() => setIsSwitcherOpen(false)}
           />
-
-          <MobileBottomNav
-            space={selectedSpace}
-            activeDestination={destinationForPath(pathname)}
-            isAdmin={isAdmin}
-            resources={resources}
-            userId={user?.id}
-            onSelectSpace={handleSelectSpace}
-          />
         </>
+      )}
+
+      {/* ─── Mobile Bottom Navigation (Hidden on /social/chat; dynamically hidden in Chat Focus Mode via CSS) ─── */}
+      {!isChatPage && (
+        <MobileBottomNav
+          space={selectedSpace}
+          activeDestination={destinationForPath(pathname)}
+          isAdmin={isAdmin}
+          resources={resources}
+          userId={user?.id}
+          onSelectSpace={handleSelectSpace}
+        />
       )}
     </>
   );

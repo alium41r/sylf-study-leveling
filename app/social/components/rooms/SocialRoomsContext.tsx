@@ -30,6 +30,7 @@ import {
   createFreshServer,
   createServerFromDsl,
   deleteFolder,
+  editChannelMessage,
   joinServerByInvite,
   loadAppearanceState,
   loadArrangeState,
@@ -60,6 +61,8 @@ import {
   type ChatFolder,
   type LayoutMode,
   type LocalePrefs,
+  type MobileBrowseSpace,
+  type MobileScreenStage,
   type PanelMode,
   type PresetId,
   type ProfileCardPrefs,
@@ -291,6 +294,11 @@ export interface SocialRoomsContextValue {
   setQuickSearchOpen: (open: boolean) => void;
   mobileDrawerOpen: boolean;
   setMobileDrawerOpen: (open: boolean) => void;
+  mobileScreen: MobileScreenStage;
+  setMobileScreen: (stage: MobileScreenStage) => void;
+  browseSpace: MobileBrowseSpace;
+  setBrowseSpace: (space: MobileBrowseSpace) => void;
+  returnToMobileBrowse: () => void;
   pendingInviteCode: string | null;
   setPendingInviteCode: (code: string | null) => void;
 
@@ -323,6 +331,7 @@ export interface SocialRoomsContextValue {
   ) => { ok: true; server: StudyServer; alreadyJoined: boolean } | { ok: false; error: string };
   leaveOrDeleteServer: (serverId: string) => void;
   sendServerMessage: (serverId: string, channelId: string, content: string, replyToId?: string) => void;
+  editServerMessage: (serverId: string, channelId: string, messageId: string, nextContent: string) => void;
   deleteServerMessage: (serverId: string, channelId: string, messageId: string) => void;
   updateServerNickname: (serverId: string, nickname: string) => void;
   addServerChannel: (serverId: string, categoryId: string, channel: ServerChannel) => void;
@@ -413,6 +422,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const [inspectedWidget, setInspectedWidget] = useState<WidgetId | null>(null);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileScreen, setMobileScreen] = useState<MobileScreenStage>(() => {
+    if (chatParam) {
+      const parsedId = Number(chatParam);
+      if (Number.isSafeInteger(parsedId) && parsedId > 0) return "chat";
+    }
+    if (tabParam === "party") return "chat";
+    return "browse";
+  });
+  const [browseSpace, setBrowseSpace] = useState<MobileBrowseSpace>({ kind: "dms" });
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => inviteParam);
 
   const lastSyncedQueryKeyRef = useRef<string>(currentQueryKey);
@@ -432,6 +450,8 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         const parsedId = Number(chatParam);
         if (Number.isSafeInteger(parsedId) && parsedId > 0) {
           setFocusPartyView(false);
+          setBrowseSpace({ kind: "dms" });
+          setMobileScreen("chat");
           setActiveViewState((prev) =>
             prev.kind === "dm" && prev.conversationId === parsedId
               ? prev
@@ -442,6 +462,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       }
       if (tabParam === "party") {
         setFocusPartyView(true);
+        setMobileScreen("chat");
         setActiveViewState((prev) => (prev.kind === "friends" ? prev : { kind: "friends" }));
         return;
       }
@@ -451,6 +472,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       }
       // Browser navigation to /social or /social?tab=friends|messages (no ?chat=) exits active DM/party
       setFocusPartyView(false);
+      setMobileScreen("browse");
       setActiveViewState((prev) => (prev.kind === "dm" ? { kind: "friends" } : prev));
     });
 
@@ -819,6 +841,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       setFocusPartyView(false);
       setActiveViewState(view);
       setMobileDrawerOpen(false);
+      if (view.kind === "dm") {
+        setBrowseSpace({ kind: "dms" });
+        setMobileScreen("chat");
+      } else if (view.kind === "server") {
+        setBrowseSpace({ kind: "server", serverId: view.serverId });
+        setMobileScreen("chat");
+      } else {
+        setMobileScreen("browse");
+      }
       syncUrlForView(view, false);
     },
     [syncUrlForView]
@@ -832,8 +863,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     setFocusPartyView(true);
     setActiveViewState({ kind: "friends" });
     setMobileDrawerOpen(false);
+    setMobileScreen("chat");
     syncUrlForView({ kind: "friends" }, true);
   }, [syncUrlForView]);
+
+  const returnToMobileBrowse = useCallback(() => {
+    setFocusPartyView(false);
+    setMobileScreen("browse");
+    setMobileDrawerOpen(false);
+  }, []);
 
   const openDmView = useCallback(
     (conversationId: number) => {
@@ -1168,6 +1206,9 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       if (activeView.kind === "server" && activeView.serverId === serverId) {
         openFriendsView();
       }
+      setBrowseSpace((prev) =>
+        prev.kind === "server" && prev.serverId === serverId ? { kind: "dms" } : prev
+      );
     },
     [userIdKey, activeView, openFriendsView]
   );
@@ -1186,6 +1227,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       setServers(updated);
     },
     [user, userIdKey]
+  );
+
+  const editServerMessage = useCallback(
+    (serverId: string, channelId: string, messageId: string, nextContent: string) => {
+      if (!nextContent.trim()) return;
+      const updated = editChannelMessage(userIdKey, serverId, channelId, messageId, nextContent);
+      setServers(updated);
+    },
+    [userIdKey]
   );
 
   const deleteServerMessage = useCallback(
@@ -1402,6 +1452,11 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       setQuickSearchOpen,
       mobileDrawerOpen,
       setMobileDrawerOpen,
+      mobileScreen,
+      setMobileScreen,
+      browseSpace,
+      setBrowseSpace,
+      returnToMobileBrowse,
       pendingInviteCode,
       setPendingInviteCode,
       folders,
@@ -1421,6 +1476,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       joinServerByCode,
       leaveOrDeleteServer,
       sendServerMessage,
+      editServerMessage,
       deleteServerMessage,
       updateServerNickname,
       addServerChannel,
@@ -1496,6 +1552,9 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       closeModal,
       quickSearchOpen,
       mobileDrawerOpen,
+      mobileScreen,
+      browseSpace,
+      returnToMobileBrowse,
       pendingInviteCode,
       folders,
       addFolder,
@@ -1514,6 +1573,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       joinServerByCode,
       leaveOrDeleteServer,
       sendServerMessage,
+      editServerMessage,
       deleteServerMessage,
       updateServerNickname,
       addServerChannel,

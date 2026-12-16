@@ -1,9 +1,54 @@
 "use client";
 
-import React, { useState, memo, lazy, Suspense } from "react";
-import { Edit2, Trash2, Check, X, Clock, Shield } from "lucide-react";
+import React, { useState, useRef, memo, lazy, Suspense } from "react";
+import { Edit2, Trash2, Check, X, Clock, CornerUpLeft, Copy, Pin } from "lucide-react";
 
 const MarkdownRenderer = lazy(() => import("@/app/components/MarkdownRenderer"));
+
+export interface PinnedMessageRecord {
+  id: string;
+  authorName: string;
+  content: string;
+  createdAt: string | number;
+}
+
+export const PINS_STORAGE_PREFIX = "sylf_social_pins_v1:";
+export const PINS_UPDATED_EVENT = "sylf-social-pins-updated";
+
+export function readPinnedMessages(scopeKey: string): PinnedMessageRecord[] {
+  if (typeof window === "undefined" || !scopeKey) return [];
+  try {
+    const raw = window.localStorage.getItem(`${PINS_STORAGE_PREFIX}${scopeKey}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writePinnedMessages(scopeKey: string, pins: PinnedMessageRecord[]): void {
+  if (typeof window === "undefined" || !scopeKey) return;
+  try {
+    window.localStorage.setItem(`${PINS_STORAGE_PREFIX}${scopeKey}`, JSON.stringify(pins));
+    window.dispatchEvent(new CustomEvent(PINS_UPDATED_EVENT, { detail: { scopeKey } }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function togglePinnedMessage(
+  scopeKey: string,
+  record: PinnedMessageRecord
+): PinnedMessageRecord[] {
+  const current = readPinnedMessages(scopeKey);
+  const exists = current.some((p) => String(p.id) === String(record.id));
+  const next = exists
+    ? current.filter((p) => String(p.id) !== String(record.id))
+    : [record, ...current];
+  writePinnedMessages(scopeKey, next);
+  return next;
+}
 
 export interface MessageSender {
   id: number;
@@ -33,12 +78,31 @@ interface MessageItemProps {
   isGroup: boolean;
   isFirstInCluster?: boolean;
   isLastInCluster?: boolean;
+  isPinned?: boolean;
   onEdit: (messageId: number, newContent: string) => Promise<void>;
   onDelete: (messageId: number) => Promise<void>;
   onOpenProfile: (username: string) => void;
+  onReply?: (message: ChatMessage) => void;
+  onTogglePin?: (message: ChatMessage) => void;
 }
 
-const QUICK_REACTIONS = ["❤️", "👍", "🔥", "⚔️", "⚡", "🎯"];
+const QUICK_REACTIONS = ["❤️", "👍", "🔥", "😂", "✨", "📚"];
+
+const REPLY_PREFIX_REGEX = /^> \*\*(.+?):\*\* (.+)\n\n([\s\S]+)$/;
+
+function parseReplyQuote(content: string): {
+  quoteAuthor: string;
+  quotePreview: string;
+  body: string;
+} | null {
+  const match = content.match(REPLY_PREFIX_REGEX);
+  if (!match) return null;
+  return {
+    quoteAuthor: match[1],
+    quotePreview: match[2],
+    body: match[3],
+  };
+}
 
 const getRankColorStyles = (rank: string) => {
   switch (rank?.toUpperCase()) {
@@ -64,15 +128,22 @@ export const MessageItem = memo(function MessageItem({
   isGroup,
   isFirstInCluster = true,
   isLastInCluster = true,
+  isPinned = false,
   onEdit,
   onDelete,
   onOpenProfile,
+  onReply,
+  onTogglePin,
 }: MessageItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(message.content);
   const [isSaving, setIsSaving] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [reactions, setReactions] = useState<{ [emoji: string]: number }>({});
+  const [myReactions, setMyReactions] = useState<{ [emoji: string]: boolean }>({});
+  const [actionSheetOpen, setActionSheetOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleSaveEdit = async () => {
     if (!editContent.trim() || editContent.trim() === message.content) {
@@ -89,11 +160,60 @@ export const MessageItem = memo(function MessageItem({
   };
 
   const handleToggleReaction = (emoji: string) => {
-    setReactions((prev) => ({
+    const alreadyReacted = Boolean(myReactions[emoji]);
+    setMyReactions((prev) => ({
       ...prev,
-      [emoji]: (prev[emoji] || 0) + 1,
+      [emoji]: !alreadyReacted,
     }));
+    setReactions((prev) => {
+      const nextCount = (prev[emoji] || 0) + (alreadyReacted ? -1 : 1);
+      if (nextCount <= 0) {
+        const rest = { ...prev };
+        delete rest[emoji];
+        return rest;
+      }
+      return { ...prev, [emoji]: nextCount };
+    });
   };
+
+  const handleCopyText = async () => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => {
+        setCopied(false);
+        setActionSheetOpen(false);
+      }, 900);
+    } catch {
+      setActionSheetOpen(false);
+    }
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleTouchStart = () => {
+    if (isEditing) return;
+    clearLongPress();
+    longPressTimerRef.current = setTimeout(() => {
+      setActionSheetOpen(true);
+    }, 420);
+  };
+
+  const handleBubbleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isEditing) return;
+    if (typeof window === "undefined" || window.innerWidth >= 768) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a, button")) return;
+    setActionSheetOpen(true);
+  };
+
+  const parsedReply = parseReplyQuote(message.content);
+  const displayContent = parsedReply ? parsedReply.body : message.content;
 
   const formatTime = (iso: string) => {
     try {
@@ -214,15 +334,32 @@ export const MessageItem = memo(function MessageItem({
           ) : (
             /* Standard Message Bubble */
             <div
+              onClick={handleBubbleClick}
+              onTouchStart={handleTouchStart}
+              onTouchMove={clearLongPress}
+              onTouchEnd={clearLongPress}
               className={`px-3.5 py-2.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words text-sm relative transition-all duration-200 ${getCornerRadiusClass()} ${
                 isMe
                   ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-[inset_0_-3px_0_rgba(0,0,0,0.16),0_3px_0_var(--accent-primary-dark,var(--accent-primary))]"
                   : "bg-[var(--aloft-raised,var(--surface-2))] text-[var(--aloft-ink,var(--text-primary))] border border-[var(--aloft-line,var(--border-subtle))] shadow-[0_3px_0_var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40"
               }`}
             >
-              <Suspense fallback={<span>{message.content}</span>}>
+              {parsedReply && (
+                <div
+                  className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 text-xs ${
+                    isMe
+                      ? "bg-black/15 border-white/60 text-accent-foreground/90"
+                      : "bg-[var(--aloft-sunken,var(--surface-1))] border-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-ink-soft,var(--text-secondary))]"
+                  }`}
+                >
+                  <span className="font-bold mr-1.5">{parsedReply.quoteAuthor}:</span>
+                  <span className="opacity-85 line-clamp-1">{parsedReply.quotePreview}</span>
+                </div>
+              )}
+
+              <Suspense fallback={<span>{displayContent}</span>}>
                 <MarkdownRenderer
-                  content={message.content}
+                  content={displayContent}
                   className={`[&_*]:[overflow-wrap:anywhere] ${
                     isMe ? "[&_*]:text-accent-foreground prose-p:my-0.5" : "prose-p:my-0.5 text-text-primary"
                   }`}
@@ -235,6 +372,12 @@ export const MessageItem = memo(function MessageItem({
                   isMe ? "text-accent-foreground/75" : "text-text-muted"
                 }`}
               >
+                {isPinned && (
+                  <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-[10px]">
+                    <Pin className="w-2.5 h-2.5" />
+                    Pinned
+                  </span>
+                )}
                 <span>{formatTime(message.createdAt)}</span>
                 {isMe &&
                   (message.isOptimistic ? (
@@ -249,22 +392,31 @@ export const MessageItem = memo(function MessageItem({
           {/* Quick Reactions Bar attached below bubble if any */}
           {Object.keys(reactions).length > 0 && (
             <div className={`flex flex-wrap gap-1 mt-1 ${isMe ? "justify-end" : "justify-start"}`}>
-              {Object.entries(reactions).map(([emoji, count]) => (
-                <span
-                  key={emoji}
-                  className="px-2 py-0.5 rounded-full bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] text-xs shadow-sm flex items-center gap-1 backdrop-blur-sm"
-                >
-                  <span>{emoji}</span>
-                  <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-bold font-mono">{count}</span>
-                </span>
-              ))}
+              {Object.entries(reactions).map(([emoji, count]) => {
+                const reacted = Boolean(myReactions[emoji]);
+                return (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => handleToggleReaction(emoji)}
+                    className={`px-2 py-0.5 rounded-full border text-xs shadow-sm flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-colors ${
+                      reacted
+                        ? "bg-[var(--aloft-selected,var(--accent-primary-dim))] border-accent-primary/60 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]"
+                        : "bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] border-[var(--aloft-line,var(--border-subtle))]"
+                    }`}
+                  >
+                    <span>{emoji}</span>
+                    <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-bold font-mono">{count}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
-          {/* Hover Floating Action Bar (Reactions / Edit / Delete) Docked Safely Above */}
+          {/* Hover Floating Action Bar (Desktop) */}
           {!isEditing && (
             <div
-              className={`absolute -top-8.5 opacity-0 pointer-events-none group-hover/bubble:opacity-100 group-hover/bubble:pointer-events-auto transition-all duration-150 z-20 flex items-center gap-0.5 px-2 py-1 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-xl backdrop-blur-xl ${
+              className={`hidden md:flex absolute -top-8.5 opacity-0 pointer-events-none group-hover/bubble:opacity-100 group-hover/bubble:pointer-events-auto transition-all duration-150 z-20 items-center gap-0.5 px-2 py-1 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-xl backdrop-blur-xl ${
                 isMe ? "right-1" : "left-1"
               }`}
             >
@@ -275,7 +427,9 @@ export const MessageItem = memo(function MessageItem({
                     key={emoji}
                     type="button"
                     onClick={() => handleToggleReaction(emoji)}
-                    className="p-1 hover:bg-[var(--aloft-hover,var(--sub-surface))] rounded transition-colors text-xs cursor-pointer select-none"
+                    className={`p-1 hover:bg-[var(--aloft-hover,var(--sub-surface))] rounded transition-colors text-xs cursor-pointer select-none ${
+                      myReactions[emoji] ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]" : ""
+                    }`}
                     title={`React ${emoji}`}
                   >
                     {emoji}
@@ -283,9 +437,36 @@ export const MessageItem = memo(function MessageItem({
                 ))}
               </div>
 
+              <div className="w-[1px] h-3 bg-[var(--aloft-line,var(--border-subtle))] mx-1" />
+
+              {onReply && (
+                <button
+                  type="button"
+                  onClick={() => onReply(message)}
+                  className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors cursor-pointer"
+                  title="Reply"
+                >
+                  <CornerUpLeft className="w-3.5 h-3.5" />
+                </button>
+              )}
+
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(message)}
+                  className={`p-1 rounded transition-colors cursor-pointer ${
+                    isPinned
+                      ? "text-[color:var(--aloft-accent-ink,var(--accent-text-light))] bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]"
+                      : "text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))]"
+                  }`}
+                  title={isPinned ? "Unpin message" : "Pin message"}
+                >
+                  <Pin className="w-3.5 h-3.5" />
+                </button>
+              )}
+
               {isMe && (
                 <>
-                  <div className="w-[1px] h-3 bg-[var(--aloft-line,var(--border-subtle))] mx-1" />
                   {/* Edit button */}
                   <button
                     type="button"
@@ -332,6 +513,134 @@ export const MessageItem = memo(function MessageItem({
           )}
         </div>
       </div>
+
+      {/* ─── Touch-First Mobile Message Action Sheet ─────────── */}
+      {actionSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
+          onClick={() => {
+            setActionSheetOpen(false);
+            setShowDeleteConfirm(false);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Quick Emoji Reaction Bar */}
+            <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
+              {QUICK_REACTIONS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => {
+                    handleToggleReaction(emoji);
+                    setActionSheetOpen(false);
+                  }}
+                  className={`flex-1 h-10 rounded-xl flex items-center justify-center text-xl transition-colors cursor-pointer ${
+                    myReactions[emoji]
+                      ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]"
+                      : "hover:bg-[var(--aloft-hover,var(--sub-surface))]"
+                  }`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex flex-col gap-1">
+              {onReply && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onReply(message);
+                    setActionSheetOpen(false);
+                  }}
+                  className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                >
+                  <CornerUpLeft className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                  <span>Reply</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleCopyText}
+                className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 text-[color:var(--aloft-positive,var(--status-green,#10b981))]" />
+                ) : (
+                  <Copy className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                )}
+                <span>{copied ? "Copied!" : "Copy Text"}</span>
+              </button>
+
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTogglePin(message);
+                    setActionSheetOpen(false);
+                  }}
+                  className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                >
+                  <Pin className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))]" />
+                  <span>{isPinned ? "Unpin Message" : "Pin Message"}</span>
+                </button>
+              )}
+
+              {isMe && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsEditing(true);
+                      setActionSheetOpen(false);
+                    }}
+                    className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
+                  >
+                    <Edit2 className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
+                    <span>Edit Message</span>
+                  </button>
+
+                  {showDeleteConfirm ? (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionSheetOpen(false);
+                          void onDelete(message.id);
+                        }}
+                        className="flex-1 py-2.5 rounded-xl bg-rose-500/15 text-[var(--aloft-critical,var(--status-red,#f43f5e))] font-semibold text-sm cursor-pointer"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowDeleteConfirm(false)}
+                        className="px-4 py-2.5 rounded-xl bg-[var(--aloft-sunken,var(--surface-2))] text-[var(--aloft-ink-soft,var(--text-secondary))] text-sm cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowDeleteConfirm(true)}
+                      className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-critical,var(--status-red,#f43f5e))] hover:bg-rose-500/10 cursor-pointer text-left"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete Message</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 });

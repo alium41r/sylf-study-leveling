@@ -146,6 +146,8 @@ function SocialRoomsWorkspace() {
     markStoryRead,
     deleteStory,
     servers,
+    officialServerJoined,
+    rejoinOfficialServer,
     createServerFresh,
     createServerFromCode,
     joinServerByCode,
@@ -509,6 +511,7 @@ function SocialRoomsWorkspace() {
           server={activeServer}
           channel={activeChannel}
           currentUserId={user?.id ?? null}
+          currentUsername={user?.username ?? null}
           friends={friends}
           localePrefs={localePrefs}
           sidePanelOpen={arrange.widgets.sidePanel.visible}
@@ -560,6 +563,7 @@ function SocialRoomsWorkspace() {
     activeServer,
     activeChannel,
     user?.id,
+    user?.username,
     friends,
     localePrefs,
     arrange.widgets.sidePanel.visible,
@@ -611,6 +615,7 @@ function SocialRoomsWorkspace() {
         onOpenFocusParty={openFocusPartyView}
         onInviteToParty={(friendId) => void handleInviteToParty(friendId)}
         onInviteServer={(serverId) => setActiveModal({ kind: "invite", serverId })}
+        onLeaveServer={leaveOrDeleteServer}
         onToggleConversationInFolder={toggleConvoInFolder}
       />
     ),
@@ -633,6 +638,7 @@ function SocialRoomsWorkspace() {
       openFocusPartyView,
       handleInviteToParty,
       setActiveModal,
+      leaveOrDeleteServer,
       toggleConvoInFolder,
     ]
   );
@@ -655,6 +661,11 @@ function SocialRoomsWorkspace() {
           open
           initialTab={activeModal.initialTab ?? "fresh"}
           initialInvite={pendingInviteCode ?? undefined}
+          canRejoinOfficialSylf={officialServerJoined === false}
+          onRejoinOfficialSylf={async () => {
+            const rejoined = await rejoinOfficialServer();
+            if (rejoined) openServerChannelView(rejoined.id);
+          }}
           onClose={closeModal}
           onCreateFresh={(name) => {
             const srv = createServerFresh(name);

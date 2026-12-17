@@ -31,13 +31,15 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type {
-  LocalePrefs,
-  ServerChannel,
-  ServerMessage,
-  ServerRole,
-  SocialFriend,
-  StudyServer,
+import {
+  SYLF_OWNER_ROLE_ID,
+  isOfficialSylfOwnerUsername,
+  type LocalePrefs,
+  type ServerChannel,
+  type ServerMessage,
+  type ServerRole,
+  type SocialFriend,
+  type StudyServer,
 } from "@/lib/social-rooms";
 import { UserAvatar } from "@/app/components/UserAvatar";
 import { FocusPartySection } from "@/app/social/components/focus-party/FocusPartySection";
@@ -55,6 +57,7 @@ export interface ServerChannelStageProps {
   server: StudyServer;
   channel: ServerChannel;
   currentUserId: number | null;
+  currentUsername?: string | null;
   friends?: SocialFriend[];
   localePrefs?: LocalePrefs;
   sidePanelOpen?: boolean;
@@ -159,6 +162,7 @@ function ServerChannelStageInner({
   server,
   channel,
   currentUserId,
+  currentUsername,
   friends = [],
   localePrefs,
   sidePanelOpen = false,
@@ -439,8 +443,23 @@ function ServerChannelStageInner({
     setOpenReactionPickerId(null);
   };
 
-  const resolveRoleForAuthor = (authorId: number): ServerRole | undefined => {
+  const viewerIsOfficialOwner =
+    Boolean(server.isOfficial) &&
+    (isOfficialSylfOwnerUsername(currentUsername) ||
+      (currentUserId !== null && currentUserId === server.ownerId));
+  const isReadOnlyChannel = Boolean(channel.ownerOnly) && !viewerIsOfficialOwner;
+
+  const resolveRoleForAuthor = (
+    authorId: number,
+    authorUsername?: string
+  ): ServerRole | undefined => {
     if (memberRoles?.[authorId]) return memberRoles[authorId];
+    if (server.isOfficial) {
+      if (isOfficialSylfOwnerUsername(authorUsername) || authorId === server.ownerId) {
+        return server.roles.find((r) => r.id === SYLF_OWNER_ROLE_ID) ?? server.roles[0];
+      }
+      return undefined;
+    }
     if (authorId === server.ownerId) return server.roles[0];
     return undefined;
   };
@@ -511,15 +530,17 @@ function ServerChannelStageInner({
             <span>Invite</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => onExportCode(server.id)}
-            className={`${styles.btnSecondary} ${styles.desktopOnlyAction}`}
-            style={{ height: 32, padding: "0 11px", fontSize: 12.5 }}
-          >
-            <Code2 size={14} />
-            <span>Export code</span>
-          </button>
+          {!server.isOfficial && (
+            <button
+              type="button"
+              onClick={() => onExportCode(server.id)}
+              className={`${styles.btnSecondary} ${styles.desktopOnlyAction}`}
+              style={{ height: 32, padding: "0 11px", fontSize: 12.5 }}
+            >
+              <Code2 size={14} />
+              <span>Export code</span>
+            </button>
+          )}
 
           {onToggleSidePanel && (
             <button
@@ -695,12 +716,13 @@ function ServerChannelStageInner({
                   server.nicknames[msg.authorId] ||
                   msg.authorName ||
                   msg.authorUsername;
-                const role = resolveRoleForAuthor(msg.authorId);
+                const role = resolveRoleForAuthor(msg.authorId, msg.authorUsername);
                 const msgReactions = effectiveReactions[msg.id] ?? {};
                 const reactionEntries = Object.entries(msgReactions).filter(
                   ([, users]) => users.length > 0
                 );
                 const isOwn = currentUserId !== null && msg.authorId === currentUserId;
+                const canDeleteMsg = isOwn || viewerIsOfficialOwner;
                 const pickerOpen = openReactionPickerId === msg.id;
                 const isPinned = pinnedIdSet.has(String(msg.id));
                 const repliedMsg = msg.replyToId
@@ -821,7 +843,7 @@ function ServerChannelStageInner({
                           </button>
                         )}
 
-                        {isOwn && onDeleteMessage && (
+                        {canDeleteMsg && onDeleteMessage && (
                           <button
                             type="button"
                             onClick={() =>
@@ -1000,6 +1022,24 @@ function ServerChannelStageInner({
           </AnimatePresence>
 
           {/* Composer */}
+          {isReadOnlyChannel ? (
+            <div
+              className={styles.composerWrap}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+              }}
+            >
+              <p
+                className="text-[12.5px] py-2 px-3 rounded-xl border border-[var(--aloft-line,var(--sub-border))] bg-[var(--aloft-sunken,var(--surface-2))] w-full"
+                style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+              >
+                Only the Sylf Owner (@{server.ownerUsername ?? "d4rk"}) can post in #{channel.name}.
+              </p>
+            </div>
+          ) : (
           <div className={styles.composerWrap}>
             <AnimatePresence initial={false}>
               {(replyingTo || editingMessage) && (
@@ -1183,6 +1223,7 @@ function ServerChannelStageInner({
               </motion.button>
             </form>
           </div>
+          )}
 
           {/* Mobile Touch-First Message Action Sheet */}
           <AnimatePresence>
@@ -1274,8 +1315,8 @@ function ServerChannelStageInner({
                       </button>
                     )}
 
-                  {currentUserId !== null &&
-                    actionSheetMsg.authorId === currentUserId &&
+                  {((currentUserId !== null && actionSheetMsg.authorId === currentUserId) ||
+                    viewerIsOfficialOwner) &&
                     onDeleteMessage &&
                     (confirmDeleteId === actionSheetMsg.id ? (
                       <div className="flex items-center gap-2 pt-1">

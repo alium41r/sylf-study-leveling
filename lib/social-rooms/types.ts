@@ -148,6 +148,7 @@ export interface ServerChannel {
   topic?: string;
   slowmodeSeconds?: number;
   private?: boolean;
+  ownerOnly?: boolean;
 }
 
 export interface ServerCategory {
@@ -170,17 +171,37 @@ export interface ServerMessage {
   replyToId?: string;
 }
 
+export interface ServerMemberSummary {
+  id: number;
+  name: string | null;
+  username: string;
+  avatarUrl?: string | null;
+  hunterRank?: string | null;
+  level?: number | null;
+  isOnline: boolean;
+  isStudying?: boolean;
+  activeSessionStartedAt?: string | null;
+  roleId: string;
+  characterConfig?: Record<string, unknown> | null;
+}
+
 export interface StudyServer {
   id: string;
   name: string;
   icon?: string;
   accentHex?: string;
   ownerId: number;
+  ownerUsername?: string;
+  isOfficial?: boolean;
   inviteCode: string;
   roles: ServerRole[];
   categories: ServerCategory[];
   nicknames: Record<number, string>;
   messages: Record<string, ServerMessage[]>;
+  memberCount?: number;
+  onlineCount?: number;
+  members?: ServerMemberSummary[];
+  channelConversationIds?: Record<string, number>;
   createdAt: number;
 }
 

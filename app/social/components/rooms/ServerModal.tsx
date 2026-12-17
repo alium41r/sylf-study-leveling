@@ -273,6 +273,8 @@ export interface ServerModalProps {
   open?: boolean;
   initialTab?: ServerModalTab;
   initialInvite?: string;
+  canRejoinOfficialSylf?: boolean;
+  onRejoinOfficialSylf?: () => void | Promise<void>;
   onClose: () => void;
   onCreateFresh: (name: string) => void | Promise<void | boolean>;
   onCreateFromDsl: (source: string) => void | Promise<void | boolean>;
@@ -289,6 +291,8 @@ export function ServerModal({
   open = true,
   initialTab = "fresh",
   initialInvite = "",
+  canRejoinOfficialSylf = false,
+  onRejoinOfficialSylf,
   onClose,
   onCreateFresh,
   onCreateFromDsl,
@@ -308,6 +312,8 @@ export function ServerModal({
         titleId={titleId}
         initialTab={initialTab}
         initialInvite={initialInvite}
+        canRejoinOfficialSylf={canRejoinOfficialSylf}
+        onRejoinOfficialSylf={onRejoinOfficialSylf}
         onClose={onClose}
         onCreateFresh={onCreateFresh}
         onCreateFromDsl={onCreateFromDsl}
@@ -321,6 +327,8 @@ function ServerModalBody({
   titleId,
   initialTab,
   initialInvite,
+  canRejoinOfficialSylf,
+  onRejoinOfficialSylf,
   onClose,
   onCreateFresh,
   onCreateFromDsl,
@@ -329,6 +337,8 @@ function ServerModalBody({
   titleId: string;
   initialTab: ServerModalTab;
   initialInvite: string;
+  canRejoinOfficialSylf: boolean;
+  onRejoinOfficialSylf?: () => void | Promise<void>;
   onClose: () => void;
   onCreateFresh: (name: string) => void | Promise<void | boolean>;
   onCreateFromDsl: (source: string) => void | Promise<void | boolean>;
@@ -643,6 +653,40 @@ function ServerModalBody({
 
         {tab === "join" && (
           <div className={styles.body} role="tabpanel">
+            {canRejoinOfficialSylf && onRejoinOfficialSylf && (
+              <div
+                className={styles.previewCard}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                  <span className={styles.previewTitle}>Sylf Official Server</span>
+                  <span className={styles.previewMeta}>
+                    Rejoin the official Sylf community server
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className={styles.btnPrimary}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await onRejoinOfficialSylf();
+                      onClose();
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Rejoin
+                </button>
+              </div>
+            )}
             <p className={styles.helper}>Paste the invite link someone sent you.</p>
             <div className={styles.field}>
               <label htmlFor={joinInputId} className={styles.label}>

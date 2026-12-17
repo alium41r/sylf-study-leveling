@@ -791,7 +791,7 @@ export function ChannelsSidebar({
                   <UserPlus size={14} />
                 </button>
               )}
-              {onExportServerCode && (
+              {onExportServerCode && !resolvedServer.isOfficial && (
                 <button
                   type="button"
                   role="menuitem"
@@ -805,7 +805,7 @@ export function ChannelsSidebar({
                   <Copy size={14} />
                 </button>
               )}
-              {onCreateChannel && (
+              {onCreateChannel && !resolvedServer.isOfficial && (
                 <button
                   type="button"
                   role="menuitem"
@@ -819,7 +819,7 @@ export function ChannelsSidebar({
                   <Plus size={14} />
                 </button>
               )}
-              {onCreateCategory && (
+              {onCreateCategory && !resolvedServer.isOfficial && (
                 <button
                   type="button"
                   role="menuitem"
@@ -859,8 +859,14 @@ export function ChannelsSidebar({
                       onDeleteOrLeaveServer(resolvedServer.id);
                     }}
                   >
-                    <span>{isOwner ? "Delete server" : "Leave server"}</span>
-                    {isOwner ? <Trash2 size={14} /> : <LogOut size={14} />}
+                    <span>
+                      {isOwner && !resolvedServer.isOfficial ? "Delete server" : "Leave server"}
+                    </span>
+                    {isOwner && !resolvedServer.isOfficial ? (
+                      <Trash2 size={14} />
+                    ) : (
+                      <LogOut size={14} />
+                    )}
                   </button>
                 </>
               )}

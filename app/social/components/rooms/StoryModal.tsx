@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Calendar,
   Check,
@@ -460,15 +460,13 @@ function StoryModalBody({
               })}
             </div>
 
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={tab}
-                variants={reducedMotion ? fadeVariants : tabContentVariants}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="flex flex-col gap-3.5"
-              >
+            <motion.div
+              key={tab}
+              variants={reducedMotion ? fadeVariants : tabContentVariants}
+              initial="initial"
+              animate="animate"
+              className="flex flex-col gap-3.5"
+            >
             {tab === "picture" && (
               <>
                 <div className={styles.emblemActions}>
@@ -614,8 +612,7 @@ function StoryModalBody({
                 </div>
               </div>
             )}
-              </motion.div>
-            </AnimatePresence>
+            </motion.div>
 
             <div className={styles.field}>
               <span className={styles.label}>Share to</span>

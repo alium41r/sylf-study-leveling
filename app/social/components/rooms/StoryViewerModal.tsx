@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Calendar, ChevronLeft, ChevronRight, Pause, Play, Trash2, X } from "lucide-react";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { MOTION_EASE, fadeVariants } from "@/lib/motion";
@@ -394,31 +394,24 @@ function StoryViewerBody({
       />
 
       {/* Story body */}
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={currentStory.id}
-          className={styles.viewerContent}
-          variants={
-            reducedMotion
-              ? fadeVariants
-              : {
-                  initial: { opacity: 0, scale: 0.985 },
-                  animate: {
-                    opacity: 1,
-                    scale: 1,
-                    transition: { duration: 0.2, ease: MOTION_EASE.sylf },
-                  },
-                  exit: {
-                    opacity: 0,
-                    scale: 0.99,
-                    transition: { duration: 0.12 },
-                  },
-                }
-          }
-          initial="initial"
-          animate="animate"
-          exit="exit"
-        >
+      <motion.div
+        key={currentStory.id}
+        className={styles.viewerContent}
+        variants={
+          reducedMotion
+            ? fadeVariants
+            : {
+                initial: { opacity: 0, scale: 0.985 },
+                animate: {
+                  opacity: 1,
+                  scale: 1,
+                  transition: { duration: 0.2, ease: MOTION_EASE.sylf },
+                },
+              }
+        }
+        initial="initial"
+        animate="animate"
+      >
         {currentStory.kind === "picture" && (
           <>
             {currentStory.imageDataUrl && (
@@ -474,8 +467,7 @@ function StoryViewerBody({
             )}
           </div>
         )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </div>
   );
 }

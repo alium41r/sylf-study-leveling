@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   MOTION_DURATION,
@@ -14,25 +15,21 @@ import {
   X,
   Users,
   UserPlus,
-  UserCheck,
-  Shield,
   Bell,
   BellOff,
   LogOut,
   ExternalLink,
-  Search,
   Check,
   Edit2,
   Trash2,
-  Calendar,
   Camera,
   Upload,
   Link2,
-  Image as ImageIcon,
   Loader2,
   Pin,
 } from "lucide-react";
-import { ParticipantProfile, ConversationDetail } from "./ChatHeader";
+import { ConversationDetail } from "./ChatHeader";
+import { getSocialRootCssVars, useIsMounted } from "./rooms/ServerModal";
 
 interface PinnedMessageEntry {
   id: string;
@@ -136,6 +133,7 @@ export function ChatDetailsDrawer({
   onUpdateGroupName,
   onUpdateGroupAvatar,
 }: ChatDetailsDrawerProps) {
+  const isMounted = useIsMounted();
   const reducedMotion = useReducedMotion() ?? false;
   const isMobile = useSyncExternalStore(
     subscribeMobileMedia,
@@ -344,15 +342,18 @@ export function ChatDetailsDrawer({
       ? bottomSheetVariants
       : rightDrawerVariants;
 
-  return (
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           key="chat-details-drawer-root"
+          style={getSocialRootCssVars()}
           initial="initial"
           animate="animate"
           exit="exit"
-          className="fixed inset-0 z-50 overflow-hidden flex items-end md:items-stretch justify-end"
+          className="fixed inset-0 z-[100] overflow-hidden flex items-end md:items-stretch justify-end"
         >
           {/* Backdrop Blur */}
           <motion.div
@@ -938,6 +939,7 @@ export function ChatDetailsDrawer({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

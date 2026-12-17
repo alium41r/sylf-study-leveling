@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Flame,
@@ -29,6 +30,7 @@ import type {
   StudyServer,
 } from "@/lib/social-rooms";
 import { ChannelIcon } from "./ChannelsSidebar";
+import { getSocialRootCssVars, useIsMounted } from "./ServerModal";
 import styles from "./ChannelsStage.module.css";
 import modalStyles from "./RoomsModals.module.css";
 
@@ -115,6 +117,7 @@ export function QuickSearchModal({
   onSelectFolder,
   onOpenSettings,
 }: QuickSearchModalProps) {
+  const isMounted = useIsMounted();
   const reducedMotion = useReducedMotion() ?? false;
   const isMobile = useSyncExternalStore(
     subscribeMobileMedia,
@@ -394,12 +397,15 @@ export function QuickSearchModal({
       ? bottomSheetVariants
       : modalDialogVariants;
 
-  return (
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
           key="quick-search-overlay"
           className={modalStyles.overlay}
+          style={getSocialRootCssVars()}
           initial="initial"
           animate="animate"
           exit="exit"
@@ -539,6 +545,7 @@ export function QuickSearchModal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

@@ -10,6 +10,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Copy, Download, Upload, X } from "lucide-react";
 import {
@@ -69,6 +70,30 @@ export interface MotionRoomsDialogProps {
   children: React.ReactNode;
 }
 
+const subscribeNoop = () => () => {};
+
+export function useIsMounted(): boolean {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
+}
+
+export function getSocialRootCssVars(): React.CSSProperties {
+  if (typeof document === "undefined") return {};
+  const root = document.querySelector<HTMLElement>('[data-social-rooms-root="true"]');
+  if (!root) return {};
+  const vars: Record<string, string> = {};
+  for (let i = 0; i < root.style.length; i++) {
+    const prop = root.style[i];
+    if (prop.startsWith("--")) {
+      vars[prop] = root.style.getPropertyValue(prop);
+    }
+  }
+  return vars as React.CSSProperties;
+}
+
 /**
  * Framer Motion modal shell with AnimatePresence, backdrop fade,
  * mobile bottom-sheet spring, desktop modal spring, and reduced-motion support.
@@ -81,6 +106,7 @@ export function MotionRoomsDialog({
   variant = "default",
   children,
 }: MotionRoomsDialogProps) {
+  const isMounted = useIsMounted();
   const reducedMotion = useReducedMotion() ?? false;
   const isMobile = useSyncExternalStore(
     subscribeMobileMedia,
@@ -108,12 +134,15 @@ export function MotionRoomsDialog({
         ? bottomSheetVariants
         : modalDialogVariants;
 
-  return (
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
           key="rooms-dialog-overlay"
           className={styles.overlay}
+          style={getSocialRootCssVars()}
           initial="initial"
           animate="animate"
           exit="exit"
@@ -140,7 +169,8 @@ export function MotionRoomsDialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -449,14 +479,12 @@ function ServerModalBody({
           ariaLabel="Server creation mode"
         />
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            variants={reducedMotion ? fadeVariants : tabContentVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-          >
+        <motion.div
+          key={tab}
+          variants={reducedMotion ? fadeVariants : tabContentVariants}
+          initial="initial"
+          animate="animate"
+        >
         {tab === "fresh" && (
           <div className={styles.body} role="tabpanel">
             <p className={styles.helper}>Name it. You can change it later.</p>
@@ -665,8 +693,7 @@ function ServerModalBody({
             )}
           </div>
         )}
-          </motion.div>
-        </AnimatePresence>
+        </motion.div>
 
         <div className={styles.footer}>
           <button

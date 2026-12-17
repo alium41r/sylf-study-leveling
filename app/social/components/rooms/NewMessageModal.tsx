@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, Link2, Search, Trash2, Upload, X } from "lucide-react";
 import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
@@ -219,14 +219,12 @@ function NewMessageModalBody({
         ariaLabel="Message type"
       />
 
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={tab}
-          variants={reducedMotion ? fadeVariants : tabContentVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-        >
+      <motion.div
+        key={tab}
+        variants={reducedMotion ? fadeVariants : tabContentVariants}
+        initial="initial"
+        animate="animate"
+      >
       {tab === "dm" ? (
         <div className={styles.body} role="tabpanel">
           <div className={styles.searchWrap}>
@@ -459,8 +457,7 @@ function NewMessageModalBody({
           </div>
         </form>
       )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -68,6 +69,7 @@ import {
   type StudyServer,
   type VoicePrefs,
 } from "@/lib/social-rooms";
+import { getSocialRootCssVars, useIsMounted } from "./ServerModal";
 import styles from "./SocialSettingsModal.module.css";
 
 export interface SocialSettingsModalProps {
@@ -248,6 +250,7 @@ function formatProviderName(provider: string): string {
 export function SocialSettingsModal(props: SocialSettingsModalProps) {
   const { isOpen, onClose } = props;
   const titleId = useId();
+  const isMounted = useIsMounted();
   const reducedMotion = useReducedMotion() ?? false;
   const isMobile = useSyncExternalStore(
     subscribeMobileMedia,
@@ -273,12 +276,15 @@ export function SocialSettingsModal(props: SocialSettingsModalProps) {
       ? bottomSheetVariants
       : modalDialogVariants;
 
-  return (
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           key="social-settings-overlay"
           className={styles.overlay}
+          style={getSocialRootCssVars()}
           initial="initial"
           animate="animate"
           exit="exit"
@@ -301,7 +307,8 @@ export function SocialSettingsModal(props: SocialSettingsModalProps) {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -516,14 +523,12 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
 
         {/* ─── Right Detail Pane ──────────────────────────────── */}
         <main className={styles.detail}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeTab}
-              variants={reducedMotion ? fadeVariants : tabContentVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-            >
+          <motion.div
+            key={activeTab}
+            variants={reducedMotion ? fadeVariants : tabContentVariants}
+            initial="initial"
+            animate="animate"
+          >
           {activeTab === "account" && (
             <AccountTab
               user={user}
@@ -586,8 +591,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
             <LanguageTab localePrefs={localePrefs} onChangeLocalePrefs={onChangeLocalePrefs} />
           )}
           {activeTab === "about" && <AboutTab onClose={onClose} />}
-            </motion.div>
-          </AnimatePresence>
+          </motion.div>
 
           {isMobileViewport && (
             <div className={styles.mobileAccountFooter}>

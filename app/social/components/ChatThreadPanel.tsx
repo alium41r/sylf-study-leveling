@@ -772,6 +772,24 @@ function ChatThreadPanelInner({
     return messages.filter((m) => m.content.toLowerCase().includes(q));
   }, [messages, searchQuery]);
 
+  // Smoothly keep latest messages visible above the composer when mobile keyboard opens
+  useEffect(() => {
+    const onKeyboardChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ isOpen?: boolean }>).detail;
+      if (!detail?.isOpen) return;
+      const el = messagesContainerRef.current;
+      if (!el || !isNearBottomRef.current) return;
+      requestAnimationFrame(() => {
+        el.scrollTo({
+          top: el.scrollHeight,
+          behavior: reducedMotion ? "auto" : "smooth",
+        });
+      });
+    };
+    window.addEventListener("sylf-keyboard-change", onKeyboardChange);
+    return () => window.removeEventListener("sylf-keyboard-change", onKeyboardChange);
+  }, [reducedMotion]);
+
   if (unavailable && embedded) {
     return (
       <div className="h-full min-h-0 flex flex-col items-center justify-center p-6 text-center gap-3">
@@ -793,7 +811,7 @@ function ChatThreadPanelInner({
 
   const shellClassName = embedded
     ? "w-full h-full min-h-0 flex-1 flex flex-col gap-0 md:gap-3 overflow-hidden relative"
-    : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-0 md:px-6 md:py-4 gap-0 md:gap-3 overflow-hidden bg-background md:bg-transparent";
+    : "fixed top-[var(--vv-offset-top,0px)] inset-x-0 z-20 md:relative md:top-auto md:inset-auto md:z-auto flex flex-col w-full h-[var(--vvh,100dvh)] max-h-[var(--vvh,100dvh)] md:h-[calc(100dvh-2rem)] md:max-h-none max-w-7xl mx-auto p-0 md:px-6 md:py-4 gap-0 md:gap-3 overflow-hidden bg-background md:bg-transparent transition-[height,max-height,top] duration-200 ease-out md:transition-none";
 
   const shellStyle = embedded
     ? undefined

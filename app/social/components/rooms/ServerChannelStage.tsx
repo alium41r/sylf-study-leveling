@@ -319,6 +319,25 @@ function ServerChannelStageInner({
     setTimeout(() => setHighlightedMsgId((cur) => (cur === messageId ? null : cur)), 1500);
   };
 
+  // Smoothly scroll the message feed to the latest message when the mobile keyboard opens
+  useEffect(() => {
+    if (isPartyChannel) return;
+    const onKeyboardChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ isOpen?: boolean }>).detail;
+      if (!detail?.isOpen) return;
+      const el = feedRef.current;
+      if (!el || !isNearBottomRef.current) return;
+      requestAnimationFrame(() => {
+        el.scrollTo({
+          top: el.scrollHeight,
+          behavior: reducedMotion ? "auto" : "smooth",
+        });
+      });
+    };
+    window.addEventListener("sylf-keyboard-change", onKeyboardChange);
+    return () => window.removeEventListener("sylf-keyboard-change", onKeyboardChange);
+  }, [isPartyChannel, reducedMotion]);
+
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
     const trimmed = draft.trim();
@@ -334,6 +353,12 @@ function ServerChannelStageInner({
     setDraft("");
     setQuickInsertOpen(false);
     setComposerEmojiOpen(false);
+    // Synchronously preserve focus on the textarea inside the submit/tap gesture
+    // so iOS Safari and Android Chrome keep the virtual keyboard open cleanly.
+    if (textareaRef.current) {
+      textareaRef.current.style.height = "auto";
+      textareaRef.current.focus({ preventScroll: true });
+    }
   };
 
   const handleTogglePin = useCallback(
@@ -1098,6 +1123,7 @@ function ServerChannelStageInner({
             <form onSubmit={handleSubmit} className={styles.composerForm}>
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setQuickInsertOpen((p) => !p);
                   setComposerEmojiOpen(false);
@@ -1120,6 +1146,9 @@ function ServerChannelStageInner({
                     handleSubmit();
                   }
                 }}
+                enterKeyHint="send"
+                autoComplete="off"
+                autoCorrect="on"
                 placeholder={`Message #${channel.name}`}
                 aria-label={`Message #${channel.name}`}
                 className={styles.composerInput}
@@ -1127,6 +1156,7 @@ function ServerChannelStageInner({
 
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setComposerEmojiOpen((p) => !p);
                   setQuickInsertOpen(false);
@@ -1140,6 +1170,8 @@ function ServerChannelStageInner({
 
               <motion.button
                 type="submit"
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
                 disabled={!draft.trim()}
                 whileTap={draft.trim() && !reducedMotion ? { scale: 0.92 } : undefined}
                 transition={MOTION_SPRING.snappy}

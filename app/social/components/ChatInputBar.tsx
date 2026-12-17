@@ -111,17 +111,30 @@ export function ChatInputBar({
     }
   };
 
-  const handleSend = async () => {
+  const handleSend = () => {
     if (!content.trim() || isSending || disabled) return;
     const textToSend = content.trim();
+    const inputEl = textareaRef.current;
+
+    // Clear draft and keep focus SYNCHRONOUSLY inside the tap/key gesture so iOS Safari
+    // and Android Chrome never dismiss the virtual keyboard between messages.
     setContent("");
     setShowEmojiPicker(false);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
+    setShowQuickInsert(false);
+    if (inputEl) {
+      inputEl.style.height = "auto";
+      if (!disabled) {
+        inputEl.focus({ preventScroll: true });
+      }
     }
-    await onSendMessage(textToSend);
-    requestAnimationFrame(() => {
-      if (!disabled) textareaRef.current?.focus();
+
+    void Promise.resolve(onSendMessage(textToSend)).finally(() => {
+      if (!disabled && textareaRef.current && document.activeElement !== textareaRef.current) {
+        // Fallback refocus if another node stole focus on desktop
+        if (typeof window !== "undefined" && window.innerWidth >= 768) {
+          textareaRef.current.focus({ preventScroll: true });
+        }
+      }
     });
   };
 
@@ -137,7 +150,7 @@ export function ChatInputBar({
   };
 
   return (
-    <div className="px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] md:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0 relative bg-[var(--aloft-plane,var(--surface-1))]">
+    <div className="px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] [[data-keyboard-open='true']_&]:pb-1.5 transition-[padding] duration-200 ease-out md:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0 relative bg-[var(--aloft-plane,var(--surface-1))]">
       {/* ─── Reply Preview Banner ─────────────────────────────── */}
       <AnimatePresence initial={false}>
         {replyingTo && (
@@ -270,6 +283,7 @@ export function ChatInputBar({
         {/* + Quick Insert Button */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             setShowQuickInsert((prev) => !prev);
             setShowEmojiPicker(false);
@@ -295,12 +309,16 @@ export function ChatInputBar({
           title="Enter to send · Shift+Enter for a new line"
           rows={1}
           disabled={disabled}
-          className="flex-1 bg-transparent text-sm text-[var(--aloft-ink,var(--text-primary))] placeholder:text-[var(--aloft-ink-faint,var(--text-muted))] focus:outline-none resize-none py-2 px-1.5 max-h-[104px] md:max-h-[130px] leading-relaxed custom-scrollbar font-sans"
+          enterKeyHint="send"
+          autoComplete="off"
+          autoCorrect="on"
+          className="flex-1 bg-transparent text-[16px] md:text-sm text-[var(--aloft-ink,var(--text-primary))] placeholder:text-[var(--aloft-ink-faint,var(--text-muted))] focus:outline-none resize-none py-2 px-1.5 max-h-[104px] md:max-h-[130px] leading-relaxed custom-scrollbar font-sans"
         />
 
         {/* Emoji Button */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             setShowEmojiPicker((prev) => !prev);
             setShowQuickInsert(false);
@@ -316,9 +334,13 @@ export function ChatInputBar({
           <Smile className="w-5 h-5" />
         </button>
 
-        {/* Send Button — High contrast gradient accent with active scale feedback */}
+        {/* Send Button — High contrast gradient accent with active scale feedback.
+            preventDefault on pointerdown/mousedown keeps focus locked on the textarea
+            so the mobile virtual keyboard never closes when sending a message. */}
         <motion.button
           type="button"
+          onPointerDown={(e) => e.preventDefault()}
+          onMouseDown={(e) => e.preventDefault()}
           onClick={handleSend}
           disabled={!canSend}
           whileTap={canSend && !reducedMotion ? { scale: 0.92 } : undefined}

@@ -1967,6 +1967,18 @@
 
   .composerWrap {
     padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px));
+    transition: padding-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :global(html[data-keyboard-open="true"]) .composerWrap {
+    padding-bottom: 6px;
+  }
+
+  :global(html[data-keyboard-open="true"]) .stageHeader {
+    min-height: 46px;
+    padding-top: max(4px, env(safe-area-inset-top, 0px));
+    padding-bottom: 4px;
+    transition: min-height 180ms cubic-bezier(0.22, 1, 0.36, 1), padding 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .composerForm {
@@ -1976,7 +1988,7 @@
   }
 
   .composerInput {
-    font-size: calc(14px * var(--social-text-scale, 1));
+    font-size: max(16px, calc(14px * var(--social-text-scale, 1)));
     max-height: 104px;
   }
 

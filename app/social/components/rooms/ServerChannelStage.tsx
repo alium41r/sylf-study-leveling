@@ -41,6 +41,7 @@ import {
   type SocialFriend,
   type StudyServer,
 } from "@/lib/social-rooms";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { UserAvatar } from "@/app/components/UserAvatar";
 import { FocusPartySection } from "@/app/social/components/focus-party/FocusPartySection";
 import {
@@ -204,6 +205,7 @@ function ServerChannelStageInner({
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
   const reducedMotion = useReducedMotion() ?? false;
+  const { simple } = useSuperSimple();
   const [initialMessageIds] = useState<Set<string>>(
     () => new Set((server.messages[channel.id] ?? []).map((m) => m.id))
   );
@@ -497,13 +499,13 @@ function ServerChannelStageInner({
             {channel.name}
           </h1>
           {channel.topic && (
-            <span className={styles.stageTopic} title={channel.topic}>
+            <span data-simple-hide className={styles.stageTopic} title={channel.topic}>
               {channel.topic}
             </span>
           )}
         </div>
 
-        <div className={styles.stageActions}>
+        <div data-simple-hide className={styles.stageActions}>
           {!isPartyChannel && (
             <button
               type="button"
@@ -612,7 +614,7 @@ function ServerChannelStageInner({
 
           {/* Pinned Messages Banner */}
           {pinnedMessages.length > 0 && (
-            <div className={styles.pinnedBanner}>
+            <div data-simple-hide className={styles.pinnedBanner}>
               <button
                 type="button"
                 onClick={() => setPinsExpanded((prev) => !prev)}
@@ -674,7 +676,7 @@ function ServerChannelStageInner({
             role="log"
             aria-label={`#${channel.name} messages`}
           >
-            <div className={styles.channelIntro}>
+            <div data-simple-hide className={styles.channelIntro}>
               <div className="flex items-center gap-2">
                 <ChannelIcon channel={channel} size={20} />
                 <h2 className={styles.voiceTitle} style={{ fontSize: 18 }}>
@@ -698,6 +700,8 @@ function ServerChannelStageInner({
               >
                 {searchQuery
                   ? "No messages match your search."
+                  : simple
+                  ? "Say hi 👋"
                   : "No messages yet. Say hello below."}
               </p>
             ) : (
@@ -776,6 +780,7 @@ function ServerChannelStageInner({
                       {/* Hover Actions (Desktop) */}
                       <div className={styles.messageActionsHover}>
                         <button
+                          data-simple-hide
                           type="button"
                           onClick={() =>
                             setOpenReactionPickerId(pickerOpen ? null : msg.id)
@@ -788,7 +793,7 @@ function ServerChannelStageInner({
                         </button>
 
                         {pickerOpen && (
-                          <div className="flex items-center gap-0.5 px-1">
+                          <div data-simple-hide className="flex items-center gap-0.5 px-1">
                             {QUICK_EMOJIS.map((emoji) => (
                               <button
                                 key={emoji}
@@ -814,6 +819,7 @@ function ServerChannelStageInner({
                         </button>
 
                         <button
+                          data-simple-hide
                           type="button"
                           onClick={() => handleTogglePin(msg)}
                           className={styles.sectionPlusBtn}
@@ -833,6 +839,7 @@ function ServerChannelStageInner({
 
                         {isOwn && onEditMessage && (
                           <button
+                            data-simple-hide
                             type="button"
                             onClick={() => startEdit(msg)}
                             className={styles.sectionPlusBtn}
@@ -1162,6 +1169,7 @@ function ServerChannelStageInner({
 
             <form onSubmit={handleSubmit} className={styles.composerForm}>
               <button
+                data-simple-hide
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
@@ -1189,12 +1197,13 @@ function ServerChannelStageInner({
                 enterKeyHint="send"
                 autoComplete="off"
                 autoCorrect="on"
-                placeholder={`Message #${channel.name}`}
+                placeholder={simple ? "Message" : `Message #${channel.name}`}
                 aria-label={`Message #${channel.name}`}
                 className={styles.composerInput}
               />
 
               <button
+                data-simple-hide
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
@@ -1247,7 +1256,7 @@ function ServerChannelStageInner({
                   className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
                   onClick={(e) => e.stopPropagation()}
                 >
-                <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
+                <div data-simple-hide className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
                   {QUICK_EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
@@ -1274,6 +1283,7 @@ function ServerChannelStageInner({
                   </button>
 
                   <button
+                    data-simple-hide
                     type="button"
                     onClick={() => handleCopyText(actionSheetMsg)}
                     className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
@@ -1287,6 +1297,7 @@ function ServerChannelStageInner({
                   </button>
 
                   <button
+                    data-simple-hide
                     type="button"
                     onClick={() => {
                       handleTogglePin(actionSheetMsg);
@@ -1306,6 +1317,7 @@ function ServerChannelStageInner({
                     actionSheetMsg.authorId === currentUserId &&
                     onEditMessage && (
                       <button
+                        data-simple-hide
                         type="button"
                         onClick={() => startEdit(actionSheetMsg)}
                         className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"

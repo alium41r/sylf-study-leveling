@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/components/AuthProvider";
 import { motion, AnimatePresence } from "framer-motion";
 import { FocusToolsProvider } from "./FocusToolsContext";
+import { useSuperSimple } from "@/app/components/super-simple";
 import FocusToolsDock from "./FocusToolsDock";
 import FocusToolWindow from "./FocusToolWindow";
 import { useFocusEyeComfort } from "../hooks/useFocusEyeComfort";
@@ -1396,6 +1397,15 @@ function FocusContent() {
 
   // Navigation may need an uncached route while offline. The focus room still
   // closes immediately and gives the student a usable terminal screen.
+  const { simple } = useSuperSimple();
+
+  if (isEnding && simple) return (
+    <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
+      <h1 className="text-3xl font-bold">Saved ✓</h1>
+      <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => router.replace("/timer")}>Done</button>
+    </div>
+  );
+
   if (isEnding) return (
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
       <h1 className="text-2xl font-bold">Session ended</h1>
@@ -1433,14 +1443,14 @@ function FocusContent() {
           takes over leadership. */}
       {!isPrimary && (
         <div className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider">
-          Timer is running in another tab of this browser — your next action will take over
+          {simple ? "Viewing only" : "Timer is running in another tab of this browser — your next action will take over"}
         </div>
       )}
       {/* Eye-Comfort Dim Layer (Light Mode only) — a full-viewport,
           non-interactive dimmer above ALL focus UI: the whole screen
           (background, timer digits, controls, dock) drops to low
           luminance while every control stays clickable underneath. */}
-      {isDimActive && (
+      {isDimActive && !simple && (
         <div aria-hidden="true" className="focus-dim-overlay" data-testid="focus-dim-overlay" />
       )}
       {/* ─── Category-Specific Presentational Layout Router ─── */}
@@ -1545,10 +1555,10 @@ function FocusContent() {
               transition={{ type: "spring", damping: 28, stiffness: 380 }}
               className="relative z-10 bg-bg-abyss border border-border-subtle p-8 rounded-2xl text-center max-w-md w-full shadow-2xl mx-4"
             >
-              <h2 className="text-3xl font-bold text-accent-text-light mb-2" style={{ fontFamily: "var(--aloft-font-interface)" }}>TIME&apos;S UP</h2>
+              <h2 className="text-3xl font-bold text-accent-text-light mb-2" style={{ fontFamily: "var(--aloft-font-interface)" }}>{simple ? "Time\u2019s up" : "TIME\u2019S UP"}</h2>
               <p className="text-text-primary mb-8 font-medium">{questData.title}</p>
               
-              <p className="text-sm text-amber-500 dark:text-yellow-400 mb-6 animate-pulse font-sans font-bold tracking-wider uppercase">Did you successfully complete this quest?</p>
+              <p className="text-sm text-amber-500 dark:text-yellow-400 mb-6 animate-pulse font-sans font-bold tracking-wider uppercase">{simple ? "Done?" : "Did you successfully complete this quest?"}</p>
 
               <div className="flex flex-col gap-3">
                 <button
@@ -1559,7 +1569,7 @@ function FocusContent() {
                   }}
                   className="w-full py-3.5 rounded-xl bg-green-500/15 hover:bg-green-500/25 text-green-600 dark:text-green-400 font-bold transition-colors duration-200 border border-green-500/30 shadow-lg"
                 >
-                  Yes, Quest Completed!
+                  {simple ? "Done" : "Yes, Quest Completed!"}
                 </button>
                 
                 <button
@@ -1572,7 +1582,7 @@ function FocusContent() {
                   }}
                   className="w-full py-3.5 rounded-xl bg-bg-panel hover:bg-bg-shadow text-text-primary font-bold transition-colors duration-200 border border-border-subtle"
                 >
-                  No, I Need More Time (Overtime)
+                  {simple ? "More time" : "No, I Need More Time (Overtime)"}
                 </button>
               </div>
             </motion.div>
@@ -1580,7 +1590,8 @@ function FocusContent() {
         )}
       </AnimatePresence>
 
-        {/* ─── Floating Focus Tools Dock & Expandable Window ─── */}
+        {!simple && (
+          <>
         <FocusToolWindow />
         <FocusToolsDock
           dimControl={{ isDimActive, isLightMode, onToggleDim: toggleDim }}
@@ -1592,8 +1603,11 @@ function FocusContent() {
           }}
         />
 
+          </>
+        )}
+
         {/* Focus Background Picker Modal Dialogue */}
-        <FocusBackgroundPicker
+        {!simple && <FocusBackgroundPicker
           isOpen={focusBg.isPickerOpen}
           onClose={focusBg.closePicker}
           catalog={focusBg.catalog}
@@ -1607,7 +1621,7 @@ function FocusContent() {
           activeSource={focusBg.activeSource}
           activeCustomBackground={focusBg.activeCustomBackground}
           onSelectCustomBackground={focusBg.selectCustomBackground}
-        />
+        />}
       </div>
     </FocusToolsProvider>
   );

@@ -48,6 +48,7 @@ import {
   useArrangeDragController,
 } from "./ArrangeOverlay";
 import { MobileSocialHub } from "./MobileSocialHub";
+import { useSuperSimple } from "@/app/components/super-simple";
 import styles from "./RoomsShell.module.css";
 
 export interface RoomsShellProps {
@@ -110,6 +111,7 @@ export function RoomsShell({
     focusPartyView,
     hasActiveParty,
   } = useSocialRooms();
+  const { simple } = useSuperSimple();
 
   const isMobile = useMediaQuery("(max-width: 767px)");
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -643,8 +645,9 @@ export function RoomsShell({
     getWidgetsInSlot(arrange, "bottom-middle").some(isPerimeterWidget) ||
     getWidgetsInSlot(arrange, "bottom-right").some(isPerimeterWidget);
 
-  const channelsVisible = arrange.widgets.channels.visible;
-  const sidePanelVisible = arrange.widgets.sidePanel.visible && Boolean(sidePanelNode);
+  const classicLike = arrange.mode === "classic" || simple;
+  const channelsVisible = simple || arrange.widgets.channels.visible;
+  const sidePanelVisible = !simple && arrange.widgets.sidePanel.visible && Boolean(sidePanelNode);
   const isJoined = arrange.panels === "joined";
 
   // ─── Channels & SidePanel Blocks (shared between Classic and Rooms) ─────
@@ -652,14 +655,14 @@ export function RoomsShell({
     <div
       ref={channelsRef}
       className={`${styles.channelsPanelWrap} ${
-        arrange.mode === "classic" || isJoined
+        classicLike || isJoined
           ? styles.channelsPanelJoined
           : styles.channelsPanelApart
       }`}
       style={{
-        width: `${arrange.mode === "classic" ? arrange.channelsWidth : resolvedChannelsWidth}px`,
-        borderRight: channelsOnRight && (isJoined || arrange.mode === "classic") ? "none" : undefined,
-        borderLeft: channelsOnRight && (isJoined || arrange.mode === "classic") ? "1px solid var(--sr-line)" : undefined,
+        width: `${classicLike ? arrange.channelsWidth : resolvedChannelsWidth}px`,
+        borderRight: channelsOnRight && (isJoined || classicLike) ? "none" : undefined,
+        borderLeft: channelsOnRight && (isJoined || classicLike) ? "1px solid var(--sr-line)" : undefined,
       }}
     >
       <HoverTuckWrapper
@@ -715,14 +718,14 @@ export function RoomsShell({
     <div
       ref={sidePanelRef}
       className={`${styles.sidePanelWrap} ${
-        arrange.mode === "classic" || isJoined
+        classicLike || isJoined
           ? styles.sidePanelJoined
           : styles.sidePanelApart
       }`}
       style={{
         width: `${resolvedSidePanelWidth}px`,
-        borderLeft: sidePanelOnLeft && (isJoined || arrange.mode === "classic") ? "none" : undefined,
-        borderRight: sidePanelOnLeft && (isJoined || arrange.mode === "classic") ? "1px solid var(--sr-line)" : undefined,
+        borderLeft: sidePanelOnLeft && (isJoined || classicLike) ? "none" : undefined,
+        borderRight: sidePanelOnLeft && (isJoined || classicLike) ? "1px solid var(--sr-line)" : undefined,
       }}
     >
       <HoverTuckWrapper
@@ -748,7 +751,7 @@ export function RoomsShell({
     <main
       aria-label={stageTitle}
       className={`${styles.stagePanelWrap} ${
-        arrange.mode === "classic" || isJoined
+        classicLike || isJoined
           ? styles.stagePanelJoined
           : styles.stagePanelApart
       }`}
@@ -869,7 +872,7 @@ export function RoomsShell({
   }
 
   // ─── Desktop Classic Layout ─────────────────────────────────────────────
-  if (arrange.mode === "classic" && !arrangeActive) {
+  if (classicLike && !arrangeActive) {
     return (
       <div
         data-social-rooms-root="true"
@@ -886,17 +889,19 @@ export function RoomsShell({
               <span>{stageTitle}</span>
             </div>
             <div className={styles.classicTitleActions}>
-              <button
-                type="button"
-                className={styles.arrangeTriggerPill}
-                style={{ height: 22, fontSize: 11, padding: "0 9px" }}
-                onClick={() => {
-                  setArrangeActive(true);
-                }}
-              >
-                <LayoutGrid size={12} />
-                <span>Arrange</span>
-              </button>
+              {!simple && (
+                <button
+                  type="button"
+                  className={styles.arrangeTriggerPill}
+                  style={{ height: 22, fontSize: 11, padding: "0 9px" }}
+                  onClick={() => {
+                    setArrangeActive(true);
+                  }}
+                >
+                  <LayoutGrid size={12} />
+                  <span>Arrange</span>
+                </button>
+              )}
             </div>
           </header>
 

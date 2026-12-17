@@ -26,8 +26,8 @@ export default function ResourcesScreen() {
                 </span>
                 <span className={s.text}>
                   <span className={s.title}>{title}</span>
-                  <span className={s.detail}>{detail}</span>
-                  <span className={s.count}>{RESOURCE_SUBJECTS.length} subjects</span>
+                  <span className={s.detail} data-simple-text="secondary">{detail}</span>
+                  <span className={s.count} data-simple-hide>{RESOURCE_SUBJECTS.length} subjects</span>
                 </span>
               </Link>
             </li>

@@ -947,7 +947,7 @@ function ChatThreadPanelInner({
       <div className="flex-1 flex flex-col min-h-0 rounded-none md:rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-panel)))] border-0 md:border border-[var(--aloft-line,var(--border-subtle))] shadow-none md:shadow-xl overflow-hidden relative">
         {/* Pinned Messages Banner */}
         {pinnedMessages.length > 0 && (
-          <div className="border-b border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-raised,var(--surface-2))] shrink-0">
+          <div data-simple-hide className="border-b border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-raised,var(--surface-2))] shrink-0">
             <button
               type="button"
               onClick={() => setPinsExpanded((prev) => !prev)}

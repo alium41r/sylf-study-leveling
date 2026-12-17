@@ -25,6 +25,8 @@ import {
 } from "../FocusClockContext";
 import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
+import { useSuperSimple } from "@/app/components/super-simple";
+import "./classic-simple.css";
 
 interface ClassicClockExtras {
   hasScenicBackdrop?: boolean;
@@ -57,6 +59,7 @@ const ClassicClockDigits = memo(function ClassicClockDigits({
   return (
     <div
       data-testid="my-live-timer"
+      data-simple-digits
       className={`${
         density === "compact"
           ? "text-5xl xs:text-6xl sm:text-7xl"
@@ -115,6 +118,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
 
   return (
     <div
+      data-simple-hide
       className={`flex items-center justify-between w-full text-[11px] font-mono ${
         hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
       } mt-1 px-1`}
@@ -208,6 +212,7 @@ const ClassicStretchNudgeButton = memo(function ClassicStretchNudgeButton({
 
   return (
     <button
+      data-simple-hide
       onClick={stretchNudge.onAction}
       className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
     >
@@ -252,10 +257,12 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
     todayElapsedSeconds: 0,
   };
   const liveFormatTime = clockFallback ? formatTime : undefined;
+  const { simple } = useSuperSimple();
 
   return (
     <div
       data-testid={testId}
+      data-simple-dock
       className={`relative flex flex-col items-center text-center ${
         density === "compact"
           ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[400px]"
@@ -332,6 +339,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         {/* Session Dots on Top Right if Pomodoro */}
         {sessionDots && sessionDots.total > 1 && (
           <div
+            data-simple-hide
             className="flex items-center gap-1 ml-2 shrink-0"
             title={`Session ${sessionDots.current} of ${sessionDots.total}`}
           >
@@ -458,7 +466,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
                     ? "bg-black/35 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
                     : "bg-[var(--surface-2)] hover:bg-red-500/15 border border-[var(--border-subtle)] hover:border-red-500/40 text-[var(--text-secondary)] hover:text-red-500"
                   : sec.variant === "complete"
-                  ? "w-full mt-1 flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
+                  ? "simple-quiet-complete w-full mt-1 flex items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-400/50 text-white shadow-lg shadow-emerald-950/40"
                   : sec.variant === "break"
                   ? "bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-400"
                   : hasScenicBackdrop
@@ -480,7 +488,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               {sec.icon === "coffee" && <Coffee className="w-3.5 h-3.5" />}
               {sec.icon === "fast-forward" && <FastForward className="w-3.5 h-3.5" />}
               {sec.icon === "check" && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-200" />}
-              <span>{sec.label}</span>
+              <span>{simple && sec.variant === "complete" ? "Done" : sec.label}</span>
             </button>
           ))}
         </div>

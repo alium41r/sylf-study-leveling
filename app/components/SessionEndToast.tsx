@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { topToastVariants } from "@/lib/motion";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 /** Custom event + storage key shared with the Focus Room. */
 export const SESSION_ENDED_EVENT = "sylf:session-ended";
@@ -45,6 +46,7 @@ function readStoredSessionSummary(): SessionEndSummary | null {
  * SESSION_SUMMARY_KEY on mount (covers a hard reload right after ending).
  */
 export default function SessionEndToast() {
+  const { simple } = useSuperSimple();
   const [summary, setSummary] = useState<SessionEndSummary | null>(() => readStoredSessionSummary());
 
   useEffect(() => {
@@ -76,6 +78,26 @@ export default function SessionEndToast() {
     const timer = setTimeout(() => setSummary(null), 3500);
     return () => clearTimeout(timer);
   }, [summary]);
+
+  if (simple && summary) {
+    return (
+      <div className="fixed top-5 inset-x-0 z-[80] pointer-events-none flex justify-center">
+        <AnimatePresence>
+          <motion.p
+            key="session-end-toast-simple"
+            variants={topToastVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            role="status"
+            className="rounded-full border border-accent-primary-mid bg-bg-abyss/95 px-5 py-2.5 text-base font-bold text-text-primary shadow-lg"
+          >
+            {Math.max(1, Math.round(summary.durationSeconds / 60))} min focused ✓
+          </motion.p>
+        </AnimatePresence>
+      </div>
+    );
+  }
 
   return (
     <AnimatePresence>

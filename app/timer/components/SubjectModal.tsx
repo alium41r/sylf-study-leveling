@@ -16,6 +16,7 @@ import {
   DEFAULT_ACADEMIC_LEVEL,
   DEFAULT_SUBJECT_COLOR,
 } from "@/lib/study-systems";
+import { useSuperSimple } from "@/app/components/super-simple";
 import styles from "../Timer.module.css";
 
 export interface SubjectItem {
@@ -45,6 +46,7 @@ export function SubjectModal({
   onClose,
   onSuccess,
 }: SubjectModalProps) {
+  const { simple } = useSuperSimple();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [examBoard, setExamBoard] = useState(DEFAULT_EXAM_BOARD);
@@ -101,10 +103,17 @@ export function SubjectModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = name.trim();
-    const cleanCode = code.trim().toUpperCase();
+    let cleanCode = code.trim().toUpperCase();
+    if (simple && !cleanCode) {
+      // Super Simple hides the code field: derive a unique-enough code from the name.
+      const base = cleanName.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 4) || "SUBJ";
+      cleanCode = `${base}${String(Date.now()).slice(-3)}`;
+    }
 
     if (!cleanName || !cleanCode) {
-      setErrorMessage("Subject name and syllabus code are required.");
+      setErrorMessage(
+        simple ? "Name required." : "Subject name and syllabus code are required."
+      );
       return;
     }
 
@@ -214,7 +223,7 @@ export function SubjectModal({
                   <h2 id="subject-modal-title" className={styles.modalTitle}>
                     {mode === "create" ? "Add Subject" : "Edit Subject"}
                   </h2>
-                  <p className={styles.modalSubtitle}>
+                  <p className={styles.modalSubtitle} data-simple-text="secondary">
                     {mode === "create"
                       ? "Create a curriculum track for your focus sessions"
                       : `Update curriculum details and metadata for ${subject?.name || "subject"}`}
@@ -257,14 +266,14 @@ export function SubjectModal({
                     placeholder="e.g. Pure Mathematics"
                   />
                 </div>
-                <div className={styles.fieldGroup}>
+                <div className={styles.fieldGroup} data-simple-hide>
                   <label htmlFor="syllabus-code-input" className={styles.fieldLabel}>
                     Syllabus Code *
                   </label>
                   <input
                     id="syllabus-code-input"
                     type="text"
-                    required
+                    required={!simple}
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     className={styles.textInput}
@@ -273,7 +282,7 @@ export function SubjectModal({
                 </div>
               </div>
 
-              <div className={styles.formGrid}>
+              <div className={styles.formGrid} data-simple-hide>
                 <div className={styles.fieldGroup}>
                   <label htmlFor="exam-board-select" className={styles.fieldLabel}>
                     Exam Board
@@ -310,7 +319,7 @@ export function SubjectModal({
                 </div>
               </div>
 
-              <div className={styles.fieldGroup}>
+              <div className={styles.fieldGroup} data-simple-hide>
                 <label htmlFor="syllabus-note-input" className={styles.fieldLabel}>
                   Book / Syllabus / Class Details{" "}
                   <span className={styles.fieldLabelOptional}>(optional)</span>
@@ -328,7 +337,7 @@ export function SubjectModal({
                 </p>
               </div>
 
-              <div className={styles.colorPickerRow}>
+              <div className={styles.colorPickerRow} data-simple-hide>
                 <span className={styles.colorLabel}>Accent Color:</span>
                 <div className={styles.swatchGroup}>
                   {ACCENT_COLORS.map((c) => (

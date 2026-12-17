@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Send, Smile, X, Plus, BookOpen, Code2, BarChart2, CornerUpLeft } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
 
 interface ChatInputBarProps {
@@ -70,6 +71,7 @@ export function ChatInputBar({
   const pickerRef = useRef<HTMLDivElement>(null);
   const quickInsertRef = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion() ?? false;
+  const { simple } = useSuperSimple();
   const canSend = Boolean(content.trim()) && !isSending && !disabled;
 
   // Focus textarea when replyingTo is set
@@ -282,6 +284,7 @@ export function ChatInputBar({
       <div className="flex items-end gap-1 sm:gap-2 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border border-[var(--aloft-line,var(--input-border,var(--border-subtle)))] rounded-[24px] md:rounded-2xl p-1.5 sm:p-2 focus-within:border-accent-primary focus-within:shadow-[0_0_0_3px_var(--accent-primary-dim)] transition-all">
         {/* + Quick Insert Button */}
         <button
+          data-simple-hide
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
@@ -305,8 +308,8 @@ export function ChatInputBar({
           value={content}
           onChange={(e) => setContent(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder || "Type a message..."}
-          title="Enter to send · Shift+Enter for a new line"
+          placeholder={simple ? "Message" : placeholder || "Type a message..."}
+          title={simple ? undefined : "Enter to send · Shift+Enter for a new line"}
           rows={1}
           disabled={disabled}
           enterKeyHint="send"
@@ -317,6 +320,7 @@ export function ChatInputBar({
 
         {/* Emoji Button */}
         <button
+          data-simple-hide
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {

@@ -12,6 +12,7 @@ import { apiFetch } from "@/lib/api-transport";
 import { motion } from "framer-motion";
 import { SylvieIcon } from "@/app/components/icons";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+import { useSuperSimple } from "@/app/components/super-simple";
 import type { SylviePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import { consumePlannerHandoff, discardPlannerHandoff, PLANNER_HANDOFF_EVENT } from "@/lib/ai/sylvie/planner-handoff-client";
 import { rememberVisitChat, visitChat } from "@/lib/ai/sylvie/visit-chat";
@@ -49,6 +50,7 @@ const SYSTEM_TABS: { id: WorkspaceTab; label: string; icon: React.ReactNode }[] 
  */
 export function SystemScreen() {
   const { user } = useAuth();
+  const { simple } = useSuperSimple();
   const handoffUserId = user?.id;
 
   // Multi-session state
@@ -57,6 +59,8 @@ export function SystemScreen() {
   const [newChatVersion, setNewChatVersion] = useState(0);
 
   const [tab, setTab] = useState<WorkspaceTab>("conversation");
+  // Super Simple has no mode switcher: always show the conversation. Normal mode keeps the chosen tab.
+  const activeTab: WorkspaceTab = simple ? "conversation" : tab;
   const [plannerHandoffState, setPlannerHandoff] = useState<{ userId: number | undefined; handoff: SylviePlannerHandoff | null }>(
     { userId: user?.id, handoff: null },
   );
@@ -363,7 +367,7 @@ export function SystemScreen() {
               </h1>
 
               {/* ─── Compact icon-first mode switcher ─── */}
-              <div className={styles.tabSwitcher} role="tablist" aria-label="Sylvie mode">
+              <div className={styles.tabSwitcher} role="tablist" aria-label="Sylvie mode" data-simple-hide>
                 {SYSTEM_TABS.map((tabItem) => {
                   const isActive = tab === tabItem.id;
                   const locked =
@@ -407,7 +411,7 @@ export function SystemScreen() {
               </div>
               {/* Developer AI Mode Inspector & Selector (Only visible in Dev Mode) */}
               {isDevMode && (
-                <div className={`${styles.eyebrowGroup} flex items-center gap-2 animate-fadeIn`}>
+                <div className={`${styles.eyebrowGroup} flex items-center gap-2 animate-fadeIn`} data-simple-hide>
                   <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">
                     DEV AI
                   </span>
@@ -444,24 +448,26 @@ export function SystemScreen() {
               >
                 <SquarePen className="w-4 h-4 shrink-0" />
               </button>
-              <button
-                type="button"
-                onClick={() => setIsSidebarOpen((prev) => !prev)}
-                className={`${styles.btnArchivesTrigger} ${isSidebarOpen ? styles.btnArchivesTriggerActive : ""}`}
-                title={isSidebarOpen ? "Collapse Archives" : "Open Archives"}
-                aria-label={isSidebarOpen ? "Collapse Archives" : "Open Archives"}
-                aria-expanded={isSidebarOpen}
-              >
-                <History className="w-4 h-4 shrink-0" />
-                <span className={styles.triggerBadge}>{sessions.length}</span>
-              </button>
-              <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />
+              {!simple && (
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen((prev) => !prev)}
+                  className={`${styles.btnArchivesTrigger} ${isSidebarOpen ? styles.btnArchivesTriggerActive : ""}`}
+                  title={isSidebarOpen ? "Collapse Archives" : "Open Archives"}
+                  aria-label={isSidebarOpen ? "Collapse Archives" : "Open Archives"}
+                  aria-expanded={isSidebarOpen}
+                >
+                  <History className="w-4 h-4 shrink-0" />
+                  <span className={styles.triggerBadge}>{sessions.length}</span>
+                </button>
+              )}
+              {!simple && <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />}
             </div>
           </div>
         </header>
 
         {/* ── Tab Content ── */}
-        {tab === "conversation" ? (
+        {activeTab === "conversation" ? (
           <ConversationPanel
             key={`${user?.id ?? "signed-out"}:${newChatVersion}`}
             sessionId={activeSessionId}
@@ -487,28 +493,30 @@ export function SystemScreen() {
       </div>
 
       {/* ── Session History Rail (Right) ── */}
-      <SessionSidebar
-        sessions={sessions}
-        activeSessionId={activeSessionId}
-        isOpen={isSidebarOpen}
-        onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
-        onCreateNew={() => {
-          createNewChat();
-          if (typeof window !== "undefined" && window.innerWidth < 768) {
-            setIsSidebarOpen(false);
-          }
-        }}
-        onSelect={(id) => {
-          autoSelectRef.current = false;
-          setActiveSessionId(id);
-          setTab("conversation");
-          if (typeof window !== "undefined" && window.innerWidth < 768) {
-            setIsSidebarOpen(false);
-          }
-        }}
-        onRename={renameSession}
-        onDelete={deleteSession}
-      />
+      {!simple && (
+        <SessionSidebar
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          isOpen={isSidebarOpen}
+          onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+          onCreateNew={() => {
+            createNewChat();
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+              setIsSidebarOpen(false);
+            }
+          }}
+          onSelect={(id) => {
+            autoSelectRef.current = false;
+            setActiveSessionId(id);
+            setTab("conversation");
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+              setIsSidebarOpen(false);
+            }
+          }}
+          onRename={renameSession}
+          onDelete={deleteSession}
+        />
+      )}
 
       {/* ── Dev-Mode AI Cost Telemetry ── */}
       {usageOpen && (

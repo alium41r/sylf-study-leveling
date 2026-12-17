@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./super-simple.css";
 
 @custom-variant dark (&:where([data-surface-polarity="dark"], [data-surface-polarity="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"] *, html:not([data-surface-polarity="light"])[data-mode="dark"], html:not([data-surface-polarity="light"]).dark *, html:not([data-surface-polarity="light"]).dark));
 

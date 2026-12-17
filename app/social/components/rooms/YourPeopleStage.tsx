@@ -21,6 +21,7 @@ import type {
 } from "@/lib/social-rooms";
 import { extractProfileStyle } from "@/lib/profile-style";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
+import { SimpleSwap } from "@/app/components/super-simple";
 import styles from "./ChannelsStage.module.css";
 
 export interface YourPeopleCurrentUser {
@@ -219,7 +220,7 @@ export function YourPeopleStage({
 
       <div className={styles.stageBody}>
         {/* Stories Strip */}
-        <div className={styles.storiesSection}>
+        <div className={styles.storiesSection} data-simple-hide>
           <span className={styles.sectionEyebrow}>Stories</span>
           <div className={styles.storiesStrip} role="list" aria-label="Stories">
             <div role="listitem">
@@ -310,7 +311,7 @@ export function YourPeopleStage({
 
         {/* Empty-Server Box (or compact collapsible strip when servers exist) */}
         {servers.length === 0 ? (
-          <div className={styles.emptyServerBox}>
+          <div className={styles.emptyServerBox} data-simple-hide>
             <p className={styles.emptyServerText}>
               You&apos;re not in a server yet. Make one, or get someone to invite you.
             </p>
@@ -335,7 +336,7 @@ export function YourPeopleStage({
           </div>
         ) : (
           !serversDismissed && (
-            <div className={styles.compactServerStrip}>
+            <div className={styles.compactServerStrip} data-simple-hide>
               <div className="flex items-center gap-2 flex-wrap min-w-0">
                 <button
                   type="button"
@@ -469,12 +470,14 @@ export function YourPeopleStage({
         {/* Friends Roster or Empty State */}
         {friends.length === 0 ? (
           <p className={styles.emptyFriendsCopy}>
-            No friends yet. Add someone by username, or accept a request below.
+            <SimpleSwap simple={<>No friends yet</>}>
+              No friends yet. Add someone by username, or accept a request below.
+            </SimpleSwap>
           </p>
         ) : (
           <div className="flex flex-col gap-3">
             {/* Controls: Filter Pills + Inline Search + Sort Select */}
-            <div className={styles.rosterControls}>
+            <div className={styles.rosterControls} data-simple-hide>
               <div className={styles.filterPills} role="tablist" aria-label="Filter friends">
                 <button
                   type="button"
@@ -547,7 +550,7 @@ export function YourPeopleStage({
 
             {filteredFriends.length === 0 ? (
               <p className={styles.emptyFriendsCopy}>
-                No friends match that filter.
+                <SimpleSwap simple={<>No matches</>}>No friends match that filter.</SimpleSwap>
               </p>
             ) : (
               <div className={styles.friendsGrid}>
@@ -564,7 +567,7 @@ export function YourPeopleStage({
                         friend.isStudying ? styles.friendCardStudying : ""
                       }`}
                     >
-                      <div className={styles.friendCardHead}>
+                      <div className={styles.friendCardHead} data-simple-hide>
                         {friend.isStudying ? (
                           <span className={styles.statusBadgeStudying}>
                             <span className={styles.liveDot} aria-hidden="true" />
@@ -631,6 +634,7 @@ export function YourPeopleStage({
                           </span>
                           {friend.activeTitle && (
                             <span
+                              data-simple-hide
                               className="text-[11px] truncate"
                               style={{ color: "var(--aloft-accent-ink, var(--accent-text-light))" }}
                             >
@@ -640,7 +644,7 @@ export function YourPeopleStage({
                         </span>
                       </button>
 
-                      <div className={styles.friendStatsBox}>
+                      <div className={styles.friendStatsBox} data-simple-hide>
                         <span
                           className="text-[11px]"
                           style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
@@ -677,6 +681,7 @@ export function YourPeopleStage({
                             onClick={() => onInviteToParty(friend.id)}
                             className={styles.btnAccent}
                             style={{ height: 32, padding: "0 10px", fontSize: 12.5 }}
+                            data-simple-hide
                             title="Invite to Focus Room"
                           >
                             {isInvited ? (

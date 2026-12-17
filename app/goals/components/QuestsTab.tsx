@@ -13,6 +13,7 @@ import { ListSkeleton } from "@/app/components/ui/DeferredLoading";
 import { VirtualList } from "@/app/components/ui/VirtualList";
 import { QuestEmblemIcon, StreakFlameIcon, FocusClockIcon, SylphIcon } from "@/app/components/icons";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
+import { useSuperSimple } from "@/app/components/super-simple";
 import styles from "../Goals.module.css";
 
 interface Quest {
@@ -52,6 +53,7 @@ export function QuestsTab() {
   const [isLoading, setIsLoading] = useState(true);
   const [selectedQuestIds, setSelectedQuestIds] = useState<number[]>([]);
   const [isSelectMode, setIsSelectMode] = useState(false);
+  const { simple } = useSuperSimple();
 
   // New quest modal state
   const [isNewQuestPanelOpen, setIsNewQuestPanelOpen] = useState(false);
@@ -459,9 +461,9 @@ export function QuestsTab() {
                 className={styles.btnPrimaryAction}
               >
                 <Plus size={15} strokeWidth={2.5} />
-                <span>NEW QUEST</span>
+                <span>{simple ? "New" : "NEW QUEST"}</span>
               </button>
-              {quests.length > 0 && (
+              {quests.length > 0 && !simple && (
                 <button 
                   onClick={() => setIsSelectMode(true)}
                   className={styles.ghostBtn}
@@ -493,7 +495,7 @@ export function QuestsTab() {
       )}
 
       {/* ─── Streak Quest Card ───────────────────────── */}
-      {weeklyQuest && (
+      {weeklyQuest && !simple && (
         <div className={styles.streakCard}>
           <div
             className={styles.topHighlight}
@@ -558,8 +560,8 @@ export function QuestsTab() {
             <div className={styles.emptyIconBox}>
               <QuestEmblemIcon size={26} />
             </div>
-            <h3 className={styles.emptyTitle}>No Active Quests</h3>
-            <p className={styles.emptySubtitle}>
+            <h3 className={styles.emptyTitle}>{simple ? "No quests yet" : "No Active Quests"}</h3>
+            <p className={styles.emptySubtitle} data-simple-text="secondary">
               Sylvie has not issued any quests yet. Establish an Objective to generate quests or dispatch a custom quest.
             </p>
             <button
@@ -572,7 +574,7 @@ export function QuestsTab() {
               className={styles.btnPrimaryAction}
             >
               <Plus size={15} strokeWidth={2.5} />
-              <span>Dispatch First Quest</span>
+              <span>{simple ? "New" : "Dispatch First Quest"}</span>
             </button>
           </div>
         ) : (() => {
@@ -611,7 +613,7 @@ export function QuestsTab() {
                       <>
                         <h3 className="font-bold mb-0.5 md:mb-1 flex items-center gap-1.5 md:gap-2 flex-wrap font-sans text-sm md:text-base tracking-wide break-words" style={{ color: "var(--ink)" }}>
                           {quest.title}
-                          {goalTheme && (
+                          {goalTheme && !simple && (
                             <span
                               className="text-[10px] md:text-[0.65rem] font-sans font-bold uppercase tracking-wider px-1.5 md:px-2 py-0.5 rounded-full border shadow-sm"
                               style={{
@@ -624,10 +626,10 @@ export function QuestsTab() {
                             </span>
                           )}
                         </h3>
-                        <p className="text-[11px] md:text-xs mb-1.5 md:mb-2 font-mono truncate" style={{ color: "var(--muted)" }}>
+                        <p data-simple-hide className="text-[11px] md:text-xs mb-1.5 md:mb-2 font-mono truncate" style={{ color: "var(--muted)" }}>
                           Part of: {quest.goal?.title || "Unknown Goal"} • {new Date(quest.scheduledFor).toLocaleDateString()}
                         </p>
-                        <div className="flex flex-wrap gap-2.5 md:gap-3 text-xs md:text-sm">
+                        <div data-simple-hide className="flex flex-wrap gap-2.5 md:gap-3 text-xs md:text-sm">
                           <span
                             className="font-bold font-sans"
                             style={{ color: goalTheme ? goalTheme.light : "var(--accent-text-light)" }}
@@ -654,7 +656,7 @@ export function QuestsTab() {
                     </div>
                   </div>
                   <div className="mt-2.5 md:mt-0 flex flex-row md:flex-col items-center md:items-end justify-between md:justify-start gap-2 shrink-0">
-                    {goalTheme ? (
+                    {simple ? null : goalTheme ? (
                       <span
                         className="px-2 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-bold rounded-full font-sans uppercase tracking-wider border shadow-sm"
                         style={{
@@ -707,6 +709,7 @@ export function QuestsTab() {
                             </button>
                           )}
                           <button 
+                            data-simple-hide
                             onClick={() => { setEditingQuestId(quest.id); setEditQuestTitle(quest.title); setEditQuestMinutes(quest.requiredMinutes); }}
                             className={styles.actionIconBtn}
                             title="Edit Quest"
@@ -826,12 +829,12 @@ export function QuestsTab() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className={styles.eyebrow}>
+                  <div data-simple-hide className={styles.eyebrow}>
                     <span className={styles.eyebrowDot} />
                     Scholar Directive
                   </div>
                   <h2 className={`${styles.title} text-xl md:text-2xl`}>
-                    Dispatch New <em>Quest</em>
+                    {simple ? "New quest" : <>Dispatch New <em>Quest</em></>}
                   </h2>
                 </div>
                 <button
@@ -865,7 +868,7 @@ export function QuestsTab() {
               <form onSubmit={handleCreateQuest} className="flex flex-col gap-3 md:gap-4 flex-1 pb-2 md:pb-6">
                 <div>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
-                    Title
+                    {simple ? "Name" : "Title"}
                   </label>
                   <input
                     type="text"
@@ -873,11 +876,11 @@ export function QuestsTab() {
                     className={styles.inputField}
                     value={newQuestTitle}
                     onChange={(e) => setNewQuestTitle(e.target.value)}
-                    placeholder="e.g. Physics P1 Past Paper — 2025"
+                    placeholder={simple ? "Name" : "e.g. Physics P1 Past Paper — 2025"}
                   />
                 </div>
 
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description (Optional)
                   </label>
@@ -892,7 +895,7 @@ export function QuestsTab() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                   <div>
                     <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
-                      Study Duration
+                      {simple ? "Minutes" : "Study Duration"}
                     </label>
                     <input
                       type="number"
@@ -903,9 +906,9 @@ export function QuestsTab() {
                       value={newQuestMinutes}
                       onChange={(e) => setNewQuestMinutes(Number(e.target.value))}
                     />
-                    <p className="text-[0.65rem] text-text-muted mt-1 font-sans">Clamped 15–240 min</p>
+                    <p data-simple-hide className="text-[0.65rem] text-text-muted mt-1 font-sans">Clamped 15–240 min</p>
                   </div>
-                  <div>
+                  <div data-simple-hide>
                     <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Scheduled For
                     </label>
@@ -919,7 +922,7 @@ export function QuestsTab() {
                   </div>
                 </div>
 
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Difficulty
                   </label>
@@ -935,7 +938,7 @@ export function QuestsTab() {
                   </select>
                 </div>
 
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Link to Objective (Optional)
                   </label>
@@ -974,7 +977,7 @@ export function QuestsTab() {
                   )}
                 </div>
 
-                <div className="mt-auto pt-2 md:pt-4">
+                <div className="mt-auto pt-2 md:pt-4 flex flex-col gap-2">
                   <button
                     type="submit"
                     disabled={isSubmittingQuest}
@@ -986,9 +989,21 @@ export function QuestsTab() {
                         <span>DISPATCHING...</span>
                       </>
                     ) : (
-                      "DISPATCH QUEST"
+                      simple ? "Save" : "DISPATCH QUEST"
                     )}
                   </button>
+                  {simple && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuestFormError(null);
+                        setIsNewQuestPanelOpen(false);
+                      }}
+                      className={`w-full ${styles.ghostBtn}`}
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
               </form>
             </motion.div>

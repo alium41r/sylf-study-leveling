@@ -71,6 +71,7 @@ import {
 } from "@/lib/social-rooms";
 import { getSocialRootCssVars, useIsMounted } from "./ServerModal";
 import styles from "./SocialSettingsModal.module.css";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 export interface SocialSettingsModalProps {
   isOpen: boolean;
@@ -247,6 +248,13 @@ function formatProviderName(provider: string): string {
   return provider.charAt(0).toUpperCase() + provider.slice(1).toLowerCase();
 }
 
+const SIMPLE_SETTINGS_TABS: ReadonlySet<SocialSettingsTab> = new Set<SocialSettingsTab>([
+  "account",
+  "profile",
+  "privacy",
+  "notifications",
+]);
+
 export function SocialSettingsModal(props: SocialSettingsModalProps) {
   const { isOpen, onClose } = props;
   const titleId = useId();
@@ -329,6 +337,13 @@ function getMobileMediaSnapshot(): boolean {
 }
 
 function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }) {
+  const { simple } = useSuperSimple();
+  const navGroups = simple
+    ? NAV_GROUPS.map((g) => ({
+        ...g,
+        items: g.items.filter((i) => SIMPLE_SETTINGS_TABS.has(i.id)),
+      })).filter((g) => g.items.length > 0)
+    : NAV_GROUPS;
   const {
     titleId,
     onClose,
@@ -429,7 +444,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
         {/* ─── Mobile Horizontal Tab Strip (<768px) ───────────── */}
         {isMobileViewport && (
           <nav className={styles.mobileTabStrip} aria-label="Settings sections">
-            {NAV_GROUPS.flatMap((group) =>
+            {navGroups.flatMap((group) =>
               group.items.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -477,9 +492,9 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
                 </div>
               )}
 
-              {NAV_GROUPS.map((group) => (
+              {navGroups.map((group) => (
                 <div key={group.label} className={styles.navGroup}>
-                  <div className={styles.navGroupLabel}>{group.label}</div>
+                  <div className={styles.navGroupLabel} data-simple-hide>{group.label}</div>
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     const active = activeTab === item.id;

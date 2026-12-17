@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { AnimatePresence } from "framer-motion";
 import { useAuth } from "../AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { PagePresence, resolvePresence } from "./page-presence";
 import type { QuotaInfo } from "../AiPlannerModal";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
@@ -68,6 +69,7 @@ export function useSystemAI(): SystemAIContextValue {
 export function SystemAIProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user } = useAuth();
+  const { simple } = useSuperSimple();
 
   const [presence, setPresence] = useState<PagePresence | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -219,7 +221,7 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
       {/* ── Lightweight global access point (only where it belongs) ── */}
       {user ? (
         <AnimatePresence>
-          {presence && companionVisible && !overlayOpen && (
+          {presence && companionVisible && !overlayOpen && !simple && (
             <SystemFab presence={presence} chatQuota={chatQuota} onClick={openOverlay} />
           )}
         </AnimatePresence>

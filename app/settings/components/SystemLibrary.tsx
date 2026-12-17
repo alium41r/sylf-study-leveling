@@ -30,7 +30,7 @@ export function SystemLibrary({
               <Compass size={29} />
             </span>
             <div>
-              <p className={styles.eyebrow}>System Hub / The Sylf Library</p>
+              <p className={styles.eyebrow} data-simple-text="secondary">System Hub / The Sylf Library</p>
               <h1>
                 Sylf <em>{volume}</em>
               </h1>

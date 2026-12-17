@@ -1947,3 +1947,32 @@
 
 /* Independently positioned rich-text boxes own their page-local inset. */
 .embeddedEditor[data-notes-box] .paper {padding:0;}
+
+/* Super Simple mode: one column of notes, one big primary action, no chrome. */
+:global(html[data-simple="on"]) .collectionScroll {
+  padding-inline: clamp(16px, 5vw, 56px);
+}
+:global(html[data-simple="on"]) .noteGrid {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 24px;
+}
+:global(html[data-simple="on"]) .createGroup .primary {
+  border-radius: var(--aloft-radius-md);
+  min-height: 52px;
+  padding: 14px 28px;
+  font-size: 16px !important;
+}
+:global(html[data-simple="on"]) .searchToolbar {
+  grid-template-columns: minmax(0, 1fr);
+}
+:global(html[data-simple="on"]) .cardText h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+:global(html[data-simple="on"]) .documentPreview p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

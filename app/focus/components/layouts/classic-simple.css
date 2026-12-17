@@ -1,0 +1,25 @@
+/* Super Simple: the purest focus screen. Huge digits, thin bar, only the core buttons. */
+html[data-simple="on"] [data-simple-dock] {
+  max-width: min(92vw, 720px);
+  padding: 2rem 1.5rem;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+html[data-simple="on"] [data-simple-dock] > [aria-hidden="true"] { display: none; }
+html[data-simple="on"] [data-simple-digits] {
+  font-size: clamp(4.5rem, 22vw, 11rem);
+  margin: 0.5rem 0 1rem;
+}
+html[data-simple="on"] [data-simple-dock] button { min-height: 2.75rem; }
+/* Complete Quest becomes a quiet text button. */
+html[data-simple="on"] [data-simple-dock] .simple-quiet-complete {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-secondary);
+  text-transform: none;
+  letter-spacing: normal;
+}
+html[data-simple="on"] [data-simple-dock] .simple-quiet-complete svg { display: none; }

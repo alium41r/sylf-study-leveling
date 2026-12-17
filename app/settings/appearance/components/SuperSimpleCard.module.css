@@ -1,0 +1,71 @@
+/* The Super Simple card. Layout only: color, corners and depth come from the theme's tokens. */
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--aloft-space, 0.25rem) * 4);
+  min-width: 0;
+  padding: calc(var(--aloft-space, 0.25rem) * 5);
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-line);
+  border-radius: var(--aloft-radius-xl);
+  background: var(--aloft-ground);
+  box-shadow: var(--aloft-shadow-raised);
+  color: var(--aloft-ink);
+  font-family: var(--aloft-font-interface);
+  transition: border-color var(--aloft-duration-settle) var(--aloft-ease-settle), box-shadow var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.card[data-on="true"] {
+  border-color: var(--aloft-accent-ink);
+}
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--aloft-line);
+  border-radius: var(--aloft-radius-lg);
+  color: var(--aloft-accent-ink);
+}
+.body {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--aloft-space, 0.25rem) * 2);
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--aloft-type-title-size, 1.125rem);
+  font-weight: 600;
+  line-height: 1.2;
+}
+.state {
+  padding: 2px 8px;
+  border: 1px solid var(--aloft-accent-ink);
+  border-radius: 999px;
+  color: var(--aloft-accent-ink);
+  font-size: var(--aloft-type-caption-size);
+  font-weight: 600;
+}
+.note {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--aloft-type-small-size);
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  .card {
+    padding: calc(var(--aloft-space, 0.25rem) * 4);
+    gap: calc(var(--aloft-space, 0.25rem) * 3);
+  }
+  .badge {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

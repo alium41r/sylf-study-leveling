@@ -21,6 +21,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, EyeOff } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+import { SimpleHide, SimpleSwap } from "@/app/components/super-simple";
 import { useFocusParty } from "./FocusPartyContext";
 import {
   consumePartyAutostart,
@@ -110,7 +111,7 @@ export function FocusPartyRoom() {
         <div className={cx(styles.root, styles.gate)}>
           <CheckCircle2 size={40} style={{ color: "var(--status-green)" }} />
           <h3 className={cx(styles.display, styles.gateTitle)}>Session ended</h3>
-          <p className={styles.muted} style={{ fontWeight: 600 }}>
+          <p className={styles.muted} style={{ fontWeight: 600 }} data-simple-text="secondary">
             {sessionEndingMessage}
           </p>
         </div>
@@ -123,7 +124,9 @@ export function FocusPartyRoom() {
           <span />
           <span />
         </span>
-        <p className={styles.eyebrow}>Connecting to the focus room…</p>
+        <p className={styles.eyebrow}>
+          <SimpleSwap simple={<>Loading…</>}>Connecting to the focus room…</SimpleSwap>
+        </p>
       </div>
     );
   }
@@ -202,7 +205,7 @@ export function FocusPartyRoom() {
       />
 
       <header className={cx(styles.hudTop, styles.hudFade)}>
-        <div className={styles.hudLeft}>
+        <div className={styles.hudLeft} data-simple-hide>
           <button
             type="button"
             data-testid="back-to-lobby-btn"
@@ -219,6 +222,7 @@ export function FocusPartyRoom() {
         <div className={styles.hudRight}>
           <button
             type="button"
+            data-simple-hide
             data-testid="env-selector-btn"
             aria-label={`Change study environment, current: ${activeEnvName}`}
             onClick={
@@ -238,6 +242,7 @@ export function FocusPartyRoom() {
           </button>
           <button
             type="button"
+            data-simple-hide
             data-testid="auto-hide-btn"
             aria-pressed={autoHide.enabled}
             onClick={() => autoHide.setEnabled(!autoHide.enabled)}
@@ -247,7 +252,9 @@ export function FocusPartyRoom() {
             <EyeOff size={16} />
             <span className="hidden sm:inline">Hide</span>
           </button>
-          <ImmersiveModeButton variant="focus-party" />
+          <SimpleHide>
+            <ImmersiveModeButton variant="focus-party" />
+          </SimpleHide>
           <button
             type="button"
             data-testid="leave-focus-room-btn"
@@ -291,7 +298,7 @@ export function FocusPartyRoom() {
           <div className={styles.sideHead}>
             <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
             <span className="sr-only">ACTIVE FOCUS ROOM</span>
-            <div className={styles.hudStats}>
+            <div className={styles.hudStats} data-simple-hide>
               <span className={cx(styles.pill, connectionState === "connected" && styles.pillLive)}>
                 {connectionState === "connected" && <span className={cx(styles.dot, styles.dotPulse)} />}
                 <span>{`${activeParticipants.length} STUDYING`}</span>
@@ -322,7 +329,7 @@ export function FocusPartyRoom() {
           />
         </div>
 
-        <div className={cx(styles.toasts, styles.hudFade)} aria-live="polite">
+        <div className={cx(styles.toasts, styles.hudFade)} aria-live="polite" data-simple-hide>
           {toasts.map((item) => (
             <div key={item.id} className={styles.toast}>
               <span>

@@ -26,6 +26,7 @@ Start with the current contracts and feature indexes below. Reports describe a p
 | System Hub | [System Hub index](system-hub/README.md) | Collection, Achievements, and Archive implementation. |
 | Progression celebrations | [Progression index](progression/README.md) | Level-up celebration contract and progression notes. |
 | Visual design and timers | [Design index](design/README.md) | Existing page directions, with the generic master and outdated landing note explicitly qualified. |
+| Super Simple mode (web) | [Super Simple mode](design/super-simple-mode.md) | **Current contract** for the web-only, per-device simplified layout toggled in System Hub → Appearance, with its developer hooks and per-surface behaviour. |
 | Infrastructure | [Infrastructure index](infrastructure/README.md) | Repository consolidation and database migration notes. |
 | Architecture proposal | [Repository modernization blueprint](architecture/repository-modernization/README.md) | Unadopted 2 November proposal for the web tree only; needs an owner decision. |
 | Database migrations | [Migration operations](../scripts/README.md#database-migrations) | SQL-authoritative deployment, verified migration transport, and Prisma derivation. |

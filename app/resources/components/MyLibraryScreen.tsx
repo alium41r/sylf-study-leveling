@@ -22,6 +22,7 @@ import {
   type MyLibraryKind,
   type MyLibrarySnapshot,
 } from "@/lib/resources/library";
+import { SimpleSwap } from "@/app/components/super-simple";
 import s from "./MyLibrary.module.css";
 import { DeleteEntryDialog, DeleteFolderDialog, EditDialog, FolderDialog } from "./MyLibraryDialogs";
 import { SECTION_ICONS } from "./resource-icons";
@@ -145,7 +146,7 @@ export default function MyLibraryScreen() {
         </span>
         <div className={s.heading}>
           <h1>My library</h1>
-          <p className={s.subtitle}>Everything you have written on, in one place.</p>
+          <p className={s.subtitle} data-simple-text="secondary">Everything you have written on, in one place.</p>
         </div>
       </header>
 
@@ -169,7 +170,7 @@ export default function MyLibraryScreen() {
       {data && data.entries.length === 0 ? (
         <section className={s.empty} aria-label="Your library is empty">
           <div className={s.emptyBody}>
-            <p>Nothing here yet. Past papers, topicals and notes you write on, and worksheets you make, collect here.</p>
+            <p><SimpleSwap simple="Nothing here yet">Nothing here yet. Past papers, topicals and notes you write on, and worksheets you make, collect here.</SimpleSwap></p>
             <Link href={resourcesHref()} className={s.linkButton}>
               Browse Resources
             </Link>
@@ -306,7 +307,7 @@ function EntryCard({ entry, folder, onPin, onEdit, onDelete }: { entry: MyLibrar
         </div>
         <Link href={entry.href} className={s.open} aria-label={`Open ${entry.title}`}>
           <span className={s.cardTitle}>{entry.title}</span>
-          {entry.detail ? <span className={s.cardDetail}>{entry.detail}</span> : null}
+          {entry.detail ? <span className={s.cardDetail} data-simple-text="secondary">{entry.detail}</span> : null}
         </Link>
         <div className={s.cardFoot}>
           <span className={s.progress}>{progress}</span>

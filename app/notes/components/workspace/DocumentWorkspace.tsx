@@ -36,6 +36,7 @@ import PagesSheet from "./PagesSheet";
 import SearchSheet from "./SearchSheet";
 import TypingBoxes from "./TypingBoxes";
 import PaperPanel from "../PaperPanel";
+import { useSuperSimple } from "@/app/components/super-simple";
 import DocumentArrange from "../DocumentArrange";
 import r from "@/app/components/pdf-reader/Reader.module.css";
 import s from "./Workspace.module.css";
@@ -79,6 +80,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const { library, note, onError, onState, registerLeave } = props;
   const descriptor = note.view.descriptor;
   const pdf = descriptor.kind === "pdf";
+  const { simple } = useSuperSimple();
   const locked = pdf ? note.view.state !== "active" : note.view.state === "trashed";
   const pages = useMemo(() => descriptor.pages.filter((p) => !p.extensions.archived), [descriptor.pages]);
   const removed = useMemo(() => descriptor.pages.filter((p) => p.extensions.archived), [descriptor.pages]);
@@ -458,12 +460,12 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     { key: "image", label: "Picture", icon: <ImagePlus size={16} aria-hidden />, onSelect: () => imageInput.current?.click(), disabled: locked },
   ];
   const more: MenuItem[] = [
-    ...(pdf ? [] : [{ key: "paper", label: "Paper and background", icon: <Palette size={16} aria-hidden />, onSelect: () => setPanel("paper"), disabled: locked }]),
+    ...(pdf || simple ? [] : [{ key: "paper", label: "Paper and background", icon: <Palette size={16} aria-hidden />, onSelect: () => setPanel("paper"), disabled: locked }]),
     ...(pdf ? [{ key: "export", label: "Export annotated PDF", icon: <FileDown size={16} aria-hidden />, onSelect: () => void exportPdf() }] : []),
     { key: "save", label: "Save now", icon: <Save size={16} aria-hidden />, onSelect: () => void act(async () => setNotice("Saved on this device")) },
     { key: "recovery", label: "Export a recovery copy", icon: <Download size={16} aria-hidden />, onSelect: () => void exportRecovery() },
-    ...(props.onHistory ? [{ key: "history", label: "Versions", icon: <History size={16} aria-hidden />, onSelect: props.onHistory, divider: true }] : []),
-    ...(props.onDetails ? [{ key: "details", label: "Details", icon: <Info size={16} aria-hidden />, onSelect: props.onDetails }] : []),
+    ...(props.onHistory && !simple ? [{ key: "history", label: "Versions", icon: <History size={16} aria-hidden />, onSelect: props.onHistory, divider: true }] : []),
+    ...(props.onDetails && !simple ? [{ key: "details", label: "Details", icon: <Info size={16} aria-hidden />, onSelect: props.onDetails }] : []),
   ];
 
   // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -51,6 +51,7 @@ import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
 import { SylfMark } from "./RoomsWidgets";
 import styles from "./MobileSocialHub.module.css";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 type BrowseTab = "chats" | "friends";
 type FriendFilter = "ALL" | "STUDYING" | "ONLINE";
@@ -107,6 +108,7 @@ export interface MobileSocialHubProps {
 }
 
 export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}) {
+  const { simple } = useSuperSimple();
   const {
     user,
     friends,
@@ -181,7 +183,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
 
   const filteredConversations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const activeFolder = selectedFolderId
+    const activeFolder = selectedFolderId && !simple
       ? folders.find((f) => f.id === selectedFolderId) ?? null
       : null;
 
@@ -198,7 +200,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
       }`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [conversations, folders, selectedFolderId, searchQuery, user?.id]);
+  }, [conversations, folders, selectedFolderId, searchQuery, user?.id, simple]);
 
   const filteredFriends = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -320,7 +322,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
         <div className={styles.dmMeta}>
           <div className={styles.dmTopLine}>
             <span className={styles.dmName}>{displayName}</span>
-            <span className={styles.dmTime}>
+            <span className={styles.dmTime} data-simple-hide>
               {formatCompactTimestamp(
                 convo.lastMessage?.createdAt ?? convo.updatedAt,
                 localePrefs
@@ -328,7 +330,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             </span>
           </div>
           <div className={styles.dmBottomLine}>
-            <span className={styles.dmPreview}>{preview}</span>
+            <span className={styles.dmPreview} data-simple-hide>{preview}</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               {convo.isGroup && (
                 <span className={styles.groupPill}>
@@ -382,6 +384,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
         </div>
 
         <div
+          data-simple-hide
           className={`${styles.railItemWrap} ${focusPartyView ? styles.railItemActive : ""}`}
         >
           {focusPartyView && (
@@ -554,7 +557,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             </header>
 
             {/* Search Filter Input */}
-            <div className={styles.searchRow}>
+            <div className={styles.searchRow} data-simple-hide>
               <div className={styles.searchInputWrap}>
                 <Search size={15} />
                 <input
@@ -603,6 +606,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             {/* Horizontal Stories & Active Studying Strip */}
             <div
               className={styles.storiesStrip}
+              data-simple-hide
               data-horizontal-scroll="true"
               aria-label="Stories and studying friends"
             >
@@ -747,7 +751,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 exit="exit"
               >
                 {/* Chat Folders filter pills + Folder button */}
-                <div className={styles.chipsRow} data-horizontal-scroll="true">
+                <div className={styles.chipsRow} data-simple-hide data-horizontal-scroll="true">
                   <button
                     type="button"
                     className={`${styles.chip} ${
@@ -806,8 +810,10 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   ) : filteredConversations.length === 0 ? (
                     <div className={styles.emptyState}>
                       {searchQuery
-                        ? "No matching conversations."
-                        : "No chats yet. Tap the compose icon above to start one."}
+                        ? "No matches"
+                        : simple
+                          ? "No chats yet"
+                          : "No chats yet. Tap the compose icon above to start one."}
                     </div>
                   ) : (
                     filteredConversations.map(renderConversationRow)
@@ -824,7 +830,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 exit="exit"
               >
                 {/* Friends Filter Chips */}
-                <div className={styles.chipsRow} data-horizontal-scroll="true">
+                <div className={styles.chipsRow} data-simple-hide data-horizontal-scroll="true">
                   <button
                     type="button"
                     className={`${styles.chip} ${
@@ -858,8 +864,10 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   {filteredFriends.length === 0 ? (
                     <div className={styles.emptyState}>
                       {searchQuery
-                        ? "No matching friends."
-                        : "No friends in this filter yet."}
+                        ? "No matches"
+                        : simple
+                          ? "No friends yet"
+                          : "No friends in this filter yet."}
                     </div>
                   ) : (
                     filteredFriends.map((friend) => {
@@ -892,7 +900,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                               <span className={styles.dmName}>
                                 {friend.name || friend.username}
                               </span>
-                              <span className={styles.dmPreview}>
+                              <span className={styles.dmPreview} data-simple-hide>
                                 {friend.isStudying
                                   ? `Studying · ${formatStudyHHMMSS(liveSec)}`
                                   : friend.isOnline
@@ -915,6 +923,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                             <button
                               type="button"
                               className={`${styles.friendActionBtn} ${styles.friendActionBtnPrimary}`}
+                              data-simple-hide
                               disabled={isInviting || isInvited}
                               aria-label={`Invite ${friend.name || friend.username} to study`}
                               onClick={() => void handleInviteFriend(friend.id)}

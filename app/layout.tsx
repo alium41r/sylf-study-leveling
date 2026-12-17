@@ -5,6 +5,7 @@ import { ThemeProvider } from "./components/ThemeProvider";
 import { AloftProvider } from "./components/aloft/AloftProvider";
 import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "@/lib/aloft";
 import { ALOFT_BOOT_SCRIPT } from "@/lib/aloft/boot";
+import { SUPER_SIMPLE_BOOT_SCRIPT } from "@/lib/super-simple";
 import { SylfAppShell } from "./components/SylfAppShell";
 import { GlobalSystemWrapper } from "./components/GlobalSystemWrapper";
 
@@ -75,6 +76,7 @@ export default function RootLayout({
         <style id="aloft-fonts" dangerouslySetInnerHTML={{ __html: ALOFT_FONT_FACES }} />
         <style id="aloft-defaults" dangerouslySetInnerHTML={{ __html: ALOFT_DEFAULT_STYLES }} />
         <script id="sylf-theme-init" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: ALOFT_BOOT_SCRIPT }} />
+        <script id="sylf-simple-init" suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SUPER_SIMPLE_BOOT_SCRIPT }} />
       </head>
       <body className="min-h-full w-full" suppressHydrationWarning>
         <ThemeProvider>

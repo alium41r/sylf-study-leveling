@@ -17,6 +17,7 @@ import {
 } from "@/app/social/components/focus-party/FocusPartyContext";
 import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRoom";
 import { AlertCircle, ArrowLeft } from "lucide-react";
+import { SimpleSwap } from "@/app/components/super-simple";
 import styles from "@/app/social/components/focus-party/FocusParty.module.css";
 
 interface FocusPartyFocusPageProps {
@@ -67,8 +68,10 @@ function FocusPartyRoomGate() {
           <span />
           <span />
         </span>
-        <h2 className={`${styles.display} ${styles.gateTitle}`}>Joining the room…</h2>
-        <p className={styles.eyebrow}>Syncing everyone&apos;s timers</p>
+        <h2 className={`${styles.display} ${styles.gateTitle}`}>
+          <SimpleSwap simple={<>Loading…</>}>Joining the room…</SimpleSwap>
+        </h2>
+        <p className={styles.eyebrow} data-simple-text="secondary">Syncing everyone&apos;s timers</p>
       </main>
     );
   }

@@ -1,0 +1,26 @@
+/* Super Simple mode hooks. `html[data-simple="on"]` is set before first paint by SUPER_SIMPLE_BOOT_SCRIPT
+   (lib/super-simple.ts), so these apply with no flash. Semantic tokens only; nothing here sets a color. */
+
+/* 1 in Super Simple, 0 otherwise, for CSS math (e.g. calc(var(--simple-on) * 8px)). */
+:root { --simple-on: 0; }
+html[data-simple="on"] { --simple-on: 1; }
+
+/* Remove an element in Super Simple. */
+html[data-simple="on"] [data-simple-hide] { display: none !important; }
+
+/* Show an element only in Super Simple. */
+html:not([data-simple="on"]) [data-simple-only] { display: none !important; }
+
+/* Descriptions, helper text and subtitles. */
+html[data-simple="on"] [data-simple-text="secondary"] { display: none !important; }
+
+/* Decorative flourishes. */
+html[data-simple="on"] [data-simple-decor] { display: none !important; }
+
+/* Cut long text to a single line. */
+html[data-simple="on"] [data-simple-clamp] {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

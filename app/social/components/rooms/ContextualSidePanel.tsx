@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   Copy,
@@ -13,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { tapPress } from "@/lib/motion";
 import type {
   ChatFolder,
   SocialConversation,
@@ -164,6 +166,7 @@ export function ContextualSidePanel({
   onInviteServer,
   onToggleConversationInFolder,
 }: ContextualSidePanelProps) {
+  const reducedMotion = useReducedMotion() ?? false;
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [fallbackNowMs] = useState(() => Date.now());
   const nowMs = nowMsProp ?? fallbackNowMs;
@@ -299,10 +302,10 @@ export function ContextualSidePanel({
         {panelKind === "people" && (
           <>
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between px-0.5">
                 <span className={styles.sectionEyebrow}>Online &amp; studying now</span>
                 <span
-                  className={`${styles.instrumentReadout} text-[11px]`}
+                  className={`${styles.instrumentReadout} text-[11px] tabular-nums`}
                   style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                 >
                   {activeNowFriends.length}
@@ -323,7 +326,13 @@ export function ContextualSidePanel({
                   {activeNowFriends.map((friend) => {
                     const display = friend.name || friend.username;
                     return (
-                      <div key={friend.id} className={styles.sideCard} style={{ padding: "8px 10px" }}>
+                      <motion.div
+                        key={friend.id}
+                        className={styles.sideCard}
+                        style={{ padding: "8px 10px" }}
+                        whileHover={reducedMotion ? undefined : { y: -1 }}
+                        transition={{ duration: 0.14 }}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -340,12 +349,12 @@ export function ContextualSidePanel({
                               compact
                               fallbackClassName={styles.avatarFallback}
                             />
-                            <span className="min-w-0 flex flex-col">
-                              <span className="text-[12.5px] font-semibold truncate">
+                            <span className="min-w-0 flex-1 flex flex-col">
+                              <span className="text-[12.5px] font-semibold leading-tight truncate">
                                 {display}
                               </span>
                               <span
-                                className={`${styles.instrumentReadout} text-[11px]`}
+                                className={`${styles.instrumentReadout} text-[11px] leading-tight tabular-nums`}
                                 style={{
                                   color: friend.isStudying
                                     ? "var(--aloft-positive, var(--status-green))"
@@ -360,18 +369,19 @@ export function ContextualSidePanel({
                           </button>
 
                           {onMessageFriend && (
-                            <button
+                            <motion.button
                               type="button"
+                              whileTap={reducedMotion ? undefined : tapPress}
                               onClick={() => onMessageFriend(friend.id)}
-                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7`}
+                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-7 md:h-7 shrink-0`}
                               title={`Message ${display}`}
                               aria-label={`Message ${display}`}
                             >
                               <MessageSquare size={13} />
-                            </button>
+                            </motion.button>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -549,13 +559,13 @@ export function ContextualSidePanel({
 
             {/* Pinned Messages */}
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between px-0.5">
                 <span className={`${styles.sectionEyebrow} flex items-center gap-1.5`}>
                   <Pin size={11} />
                   <span>Pinned messages</span>
                 </span>
                 <span
-                  className={`${styles.instrumentReadout} text-[11px]`}
+                  className={`${styles.instrumentReadout} text-[11px] tabular-nums`}
                   style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                 >
                   {pinnedMessages.length}
@@ -574,14 +584,16 @@ export function ContextualSidePanel({
               ) : (
                 <div className="flex flex-col gap-1.5">
                   {pinnedMessages.map((pin) => (
-                    <div
+                    <motion.div
                       key={pin.id}
                       className={styles.sideCard}
                       style={{ padding: "8px 10px" }}
+                      whileHover={reducedMotion ? undefined : { y: -1 }}
+                      transition={{ duration: 0.14 }}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2.5">
                         <div className="min-w-0 flex-1">
-                          <span className="block text-[12px] font-semibold truncate">
+                          <span className="block text-[12px] font-semibold leading-snug truncate">
                             {pin.authorName}
                           </span>
                           <p
@@ -591,17 +603,18 @@ export function ContextualSidePanel({
                             {pin.content}
                           </p>
                         </div>
-                        <button
+                        <motion.button
                           type="button"
+                          whileTap={reducedMotion ? undefined : tapPress}
                           onClick={() => handleUnpin(pin.id)}
                           className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-6 md:h-6 shrink-0`}
                           aria-label={`Unpin message from ${pin.authorName}`}
                           title="Unpin message"
                         >
                           <X size={13} />
-                        </button>
+                        </motion.button>
                       </div>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               )}
@@ -628,10 +641,10 @@ export function ContextualSidePanel({
 
               return groups.map((group) => (
                 <div key={group.key} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between px-0.5">
                     <span className={styles.sectionEyebrow}>{group.label}</span>
                     <span
-                      className={`${styles.instrumentReadout} text-[11px]`}
+                      className={`${styles.instrumentReadout} text-[11px] tabular-nums`}
                       style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                     >
                       {group.items.length}
@@ -651,7 +664,13 @@ export function ContextualSidePanel({
                           : `@${p.username}`;
 
                     return (
-                      <div key={p.id} className={styles.sideCard} style={{ padding: "6px 10px" }}>
+                      <motion.div
+                        key={p.id}
+                        className={styles.sideCard}
+                        style={{ padding: "7px 10px" }}
+                        whileHover={reducedMotion ? undefined : { y: -1 }}
+                        transition={{ duration: 0.14 }}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -670,12 +689,12 @@ export function ContextualSidePanel({
                               compact
                               fallbackClassName={styles.avatarFallback}
                             />
-                            <span className="min-w-0 flex flex-col">
-                              <span className="text-[12.5px] font-semibold truncate">
+                            <span className="min-w-0 flex-1 flex flex-col">
+                              <span className="text-[12.5px] font-semibold leading-tight truncate">
                                 {display}
                               </span>
                               <span
-                                className={`${styles.instrumentReadout} text-[11px] truncate`}
+                                className={`${styles.instrumentReadout} text-[11px] leading-tight truncate tabular-nums`}
                                 style={{
                                   color:
                                     group.status === "studying"
@@ -689,18 +708,19 @@ export function ContextualSidePanel({
                           </button>
 
                           {hasActiveParty && onInviteToParty && p.id !== currentUser?.id && (
-                            <button
+                            <motion.button
                               type="button"
+                              whileTap={reducedMotion ? undefined : tapPress}
                               onClick={() => onInviteToParty(p.id)}
-                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-[26px] md:h-[26px]`}
+                              className={`${styles.iconBtn} min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 md:w-[26px] md:h-[26px] shrink-0`}
                               title="Invite to Focus Room"
                               aria-label={`Invite ${display} to Focus Room`}
                             >
                               <Sparkles size={12} />
-                            </button>
+                            </motion.button>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })}
                 </div>
@@ -929,17 +949,23 @@ export function ContextualSidePanel({
 
               return groups.map((group) => (
                 <div key={group.key} className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between px-0.5">
                     <span className={styles.sectionEyebrow}>{group.label}</span>
                     <span
-                      className={`${styles.instrumentReadout} text-[11px]`}
+                      className={`${styles.instrumentReadout} text-[11px] tabular-nums`}
                       style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                     >
                       {group.items.length}
                     </span>
                   </div>
                   {group.items.map((m) => (
-                    <div key={m.id} className={styles.sideCard} style={{ padding: "6px 10px" }}>
+                    <motion.div
+                      key={m.id}
+                      className={styles.sideCard}
+                      style={{ padding: "7px 10px" }}
+                      whileHover={reducedMotion ? undefined : { y: -1 }}
+                      transition={{ duration: 0.14 }}
+                    >
                       <button
                         type="button"
                         onClick={() => onOpenProfile?.(m.username)}
@@ -949,21 +975,21 @@ export function ContextualSidePanel({
                           avatarUrl={m.avatarUrl}
                           name={m.name}
                           username={m.username}
-                          size={28}
+                          size={30}
                           style={extractProfileStyle(m.characterConfig)}
                           presence={m.status}
                           compact
                           fallbackClassName={styles.avatarFallback}
                         />
-                        <span className="min-w-0 flex flex-col">
+                        <span className="min-w-0 flex-1 flex flex-col">
                           <span
-                            className="text-[12.5px] font-semibold truncate"
+                            className="text-[12.5px] font-semibold leading-tight truncate"
                             style={m.roleColor ? { color: m.roleColor } : undefined}
                           >
                             {m.name}
                           </span>
                           <span
-                            className={`${styles.instrumentReadout} text-[11px] truncate`}
+                            className={`${styles.instrumentReadout} text-[11px] leading-tight truncate tabular-nums`}
                             style={{
                               color:
                                 m.status === "studying"
@@ -979,7 +1005,7 @@ export function ContextualSidePanel({
                           </span>
                         </span>
                       </button>
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
               ));

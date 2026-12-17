@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useId, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Calendar,
   Check,
@@ -12,13 +13,14 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { fadeVariants, tabContentVariants, tapPress } from "@/lib/motion";
 import {
   STORY_BACKGROUNDS,
   type StoryEventRef,
   type StoryKind,
   type StudyServer,
 } from "@/lib/social-rooms";
-import { RoomsDialog } from "./NewFolderModal";
+import { MotionRoomsDialog } from "./ServerModal";
 import styles from "./RoomsModals.module.css";
 
 const STORY_EMOJIS = [
@@ -135,7 +137,7 @@ export function StoryModal({
   const titleId = useId();
 
   return (
-    <RoomsDialog
+    <MotionRoomsDialog
       open={open}
       onClose={onClose}
       labelledBy={titleId}
@@ -150,7 +152,7 @@ export function StoryModal({
         onClose={onClose}
         onShare={onShare}
       />
-    </RoomsDialog>
+    </MotionRoomsDialog>
   );
 }
 
@@ -169,6 +171,7 @@ function StoryModalBody({
   onClose: () => void;
   onShare: (draft: StoryDraftInput) => void | Promise<void | boolean>;
 }) {
+  const reducedMotion = useReducedMotion() ?? false;
   const captionInputId = useId();
   const quickEventInputId = useId();
   const popoverId = useId();
@@ -437,11 +440,12 @@ function StoryModalBody({
               {STORY_TABS.map(({ id, label, Icon }) => {
                 const active = tab === id;
                 return (
-                  <button
+                  <motion.button
                     key={id}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    whileTap={reducedMotion ? undefined : tapPress}
                     className={
                       active
                         ? `${styles.segmentBtn} ${styles.segmentBtnActive}`
@@ -451,11 +455,20 @@ function StoryModalBody({
                   >
                     <Icon size={15} />
                     <span>{label}</span>
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={tab}
+                variants={reducedMotion ? fadeVariants : tabContentVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="flex flex-col gap-3.5"
+              >
             {tab === "picture" && (
               <>
                 <div className={styles.emblemActions}>
@@ -581,12 +594,13 @@ function StoryModalBody({
                   {STORY_BACKGROUNDS.map((bg) => {
                     const selected = activeBackground.hex === bg.hex;
                     return (
-                      <button
+                      <motion.button
                         key={bg.id}
                         type="button"
                         role="radio"
                         aria-checked={selected}
                         aria-label={bg.id}
+                        whileTap={reducedMotion ? undefined : tapPress}
                         className={
                           selected
                             ? `${styles.swatchBtn} ${styles.swatchBtnActive}`
@@ -600,6 +614,8 @@ function StoryModalBody({
                 </div>
               </div>
             )}
+              </motion.div>
+            </AnimatePresence>
 
             <div className={styles.field}>
               <span className={styles.label}>Share to</span>

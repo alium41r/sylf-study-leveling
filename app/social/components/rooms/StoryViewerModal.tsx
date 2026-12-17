@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Calendar, ChevronLeft, ChevronRight, Pause, Play, Trash2, X } from "lucide-react";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
+import { MOTION_EASE, fadeVariants } from "@/lib/motion";
 import {
   STORY_BACKGROUNDS,
   type StoryEventRef,
   type StoryItem,
 } from "@/lib/social-rooms";
-import { RoomsDialog } from "./NewFolderModal";
+import { MotionRoomsDialog } from "./ServerModal";
 import styles from "./RoomsModals.module.css";
 
 const STORY_DURATION_MS = 5000;
@@ -55,11 +57,12 @@ export function StoryViewerModal({
   }, [open, stories.length, onClose]);
 
   return (
-    <RoomsDialog
+    <MotionRoomsDialog
       open={open}
       onClose={onClose}
       labelledBy={titleId}
       className={styles.dialogViewer}
+      variant="viewer"
     >
       <StoryViewerBody
         key={open ? `open:${initialStoryId ?? ""}` : "closed"}
@@ -73,7 +76,7 @@ export function StoryViewerModal({
         onDeleteStory={onDeleteStory}
         onOpenEvent={onOpenEvent}
       />
-    </RoomsDialog>
+    </MotionRoomsDialog>
   );
 }
 
@@ -98,6 +101,7 @@ function StoryViewerBody({
   onDeleteStory?: (storyId: string) => void | Promise<void>;
   onOpenEvent?: (eventRef: StoryEventRef) => void;
 }) {
+  const reducedMotion = useReducedMotion() ?? false;
   const { openProfile } = useProfileModal();
   const initialIndex = useMemo(() => {
     if (!initialStoryId) return 0;
@@ -275,9 +279,15 @@ function StoryViewerBody({
               i < clampedIndex ? 1 : i === clampedIndex ? progressFraction : 0;
             return (
               <div key={item.id} className={styles.progressTrack}>
-                <div
+                <motion.div
                   className={styles.progressFill}
-                  style={{ transform: `scaleX(${scale})` }}
+                  initial={false}
+                  animate={{ scaleX: scale }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.06, ease: "linear" }
+                  }
                 />
               </div>
             );
@@ -311,7 +321,7 @@ function StoryViewerBody({
               <span id={titleId} className={styles.viewerAuthorName}>
                 {currentStory.authorName}
               </span>
-              <span className={styles.viewerTime}>
+              <span className={`${styles.viewerTime} tabular-nums`}>
                 @{currentStory.authorUsername} ·{" "}
                 {formatRelativeTime(currentStory.createdAt, nowMs)}
               </span>
@@ -384,7 +394,31 @@ function StoryViewerBody({
       />
 
       {/* Story body */}
-      <div className={styles.viewerContent}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={currentStory.id}
+          className={styles.viewerContent}
+          variants={
+            reducedMotion
+              ? fadeVariants
+              : {
+                  initial: { opacity: 0, scale: 0.985 },
+                  animate: {
+                    opacity: 1,
+                    scale: 1,
+                    transition: { duration: 0.2, ease: MOTION_EASE.sylf },
+                  },
+                  exit: {
+                    opacity: 0,
+                    scale: 0.99,
+                    transition: { duration: 0.12 },
+                  },
+                }
+          }
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
         {currentStory.kind === "picture" && (
           <>
             {currentStory.imageDataUrl && (
@@ -440,7 +474,8 @@ function StoryViewerBody({
             )}
           </div>
         )}
-      </div>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

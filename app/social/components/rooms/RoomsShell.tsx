@@ -247,6 +247,13 @@ export function RoomsShell({
         dragStateRef.current = null;
         return;
       }
+      if (
+        e.target instanceof HTMLElement &&
+        (e.target.closest("input, textarea, select, [contenteditable='true']") !== null)
+      ) {
+        dragStateRef.current = null;
+        return;
+      }
       const touch = e.touches[0];
       if (!touch) {
         dragStateRef.current = null;
@@ -314,6 +321,9 @@ export function RoomsShell({
           drag.mode = "back";
           isDraggingRef.current = true;
           activeAnimRef.current?.stop();
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
           if (browseLayerRef.current) {
             browseLayerRef.current.style.visibility = "visible";
             browseLayerRef.current.style.pointerEvents = "none";

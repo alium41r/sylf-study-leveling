@@ -1571,4 +1571,44 @@ html[data-aloft-motion-reduced="true"] .sylf-shimmer::after,
   [data-system-companion="true"][data-hide-mobile-social="true"] {
     display: none !important;
   }
+
+  /* Virtual-keyboard-aware live viewport sizing for mobile chat & static workspaces.
+     Uses window.visualViewport (--vvh / --vv-offset-top) so iOS Safari and Android Chrome
+     both keep the header pinned and composer 100% visible above the keyboard with smooth motion. */
+  html[data-social-chat-active="true"] [data-sylf-shell],
+  html[data-keyboard-open="true"].static-viewport [data-sylf-shell] {
+    position: fixed;
+    top: var(--vv-offset-top, 0px);
+    left: 0;
+    right: 0;
+    height: var(--vvh, 100dvh);
+    max-height: var(--vvh, 100dvh);
+    transition:
+      height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      max-height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      top 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Smoothly slide mobile bottom nav away when virtual keyboard opens on static routes */
+  html[data-keyboard-open="true"] [data-testid="mobile-bottom-nav"] {
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 140ms ease;
+  }
+
+  /* Remove safe-area bottom dead space while virtual keyboard sits flush under the composer */
+  html[data-keyboard-open="true"] [data-sylf-shell] > main {
+    padding-bottom: 0px !important;
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  html[data-social-chat-active="true"] [data-sylf-shell],
+  html[data-keyboard-open="true"].static-viewport [data-sylf-shell],
+  html[data-keyboard-open="true"] [data-testid="mobile-bottom-nav"] {
+    transition: none;
+  }
 }

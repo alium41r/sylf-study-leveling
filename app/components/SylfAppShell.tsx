@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import SidebarWrapper from "./SidebarWrapper";
 import { showsSpacesNavigation, spaceForPath, type SpaceId } from "@/lib/spaces-navigation";
+import { useVisualViewportKeyboard } from "@/app/hooks/useVisualViewportKeyboard";
 
 export interface SylfAppShellProps {
   children: React.ReactNode;
@@ -69,6 +70,7 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
   const isStatic = isStaticViewportRoute(pathname);
   const isFocusScreen = pathname === "/focus" || pathname?.startsWith("/focus/");
   const mainRef = useSpaceEntrance(pathname);
+  useVisualViewportKeyboard(isStatic);
 
   const isSettingsScreen =
     pathname === "/settings" || Boolean(pathname?.startsWith("/settings/"));

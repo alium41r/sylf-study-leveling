@@ -68,8 +68,7 @@ export default function SidebarWrapper() {
   const { isOpen: isSettingsOpen } = useSettings();
   const { isOpen: isProfileOpen } = useProfileModal();
 
-  const { simple } = useSuperSimple();
-  const popoverOpen = !simple && isSwitcherOpen && !isSettingsOpen && !isProfileOpen;
+  const popoverOpen = isSwitcherOpen && !isSettingsOpen && !isProfileOpen;
 
   if (isPublicPage) return null;
 
@@ -109,14 +108,12 @@ export default function SidebarWrapper() {
             onToggleSwitcher={() => setIsSwitcherOpen((prev) => !prev)}
           />
 
-          {!simple && (
-            <MobileSpaceSwitcherPopover
-              open={popoverOpen}
-              activeSpace={selectedSpace}
-              onSelectSpace={handleSelectSpace}
-              onClose={() => setIsSwitcherOpen(false)}
-            />
-          )}
+          <MobileSpaceSwitcherPopover
+            open={popoverOpen}
+            activeSpace={selectedSpace}
+            onSelectSpace={handleSelectSpace}
+            onClose={() => setIsSwitcherOpen(false)}
+          />
         </>
       )}
 
@@ -151,7 +148,6 @@ function MobileTopBar({
 }) {
   const { user } = useAuth();
   const { openProfile } = useProfileModal();
-  const { openSettings } = useSettings();
   const { simple } = useSuperSimple();
   const streak = Number(user?.streakDays ?? 0);
 
@@ -168,7 +164,6 @@ function MobileTopBar({
     >
       {/* Left: Space Switcher button + compact Profile */}
       <div className="flex flex-1 items-center gap-2 min-w-0 overflow-hidden">
-        {!simple && (
         <button
           type="button"
           onClick={onToggleSwitcher}
@@ -185,7 +180,6 @@ function MobileTopBar({
         >
           <SpaceGlyph name={CORNER_GLYPH[activeSpace]} size={18} active />
         </button>
-        )}
 
         <button
           type="button"
@@ -220,32 +214,19 @@ function MobileTopBar({
 
       {/* Right: Streak + Fullscreen/Immersive toggle */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {simple ? (
-          <button
-            type="button"
-            onClick={openSettings}
-            aria-label="Open System Hub"
-            title="System Hub"
-            data-testid="mobile-system-hub-btn"
-            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-border-subtle bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] transition-colors hover:border-border-active hover:text-[var(--accent-text,var(--accent-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+        {!simple && (
+          <span
+            className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
+            title={`Weekly Streak: ${streak} week${streak === 1 ? "" : "s"}`}
           >
-            <SpaceGlyph name="settings" size={18} />
-          </button>
-        ) : (
-          <>
-            <span
-              className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
-              title={`Weekly Streak: ${streak} week${streak === 1 ? "" : "s"}`}
-            >
-              <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-              </svg>
-              <span>{streak}</span>
-            </span>
-
-            <ImmersiveModeButton variant="mobile-bar" />
-          </>
+            <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+            </svg>
+            <span>{streak}</span>
+          </span>
         )}
+
+        <ImmersiveModeButton variant="mobile-bar" />
       </div>
     </header>
   );
@@ -270,6 +251,7 @@ function MobileSpaceSwitcherPopover({
   const { user, logout } = useAuth();
   const { openSettings } = useSettings();
   const { companionVisible, toggleCompanion } = useSystemAI();
+  const { simple } = useSuperSimple();
   const reduced = useReducedMotion() ?? false;
 
   const [showNotifications, setShowNotifications] = useState(false);
@@ -512,7 +494,7 @@ function MobileSpaceSwitcherPopover({
                 </div>
 
                 {/* Compact utility row: Settings, Notifications, Companion toggle, Logout */}
-                <div className="mt-3 pt-2.5 border-t border-[var(--border-subtle)] grid grid-cols-4 gap-1.5">
+                <div className={`mt-3 pt-2.5 border-t border-[var(--border-subtle)] grid ${simple ? "grid-cols-2" : "grid-cols-4"} gap-1.5`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -526,6 +508,7 @@ function MobileSpaceSwitcherPopover({
                     <span className="font-sans text-[10px] font-semibold">Settings</span>
                   </button>
 
+                  {!simple && (
                   <button
                     type="button"
                     onClick={handleOpenNotifications}
@@ -540,7 +523,9 @@ function MobileSpaceSwitcherPopover({
                     </span>
                     <span className="font-sans text-[10px] font-semibold">Alerts</span>
                   </button>
+                  )}
 
+                  {!simple && (
                   <button
                     type="button"
                     role="switch"
@@ -558,6 +543,7 @@ function MobileSpaceSwitcherPopover({
                       {companionVisible ? "Sylf On" : "Sylf Off"}
                     </span>
                   </button>
+                  )}
 
                   <button
                     type="button"

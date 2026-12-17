@@ -307,7 +307,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   >
                     Backdrops
                   </h2>
-                  <p className="text-xs text-text-muted">
+                  <p data-simple-hide className="text-xs text-text-muted">
                     Choose an atmosphere for your study session • Press{" "}
                     <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-text-secondary">
                       Esc
@@ -433,7 +433,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                     >
                       No Personal Backgrounds
                     </h3>
-                    <p className="text-xs text-text-muted mb-5 leading-relaxed">
+                    <p data-simple-hide className="text-xs text-text-muted mb-5 leading-relaxed">
                       Upload and frame your personal study environments in Settings to use them as
                       custom Focus Timer backdrops.
                     </p>
@@ -449,7 +449,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                 ) : (
                   <div>
                     <div className="flex items-center justify-between mb-4">
-                      <p className="text-xs text-text-muted">
+                      <p data-simple-hide className="text-xs text-text-muted">
                         Personal environments from your private library
                       </p>
                       <Link
@@ -606,7 +606,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                         >
                           Classic Sylf
                         </h3>
-                        <p className="text-xs text-text-muted mt-0.5">
+                        <p data-simple-hide className="text-xs text-text-muted mt-0.5">
                           Sylf&apos;s original distraction-free ambient gradient
                         </p>
                       </div>
@@ -626,7 +626,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   <p className="text-sm font-sans font-semibold">
                     No atmospheres released in {currentCategory.name} yet.
                   </p>
-                  <p className="text-xs text-text-muted mt-1">
+                  <p data-simple-hide className="text-xs text-text-muted mt-1">
                     New official wallpapers are added directly via Background Studio.
                   </p>
                 </div>

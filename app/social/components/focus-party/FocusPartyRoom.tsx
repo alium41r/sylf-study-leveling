@@ -21,7 +21,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LogOut, Loader2, AlertCircle, X, CheckCircle2, Compass, Flame, EyeOff } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
-import { SimpleHide, SimpleSwap } from "@/app/components/super-simple";
+import { SimpleSwap } from "@/app/components/super-simple";
 import { useFocusParty } from "./FocusPartyContext";
 import {
   consumePartyAutostart,
@@ -252,9 +252,7 @@ export function FocusPartyRoom() {
             <EyeOff size={16} />
             <span className="hidden sm:inline">Hide</span>
           </button>
-          <SimpleHide>
-            <ImmersiveModeButton variant="focus-party" />
-          </SimpleHide>
+          <ImmersiveModeButton variant="focus-party" />
           <button
             type="button"
             data-testid="leave-focus-room-btn"

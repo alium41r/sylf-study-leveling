@@ -11,7 +11,7 @@ import {
   type SpaceId,
 } from "@/lib/spaces-navigation";
 import { prefetchRouteData } from "@/lib/client-prefetch";
-import { simpleDestinations } from "@/lib/super-simple";
+import { simpleDestinationsFor } from "@/lib/super-simple";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { useSettings } from "./SettingsContext";
 import { SpaceGlyph } from "./spaces/SpaceGlyph";
@@ -45,14 +45,14 @@ export default function MobileBottomNav({
   const reduced = useReducedMotion() ?? false;
   const { simple } = useSuperSimple();
   const { openSettings } = useSettings();
-  const destinations = simple ? simpleDestinations({ isAdmin, resources }) : destinationsFor(space, { isAdmin, resources });
-  const inDev = !simple && spaceInDevelopment(space);
+  const destinations = simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources });
+  const inDev = spaceInDevelopment(space);
 
   return (
     <nav
-      aria-label={simple ? "Navigation" : `${SPACE_LABELS[space]} navigation`}
+      aria-label={`${SPACE_LABELS[space]} navigation`}
       data-testid="mobile-bottom-nav"
-      data-space={simple ? "simple" : space}
+      data-space={space}
       className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t border-[var(--sidebar-border,var(--border-subtle))] liquid-glass-sidebar"
       style={{
         height: "calc(var(--mobile-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))",
@@ -94,7 +94,7 @@ export default function MobileBottomNav({
             </motion.div>
           ) : (
             <motion.div
-              key={simple ? "simple" : space}
+              key={space}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  SIMPLE_DESTINATION_IDS,
   SUPER_SIMPLE_ATTRIBUTE,
   SUPER_SIMPLE_BOOT_SCRIPT,
   SUPER_SIMPLE_STORAGE_KEY,
   isSimpleDestination,
   parseSuperSimple,
   serializeSuperSimple,
-  simpleDestinations,
+  simpleDestinationsFor,
 } from "@/lib/super-simple";
 
 describe("parse/serialize", () => {
@@ -26,17 +25,22 @@ describe("parse/serialize", () => {
 describe("destinations", () => {
   it("knows which destinations are simple", () => {
     expect(isSimpleDestination("today")).toBe(true);
+    expect(isSimpleDestination("sylvie")).toBe(true);
     expect(isSimpleDestination("calendar")).toBe(false);
     expect(isSimpleDestination("shop")).toBe(false);
   });
-  it("lists a flat set in catalog order, with gating still applied", () => {
-    const ids = simpleDestinations({ world: true, resources: true, isAdmin: true }).map((d) => d.id);
-    expect(ids).toEqual([...SIMPLE_DESTINATION_IDS]);
-    expect(simpleDestinations({ world: false }).map((d) => d.id)).toEqual([...SIMPLE_DESTINATION_IDS]);
+  it("keeps the normal per-Space order, minus hidden destinations", () => {
+    const opts = { world: true, resources: true, isAdmin: true };
+    expect(simpleDestinationsFor("home", opts).map((d) => d.id)).toEqual(["today", "objectives", "timer", "social"]);
+    expect(simpleDestinationsFor("workspace", opts).map((d) => d.id)).toEqual(["notes", "sylvie"]);
   });
-  it("never includes resources, locker or shop", () => {
-    const ids = simpleDestinations({ world: true, resources: true, isAdmin: true }).map((d) => d.id);
-    for (const hidden of ["resources", "locker", "shop", "calendar", "sylvie"]) expect(ids).not.toContain(hidden);
+  it("leaves Sylf World empty while it is switched off, as in normal mode", () => {
+    expect(simpleDestinationsFor("world", { world: false })).toEqual([]);
+  });
+  it("never includes resources, locker, shop or calendar", () => {
+    const opts = { world: true, resources: true, isAdmin: true };
+    const ids = (["home", "workspace", "world"] as const).flatMap((space) => simpleDestinationsFor(space, opts).map((d) => d.id));
+    for (const hidden of ["resources", "locker", "shop", "calendar"]) expect(ids).not.toContain(hidden);
   });
 });
 

@@ -1450,7 +1450,7 @@ function FocusContent() {
           non-interactive dimmer above ALL focus UI: the whole screen
           (background, timer digits, controls, dock) drops to low
           luminance while every control stays clickable underneath. */}
-      {isDimActive && !simple && (
+      {isDimActive && (
         <div aria-hidden="true" className="focus-dim-overlay" data-testid="focus-dim-overlay" />
       )}
       {/* ─── Category-Specific Presentational Layout Router ─── */}
@@ -1590,8 +1590,6 @@ function FocusContent() {
         )}
       </AnimatePresence>
 
-        {!simple && (
-          <>
         <FocusToolWindow />
         <FocusToolsDock
           dimControl={{ isDimActive, isLightMode, onToggleDim: toggleDim }}
@@ -1603,11 +1601,8 @@ function FocusContent() {
           }}
         />
 
-          </>
-        )}
-
         {/* Focus Background Picker Modal Dialogue */}
-        {!simple && <FocusBackgroundPicker
+        <FocusBackgroundPicker
           isOpen={focusBg.isPickerOpen}
           onClose={focusBg.closePicker}
           catalog={focusBg.catalog}
@@ -1621,7 +1616,7 @@ function FocusContent() {
           activeSource={focusBg.activeSource}
           activeCustomBackground={focusBg.activeCustomBackground}
           onSelectCustomBackground={focusBg.selectCustomBackground}
-        />}
+        />
       </div>
     </FocusToolsProvider>
   );

@@ -9,7 +9,7 @@
  * Pure TypeScript: no React and no browser globals at import time, so it is tested without a renderer.
  */
 
-import { SPACE_ORDER, destinationsFor, type DestinationId, type DestinationOptions, type SpaceDestination } from "./spaces-navigation";
+import { destinationsFor, type DestinationId, type DestinationOptions, type SpaceDestination, type SpaceId } from "./spaces-navigation";
 
 export const SUPER_SIMPLE_STORAGE_KEY = "sylf.web.superSimple.v1";
 export const SUPER_SIMPLE_ATTRIBUTE = "data-simple";
@@ -29,19 +29,18 @@ export function serializeSuperSimple(on: boolean): string {
 export const SUPER_SIMPLE_BOOT_SCRIPT = `(function(){try{var v=localStorage.getItem(${JSON.stringify(SUPER_SIMPLE_STORAGE_KEY)});if(v==="1"||v==="true"||v==="on"){document.documentElement.setAttribute(${JSON.stringify(SUPER_SIMPLE_ATTRIBUTE)},"on")}}catch(e){}})();`;
 
 /**
- * The only destinations Super Simple shows in navigation. Calendar, Sylvie, Resources, Locker and Shop are hidden from
- * navigation (their pages still work by URL).
+ * The only destinations Super Simple shows in a Space's navigation. The three Spaces stay; Calendar, Resources, Locker
+ * and Shop are hidden from navigation (their pages still work by URL).
  */
-export const SIMPLE_DESTINATION_IDS: readonly DestinationId[] = ["today", "timer", "objectives", "notes", "social"];
+export const SIMPLE_DESTINATION_IDS: readonly DestinationId[] = ["today", "objectives", "timer", "social", "notes", "sylvie"];
 
 export function isSimpleDestination(id: DestinationId): boolean {
   return SIMPLE_DESTINATION_IDS.includes(id);
 }
 
-/** One flat list across all Spaces, in SIMPLE_DESTINATION_IDS order. Admin/resources/world gating still applies. */
-export function simpleDestinations(options?: DestinationOptions): SpaceDestination[] {
-  const visible = SPACE_ORDER.flatMap((space) => destinationsFor(space, options));
-  return SIMPLE_DESTINATION_IDS.flatMap((id) => visible.filter((destination) => destination.id === id));
+/** A Space's destinations in Super Simple: the normal per-Space list, in its normal order, minus the hidden ones. */
+export function simpleDestinationsFor(space: SpaceId, options?: DestinationOptions): SpaceDestination[] {
+  return destinationsFor(space, options).filter((destination) => isSimpleDestination(destination.id));
 }
 
 /**

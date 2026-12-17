@@ -224,9 +224,10 @@ export function ChatHeader({
         </div>
 
         {/* Right Tools: Search & Details Drawer Toggle */}
-        <div data-simple-hide className="flex items-center gap-1 md:gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
           <button
             type="button"
+            data-simple-hide
             onClick={onToggleSearch}
             className={`w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl transition-all border flex items-center justify-center cursor-pointer ${
               isSearchOpen
@@ -241,6 +242,7 @@ export function ChatHeader({
 
           <button
             type="button"
+            data-simple-hide
             onClick={onOpenDetails}
             className="w-10 h-10 md:w-auto md:h-auto md:p-2.5 rounded-xl bg-transparent md:bg-[var(--aloft-hover,var(--sub-surface))] hover:bg-[var(--aloft-press,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-all border border-transparent md:border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-center cursor-pointer"
             title="Chat Details & Settings"
@@ -252,6 +254,7 @@ export function ChatHeader({
           {onToggleSidePanel && (
             <button
               type="button"
+              data-simple-hide
               onClick={onToggleSidePanel}
               aria-label="Toggle members panel"
               title="Members"

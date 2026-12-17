@@ -118,7 +118,6 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
 
   return (
     <div
-      data-simple-hide
       className={`flex items-center justify-between w-full text-[11px] font-mono ${
         hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
       } mt-1 px-1`}
@@ -129,7 +128,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
             {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
           </span>
         ) : liveElapsed ? (
-          <span className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+          <span data-simple-hide className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
             Elapsed{" "}
             <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
               {liveElapsed}
@@ -140,7 +139,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
 
       <div className="flex items-center gap-2">
         {liveDaily && (
-          <span className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+          <span data-simple-hide className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
             Daily Total{" "}
             <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
               {liveDaily}
@@ -339,7 +338,6 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         {/* Session Dots on Top Right if Pomodoro */}
         {sessionDots && sessionDots.total > 1 && (
           <div
-            data-simple-hide
             className="flex items-center gap-1 ml-2 shrink-0"
             title={`Session ${sessionDots.current} of ${sessionDots.total}`}
           >

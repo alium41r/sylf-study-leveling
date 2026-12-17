@@ -1440,6 +1440,68 @@
 
 /* ─── Mobile (< 768px) ─────────────────────────────────────── */
 
+.mobileViewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--sr-ground);
+  touch-action: pan-y;
+}
+
+.mobileShellLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--sr-ground);
+  will-change: transform;
+}
+
+.mobileBrowseDim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #000000;
+  pointer-events: none;
+}
+
+.mobileChatLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  height: 100dvh;
+  width: 100%;
+  background: var(--sr-plane);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  will-change: transform;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mobileChatEdgeShadow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -20px;
+  width: 20px;
+  pointer-events: none;
+  background: linear-gradient(to left, rgba(0, 0, 0, 0.32), transparent);
+}
+
 .mobileShell {
   flex: 1 1 auto;
   min-height: 0;

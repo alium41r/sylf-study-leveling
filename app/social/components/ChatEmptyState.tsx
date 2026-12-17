@@ -2,6 +2,8 @@
 
 import React from "react";
 import { MessageSquare } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { MOTION_DURATION, MOTION_EASE, tapPress } from "@/lib/motion";
 import { QuestEmblemIcon, ObjectiveTargetIcon, FocusClockIcon, SylvieIcon } from "@/app/components/icons";
 
 interface ChatEmptyStateProps {
@@ -18,8 +20,15 @@ const STARTER_PROMPTS = [
 ];
 
 export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmptyStateProps) {
+  const reducedMotion = useReducedMotion() ?? false;
+
   return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center p-6 sm:p-8 select-none my-auto">
+    <motion.div
+      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.normal, ease: MOTION_EASE.sylf }}
+      className="flex-1 flex flex-col items-center justify-center text-center p-6 sm:p-8 select-none my-auto"
+    >
       {/* Holographic transmission beacon */}
       <div className="relative group mb-4">
         <div className="absolute -inset-4 rounded-full bg-accent-primary/20 blur-xl opacity-70 pointer-events-none" />
@@ -44,18 +53,19 @@ export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmp
         {STARTER_PROMPTS.map((item, idx) => {
           const Icon = item.icon;
           return (
-            <button
+            <motion.button
               key={idx}
               type="button"
+              whileTap={reducedMotion ? undefined : tapPress}
               onClick={() => onSelectPrompt(item.text)}
               className="px-3.5 py-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40 text-xs font-['Rajdhani'] font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-colors flex items-center gap-2 shadow-sm cursor-pointer"
             >
               <Icon className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
               <span>{item.text}</span>
-            </button>
+            </motion.button>
           );
         })}
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -2,7 +2,8 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { Send, Smile, X, Plus, BookOpen, Code2, BarChart2, CornerUpLeft } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
 
 interface ChatInputBarProps {
   onSendMessage: (content: string) => Promise<void>;
@@ -68,6 +69,8 @@ export function ChatInputBar({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const quickInsertRef = useRef<HTMLDivElement>(null);
+  const reducedMotion = useReducedMotion() ?? false;
+  const canSend = Boolean(content.trim()) && !isSending && !disabled;
 
   // Focus textarea when replyingTo is set
   useEffect(() => {
@@ -136,39 +139,51 @@ export function ChatInputBar({
   return (
     <div className="px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] md:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0 relative bg-[var(--aloft-plane,var(--surface-1))]">
       {/* ─── Reply Preview Banner ─────────────────────────────── */}
-      {replyingTo && (
-        <div className="mb-2 px-3 py-1.5 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] border-l-[3px] border-l-[var(--aloft-accent,var(--accent-primary))] flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <CornerUpLeft className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
-            <span className="text-[var(--aloft-ink-faint,var(--text-muted))] shrink-0">Replying to</span>
-            <span className="font-bold text-[var(--aloft-ink,var(--text-primary))] shrink-0">
-              {replyingTo.senderName}:
-            </span>
-            <span className="truncate text-[var(--aloft-ink-soft,var(--text-secondary))]">
-              {replyingTo.preview}
-            </span>
-          </div>
-          {onCancelReply && (
-            <button
-              type="button"
-              onClick={onCancelReply}
-              aria-label="Cancel reply"
-              className="p-1 rounded-md text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] shrink-0 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {replyingTo && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, height: 0, y: 6 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: 6 }}
+            transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="mb-2 px-3 py-1.5 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] border-l-[3px] border-l-[var(--aloft-accent,var(--accent-primary))] flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <CornerUpLeft className="w-3.5 h-3.5 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
+                <span className="text-[var(--aloft-ink-faint,var(--text-muted))] shrink-0">Replying to</span>
+                <span className="font-bold text-[var(--aloft-ink,var(--text-primary))] shrink-0">
+                  {replyingTo.senderName}:
+                </span>
+                <span className="truncate text-[var(--aloft-ink-soft,var(--text-secondary))]">
+                  {replyingTo.preview}
+                </span>
+              </div>
+              {onCancelReply && (
+                <button
+                  type="button"
+                  onClick={onCancelReply}
+                  aria-label="Cancel reply"
+                  className="p-1 rounded-md text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] shrink-0 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ─── Quick Insert Popover ─────────────────────────────── */}
       <AnimatePresence>
         {showQuickInsert && (
           <motion.div
             ref={quickInsertRef}
-            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.94 }}
+            transition={MOTION_SPRING.popover}
+            style={{ transformOrigin: "bottom left" }}
             className="absolute bottom-full left-2.5 sm:left-4 mb-2 w-[min(280px,calc(100vw-1.5rem))] rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised,var(--surface-1))))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-1.5 flex flex-col gap-0.5"
           >
             {QUICK_INSERTS.map((item) => {
@@ -194,9 +209,11 @@ export function ChatInputBar({
         {showEmojiPicker && (
           <motion.div
             ref={pickerRef}
-            initial={{ opacity: 0, y: 10, scale: 0.96 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 10, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: 10, scale: 0.94 }}
+            transition={MOTION_SPRING.popover}
+            style={{ transformOrigin: "bottom left" }}
             className="absolute bottom-full left-2 sm:left-4 mb-2.5 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised)))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-3.5 flex flex-col gap-2.5"
           >
             <div className="flex items-center justify-between border-b border-[var(--aloft-line,var(--border-subtle))] pb-2">
@@ -300,11 +317,13 @@ export function ChatInputBar({
         </button>
 
         {/* Send Button — High contrast gradient accent with active scale feedback */}
-        <button
+        <motion.button
           type="button"
           onClick={handleSend}
-          disabled={!content.trim() || isSending || disabled}
-          className="h-9 sm:h-10 px-3 sm:px-4 rounded-full md:rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-opacity shrink-0 shadow-[0_3px_0_var(--accent-primary-dark,var(--accent-primary))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
+          disabled={!canSend}
+          whileTap={canSend && !reducedMotion ? { scale: 0.92 } : undefined}
+          transition={MOTION_SPRING.snappy}
+          className="h-9 sm:h-10 px-3 sm:px-4 rounded-full md:rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-all duration-150 shrink-0 shadow-[0_3px_0_var(--accent-primary-dark,var(--accent-primary))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
           title="Send message (Enter)"
           aria-label="Send message"
         >
@@ -312,7 +331,7 @@ export function ChatInputBar({
             <Send className="w-4 h-4" />
             <span className="hidden sm:inline">Send</span>
           </span>
-        </button>
+        </motion.button>
       </div>
     </div>
   );

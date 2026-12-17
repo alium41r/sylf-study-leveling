@@ -2,6 +2,8 @@
 
 import React, { useState, useRef, memo, lazy, Suspense } from "react";
 import { Edit2, Trash2, Check, X, Clock, CornerUpLeft, Copy, Pin } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { MOTION_SPRING, backdropVariants, bottomSheetVariants } from "@/lib/motion";
 
 const MarkdownRenderer = lazy(() => import("@/app/components/MarkdownRenderer"));
 
@@ -79,6 +81,7 @@ interface MessageItemProps {
   isFirstInCluster?: boolean;
   isLastInCluster?: boolean;
   isPinned?: boolean;
+  animateEntrance?: boolean;
   onEdit: (messageId: number, newContent: string) => Promise<void>;
   onDelete: (messageId: number) => Promise<void>;
   onOpenProfile: (username: string) => void;
@@ -129,6 +132,7 @@ export const MessageItem = memo(function MessageItem({
   isFirstInCluster = true,
   isLastInCluster = true,
   isPinned = false,
+  animateEntrance = false,
   onEdit,
   onDelete,
   onOpenProfile,
@@ -144,6 +148,7 @@ export const MessageItem = memo(function MessageItem({
   const [actionSheetOpen, setActionSheetOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reducedMotion = useReducedMotion() ?? false;
 
   const handleSaveEdit = async () => {
     if (!editContent.trim() || editContent.trim() === message.content) {
@@ -227,14 +232,14 @@ export const MessageItem = memo(function MessageItem({
   const getCornerRadiusClass = () => {
     if (isMe) {
       if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-br-sm";
-      if (isFirstInCluster) return "rounded-[18px] rounded-tr-md rounded-br-md";
-      if (isLastInCluster) return "rounded-[18px] rounded-r-md rounded-br-sm";
-      return "rounded-[18px] rounded-r-md";
+      if (isFirstInCluster) return "rounded-[18px] rounded-br-[6px]";
+      if (isLastInCluster) return "rounded-[18px] rounded-tr-[6px] rounded-br-sm";
+      return "rounded-[18px] rounded-r-[6px]";
     } else {
       if (isFirstInCluster && isLastInCluster) return "rounded-[18px] rounded-bl-sm";
-      if (isFirstInCluster) return "rounded-[18px] rounded-tl-md rounded-bl-md";
-      if (isLastInCluster) return "rounded-[18px] rounded-l-md rounded-bl-sm";
-      return "rounded-[18px] rounded-l-md";
+      if (isFirstInCluster) return "rounded-[18px] rounded-bl-[6px]";
+      if (isLastInCluster) return "rounded-[18px] rounded-tl-[6px] rounded-bl-sm";
+      return "rounded-[18px] rounded-l-[6px]";
     }
   };
 
@@ -242,10 +247,17 @@ export const MessageItem = memo(function MessageItem({
   const rankStyle = getRankColorStyles(senderRank);
 
   return (
-    <div
+    <motion.div
+      initial={
+        animateEntrance && !reducedMotion
+          ? { opacity: 0, y: 10, scale: 0.98 }
+          : false
+      }
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={MOTION_SPRING.snappy}
       className={`group relative flex flex-col ${
         isMe ? "items-end" : "items-start"
-      } transition-all px-1 sm:px-2 ${isFirstInCluster ? "mt-2.5" : "mt-0.5"}`}
+      } transition-colors px-1 sm:px-2 ${isFirstInCluster ? "mt-2.5" : "mt-0.5"}`}
     >
       {/* Group Sender Header: Shown only in group chats on first message of cluster */}
       {showHeader && isGroup && !isMe && (
@@ -272,7 +284,7 @@ export const MessageItem = memo(function MessageItem({
       >
         {/* Avatar for Incoming Messages (Only on the last message of the cluster) */}
         {!isMe && (
-          <div className="w-8 h-8 shrink-0 relative select-none self-end mb-0.5">
+          <div className="w-8 min-w-8 h-8 shrink-0 relative select-none self-end mb-0.5">
             {isLastInCluster ? (
               <button
                 type="button"
@@ -293,7 +305,7 @@ export const MessageItem = memo(function MessageItem({
                 )}
               </button>
             ) : (
-              <div className="w-8 h-8" />
+              <div className="w-8 min-w-8 h-8" />
             )}
           </div>
         )}
@@ -338,7 +350,7 @@ export const MessageItem = memo(function MessageItem({
               onTouchStart={handleTouchStart}
               onTouchMove={clearLongPress}
               onTouchEnd={clearLongPress}
-              className={`px-3.5 py-2.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words text-sm relative transition-all duration-200 ${getCornerRadiusClass()} ${
+              className={`px-3.5 py-2.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words text-sm leading-[1.45] relative transition-colors duration-200 ${getCornerRadiusClass()} ${
                 isMe
                   ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-[inset_0_-3px_0_rgba(0,0,0,0.16),0_3px_0_var(--accent-primary-dark,var(--accent-primary))]"
                   : "bg-[var(--aloft-raised,var(--surface-2))] text-[var(--aloft-ink,var(--text-primary))] border border-[var(--aloft-line,var(--border-subtle))] shadow-[0_3px_0_var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40"
@@ -392,24 +404,31 @@ export const MessageItem = memo(function MessageItem({
           {/* Quick Reactions Bar attached below bubble if any */}
           {Object.keys(reactions).length > 0 && (
             <div className={`flex flex-wrap gap-1 mt-1 ${isMe ? "justify-end" : "justify-start"}`}>
-              {Object.entries(reactions).map(([emoji, count]) => {
-                const reacted = Boolean(myReactions[emoji]);
-                return (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => handleToggleReaction(emoji)}
-                    className={`px-2 py-0.5 rounded-full border text-xs shadow-sm flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-colors ${
-                      reacted
-                        ? "bg-[var(--aloft-selected,var(--accent-primary-dim))] border-accent-primary/60 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]"
-                        : "bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] border-[var(--aloft-line,var(--border-subtle))]"
-                    }`}
-                  >
-                    <span>{emoji}</span>
-                    <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-bold font-mono">{count}</span>
-                  </button>
-                );
-              })}
+              <AnimatePresence initial={false}>
+                {Object.entries(reactions).map(([emoji, count]) => {
+                  const reacted = Boolean(myReactions[emoji]);
+                  return (
+                    <motion.button
+                      key={emoji}
+                      type="button"
+                      initial={reducedMotion ? false : { opacity: 0, scale: 0.82 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reducedMotion ? undefined : { opacity: 0, scale: 0.82 }}
+                      whileTap={reducedMotion ? undefined : { scale: 0.92 }}
+                      transition={MOTION_SPRING.snappy}
+                      onClick={() => handleToggleReaction(emoji)}
+                      className={`px-2 py-0.5 rounded-full border text-xs shadow-sm flex items-center gap-1 backdrop-blur-sm cursor-pointer transition-colors ${
+                        reacted
+                          ? "bg-[var(--aloft-selected,var(--accent-primary-dim))] border-accent-primary/60 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]"
+                          : "bg-[var(--aloft-raised,var(--surface-2,var(--bg-abyss)))] border-[var(--aloft-line,var(--border-subtle))]"
+                      }`}
+                    >
+                      <span>{emoji}</span>
+                      <span className="text-[10px] text-[var(--aloft-ink-faint,var(--text-muted))] font-bold font-mono">{count}</span>
+                    </motion.button>
+                  );
+                })}
+              </AnimatePresence>
             </div>
           )}
 
@@ -515,18 +534,27 @@ export const MessageItem = memo(function MessageItem({
       </div>
 
       {/* ─── Touch-First Mobile Message Action Sheet ─────────── */}
-      {actionSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
-          onClick={() => {
-            setActionSheetOpen(false);
-            setShowDeleteConfirm(false);
-          }}
-        >
-          <div
-            className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {actionSheetOpen && (
+          <motion.div
+            variants={backdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
+            onClick={() => {
+              setActionSheetOpen(false);
+              setShowDeleteConfirm(false);
+            }}
           >
+            <motion.div
+              variants={bottomSheetVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Quick Emoji Reaction Bar */}
             <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
               {QUICK_REACTIONS.map((emoji) => (
@@ -638,9 +666,10 @@ export const MessageItem = memo(function MessageItem({
                 </>
               )}
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
-    </div>
+      </AnimatePresence>
+    </motion.div>
   );
 });

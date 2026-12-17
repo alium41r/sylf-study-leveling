@@ -18,6 +18,8 @@ import { ChatInputBar } from "./ChatInputBar";
 import { ChatDetailsDrawer } from "./ChatDetailsDrawer";
 import { ChatEmptyState } from "./ChatEmptyState";
 import { AlertCircle, ArrowDown, ChevronDown, ChevronUp, Pin, X } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { MOTION_DURATION, MOTION_EASE, MOTION_SPRING } from "@/lib/motion";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
 import { apiFetch } from "@/lib/api-transport";
 import { usePostgresChanges } from "@/app/hooks/usePostgresChanges";
@@ -72,6 +74,8 @@ function ChatThreadPanelInner({
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
   const prevMsgCountRef = useRef(0);
+  const reducedMotion = useReducedMotion() ?? false;
+  const [initialMessageIds, setInitialMessageIds] = useState<Set<number>>(() => new Set());
 
   // Smart Scrolling Refs
   const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -244,7 +248,10 @@ function ChatThreadPanelInner({
             setUnavailable(false);
             setConversation(data.conversation);
             if (typeof data.hasMore === "boolean") setHasMore(data.hasMore);
-            hasInitialLoadedRef.current = true;
+            if (!hasInitialLoadedRef.current) {
+              hasInitialLoadedRef.current = true;
+              setInitialMessageIds(new Set((data.messages || []).map((m) => m.id)));
+            }
             mergeServerMessages(data.messages || []);
             notifyReadOnce();
           }
@@ -284,7 +291,15 @@ function ChatThreadPanelInner({
       if (res.ok) {
         const data = await res.json();
         setHasMore(Boolean(data.hasMore));
-        mergeServerMessages(data.messages || []);
+        const older: ChatMessage[] = Array.isArray(data.messages) ? data.messages : [];
+        if (older.length > 0) {
+          setInitialMessageIds((prev) => {
+            const next = new Set(prev);
+            for (const m of older) next.add(m.id);
+            return next;
+          });
+        }
+        mergeServerMessages(older);
       }
     } catch (err) {
       console.error("Failed to load older messages", err);
@@ -526,6 +541,11 @@ function ChatThreadPanelInner({
 
       const realMsg = await res.json();
       if (realMsg.id > lastServerIdRef.current) lastServerIdRef.current = realMsg.id;
+      setInitialMessageIds((prev) => {
+        const next = new Set(prev);
+        next.add(realMsg.id);
+        return next;
+      });
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       mergeServerMessages([realMsg]);
       resetPollingBackoffRef.current?.();
@@ -771,49 +791,107 @@ function ChatThreadPanelInner({
     );
   }
 
-  if (isLoading || !user || !conversation) {
-    return (
-      <div
-        className={
-          embedded
-            ? "flex-1 h-full min-h-0 flex items-center justify-center"
-            : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex items-center justify-center h-full min-h-[70vh] bg-background md:bg-transparent"
-        }
-      >
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-[var(--aloft-line,var(--border-subtle))] border-t-[var(--aloft-accent,var(--accent-primary))] rounded-full animate-spin" />
-          <p className="text-xs font-['Rajdhani'] uppercase tracking-widest text-[var(--aloft-ink-faint,var(--text-muted))]">
-            Initializing Encrypted Frequency...
-          </p>
-        </div>
-      </div>
-    );
-  }
+  const shellClassName = embedded
+    ? "w-full h-full min-h-0 flex-1 flex flex-col gap-0 md:gap-3 overflow-hidden relative"
+    : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-0 md:px-6 md:py-4 gap-0 md:gap-3 overflow-hidden bg-background md:bg-transparent";
 
-  const otherParticipant = !conversation.isGroup
-    ? conversation.participants.find((p) => p.id !== user.id)
-    : null;
+  const shellStyle = embedded
+    ? undefined
+    : {
+        paddingLeft: "env(safe-area-inset-left, 0px)",
+        paddingRight: "env(safe-area-inset-right, 0px)",
+      };
 
-  const displayName = conversation.isGroup
-    ? conversation.name || "Group Chat"
-    : otherParticipant?.name || otherParticipant?.username || "Scholar";
+  const isThreadLoading = isLoading || !user || !conversation;
+
+  const otherParticipant =
+    conversation && user && !conversation.isGroup
+      ? conversation.participants.find((p) => p.id !== user.id)
+      : null;
+
+  const displayName = conversation
+    ? conversation.isGroup
+      ? conversation.name || "Group Chat"
+      : otherParticipant?.name || otherParticipant?.username || "Scholar"
+    : "";
 
   return (
-    <div
-      className={
-        embedded
-          ? "w-full h-full min-h-0 flex-1 flex flex-col gap-0 md:gap-3 overflow-hidden relative"
-          : "fixed inset-0 z-20 md:relative md:inset-auto md:z-auto flex flex-col w-full h-[100dvh] md:h-[calc(100dvh-2rem)] max-w-7xl mx-auto p-0 md:px-6 md:py-4 gap-0 md:gap-3 overflow-hidden bg-background md:bg-transparent"
-      }
-      style={
-        embedded
-          ? undefined
-          : {
-              paddingLeft: "env(safe-area-inset-left, 0px)",
-              paddingRight: "env(safe-area-inset-right, 0px)",
-            }
-      }
-    >
+    <AnimatePresence mode="wait">
+      {isThreadLoading ? (
+        <motion.div
+          key="chat-skeleton"
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={reducedMotion ? undefined : { opacity: 0 }}
+          transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+          className={shellClassName}
+          style={shellStyle}
+          aria-busy="true"
+          aria-label="Loading conversation"
+        >
+          {/* Header Shimmer Skeleton */}
+          <div className="min-h-[52px] px-2.5 pb-2 pt-[max(0.375rem,env(safe-area-inset-top,0px))] md:px-4 md:py-3 rounded-none md:rounded-2xl border-0 border-b md:border border-[var(--aloft-line,var(--border-subtle))] bg-[var(--aloft-plane,var(--surface-1))] flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse shrink-0" />
+              <div className="flex flex-col gap-1.5 min-w-0">
+                <div className="w-32 h-4 rounded-md bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+                <div className="w-20 h-2.5 rounded-md bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+            </div>
+          </div>
+
+          {/* Main Viewport Shimmer Skeleton */}
+          <div className="flex-1 flex flex-col min-h-0 rounded-none md:rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-panel)))] border-0 md:border border-[var(--aloft-line,var(--border-subtle))] overflow-hidden">
+            <div className="flex-1 p-3 md:p-5 flex flex-col justify-end gap-3 overflow-hidden">
+              {/* 1. Left incoming */}
+              <div className="flex items-end gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse shrink-0" />
+                <div className="w-[58%] max-w-[260px] h-12 rounded-[18px] rounded-bl-sm bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+              </div>
+              {/* 2. Left incoming grouped */}
+              <div className="flex items-end gap-2">
+                <div className="w-8 h-8 shrink-0" />
+                <div className="w-[42%] max-w-[190px] h-10 rounded-[18px] rounded-tl-[6px] rounded-bl-sm bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+              </div>
+              {/* 3. Right outgoing */}
+              <div className="flex items-end justify-end">
+                <div className="w-[52%] max-w-[240px] h-12 rounded-[18px] rounded-br-sm bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] sylf-shimmer animate-pulse" />
+              </div>
+              {/* 4. Left incoming */}
+              <div className="flex items-end gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse shrink-0" />
+                <div className="w-[66%] max-w-[300px] h-16 rounded-[18px] rounded-bl-sm bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+              </div>
+              {/* 5. Right outgoing */}
+              <div className="flex items-end justify-end">
+                <div className="w-[38%] max-w-[180px] h-10 rounded-[18px] rounded-br-sm bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] sylf-shimmer animate-pulse" />
+              </div>
+            </div>
+
+            {/* Bottom Pill Composer Shimmer Skeleton */}
+            <div className="px-2.5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] md:p-3.5 border-t border-[var(--aloft-line,var(--border-subtle))] shrink-0">
+              <div className="flex items-center gap-2 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border border-[var(--aloft-line,var(--border-subtle))] rounded-[24px] md:rounded-2xl p-1.5 sm:p-2">
+                <div className="w-9 h-9 rounded-full md:rounded-xl bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse shrink-0" />
+                <div className="flex-1 h-5 rounded-md bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse" />
+                <div className="w-9 h-9 rounded-full md:rounded-xl bg-[var(--aloft-raised,var(--surface-2))] sylf-shimmer animate-pulse shrink-0" />
+                <div className="w-16 h-9 rounded-full md:rounded-xl bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] sylf-shimmer animate-pulse shrink-0" />
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="chat-loaded"
+          initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+          className={shellClassName}
+          style={shellStyle}
+        >
       {/* Floating Error Toast */}
       {errorToast && (
         <div className="fixed top-4 right-4 z-50 p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/50 text-rose-200 text-xs font-['Rajdhani'] flex items-center gap-2 shadow-2xl backdrop-blur-md animate-fade-in-down">
@@ -863,33 +941,42 @@ function ChatThreadPanelInner({
               </span>
               {pinsExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
-            {pinsExpanded && (
-              <div className="px-3.5 pb-2.5 flex flex-col gap-1.5 max-h-40 overflow-y-auto">
-                {pinnedMessages.map((pin) => (
-                  <div
-                    key={pin.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--aloft-plane,var(--surface-1))] border border-[var(--aloft-line,var(--border-subtle))] text-xs"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <span className="font-bold text-[var(--aloft-ink,var(--text-primary))] mr-1.5">
-                        {pin.authorName}:
-                      </span>
-                      <span className="text-[var(--aloft-ink-soft,var(--text-secondary))] truncate">
-                        {pin.content}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleUnpinById(String(pin.id))}
-                      aria-label="Unpin message"
-                      className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] cursor-pointer shrink-0"
+            <AnimatePresence initial={false}>
+              {pinsExpanded && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, height: 0, y: -4 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: -4 }}
+                  transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+                  style={{ overflow: "hidden" }}
+                  className="px-3.5 pb-2.5 flex flex-col gap-1.5 max-h-40 overflow-y-auto"
+                >
+                  {pinnedMessages.map((pin) => (
+                    <div
+                      key={pin.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--aloft-plane,var(--surface-1))] border border-[var(--aloft-line,var(--border-subtle))] text-xs"
                     >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-[var(--aloft-ink,var(--text-primary))] mr-1.5">
+                          {pin.authorName}:
+                        </span>
+                        <span className="text-[var(--aloft-ink-soft,var(--text-secondary))] truncate">
+                          {pin.content}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleUnpinById(String(pin.id))}
+                        aria-label="Unpin message"
+                        className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] cursor-pointer shrink-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         )}
         {/* Message Stream Container */}
@@ -999,6 +1086,7 @@ function ChatThreadPanelInner({
                     isLastInCluster={isLastInCluster}
                     isGroup={conversation.isGroup}
                     isPinned={pinnedIdSet.has(String(msg.id))}
+                    animateEntrance={!initialMessageIds.has(msg.id)}
                     onEdit={handleEditMessage}
                     onDelete={handleDeleteMessage}
                     onOpenProfile={openProfile}
@@ -1012,23 +1100,31 @@ function ChatThreadPanelInner({
         </div>
 
         {/* ─── Floating Jump-to-Latest Pill ─────────────────────── */}
-        {isScrolledUp && (
-          <div className="relative h-0 flex justify-center z-20">
-            <button
-              type="button"
-              onClick={scrollToLatest}
-              className="absolute bottom-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] text-xs font-semibold shadow-xl cursor-pointer hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+        <AnimatePresence>
+          {isScrolledUp && (
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: 12, scale: 0.95 }}
+              transition={MOTION_SPRING.popover}
+              className="relative h-0 flex justify-center z-20"
             >
-              <ArrowDown className="w-3.5 h-3.5" />
-              <span>Jump to latest</span>
-              {unreadWhileScrolled > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] text-[10px] font-bold">
-                  {unreadWhileScrolled}
-                </span>
-              )}
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                className="absolute bottom-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] text-xs font-semibold shadow-xl cursor-pointer hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+              >
+                <ArrowDown className="w-3.5 h-3.5" />
+                <span>Jump to latest</span>
+                {unreadWhileScrolled > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] text-[10px] font-bold">
+                    {unreadWhileScrolled}
+                  </span>
+                )}
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* ─── Modern Input Bar & Emoji Picker ───────────────────── */}
         <ChatInputBar
@@ -1064,6 +1160,8 @@ function ChatThreadPanelInner({
         onUpdateGroupName={handleUpdateGroupName}
         onUpdateGroupAvatar={handleUpdateGroupAvatar}
       />
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

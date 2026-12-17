@@ -1515,6 +1515,51 @@ html[data-aloft-glass="live"] :is(.liquid-glass-floating, .liquid-glass-dock, .l
     inset 0 0 22px -8px var(--aloft-glass-rim);
 }
 
+/* ─── Global Shimmer Skeleton Utility ──────────────────────────────────────── */
+.sylf-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--surface-2);
+}
+
+.sylf-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in oklab, var(--surface-raised) 70%, var(--text-primary) 8%) 50%,
+    transparent 100%
+  );
+  animation: sylf-shimmer-sweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+  pointer-events: none;
+}
+
+@keyframes sylf-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sylf-shimmer::after {
+    content: none;
+    animation: none;
+  }
+}
+
+html[data-aloft-motion-reduced="true"] .sylf-shimmer::after,
+[data-motion="off"] .sylf-shimmer::after {
+  content: none;
+  animation: none;
+}
+
 /* ─── Mobile Social Distraction-Free Chat Focus Mode (< 768px) ─── */
 @media (max-width: 767px) {
   html[data-social-chat-active="true"] [data-testid="mobile-bottom-nav"] {

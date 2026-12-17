@@ -205,10 +205,17 @@ export function DockWidget({
                 fontSize: compact ? "13px" : "14px",
                 fontWeight: 700,
                 lineHeight: 1,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
                 color: isActive && srv.accentHex ? srv.accentHex : undefined,
               }}
             >
-              {initial}
+              {srv.isOfficial || srv.icon === "sylf" ? (
+                <SylfMark size={compact ? 15 : 18} />
+              ) : (
+                initial
+              )}
             </span>
             {isActive && (
               <span
@@ -869,7 +876,9 @@ export function ClassicLeftRail() {
                 className={`${styles.dockBtn} ${isActive ? styles.dockBtnActive : ""}`}
                 onClick={() => openServerChannelView(srv.id)}
               >
-                <span style={{ fontSize: 14, fontWeight: 700 }}>{initial}</span>
+                <span style={{ fontSize: 14, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  {srv.isOfficial || srv.icon === "sylf" ? <SylfMark size={18} /> : initial}
+                </span>
                 {isActive && <span aria-hidden="true" className={styles.markerVertical} />}
               </button>
             );

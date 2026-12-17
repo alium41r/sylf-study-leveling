@@ -49,6 +49,7 @@ import { useFocusParty } from "../focus-party";
 import { ChannelIcon } from "./ChannelsSidebar";
 import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
+import { SylfMark } from "./RoomsWidgets";
 import styles from "./MobileSocialHub.module.css";
 
 type BrowseTab = "chats" | "friends";
@@ -442,7 +443,9 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   }
                   onClick={() => setBrowseSpace({ kind: "server", serverId: srv.id })}
                 >
-                  {srv.icon ? (
+                  {srv.isOfficial || srv.icon === "sylf" ? (
+                    <SylfMark size={20} />
+                  ) : srv.icon ? (
                     <span style={{ fontSize: 18, lineHeight: 1 }}>{srv.icon}</span>
                   ) : (
                     <span>{getServerInitials(srv.name)}</span>
@@ -953,15 +956,51 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   : `linear-gradient(135deg, var(--sr-accent-wash), var(--sr-plane))`,
               }}
             >
-              <div className={styles.serverBannerInfo}>
-                <h1 className={styles.serverName}>
-                  {activeServer.icon ? `${activeServer.icon} ` : ""}
-                  {activeServer.name}
+              <button
+                type="button"
+                className={styles.serverBannerInfo}
+                onClick={() => setServerActionsOpen(true)}
+                aria-label={`${activeServer.name} server options`}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  padding: 0,
+                  textAlign: "left",
+                  cursor: "pointer",
+                  flex: 1,
+                }}
+              >
+                <h1 className={styles.serverName} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  {activeServer.isOfficial || activeServer.icon === "sylf" ? (
+                    <SylfMark size={18} />
+                  ) : activeServer.icon ? (
+                    <span>{activeServer.icon}</span>
+                  ) : null}
+                  <span className="truncate">{activeServer.name}</span>
+                  {activeServer.isOfficial && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        letterSpacing: "0.06em",
+                        textTransform: "uppercase",
+                        padding: "2px 6px",
+                        borderRadius: 999,
+                        background: "var(--sr-accent-wash)",
+                        border: "1px solid var(--sr-accent-line)",
+                        color: "var(--sr-accent-ink)",
+                        flexShrink: 0,
+                      }}
+                    >
+                      Official
+                    </span>
+                  )}
                 </h1>
                 <span className={styles.serverMeta}>
                   {(() => {
-                    const memberCount = friends.length + 1;
+                    const memberCount = activeServer.memberCount ?? friends.length + 1;
                     const onlineCount =
+                      activeServer.onlineCount ??
                       friends.filter((f) => f.isOnline || f.isStudying).length + 1;
                     return (
                       <>
@@ -972,7 +1011,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                           ·
                         </span>
                         <span>{onlineCount} Online</span>
-                        {studyingFriends.length > 0 && (
+                        {!activeServer.isOfficial && studyingFriends.length > 0 && (
                           <>
                             <span aria-hidden="true" className={styles.metaDot}>
                               ·
@@ -984,7 +1023,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                     );
                   })()}
                 </span>
-              </div>
+              </button>
 
               <button
                 type="button"
@@ -1017,14 +1056,26 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 <UserPlus size={15} />
                 <span>Invite</span>
               </button>
-              <button
-                type="button"
-                className={styles.serverPillBtn}
-                onClick={() => handleCreateChannel(activeServer.id)}
-              >
-                <Plus size={15} />
-                <span>Channel</span>
-              </button>
+              {activeServer.isOfficial ? (
+                <button
+                  type="button"
+                  className={styles.serverPillBtn}
+                  onClick={() => setServerActionsOpen(true)}
+                  aria-label="Leave or manage Sylf server"
+                >
+                  <LogOut size={15} />
+                  <span>Leave</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.serverPillBtn}
+                  onClick={() => handleCreateChannel(activeServer.id)}
+                >
+                  <Plus size={15} />
+                  <span>Channel</span>
+                </button>
+              )}
             </div>
 
             {/* Collapsible Categories & Channels */}
@@ -1048,15 +1099,17 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                       </motion.span>
                       <span>{cat.name}</span>
                     </button>
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      style={{ width: 28, height: 28 }}
-                      aria-label={`Add channel to ${cat.name}`}
-                      onClick={() => handleCreateChannel(activeServer.id, cat.id)}
-                    >
-                      <Plus size={14} />
-                    </button>
+                    {!activeServer.isOfficial && (
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        style={{ width: 28, height: 28 }}
+                        aria-label={`Add channel to ${cat.name}`}
+                        onClick={() => handleCreateChannel(activeServer.id, cat.id)}
+                      >
+                        <Plus size={14} />
+                      </button>
+                    )}
                   </div>
 
                   <AnimatePresence initial={false}>
@@ -1239,6 +1292,18 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
           >
             <div className={styles.sheetHandle} />
             <h2 className={styles.sheetTitle}>{activeServer.name}</h2>
+            {activeServer.isOfficial && (
+              <p
+                style={{
+                  margin: "-4px 0 8px",
+                  fontSize: 12,
+                  color: "var(--sr-ink-faint)",
+                  textAlign: "center",
+                }}
+              >
+                Official community server · Owner @{activeServer.ownerUsername ?? "d4rk"}
+              </p>
+            )}
 
             <button
               type="button"
@@ -1252,56 +1317,60 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
               <span>Invite People</span>
             </button>
 
-            <button
-              type="button"
-              className={styles.sheetItem}
-              onClick={() => {
-                setServerActionsOpen(false);
-                setActiveModal({ kind: "invite", serverId: activeServer.id });
-              }}
-            >
-              <Code2 size={16} />
-              <span>Export Server Code</span>
-            </button>
+            {!activeServer.isOfficial && (
+              <>
+                <button
+                  type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setServerActionsOpen(false);
+                    setActiveModal({ kind: "invite", serverId: activeServer.id });
+                  }}
+                >
+                  <Code2 size={16} />
+                  <span>Export Server Code</span>
+                </button>
 
-            <button
-              type="button"
-              className={styles.sheetItem}
-              onClick={() => {
-                setServerActionsOpen(false);
-                handleCreateChannel(activeServer.id);
-              }}
-            >
-              <Plus size={16} />
-              <span>Add Channel</span>
-            </button>
+                <button
+                  type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setServerActionsOpen(false);
+                    handleCreateChannel(activeServer.id);
+                  }}
+                >
+                  <Plus size={16} />
+                  <span>Add Channel</span>
+                </button>
 
-            <button
-              type="button"
-              className={styles.sheetItem}
-              onClick={() => {
-                setServerActionsOpen(false);
-                handleCreateCategory(activeServer.id);
-              }}
-            >
-              <FolderPlus size={16} />
-              <span>Add Category</span>
-            </button>
+                <button
+                  type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setServerActionsOpen(false);
+                    handleCreateCategory(activeServer.id);
+                  }}
+                >
+                  <FolderPlus size={16} />
+                  <span>Add Category</span>
+                </button>
 
-            <button
-              type="button"
-              className={styles.sheetItem}
-              onClick={() => {
-                setServerActionsOpen(false);
-                setNicknameDraft(
-                  (user ? activeServer.nicknames[user.id] : "") ?? ""
-                );
-                setNicknamePromptOpen(true);
-              }}
-            >
-              <Pencil size={16} />
-              <span>Edit Nickname</span>
-            </button>
+                <button
+                  type="button"
+                  className={styles.sheetItem}
+                  onClick={() => {
+                    setServerActionsOpen(false);
+                    setNicknameDraft(
+                      (user ? activeServer.nicknames[user.id] : "") ?? ""
+                    );
+                    setNicknamePromptOpen(true);
+                  }}
+                >
+                  <Pencil size={16} />
+                  <span>Edit Nickname</span>
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -1313,9 +1382,11 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             >
               <LogOut size={16} />
               <span>
-                {user && activeServer.ownerId === user.id
+                {!activeServer.isOfficial && user && activeServer.ownerId === user.id
                   ? "Delete Server"
-                  : "Leave Server"}
+                  : activeServer.isOfficial
+                    ? "Leave Sylf Server"
+                    : "Leave Server"}
               </span>
             </button>
           </motion.div>

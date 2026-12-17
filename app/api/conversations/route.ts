@@ -5,6 +5,7 @@ import { isClearOrSafeImageAddress } from "@/lib/image-address";
 import { rateLimit } from "@/lib/rate-limit";
 import { areUsersBlocked, mayAddToConversation } from "@/lib/block-service";
 import { toCompactConversationAvatarUrl, toCompactUserMediaUrl } from "@/lib/user-media";
+import { SYLF_CHANNEL_CONVO_PREFIX } from "@/lib/social-rooms/sylf-official-server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -23,7 +24,14 @@ export async function GET(req: NextRequest) {
     const twoMinAgo = new Date(Date.now() - 2 * 60 * 1000);
 
     const participantRecords = await prisma.conversationParticipant.findMany({
-      where: { userId },
+      where: {
+        userId,
+        conversation: {
+          NOT: {
+            name: { startsWith: SYLF_CHANNEL_CONVO_PREFIX },
+          },
+        },
+      },
       include: {
         conversation: {
           include: {

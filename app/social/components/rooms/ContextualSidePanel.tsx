@@ -5,8 +5,10 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   Check,
   Copy,
+  Crown,
   Flame,
   Folder,
+  LogOut,
   MessageSquare,
   Pin,
   Sparkles,
@@ -73,6 +75,7 @@ export interface ContextualSidePanelProps {
   onOpenFocusParty?: () => void;
   onInviteToParty?: (friendId: number) => void;
   onInviteServer?: (serverId: string) => void;
+  onLeaveServer?: (serverId: string) => void;
   onToggleConversationInFolder?: (folderId: string, conversationId: number) => void;
 }
 
@@ -164,6 +167,7 @@ export function ContextualSidePanel({
   onOpenFocusParty,
   onInviteToParty,
   onInviteServer,
+  onLeaveServer,
   onToggleConversationInFolder,
 }: ContextualSidePanelProps) {
   const reducedMotion = useReducedMotion() ?? false;
@@ -816,6 +820,24 @@ export function ContextualSidePanel({
                 {copiedInvite ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copiedInvite ? "Invite copied" : "Copy invite code"}</span>
               </button>
+              {activeServer.isOfficial && onLeaveServer && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.();
+                    onLeaveServer(activeServer.id);
+                  }}
+                  className={styles.btnSecondary}
+                  style={{
+                    height: 30,
+                    fontSize: 12,
+                    color: "var(--aloft-critical, var(--status-red))",
+                  }}
+                >
+                  <LogOut size={13} />
+                  <span>Leave Sylf server</span>
+                </button>
+              )}
             </div>
 
             {/* Pinned Messages */}
@@ -878,7 +900,7 @@ export function ContextualSidePanel({
               )}
             </div>
 
-            {/* Grouped Members: Studying Now, Online, Offline */}
+            {/* Grouped Members: Owner, Studying Now, Online, Offline/Members */}
             {(() => {
               const primaryRoleColor = activeServer.roles[0]?.colour;
               type ServerMemberRow = {
@@ -890,60 +912,95 @@ export function ContextualSidePanel({
                 status: "studying" | "online" | "offline";
                 studySeconds?: number;
                 roleColor?: string;
+                roleLabel?: string;
+                isOwnerRole?: boolean;
               };
 
-              const seen = new Set<number>();
               const rows: ServerMemberRow[] = [];
 
-              if (currentUser && currentUser.username) {
-                seen.add(currentUser.id);
-                rows.push({
-                  id: currentUser.id,
-                  name:
-                    activeServer.nicknames[currentUser.id] ||
-                    currentUser.name ||
-                    currentUser.username,
-                  username: currentUser.username,
-                  avatarUrl: currentUser.avatarUrl,
-                  characterConfig: currentUser.characterConfig,
-                  status: "online",
-                  roleColor: primaryRoleColor,
-                });
+              if (activeServer.members && activeServer.members.length > 0) {
+                const roleMap = new Map(activeServer.roles.map((r) => [r.id, r]));
+                for (const m of activeServer.members) {
+                  const friend = friendById.get(m.id);
+                  const role = roleMap.get(m.roleId);
+                  const isOwnerRole = role?.name.toLowerCase() === "owner";
+                  rows.push({
+                    id: m.id,
+                    name: activeServer.nicknames[m.id] || m.name || m.username,
+                    username: m.username,
+                    avatarUrl: m.avatarUrl,
+                    characterConfig: m.characterConfig ?? friend?.characterConfig,
+                    status: friend?.isStudying
+                      ? "studying"
+                      : m.isOnline || friend?.isOnline
+                        ? "online"
+                        : "offline",
+                    studySeconds: friend?.isStudying
+                      ? getLiveSeconds(friend, nowMs)
+                      : undefined,
+                    roleColor: isOwnerRole ? role?.colour : undefined,
+                    roleLabel: isOwnerRole ? role?.name : undefined,
+                    isOwnerRole,
+                  });
+                }
+              } else {
+                const seen = new Set<number>();
+                if (currentUser && currentUser.username) {
+                  seen.add(currentUser.id);
+                  rows.push({
+                    id: currentUser.id,
+                    name:
+                      activeServer.nicknames[currentUser.id] ||
+                      currentUser.name ||
+                      currentUser.username,
+                    username: currentUser.username,
+                    avatarUrl: currentUser.avatarUrl,
+                    characterConfig: currentUser.characterConfig,
+                    status: "online",
+                    roleColor: primaryRoleColor,
+                  });
+                }
+
+                for (const f of friends) {
+                  if (seen.has(f.id)) continue;
+                  seen.add(f.id);
+                  rows.push({
+                    id: f.id,
+                    name: activeServer.nicknames[f.id] || f.name || f.username,
+                    username: f.username,
+                    avatarUrl: f.avatarUrl,
+                    characterConfig: f.characterConfig,
+                    status: f.isStudying
+                      ? "studying"
+                      : f.isOnline
+                        ? "online"
+                        : "offline",
+                    studySeconds: f.isStudying ? getLiveSeconds(f, nowMs) : undefined,
+                  });
+                }
               }
 
-              for (const f of friends) {
-                if (seen.has(f.id)) continue;
-                seen.add(f.id);
-                rows.push({
-                  id: f.id,
-                  name: activeServer.nicknames[f.id] || f.name || f.username,
-                  username: f.username,
-                  avatarUrl: f.avatarUrl,
-                  characterConfig: f.characterConfig,
-                  status: f.isStudying
-                    ? "studying"
-                    : f.isOnline
-                      ? "online"
-                      : "offline",
-                  studySeconds: f.isStudying ? getLiveSeconds(f, nowMs) : undefined,
-                });
-              }
+              const ownerItems = rows.filter((r) => r.isOwnerRole);
+              const nonOwners = rows.filter((r) => !r.isOwnerRole);
 
               const groups = [
+                ...(ownerItems.length > 0
+                  ? [{ key: "owner", label: "Owner", items: ownerItems }]
+                  : []),
                 {
                   key: "studying",
                   label: "Studying Now",
-                  items: rows.filter((r) => r.status === "studying"),
+                  items: nonOwners.filter((r) => r.status === "studying"),
                 },
                 {
                   key: "online",
                   label: "Online",
-                  items: rows.filter((r) => r.status === "online"),
+                  items: nonOwners.filter((r) => r.status === "online"),
                 },
                 {
                   key: "offline",
-                  label: "Offline",
-                  items: rows.filter((r) => r.status === "offline"),
+                  label: activeServer.isOfficial ? "Members" : "Offline",
+                  items: nonOwners.filter((r) => r.status === "offline"),
                 },
               ].filter((g) => g.items.length > 0);
 
@@ -982,11 +1039,25 @@ export function ContextualSidePanel({
                           fallbackClassName={styles.avatarFallback}
                         />
                         <span className="min-w-0 flex-1 flex flex-col">
-                          <span
-                            className="text-[12.5px] font-semibold leading-tight truncate"
-                            style={m.roleColor ? { color: m.roleColor } : undefined}
-                          >
-                            {m.name}
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <span
+                              className="text-[12.5px] font-semibold leading-tight truncate"
+                              style={m.roleColor ? { color: m.roleColor } : undefined}
+                            >
+                              {m.name}
+                            </span>
+                            {m.roleLabel && (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full shrink-0"
+                                style={{
+                                  color: m.roleColor,
+                                  border: `1px solid ${m.roleColor}`,
+                                }}
+                              >
+                                <Crown size={9} aria-hidden="true" />
+                                {m.roleLabel}
+                              </span>
+                            )}
                           </span>
                           <span
                             className={`${styles.instrumentReadout} text-[11px] leading-tight truncate tabular-nums`}

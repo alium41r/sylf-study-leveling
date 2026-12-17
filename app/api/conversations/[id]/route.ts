@@ -5,6 +5,7 @@ import { isClearOrSafeImageAddress } from "@/lib/image-address";
 import { mayAddToConversation } from "@/lib/block-service";
 import { toCompactConversationAvatarUrl, toCompactUserMediaUrl } from "@/lib/user-media";
 import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
+import { SYLF_CHANNEL_CONVO_PREFIX } from "@/lib/social-rooms/sylf-official-server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 const MAX_GROUP_NAME_LENGTH = 100;
@@ -101,7 +102,7 @@ export async function GET(
       return NextResponse.json({ error: "Not a participant" }, { status: 403, headers: NO_STORE_HEADERS });
     }
 
-    if (!conversation) {
+    if (!conversation || conversation.name?.startsWith(SYLF_CHANNEL_CONVO_PREFIX)) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404, headers: NO_STORE_HEADERS });
     }
 
@@ -213,6 +214,10 @@ export async function PATCH(
         where: { id: conversationId },
       }),
     ]);
+
+    if (conversation?.name?.startsWith(SYLF_CHANNEL_CONVO_PREFIX)) {
+      return NextResponse.json({ error: "Conversation not found" }, { status: 404, headers: NO_STORE_HEADERS });
+    }
     if (!participant) {
       return NextResponse.json({ error: "Not a participant" }, { status: 403, headers: NO_STORE_HEADERS });
     }

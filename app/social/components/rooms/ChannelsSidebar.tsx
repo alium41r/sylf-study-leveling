@@ -47,6 +47,7 @@ import { extractProfileStyle } from "@/lib/profile-style";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
 import styles from "./ChannelsStage.module.css";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 export interface ChannelsSidebarProps {
   compact?: boolean;
@@ -242,6 +243,7 @@ export function ChannelsSidebar({
   onToggleCategoryCollapsed,
   onBackToHome,
 }: ChannelsSidebarProps) {
+  const { simple } = useSuperSimple();
   const [localSearch, setLocalSearch] = useState("");
   const search = searchQueryProp ?? localSearch;
   const setSearch = (next: string) => {
@@ -333,8 +335,8 @@ export function ChannelsSidebar({
   }, [folders]);
 
   const unfolderedDms = useMemo(
-    () => dms.filter((c) => !folderedConvIds.has(c.id)),
-    [dms, folderedConvIds]
+    () => (simple ? dms : dms.filter((c) => !folderedConvIds.has(c.id))),
+    [dms, folderedConvIds, simple]
   );
 
   const renderConversationRow = (conv: SocialConversation, inFolder = false) => {
@@ -409,7 +411,7 @@ export function ChannelsSidebar({
           <span className={styles.dmMeta}>
             <span className={styles.dmTopLine}>
               <span className={styles.dmName}>{displayName}</span>
-              {stamp && (
+              {stamp && !simple && (
                 <span className={`${styles.dmStamp} ${styles.instrumentReadout}`}>
                   {stamp}
                 </span>
@@ -423,7 +425,7 @@ export function ChannelsSidebar({
                   Studying
                 </span>
               )}
-              <span className={styles.dmSnippet}>{snippet}</span>
+              {!simple && <span className={styles.dmSnippet}>{snippet}</span>}
               {conv.hasUnread && (
                 <span className={styles.unreadPip} aria-label="Unread messages" />
               )}
@@ -559,6 +561,7 @@ export function ChannelsSidebar({
                 onCreateChannel(resolvedServer.id, resolvedServer.categories[0]?.id)
               }
               className={styles.compactBtn}
+              data-simple-hide
               title="Create channel"
               aria-label="Create channel"
             >
@@ -904,6 +907,7 @@ export function ChannelsSidebar({
                     <button
                       type="button"
                       className={styles.sectionPlusBtn}
+                      data-simple-hide
                       title={`Create channel in ${cat.name}`}
                       aria-label={`Create channel in ${cat.name}`}
                       onClick={() => onCreateChannel(resolvedServer.id, cat.id)}
@@ -971,7 +975,7 @@ export function ChannelsSidebar({
         </button>
       </div>
 
-      <div className={styles.searchInsetWrap}>
+      <div className={styles.searchInsetWrap} data-simple-hide>
         <Search size={14} className={styles.searchInsetIcon} aria-hidden="true" />
         <input
           type="text"
@@ -1010,7 +1014,7 @@ export function ChannelsSidebar({
           )}
         </button>
 
-        {onSelectFocusParty && (
+        {onSelectFocusParty && !simple && (
           <button
             type="button"
             onClick={onSelectFocusParty}
@@ -1031,7 +1035,7 @@ export function ChannelsSidebar({
         )}
 
         {/* Folders */}
-        <div className={styles.sectionHeader}>
+        <div className={styles.sectionHeader} data-simple-hide>
           <span>Folders</span>
           <button
             type="button"
@@ -1044,7 +1048,7 @@ export function ChannelsSidebar({
           </button>
         </div>
 
-        {folders.map((folder) => {
+        {(simple ? [] : folders).map((folder) => {
           const isCollapsed =
             localCollapsedFolders[folder.id] ?? Boolean(folder.collapsed);
           const folderConvs = folder.conversationIds
@@ -1170,7 +1174,7 @@ export function ChannelsSidebar({
         })}
 
         {/* Direct Messages */}
-        <div className={styles.sectionHeader}>
+        <div className={styles.sectionHeader} data-simple-hide>
           <span>Direct messages</span>
         </div>
 
@@ -1179,7 +1183,9 @@ export function ChannelsSidebar({
             {normalizedQuery
               ? "No matching chats."
               : dms.length === 0
-                ? "No chats yet. Start one with the pencil."
+                ? simple
+                  ? "No chats yet"
+                  : "No chats yet. Start one with the pencil."
                 : "All direct messages are organized in folders."}
           </p>
         ) : (
@@ -1189,7 +1195,7 @@ export function ChannelsSidebar({
         {/* Groups (shown when groups exist) */}
         {groups.length > 0 && (
           <>
-            <div className={styles.sectionHeader}>
+            <div className={styles.sectionHeader} data-simple-hide>
               <span>Groups</span>
             </div>
             {groups.map((grp) => renderConversationRow(grp, false))}
@@ -1198,7 +1204,7 @@ export function ChannelsSidebar({
       </div>
 
       {/* Bottom inset Privacy box */}
-      <div className={styles.privacyBox}>
+      <div className={styles.privacyBox} data-simple-hide>
         <span>{getAllowDmCopy(allowDirectMessages)}</span>
         <button
           type="button"

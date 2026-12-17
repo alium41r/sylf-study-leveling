@@ -4,6 +4,7 @@ import React from "react";
 import { MessageSquare } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { MOTION_DURATION, MOTION_EASE, tapPress } from "@/lib/motion";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { QuestEmblemIcon, ObjectiveTargetIcon, FocusClockIcon, SylvieIcon } from "@/app/components/icons";
 
 interface ChatEmptyStateProps {
@@ -21,6 +22,15 @@ const STARTER_PROMPTS = [
 
 export function ChatEmptyState({ isGroup, displayName, onSelectPrompt }: ChatEmptyStateProps) {
   const reducedMotion = useReducedMotion() ?? false;
+  const { simple } = useSuperSimple();
+
+  if (simple) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-center p-8 select-none my-auto">
+        <p className="text-lg font-semibold text-[var(--aloft-ink-soft,var(--text-secondary))]">Say hi 👋</p>
+      </div>
+    );
+  }
 
   return (
     <motion.div

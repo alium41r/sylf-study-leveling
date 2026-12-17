@@ -427,16 +427,18 @@ function EventForm({
           </button>
         </header>
         {selection.hints?.length ? (
-          <p className={schedule.hint}>{selection.hints.join(" ")}</p>
+          <p className={schedule.hint} data-simple-hide>
+            {selection.hints.join(" ")}
+          </p>
         ) : null}
         {event?.shared && (
-          <p className={schedule.hint}>
+          <p className={schedule.hint} data-simple-hide>
             {event.shared.name} · Shared calendar ·{" "}
             {readonly ? "Can view" : "Changes are visible to accepted members"}
           </p>
         )}
         {event?.external && (
-          <p className={schedule.hint}>
+          <p className={schedule.hint} data-simple-hide>
             {event.external.calendarName} ·{" "}
             {event.external.provider === "microsoft"
               ? "Outlook"
@@ -450,7 +452,7 @@ function EventForm({
           </p>
         )}
         {!event && destinations.length > 0 && (
-          <label className={styles.field}>
+          <label className={styles.field} data-simple-hide>
             Calendar
             <select
               aria-label="Destination calendar"
@@ -570,10 +572,12 @@ function EventForm({
             )}
           </div>
           {!allDay && (
-            <small className={schedule.hint}>{zone.replaceAll("_", " ")}</small>
+            <small className={schedule.hint} data-simple-hide>
+              {zone.replaceAll("_", " ")}
+            </small>
           )}
           {!sharedCalendarId && (
-            <label className={styles.field}>
+            <label className={styles.field} data-simple-hide>
               <span>
                 <Bell size={14} /> Reminder
               </span>
@@ -621,13 +625,14 @@ function EventForm({
             </label>
           )}
           {sharedCalendarId && (
-            <p className={schedule.hint}>
+            <p className={schedule.hint} data-simple-hide>
               Shared events appear for all accepted members. For a personal
               reminder, create a private event.
             </p>
           )}
           <button
             className={schedule.advancedDisclosure}
+            data-simple-hide
             type="button"
             aria-expanded={advanced}
             onClick={() => setAdvanced((value) => !value)}
@@ -636,7 +641,7 @@ function EventForm({
             <ChevronDown size={16} />
           </button>
           {advanced && (
-            <div className={schedule.advancedFields}>
+            <div className={schedule.advancedFields} data-simple-hide>
               {scope === "occurrence" &&
               (event?.recurrence || event?.external?.recurring) ? (
                 <p className={schedule.hint}>
@@ -783,7 +788,7 @@ function EventForm({
           </div>
         )}
         {operation && !busy && (
-          <p className={schedule.hint}>
+          <p className={schedule.hint} data-simple-text="secondary">
             {operation && !eventOperationDurable(operation)
               ? "Device storage is unavailable. This change is kept only in this tab; keep it open until saving succeeds."
               : "This exact operation is saved on this device for retry."}{" "}
@@ -831,6 +836,7 @@ function EventForm({
           {(event || operation) && (
             <button
               type="button"
+              data-simple-hide={operation ? undefined : ""}
               className={styles.textButton}
               disabled={busy}
               onClick={() => {

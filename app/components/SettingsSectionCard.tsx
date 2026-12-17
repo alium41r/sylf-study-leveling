@@ -47,7 +47,7 @@ export default function SettingsSectionCard({
           >
             {title}
           </h2>
-          <p className="text-xs sm:text-sm text-[var(--muted)] mt-0.5 sm:mt-1 leading-snug sm:leading-relaxed">
+          <p data-simple-text="secondary" className="text-xs sm:text-sm text-[var(--muted)] mt-0.5 sm:mt-1 leading-snug sm:leading-relaxed">
             {description}
           </p>
         </div>

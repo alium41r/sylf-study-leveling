@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import {
+  SIMPLE_DESTINATION_IDS,
+  SUPER_SIMPLE_ATTRIBUTE,
+  SUPER_SIMPLE_BOOT_SCRIPT,
+  SUPER_SIMPLE_STORAGE_KEY,
+  isSimpleDestination,
+  parseSuperSimple,
+  serializeSuperSimple,
+  simpleDestinations,
+} from "@/lib/super-simple";
+
+describe("parse/serialize", () => {
+  it("accepts only 1, true and on", () => {
+    for (const on of ["1", "true", "on", "ON", " True "]) expect(parseSuperSimple(on)).toBe(true);
+    for (const off of ["0", "false", "off", "", "yes", null, undefined]) expect(parseSuperSimple(off)).toBe(false);
+  });
+  it("round-trips", () => {
+    expect(serializeSuperSimple(true)).toBe("1");
+    expect(serializeSuperSimple(false)).toBe("0");
+    expect(parseSuperSimple(serializeSuperSimple(true))).toBe(true);
+    expect(parseSuperSimple(serializeSuperSimple(false))).toBe(false);
+  });
+});
+
+describe("destinations", () => {
+  it("knows which destinations are simple", () => {
+    expect(isSimpleDestination("today")).toBe(true);
+    expect(isSimpleDestination("calendar")).toBe(false);
+    expect(isSimpleDestination("shop")).toBe(false);
+  });
+  it("lists a flat set in catalog order, with gating still applied", () => {
+    const ids = simpleDestinations({ world: true, resources: true, isAdmin: true }).map((d) => d.id);
+    expect(ids).toEqual([...SIMPLE_DESTINATION_IDS]);
+    expect(simpleDestinations({ world: false }).map((d) => d.id)).toEqual([...SIMPLE_DESTINATION_IDS]);
+  });
+  it("never includes resources, locker or shop", () => {
+    const ids = simpleDestinations({ world: true, resources: true, isAdmin: true }).map((d) => d.id);
+    for (const hidden of ["resources", "locker", "shop", "calendar", "sylvie"]) expect(ids).not.toContain(hidden);
+  });
+});
+
+describe("boot script", () => {
+  it("references the storage key and attribute and runs", () => {
+    expect(SUPER_SIMPLE_BOOT_SCRIPT).toContain(SUPER_SIMPLE_STORAGE_KEY);
+    expect(SUPER_SIMPLE_BOOT_SCRIPT).toContain(SUPER_SIMPLE_ATTRIBUTE);
+    expect(() => new Function(SUPER_SIMPLE_BOOT_SCRIPT)).not.toThrow();
+  });
+});

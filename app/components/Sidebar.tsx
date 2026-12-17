@@ -33,6 +33,8 @@ import {
   type SpaceDestination,
   type SpaceId,
 } from "@/lib/spaces-navigation";
+import { simpleDestinations } from "@/lib/super-simple";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { useSpaces, useSpaceShortcuts } from "./spaces/useSpaces";
 import { SpacesSwitcher, SWITCHER_CONTROL, SWITCHER_TOP } from "./spaces/SpacesSwitcher";
 import { SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
@@ -141,7 +143,9 @@ function SpaceRail({
   destinations,
   active,
   userId,
+  simple = false,
 }: {
+  simple?: boolean;
   space: SpaceId;
   direction: number;
   destinations: SpaceDestination[];
@@ -152,7 +156,7 @@ function SpaceRail({
   const index = active ? destinations.findIndex((destination) => destination.id === active.id) : -1;
   const focusIndex = index >= 0 ? index : 0;
   return (
-    <nav aria-label={`${SPACE_LABELS[space]} pages`} data-space-rail={space} onKeyDown={rovingKeyDown("vertical")} className="my-auto w-full">
+    <nav aria-label={simple ? "Pages" : `${SPACE_LABELS[space]} pages`} data-space-rail={simple ? "simple" : space} onKeyDown={rovingKeyDown("vertical")} className="my-auto w-full">
     <motion.div
       className="relative flex w-full flex-col items-center"
       style={{ gap: RAIL_GAP }}
@@ -232,8 +236,9 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   // Approved students open the library; others who may ask for it see the entry too, which leads to the request screen.
   const resources = user?.resources === "approved" || user?.resources === "pending" || user?.resources === "requested";
   const spaces = useSpaces({ userId: user?.id, isAdmin, resources });
+  const { simple } = useSuperSimple();
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  useSpaceShortcuts(!mobile && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
+  useSpaceShortcuts(!mobile && !simple && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
 
   // The rail belongs to its Space: a new Space's rail arrives from the side it sits on in the switcher.
   const [railStage, setRailStage] = useState<{ space: SpaceId; direction: number }>({ space: spaces.space, direction: 0 });
@@ -931,14 +936,19 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         }}
       >
         {/* Room for the Spaces icon, which sits above the rail in the same column. */}
-        <div aria-hidden="true" className="shrink-0" style={{ height: `calc(${SWITCHER_TOP + SWITCHER_CONTROL + 16}px + env(safe-area-inset-top, 0px))` }} />
+        <div
+          aria-hidden="true"
+          className="shrink-0"
+          style={{ height: simple ? "calc(16px + env(safe-area-inset-top, 0px))" : `calc(${SWITCHER_TOP + SWITCHER_CONTROL + 16}px + env(safe-area-inset-top, 0px))` }}
+        />
 
         <div className="sidebar-scroll flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden py-2">
           <SpaceRail
-            key={railStage.space}
+            key={simple ? "simple" : railStage.space}
             space={railStage.space}
+            simple={simple}
             direction={railStage.direction}
-            destinations={destinationsFor(spaces.space, { isAdmin, resources })}
+            destinations={simple ? simpleDestinations({ isAdmin, resources }) : destinationsFor(spaces.space, { isAdmin, resources })}
             active={spaces.destination}
             userId={user?.id}
           />
@@ -946,6 +956,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
 
         {/* ─── Foot: companion, notifications, System Hub and the account ─── */}
         <div className="relative z-10 mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
+          {!simple && (
           <div className="relative group flex h-10 w-full items-center justify-center">
             <button
               type="button"
@@ -974,8 +985,9 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             </button>
             <RailTooltip>{companionLabel}</RailTooltip>
           </div>
+          )}
 
-          {renderNotificationButton()}
+          {!simple && renderNotificationButton()}
 
           <div className="relative group">
             <button type="button" onClick={openSettings} aria-label="Open System Hub" className={footButton(false)}>
@@ -1059,10 +1071,10 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         </div>
 
         {/* A Space change is announced, as Native's switcher does. */}
-        <span className="sr-only" aria-live="polite">{SPACE_LABELS[spaces.space]}</span>
+        {!simple && <span className="sr-only" aria-live="polite">{SPACE_LABELS[spaces.space]}</span>}
       </aside>
 
-      <SpacesSwitcher current={spaces.space} hrefFor={spaces.hrefFor} open={switcherOpen} onOpenChange={setSwitcherOpen} />
+      {!simple && <SpacesSwitcher current={spaces.space} hrefFor={spaces.hrefFor} open={switcherOpen} onOpenChange={setSwitcherOpen} />}
     </>
   );
 }

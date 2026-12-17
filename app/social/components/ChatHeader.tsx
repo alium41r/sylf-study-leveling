@@ -1,5 +1,6 @@
 "use client";
 
+import { useSuperSimple } from "@/app/components/super-simple";
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, Info, X, Users } from "lucide-react";
@@ -91,6 +92,7 @@ export function ChatHeader({
   const isOtherOnline = otherParticipant?.isOnline ?? false;
   const rankStyle = getRankColorStyles(otherParticipant?.hunterRank || "E");
   const reducedMotion = useReducedMotion() ?? false;
+  const { simple } = useSuperSimple();
 
   return (
     <div
@@ -130,7 +132,7 @@ export function ChatHeader({
               onClick={() => {
                 if (!conversation.isGroup && otherParticipant?.username && onOpenProfile) {
                   onOpenProfile(otherParticipant.username);
-                } else {
+                } else if (!simple) {
                   onOpenDetails();
                 }
               }}
@@ -183,7 +185,7 @@ export function ChatHeader({
             {/* Clickable Title & Presence (Opens Details) */}
             <button
               type="button"
-              onClick={onOpenDetails}
+              onClick={simple ? undefined : onOpenDetails}
               className="min-w-0 flex-1 text-left p-1 rounded-xl hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-all group cursor-pointer"
             >
               <div className="flex items-center gap-1.5 md:gap-2 min-w-0">
@@ -191,18 +193,18 @@ export function ChatHeader({
                   {displayName}
                 </h1>
                 {!conversation.isGroup && otherParticipant?.hunterRank && (
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider shrink-0 ${rankStyle}`}>
+                  <span data-simple-decor className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider shrink-0 ${rankStyle}`}>
                     {otherParticipant.hunterRank}
                   </span>
                 )}
                 {!conversation.isGroup && otherParticipant?.level && (
-                  <span className="text-[10px] font-mono text-[var(--aloft-ink-faint,var(--text-muted))] hidden sm:inline shrink-0">
+                  <span data-simple-decor className="text-[10px] font-mono text-[var(--aloft-ink-faint,var(--text-muted))] hidden sm:inline shrink-0">
                     Lv. {otherParticipant.level}
                   </span>
                 )}
               </div>
 
-              <div className="text-[11px] font-bold font-['Rajdhani'] text-[var(--aloft-ink-faint,var(--text-muted))] truncate flex items-center gap-1.5 mt-0.5 md:mt-1">
+              <div data-simple-text="secondary" className="text-[11px] font-bold font-['Rajdhani'] text-[var(--aloft-ink-faint,var(--text-muted))] truncate flex items-center gap-1.5 mt-0.5 md:mt-1">
                 {conversation.isGroup ? (
                   <span>
                     {conversation.participants.length} members ·{" "}
@@ -222,7 +224,7 @@ export function ChatHeader({
         </div>
 
         {/* Right Tools: Search & Details Drawer Toggle */}
-        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
+        <div data-simple-hide className="flex items-center gap-1 md:gap-1.5 shrink-0">
           <button
             type="button"
             onClick={onToggleSearch}
@@ -271,6 +273,7 @@ export function ChatHeader({
       <AnimatePresence initial={false}>
         {isSearchOpen && (
           <motion.div
+            data-simple-hide
             initial={reducedMotion ? false : { opacity: 0, height: 0, y: -4 }}
             animate={{ opacity: 1, height: "auto", y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: -4 }}

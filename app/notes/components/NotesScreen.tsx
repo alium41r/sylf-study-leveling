@@ -69,6 +69,7 @@ import {
   ListSkeleton,
 } from "@/app/components/ui/DeferredLoading";
 import WorkspaceSkeleton from "./workspace/WorkspaceSkeleton";
+import { SimpleHide, SimpleSwap } from "@/app/components/super-simple";
 import s from "../Notes.module.css";
 const DocumentWorkspace = lazy(() => import("./workspace/DocumentWorkspace"));
 const ImageThumbnail = lazy(() => import("./ImageThumbnail"));
@@ -553,8 +554,12 @@ export default function NotesScreen() {
         </header>
         <div className={s.onboarding}>
           <BookOpen size={42} />
-          <h2>Your notes, together.</h2>
-          <p>Sign in to open your private Notes library.</p>
+          <h2>
+            <SimpleSwap simple={<>Notes</>}>Your notes, together.</SimpleSwap>
+          </h2>
+          <p data-simple-text="secondary">
+            Sign in to open your private Notes library.
+          </p>
           <Link className={s.primary} href="/login">
             Sign in
           </Link>
@@ -571,8 +576,10 @@ export default function NotesScreen() {
           <BookOpen size={42} />
           <h2>Your library is locked</h2>
           <p>
-            Confirm your Sylf sign-in to continue. Your notes on this device are
-            retained.
+            <SimpleSwap simple={<>Confirm sign-in.</>}>
+              Confirm your Sylf sign-in to continue. Your notes on this device
+              are retained.
+            </SimpleSwap>
           </p>
           <button
             className={s.primary}
@@ -593,7 +600,11 @@ export default function NotesScreen() {
           <h1>Notes</h1>
         </header>
         <div className={s.onboarding}>
-          <div className={s.paperIllustration} aria-hidden="true">
+          <div
+            className={s.paperIllustration}
+            aria-hidden="true"
+            data-simple-decor
+          >
             <div>
               <span />
               <span />
@@ -606,8 +617,12 @@ export default function NotesScreen() {
               <span />
             </div>
           </div>
-          <h2>Your notes, in your Drive.</h2>
-          <p>
+          <h2>
+            <SimpleSwap simple={<>Connect Drive</>}>
+              Your notes, in your Drive.
+            </SimpleSwap>
+          </h2>
+          <p data-simple-text="secondary">
             A quiet place for lecture notes, ideas, and everything you’re
             learning. Connect Google Drive to create your library.
           </p>
@@ -625,8 +640,10 @@ export default function NotesScreen() {
           {canonicalNotesURL && !localAccess ? (
             <>
               <p role="status" className={s.hint}>
-                Open Notes at your permanent Sylf address to connect Google
-                Drive. Any notes on this device are kept.
+                <SimpleSwap simple={<>Open at your Sylf address.</>}>
+                  Open Notes at your permanent Sylf address to connect Google
+                  Drive. Any notes on this device are kept.
+                </SimpleSwap>
               </p>
               <a className={s.primary} href={canonicalNotesURL}>
                 Continue to Sylf <ArrowUpRight size={16} />
@@ -657,7 +674,9 @@ export default function NotesScreen() {
           )}
           {!configured && (
             <p className={s.hint}>
-              Google Drive is not available on this Sylf deployment yet.
+              <SimpleSwap simple={<>Drive unavailable.</>}>
+                Google Drive is not available on this Sylf deployment yet.
+              </SimpleSwap>
             </p>
           )}
           {diagnostics && (
@@ -702,13 +721,13 @@ export default function NotesScreen() {
               Repair device header from original Drive library
             </button>
           )}
-          <div className={s.onboardingTrust}>
+          <div className={s.onboardingTrust} data-simple-hide>
             <ShieldCheck size={16} />
             <span>
               Local autosave. Your own cloud storage. Recoverable history.
             </span>
           </div>
-          <p className={s.privacyNote}>
+          <p className={s.privacyNote} data-simple-hide>
             Notes can keep working through temporary outages after unlocking.
             Reopening requires a connection to Sylf. Browser storage deletion
             can remove unsynchronized work.
@@ -804,6 +823,7 @@ export default function NotesScreen() {
           <button
             className={s.iconButton}
             title="Recovery and storage"
+            data-simple-hide
             aria-label="Recovery and storage"
             onClick={() => setModal({ type: "recovery" })}
           >
@@ -903,6 +923,7 @@ export default function NotesScreen() {
             <button
               className={s.iconButton}
               aria-label="New folder"
+              data-simple-hide
               disabled={!snapshot.ready}
               onClick={() =>
                 setModal({ type: "folder", parentId: selectedFolder })
@@ -913,7 +934,9 @@ export default function NotesScreen() {
           </div>
           <div className={s.folderList}>
             {snapshot.folders.length === 0 && (
-              <p className={s.navHint}>A little order for your ideas.</p>
+              <p className={s.navHint} data-simple-hide>
+                A little order for your ideas.
+              </p>
             )}
             {visibleFolders.slice(0, folderLimit).map((folder) => (
               <div
@@ -952,6 +975,7 @@ export default function NotesScreen() {
                 </button>
                 <button
                   className={s.folderMore}
+                  data-simple-hide
                   aria-label={`Edit folder ${folder.name}`}
                   onClick={() => setModal({ type: "folder", id: folder.id })}
                 >
@@ -976,7 +1000,7 @@ export default function NotesScreen() {
             </button>
           </div>
           {subjects.length > 0 && (
-            <details className={s.subjects}>
+            <details className={s.subjects} data-simple-hide>
               <summary>
                 <ChevronRight size={14} />
                 Subjects
@@ -993,7 +1017,7 @@ export default function NotesScreen() {
               ))}
             </details>
           )}
-          <div className={s.navFooter}>
+          <div className={s.navFooter} data-simple-hide>
             <Cloud size={17} />
             <div>
               <strong>Google Drive</strong>
@@ -1031,6 +1055,7 @@ export default function NotesScreen() {
             <div className={s.libraryControls}>
               <button
                 className={s.iconButton}
+                data-simple-hide
                 aria-label="Import portable Notes archive"
                 title="Import .sylfnote"
                 onClick={() => importInput.current?.click()}
@@ -1039,7 +1064,7 @@ export default function NotesScreen() {
                 <Upload size={18} />
               </button>
               {note && (
-                <>
+                <SimpleHide>
                   <button
                     className={s.iconButton}
                     aria-label="Document version history"
@@ -1054,7 +1079,7 @@ export default function NotesScreen() {
                   >
                     <MoreHorizontal size={19} />
                   </button>
-                </>
+                </SimpleHide>
               )}
               <div className={s.createGroup}>
                 <button
@@ -1079,6 +1104,7 @@ export default function NotesScreen() {
                 </button>
                 <button
                   className={s.createToggle}
+                  data-simple-hide
                   aria-label="More creation options"
                   aria-expanded={createOpen}
                   onClick={() => setCreateOpen(!createOpen)}
@@ -1147,7 +1173,7 @@ export default function NotesScreen() {
                   ? "Library download paused"
                   : "Downloading your notes"}
               </h2>
-              <p>
+              <p data-simple-text="secondary">
                 {cloudError
                   ? "Your existing data is kept. Check the message above and try again when connected."
                   : "Your notes will appear as verified copies arrive. The rest of your library downloads in the background."}
@@ -1165,7 +1191,9 @@ export default function NotesScreen() {
                 <div className={s.empty}>
                   <Trash2 size={32} />
                   <h2>This note is in Trash</h2>
-                  <p>Its content and history are still here.</p>
+                  <p data-simple-text="secondary">
+                    Its content and history are still here.
+                  </p>
                   <button
                     className={s.primary}
                     onClick={() =>
@@ -1242,7 +1270,7 @@ export default function NotesScreen() {
               <div className={s.empty}>
                 <FileText size={30} />
                 <h2>Document unavailable</h2>
-                <p>
+                <p data-simple-text="secondary">
                   This link may belong to a different library, or the document
                   may still need recovery.
                 </p>
@@ -1256,7 +1284,7 @@ export default function NotesScreen() {
               <div className={s.collectionHeading}>
                 <div>
                   <h2>{heading}</h2>
-                  <p>
+                  <p data-simple-text="secondary">
                     {filtered.length} {filtered.length === 1 ? "note" : "notes"}
                     {filter === "trash" ? " · Kept until you restore them" : ""}
                   </p>
@@ -1284,6 +1312,7 @@ export default function NotesScreen() {
                   )}
                 </label>
                 <select
+                  data-simple-hide
                   aria-label="Sort notes"
                   value={sort}
                   onChange={(event) => setSort(event.target.value)}
@@ -1292,7 +1321,11 @@ export default function NotesScreen() {
                   <option value="title">Title A–Z</option>
                   <option value="oldest">Oldest first</option>
                 </select>
-                <div className={s.viewToggle} aria-label="Library view">
+                <div
+                  className={s.viewToggle}
+                  aria-label="Library view"
+                  data-simple-hide
+                >
                   <button
                     aria-label="Grid view"
                     aria-pressed={grid}
@@ -1310,7 +1343,11 @@ export default function NotesScreen() {
                 </div>
               </div>
               {query && snapshot.searchIndexed < snapshot.searchTotal && (
-                <p className={s.searchProgress} role="status">
+                <p
+                  className={s.searchProgress}
+                  role="status"
+                  data-simple-text="secondary"
+                >
                   {snapshot.searchLimited
                     ? "Content search limit reached. Titles remain searchable. Indexed "
                     : "Searching local content… "}{" "}
@@ -1414,13 +1451,17 @@ export default function NotesScreen() {
                       )}
                     </div>
                     <h2>
-                      {query
-                        ? "No notes found"
-                        : filter === "trash"
-                          ? "Nothing in Trash"
-                          : "Make room for your next idea."}
+                      {query ? (
+                        "No notes found"
+                      ) : filter === "trash" ? (
+                        "Nothing in Trash"
+                      ) : (
+                        <SimpleSwap simple={<>No notes yet</>}>
+                          Make room for your next idea.
+                        </SimpleSwap>
+                      )}
                     </h2>
-                    <p>
+                    <p data-simple-text="secondary">
                       {query
                         ? "Try another title or wait for local content indexing."
                         : filter === "trash"
@@ -1443,7 +1484,9 @@ export default function NotesScreen() {
                         }
                       >
                         <Plus size={17} />
-                        Create a note
+                        <SimpleSwap simple={<>New note</>}>
+                          Create a note
+                        </SimpleSwap>
                       </button>
                     )}
                   </div>
@@ -1626,7 +1669,7 @@ function NoteCard({
         </div>
         <div className={s.cardText}>
           <h3>{descriptor.title}</h3>
-          <p>
+          <p data-simple-text="secondary">
             {folder ||
               (descriptor.kind === "pdf"
                 ? `PDF · ${descriptor.pages.filter((p) => !p.extensions.archived).length} pages`
@@ -1644,7 +1687,7 @@ function NoteCard({
           )}
         </div>
       </button>
-      <div className={s.cardActions}>
+      <div className={s.cardActions} data-simple-hide>
         <button
           aria-label={`${descriptor.extensions.favorite ? "Unfavorite" : "Favorite"} ${descriptor.title}`}
           aria-pressed={!!descriptor.extensions.favorite}

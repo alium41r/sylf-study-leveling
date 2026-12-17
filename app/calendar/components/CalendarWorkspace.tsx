@@ -552,25 +552,32 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
         </strong>
         <small>
           {eventTime(event, timezone)}
-          {event.external && ` · ${event.external.calendarName}`}
-          {event.shared && ` · ${event.shared.name}`}
-          {(event.recurrence || event.external?.recurring) && (
-            <>
-              {" "}
-              ·{" "}
-              <span className={scheduleStyles.repeatTag}>
-                <Repeat2 size={11} /> Repeats
-              </span>
-            </>
-          )}
-          {event.category === "time-block" && " · Time block"}
-          {!!event.reminders?.length && <Bell size={11} />}
+          <span data-simple-hide>
+            {event.external && ` · ${event.external.calendarName}`}
+            {event.shared && ` · ${event.shared.name}`}
+            {(event.recurrence || event.external?.recurring) && (
+              <>
+                {" "}
+                ·{" "}
+                <span className={scheduleStyles.repeatTag}>
+                  <Repeat2 size={11} /> Repeats
+                </span>
+              </>
+            )}
+            {event.category === "time-block" && " · Time block"}
+            {!!event.reminders?.length && <Bell size={11} />}
+          </span>
         </small>
         {!compact && event.description && (
-          <span className={styles.eventDescription}>{event.description}</span>
+          <span
+            className={styles.eventDescription}
+            data-simple-text="secondary"
+          >
+            {event.description}
+          </span>
         )}
       </span>
-      <ArrowUpRight size={14} />
+      <ArrowUpRight size={14} data-simple-decor />
     </button>
   );
 
@@ -658,7 +665,11 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
               : dateLabel(selected, { month: "long", year: "numeric" })}
           </h2>
           <div className={styles.navigationButtons}>
-            <label className={styles.dateJump} title="Go to date">
+            <label
+              className={styles.dateJump}
+              title="Go to date"
+              data-simple-hide
+            >
               <CalendarDays size={15} />
               <input
                 type="date"
@@ -700,6 +711,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             {(["month", "week", "day"] as View[]).map((value) => (
               <button
                 key={value}
+                data-simple-hide={value === "week" ? "" : undefined}
                 aria-pressed={view === value}
                 onClick={() => setView(value)}
               >
@@ -712,10 +724,12 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             onClick={() => newItem("event")}
           >
             <Plus size={17} />
-            New event
+            <span data-simple-text="secondary">New event</span>
+            <span data-simple-only>New</span>
           </button>
           <button
             className={styles.iconButton}
+            data-simple-hide
             aria-label="Calendar settings"
             onClick={() => setSettingsOpen(true)}
           >
@@ -733,6 +747,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
       />
       {settings.organization && (
         <div
+          data-simple-hide
           className={scheduleStyles.filters}
           role="group"
           aria-label="Calendar filters"
@@ -793,7 +808,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           </label>
         </div>
       )}
-      <details className={styles.inkActions}>
+      <details className={styles.inkActions} data-simple-hide>
         <summary>Writing tools</summary>
         <button
           className={styles.textButton}
@@ -818,7 +833,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           {showAnnotations ? <Eye size={14} /> : <EyeOff size={14} />}
         </button>
       </details>
-      <div className={styles.utilityBar}>
+      <div className={styles.utilityBar} data-simple-hide>
         <span className={styles.timezoneLabel}>
           <Clock3 size={13} />
           {timezone.replaceAll("_", " ")}
@@ -902,13 +917,17 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
         </p>
       )}
       {!coverageComplete && (
-        <p className={scheduleStyles.hint} role="status">
+        <p className={scheduleStyles.hint} role="status" data-simple-hide>
           Connected calendars are still syncing or need attention. Free-time
           estimates are paused. Check Connected calendars in settings.
         </p>
       )}
       {settings.workload && coverageComplete && (
-        <div className={scheduleStyles.workload} aria-label="Schedule workload">
+        <div
+          className={scheduleStyles.workload}
+          aria-label="Schedule workload"
+          data-simple-hide
+        >
           <strong>{view === "week" ? "This week" : "Selected day"}</strong>
           {projectedEvents.length > calendarEvents.length && (
             <small>Includes hidden events</small>
@@ -1076,7 +1095,9 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                           }
                         >
                           <i />
-                          {preview.type === "goal" && <Flag size={9} />}
+                          {preview.type === "goal" && (
+                            <Flag size={9} data-simple-decor />
+                          )}
                           <span
                             data-ink-anchor={`${date}/${preview.type}:${preview.event ? `${preview.event.id}${preview.event.occurrenceDate ? "@" + preview.event.occurrenceDate : ""}` : String(preview.id).replace(/^(goal|quest)-/, "")}`}
                           >
@@ -1159,7 +1180,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                       )}
                     </span>
                     {filters.study && !!summary?.totalMinutes && (
-                      <span className={styles.cellStudy}>
+                      <span className={styles.cellStudy} data-simple-hide>
                         {duration(summary.totalMinutes)} study
                       </span>
                     )}
@@ -1167,7 +1188,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                 );
               })}
             </div>
-            <footer className={styles.boardFooter}>
+            <footer className={styles.boardFooter} data-simple-hide>
               <span>
                 <i className={styles.studyPip} />
                 Study activity
@@ -1192,7 +1213,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             aria-busy={data.loading}
           >
             {annotationLayer}
-            <div className={styles.weekHeading}>
+            <div className={styles.weekHeading} data-simple-hide>
               <span>
                 {dateLabel(dates[0], { month: "short", day: "numeric" })} –{" "}
                 {dateLabel(dates[6], {
@@ -1256,7 +1277,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                         <Flag size={12} />
                         <span>
                           {goal.title}
-                          <small>Goal deadline</small>
+                          <small data-simple-hide>Goal deadline</small>
                         </span>
                       </button>
                     ))}
@@ -1308,7 +1329,9 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                       !summary?.quests.length &&
                       !goals.length &&
                       !dayNotes.length && (
-                        <p className={styles.weekEmpty}>Room to plan</p>
+                        <p className={styles.weekEmpty} data-simple-hide>
+                          Room to plan
+                        </p>
                       )}
                     <button
                       className={styles.weekAdd}
@@ -1319,7 +1342,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                       <span>Add</span>
                     </button>
                     {filters.study && !!summary?.totalMinutes && (
-                      <small className={styles.weekStudy}>
+                      <small className={styles.weekStudy} data-simple-hide>
                         {duration(summary.totalMinutes)} studied
                       </small>
                     )}
@@ -1342,7 +1365,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           {view === "day" && annotationLayer}
           <header className={styles.dailyHeader}>
             <div>
-              <p>
+              <p data-simple-text="secondary">
                 {selected === today
                   ? "TODAY"
                   : dateLabel(selected, { weekday: "long" }).toUpperCase()}
@@ -1357,6 +1380,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </div>
             <button
               className={styles.iconButton}
+              data-simple-hide
               aria-label="New daily note"
               onClick={() => newItem("note")}
             >
@@ -1364,7 +1388,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </button>
           </header>
           {(day?.isRestDay || data.floating.has(selected)) && (
-            <div className={styles.restBanner}>
+            <div className={styles.restBanner} data-simple-text="secondary">
               <Shield size={14} />
               <span>
                 {data.floating.has(selected) ? "Floating rest day" : "Rest day"}
@@ -1381,7 +1405,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           <section className={styles.dailySection}>
             <div className={styles.sectionHeading}>
               <h4>
-                Events <span>{events.length}</span>
+                Events <span data-simple-hide>{events.length}</span>
               </h4>
               <button
                 className={styles.iconButton}
@@ -1402,15 +1426,20 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
               >
                 <CalendarDays size={22} />
                 <span>
-                  A little space for your plans
-                  <small>Add an event to shape your day.</small>
+                  <span data-simple-text="secondary">
+                    A little space for your plans
+                  </span>
+                  <span data-simple-only>Free</span>
+                  <small data-simple-text="secondary">
+                    Add an event to shape your day.
+                  </small>
                 </span>
                 <Plus size={16} />
               </button>
             )}
           </section>
           {filters.objectives && (
-            <section className={styles.dailySection}>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Quests & goals{" "}
@@ -1481,7 +1510,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </section>
           )}
           {filters.notes && (
-            <section className={styles.dailySection}>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Notes <span>{notes.length}</span>
@@ -1534,7 +1563,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </section>
           )}
           {filters.study && !!day?.sessions?.length && (
-            <section className={styles.dailySection}>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Study sessions <span>{day.sessions.length}</span>
@@ -1559,7 +1588,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
               </div>
             </section>
           )}
-          <footer className={styles.dailyFooter}>
+          <footer className={styles.dailyFooter} data-simple-hide>
             <span>
               <Clock3 size={14} />
               <strong>{duration(day?.totalMinutes || 0)}</strong> studied

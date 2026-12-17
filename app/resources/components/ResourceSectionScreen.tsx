@@ -19,7 +19,7 @@ export default function ResourceSectionScreen({ sectionId }: { sectionId: Resour
       <header className={s.pageHeader}>
         <div className={s.heading}>
           <h1>{section.title}</h1>
-          <p className={s.subtitle}>Cambridge International AS &amp; A Level · STEM</p>
+          <p className={s.subtitle} data-simple-text="secondary">Cambridge International AS &amp; A Level · STEM</p>
         </div>
       </header>
       <ul className={s.subjectGrid} aria-label={`${section.title} subjects`}>
@@ -33,7 +33,7 @@ export default function ResourceSectionScreen({ sectionId }: { sectionId: Resour
                 </span>
                 <span className={s.text}>
                   <span className={s.title}>{subject.name}</span>
-                  <span className={s.detail}>
+                  <span className={s.detail} data-simple-text="secondary">
                     <span className={s.code}>{subject.code}</span> {subject.level}
                   </span>
                 </span>

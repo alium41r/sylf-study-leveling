@@ -114,8 +114,8 @@ export default function NotesToolbar(p: Props) {
         ) : (
           <div className={r.tools} role="group" aria-label="Reading">
             <Icon label="Select text" icon={<MousePointer2 size={17} aria-hidden />} pressed={p.pdfTool === "read"} onClick={() => p.onPdfTool?.("read")} />
-            <Icon label="Text box" icon={<TextCursorInput size={17} aria-hidden />} pressed={p.pdfTool === "text"} onClick={() => p.onPdfTool?.("text")} disabled={p.locked} />
-            <Icon label="Comment" icon={<MessageSquare size={17} aria-hidden />} pressed={p.pdfTool === "comment"} onClick={() => p.onPdfTool?.("comment")} disabled={p.locked} />
+            <Icon data-simple-hide label="Text box" icon={<TextCursorInput size={17} aria-hidden />} pressed={p.pdfTool === "text"} onClick={() => p.onPdfTool?.("text")} disabled={p.locked} />
+            <Icon data-simple-hide label="Comment" icon={<MessageSquare size={17} aria-hidden />} pressed={p.pdfTool === "comment"} onClick={() => p.onPdfTool?.("comment")} disabled={p.locked} />
           </div>
         )}
         {p.kind === "pdf" || p.mode === "write" ? (
@@ -126,7 +126,7 @@ export default function NotesToolbar(p: Props) {
             </div>
             {inking && p.tool.tool !== "lasso" ? <InkPicker tool={p.tool} onTool={p.onTool} quick={quick} /> : null}
             {/* Fingers move the page and only a pen writes: on by itself once a pen is seen, as on a tablet. */}
-            {inking ? <Icon label={p.tool.penOnly ? "Fingers move the page" : "Fingers write"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
+            {inking ? <Icon data-simple-hide label={p.tool.penOnly ? "Fingers move the page" : "Fingers write"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
           </>
         ) : null}
         {/* Typed text has its own undo in the editor (Ctrl/⌘+Z); these undo the page's ink and PDF marks. */}
@@ -140,11 +140,11 @@ export default function NotesToolbar(p: Props) {
       </div>
 
       <span className={r.status} data-status={save.tone} role="status" aria-label={save.label} title={save.label}>{save.icon}</span>
-      {p.onSearch ? <Icon label="Search" icon={<Search size={17} aria-hidden />} onClick={p.onSearch} /> : null}
-      {p.insert?.length ? <IconMenu label="Insert" icon={<Plus size={18} aria-hidden />} items={p.insert} /> : null}
+      {p.onSearch ? <Icon data-simple-hide label="Search" icon={<Search size={17} aria-hidden />} onClick={p.onSearch} /> : null}
+      {p.insert?.length ? <span data-simple-hide style={{ display: "contents" }}><IconMenu label="Insert" icon={<Plus size={18} aria-hidden />} items={p.insert} /></span> : null}
       <Icon label="Pages" icon={p.pages.open ? <PanelRight size={17} aria-hidden /> : <Layers3 size={17} aria-hidden />} pressed={p.pages.open} onClick={p.pages.toggle} />
       <IconMenu label="More" icon={<Ellipsis size={18} aria-hidden />} items={p.more} />
-      <span className={r.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>
+      <span className={r.fullscreen} data-simple-hide><ImmersiveModeButton variant="chat-header" /></span>
 
       {p.selection ? (
         <div className={r.selection} role="toolbar" aria-label={`${p.selection.count} selected`}>
@@ -152,9 +152,9 @@ export default function NotesToolbar(p: Props) {
           <Icon label="Smaller" icon={<Minus size={16} aria-hidden />} onClick={p.selection.smaller} />
           <Icon label="Bigger" icon={<Plus size={16} aria-hidden />} onClick={p.selection.bigger} />
           {quick.map((colour) => (
-            <button key={colour} type="button" aria-label={`Recolour ${colour}`} title={colour} className={r.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => p.selection?.recolor(colour)} />
+            <button key={colour} data-simple-hide type="button" aria-label={`Recolour ${colour}`} title={colour} className={r.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => p.selection?.recolor(colour)} />
           ))}
-          {p.selection.arrange ? <Icon label="Arrange" icon={<Group size={16} aria-hidden />} onClick={p.selection.arrange} /> : null}
+          {p.selection.arrange ? <Icon data-simple-hide label="Arrange" icon={<Group size={16} aria-hidden />} onClick={p.selection.arrange} /> : null}
           <Icon label="Delete" icon={<Trash2 size={16} aria-hidden />} onClick={p.selection.remove} />
         </div>
       ) : null}

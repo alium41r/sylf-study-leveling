@@ -40,6 +40,7 @@ import {
 import type { PlannerCapabilities } from "@/lib/planner/transport";
 import { invalidatePlannerCommit } from "@/lib/planner/client";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+import { useSuperSimple } from "@/app/components/super-simple";
 import AcceptedDetailsEditor from "./AcceptedDetailsEditor";
 import PlanningActivity from "./PlanningActivity";
 import PlanSchedule from "./PlanSchedule";
@@ -64,11 +65,7 @@ const shortDay = (iso: string) =>
     timeZone: "UTC",
   });
 const planState = (state: string) =>
-  state === "ACTIVE"
-    ? "Active"
-    : state === "ARCHIVED"
-      ? "Archived"
-      : "Draft";
+  state === "ACTIVE" ? "Active" : state === "ARCHIVED" ? "Archived" : "Draft";
 const label = (value: string) => value.toLowerCase().replaceAll("_", " ");
 const TABS = ["Schedule", "Strategy", "Research", "Review", "Notes"] as const;
 type TabName = (typeof TABS)[number];
@@ -134,7 +131,8 @@ function StrategyText({ text }: { text: string }) {
     <>
       {blocks.map((lines, i) => {
         const [first, ...rest] = lines;
-        const heading = first && /^[A-Z0-9][A-Z0-9 &,'’/()\-–:]{3,}$/.test(first.trim());
+        const heading =
+          first && /^[A-Z0-9][A-Z0-9 &,'’/()\-–:]{3,}$/.test(first.trim());
         const body = heading ? rest : lines;
         const bullets = body.filter((l) => /^\s*[-•]\s/.test(l));
         const prose = body.filter((l) => !/^\s*[-•]\s/.test(l));
@@ -169,6 +167,7 @@ export default function StudentPlannerWorkspace({
   initialPlanId?: string;
   onPlanSelected?: (id: string | null) => void;
 }) {
+  const { simple } = useSuperSimple();
   const [plans, setPlans] = useState<StudentPlan[]>([]),
     [next, setNext] = useState<string | null>(null),
     [selected, setSelected] = useState<string | null>(initialPlanId ?? null),
@@ -597,6 +596,7 @@ export default function StudentPlannerWorkspace({
   const settled = !!view && !live(view);
   const showContentTabs =
     !live(view) || !!blueprint || !!view?.draft?.strategies.length;
+  const activeTab: TabName = simple ? "Schedule" : tab;
   const tone: "neutral" | "bad" | "good" =
     attemptState === "FAILED"
       ? "bad"
@@ -648,14 +648,16 @@ export default function StudentPlannerWorkspace({
     <div className={s.root}>
       <div className={s.stage}>
         <header className={s.top}>
-          <button
-            type="button"
-            className={s.icon}
-            onClick={onExit}
-            aria-label="Back to Classic Planner"
-          >
-            <ArrowLeft size={16} />
-          </button>
+          {!simple && (
+            <button
+              type="button"
+              className={s.icon}
+              onClick={onExit}
+              aria-label="Back to Classic Planner"
+            >
+              <ArrowLeft size={16} />
+            </button>
+          )}
           <div className={s.brand}>
             <h1>Planner</h1>
           </div>
@@ -672,7 +674,7 @@ export default function StudentPlannerWorkspace({
             <span>{view?.plan.title ?? "Plans"}</span>
             <ChevronDown size={13} />
           </button>
-          {view && (
+          {view && !simple && (
             <button
               type="button"
               className={s.ghost}
@@ -690,13 +692,17 @@ export default function StudentPlannerWorkspace({
               onClick={resetIntake}
             >
               <Plus size={14} />
-              <span className={s.topBtnLabel}>New</span>
+              <span className={s.topBtnLabel}>
+                {simple ? "New plan" : "New"}
+              </span>
             </button>
           )}
-          <ImmersiveModeButton
-            variant="header-pill"
-            className="hidden md:inline-flex"
-          />
+          {!simple && (
+            <ImmersiveModeButton
+              variant="header-pill"
+              className="hidden md:inline-flex"
+            />
+          )}
         </header>
 
         {switcher && (
@@ -708,14 +714,16 @@ export default function StudentPlannerWorkspace({
               onClick={() => setSwitcher(false)}
             />
             <div className={s.pop} role="dialog" aria-label="Plans">
-              <input
-                autoFocus
-                className={s.popSearch}
-                aria-label="Search plans"
-                placeholder="Filter plans…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              {!simple && (
+                <input
+                  autoFocus
+                  className={s.popSearch}
+                  aria-label="Search plans"
+                  placeholder="Filter plans…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              )}
               <nav className={s.popList}>
                 {loading ? (
                   <p className={s.popEmpty} role="status">
@@ -781,17 +789,19 @@ export default function StudentPlannerWorkspace({
           <div className={s.banner} data-tone="bad" role="alert">
             <p>{error}</p>
             <div className={s.bannerActions}>
-              <button
-                type="button"
-                onClick={() =>
-                  void run(async () => {
-                    await refresh(selected);
-                    setError(null);
-                  })
-                }
-              >
-                <RefreshCw size={13} /> Refresh
-              </button>
+              {!simple && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void run(async () => {
+                      await refresh(selected);
+                      setError(null);
+                    })
+                  }
+                >
+                  <RefreshCw size={13} /> Refresh
+                </button>
+              )}
               {hasPending && (
                 <button
                   type="button"
@@ -829,7 +839,7 @@ export default function StudentPlannerWorkspace({
           {!selected ? (
             <section className={s.intake}>
               <div className={s.intakeInner}>
-                <h2 className={s.hello}>Study plan</h2>
+                {!simple && <h2 className={s.hello}>Study plan</h2>}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -847,84 +857,106 @@ export default function StudentPlannerWorkspace({
                       value={title}
                       maxLength={120}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Subject or exam (e.g. A-Level Physics Paper 2)"
+                      placeholder={
+                        simple
+                          ? "Subject"
+                          : "Subject or exam (e.g. A-Level Physics Paper 2)"
+                      }
                     />
                     <textarea
                       className={s.composerGoal}
                       aria-label="Your goal"
                       required
-                      rows={3}
+                      rows={simple ? 4 : 3}
                       maxLength={1000}
                       value={goal}
                       onChange={(e) => setGoal(e.target.value)}
-                      placeholder="Syllabus topics, paper format, weak areas, or target grade…"
+                      placeholder={
+                        simple
+                          ? "What do you want to study?"
+                          : "Syllabus topics, paper format, weak areas, or target grade…"
+                      }
                     />
                     <div className={s.composerBar}>
-                      <label className={`${s.chip} ${s.dateChip}`}>
-                        <Calendar size={13} />
-                        <span>{date ? shortDay(date) : "Deadline"}</span>
-                        <input
-                          type="date"
-                          className={s.dateInputHidden}
-                          aria-label="Deadline (optional)"
-                          min={capabilities.today}
-                          value={date}
-                          onChange={(e) => setDate(e.target.value)}
-                        />
-                      </label>
-                      <label className={s.chip}>
-                        <Clock size={13} />
-                        <select
-                          aria-label="Daily study limit"
-                          value={ceiling}
-                          onChange={(e) => setCeiling(Number(e.target.value))}
-                        >
-                          {[30, 60, 90, 120, 180, 240, 360].map((n) => (
-                            <option key={n} value={n}>
-                              {n}m / day
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button
-                        type="button"
-                        className={s.chip}
-                        data-active={fold === "availability"}
-                        aria-expanded={fold === "availability"}
-                        onClick={() =>
-                          setFold(
-                            fold === "availability" ? null : "availability"
-                          )
-                        }
-                      >
-                        Hours
-                      </button>
-                      <button
-                        type="button"
-                        className={s.chip}
-                        data-active={fold === "context"}
-                        aria-expanded={fold === "context"}
-                        onClick={() =>
-                          setFold(fold === "context" ? null : "context")
-                        }
-                      >
-                        <ListTree size={13} /> Topics
-                      </button>
+                      {!simple && (
+                        <>
+                          <label className={`${s.chip} ${s.dateChip}`}>
+                            <Calendar size={13} />
+                            <span>{date ? shortDay(date) : "Deadline"}</span>
+                            <input
+                              type="date"
+                              className={s.dateInputHidden}
+                              aria-label="Deadline (optional)"
+                              min={capabilities.today}
+                              value={date}
+                              onChange={(e) => setDate(e.target.value)}
+                            />
+                          </label>
+                          <label className={s.chip}>
+                            <Clock size={13} />
+                            <select
+                              aria-label="Daily study limit"
+                              value={ceiling}
+                              onChange={(e) =>
+                                setCeiling(Number(e.target.value))
+                              }
+                            >
+                              {[30, 60, 90, 120, 180, 240, 360].map((n) => (
+                                <option key={n} value={n}>
+                                  {n}m / day
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            className={s.chip}
+                            data-active={fold === "availability"}
+                            aria-expanded={fold === "availability"}
+                            onClick={() =>
+                              setFold(
+                                fold === "availability" ? null : "availability"
+                              )
+                            }
+                          >
+                            Hours
+                          </button>
+                          <button
+                            type="button"
+                            className={s.chip}
+                            data-active={fold === "context"}
+                            aria-expanded={fold === "context"}
+                            onClick={() =>
+                              setFold(fold === "context" ? null : "context")
+                            }
+                          >
+                            <ListTree size={13} /> Topics
+                          </button>
+                        </>
+                      )}
                       <div className={s.composerActions}>
-                        <button
-                          type="button"
-                          className={s.ghost}
-                          disabled={busy || !title.trim() || !goal.trim()}
-                          onClick={() => void run(() => create(false))}
-                        >
-                          Save goal
-                        </button>
+                        {!simple && (
+                          <button
+                            type="button"
+                            className={s.ghost}
+                            disabled={busy || !title.trim() || !goal.trim()}
+                            onClick={() => void run(() => create(false))}
+                          >
+                            Save goal
+                          </button>
+                        )}
                         <button
                           className={`${s.primary} ${s.send}`}
                           disabled={busy || !title.trim() || !goal.trim()}
                           type="submit"
                         >
-                          <span>{busy ? "Saving…" : "Continue"}</span>
+                          <span>
+                            {busy
+                              ? "Saving…"
+                              : simple
+                                ? "Make plan"
+                                : "Continue"}
+                          </span>
                           <ArrowRight size={13} />
                         </button>
                       </div>
@@ -1001,7 +1033,7 @@ export default function StudentPlannerWorkspace({
                     </div>
                   </div>
                 </form>
-                {plans.length > 0 && (
+                {plans.length > 0 && !simple && (
                   <section className={s.recent} aria-label="Saved plans">
                     <h3>Plans</h3>
                     <div className={s.recentRow}>
@@ -1042,7 +1074,7 @@ export default function StudentPlannerWorkspace({
           ) : (
             <div className={s.column} key={view.plan.planId}>
               <div className={s.hero}>
-                <div className={s.heroTop}>
+                <div className={s.heroTop} data-simple-hide>
                   {planBadge && (
                     <span className={s.badge} data-tone={planBadge.tone}>
                       {planBadge.tone === "good" && <Check size={11} />}
@@ -1064,10 +1096,14 @@ export default function StudentPlannerWorkspace({
                   )}
                 </div>
                 <h2>{view.plan.title}</h2>
-                <p className={s.outcome} data-open={outcomeOpen}>
+                <p
+                  className={s.outcome}
+                  data-open={outcomeOpen}
+                  data-simple-hide
+                >
                   {view.intent.intent.outcome}
                 </p>
-                {view.intent.intent.outcome.length > 200 && (
+                {!simple && view.intent.intent.outcome.length > 200 && (
                   <button
                     type="button"
                     className={s.textButton}
@@ -1079,7 +1115,7 @@ export default function StudentPlannerWorkspace({
                 )}
               </div>
 
-              {view.draft?.retainedFromEarlierAttempt && (
+              {!simple && view.draft?.retainedFromEarlierAttempt && (
                 <p className={s.notice} data-tone="accent">
                   Earlier draft retained while current run completes.
                 </p>
@@ -1088,7 +1124,9 @@ export default function StudentPlannerWorkspace({
               {view.attempt && (
                 <section
                   className={
-                    settled && (canConfirm || displayingActive) && attemptState === "SUCCEEDED"
+                    settled &&
+                    (canConfirm || displayingActive) &&
+                    attemptState === "SUCCEEDED"
                       ? s.agentCompact
                       : s.agent
                   }
@@ -1160,21 +1198,25 @@ export default function StudentPlannerWorkspace({
                           </button>
                         )}
                       </div>
-                      <StageRail
-                        index={stageIdx}
-                        live={live(view)}
-                        tone={tone}
-                      />
+                      {!simple && (
+                        <StageRail
+                          index={stageIdx}
+                          live={live(view)}
+                          tone={tone}
+                        />
+                      )}
                     </>
                   )}
-                  <PlanningActivity
-                    key={view.attempt.attemptId}
-                    planId={view.plan.planId}
-                    attemptId={view.attempt.attemptId}
-                    running={live(view)}
-                    onStageHint={setLiveStageHint}
-                    onActivityStep={handleActivityStep}
-                  />
+                  <div style={simple ? { display: "none" } : undefined}>
+                    <PlanningActivity
+                      key={view.attempt.attemptId}
+                      planId={view.plan.planId}
+                      attemptId={view.attempt.attemptId}
+                      running={live(view)}
+                      onStageHint={setLiveStageHint}
+                      onActivityStep={handleActivityStep}
+                    />
+                  </div>
                 </section>
               )}
 
@@ -1189,7 +1231,7 @@ export default function StudentPlannerWorkspace({
               view.attempt?.state === "NEEDS_DECISION" ? (
                 <section className={s.ask}>
                   <div>
-                    <h3>Clarification needed</h3>
+                    {!simple && <h3>Clarification needed</h3>}
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -1199,7 +1241,7 @@ export default function StudentPlannerWorkspace({
                       {view.research.questions.map((q) => (
                         <label key={q.ref}>
                           {q.question}
-                          <small>{q.consequence}</small>
+                          {!simple && <small>{q.consequence}</small>}
                           <textarea
                             required
                             rows={2}
@@ -1220,7 +1262,7 @@ export default function StudentPlannerWorkspace({
                         style={{ justifySelf: "start" }}
                         disabled={busy}
                       >
-                        Send answers &amp; continue
+                        {simple ? "Continue" : <>Send answers &amp; continue</>}
                         <ArrowRight size={14} />
                       </button>
                     </form>
@@ -1289,7 +1331,9 @@ export default function StudentPlannerWorkspace({
                                 <button
                                   className={s.button}
                                   type="submit"
-                                  disabled={busy || !placementDates[task.questId]}
+                                  disabled={
+                                    busy || !placementDates[task.questId]
+                                  }
                                 >
                                   Save task date
                                 </button>
@@ -1330,53 +1374,57 @@ export default function StudentPlannerWorkspace({
 
               {showContentTabs && (
                 <>
-                  <div
-                    className={s.tabs}
-                    role="tablist"
-                    aria-label="Plan inspection"
-                  >
-                    {TABS.map((t) => (
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === t}
-                        id={`planner-tab-${t}`}
-                        aria-controls="planner-panel"
-                        tabIndex={tab === t ? 0 : -1}
-                        key={t}
-                        onKeyDown={(e) => {
-                          if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-                            e.preventDefault();
-                            const target =
-                              TABS[
-                                (TABS.indexOf(t) +
-                                  (e.key === "ArrowRight" ? 1 : TABS.length - 1)) %
-                                  TABS.length
-                              ];
-                            setTab(target);
-                            document
-                              .getElementById(`planner-tab-${target}`)
-                              ?.focus();
-                          }
-                        }}
-                        onClick={() => setTab(t)}
-                      >
-                        {t}
-                        {t === "Review" && currentIssues.length > 0 && (
-                          <span>{currentIssues.length}</span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                  {!simple && (
+                    <div
+                      className={s.tabs}
+                      role="tablist"
+                      aria-label="Plan inspection"
+                    >
+                      {TABS.map((t) => (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={tab === t}
+                          id={`planner-tab-${t}`}
+                          aria-controls="planner-panel"
+                          tabIndex={tab === t ? 0 : -1}
+                          key={t}
+                          onKeyDown={(e) => {
+                            if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
+                              e.preventDefault();
+                              const target =
+                                TABS[
+                                  (TABS.indexOf(t) +
+                                    (e.key === "ArrowRight"
+                                      ? 1
+                                      : TABS.length - 1)) %
+                                    TABS.length
+                                ];
+                              setTab(target);
+                              document
+                                .getElementById(`planner-tab-${target}`)
+                                ?.focus();
+                            }
+                          }}
+                          onClick={() => setTab(t)}
+                        >
+                          {t}
+                          {t === "Review" && currentIssues.length > 0 && (
+                            <span>{currentIssues.length}</span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
                   <section
                     id="planner-panel"
                     role="tabpanel"
-                    aria-labelledby={`planner-tab-${tab}`}
+                    aria-labelledby={`planner-tab-${activeTab}`}
                     className={s.panel}
-                    key={tab}
+                    key={activeTab}
                   >
-                    {tab === "Schedule" && (
+                    {activeTab === "Schedule" && (
                       <>
                         {!blueprint ? (
                           <div className={s.empty}>
@@ -1388,15 +1436,18 @@ export default function StudentPlannerWorkspace({
                           </div>
                         ) : (
                           <>
-                            {view.draft?.activitiesStrategyId !==
-                              view.draft?.strategies.at(-1)?.id && (
-                              <p className={s.notice} data-tone="accent">
-                                These activities retain strategy version{" "}
-                                {view.draft?.activitiesStrategyVersion ?? "pending"}
-                                .
-                              </p>
-                            )}
-                            {!canConfirm &&
+                            {!simple &&
+                              view.draft?.activitiesStrategyId !==
+                                view.draft?.strategies.at(-1)?.id && (
+                                <p className={s.notice} data-tone="accent">
+                                  These activities retain strategy version{" "}
+                                  {view.draft?.activitiesStrategyVersion ??
+                                    "pending"}
+                                  .
+                                </p>
+                              )}
+                            {!simple &&
+                              !canConfirm &&
                               !displayingActive &&
                               attemptState !== "SUCCEEDED" &&
                               view.draft?.reason && (
@@ -1408,7 +1459,7 @@ export default function StudentPlannerWorkspace({
                       </>
                     )}
 
-                    {tab === "Strategy" &&
+                    {activeTab === "Strategy" &&
                       (view.draft?.strategies.length ? (
                         <>
                           {view.draft.strategies.length > 1 ? (
@@ -1479,7 +1530,9 @@ export default function StudentPlannerWorkspace({
                               id={`strategy-${view.draft.strategies[0].id}`}
                               className={s.strategySurface}
                             >
-                              <StrategyText text={view.draft.strategies[0].text} />
+                              <StrategyText
+                                text={view.draft.strategies[0].text}
+                              />
                             </article>
                           )}
                         </>
@@ -1489,7 +1542,7 @@ export default function StudentPlannerWorkspace({
                         </div>
                       ))}
 
-                    {tab === "Research" &&
+                    {activeTab === "Research" &&
                       (view.research?.summary ? (
                         <div className={s.card}>
                           {Object.entries(view.research.summary)
@@ -1507,7 +1560,7 @@ export default function StudentPlannerWorkspace({
                         </div>
                       ))}
 
-                    {tab === "Review" && (
+                    {activeTab === "Review" && (
                       <>
                         {view.draft?.reviews.map((r) => (
                           <div key={r.id} className={s.verdict}>
@@ -1559,7 +1612,7 @@ export default function StudentPlannerWorkspace({
                       </>
                     )}
 
-                    {tab === "Notes" && (
+                    {activeTab === "Notes" && (
                       <>
                         <div className={s.messages}>
                           {view.conversation.events.map((e) => (
@@ -1598,7 +1651,10 @@ export default function StudentPlannerWorkspace({
                           <div className={s.replyBar}>
                             <details>
                               <summary className={s.textButton}>Ask AI</summary>
-                              <p className={s.muted} style={{ margin: "6px 0" }}>
+                              <p
+                                className={s.muted}
+                                style={{ margin: "6px 0" }}
+                              >
                                 1 advice turn · leaves plan unchanged.
                               </p>
                               <button
@@ -1675,9 +1731,7 @@ export default function StudentPlannerWorkspace({
               <>
                 <div className={s.dockText}>
                   <strong>
-                    {view.workspace.active
-                      ? "In Quests"
-                      : "Draft saved"}
+                    {view.workspace.active ? "In Quests" : "Draft saved"}
                   </strong>
                 </div>
                 <div className={s.dockActions}>
@@ -1881,25 +1935,27 @@ export default function StudentPlannerWorkspace({
                           </select>
                         </label>
                       )}
-                      {(historical?.history ?? view.draft?.history)?.map((h) => (
-                        <button
-                          type="button"
-                          key={h.id}
-                          className={s.history}
-                          onClick={() =>
-                            void run(async () =>
-                              setHistory(
-                                await workspaceRequest(
-                                  `/workspace?planId=${selected}&attemptId=${historical?.attemptId ?? view.draft?.attemptId ?? view.attempt!.attemptId}&artifactId=${h.id}`
+                      {(historical?.history ?? view.draft?.history)?.map(
+                        (h) => (
+                          <button
+                            type="button"
+                            key={h.id}
+                            className={s.history}
+                            onClick={() =>
+                              void run(async () =>
+                                setHistory(
+                                  await workspaceRequest(
+                                    `/workspace?planId=${selected}&attemptId=${historical?.attemptId ?? view.draft?.attemptId ?? view.attempt!.attemptId}&artifactId=${h.id}`
+                                  )
                                 )
                               )
-                            )
-                          }
-                        >
-                          {h.label}
-                          <ArrowRight size={13} />
-                        </button>
-                      ))}
+                            }
+                          >
+                            {h.label}
+                            <ArrowRight size={13} />
+                          </button>
+                        )
+                      )}
                       {history !== null && (
                         <pre className={s.raw}>
                           {JSON.stringify(history, null, 2)}
@@ -1942,7 +1998,10 @@ export default function StudentPlannerWorkspace({
               <div className={s.sheetBody}>
                 <div className={s.modalRow}>
                   <div className={s.modalRowInline}>
-                    <label className={s.check}>
+                    <label
+                      className={s.check}
+                      style={simple ? { display: "none" } : undefined}
+                    >
                       <input
                         type="checkbox"
                         checked={research}
@@ -2012,7 +2071,7 @@ export default function StudentPlannerWorkspace({
 
                 {view.attempt !== null && (
                   <label className={`${s.field} ${s.modalRow}`}>
-                    Changes or focus (optional)
+                    {simple ? "Changes" : "Changes or focus (optional)"}
                     <textarea
                       rows={2}
                       value={notes}
@@ -2024,7 +2083,10 @@ export default function StudentPlannerWorkspace({
                 )}
 
                 <div className={s.modalRow}>
-                  <label className={s.spendRow}>
+                  <label
+                    className={s.spendRow}
+                    style={simple ? { display: "none" } : undefined}
+                  >
                     <span>Maximum AI spend (USD)</span>
                     <input
                       type="number"
@@ -2039,10 +2101,12 @@ export default function StudentPlannerWorkspace({
                       disabled={busy}
                     />
                   </label>
-                  <details className={s.limitsDisclosure}>
-                    <summary>AI settings &amp; limits</summary>
-                    <p>DeepSeek · max 48 calls · 4h window.</p>
-                  </details>
+                  {!simple && (
+                    <details className={s.limitsDisclosure}>
+                      <summary>AI settings &amp; limits</summary>
+                      <p>DeepSeek · max 48 calls · 4h window.</p>
+                    </details>
+                  )}
                 </div>
 
                 <label className={`${s.check} ${s.consentFlat}`}>
@@ -2052,7 +2116,9 @@ export default function StudentPlannerWorkspace({
                     onChange={(e) => setConsent(e.target.checked)}
                   />
                   <span>
-                    I authorize DeepSeek within this spend limit.
+                    {simple
+                      ? "I agree"
+                      : "I authorize DeepSeek within this spend limit."}
                   </span>
                 </label>
               </div>
@@ -2101,8 +2167,8 @@ export default function StudentPlannerWorkspace({
               >
                 <div className={s.sheetHead}>
                   <div>
-                    <h3>Add to Quests?</h3>
-                    <p>
+                    <h3>{simple ? "Add plan?" : "Add to Quests?"}</h3>
+                    <p style={simple ? { display: "none" } : undefined}>
                       {view.changeSet.entries.length}{" "}
                       {view.changeSet.entries.length === 1
                         ? "session"
@@ -2120,12 +2186,17 @@ export default function StudentPlannerWorkspace({
                   </button>
                 </div>
                 <div className={s.sheetBody}>
-                  <details className={s.limitsDisclosure}>
+                  <details
+                    className={s.limitsDisclosure}
+                    style={simple ? { display: "none" } : undefined}
+                  >
                     <summary>Preview sessions</summary>
                     <div className={s.changes}>
                       {view.changeSet.entries.map((e) => (
                         <article className={s.change} key={e.activityKey}>
-                          <strong>{e.reason || e.changes.map(label).join(", ")}</strong>
+                          <strong>
+                            {e.reason || e.changes.map(label).join(", ")}
+                          </strong>
                           {e.after && (
                             <p className={s.muted}>
                               {day(e.after.date)} ·{" "}
@@ -2205,7 +2276,7 @@ export default function StudentPlannerWorkspace({
                       })
                     }
                   >
-                    Confirm &amp; add plan
+                    {simple ? "Add plan" : <>Confirm &amp; add plan</>}
                     <CheckCircle2 size={14} />
                   </button>
                 </div>

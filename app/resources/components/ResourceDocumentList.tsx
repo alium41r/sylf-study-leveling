@@ -20,7 +20,8 @@ export default function ResourceDocumentList({ section, subject }: { section: Re
   if (load.documents.length === 0) {
     return (
       <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
-        <p>No {section.plural} for {subject.name} yet. They appear here as they are published.</p>
+        <p data-simple-hide>No {section.plural} for {subject.name} yet. They appear here as they are published.</p>
+        <p data-simple-only>No {section.plural} yet</p>
       </section>
     );
   }
@@ -32,7 +33,7 @@ export default function ResourceDocumentList({ section, subject }: { section: Re
             <FileText size={18} aria-hidden="true" className={s.docIcon} />
             <span className={s.text}>
               <span className={s.docTitle}>{doc.title}</span>
-              {doc.pageCount ? <span className={s.detail}>{doc.pageCount} pages</span> : null}
+              {doc.pageCount ? <span className={s.detail} data-simple-text="secondary">{doc.pageCount} pages</span> : null}
             </span>
           </Link>
         </li>

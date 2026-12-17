@@ -31,6 +31,7 @@ import {
   spaceInDevelopment,
   type SpaceId,
 } from "../../lib/spaces-navigation";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { CORNER_GLYPH, SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
 const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
@@ -67,7 +68,8 @@ export default function SidebarWrapper() {
   const { isOpen: isSettingsOpen } = useSettings();
   const { isOpen: isProfileOpen } = useProfileModal();
 
-  const popoverOpen = isSwitcherOpen && !isSettingsOpen && !isProfileOpen;
+  const { simple } = useSuperSimple();
+  const popoverOpen = !simple && isSwitcherOpen && !isSettingsOpen && !isProfileOpen;
 
   if (isPublicPage) return null;
 
@@ -107,12 +109,14 @@ export default function SidebarWrapper() {
             onToggleSwitcher={() => setIsSwitcherOpen((prev) => !prev)}
           />
 
-          <MobileSpaceSwitcherPopover
-            open={popoverOpen}
-            activeSpace={selectedSpace}
-            onSelectSpace={handleSelectSpace}
-            onClose={() => setIsSwitcherOpen(false)}
-          />
+          {!simple && (
+            <MobileSpaceSwitcherPopover
+              open={popoverOpen}
+              activeSpace={selectedSpace}
+              onSelectSpace={handleSelectSpace}
+              onClose={() => setIsSwitcherOpen(false)}
+            />
+          )}
         </>
       )}
 
@@ -125,6 +129,7 @@ export default function SidebarWrapper() {
           resources={resources}
           userId={user?.id}
           onSelectSpace={handleSelectSpace}
+          showSettingsTab={isSocialRoute}
         />
       )}
     </>
@@ -146,6 +151,8 @@ function MobileTopBar({
 }) {
   const { user } = useAuth();
   const { openProfile } = useProfileModal();
+  const { openSettings } = useSettings();
+  const { simple } = useSuperSimple();
   const streak = Number(user?.streakDays ?? 0);
 
   return (
@@ -161,6 +168,7 @@ function MobileTopBar({
     >
       {/* Left: Space Switcher button + compact Profile */}
       <div className="flex flex-1 items-center gap-2 min-w-0 overflow-hidden">
+        {!simple && (
         <button
           type="button"
           onClick={onToggleSwitcher}
@@ -177,6 +185,7 @@ function MobileTopBar({
         >
           <SpaceGlyph name={CORNER_GLYPH[activeSpace]} size={18} active />
         </button>
+        )}
 
         <button
           type="button"
@@ -200,26 +209,43 @@ function MobileTopBar({
             <p className="text-xs font-bold font-sans uppercase tracking-wider text-text-primary group-hover:text-accent-primary-light transition-colors truncate leading-tight">
               {user?.name || user?.username || "Scholar"}
             </p>
-            <p className="text-[10px] font-mono text-text-muted truncate leading-tight">
-              {user?.hunterRank || "E"}-Rank • Lv. {user?.level || 1}
-            </p>
+            {!simple && (
+              <p className="text-[10px] font-mono text-text-muted truncate leading-tight">
+                {user?.hunterRank || "E"}-Rank • Lv. {user?.level || 1}
+              </p>
+            )}
           </div>
         </button>
       </div>
 
       {/* Right: Streak + Fullscreen/Immersive toggle */}
       <div className="flex items-center gap-1.5 shrink-0">
-        <span
-          className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
-          title={`Weekly Streak: ${streak} week${streak === 1 ? "" : "s"}`}
-        >
-          <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-          </svg>
-          <span>{streak}</span>
-        </span>
+        {simple ? (
+          <button
+            type="button"
+            onClick={openSettings}
+            aria-label="Open System Hub"
+            title="System Hub"
+            data-testid="mobile-system-hub-btn"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border border-border-subtle bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] transition-colors hover:border-border-active hover:text-[var(--accent-text,var(--accent-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+          >
+            <SpaceGlyph name="settings" size={18} />
+          </button>
+        ) : (
+          <>
+            <span
+              className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
+              title={`Weekly Streak: ${streak} week${streak === 1 ? "" : "s"}`}
+            >
+              <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+              </svg>
+              <span>{streak}</span>
+            </span>
 
-        <ImmersiveModeButton variant="mobile-bar" />
+            <ImmersiveModeButton variant="mobile-bar" />
+          </>
+        )}
       </div>
     </header>
   );

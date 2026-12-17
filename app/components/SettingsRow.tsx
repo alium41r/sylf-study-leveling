@@ -29,7 +29,7 @@ export function SettingsRow({ label, description, icon, children, danger = false
           >
             {label}
           </h4>
-          <div className="text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 leading-snug sm:leading-relaxed">
+          <div data-simple-text="secondary" className="text-[11px] sm:text-xs text-[var(--muted)] mt-0.5 leading-snug sm:leading-relaxed">
             {description}
           </div>
         </div>

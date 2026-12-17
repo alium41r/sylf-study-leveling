@@ -57,12 +57,13 @@ export const FocusSessionBar = memo(function FocusSessionBar({
         <span className={styles.statusLabel}>{status}</span>
       </span>
       {modeDisplayName.toUpperCase() !== phaseLabel.toUpperCase() && (
-        <span className={styles.mode} title={modeDisplayName}>
+        <span className={styles.mode} title={modeDisplayName} data-simple-hide>
           {modeDisplayName}
         </span>
       )}
       {title && (
         <span
+          data-simple-hide
           className={styles.subject}
           title={questData && subjectName ? `${title} · ${subjectName}` : title}
         >
@@ -71,6 +72,7 @@ export const FocusSessionBar = memo(function FocusSessionBar({
       )}
       <button
         type="button"
+        data-simple-hide
         className={styles.environment}
         onClick={onOpenBackgroundPicker}
         disabled={!onOpenBackgroundPicker}
@@ -82,7 +84,7 @@ export const FocusSessionBar = memo(function FocusSessionBar({
         <span className={styles.environmentName}>{environment}</span>
       </button>
       {onTimerScaleChange && (
-        <span className={styles.sizeWrap}>
+        <span className={styles.sizeWrap} data-simple-hide>
           <FocusScalePopover
             label="Timer size"
             align="center"
@@ -102,7 +104,9 @@ export const FocusSessionBar = memo(function FocusSessionBar({
           </FocusScalePopover>
         </span>
       )}
-      <ImmersiveModeButton variant="focus-bar" />
+      <span data-simple-hide style={{ display: "contents" }}>
+        <ImmersiveModeButton variant="focus-bar" />
+      </span>
     </div>
   );
 });

@@ -11,6 +11,10 @@ import {
   type SpaceId,
 } from "@/lib/spaces-navigation";
 import { prefetchRouteData } from "@/lib/client-prefetch";
+import { simpleDestinations } from "@/lib/super-simple";
+import { useSuperSimple } from "@/app/components/super-simple";
+import { useSettings } from "./SettingsContext";
+import { SpaceGlyph } from "./spaces/SpaceGlyph";
 import { DESTINATION_ICONS } from "./Sidebar";
 
 export interface MobileBottomNavProps {
@@ -20,6 +24,8 @@ export interface MobileBottomNavProps {
   resources: boolean;
   userId?: number;
   onSelectSpace: (space: SpaceId) => void;
+  /** Super Simple only: add a System Hub tab (used where the top bar, which normally holds it, is not drawn). */
+  showSettingsTab?: boolean;
 }
 
 /**
@@ -34,16 +40,19 @@ export default function MobileBottomNav({
   resources,
   userId,
   onSelectSpace,
+  showSettingsTab = false,
 }: MobileBottomNavProps) {
   const reduced = useReducedMotion() ?? false;
-  const destinations = destinationsFor(space, { isAdmin, resources });
-  const inDev = spaceInDevelopment(space);
+  const { simple } = useSuperSimple();
+  const { openSettings } = useSettings();
+  const destinations = simple ? simpleDestinations({ isAdmin, resources }) : destinationsFor(space, { isAdmin, resources });
+  const inDev = !simple && spaceInDevelopment(space);
 
   return (
     <nav
-      aria-label={`${SPACE_LABELS[space]} navigation`}
+      aria-label={simple ? "Navigation" : `${SPACE_LABELS[space]} navigation`}
       data-testid="mobile-bottom-nav"
-      data-space={space}
+      data-space={simple ? "simple" : space}
       className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t border-[var(--sidebar-border,var(--border-subtle))] liquid-glass-sidebar"
       style={{
         height: "calc(var(--mobile-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))",
@@ -53,7 +62,8 @@ export default function MobileBottomNav({
       }}
     >
       <div className="h-full w-full flex items-center px-1.5">
-        <AnimatePresence mode="wait" initial={false}>
+        {/* Keyed by mode: Super Simple resolves only after hydration, and a "wait" exit would otherwise strand the Space tabs. */}
+        <AnimatePresence key={simple ? "simple" : "spaces"} mode="wait" initial={false}>
           {inDev ? (
             <motion.div
               key={`${space}-dev`}
@@ -84,7 +94,7 @@ export default function MobileBottomNav({
             </motion.div>
           ) : (
             <motion.div
-              key={space}
+              key={simple ? "simple" : space}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
@@ -135,6 +145,20 @@ export default function MobileBottomNav({
                   </Link>
                 );
               })}
+              {simple && showSettingsTab ? (
+                <button
+                  type="button"
+                  onClick={openSettings}
+                  aria-label="Open System Hub"
+                  data-destination="settings"
+                  className="relative flex flex-1 min-w-0 h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[var(--text-secondary)] transition-colors duration-150 hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary"
+                >
+                  <span className="relative flex h-5 w-5 items-center justify-center text-[var(--sidebar-fg,var(--text-secondary))]">
+                    <SpaceGlyph name="settings" size={18} />
+                  </span>
+                  <span className="max-w-full truncate font-sans text-[10px] font-bold leading-none tracking-tight">Settings</span>
+                </button>
+              ) : null}
             </motion.div>
           )}
         </AnimatePresence>

@@ -270,7 +270,7 @@ export const MessageItem = memo(function MessageItem({
             <span className="text-sm font-bold font-['Rajdhani'] text-text-primary">
               {message.sender.name || message.sender.username}
             </span>
-            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
+            <span data-simple-decor className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono border uppercase tracking-wider ${rankStyle}`}>
               {senderRank}
             </span>
           </button>
@@ -385,7 +385,7 @@ export const MessageItem = memo(function MessageItem({
                 }`}
               >
                 {isPinned && (
-                  <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-[10px]">
+                  <span data-simple-decor className="inline-flex items-center gap-0.5 font-sans font-semibold text-[10px]">
                     <Pin className="w-2.5 h-2.5" />
                     Pinned
                   </span>
@@ -440,7 +440,7 @@ export const MessageItem = memo(function MessageItem({
               }`}
             >
               {/* Quick Reactions */}
-              <div className="flex items-center gap-0.5">
+              <div data-simple-hide className="flex items-center gap-0.5">
                 {QUICK_REACTIONS.map((emoji) => (
                   <button
                     key={emoji}
@@ -456,7 +456,7 @@ export const MessageItem = memo(function MessageItem({
                 ))}
               </div>
 
-              <div className="w-[1px] h-3 bg-[var(--aloft-line,var(--border-subtle))] mx-1" />
+              <div data-simple-hide className="w-[1px] h-3 bg-[var(--aloft-line,var(--border-subtle))] mx-1" />
 
               {onReply && (
                 <button
@@ -471,6 +471,7 @@ export const MessageItem = memo(function MessageItem({
 
               {onTogglePin && (
                 <button
+                  data-simple-hide
                   type="button"
                   onClick={() => onTogglePin(message)}
                   className={`p-1 rounded transition-colors cursor-pointer ${
@@ -488,6 +489,7 @@ export const MessageItem = memo(function MessageItem({
                 <>
                   {/* Edit button */}
                   <button
+                    data-simple-hide
                     type="button"
                     onClick={() => setIsEditing(true)}
                     className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[color:var(--aloft-accent-ink,var(--accent-text-light))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors cursor-pointer"
@@ -556,7 +558,7 @@ export const MessageItem = memo(function MessageItem({
               onClick={(e) => e.stopPropagation()}
             >
             {/* Quick Emoji Reaction Bar */}
-            <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
+            <div data-simple-hide className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
               {QUICK_REACTIONS.map((emoji) => (
                 <button
                   key={emoji}
@@ -593,6 +595,7 @@ export const MessageItem = memo(function MessageItem({
               )}
 
               <button
+                data-simple-hide
                 type="button"
                 onClick={handleCopyText}
                 className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
@@ -607,6 +610,7 @@ export const MessageItem = memo(function MessageItem({
 
               {onTogglePin && (
                 <button
+                  data-simple-hide
                   type="button"
                   onClick={() => {
                     onTogglePin(message);
@@ -622,6 +626,7 @@ export const MessageItem = memo(function MessageItem({
               {isMe && (
                 <>
                   <button
+                    data-simple-hide
                     type="button"
                     onClick={() => {
                       setIsEditing(true);

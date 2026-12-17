@@ -1149,3 +1149,9 @@
     position: static;
   }
 }
+
+/* Super Simple: drop descriptions and subtitles under settings */
+:global(html[data-simple="on"]) .paneSubtitle,
+:global(html[data-simple="on"]) .helperText {
+  display: none;
+}

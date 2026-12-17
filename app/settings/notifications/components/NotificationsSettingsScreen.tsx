@@ -71,7 +71,7 @@ function ToggleItem({
           <h4 className="text-sm font-bold font-sans tracking-wide text-[var(--ink)] truncate">
             {title}
           </h4>
-          <p className="text-xs text-[var(--muted)] leading-relaxed mt-0.5">
+          <p data-simple-text="secondary" className="text-xs text-[var(--muted)] leading-relaxed mt-0.5">
             {description}
           </p>
         </div>
@@ -250,19 +250,19 @@ export function NotificationsSettingsScreen() {
           <BackToSettings />
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 mb-6">
             <div>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
+              <span data-simple-hide className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
                 <Bell className="w-3.5 h-3.5" />
                 <span>Config → Alerts</span>
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
                 Alerts & Notifications
               </h1>
-              <p className="text-sm text-[var(--muted)] mt-1 max-w-xl">
+              <p data-simple-text="secondary" className="text-sm text-[var(--muted)] mt-1 max-w-xl">
                 Fine-tune real-time system alerts, study reminders, progression achievements, and community messages.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div data-simple-hide className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={handleResetDefaults}
@@ -336,7 +336,7 @@ export function NotificationsSettingsScreen() {
                     {isMasterOn ? "Alerts Enabled" : "Silenced"}
                   </span>
                 </div>
-                <p className="text-xs text-[var(--muted)] mt-0.5">
+                <p data-simple-text="secondary" className="text-xs text-[var(--muted)] mt-0.5">
                   {isMasterOn
                     ? "Application notifications and audio-visual cues are active."
                     : "All in-app alerts and notifications are currently muted."}
@@ -373,7 +373,7 @@ export function NotificationsSettingsScreen() {
         {/* ─── CATEGORY TOGGLE GROUPS ───────────────────────────── */}
         <div className="space-y-6">
           {/* SECTION 1: Progression & Milestones */}
-          <div className={styles.configSectionCard}>
+          <div data-simple-hide className={styles.configSectionCard}>
             <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
               <Trophy className="w-4 h-4 text-[var(--accent)]" />
               <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">

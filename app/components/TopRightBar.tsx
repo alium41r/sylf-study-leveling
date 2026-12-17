@@ -6,6 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { useReaderOpen } from "./reader-presence";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 import { StreakFlameIcon, SylphIcon } from "@/app/components/icons";
 
@@ -25,6 +26,7 @@ const INLINE_HEADER_PREFIXES = [
 
 export default function TopRightBar() {
   const { user } = useAuth();
+  const { simple } = useSuperSimple();
   const { isOpen: isSettingsModalOpen } = useSettings();
   const [justExtendedStreak, setJustExtendedStreak] = useState(false);
   const [testAnimation, setTestAnimation] = useState(false);
@@ -89,7 +91,7 @@ export default function TopRightBar() {
     };
   }, []);
 
-  if (!user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
+  if (simple || !user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
     return null;
   }
 

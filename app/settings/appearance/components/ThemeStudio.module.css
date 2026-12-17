@@ -467,3 +467,9 @@
   margin: calc(var(--aloft-space, 0.25rem) * 1.5) 0;
   background: var(--aloft-line);
 }
+
+/* Super Simple: one column (presets and mode only), whatever the width. Declared last so it beats the wide-screen grid. */
+.studioSimple {
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--aloft-space, 0.25rem) * 4);
+}

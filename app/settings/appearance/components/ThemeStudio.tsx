@@ -4,6 +4,7 @@ import { Bookmark, Monitor, Moon, Pencil, Redo2, RotateCcw, Sun, Trash2, Undo2 }
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAloftSync } from "@/app/components/aloft/AloftAccountSync";
 import { ThemeScope, useAloft, useLiveAxes } from "@/app/components/aloft/AloftProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { SylfMark } from "@/app/components/aloft/SylfMark";
 import { compileCached, compileContext } from "@/app/components/aloft/runtime";
 import { Button, Callout, CardGroup, ChipGroup, Field, IconButton, Marker, Readout, Segmented, Slider, TextField, Toggle, type Option } from "@/app/components/aloft/ui";
@@ -249,6 +250,7 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
   const { preference, canUndo, canRedo } = snapshot;
   const axes = useLiveAxes();
   const sync = useAloftSync();
+  const { simple } = useSuperSimple();
   const [section, setSection] = useState<Section>(initialSection);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
@@ -279,10 +281,11 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
   };
 
   return (
-    <div className={styles.studio}>
+    <div className={simple ? `${styles.studio} ${styles.studioSimple}` : styles.studio}>
       <div className={styles.controls}>
         <div className={styles.toolbar}>
           <Segmented label="Mode" value={preference.mode} onChange={(mode) => store.setMode(mode)} options={[{ value: "system", label: "System", icon: <Monitor size={15} aria-hidden="true" /> }, { value: "light", label: "Day", icon: <Sun size={15} aria-hidden="true" /> }, { value: "dark", label: "Night", icon: <Moon size={15} aria-hidden="true" /> }]} />
+          {simple ? null : (
           <div className={styles.history}>
             <IconButton label="Undo" icon={<Undo2 size={16} aria-hidden="true" />} disabled={!canUndo} onClick={() => store.undo()} />
             <IconButton label="Redo" icon={<Redo2 size={16} aria-hidden="true" />} disabled={!canRedo} onClick={() => store.redo()} />
@@ -290,8 +293,10 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
             {dirty && onSaved ? <Button size="small" onClick={() => { store.updateSaved(); setNotice({ message: "Theme updated" }); }}>Update</Button> : null}
             <Button variant="solid" size="small" icon={<Bookmark size={14} aria-hidden="true" />} onClick={() => { setName(dirty || !onSaved ? `My ${themeName(preference)}` : ""); setNaming(true); }}>Save as</Button>
           </div>
+          )}
         </div>
 
+        {simple ? null : (
         <p className={styles.status} role="status" aria-live="polite">
           {notice ? (
             <span data-tone={notice.tone}>{notice.message}{notice.undo ? <button type="button" onClick={() => { notice.undo?.(); setNotice(null); }}>Undo</button> : null}</span>
@@ -299,9 +304,12 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
             <span data-tone="caution">Applied on this device. Account sync failed. <button type="button" onClick={sync.retry}>Try again</button></span>
           ) : sync.status === "saving" ? "Saving to your account…" : sync.status === "saved" ? "Accent and ground saved to your account." : "Changes apply immediately and stay on this device."}
         </p>
+        )}
 
         <Gallery onNotice={(message, undo) => setNotice({ message, undo })} />
 
+        {simple ? null : (
+          <>
         <hr className={styles.rule} />
         <Segmented label="Customize" value={section} onChange={setSection} options={SECTIONS} />
         <div className={styles.section}>
@@ -311,8 +319,12 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
           {section === "feel" ? <FeelSection axes={axes} /> : null}
           {section === "access" ? <AccessSection /> : null}
         </div>
+          </>
+        )}
       </div>
 
+      {simple ? null : (
+        <>
       <aside className={styles.preview} aria-label="Preview"><LiveStage axes={axes} /></aside>
 
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={titleId} onClose={() => setNaming(false)}>
@@ -326,6 +338,8 @@ export function ThemeStudio({ initialSection = "color" }: { initialSection?: Sec
           </div>
         </form>
       </dialog>
+        </>
+      )}
     </div>
   );
 }

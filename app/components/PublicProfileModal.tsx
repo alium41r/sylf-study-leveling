@@ -11,6 +11,7 @@ import {
 } from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
 import { useProfileModal } from "./ProfileModalContext";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { getClassInfo, COSMETICS_CATALOG } from "@/lib/cosmetics-catalog";
 import { ConfirmationModal } from "./ConfirmationModal";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
@@ -1126,6 +1127,8 @@ function DiscordProfileCard({
 
   const bannerHeight = previewMode ? 124 : 188;
   const avatarSize = previewMode ? 80 : 104;
+  const { simple } = useSuperSimple();
+  const lean = simple && !previewMode;
 
   return (
     <div
@@ -1356,6 +1359,7 @@ function DiscordProfileCard({
             {style.pronouns && <span className={styles.pronounsPill}>{style.pronouns}</span>}
           </div>
 
+          {!lean && (
           <div className={styles.badgesShelf}>
             <span className={`${styles.badgePill} ${styles.badgePillAccent}`}>
               {classInfo?.name || "Scholar"}
@@ -1374,9 +1378,11 @@ function DiscordProfileCard({
               </span>
             ))}
           </div>
+          )}
         </div>
 
         {/* Live Study Activity Card */}
+        {!lean && (
         <div className={styles.activityCard}>
           {dossier.isStudying && (
             <div className={styles.activityLiveRow}>
@@ -1440,9 +1446,10 @@ function DiscordProfileCard({
             </div>
           </div>
         </div>
+        )}
 
         {/* 3 Clean Tabs (hidden in compact preview) */}
-        {!previewMode && (
+        {!previewMode && !lean && (
           <div className={styles.tabsBar} role="tablist">
             {(
               [
@@ -1467,7 +1474,22 @@ function DiscordProfileCard({
 
         {/* Tab Body */}
         <div className={styles.tabBody}>
-          {(previewMode || activeTab === "OVERVIEW") && (
+          {lean && dossier.bio?.trim() && (
+            <div className={styles.panelSection}>
+              <p
+                className={styles.bioText}
+                style={{
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                }}
+              >
+                {dossier.bio.trim()}
+              </p>
+            </div>
+          )}
+          {!lean && (previewMode || activeTab === "OVERVIEW") && (
             <>
               <div className={styles.panelSection}>
                 <span className={styles.sectionEyebrow}>About Me</span>
@@ -1556,7 +1578,7 @@ function DiscordProfileCard({
             </>
           )}
 
-          {!previewMode && activeTab === "STATS" && (
+          {!lean && !previewMode && activeTab === "STATS" && (
             <>
               {dossier.stats ? (
                 <div className={styles.panelSection} style={{ padding: 20 }}>
@@ -1751,7 +1773,8 @@ function DiscordProfileCard({
             </>
           )}
 
-          {!previewMode &&
+          {!lean &&
+            !previewMode &&
             activeTab === "ACHIEVEMENTS" &&
             (() => {
               const isAchievementsRestricted =

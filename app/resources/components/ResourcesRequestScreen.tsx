@@ -55,7 +55,7 @@ export default function ResourcesRequestScreen({ status: initial }: { status: Re
         {status === "requested" && (
           <>
             <h2>Request sent</h2>
-            <p>You’ll have access as soon as it’s approved.</p>
+            <p data-simple-text="secondary">You’ll have access as soon as it’s approved.</p>
           </>
         )}
         {status === "revoked" && (

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { cornerToastVariants } from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { apiFetch } from "@/lib/api-transport";
 import {
   fetchCachedJSON,
@@ -37,6 +38,7 @@ export function SessionInviteToast() {
   }, [pathname]);
   const { user } = useAuth();
   const userId = user?.id;
+  const { simple } = useSuperSimple();
   const [invites, setInvites] = useState<Invite[]>([]);
 
   useEffect(() => {
@@ -206,6 +208,11 @@ export function SessionInviteToast() {
             className="system-card p-4 shadow-2xl flex flex-col gap-3 w-80 border-l-4 pointer-events-auto"
             style={{ borderLeftColor: "var(--accent-primary-light)" }}
           >
+            {simple ? (
+              <p className="text-sm font-medium text-text-primary truncate">
+                {invite.sender.name || invite.sender.username}
+              </p>
+            ) : (
             <div>
               <h3 className="font-bold text-sm font-rajdhani text-accent-light">
                 SESSION INVITE
@@ -217,13 +224,14 @@ export function SessionInviteToast() {
                 ) : " together"}.
               </p>
             </div>
+            )}
             <div className="flex gap-2">
               <button 
                 onClick={() => handleAction(invite.id, "ACCEPTED", invite.subject?.id)}
                 className="flex-1 text-xs px-3 py-2 rounded font-medium transition-colors"
                 style={{ background: "rgba(34, 197, 94, 0.2)", color: "var(--accent-green)", border: "1px solid rgba(34, 197, 94, 0.4)" }}
               >
-                Join Session
+                {simple ? "Accept" : "Join Session"}
               </button>
               <button 
                 onClick={() => handleAction(invite.id, "DECLINED")}

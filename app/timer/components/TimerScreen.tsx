@@ -22,12 +22,14 @@ import {
 import { QuestEmblemIcon, SubjectGrimoireIcon, FocusClockIcon } from "@/app/components/icons";
 import { SubjectModal, SubjectItem } from "./SubjectModal";
 import { DeleteSubjectModal } from "./DeleteSubjectModal";
+import { useSuperSimple } from "@/app/components/super-simple";
 import styles from "../Timer.module.css";
 import { TIMER_SYNC_EVENT, getTimerSync } from "@/lib/timer-sync";
 
 export function TimerScreen() {
   const { user } = useAuth();
   const router = useRouter();
+  const { simple } = useSuperSimple();
 
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [quests, setQuests] = useState<any[]>([]);
@@ -264,6 +266,115 @@ export function TimerScreen() {
   const activeQuests = quests.filter(
     (q) => q.status === "PENDING" || q.status === "IN_PROGRESS" || q.status === "ACTIVE"
   );
+
+  if (simple) {
+    const total = formatTime(cumulativeSeconds);
+    const questStart = (quest: any) =>
+      router.push(
+        `/focus?questId=${quest.id}&subjectId=${quest.subjectId || ""}&subjectName=${encodeURIComponent(
+          quest.subject?.name || quest.title
+        )}`
+      );
+    return (
+      <div className={styles.timerContainer}>
+        <div className={styles.simpleWrap}>
+          <h1 className={styles.title}>Timer</h1>
+          <div className={styles.simpleTotal} aria-label="Today's focus time">
+            {total}
+          </div>
+
+          {!deferred.showContent ? (
+            deferred.showSkeleton ? (
+              <ListSkeleton
+                rows={3}
+                rowHeight={68}
+                minHeight={200}
+                slow={deferred.slow}
+                onRetry={() => void fetchSubjectsAndQuests()}
+                label="Loading..."
+              />
+            ) : (
+              <div className="min-h-[200px]" aria-busy="true" />
+            )
+          ) : activeQuests.length === 0 && subjects.length === 0 ? (
+            <div className={styles.simpleEmpty}>
+              <p className={styles.emptyText}>No subjects yet</p>
+              <button
+                type="button"
+                onClick={handleOpenAddSubject}
+                className={styles.simpleStart}
+              >
+                <Plus size={16} />
+                Add subject
+              </button>
+            </div>
+          ) : (
+            <ul className={styles.simpleList}>
+              {activeQuests.map((quest) => (
+                <li key={`q-${quest.id}`} className={styles.simpleRow}>
+                  <span className={styles.simpleName}>{quest.title}</span>
+                  <button
+                    type="button"
+                    className={styles.simpleStart}
+                    onClick={() => questStart(quest)}
+                    aria-label={`Start ${quest.title}`}
+                  >
+                    <Play size={16} fill="currentColor" />
+                    Start
+                  </button>
+                </li>
+              ))}
+              {subjects.map((subject) => (
+                <li key={`s-${subject.id}`} className={styles.simpleRow}>
+                  <span className={styles.simpleName}>{subject.name}</span>
+                  <span className={styles.simpleTime}>
+                    {Math.floor((subject.todaySeconds || 0) / 60)}m
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.simpleStart}
+                    onClick={() => handleStartFocus(subject.id, subject.name)}
+                    aria-label={`Start ${subject.name}`}
+                  >
+                    <Play size={16} fill="currentColor" />
+                    Start
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <SubjectModal
+          isOpen={isSubjectModalOpen}
+          mode={subjectModalMode}
+          subject={selectedSubject}
+          onClose={() => {
+            setIsSubjectModalOpen(false);
+            setSelectedSubject(null);
+          }}
+          onSuccess={handleSuccessSubjectModal}
+        />
+
+        {undoSubject && (
+          <div className={styles.undoToast} role="status" aria-live="polite">
+            <span>Deleted</span>
+            <button type="button" className={styles.btnUndo} onClick={handleUndoDelete}>
+              Undo
+            </button>
+            <button
+              type="button"
+              className={styles.undoClose}
+              onClick={() => setUndoSubject(null)}
+              aria-label="Dismiss"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={styles.timerContainer}>

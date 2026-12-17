@@ -11,6 +11,7 @@ import {
 } from "react";
 import { RANK_LADDER } from "@/lib/game-engine";
 import styles from "./LevelUpOverlay.module.css";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 /* ============================================================================
    LEVEL UP & RANK UP OVERLAY — "Meridian Step" & "Threshold Seal"
@@ -233,6 +234,7 @@ export default function LevelUpOverlay({
   onClose,
 }: LevelUpOverlayProps) {
   const reduceMotion = useAloftReducedMotion();
+  const { simple } = useSuperSimple();
   const stageRef = useRef<HTMLDivElement>(null);
   const dismissedRunRef = useRef<number | null>(null);
   const descId = useId();
@@ -310,7 +312,13 @@ export default function LevelUpOverlay({
     [dismissOnce]
   );
 
-  if (!show) return null;
+  // Super Simple: no blocking celebration. Acknowledge immediately so the
+  // provider clears its pending level-up and never re-triggers it.
+  useEffect(() => {
+    if (simple && show) dismissOnce();
+  }, [simple, show, dismissOnce]);
+
+  if (!show || simple) return null;
 
   const railDelayS = reduceMotion ? 0 : isRank ? 1.34 : 0.9;
   const railDurationS = Math.max(0.4, holdMs / 1000 - railDelayS);

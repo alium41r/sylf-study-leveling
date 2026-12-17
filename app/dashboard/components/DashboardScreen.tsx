@@ -5,6 +5,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Clock3,
@@ -17,6 +18,7 @@ import {
   Play,
   Zap,
   Heart,
+  Check,
 } from "lucide-react";
 import {
   LevelInsigniaIcon,
@@ -51,6 +53,7 @@ export function formatFocusMinutes(minutes: number | null | undefined): string {
 export function DashboardScreen() {
   const router = useRouter();
   const { openProfile } = useProfileModal();
+  const { simple } = useSuperSimple();
   const [isInsightsExpanded, setIsInsightsExpanded] = useState(false);
   const {
     user,
@@ -184,6 +187,93 @@ export function DashboardScreen() {
         };
     }
   };
+
+  if (simple) {
+    const focusHref = activeQuest
+      ? `/focus?questId=${activeQuest.id}&subjectName=${encodeURIComponent(activeQuest.title)}`
+      : "/focus";
+    const isResume = activeQuest?.status === "IN_PROGRESS";
+    return (
+      <div className={styles.dashboardContainer}>
+        <div className={`${styles.contentWrapper} ${styles.simpleWrapper}`}>
+          <header className={styles.headerArea}>
+            <div className="flex items-center justify-between gap-3">
+              <h1 className={styles.title}>Today</h1>
+              <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
+            </div>
+          </header>
+
+          <section className={styles.simpleNumbers} aria-label="Today">
+            <div className={styles.simpleNumber}>
+              <p className={styles.simpleNumberValue}>{formatFocusMinutes(user.todayStudyMinutes)}</p>
+              <p className={styles.simpleNumberLabel}>Focus</p>
+            </div>
+            <div className={styles.simpleNumber}>
+              <p className={styles.simpleNumberValue}>
+                {completedToday}
+                <span className={styles.statValueDivider}> / </span>
+                {totalToday}
+              </p>
+              <p className={styles.simpleNumberLabel}>Quota</p>
+            </div>
+          </section>
+
+          <button onClick={() => router.push(focusHref)} className={styles.simplePrimary}>
+            <Play size={18} fill="currentColor" aria-hidden="true" />
+            <span className={styles.simplePrimaryText}>
+              <span>{isResume ? "Resume" : "Start focus"}</span>
+              {isResume && activeQuest && (
+                <span className={styles.simplePrimarySub}>{activeQuest.title}</span>
+              )}
+            </span>
+          </button>
+
+          <section className={styles.simpleQuests} aria-label="Quests">
+            {quests.length === 0 ? (
+              <div className={styles.simpleEmpty}>
+                <p className={styles.emptyText}>No quests today</p>
+                <Link href="/quests" className={styles.emptyActionBtn}>
+                  <Plus size={12} />
+                  New quest
+                </Link>
+              </div>
+            ) : (
+              quests.map((quest) => {
+                const done = quest.status === "COMPLETED";
+                return (
+                  <div key={quest.id} className={styles.simpleQuest}>
+                    <span
+                      className={`${styles.simpleCheck} ${done ? styles.simpleCheckDone : ""}`}
+                      role="img"
+                      aria-label={done ? "Done" : "Not done"}
+                    >
+                      {done && <Check size={14} aria-hidden="true" />}
+                    </span>
+                    <p className={`${styles.simpleQuestTitle} ${done ? styles.simpleQuestTitleDone : ""}`}>
+                      {quest.title}
+                    </p>
+                    {(quest.status === "IN_PROGRESS" || quest.status === "PENDING") && (
+                      <button
+                        onClick={() =>
+                          router.push(
+                            `/focus?questId=${quest.id}&subjectName=${encodeURIComponent(quest.title)}`
+                          )
+                        }
+                        className={styles.btnStart}
+                      >
+                        <Play size={11} fill="currentColor" aria-hidden="true" />
+                        {quest.status === "IN_PROGRESS" ? "Resume" : "Start"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={styles.dashboardContainer}>

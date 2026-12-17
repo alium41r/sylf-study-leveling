@@ -7,6 +7,8 @@ import { useSettings } from "./SettingsContext";
 import { lockPageScroll } from "../../lib/scroll-lock";
 import { motion, AnimatePresence } from "framer-motion";
 import { backdropVariants, modalDialogVariants } from "@/lib/motion";
+import { SIMPLE_SETTINGS_SECTIONS } from "@/lib/super-simple";
+import { useSuperSimple } from "./super-simple";
 import styles from "./SettingsPanel.module.css";
 
 /* ─── Settings Data ────────────────────────────────────────────── */
@@ -217,7 +219,23 @@ export default function SettingsPanel() {
       router.prefetch("/settings/studio");
     }
   }, [isOpen, router, user?.isAdmin]);
-  const categories = user?.isAdmin ? [...SETTINGS_CATEGORIES, ADMIN_CATEGORY] : SETTINGS_CATEGORIES;
+  const { simple } = useSuperSimple();
+  const fullCategories = user?.isAdmin ? [...SETTINGS_CATEGORIES, ADMIN_CATEGORY] : SETTINGS_CATEGORIES;
+  // Super Simple: one flat list of the essentials (plus role-gated admin tools), no category headings.
+  const categories: SettingsCategory[] = simple
+    ? [
+        {
+          label: "SETTINGS",
+          tiles: fullCategories
+            .flatMap((category) =>
+              category === ADMIN_CATEGORY
+                ? category.tiles
+                : category.tiles.filter((tile) => SIMPLE_SETTINGS_SECTIONS.includes(tile.key)),
+            )
+            .map((tile) => ({ ...tile, colSpan: undefined })),
+        },
+      ]
+    : fullCategories;
   const requests = user?.resourceRequests ?? 0;
 
   // Lock page scroll while the panel is open so only the panel scrolls —
@@ -312,13 +330,13 @@ export default function SettingsPanel() {
           >
             {/* Panel title */}
             <div className={styles.headerWrapper}>
-              <h2 id={titleId} className={styles.title} aria-label="SYSTEM HUB">
-                <span>SYSTEM</span> <em>HUB</em>
+              <h2 id={titleId} className={styles.title} aria-label={simple ? "Settings" : "SYSTEM HUB"}>
+                {simple ? <span>Settings</span> : (<><span>SYSTEM</span> <em>HUB</em></>)}
               </h2>
             </div>
 
             {/* Responsive Category Grid (1-col mobile, 2-col sm+) */}
-            <div className={styles.panelGrid}>
+            <div className={`${styles.panelGrid} ${simple ? styles.panelGridSimple : ""}`}>
               {categories.map((category, catIdx) => (
                 <motion.div
                   key={category.label}
@@ -328,10 +346,12 @@ export default function SettingsPanel() {
                   className={`${styles.categoryCard} ${category === ADMIN_CATEGORY ? styles.categoryWide : ""}`}
                 >
                   <div className={styles.topHighlight} aria-hidden="true" />
-                  <p className={styles.categoryLabel}>
-                    {category.label}
-                  </p>
-                  <div className={styles.categoryTiles}>
+                  {!simple && (
+                    <p className={styles.categoryLabel}>
+                      {category.label}
+                    </p>
+                  )}
+                  <div className={`${styles.categoryTiles} ${simple ? styles.categoryTilesSimple : ""}`}>
                     {category.tiles.map((tile) => (
                       <button
                         key={tile.key}

@@ -8,6 +8,7 @@ import PrivacyInformation from "../PrivacyInformation";
 import ConnectedAccounts from "../ConnectedAccounts";
 import SessionsInformation from "../SessionsInformation";
 import DangerZone from "../DangerZone";
+import { SimpleHide } from "@/app/components/super-simple";
 import styles from "../../components/SystemHubPage.module.css";
 import { User, Lock, Shield, Link2, Monitor, AlertTriangle } from "lucide-react";
 
@@ -22,14 +23,14 @@ export function AccountSettingsScreen() {
           <BackToSettings />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4 mb-6">
             <div>
-              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
+              <span data-simple-hide className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
                 <Shield className="w-3.5 h-3.5" />
                 <span>Config → Account</span>
               </span>
               <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
                 Account Settings
               </h1>
-              <p className="text-sm text-[var(--muted)] mt-1 max-w-xl">
+              <p data-simple-text="secondary" className="text-sm text-[var(--muted)] mt-1 max-w-xl">
                 Manage your scholar identity, security credentials, privacy permissions, and device sessions.
               </p>
             </div>
@@ -37,7 +38,7 @@ export function AccountSettingsScreen() {
         </div>
 
         {/* Quick-Jump Section Navigation */}
-        <div className="flex flex-wrap items-center gap-2 pb-3 mb-6">
+        <div data-simple-hide className="flex flex-wrap items-center gap-2 pb-3 mb-6">
           <a
             href="#identity"
             className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
@@ -96,6 +97,7 @@ export function AccountSettingsScreen() {
             <SecurityInformation />
           </SettingsSectionCard>
 
+          <SimpleHide>
           <SettingsSectionCard
             id="privacy"
             title="Privacy"
@@ -104,7 +106,9 @@ export function AccountSettingsScreen() {
           >
             <PrivacyInformation />
           </SettingsSectionCard>
+          </SimpleHide>
 
+          <SimpleHide>
           <SettingsSectionCard
             id="connections"
             title="Connected Accounts"
@@ -113,7 +117,9 @@ export function AccountSettingsScreen() {
           >
             <ConnectedAccounts />
           </SettingsSectionCard>
+          </SimpleHide>
 
+          <SimpleHide>
           <SettingsSectionCard
             id="sessions"
             title="Sessions"
@@ -122,6 +128,7 @@ export function AccountSettingsScreen() {
           >
             <SessionsInformation />
           </SettingsSectionCard>
+          </SimpleHide>
 
           <SettingsSectionCard
             id="danger"

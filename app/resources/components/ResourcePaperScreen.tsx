@@ -13,6 +13,7 @@ import s from "../Resources.module.css";
 import { SUBJECT_ICONS } from "./resource-icons";
 import { LoadError, readerHref, useLibraryDocuments } from "./use-library-documents";
 import { InlineLoading, SittingsSkeleton } from "./ResourceSkeletons";
+import { SimpleSwap, useSuperSimple } from "@/app/components/super-simple";
 
 const SHORT_SESSIONS = { m: "Feb/Mar", s: "May/June", w: "Oct/Nov" } as const;
 const SHORT_TYPES: Record<string, string> = { qp: "Question papers", ms: "Mark schemes", in: "Inserts", er: "Examiner reports", gt: "Grade thresholds" };
@@ -31,6 +32,7 @@ function readFilters(key: string): PaperFilters {
 }
 
 export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }: { subjectSlug: string; paper: string }) {
+  const { simple } = useSuperSimple();
   const subject = resourceSubject(subjectSlug);
   const paper = subject ? resourcePaper(subject, paperSegment) : null;
   const { load, retry } = useLibraryDocuments("past-papers", subject?.code ?? "");
@@ -54,12 +56,15 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
   const documents = load.state === "ready" && component ? paperDocuments(load.documents, component) : [];
   const options = paperOptions(documents);
   // A kept filter whose value this paper no longer has would hide everything; treat it as "all".
-  const active: PaperFilters = {
-    year: options.years.map(String).includes(filters.year) ? filters.year : "all",
-    session: (options.sessions as string[]).includes(filters.session) ? filters.session : "all",
-    variant: options.variants.includes(filters.variant) ? filters.variant : "all",
-    type: options.types.includes(filters.type) ? filters.type : "all",
-  };
+  // Super Simple hides the filter bar, so kept filters are ignored there: every paper stays reachable without a visible control.
+  const active: PaperFilters = simple
+    ? NO_FILTERS
+    : {
+        year: options.years.map(String).includes(filters.year) ? filters.year : "all",
+        session: (options.sessions as string[]).includes(filters.session) ? filters.session : "all",
+        variant: options.variants.includes(filters.variant) ? filters.variant : "all",
+        type: options.types.includes(filters.type) ? filters.type : "all",
+      };
   const years = paperCards(documents, active);
   const shown = years.reduce((n, y) => n + y.cards.length, 0);
   const filtered = active.year !== "all" || active.session !== "all" || active.variant !== "all" || active.type !== "all";
@@ -84,7 +89,7 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
           <h1>
             Paper {paper.component}: {paper.name}
           </h1>
-          <p className={s.subtitle}>
+          <p className={s.subtitle} data-simple-text="secondary">
             <span className={s.code}>
               {subject.code}/{paper.component}x
             </span>{" "}
@@ -101,13 +106,15 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
       {load.state === "error" ? <LoadError retry={retry} className={s.empty} retryClassName={s.retry} /> : null}
       {load.state === "ready" && documents.length === 0 ? (
         <section className={s.empty} aria-label={`Paper ${paper.component} past papers`}>
-          <p>No past papers for Paper {paper.component} yet. They appear here as they are published.</p>
+          <p>
+            <SimpleSwap simple={<>No papers yet</>}>No past papers for Paper {paper.component} yet. They appear here as they are published.</SimpleSwap>
+          </p>
         </section>
       ) : null}
 
       {documents.length > 0 ? (
         <>
-          <section className={`aloft-surface ${s.filterBar}`} data-level="raised" aria-label="Filters">
+          <section className={`aloft-surface ${s.filterBar}`} data-level="raised" aria-label="Filters" data-simple-hide>
             {options.types.length > 1 ? (
               <div className={s.filter}>
                 <span className={s.filterLabel}>Type</span>
@@ -134,7 +141,7 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
             ) : null}
           </section>
 
-          <div className={s.resultLine}>
+          <div className={s.resultLine} data-simple-hide>
             <span aria-live="polite">
               {shown} {shown === 1 ? "result" : "results"}
             </span>
@@ -162,7 +169,7 @@ export default function ResourcePaperScreen({ subjectSlug, paper: paperSegment }
                           {card.variant ? (
                             <>
                               Variant {card.variant}
-                              <span className={s.paperCode}>
+                              <span className={s.paperCode} data-simple-decor>
                                 {subject.code}/{paper.component}
                                 {card.variant}
                               </span>

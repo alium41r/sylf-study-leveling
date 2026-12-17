@@ -40,6 +40,7 @@ import {
   QuestEmblemIcon,
   StreakFlameIcon,
 } from "@/app/components/icons";
+import { useSuperSimple } from "@/app/components/super-simple";
 import styles from "../Goals.module.css";
 
 interface Quest {
@@ -91,6 +92,7 @@ export function GoalsTab() {
   const [newDeadline, setNewDeadline] = useState("");
 
   const [isNewGoalPanelOpen, setIsNewGoalPanelOpen] = useState(false);
+  const { simple } = useSuperSimple();
 
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -327,9 +329,9 @@ export function GoalsTab() {
                 className={styles.btnPrimaryAction}
               >
                 <Plus size={15} strokeWidth={2.5} />
-                <span>NEW OBJECTIVE</span>
+                <span>{simple ? "New" : "NEW OBJECTIVE"}</span>
               </button>
-              {goals.length > 0 && (
+              {goals.length > 0 && !simple && (
                 <button 
                   onClick={() => setIsSelectMode(true)}
                   className={styles.ghostBtn}
@@ -349,8 +351,8 @@ export function GoalsTab() {
             <div className={styles.emptyIconBox}>
               <ObjectiveTargetIcon size={26} />
             </div>
-            <h3 className={styles.emptyTitle}>No Active Objectives</h3>
-            <p className={styles.emptySubtitle}>
+            <h3 className={styles.emptyTitle}>{simple ? "No goals yet" : "No Active Objectives"}</h3>
+            <p className={styles.emptySubtitle} data-simple-text="secondary">
               Set one above to align your daily focus, generate quests, and level up your mastery.
             </p>
             <button
@@ -359,7 +361,7 @@ export function GoalsTab() {
               className={styles.btnPrimaryAction}
             >
               <Plus size={15} strokeWidth={2.5} />
-              <span>Create First Objective</span>
+              <span>{simple ? "New" : "Create First Objective"}</span>
             </button>
           </div>
         ) : (() => {
@@ -372,6 +374,7 @@ export function GoalsTab() {
               <>
                   {/* Signature Specular Top Highlight Line */}
                   <div
+                    data-simple-decor
                     className={styles.topHighlight}
                     style={{
                       background: `linear-gradient(90deg, transparent, ${goalTheme.base}, transparent)`,
@@ -380,6 +383,7 @@ export function GoalsTab() {
 
                   {/* Left Ambient Theme Indicator Strip */}
                   <div
+                    data-simple-decor
                     className="absolute left-0 top-2.5 bottom-2.5 md:top-3 md:bottom-3 w-1 rounded-r-full transition-all duration-300"
                     style={{
                       backgroundColor: goal.status === "ACTIVE" ? goalTheme.base : "var(--subtle-line)",
@@ -406,19 +410,23 @@ export function GoalsTab() {
                               onChange={e => setEditGoalTitle(e.target.value)} 
                               className={styles.inputField}
                             />
-                            <textarea 
-                              value={editGoalDescription} 
-                              onChange={e => setEditGoalDescription(e.target.value)} 
-                              className={`${styles.inputField} min-h-14 md:min-h-16 resize-none`}
-                            />
-                            <GoalColorPicker value={editGoalColor} onChange={setEditGoalColor} />
+                            {!simple && (
+                              <>
+                                <textarea 
+                                  value={editGoalDescription} 
+                                  onChange={e => setEditGoalDescription(e.target.value)} 
+                                  className={`${styles.inputField} min-h-14 md:min-h-16 resize-none`}
+                                />
+                                <GoalColorPicker value={editGoalColor} onChange={setEditGoalColor} />
+                              </>
+                            )}
                           </div>
                         ) : (
                           <>
                             <h3 className="text-base md:text-xl font-bold font-sans tracking-wide leading-tight group-hover:text-accent-text-light transition-colors break-words" style={{ color: "var(--ink)" }}>
                               {goal.title}
                             </h3>
-                            {goal.description && (
+                            {goal.description && !simple && (
                               <div className="mt-1 md:mt-1.5 text-[11px] md:text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
                                 <MarkdownRenderer content={goal.description} compact />
                               </div>
@@ -431,6 +439,7 @@ export function GoalsTab() {
                     {/* Status badge & Micro-actions */}
                     <div className="flex items-center justify-between md:justify-end gap-2 md:gap-2.5 w-full md:w-auto shrink-0">
                       <span
+                        data-simple-hide
                         className="inline-flex items-center gap-1.5 px-2 py-0.5 md:px-2.5 md:py-1 rounded-full text-[10px] md:text-[11px] font-bold font-mono tracking-wider uppercase border shadow-sm"
                         style={{
                           backgroundColor: goalTheme.dim,
@@ -491,8 +500,26 @@ export function GoalsTab() {
                     </div>
                   </div>
 
+                  {/* Super Simple: just a progress bar */}
+                  {simple && (
+                    <div className="flex items-center gap-3 pl-1.5 md:pl-2" aria-label={`${totalQuests > 0 ? Math.round((completedQuests / totalQuests) * 100) : 0}% complete`}>
+                      <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ background: "var(--subtle-line)" }}>
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width: `${totalQuests > 0 ? Math.round((completedQuests / totalQuests) * 100) : 0}%`,
+                            backgroundColor: goalTheme.base,
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs font-mono font-bold shrink-0" style={{ color: "var(--muted)" }}>
+                        {totalQuests > 0 ? Math.round((completedQuests / totalQuests) * 100) : 0}%
+                      </span>
+                    </div>
+                  )}
+
                   {/* Telemetry & Metrics Row */}
-                  <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-2.5 md:mb-4 pl-1.5 md:pl-2">
+                  <div data-simple-hide className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-2.5 md:mb-4 pl-1.5 md:pl-2">
                     {/* Timeline Badge */}
                     <div
                       className={`${styles.telemetryChip} ${
@@ -557,7 +584,7 @@ export function GoalsTab() {
                   </div>
 
                   {/* Deadline Action Button Row */}
-                  <div className="flex gap-1.5 md:gap-2 pl-1.5 md:pl-2">
+                  <div data-simple-hide className="flex gap-1.5 md:gap-2 pl-1.5 md:pl-2">
                     {editingDeadlineId === goal.id ? (
                       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl border border-border-subtle bg-surface-1 w-full sm:w-auto">
                         <div className="w-full sm:w-64">
@@ -694,14 +721,14 @@ export function GoalsTab() {
 
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-1.5 md:gap-2 mb-0.5 md:mb-1">
+                  <div data-simple-hide className="flex items-center gap-1.5 md:gap-2 mb-0.5 md:mb-1">
                     <span className={styles.eyebrowDot} />
                     <span className={styles.eyebrow}>
                       Scholar Directive
                     </span>
                   </div>
                   <h2 className={styles.title}>
-                    Establish <em>Objective</em>
+                    {simple ? "New goal" : <>Establish <em>Objective</em></>}
                   </h2>
                 </div>
                 <button 
@@ -715,7 +742,7 @@ export function GoalsTab() {
               <form onSubmit={handleCreateGoal} className="flex flex-col gap-3 md:gap-4 flex-1 pb-2 md:pb-6">
                 <div>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
-                    Objective Title
+                    {simple ? "Name" : "Objective Title"}
                   </label>
                   <input
                     type="text"
@@ -723,11 +750,11 @@ export function GoalsTab() {
                     className={styles.inputField}
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Master CAIE AS Pure Maths Chapter 1-3"
+                    placeholder={simple ? "Name" : "e.g. Master CAIE AS Pure Maths Chapter 1-3"}
                   />
                 </div>
                 
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Description & Milestones (Optional)
                   </label>
@@ -740,7 +767,7 @@ export function GoalsTab() {
                 </div>
                 
                 {/* Cyber Accent Color Selector */}
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1.5 md:mb-2 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Accent Theme
                   </label>
@@ -748,7 +775,7 @@ export function GoalsTab() {
                 </div>
                 
                 {/* Target Date Input (Synchronized with Timeline Slider) */}
-                <div>
+                <div data-simple-hide>
                   <div className="flex items-center justify-between mb-1 md:mb-1.5">
                     <label className="text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Target Date
@@ -769,7 +796,7 @@ export function GoalsTab() {
                   />
                 </div>
 
-                <div>
+                <div data-simple-hide>
                   <div className="flex items-center justify-between mb-1 md:mb-1.5">
                     <label className="text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                       Timeline: {targetWeeks} {targetWeeks === 1 ? "Week" : "Weeks"}
@@ -794,7 +821,7 @@ export function GoalsTab() {
                   </div>
                 </div>
                 
-                <div>
+                <div data-simple-hide>
                   <label className="block mb-1 md:mb-1.5 text-[11px] md:text-xs font-bold uppercase tracking-wider font-sans" style={{ color: "var(--muted)" }}>
                     Daily Effort Level
                   </label>
@@ -810,13 +837,22 @@ export function GoalsTab() {
                   </select>
                 </div>
                 
-                <div className="mt-auto pt-2 md:pt-4">
+                <div className="mt-auto pt-2 md:pt-4 flex flex-col gap-2">
                   <button
                     type="submit"
                     className={`w-full py-2.5 md:py-3.5 ${styles.btnPrimaryAction}`}
                   >
-                    COMMIT OBJECTIVE
+                    {simple ? "Save" : "COMMIT OBJECTIVE"}
                   </button>
+                  {simple && (
+                    <button
+                      type="button"
+                      onClick={() => setIsNewGoalPanelOpen(false)}
+                      className={`w-full ${styles.ghostBtn}`}
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </div>
               </form>
             </motion.div>

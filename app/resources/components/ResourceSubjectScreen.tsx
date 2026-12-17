@@ -28,7 +28,7 @@ export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sect
         </span>
         <div className={s.heading}>
           <h1>{subject.name}</h1>
-          <p className={s.subtitle}>
+          <p className={s.subtitle} data-simple-text="secondary">
             <span className={s.code}>{subject.code}</span> Cambridge International {subject.level} · {section.title}
           </p>
         </div>
@@ -37,7 +37,8 @@ export default function ResourceSubjectScreen({ sectionId, subjectSlug }: { sect
         <WorksheetBuilder subject={subject} />
       ) : section.tool ? (
         <section className={s.empty} aria-label={`${section.title} for ${subject.name}`}>
-          <p>The worksheet generator for {subject.name} opens once its question bank is ready.</p>
+          <p data-simple-hide>The worksheet generator for {subject.name} opens once its question bank is ready.</p>
+          <p data-simple-only>Coming soon</p>
         </section>
       ) : section.id === "past-papers" ? (
         <ResourcePaperGrid subject={subject} />

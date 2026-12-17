@@ -9,6 +9,7 @@ import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/Ima
 import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
 import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
+import { SimpleSwap, useSuperSimple } from "@/app/components/super-simple";
 import styles from "@/app/components/system/chat/Chat.module.css";
 
 interface ConversationPanelProps {
@@ -24,6 +25,7 @@ const starters = [
 ];
 
 export default function ConversationPanel({ sessionId, chatQuota, modelPref, isDevMode, onSessionCreated, onQuotaRefresh }: ConversationPanelProps) {
+  const { simple } = useSuperSimple();
   const chat = useSylvieChat({ sessionId, modelPreference: modelPref, multipart: true, pageContext: { path: "/system" }, onQuotaRefresh, rich: true,
     onSession: value => { if (value.session) onSessionCreated(value.session as SystemChatSession); } });
   const { send: sendChat } = chat;
@@ -37,8 +39,8 @@ export default function ConversationPanel({ sessionId, chatQuota, modelPref, isD
     <ImageDropOverlay visible={drop.dragging} />
     <ChatConversation messages={chat.messages} busy={chat.busy} loading={chat.loading} historyError={chat.historyError} viewKey={chat.viewKey}
       onConfirm={confirm} onReload={chat.reload} onReuse={chat.media.addReference} showModels={isDevMode} onAnswer={answer} onRetryStep={retryStep}
-      empty={<div className={styles.empty}><SylvieIcon size={38} /><h2>What can I help you with?</h2>
-        <div className={styles.suggestions}>{starters.map(([label, prompt]) => <button key={label} type="button" onClick={() => setInput(prompt)}>{label}</button>)}</div>
+      empty={<div className={styles.empty}><SylvieIcon size={38} /><h2><SimpleSwap simple={<>Ask anything</>}>What can I help you with?</SimpleSwap></h2>
+        {!simple && <div className={styles.suggestions}>{starters.map(([label, prompt]) => <button key={label} type="button" onClick={() => setInput(prompt)}>{label}</button>)}</div>}
       </div>} />
     {exhausted && <p className={styles.notice} role="status"><strong>Daily AI message limit reached</strong><span>Planner requests and confirmations are still available.</span></p>}
     <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} value={input} onChange={setInput} onSend={() => chat.submitDraft()} onStop={chat.stop} busy={chat.busy} disabled={chat.loading}

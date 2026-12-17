@@ -28,7 +28,7 @@ export function AppearanceHubLayout({
         </div>
         <header className={hub.header}>
           <h1>{title}</h1>
-          <nav className={hub.navigation} aria-label="System Hub Appearance">
+          <nav className={hub.navigation} aria-label="System Hub Appearance" data-simple-hide>
             {destinations.map(({ name, href, icon: Icon }) => (
               <Link
                 key={href}

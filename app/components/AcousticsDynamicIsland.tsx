@@ -8,6 +8,7 @@ import { useCustomAudio } from "./CustomAudioContext";
 import { useFocusLowPower } from "@/lib/focus-low-power";
 import { useSettings } from "./SettingsContext";
 import { hidesWorldLink } from "@/lib/sylf-world";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 const STORAGE_KEY = "scholar_audio_controller_pos";
 const PADDING = 16;
@@ -125,6 +126,7 @@ export function AcousticsDynamicIsland() {
   const { isOpen: isSettingsOpen } = useSettings();
   const router = useRouter();
 
+  const { simple } = useSuperSimple();
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [showLayerMixer, setShowLayerMixer] = useState<boolean>(false);
   const [isHovered, setIsHovered] = useState<boolean>(false);
@@ -348,7 +350,7 @@ export function AcousticsDynamicIsland() {
     isExpanded ||
     (isHovered && hasActiveTrack)
   );
-  const shouldShow = Boolean(position && hasActiveTrack && isVisible && !isSettingsRoute && !isSettingsOpen);
+  const shouldShow = Boolean(position && hasActiveTrack && isVisible && !isSettingsRoute && !isSettingsOpen && (!simple || currentIsPlaying));
 
   // Dynamic rhythmic pulse for custom audio (gated on visibility & hidden tab)
   const [customPulse, setCustomPulse] = useState(0);
@@ -439,7 +441,7 @@ export function AcousticsDynamicIsland() {
             } ${
               opensLeftward && isExpanded ? "-translate-x-[calc(100%-290px)] sm:-translate-x-[calc(100%-310px)]" : ""
             }`}
-            onClick={!isExpanded ? handlePillClick : undefined}
+            onClick={!isExpanded && !simple ? handlePillClick : undefined}
           >
             {!isExpanded ? (
               /* ─── Compact Pill Content ──────────────────────── */
@@ -452,7 +454,7 @@ export function AcousticsDynamicIsland() {
                 className="flex items-center justify-between gap-2.5 w-full"
               >
                 {/* Drag Grip Indicator & Mini Equalizer */}
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0" style={simple ? { display: "none" } : undefined}>
                   <div className="flex flex-col gap-0.5 opacity-40 group-hover:opacity-80 transition-opacity">
                     <div className="flex gap-0.5">
                       <span className="w-1 h-1 rounded-full bg-text-muted" />
@@ -494,7 +496,7 @@ export function AcousticsDynamicIsland() {
                   <span className="text-xs font-bold font-sans text-text-primary truncate">
                     {currentTitle}
                   </span>
-                  <span className="text-[9px] font-bold font-sans uppercase tracking-wider px-1.5 py-0.2 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid shrink-0 hidden sm:inline-block">
+                  <span style={simple ? { display: "none" } : undefined} className="text-[9px] font-bold font-sans uppercase tracking-wider px-1.5 py-0.2 rounded bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid shrink-0 hidden sm:inline-block">
                     {currentCategory}
                   </span>
                 </div>

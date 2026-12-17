@@ -22,6 +22,19 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+} from "framer-motion";
+import {
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_SPRING,
+  backdropVariants,
+  bottomSheetVariants,
+  tabContentVariants,
+} from "@/lib/motion";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { extractProfileStyle } from "@/lib/profile-style";
@@ -88,7 +101,11 @@ function getLiveFriendSeconds(friend: SocialFriend, nowMs: number): number {
   return friend.todaySeconds;
 }
 
-export function MobileSocialHub() {
+export interface MobileSocialHubProps {
+  isLoading?: boolean;
+}
+
+export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}) {
   const {
     user,
     friends,
@@ -325,7 +342,11 @@ export function MobileSocialHub() {
     );
   };
 
+  const showLoadingSkeleton =
+    isLoading && conversations.length === 0 && friends.length === 0;
+
   return (
+    <MotionConfig reducedMotion="user">
     <div className={styles.hubRoot}>
       {/* ─── Left Vertical Rail ──────────────────────────────────────────── */}
       <nav aria-label="Servers and Direct Messages" className={styles.rail}>
@@ -334,11 +355,20 @@ export function MobileSocialHub() {
             browseSpace.kind === "dms" && !focusPartyView ? styles.railItemActive : ""
           }`}
         >
-          <span aria-hidden="true" className={styles.railPill} />
-          <button
+          {browseSpace.kind === "dms" && !focusPartyView && (
+            <motion.span
+              layoutId="mobile-rail-active-pill"
+              transition={MOTION_SPRING.pill}
+              aria-hidden="true"
+              className={styles.railPill}
+            />
+          )}
+          <motion.button
             type="button"
             aria-label="Direct Messages"
             className={styles.railBtn}
+            whileTap={{ scale: 0.92 }}
+            transition={MOTION_SPRING.snappy}
             onClick={() => setBrowseSpace({ kind: "dms" })}
           >
             <MessageCircle size={20} />
@@ -347,21 +377,30 @@ export function MobileSocialHub() {
                 {dmRailBadge > 99 ? "99+" : dmRailBadge}
               </span>
             )}
-          </button>
+          </motion.button>
         </div>
 
         <div
           className={`${styles.railItemWrap} ${focusPartyView ? styles.railItemActive : ""}`}
         >
-          {focusPartyView && <span aria-hidden="true" className={styles.railPill} />}
-          <button
+          {focusPartyView && (
+            <motion.span
+              layoutId="mobile-rail-active-pill"
+              transition={MOTION_SPRING.pill}
+              aria-hidden="true"
+              className={styles.railPill}
+            />
+          )}
+          <motion.button
             type="button"
             aria-label="Focus Room"
             className={`${styles.railBtn} ${hasActiveParty ? styles.railBtnFocusActive : ""}`}
+            whileTap={{ scale: 0.92 }}
+            transition={MOTION_SPRING.snappy}
             onClick={openFocusPartyView}
           >
             <Flame size={20} />
-          </button>
+          </motion.button>
         </div>
 
         <div aria-hidden="true" className={styles.railDivider} />
@@ -369,7 +408,9 @@ export function MobileSocialHub() {
         <div className={styles.railServersList}>
           {servers.map((srv) => {
             const isSelected =
-              browseSpace.kind === "server" && browseSpace.serverId === srv.id;
+              browseSpace.kind === "server" &&
+              browseSpace.serverId === srv.id &&
+              !focusPartyView;
             return (
               <div
                 key={srv.id}
@@ -377,11 +418,20 @@ export function MobileSocialHub() {
                   isSelected ? styles.railItemActive : ""
                 }`}
               >
-                {isSelected && <span aria-hidden="true" className={styles.railPill} />}
-                <button
+                {isSelected && (
+                  <motion.span
+                    layoutId="mobile-rail-active-pill"
+                    transition={MOTION_SPRING.pill}
+                    aria-hidden="true"
+                    className={styles.railPill}
+                  />
+                )}
+                <motion.button
                   type="button"
                   aria-label={srv.name}
                   className={styles.railBtn}
+                  whileTap={{ scale: 0.92 }}
+                  transition={MOTION_SPRING.snappy}
                   style={
                     !isSelected && srv.accentHex
                       ? {
@@ -397,28 +447,45 @@ export function MobileSocialHub() {
                   ) : (
                     <span>{getServerInitials(srv.name)}</span>
                   )}
-                </button>
+                </motion.button>
               </div>
             );
           })}
 
           <div className={styles.railItemWrap}>
-            <button
+            <motion.button
               type="button"
               aria-label="Create or join server"
               className={`${styles.railBtn} ${styles.railBtnAdd}`}
+              whileTap={{ scale: 0.92 }}
+              transition={MOTION_SPRING.snappy}
               onClick={() => setActiveModal({ kind: "create-server", initialTab: "fresh" })}
             >
               <Plus size={20} />
-            </button>
+            </motion.button>
           </div>
         </div>
       </nav>
 
       {/* ─── Right Browse Panel ──────────────────────────────────────────── */}
       <section className={styles.browsePane} aria-label="Browse messages and channels">
+        <AnimatePresence mode="wait" initial={false}>
         {browseSpace.kind === "dms" || !activeServer ? (
-          <>
+          <motion.div
+            key="browse-dms"
+            className={styles.browsePaneInner}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf },
+            }}
+            exit={{
+              opacity: 0,
+              y: -4,
+              transition: { duration: MOTION_DURATION.micro, ease: "easeIn" },
+            }}
+          >
             {/* DMs / Private Messages Header */}
             <header className={styles.dmHeader}>
               <div className={styles.dmHeaderLeft}>
@@ -531,7 +598,20 @@ export function MobileSocialHub() {
             )}
 
             {/* Horizontal Stories & Active Studying Strip */}
-            <div className={styles.storiesStrip} aria-label="Stories and studying friends">
+            <div
+              className={styles.storiesStrip}
+              data-horizontal-scroll="true"
+              aria-label="Stories and studying friends"
+            >
+              {showLoadingSkeleton ? (
+                Array.from({ length: 5 }).map((_, idx) => (
+                  <div key={`story-skel-${idx}`} className={styles.storyItem} aria-hidden="true">
+                    <div className={`${styles.skeletonCircle} sylf-shimmer ${styles.skeletonPulse}`} />
+                    <div className={`${styles.skeletonStoryLabel} sylf-shimmer ${styles.skeletonPulse}`} />
+                  </div>
+                ))
+              ) : (
+                <>
               <button
                 type="button"
                 className={styles.storyItem}
@@ -601,6 +681,8 @@ export function MobileSocialHub() {
                   </span>
                 </button>
               ))}
+                </>
+              )}
             </div>
 
             {/* Segmented Control: Chats vs Friends */}
@@ -615,6 +697,14 @@ export function MobileSocialHub() {
                   }`}
                   onClick={() => setTab("chats")}
                 >
+                  {tab === "chats" && (
+                    <motion.span
+                      layoutId="mobile-hub-segment-pill"
+                      transition={MOTION_SPRING.pill}
+                      className={styles.segmentActiveBg}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span>Chats</span>
                   {unreadDmCount > 0 && (
                     <span className={styles.unreadDot}>{unreadDmCount}</span>
@@ -629,16 +719,32 @@ export function MobileSocialHub() {
                   }`}
                   onClick={() => setTab("friends")}
                 >
+                  {tab === "friends" && (
+                    <motion.span
+                      layoutId="mobile-hub-segment-pill"
+                      transition={MOTION_SPRING.pill}
+                      className={styles.segmentActiveBg}
+                      aria-hidden="true"
+                    />
+                  )}
                   <Users size={14} />
                   <span>Friends ({friends.length})</span>
                 </button>
               </div>
             </div>
 
+            <AnimatePresence mode="wait" initial={false}>
             {tab === "chats" ? (
-              <>
+              <motion.div
+                key="tab-chats"
+                className={styles.tabBody}
+                variants={tabContentVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
                 {/* Chat Folders filter pills + Folder button */}
-                <div className={styles.chipsRow}>
+                <div className={styles.chipsRow} data-horizontal-scroll="true">
                   <button
                     type="button"
                     className={`${styles.chip} ${
@@ -675,7 +781,26 @@ export function MobileSocialHub() {
                 </div>
 
                 <div className={styles.scrollFeed}>
-                  {filteredConversations.length === 0 ? (
+                  {showLoadingSkeleton ? (
+                    Array.from({ length: 6 }).map((_, idx) => (
+                      <div key={`row-skel-${idx}`} className={styles.skeletonRow} aria-hidden="true">
+                        <div className={`${styles.skeletonAvatar} sylf-shimmer ${styles.skeletonPulse}`} />
+                        <div className={styles.skeletonMeta}>
+                          <div className={styles.dmTopLine}>
+                            <div
+                              className={`${styles.skeletonLinePrimary} sylf-shimmer ${styles.skeletonPulse}`}
+                              style={{ width: `${52 + ((idx * 17) % 28)}%` }}
+                            />
+                            <div className={`${styles.skeletonTime} sylf-shimmer ${styles.skeletonPulse}`} />
+                          </div>
+                          <div
+                            className={`${styles.skeletonLineSecondary} sylf-shimmer ${styles.skeletonPulse}`}
+                            style={{ width: `${65 + ((idx * 13) % 25)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))
+                  ) : filteredConversations.length === 0 ? (
                     <div className={styles.emptyState}>
                       {searchQuery
                         ? "No matching conversations."
@@ -685,11 +810,18 @@ export function MobileSocialHub() {
                     filteredConversations.map(renderConversationRow)
                   )}
                 </div>
-              </>
+              </motion.div>
             ) : (
-              <>
+              <motion.div
+                key="tab-friends"
+                className={styles.tabBody}
+                variants={tabContentVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+              >
                 {/* Friends Filter Chips */}
-                <div className={styles.chipsRow}>
+                <div className={styles.chipsRow} data-horizontal-scroll="true">
                   <button
                     type="button"
                     className={`${styles.chip} ${
@@ -792,11 +924,26 @@ export function MobileSocialHub() {
                     })
                   )}
                 </div>
-              </>
+              </motion.div>
             )}
-          </>
+            </AnimatePresence>
+          </motion.div>
         ) : (
-          <>
+          <motion.div
+            key={`browse-server-${activeServer.id}`}
+            className={styles.browsePaneInner}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{
+              opacity: 1,
+              y: 0,
+              transition: { duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf },
+            }}
+            exit={{
+              opacity: 0,
+              y: -4,
+              transition: { duration: MOTION_DURATION.micro, ease: "easeIn" },
+            }}
+          >
             {/* Server Banner / Header */}
             <header
               className={styles.serverBanner}
@@ -812,11 +959,30 @@ export function MobileSocialHub() {
                   {activeServer.name}
                 </h1>
                 <span className={styles.serverMeta}>
-                  {friends.length + 1} Members ·{" "}
-                  {friends.filter((f) => f.isOnline || f.isStudying).length + 1} Online
-                  {studyingFriends.length > 0
-                    ? ` · ${studyingFriends.length} Studying`
-                    : ""}
+                  {(() => {
+                    const memberCount = friends.length + 1;
+                    const onlineCount =
+                      friends.filter((f) => f.isOnline || f.isStudying).length + 1;
+                    return (
+                      <>
+                        <span>
+                          {memberCount} {memberCount === 1 ? "Member" : "Members"}
+                        </span>
+                        <span aria-hidden="true" className={styles.metaDot}>
+                          ·
+                        </span>
+                        <span>{onlineCount} Online</span>
+                        {studyingFriends.length > 0 && (
+                          <>
+                            <span aria-hidden="true" className={styles.metaDot}>
+                              ·
+                            </span>
+                            <span>{studyingFriends.length} Studying</span>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                 </span>
               </div>
 
@@ -873,11 +1039,13 @@ export function MobileSocialHub() {
                         toggleServerCategoryCollapsed(activeServer.id, cat.id)
                       }
                     >
-                      {cat.collapsed ? (
-                        <ChevronRight size={13} />
-                      ) : (
+                      <motion.span
+                        animate={{ rotate: cat.collapsed ? -90 : 0 }}
+                        transition={MOTION_SPRING.snappy}
+                        style={{ display: "inline-flex" }}
+                      >
                         <ChevronDown size={13} />
-                      )}
+                      </motion.span>
                       <span>{cat.name}</span>
                     </button>
                     <button
@@ -891,59 +1059,96 @@ export function MobileSocialHub() {
                     </button>
                   </div>
 
-                  {!cat.collapsed &&
-                    cat.channels.map((ch) => {
-                      const isChannelActive =
-                        activeView.kind === "server" &&
-                        activeView.serverId === activeServer.id &&
-                        activeView.channelId === ch.id;
-                      const msgs = activeServer.messages[ch.id] ?? [];
-                      const lastMsg = msgs[msgs.length - 1];
-                      return (
-                        <button
-                          key={ch.id}
-                          type="button"
-                          className={`${styles.channelRow} ${
-                            isChannelActive ? styles.channelRowActive : ""
-                          }`}
-                          onClick={() =>
-                            openServerChannelView(activeServer.id, ch.id)
-                          }
-                        >
-                          <ChannelIcon channel={ch} size={17} />
-                          <div className={styles.channelTextWrap}>
-                            <span className={styles.channelName}>{ch.name}</span>
-                            {(ch.topic || lastMsg) && (
-                              <span className={styles.channelTopic}>
-                                {lastMsg
-                                  ? `${lastMsg.authorName}: ${lastMsg.content}`
-                                  : ch.topic}
-                              </span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
+                  <AnimatePresence initial={false}>
+                    {!cat.collapsed && (
+                      <motion.div
+                        key={`cat-channels-${cat.id}`}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{
+                          height: "auto",
+                          opacity: 1,
+                          transition: {
+                            duration: MOTION_DURATION.fast,
+                            ease: MOTION_EASE.sylf,
+                          },
+                        }}
+                        exit={{
+                          height: 0,
+                          opacity: 0,
+                          transition: {
+                            duration: MOTION_DURATION.micro,
+                            ease: "easeIn",
+                          },
+                        }}
+                        style={{ overflow: "hidden" }}
+                      >
+                        {cat.channels.map((ch) => {
+                          const isChannelActive =
+                            activeView.kind === "server" &&
+                            activeView.serverId === activeServer.id &&
+                            activeView.channelId === ch.id;
+                          const msgs = activeServer.messages[ch.id] ?? [];
+                          const lastMsg = msgs[msgs.length - 1];
+                          return (
+                            <button
+                              key={ch.id}
+                              type="button"
+                              className={`${styles.channelRow} ${
+                                isChannelActive ? styles.channelRowActive : ""
+                              }`}
+                              onClick={() =>
+                                openServerChannelView(activeServer.id, ch.id)
+                              }
+                            >
+                              <ChannelIcon channel={ch} size={17} />
+                              <div className={styles.channelTextWrap}>
+                                <span className={styles.channelName}>{ch.name}</span>
+                                {(ch.topic || lastMsg) && (
+                                  <span className={styles.channelTopic}>
+                                    {lastMsg
+                                      ? `${lastMsg.authorName}: ${lastMsg.content}`
+                                      : ch.topic}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               ))}
             </div>
-          </>
+          </motion.div>
         )}
+        </AnimatePresence>
       </section>
 
       {/* ─── Self Status Popover Sheet ───────────────────────────────────── */}
+      <AnimatePresence>
       {statusSheetOpen && (
         <>
-          <div
+          <motion.div
+            key="status-backdrop"
             aria-hidden="true"
             className={styles.sheetBackdrop}
+            variants={backdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={() => setStatusSheetOpen(false)}
           />
-          <div
+          <motion.div
+            key="status-sheet"
             role="dialog"
             aria-modal="true"
             aria-label="Set presence status"
             className={styles.bottomSheet}
+            variants={bottomSheetVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
           >
             <div className={styles.sheetHandle} />
             <h2 className={styles.sheetTitle}>Your Status</h2>
@@ -1002,23 +1207,35 @@ export function MobileSocialHub() {
                 )}
               </button>
             ))}
-          </div>
+          </motion.div>
         </>
       )}
+      </AnimatePresence>
 
       {/* ─── Server Actions Sheet ────────────────────────────────────────── */}
+      <AnimatePresence>
       {serverActionsOpen && activeServer && (
         <>
-          <div
+          <motion.div
+            key="server-actions-backdrop"
             aria-hidden="true"
             className={styles.sheetBackdrop}
+            variants={backdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={() => setServerActionsOpen(false)}
           />
-          <div
+          <motion.div
+            key="server-actions-sheet"
             role="dialog"
             aria-modal="true"
             aria-label="Server actions"
             className={styles.bottomSheet}
+            variants={bottomSheetVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
           >
             <div className={styles.sheetHandle} />
             <h2 className={styles.sheetTitle}>{activeServer.name}</h2>
@@ -1101,23 +1318,35 @@ export function MobileSocialHub() {
                   : "Leave Server"}
               </span>
             </button>
-          </div>
+          </motion.div>
         </>
       )}
+      </AnimatePresence>
 
       {/* ─── Edit Server Nickname Sheet ──────────────────────────────────── */}
+      <AnimatePresence>
       {nicknamePromptOpen && activeServer && (
         <>
-          <div
+          <motion.div
+            key="nickname-backdrop"
             aria-hidden="true"
             className={styles.sheetBackdrop}
+            variants={backdropVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={() => setNicknamePromptOpen(false)}
           />
-          <div
+          <motion.div
+            key="nickname-sheet"
             role="dialog"
             aria-modal="true"
             aria-label="Edit server nickname"
             className={styles.bottomSheet}
+            variants={bottomSheetVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
           >
             <div className={styles.sheetHandle} />
             <h2 className={styles.sheetTitle}>Edit Nickname in {activeServer.name}</h2>
@@ -1147,9 +1376,11 @@ export function MobileSocialHub() {
             >
               Save Nickname
             </button>
-          </div>
+          </motion.div>
         </>
       )}
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

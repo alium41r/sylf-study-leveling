@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   Bell,
@@ -25,6 +27,14 @@ import {
   Volume2,
   X,
 } from "lucide-react";
+import {
+  MOTION_SPRING,
+  backdropVariants,
+  bottomSheetVariants,
+  fadeVariants,
+  modalDialogVariants,
+  tabContentVariants,
+} from "@/lib/motion";
 import { useAuth, type UserStats } from "@/app/components/AuthProvider";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { UserAvatar } from "@/app/components/UserAvatar";
@@ -59,6 +69,7 @@ import {
   type StudyServer,
   type VoicePrefs,
 } from "@/lib/social-rooms";
+import { getSocialRootCssVars, useIsMounted } from "./ServerModal";
 import styles from "./SocialSettingsModal.module.css";
 
 export interface SocialSettingsModalProps {
@@ -238,85 +249,66 @@ function formatProviderName(provider: string): string {
 
 export function SocialSettingsModal(props: SocialSettingsModalProps) {
   const { isOpen, onClose } = props;
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const pointerDownOutsideRef = useRef(false);
+  const isMounted = useIsMounted();
+  const reducedMotion = useReducedMotion() ?? false;
+  const isMobile = useSyncExternalStore(
+    subscribeMobileMedia,
+    getMobileMediaSnapshot,
+    () => false
+  );
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.setAttribute("closedby", "any");
-
-    if (isOpen) {
-      if (!dialog.open) {
-        if (typeof dialog.showModal === "function") {
-          dialog.showModal();
-        } else {
-          dialog.setAttribute("open", "");
-        }
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
       }
-    } else if (dialog.open || dialog.hasAttribute("open")) {
-      if (typeof dialog.close === "function") {
-        dialog.close();
-      } else {
-        dialog.removeAttribute("open");
-      }
-    }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => {
-      dialog.returnValue = "";
-      onClose();
     };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
 
-    const isOutsideRect = (clientX: number, clientY: number) => {
-      const rect = dialog.getBoundingClientRect();
-      return (
-        clientX < rect.left ||
-        clientX > rect.right ||
-        clientY < rect.top ||
-        clientY > rect.bottom
-      );
-    };
+  const dialogVariants = reducedMotion
+    ? fadeVariants
+    : isMobile
+      ? bottomSheetVariants
+      : modalDialogVariants;
 
-    const handlePointerDown = (e: PointerEvent) => {
-      pointerDownOutsideRef.current = e.target === dialog && isOutsideRect(e.clientX, e.clientY);
-    };
+  if (!isMounted) return null;
 
-    const handlePointerUp = (e: PointerEvent) => {
-      if (pointerDownOutsideRef.current && e.target === dialog && isOutsideRect(e.clientX, e.clientY)) {
-        if (typeof dialog.close === "function") {
-          dialog.close();
-        } else {
-          dialog.removeAttribute("open");
-          onClose();
-        }
-      }
-      pointerDownOutsideRef.current = false;
-    };
-
-    dialog.addEventListener("close", handleClose);
-    dialog.addEventListener("pointerdown", handlePointerDown);
-    dialog.addEventListener("pointerup", handlePointerUp);
-    return () => {
-      dialog.removeEventListener("close", handleClose);
-      dialog.removeEventListener("pointerdown", handlePointerDown);
-      dialog.removeEventListener("pointerup", handlePointerUp);
-    };
-  }, [onClose]);
-
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      className={styles.dialog}
-    >
-      {isOpen && <SettingsModalBody key="open" titleId={titleId} {...props} />}
-    </dialog>
+  return createPortal(
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="social-settings-overlay"
+          className={styles.overlay}
+          style={getSocialRootCssVars()}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          <motion.div
+            className={styles.backdrop}
+            variants={backdropVariants}
+            onClick={onClose}
+            aria-hidden="true"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            variants={dialogVariants}
+            className={`${styles.dialog} ${styles.motionDialog}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SettingsModalBody key="open" titleId={titleId} {...props} />
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }
 
@@ -362,6 +354,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
     arrange,
   } = props;
 
+  const reducedMotion = useReducedMotion() ?? false;
   const { user, refreshStats, logout } = useAuth();
   const isMobileViewport = useSyncExternalStore(
     subscribeMobileMedia,
@@ -498,7 +491,14 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
                         aria-current={active ? "page" : undefined}
                         className={`${styles.navBtn} ${active ? styles.navBtnActive : ""}`}
                       >
-                        {active && <span className={styles.navMarker} aria-hidden="true" />}
+                        {active && (
+                          <motion.span
+                            layoutId={reducedMotion ? undefined : "settings-nav-marker"}
+                            transition={MOTION_SPRING.pill}
+                            className={styles.navMarker}
+                            aria-hidden="true"
+                          />
+                        )}
                         <Icon size={15} />
                         <span>{item.label}</span>
                       </button>
@@ -523,6 +523,12 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
 
         {/* ─── Right Detail Pane ──────────────────────────────── */}
         <main className={styles.detail}>
+          <motion.div
+            key={activeTab}
+            variants={reducedMotion ? fadeVariants : tabContentVariants}
+            initial="initial"
+            animate="animate"
+          >
           {activeTab === "account" && (
             <AccountTab
               user={user}
@@ -585,6 +591,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
             <LanguageTab localePrefs={localePrefs} onChangeLocalePrefs={onChangeLocalePrefs} />
           )}
           {activeTab === "about" && <AboutTab onClose={onClose} />}
+          </motion.div>
 
           {isMobileViewport && (
             <div className={styles.mobileAccountFooter}>

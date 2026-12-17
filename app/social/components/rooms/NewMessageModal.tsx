@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useId, useMemo, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Check, Link2, Search, Trash2, Upload, X } from "lucide-react";
 import { TargetPixelCompanion } from "@/app/components/companion/TargetPixelCompanion";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
+import { fadeVariants, tabContentVariants, tapPress } from "@/lib/motion";
 import type { SocialFriend } from "@/lib/social-rooms";
-import { RoomsDialog } from "./NewFolderModal";
-import { AloftTabBar, type AloftTabOption } from "./ServerModal";
+import { AloftTabBar, MotionRoomsDialog, type AloftTabOption } from "./ServerModal";
 import { downscaleImageToWebp } from "./StoryModal";
 import styles from "./RoomsModals.module.css";
 
@@ -43,7 +44,7 @@ export function NewMessageModal({
   const titleId = useId();
 
   return (
-    <RoomsDialog
+    <MotionRoomsDialog
       open={open}
       onClose={onClose}
       labelledBy={titleId}
@@ -58,7 +59,7 @@ export function NewMessageModal({
         onStartDm={onStartDm}
         onCreateGroup={onCreateGroup}
       />
-    </RoomsDialog>
+    </MotionRoomsDialog>
   );
 }
 
@@ -77,6 +78,7 @@ function NewMessageModalBody({
   onStartDm: (friendId: number) => void | Promise<void | boolean>;
   onCreateGroup: (input: CreateGroupInput) => void | Promise<void | boolean>;
 }) {
+  const reducedMotion = useReducedMotion() ?? false;
   const groupNameId = useId();
   const groupUrlId = useId();
 
@@ -217,6 +219,12 @@ function NewMessageModalBody({
         ariaLabel="Message type"
       />
 
+      <motion.div
+        key={tab}
+        variants={reducedMotion ? fadeVariants : tabContentVariants}
+        initial="initial"
+        animate="animate"
+      >
       {tab === "dm" ? (
         <div className={styles.body} role="tabpanel">
           <div className={styles.searchWrap}>
@@ -239,11 +247,12 @@ function NewMessageModalBody({
           ) : (
             <div className={styles.friendList}>
               {filteredDmFriends.map((f) => (
-                <button
+                <motion.button
                   key={f.id}
                   type="button"
                   className={styles.friendRow}
                   disabled={busy}
+                  whileTap={reducedMotion ? undefined : tapPress}
                   onClick={() => void handleStartDm(f.id)}
                 >
                   <span className={styles.friendLeft}>
@@ -258,7 +267,7 @@ function NewMessageModalBody({
                       </span>
                     </span>
                   </span>
-                </button>
+                </motion.button>
               ))}
             </div>
           )}
@@ -359,7 +368,7 @@ function NewMessageModalBody({
             <div className={styles.field}>
               <div className={styles.labelRow}>
                 <span className={styles.label}>Select friends</span>
-                <span className={styles.friendSub}>{selectedIds.length} picked</span>
+                <span className={`${styles.friendSub} tabular-nums`}>{selectedIds.length} picked</span>
               </div>
 
               {friends.length > 5 && (
@@ -383,11 +392,12 @@ function NewMessageModalBody({
                   {filteredGroupFriends.map((f) => {
                     const selected = selectedIds.includes(f.id);
                     return (
-                      <button
+                      <motion.button
                         key={f.id}
                         type="button"
                         role="checkbox"
                         aria-checked={selected}
+                        whileTap={reducedMotion ? undefined : tapPress}
                         className={
                           selected
                             ? `${styles.friendRow} ${styles.friendRowSelected}`
@@ -415,7 +425,7 @@ function NewMessageModalBody({
                         >
                           {selected && <Check size={12} strokeWidth={3} />}
                         </span>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -447,6 +457,7 @@ function NewMessageModalBody({
           </div>
         </form>
       )}
+      </motion.div>
     </>
   );
 }

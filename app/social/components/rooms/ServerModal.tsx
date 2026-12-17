@@ -8,8 +8,20 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check, Copy, Download, Upload, X } from "lucide-react";
+import {
+  MOTION_DURATION,
+  MOTION_SPRING,
+  backdropVariants,
+  bottomSheetVariants,
+  fadeVariants,
+  modalDialogVariants,
+  tabContentVariants,
+} from "@/lib/motion";
 import {
   DEFAULT_SERVER_DSL_SAMPLE,
   buildServerInviteUrl,
@@ -20,8 +32,147 @@ import {
   type DslTokenType,
   type StudyServer,
 } from "@/lib/social-rooms";
-import { RoomsDialog } from "./NewFolderModal";
 import styles from "./RoomsModals.module.css";
+
+function subscribeMobileMedia(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function getMobileMediaSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+const viewerZoomVariants = {
+  initial: { opacity: 0, scale: 0.94 },
+  animate: { opacity: 1, scale: 1, transition: MOTION_SPRING.modal },
+  exit: {
+    opacity: 0,
+    scale: 0.96,
+    pointerEvents: "none" as const,
+    transition: { duration: MOTION_DURATION.micro, ease: "easeIn" as const },
+  },
+};
+
+export interface MotionRoomsDialogProps {
+  open?: boolean;
+  onClose: () => void;
+  labelledBy: string;
+  className?: string;
+  variant?: "default" | "viewer";
+  children: React.ReactNode;
+}
+
+const subscribeNoop = () => () => {};
+
+export function useIsMounted(): boolean {
+  return useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
+}
+
+export function getSocialRootCssVars(): React.CSSProperties {
+  if (typeof document === "undefined") return {};
+  const root = document.querySelector<HTMLElement>('[data-social-rooms-root="true"]');
+  if (!root) return {};
+  const vars: Record<string, string> = {};
+  for (let i = 0; i < root.style.length; i++) {
+    const prop = root.style[i];
+    if (prop.startsWith("--")) {
+      vars[prop] = root.style.getPropertyValue(prop);
+    }
+  }
+  return vars as React.CSSProperties;
+}
+
+/**
+ * Framer Motion modal shell with AnimatePresence, backdrop fade,
+ * mobile bottom-sheet spring, desktop modal spring, and reduced-motion support.
+ */
+export function MotionRoomsDialog({
+  open = true,
+  onClose,
+  labelledBy,
+  className,
+  variant = "default",
+  children,
+}: MotionRoomsDialogProps) {
+  const isMounted = useIsMounted();
+  const reducedMotion = useReducedMotion() ?? false;
+  const isMobile = useSyncExternalStore(
+    subscribeMobileMedia,
+    getMobileMediaSnapshot,
+    () => false
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose]);
+
+  const dialogVariants = reducedMotion
+    ? fadeVariants
+    : variant === "viewer"
+      ? viewerZoomVariants
+      : isMobile
+        ? bottomSheetVariants
+        : modalDialogVariants;
+
+  if (!isMounted) return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="rooms-dialog-overlay"
+          className={styles.overlay}
+          style={getSocialRootCssVars()}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          <motion.div
+            className={styles.backdrop}
+            variants={backdropVariants}
+            onClick={onClose}
+            aria-hidden="true"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={labelledBy}
+            variants={dialogVariants}
+            className={
+              className
+                ? `${styles.dialog} ${styles.motionDialog} ${className}`
+                : `${styles.dialog} ${styles.motionDialog}`
+            }
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.panel}>{children}</div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
+}
 
 export interface AloftTabOption<T extends string> {
   id: T;
@@ -146,7 +297,7 @@ export function ServerModal({
   const titleId = useId();
 
   return (
-    <RoomsDialog
+    <MotionRoomsDialog
       open={open}
       onClose={onClose}
       labelledBy={titleId}
@@ -162,7 +313,7 @@ export function ServerModal({
         onCreateFromDsl={onCreateFromDsl}
         onJoinByInvite={onJoinByInvite}
       />
-    </RoomsDialog>
+    </MotionRoomsDialog>
   );
 }
 
@@ -183,6 +334,7 @@ function ServerModalBody({
   onCreateFromDsl: (source: string) => void | Promise<void | boolean>;
   onJoinByInvite: (inviteInput: string) => void | Promise<void | boolean>;
 }) {
+  const reducedMotion = useReducedMotion() ?? false;
   const freshInputId = useId();
   const joinInputId = useId();
   const codeInputId = useId();
@@ -327,6 +479,12 @@ function ServerModalBody({
           ariaLabel="Server creation mode"
         />
 
+        <motion.div
+          key={tab}
+          variants={reducedMotion ? fadeVariants : tabContentVariants}
+          initial="initial"
+          animate="animate"
+        >
         {tab === "fresh" && (
           <div className={styles.body} role="tabpanel">
             <p className={styles.helper}>Name it. You can change it later.</p>
@@ -507,7 +665,7 @@ function ServerModalBody({
                   <span className={styles.previewTitle}>
                     {decodedInvite.server.name}
                   </span>
-                  <span className={styles.previewMeta}>
+                  <span className={`${styles.previewMeta} tabular-nums`}>
                     {decodedInvite.server.roles.length}{" "}
                     {decodedInvite.server.roles.length === 1 ? "role" : "roles"} ·{" "}
                     {decodedInvite.server.categories.length}{" "}
@@ -535,6 +693,7 @@ function ServerModalBody({
             )}
           </div>
         )}
+        </motion.div>
 
         <div className={styles.footer}>
           <button
@@ -621,7 +780,7 @@ export function InviteExportModal({
   };
 
   return (
-    <RoomsDialog
+    <MotionRoomsDialog
       open={open}
       onClose={onClose}
       labelledBy={titleId}
@@ -702,6 +861,6 @@ export function InviteExportModal({
           Done
         </button>
       </div>
-    </RoomsDialog>
+    </MotionRoomsDialog>
   );
 }

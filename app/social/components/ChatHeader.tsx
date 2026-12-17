@@ -3,6 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, Info, X, Users } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 
 export interface ParticipantProfile {
@@ -88,6 +90,7 @@ export function ChatHeader({
   const onlineCount = conversation.participants.filter((p) => p.isOnline).length;
   const isOtherOnline = otherParticipant?.isOnline ?? false;
   const rankStyle = getRankColorStyles(otherParticipant?.hunterRank || "E");
+  const reducedMotion = useReducedMotion() ?? false;
 
   return (
     <div
@@ -265,29 +268,39 @@ export function ChatHeader({
       </div>
 
       {/* Expandable In-Chat Search Bar */}
-      {isSearchOpen && (
-        <div className="pt-2 border-t border-[var(--aloft-line,var(--border-subtle))] flex items-center gap-2 animate-fade-in-down">
-          <Search className="w-3.5 h-3.5 text-[var(--aloft-ink-faint,var(--text-muted))] ml-1.5 shrink-0" />
-          <input
-            type="text"
-            placeholder="Search messages in this conversation..."
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="input-field py-1 px-2 text-xs flex-1 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border-[var(--aloft-line,var(--border-subtle))] rounded-lg text-[var(--aloft-ink,var(--text-primary))] placeholder:text-[var(--aloft-ink-faint,var(--text-muted))] focus:border-accent-primary/60"
-            autoFocus
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] text-xs hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer"
-              title="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {isSearchOpen && (
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, height: 0, y: -4 }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: -4 }}
+            transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="pt-2 border-t border-[var(--aloft-line,var(--border-subtle))] flex items-center gap-2">
+              <Search className="w-3.5 h-3.5 text-[var(--aloft-ink-faint,var(--text-muted))] ml-1.5 shrink-0" />
+              <input
+                type="text"
+                placeholder="Search messages in this conversation..."
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="input-field py-1 px-2 text-xs flex-1 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border-[var(--aloft-line,var(--border-subtle))] rounded-lg text-[var(--aloft-ink,var(--text-primary))] placeholder:text-[var(--aloft-ink-faint,var(--text-muted))] focus:border-accent-primary/60"
+                autoFocus
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => onSearchChange("")}
+                  className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] text-xs hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer"
+                  title="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

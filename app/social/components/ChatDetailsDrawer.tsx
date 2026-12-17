@@ -1,31 +1,35 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { createPortal } from "react-dom";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import {
+  MOTION_DURATION,
+  MOTION_SPRING,
+  backdropVariants,
+  bottomSheetVariants,
+  fadeVariants,
+} from "@/lib/motion";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import {
   X,
   Users,
   UserPlus,
-  UserCheck,
-  Shield,
   Bell,
   BellOff,
   LogOut,
   ExternalLink,
-  Search,
   Check,
   Edit2,
   Trash2,
-  Calendar,
   Camera,
   Upload,
   Link2,
-  Image as ImageIcon,
   Loader2,
   Pin,
 } from "lucide-react";
-import { ParticipantProfile, ConversationDetail } from "./ChatHeader";
+import { ConversationDetail } from "./ChatHeader";
+import { getSocialRootCssVars, useIsMounted } from "./rooms/ServerModal";
 
 interface PinnedMessageEntry {
   id: string;
@@ -91,6 +95,33 @@ interface ChatDetailsDrawerProps {
   onUpdateGroupAvatar?: (avatarUrl: string | null) => Promise<void>;
 }
 
+function subscribeMobileMedia(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function getMobileMediaSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
+const rightDrawerVariants = {
+  initial: { x: "100%", opacity: 0.7 },
+  animate: { x: 0, opacity: 1, transition: MOTION_SPRING.drawer },
+  exit: {
+    x: "100%",
+    opacity: 0.7,
+    pointerEvents: "none" as const,
+    transition: { duration: MOTION_DURATION.fast, ease: "easeIn" as const },
+  },
+};
+
 export function ChatDetailsDrawer({
   conversation,
   currentUserId,
@@ -102,6 +133,13 @@ export function ChatDetailsDrawer({
   onUpdateGroupName,
   onUpdateGroupAvatar,
 }: ChatDetailsDrawerProps) {
+  const isMounted = useIsMounted();
+  const reducedMotion = useReducedMotion() ?? false;
+  const isMobile = useSyncExternalStore(
+    subscribeMobileMedia,
+    getMobileMediaSnapshot,
+    () => false
+  );
   const { openProfile } = useProfileModal();
   const [isMuted, setIsMuted] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
@@ -242,9 +280,14 @@ export function ChatDetailsDrawer({
       try {
         const res = await fetch(`/api/users/search?q=${encodeURIComponent(searchQuery)}`);
         if (!cancelled && res.ok) {
-          const data = await res.json();
+          const data = (await res.json()) as {
+            id: number;
+            username: string;
+            name: string | null;
+            hunterRank: string;
+          }[];
           const currentMemberIds = conversation.participants.map((p) => p.id);
-          setSearchResults(data.filter((u: any) => !currentMemberIds.includes(u.id)));
+          setSearchResults(data.filter((u) => !currentMemberIds.includes(u.id)));
         }
       } catch (err) {
         console.error("Search user error:", err);
@@ -281,31 +324,51 @@ export function ChatDetailsDrawer({
     }
   };
 
-  return (
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const drawerVariants = reducedMotion
+    ? fadeVariants
+    : isMobile
+      ? bottomSheetVariants
+      : rightDrawerVariants;
+
+  if (!isMounted) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
           key="chat-details-drawer-root"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
-          className="fixed inset-0 z-50 overflow-hidden flex items-end md:items-stretch justify-end"
+          style={getSocialRootCssVars()}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="fixed inset-0 z-[100] overflow-hidden flex items-end md:items-stretch justify-end"
         >
           {/* Backdrop Blur */}
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, pointerEvents: "none" }}
+            variants={backdropVariants}
             onClick={onClose}
-            className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm transition-opacity"
+            className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm"
+            aria-hidden="true"
           />
 
           {/* Slide-over Drawer Panel (Bottom sheet on <768px, right drawer on >=768px) */}
           <motion.div
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 220 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={conversation.isGroup ? "Group Details & Roster" : "Direct Message Dossier"}
+            variants={drawerVariants}
             className="relative w-full md:max-w-md h-[90dvh] max-h-[90dvh] md:h-full md:max-h-none rounded-t-2xl md:rounded-none bg-[var(--aloft-float,var(--surface-raised,var(--bg-panel)))] border-t md:border-t-0 md:border-l border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl flex flex-col z-10 overflow-hidden"
           >
             {/* Drawer Header */}
@@ -833,7 +896,7 @@ export function ChatDetailsDrawer({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-faint,var(--text-muted))] flex items-center gap-1.5">
                     <Pin className="w-3.5 h-3.5" />
-                    <span>Pinned Messages ({pinnedMessages.length})</span>
+                    <span className="tabular-nums">Pinned Messages ({pinnedMessages.length})</span>
                   </span>
                 </div>
 
@@ -876,6 +939,7 @@ export function ChatDetailsDrawer({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

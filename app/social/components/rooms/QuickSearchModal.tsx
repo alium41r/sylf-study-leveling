@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Flame,
   Folder,
@@ -12,6 +14,13 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  backdropVariants,
+  bottomSheetVariants,
+  fadeVariants,
+  modalDialogVariants,
+  tapPress,
+} from "@/lib/motion";
 import type {
   ChatFolder,
   SocialConversation,
@@ -21,6 +30,7 @@ import type {
   StudyServer,
 } from "@/lib/social-rooms";
 import { ChannelIcon } from "./ChannelsSidebar";
+import { getSocialRootCssVars, useIsMounted } from "./ServerModal";
 import styles from "./ChannelsStage.module.css";
 import modalStyles from "./RoomsModals.module.css";
 
@@ -75,6 +85,22 @@ const SETTINGS_ITEMS: Array<{
   { tab: "about", label: "Settings · About", keywords: "about version help" },
 ];
 
+function subscribeMobileMedia(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", onChange);
+  return () => mql.removeEventListener("change", onChange);
+}
+
+function getMobileMediaSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false;
+  }
+  return window.matchMedia("(max-width: 767px)").matches;
+}
+
 export function QuickSearchModal({
   open,
   currentUserId,
@@ -91,13 +117,25 @@ export function QuickSearchModal({
   onSelectFolder,
   onOpenSettings,
 }: QuickSearchModalProps) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const isMounted = useIsMounted();
+  const reducedMotion = useReducedMotion() ?? false;
+  const isMobile = useSyncExternalStore(
+    subscribeMobileMedia,
+    getMobileMediaSnapshot,
+    () => false
+  );
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const pointerDownOutsideRef = useRef(false);
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const closeModal = useCallback(() => {
+    setQuery("");
+    setActiveIndex(0);
+    onOpenChange?.(false);
+    onClose();
+  }, [onClose, onOpenChange]);
 
   // Global Cmd+K / Ctrl+K shortcut
   useEffect(() => {
@@ -106,8 +144,7 @@ export function QuickSearchModal({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (open) {
-          onOpenChange?.(false);
-          onClose();
+          closeModal();
         } else {
           onOpenChange?.(true);
         }
@@ -115,26 +152,24 @@ export function QuickSearchModal({
     };
     window.addEventListener("keydown", handleGlobalKey);
     return () => window.removeEventListener("keydown", handleGlobalKey);
-  }, [enableShortcut, open, onClose, onOpenChange]);
+  }, [enableShortcut, open, closeModal, onOpenChange]);
 
-  // Sync native <dialog> showModal() / close()
+  // Focus input & Escape key to close when open
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open) {
-      if (!dialog.open) {
-        try {
-          dialog.showModal();
-        } catch {
-          // Ignore if already open or detached in tests
-        }
+    if (!open) return;
+    const frameId = requestAnimationFrame(() => inputRef.current?.focus());
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeModal();
       }
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [open, closeModal]);
 
   const entries = useMemo<SearchEntry[]>(() => {
     if (!open) return [];
@@ -331,19 +366,17 @@ export function QuickSearchModal({
     el?.scrollIntoView?.({ block: "nearest" });
   }, [open, safeActiveIndex]);
 
-  const closeModal = () => {
-    setQuery("");
-    setActiveIndex(0);
-    onOpenChange?.(false);
-    onClose();
-  };
-
   const selectEntry = (entry: SearchEntry) => {
     entry.onSelect();
     closeModal();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
     if (filtered.length === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -358,42 +391,40 @@ export function QuickSearchModal({
     }
   };
 
-  const isOutsideDialog = (e: React.PointerEvent<HTMLDialogElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    return (
-      e.clientX < rect.left ||
-      e.clientX > rect.right ||
-      e.clientY < rect.top ||
-      e.clientY > rect.bottom
-    );
-  };
+  const dialogVariants = reducedMotion
+    ? fadeVariants
+    : isMobile
+      ? bottomSheetVariants
+      : modalDialogVariants;
 
-  return (
-    <dialog
-      ref={dialogRef}
-      closedby="any"
-      aria-labelledby="quick-search-dialog-title"
-      className={`${styles.quickDialog} ${modalStyles.quickDialogSheet} ${styles.interfaceText}`}
-      onClose={(e) => {
-        e.currentTarget.returnValue = "";
-        closeModal();
-      }}
-      onPointerDown={(e) => {
-        pointerDownOutsideRef.current =
-          e.target === e.currentTarget && isOutsideDialog(e);
-      }}
-      onPointerUp={(e) => {
-        if (
-          pointerDownOutsideRef.current &&
-          e.target === e.currentTarget &&
-          isOutsideDialog(e)
-        ) {
-          closeModal();
-        }
-        pointerDownOutsideRef.current = false;
-      }}
-      onKeyDown={handleKeyDown}
-    >
+  if (!isMounted) return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          key="quick-search-overlay"
+          className={modalStyles.overlay}
+          style={getSocialRootCssVars()}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          <motion.div
+            className={modalStyles.backdrop}
+            variants={backdropVariants}
+            onClick={closeModal}
+            aria-hidden="true"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-search-dialog-title"
+            variants={dialogVariants}
+            className={`${styles.quickDialog} ${modalStyles.quickDialogSheet} ${modalStyles.quickMotionDialog} ${styles.interfaceText}`}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={handleKeyDown}
+          >
       <h2 id="quick-search-dialog-title" className={styles.srOnly}>
         Quick switcher
       </h2>
@@ -461,13 +492,15 @@ export function QuickSearchModal({
                     <span>{entry.category}</span>
                   </div>
                 )}
-                <button
+                <motion.button
                   type="button"
                   role="option"
                   aria-selected={active}
                   data-qs-index={idx}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => selectEntry(entry)}
+                  whileHover={reducedMotion ? undefined : { x: 2 }}
+                  whileTap={reducedMotion ? undefined : tapPress}
                   className={`${styles.quickResultItem} min-h-[44px] md:min-h-0 ${
                     active ? styles.quickResultItemActive : ""
                   }`}
@@ -495,7 +528,7 @@ export function QuickSearchModal({
                       {entry.subtitle}
                     </span>
                   )}
-                </button>
+                </motion.button>
               </React.Fragment>
             );
           })
@@ -509,6 +542,10 @@ export function QuickSearchModal({
         </span>
         <span className={`${styles.instrumentReadout} hidden md:inline`}>⌘K / Ctrl+K</span>
       </div>
-    </dialog>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
   );
 }

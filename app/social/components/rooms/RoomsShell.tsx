@@ -16,6 +16,18 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import {
+  AnimatePresence,
+  animate,
+  motion,
+  useMotionValue,
+  useTransform,
+} from "framer-motion";
+import {
+  MOTION_DURATION,
+  MOTION_SPRING,
+  backdropVariants,
+} from "@/lib/motion";
+import {
   clampChannelsWidth,
   getWidgetsInSlot,
   type SlotId,
@@ -92,6 +104,9 @@ export function RoomsShell({
     toggleWidget,
     mobileScreen,
     returnToMobileBrowse,
+    hasSwipeableChat,
+    prepareMobileSwipeChat,
+    openSwipeTargetChat,
     focusPartyView,
     hasActiveParty,
   } = useSocialRooms();
@@ -111,33 +126,318 @@ export function RoomsShell({
     };
   }, [isMobile, mobileScreen]);
 
-  // Left-edge swipe-right gesture on mobile chat stage to return to Browse
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
-  const handleMobileChatTouchStart = useCallback(
-    (e: React.TouchEvent<HTMLDivElement>) => {
-      const touch = e.touches[0];
-      if (!touch || touch.clientX > 28) {
-        swipeStartRef.current = null;
-        return;
+  // ─── Mobile Interactive Drag-to-Enter / Drag-to-Back & Tap Transitions ───
+  const mobileViewportRef = useRef<HTMLDivElement>(null);
+  const browseLayerRef = useRef<HTMLDivElement>(null);
+  const chatLayerRef = useRef<HTMLDivElement>(null);
+  const progressMV = useMotionValue(mobileScreen === "chat" ? 1 : 0);
+  const browseX = useTransform(progressMV, (p) => `${-p * 24}%`);
+  const browseDimOpacity = useTransform(progressMV, (p) => p * 0.28);
+  const chatX = useTransform(progressMV, (p) => `${(1 - p) * 100}%`);
+  const chatEdgeShadowOpacity = useTransform(progressMV, [0, 0.04, 0.96, 1], [0, 1, 1, 0]);
+
+  const isDraggingRef = useRef(false);
+  const mobileScreenRef = useRef(mobileScreen);
+  const activeAnimRef = useRef<ReturnType<typeof animate> | null>(null);
+  const dragStateRef = useRef<{
+    mode: "enter" | "back" | null;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    prevX: number;
+    prevTime: number;
+    target: EventTarget | null;
+    lockedOut: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    mobileScreenRef.current = mobileScreen;
+  }, [mobileScreen]);
+
+  // Animate tap push / pop transitions when mobileScreen changes without drag
+  useEffect(() => {
+    if (!isMobile || isDraggingRef.current) return;
+
+    const dur = reducedMotion ? 0.01 : 0.26;
+    const ease = [0.22, 1, 0.36, 1] as const;
+
+    if (mobileScreen === "chat") {
+      if (browseLayerRef.current) {
+        browseLayerRef.current.style.visibility = "visible";
+        browseLayerRef.current.style.pointerEvents = "none";
       }
-      swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+      if (chatLayerRef.current) {
+        chatLayerRef.current.style.visibility = "visible";
+        chatLayerRef.current.style.pointerEvents = "auto";
+      }
+      activeAnimRef.current?.stop();
+      if (progressMV.get() < 0.999) {
+        activeAnimRef.current = animate(progressMV, 1, {
+          type: "tween",
+          duration: dur,
+          ease,
+        });
+        activeAnimRef.current.then(() => {
+          if (mobileScreenRef.current === "chat" && !isDraggingRef.current && browseLayerRef.current) {
+            browseLayerRef.current.style.visibility = "hidden";
+          }
+        });
+      } else {
+        progressMV.set(1);
+        if (browseLayerRef.current) {
+          browseLayerRef.current.style.visibility = "hidden";
+        }
+      }
+    } else {
+      if (browseLayerRef.current) {
+        browseLayerRef.current.style.visibility = "visible";
+        browseLayerRef.current.style.pointerEvents = "auto";
+      }
+      activeAnimRef.current?.stop();
+      if (progressMV.get() > 0.001) {
+        if (chatLayerRef.current) {
+          chatLayerRef.current.style.visibility = "visible";
+          chatLayerRef.current.style.pointerEvents = "none";
+        }
+        activeAnimRef.current = animate(progressMV, 0, {
+          type: "tween",
+          duration: dur,
+          ease,
+        });
+        activeAnimRef.current.then(() => {
+          if (mobileScreenRef.current === "browse" && !isDraggingRef.current && chatLayerRef.current) {
+            chatLayerRef.current.style.visibility = "hidden";
+          }
+        });
+      } else {
+        progressMV.set(0);
+        if (chatLayerRef.current) {
+          chatLayerRef.current.style.visibility = "hidden";
+          chatLayerRef.current.style.pointerEvents = "none";
+        }
+      }
+    }
+  }, [isMobile, mobileScreen, progressMV, reducedMotion]);
+
+  const isInsideHorizontalScroll = useCallback(
+    (target: EventTarget | null, stopAt: HTMLElement | null, edgeSwipe: boolean): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      if (target.closest("[data-horizontal-scroll]")) return true;
+      if (edgeSwipe) return false;
+      let el: HTMLElement | null = target;
+      while (el && el !== stopAt) {
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+        const ox = window.getComputedStyle(el).overflowX;
+        if ((ox === "auto" || ox === "scroll") && el.scrollWidth > el.clientWidth + 2) {
+          return true;
+        }
+        el = el.parentElement;
+      }
+      return false;
     },
     []
   );
-  const handleMobileChatTouchEnd = useCallback(
+
+  const handleMobileTouchStart = useCallback(
     (e: React.TouchEvent<HTMLDivElement>) => {
-      const start = swipeStartRef.current;
-      swipeStartRef.current = null;
-      if (!start) return;
-      const touch = e.changedTouches[0];
+      if (arrange.widgets.sidePanel.visible && sidePanelNode) {
+        dragStateRef.current = null;
+        return;
+      }
+      const touch = e.touches[0];
+      if (!touch) {
+        dragStateRef.current = null;
+        return;
+      }
+      const now = performance.now();
+      dragStateRef.current = {
+        mode: null,
+        startX: touch.clientX,
+        startY: touch.clientY,
+        lastX: touch.clientX,
+        lastTime: now,
+        prevX: touch.clientX,
+        prevTime: now,
+        target: e.target,
+        lockedOut: false,
+      };
+    },
+    [arrange.widgets.sidePanel.visible, sidePanelNode]
+  );
+
+  const handleMobileTouchMove = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const drag = dragStateRef.current;
+      if (!drag || drag.lockedOut) return;
+      const touch = e.touches[0];
       if (!touch) return;
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
-      if (dx > 72 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-        returnToMobileBrowse();
+
+      const dx = touch.clientX - drag.startX;
+      const dy = touch.clientY - drag.startY;
+
+      if (drag.mode === null) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx) * 0.9) {
+          drag.lockedOut = true;
+          return;
+        }
+        if (mobileScreenRef.current === "browse") {
+          if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            if (
+              !hasSwipeableChat ||
+              isInsideHorizontalScroll(drag.target, mobileViewportRef.current, false)
+            ) {
+              drag.lockedOut = true;
+              return;
+            }
+            drag.mode = "enter";
+            isDraggingRef.current = true;
+            activeAnimRef.current?.stop();
+            prepareMobileSwipeChat();
+            if (browseLayerRef.current) {
+              browseLayerRef.current.style.visibility = "visible";
+              browseLayerRef.current.style.pointerEvents = "none";
+            }
+            if (chatLayerRef.current) {
+              chatLayerRef.current.style.visibility = "visible";
+              chatLayerRef.current.style.pointerEvents = "none";
+            }
+          }
+        } else if (dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          const isLeftEdge = drag.startX <= 40;
+          if (isInsideHorizontalScroll(drag.target, mobileViewportRef.current, isLeftEdge)) {
+            drag.lockedOut = true;
+            return;
+          }
+          drag.mode = "back";
+          isDraggingRef.current = true;
+          activeAnimRef.current?.stop();
+          if (browseLayerRef.current) {
+            browseLayerRef.current.style.visibility = "visible";
+            browseLayerRef.current.style.pointerEvents = "none";
+          }
+          if (chatLayerRef.current) {
+            chatLayerRef.current.style.visibility = "visible";
+            chatLayerRef.current.style.pointerEvents = "none";
+          }
+        }
+      }
+
+      if (drag.mode === null) return;
+
+      const now = performance.now();
+      if (now - drag.lastTime > 12) {
+        drag.prevX = drag.lastX;
+        drag.prevTime = drag.lastTime;
+        drag.lastX = touch.clientX;
+        drag.lastTime = now;
+      }
+
+      const width = mobileViewportRef.current?.clientWidth || window.innerWidth || 390;
+      if (drag.mode === "enter") {
+        const progress = Math.max(0, Math.min(1, -dx / width));
+        progressMV.set(progress);
+      } else {
+        const backProgress = Math.max(0, Math.min(1, dx / width));
+        progressMV.set(1 - backProgress);
       }
     },
-    [returnToMobileBrowse]
+    [hasSwipeableChat, isInsideHorizontalScroll, prepareMobileSwipeChat, progressMV]
+  );
+
+  const handleMobileTouchEnd = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      const drag = dragStateRef.current;
+      dragStateRef.current = null;
+      if (!drag || !drag.mode) return;
+
+      const touch = e.changedTouches[0];
+      const endX = touch ? touch.clientX : drag.lastX;
+      const now = performance.now();
+      const dt = Math.max(1, now - drag.prevTime);
+      const vx = (endX - drag.prevX) / dt;
+      const currentP = progressMV.get();
+      const dur = reducedMotion ? 0.01 : 0.26;
+      const ease = [0.22, 1, 0.36, 1] as const;
+
+      if (drag.mode === "enter") {
+        const shouldEnter = currentP > 0.28 || -vx > 0.35;
+        const targetP = shouldEnter ? 1 : 0;
+        activeAnimRef.current?.stop();
+        activeAnimRef.current = animate(
+          progressMV,
+          targetP,
+          shouldEnter
+            ? { type: "tween", duration: dur, ease }
+            : reducedMotion
+              ? { duration: 0.01 }
+              : MOTION_SPRING.snappy
+        );
+        activeAnimRef.current.then(() => {
+          isDraggingRef.current = false;
+          if (shouldEnter) {
+            openSwipeTargetChat();
+            if (browseLayerRef.current) {
+              browseLayerRef.current.style.visibility = "hidden";
+              browseLayerRef.current.style.pointerEvents = "none";
+            }
+            if (chatLayerRef.current) {
+              chatLayerRef.current.style.visibility = "visible";
+              chatLayerRef.current.style.pointerEvents = "auto";
+            }
+          } else {
+            if (browseLayerRef.current) {
+              browseLayerRef.current.style.visibility = "visible";
+              browseLayerRef.current.style.pointerEvents = "auto";
+            }
+            if (chatLayerRef.current) {
+              chatLayerRef.current.style.visibility = "hidden";
+              chatLayerRef.current.style.pointerEvents = "none";
+            }
+          }
+        });
+      } else {
+        const backProgress = 1 - currentP;
+        const shouldReturn = backProgress > 0.28 || vx > 0.35;
+        const targetP = shouldReturn ? 0 : 1;
+        activeAnimRef.current?.stop();
+        activeAnimRef.current = animate(
+          progressMV,
+          targetP,
+          shouldReturn
+            ? { type: "tween", duration: dur, ease }
+            : reducedMotion
+              ? { duration: 0.01 }
+              : MOTION_SPRING.snappy
+        );
+        activeAnimRef.current.then(() => {
+          isDraggingRef.current = false;
+          if (shouldReturn) {
+            returnToMobileBrowse();
+            if (browseLayerRef.current) {
+              browseLayerRef.current.style.visibility = "visible";
+              browseLayerRef.current.style.pointerEvents = "auto";
+            }
+            if (chatLayerRef.current) {
+              chatLayerRef.current.style.visibility = "hidden";
+              chatLayerRef.current.style.pointerEvents = "none";
+            }
+          } else {
+            if (browseLayerRef.current) {
+              browseLayerRef.current.style.visibility = "hidden";
+              browseLayerRef.current.style.pointerEvents = "none";
+            }
+            if (chatLayerRef.current) {
+              chatLayerRef.current.style.visibility = "visible";
+              chatLayerRef.current.style.pointerEvents = "auto";
+            }
+          }
+        });
+      }
+    },
+    [openSwipeTargetChat, progressMV, reducedMotion, returnToMobileBrowse]
   );
 
   // ─── Resize Handle between Channels and Stage ───────────────────────────
@@ -457,16 +757,41 @@ export function RoomsShell({
         style={appearanceVars as React.CSSProperties}
         className={styles.root}
       >
-        {mobileScreen === "browse" ? (
-          <div className={styles.mobileShell}>
-            <MobileSocialHub />
-          </div>
-        ) : (
-          <div
-            className={styles.mobileChatStage}
-            onTouchStart={handleMobileChatTouchStart}
-            onTouchEnd={handleMobileChatTouchEnd}
+        <div
+          ref={mobileViewportRef}
+          className={styles.mobileViewport}
+          onTouchStart={handleMobileTouchStart}
+          onTouchMove={handleMobileTouchMove}
+          onTouchEnd={handleMobileTouchEnd}
+          onTouchCancel={handleMobileTouchEnd}
+        >
+          {/* Browse Hub Layer */}
+          <motion.div
+            ref={browseLayerRef}
+            aria-hidden={mobileScreen === "chat"}
+            className={styles.mobileShellLayer}
+            style={{ x: browseX }}
           >
+            <MobileSocialHub isLoading={isLoading} />
+            <motion.div
+              aria-hidden="true"
+              className={styles.mobileBrowseDim}
+              style={{ opacity: browseDimOpacity }}
+            />
+          </motion.div>
+
+          {/* Active Chat Layer */}
+          <motion.div
+            ref={chatLayerRef}
+            aria-hidden={mobileScreen === "browse"}
+            className={styles.mobileChatLayer}
+            style={{ x: chatX }}
+          >
+            <motion.div
+              aria-hidden="true"
+              className={styles.mobileChatEdgeShadow}
+              style={{ opacity: chatEdgeShadowOpacity }}
+            />
             {focusPartyView && (
               <header className={styles.mobileFocusHeader}>
                 <button
@@ -487,25 +812,46 @@ export function RoomsShell({
 
             <div className={styles.mobileStageWrap}>{stageNode}</div>
 
-            {sidePanelVisible && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className={styles.mobileSideSheetBackdrop}
-                  onClick={() => toggleWidget("sidePanel", false)}
-                />
-                <div
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Channel members and details"
-                  className={styles.mobileSideSheet}
-                >
-                  {sidePanelNode}
-                </div>
-              </>
-            )}
-          </div>
-        )}
+            <AnimatePresence>
+              {sidePanelVisible && (
+                <>
+                  <motion.div
+                    key="mobile-side-backdrop"
+                    aria-hidden="true"
+                    className={styles.mobileSideSheetBackdrop}
+                    variants={backdropVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    transition={{ duration: reducedMotion ? 0.01 : MOTION_DURATION.fast }}
+                    onClick={() => toggleWidget("sidePanel", false)}
+                  />
+                  <motion.div
+                    key="mobile-side-sheet"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Channel members and details"
+                    className={styles.mobileSideSheet}
+                    initial={{ x: "100%" }}
+                    animate={{
+                      x: 0,
+                      transition: reducedMotion ? { duration: 0.01 } : MOTION_SPRING.drawer,
+                    }}
+                    exit={{
+                      x: "100%",
+                      transition: {
+                        duration: reducedMotion ? 0.01 : MOTION_DURATION.fast,
+                        ease: "easeIn",
+                      },
+                    }}
+                  >
+                    {sidePanelNode}
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        </div>
 
         {modalsNode}
       </div>

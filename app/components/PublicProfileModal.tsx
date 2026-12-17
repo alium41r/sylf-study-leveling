@@ -1,9 +1,14 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { backdropVariants, modalDialogVariants } from "@/lib/motion";
+import {
+  backdropVariants,
+  bottomSheetVariants,
+  fadeVariants,
+  modalDialogVariants,
+} from "@/lib/motion";
 import { useAuth } from "./AuthProvider";
 import { useProfileModal } from "./ProfileModalContext";
 import { getClassInfo, COSMETICS_CATALOG } from "@/lib/cosmetics-catalog";
@@ -263,6 +268,118 @@ const FEATURED_BADGE_LABELS: Record<string, string> = {
   focus: "Deep Focus",
   early: "Early Adopter",
 };
+
+function useIsMobileViewport(): boolean {
+  return useSyncExternalStore(
+    useCallback((onStoreChange: () => void) => {
+      if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+        return () => {};
+      }
+      const mq = window.matchMedia("(max-width: 767px)");
+      mq.addEventListener("change", onStoreChange);
+      return () => mq.removeEventListener("change", onStoreChange);
+    }, []),
+    () =>
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(max-width: 767px)").matches
+        : false,
+    () => false
+  );
+}
+
+function ProfileCardSkeleton({ onClose }: { onClose: () => void }) {
+  return (
+    <div
+      className={`${styles.profileCard} ${styles.skeletonCard} ${styles.borderSubtle}`}
+      role="status"
+      aria-live="polite"
+      aria-label="Loading scholar profile"
+    >
+      <span className="sr-only">Loading scholar profile...</span>
+
+      {/* Top-right action button shimmers + close button */}
+      <div className={styles.floatingControls}>
+        <div className="sylf-shimmer h-[32px] md:h-[34px] w-24 rounded-full border border-[var(--border-subtle)]" />
+        <div className="sylf-shimmer h-[32px] md:h-[34px] w-20 rounded-full border border-[var(--border-subtle)]" />
+        <button
+          type="button"
+          onClick={onClose}
+          className={`${styles.bannerActionBtn} ${styles.bannerIconBtn}`}
+          aria-label="Close Profile"
+          title="Close"
+        >
+          <X size={15} />
+        </button>
+      </div>
+
+      <div className={styles.cardScroll}>
+        {/* Banner strip shimmer */}
+        <div className={styles.bannerWrap}>
+          <div className={`${styles.skeletonBanner} sylf-shimmer`} />
+        </div>
+
+        <div className={styles.cardInnerPad}>
+          {/* Overlapping circular avatar shimmer */}
+          <div className={styles.avatarIdentityHeader}>
+            <div className={styles.skeletonAvatarRing}>
+              <div className={`${styles.skeletonAvatarCircle} sylf-shimmer`} />
+            </div>
+            <div className={`${styles.thoughtAnchor} hidden sm:block`}>
+              <div className="sylf-shimmer h-9 w-40 rounded-2xl border border-[var(--border-subtle)]" />
+            </div>
+          </div>
+
+          {/* Name, handle, and rank badge shimmers */}
+          <div className={styles.identityBlock}>
+            <div className="sylf-shimmer h-6 w-44 rounded-lg" />
+            <div className="sylf-shimmer h-3.5 w-28 rounded-md" />
+            <div className={styles.badgesShelf}>
+              <div className="sylf-shimmer h-6 w-20 rounded-full" />
+              <div className="sylf-shimmer h-6 w-24 rounded-full" />
+              <div className="sylf-shimmer h-6 w-16 rounded-full" />
+            </div>
+          </div>
+
+          {/* XP / Stat bar shimmers */}
+          <div className={styles.activityCard}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="sylf-shimmer h-4 w-32 rounded-md" />
+              <div className="sylf-shimmer h-4 w-16 rounded-md" />
+            </div>
+            <div className="sylf-shimmer h-2 w-full rounded-full" />
+            <div className={styles.summaryPillsGrid}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={styles.summaryPill}>
+                  <div className="sylf-shimmer h-2.5 w-12 rounded mb-1" />
+                  <div className="sylf-shimmer h-4 w-16 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Tabs shimmer */}
+          <div className={styles.tabsBar}>
+            <div className="sylf-shimmer h-8 w-22 rounded-[10px]" />
+            <div className="sylf-shimmer h-8 w-20 rounded-[10px]" />
+            <div className="sylf-shimmer h-8 w-28 rounded-[10px]" />
+          </div>
+
+          {/* Content panel shimmer */}
+          <div className={styles.tabBody}>
+            <div className={styles.panelSection}>
+              <div className="sylf-shimmer h-3 w-20 rounded mb-3" />
+              <div className="flex flex-col gap-2">
+                <div className="sylf-shimmer h-3.5 w-full rounded" />
+                <div className="sylf-shimmer h-3.5 w-5/6 rounded" />
+                <div className="sylf-shimmer h-3.5 w-2/3 rounded" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /* ─── Public Entrypoint ──────────────────────────────────────────────────── */
 
@@ -619,6 +736,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
   };
 
   const isStudioMode = mode === "customize" && isEffectiveSelf && Boolean(dossier && !dossier.isRestricted);
+  const isMobile = useIsMobileViewport();
   const profileStyle = useMemo(
     () => extractProfileStyle(dossier?.characterConfig),
     [dossier?.characterConfig]
@@ -645,7 +763,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
       />
 
       <motion.div
-        variants={modalDialogVariants}
+        variants={isMobile && !isStudioMode ? bottomSheetVariants : modalDialogVariants}
         initial="initial"
         animate="animate"
         exit="exit"
@@ -658,177 +776,209 @@ function PublicProfileModalBody({ username }: { username: string }) {
           </div>
         )}
 
-        {isLoading ? (
-          <div
-            className={`${styles.profileCard} ${styles.cardSolid} ${styles.borderSubtle}`}
-            style={{ padding: 56, alignItems: "center", justifyContent: "center" }}
-          >
-            <p style={{ fontSize: 13, color: "var(--ps-ink-muted, #94a3b8)" }}>
-              Accessing System Records...
-            </p>
-          </div>
-        ) : error ? (
-          <div
-            className={`${styles.profileCard} ${styles.cardSolid} ${styles.borderSubtle}`}
-            style={{ padding: 44, alignItems: "center", justifyContent: "center", gap: 14 }}
-          >
-            <p style={{ fontSize: 14, fontWeight: 600, color: "#f87171" }}>{error}</p>
-            <button type="button" onClick={closeProfile} className={styles.bannerActionBtn}>
-              Close
-            </button>
-          </div>
-        ) : dossier && dossier.isRestricted ? (
-          <div
-            className={`${styles.profileCard} ${styles.cardSolid} ${styles.borderSubtle}`}
-            style={{ padding: "48px 28px", alignItems: "center", textAlign: "center", gap: 12 }}
-          >
-            <button
-              type="button"
-              onClick={closeProfile}
-              className={`${styles.bannerActionBtn} ${styles.bannerIconBtn}`}
-              style={{ position: "absolute", top: 14, right: 14 }}
-              aria-label="Close Profile"
+        <AnimatePresence mode="wait">
+          {isLoading ? (
+            <motion.div
+              key="profile-skeleton"
+              variants={fadeVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="flex flex-col flex-1 min-h-0 w-full"
             >
-              <X size={16} />
-            </button>
-            <div
-              style={{
-                width: 60,
-                height: 60,
-                borderRadius: 16,
-                border: "1px solid var(--ps-line, rgba(255,255,255,0.16))",
-                background: "var(--ps-pill-bg, rgba(255,255,255,0.06))",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              <ProfileCardSkeleton onClose={closeProfile} />
+            </motion.div>
+          ) : error ? (
+            <motion.div
+              key="profile-error"
+              variants={fadeVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className={`${styles.profileCard} ${styles.cardSolid} ${styles.borderSubtle}`}
+              style={{ padding: 44, alignItems: "center", justifyContent: "center", gap: 14 }}
             >
-              <Lock size={26} />
-            </div>
-            <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Classified Scholar Dossier</h3>
-            <p style={{ margin: 0, maxWidth: 380, fontSize: 13, opacity: 0.78, lineHeight: 1.5 }}>
-              {relationship === "BLOCKED"
-                ? "You have blocked this scholar. Unblock them to restore profile access and interaction."
-                : "This scholar has set their profile visibility to private. Full stats and records are restricted."}
-            </p>
-            {permissions.canSendFriendRequest && relationship !== "BLOCKED" && (
+              <p style={{ fontSize: 14, fontWeight: 600, color: "#f87171" }}>{error}</p>
+              <button type="button" onClick={closeProfile} className={styles.bannerActionBtn}>
+                Close
+              </button>
+            </motion.div>
+          ) : dossier && dossier.isRestricted ? (
+            <motion.div
+              key="profile-restricted"
+              variants={fadeVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className={`${styles.profileCard} ${styles.cardSolid} ${styles.borderSubtle}`}
+              style={{ padding: "48px 28px", alignItems: "center", textAlign: "center", gap: 12 }}
+            >
               <button
                 type="button"
-                onClick={handleAddFriend}
-                disabled={actionLoading}
-                className={`${styles.bannerActionBtn} ${styles.bannerPrimaryBtn}`}
-                style={{ marginTop: 6 }}
+                onClick={closeProfile}
+                className={`${styles.bannerActionBtn} ${styles.bannerIconBtn}`}
+                style={{ position: "absolute", top: 14, right: 14 }}
+                aria-label="Close Profile"
               >
-                <UserPlus size={14} />
-                <span>Send Friend Request</span>
+                <X size={16} />
               </button>
-            )}
-          </div>
-        ) : dossier && isStudioMode ? (
-          <ProfileCustomizationStudio
-            user={{
-              id: dossier.id,
-              username: dossier.username,
-              name: dossier.name,
-              avatarUrl: dossier.avatarUrl,
-              bannerUrl: dossier.bannerUrl,
-              bio: dossier.bio,
-              hunterRank: dossier.hunterRank,
-              level: dossier.level,
-              streakDays: dossier.streakDays,
-              characterConfig: dossier.characterConfig,
-              socialLinks: dossier.socialLinks,
-              connectedAccounts: dossier.connectedAccounts,
-            }}
-            onClose={() => setMode("view")}
-            onSaved={(updated) => {
-              setDossier((prev) =>
-                prev
-                  ? {
-                      ...prev,
-                      avatarUrl: updated.avatarUrl !== undefined ? updated.avatarUrl : prev.avatarUrl,
-                      bannerUrl: updated.bannerUrl !== undefined ? updated.bannerUrl : prev.bannerUrl,
-                      bio: updated.bio !== undefined ? updated.bio : prev.bio,
-                      socialLinks: updated.socialLinks !== undefined ? updated.socialLinks : prev.socialLinks,
-                      characterConfig: updated.characterConfig,
-                    }
-                  : prev
-              );
-              invalidateClientCache(`profile:${username.toLowerCase()}`);
-              invalidateClientCache(`/api/profile/${username}`);
-              void refreshStats();
-              setMode("view");
-              showToast("Profile updated");
-            }}
-            renderPreview={(draft: ProfileStudioDraft) => (
-              <DiscordProfileCard
-                dossier={{
-                  ...dossier,
-                  avatarUrl: draft.avatarUrl,
-                  bannerUrl: draft.bannerUrl,
-                  bio: draft.bio,
-                  socialLinks: draft.socialLinks,
+              <div
+                style={{
+                  width: 60,
+                  height: 60,
+                  borderRadius: 16,
+                  border: "1px solid var(--ps-line, rgba(255,255,255,0.16))",
+                  background: "var(--ps-pill-bg, rgba(255,255,255,0.06))",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
-                style={draft.style}
-                isEffectiveSelf={true}
-                relationship="SELF"
+              >
+                <Lock size={26} />
+              </div>
+              <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Classified Scholar Dossier</h3>
+              <p style={{ margin: 0, maxWidth: 380, fontSize: 13, opacity: 0.78, lineHeight: 1.5 }}>
+                {relationship === "BLOCKED"
+                  ? "You have blocked this scholar. Unblock them to restore profile access and interaction."
+                  : "This scholar has set their profile visibility to private. Full stats and records are restricted."}
+              </p>
+              {permissions.canSendFriendRequest && relationship !== "BLOCKED" && (
+                <button
+                  type="button"
+                  onClick={handleAddFriend}
+                  disabled={actionLoading}
+                  className={`${styles.bannerActionBtn} ${styles.bannerPrimaryBtn}`}
+                  style={{ marginTop: 6 }}
+                >
+                  <UserPlus size={14} />
+                  <span>Send Friend Request</span>
+                </button>
+              )}
+            </motion.div>
+          ) : dossier && isStudioMode ? (
+            <motion.div
+              key="profile-studio"
+              variants={fadeVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="flex flex-col flex-1 min-h-0 w-full"
+            >
+              <ProfileCustomizationStudio
+                user={{
+                  id: dossier.id,
+                  username: dossier.username,
+                  name: dossier.name,
+                  avatarUrl: dossier.avatarUrl,
+                  bannerUrl: dossier.bannerUrl,
+                  bio: dossier.bio,
+                  hunterRank: dossier.hunterRank,
+                  level: dossier.level,
+                  streakDays: dossier.streakDays,
+                  characterConfig: dossier.characterConfig,
+                  socialLinks: dossier.socialLinks,
+                  connectedAccounts: dossier.connectedAccounts,
+                }}
+                onClose={() => setMode("view")}
+                onSaved={(updated) => {
+                  setDossier((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          avatarUrl: updated.avatarUrl !== undefined ? updated.avatarUrl : prev.avatarUrl,
+                          bannerUrl: updated.bannerUrl !== undefined ? updated.bannerUrl : prev.bannerUrl,
+                          bio: updated.bio !== undefined ? updated.bio : prev.bio,
+                          socialLinks: updated.socialLinks !== undefined ? updated.socialLinks : prev.socialLinks,
+                          characterConfig: updated.characterConfig,
+                        }
+                      : prev
+                  );
+                  invalidateClientCache(`profile:${username.toLowerCase()}`);
+                  invalidateClientCache(`/api/profile/${username}`);
+                  void refreshStats();
+                  setMode("view");
+                  showToast("Profile updated");
+                }}
+                renderPreview={(draft: ProfileStudioDraft) => (
+                  <DiscordProfileCard
+                    dossier={{
+                      ...dossier,
+                      avatarUrl: draft.avatarUrl,
+                      bannerUrl: draft.bannerUrl,
+                      bio: draft.bio,
+                      socialLinks: draft.socialLinks,
+                    }}
+                    style={draft.style}
+                    isEffectiveSelf={true}
+                    relationship="SELF"
+                    permissions={permissions}
+                    privacySettings={privacySettings}
+                    activeTab="OVERVIEW"
+                    onSelectTab={() => {}}
+                    nowMs={nowMs}
+                    previewMode={true}
+                    actionLoading={false}
+                    actionsMenuOpen={false}
+                    menuRef={menuRef}
+                    onToggleActionsMenu={() => {}}
+                    onClose={closeProfile}
+                    onOpenCustomize={() => {}}
+                    onSendMessage={handleSendMessage}
+                    onAddFriend={handleAddFriend}
+                    onOpenConfirm={setConfirmModal}
+                    selfCog={null}
+                    showTrain={false}
+                    onToggleTrain={() => {}}
+                    cogCurrency="sylph"
+                    onSelectCogCurrency={() => {}}
+                    cogBusy={null}
+                    cogFeedback={null}
+                    onCogInvest={handleCogInvest}
+                  />
+                )}
+              />
+            </motion.div>
+          ) : dossier ? (
+            <motion.div
+              key="profile-loaded"
+              variants={fadeVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="flex flex-col flex-1 min-h-0 w-full"
+            >
+              <DiscordProfileCard
+                dossier={dossier}
+                style={profileStyle}
+                isEffectiveSelf={isEffectiveSelf}
+                relationship={relationship}
                 permissions={permissions}
                 privacySettings={privacySettings}
-                activeTab="OVERVIEW"
-                onSelectTab={() => {}}
+                activeTab={activeTab}
+                onSelectTab={setActiveTab}
                 nowMs={nowMs}
-                previewMode={true}
-                actionLoading={false}
-                actionsMenuOpen={false}
+                previewMode={false}
+                actionLoading={actionLoading}
+                actionsMenuOpen={actionsMenuOpen}
                 menuRef={menuRef}
-                onToggleActionsMenu={() => {}}
+                onToggleActionsMenu={() => setActionsMenuOpen((prev) => !prev)}
                 onClose={closeProfile}
-                onOpenCustomize={() => {}}
+                onOpenCustomize={() => setMode("customize")}
                 onSendMessage={handleSendMessage}
                 onAddFriend={handleAddFriend}
                 onOpenConfirm={setConfirmModal}
-                selfCog={null}
-                showTrain={false}
-                onToggleTrain={() => {}}
-                cogCurrency="sylph"
-                onSelectCogCurrency={() => {}}
-                cogBusy={null}
-                cogFeedback={null}
+                selfCog={selfCog}
+                showTrain={showTrain}
+                onToggleTrain={() => setShowTrain((prev) => !prev)}
+                cogCurrency={cogCurrency}
+                onSelectCogCurrency={setCogCurrency}
+                cogBusy={cogBusy}
+                cogFeedback={cogFeedback}
                 onCogInvest={handleCogInvest}
               />
-            )}
-          />
-        ) : dossier ? (
-          <DiscordProfileCard
-            dossier={dossier}
-            style={profileStyle}
-            isEffectiveSelf={isEffectiveSelf}
-            relationship={relationship}
-            permissions={permissions}
-            privacySettings={privacySettings}
-            activeTab={activeTab}
-            onSelectTab={setActiveTab}
-            nowMs={nowMs}
-            previewMode={false}
-            actionLoading={actionLoading}
-            actionsMenuOpen={actionsMenuOpen}
-            menuRef={menuRef}
-            onToggleActionsMenu={() => setActionsMenuOpen((prev) => !prev)}
-            onClose={closeProfile}
-            onOpenCustomize={() => setMode("customize")}
-            onSendMessage={handleSendMessage}
-            onAddFriend={handleAddFriend}
-            onOpenConfirm={setConfirmModal}
-            selfCog={selfCog}
-            showTrain={showTrain}
-            onToggleTrain={() => setShowTrain((prev) => !prev)}
-            cogCurrency={cogCurrency}
-            onSelectCogCurrency={setCogCurrency}
-            cogBusy={cogBusy}
-            cogFeedback={cogFeedback}
-            onCogInvest={handleCogInvest}
-          />
-        ) : null}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
 
         <ConfirmationModal
           isOpen={confirmModal.isOpen}

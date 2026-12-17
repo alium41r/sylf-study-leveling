@@ -1,6 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import {
+  MOTION_DURATION,
+  MOTION_EASE,
+  MOTION_SPRING,
+  backdropVariants,
+  bottomSheetVariants,
+} from "@/lib/motion";
 import {
   ArrowDown,
   ArrowLeft,
@@ -191,6 +199,10 @@ function ServerChannelStageInner({
 
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
+  const reducedMotion = useReducedMotion() ?? false;
+  const [initialMessageIds] = useState<Set<string>>(
+    () => new Set((server.messages[channel.id] ?? []).map((m) => m.id))
+  );
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
@@ -411,7 +423,10 @@ function ServerChannelStageInner({
   const effectiveReactions = reactionsByMessageId ?? localReactions;
 
   return (
-    <section
+    <motion.section
+      initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
       className={`${styles.stageRoot} ${styles.interfaceText}`}
       aria-labelledby="server-channel-heading"
     >
@@ -504,41 +519,50 @@ function ServerChannelStageInner({
       ) : (
         <>
           {/* In-channel search bar */}
-          {searchOpen && (
-            <div className={styles.channelSearchBar}>
-              <div className="relative flex-1 max-w-sm">
-                <Search size={14} className={styles.searchInsetIcon} aria-hidden="true" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Search #${channel.name}...`}
-                  aria-label={`Search ${channel.name}`}
-                  autoFocus
-                  className={styles.searchInset}
-                />
+          <AnimatePresence initial={false}>
+            {searchOpen && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, height: 0, y: -4 }}
+                animate={{ opacity: 1, height: "auto", y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: -4 }}
+                transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+                style={{ overflow: "hidden" }}
+                className={styles.channelSearchBar}
+              >
+                <div className="relative flex-1 max-w-sm">
+                  <Search size={14} className={styles.searchInsetIcon} aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Search #${channel.name}...`}
+                    aria-label={`Search ${channel.name}`}
+                    autoFocus
+                    className={styles.searchInset}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className={styles.searchClearBtn}
+                      aria-label="Clear channel search"
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </div>
                 {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className={styles.searchClearBtn}
-                    aria-label="Clear channel search"
+                  <span
+                    className={`${styles.instrumentReadout} text-[12px]`}
+                    style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                   >
-                    <X size={12} />
-                  </button>
+                    {filteredMessages.length} match
+                    {filteredMessages.length === 1 ? "" : "es"}
+                  </span>
                 )}
-              </div>
-              {searchQuery && (
-                <span
-                  className={`${styles.instrumentReadout} text-[12px]`}
-                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                >
-                  {filteredMessages.length} match
-                  {filteredMessages.length === 1 ? "" : "es"}
-                </span>
-              )}
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Pinned Messages Banner */}
           {pinnedMessages.length > 0 && (
@@ -554,36 +578,45 @@ function ServerChannelStageInner({
                 </span>
                 {pinsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </button>
-              {pinsExpanded && (
-                <div className={styles.pinnedBannerList}>
-                  {pinnedMessages.map((pin) => (
-                    <div key={pin.id} className={styles.pinnedBannerItem}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          scrollToMessage(String(pin.id));
-                          setPinsExpanded(false);
-                        }}
-                        className="flex-1 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer truncate"
-                        style={{ color: "var(--aloft-ink, var(--text-primary))" }}
-                      >
-                        <strong className="mr-1.5">{pin.authorName}:</strong>
-                        <span style={{ color: "var(--aloft-ink-soft, var(--text-secondary))" }}>
-                          {pin.content}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUnpinById(String(pin.id))}
-                        className={styles.sectionPlusBtn}
-                        aria-label="Unpin message"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence initial={false}>
+                {pinsExpanded && (
+                  <motion.div
+                    initial={reducedMotion ? false : { opacity: 0, height: 0, y: -4 }}
+                    animate={{ opacity: 1, height: "auto", y: 0 }}
+                    exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: -4 }}
+                    transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+                    style={{ overflow: "hidden" }}
+                    className={styles.pinnedBannerList}
+                  >
+                    {pinnedMessages.map((pin) => (
+                      <div key={pin.id} className={styles.pinnedBannerItem}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            scrollToMessage(String(pin.id));
+                            setPinsExpanded(false);
+                          }}
+                          className="flex-1 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer truncate"
+                          style={{ color: "var(--aloft-ink, var(--text-primary))" }}
+                        >
+                          <strong className="mr-1.5">{pin.authorName}:</strong>
+                          <span style={{ color: "var(--aloft-ink-soft, var(--text-secondary))" }}>
+                            {pin.content}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUnpinById(String(pin.id))}
+                          className={styles.sectionPlusBtn}
+                          aria-label="Unpin message"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 
@@ -666,8 +699,15 @@ function ServerChannelStageInner({
                       </div>
                     )}
 
-                    <div
+                    <motion.div
                       id={`srv-msg-${msg.id}`}
+                      initial={
+                        !initialMessageIds.has(msg.id) && !reducedMotion
+                          ? { opacity: 0, y: 10, scale: 0.98 }
+                          : false
+                      }
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={MOTION_SPRING.snappy}
                       onTouchStart={() => {
                         clearLongPress();
                         longPressRef.current = setTimeout(() => {
@@ -683,7 +723,7 @@ function ServerChannelStageInner({
                         setActionSheetMsg(msg);
                       }}
                       className={`${styles.messageRow} ${
-                        !isGrouped ? styles.messageGroupStart : ""
+                        isGrouped ? styles.messageRowGrouped : styles.messageGroupStart
                       } ${highlightedMsgId === msg.id ? styles.messageFlashHighlight : ""}`}
                     >
                       {/* Hover Actions (Desktop) */}
@@ -780,7 +820,7 @@ function ServerChannelStageInner({
                         <button
                           type="button"
                           onClick={() => onOpenProfile?.(msg.authorUsername)}
-                          className="bg-transparent border-0 p-0 cursor-pointer shrink-0 mt-0.5"
+                          className={styles.messageAvatarBtn}
                           aria-label={`View ${displayName} profile`}
                         >
                           <UserAvatar
@@ -854,7 +894,7 @@ function ServerChannelStageInner({
                         )}
 
                         <p
-                          className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words"
+                          className="m-0 text-[13.5px] leading-[1.45] whitespace-pre-wrap break-words"
                           style={{ color: "var(--aloft-ink, var(--text-primary))" }}
                         >
                           {msg.content}
@@ -870,29 +910,36 @@ function ServerChannelStageInner({
 
                         {reactionEntries.length > 0 && (
                           <div className={styles.reactionRow}>
-                            {reactionEntries.map(([emoji, users]) => {
-                              const reacted = users.includes(currentUserId ?? 0);
-                              return (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={() => handleToggleReaction(msg.id, emoji)}
-                                  className={`${styles.reactionPill} ${
-                                    reacted ? styles.reactionPillActive : ""
-                                  }`}
-                                  aria-pressed={reacted}
-                                >
-                                  <span>{emoji}</span>
-                                  <span className={styles.instrumentReadout}>
-                                    {users.length}
-                                  </span>
-                                </button>
-                              );
-                            })}
+                            <AnimatePresence initial={false}>
+                              {reactionEntries.map(([emoji, users]) => {
+                                const reacted = users.includes(currentUserId ?? 0);
+                                return (
+                                  <motion.button
+                                    key={emoji}
+                                    type="button"
+                                    initial={reducedMotion ? false : { opacity: 0, scale: 0.82 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={reducedMotion ? undefined : { opacity: 0, scale: 0.82 }}
+                                    whileTap={reducedMotion ? undefined : { scale: 0.92 }}
+                                    transition={MOTION_SPRING.snappy}
+                                    onClick={() => handleToggleReaction(msg.id, emoji)}
+                                    className={`${styles.reactionPill} ${
+                                      reacted ? styles.reactionPillActive : ""
+                                    }`}
+                                    aria-pressed={reacted}
+                                  >
+                                    <span>{emoji}</span>
+                                    <span className={styles.instrumentReadout}>
+                                      {users.length}
+                                    </span>
+                                  </motion.button>
+                                );
+                              })}
+                            </AnimatePresence>
                           </div>
                         )}
                       </div>
-                    </div>
+                    </motion.div>
                   </React.Fragment>
                 );
               })
@@ -901,119 +948,152 @@ function ServerChannelStageInner({
           </div>
 
           {/* Floating Scroll-to-Bottom Pill */}
-          {isScrolledUp && (
-            <div className={styles.scrollBottomWrap}>
-              <button
-                type="button"
-                onClick={scrollToLatest}
-                className={styles.scrollBottomPill}
+          <AnimatePresence>
+            {isScrolledUp && (
+              <motion.div
+                initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 12, scale: 0.95 }}
+                transition={MOTION_SPRING.popover}
+                className={styles.scrollBottomWrap}
               >
-                <ArrowDown size={14} />
-                <span>Jump to latest</span>
-                {unreadWhileScrolled > 0 && (
-                  <span className={styles.scrollBottomBadge}>
-                    {unreadWhileScrolled}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  onClick={scrollToLatest}
+                  className={styles.scrollBottomPill}
+                >
+                  <ArrowDown size={14} />
+                  <span>Jump to latest</span>
+                  {unreadWhileScrolled > 0 && (
+                    <span className={styles.scrollBottomBadge}>
+                      {unreadWhileScrolled}
+                    </span>
+                  )}
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Composer */}
           <div className={styles.composerWrap}>
-            {(replyingTo || editingMessage) && (
-              <div className={styles.composerBanner}>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {editingMessage ? (
-                    <>
-                      <Edit2 size={13} className="shrink-0" />
-                      <span className="font-semibold">Editing message</span>
-                    </>
-                  ) : (
-                    <>
-                      <CornerUpLeft size={13} className="shrink-0" />
-                      <span>Replying to</span>
-                      <strong className="truncate">
-                        {server.nicknames[replyingTo!.authorId] ||
-                          replyingTo!.authorName ||
-                          replyingTo!.authorUsername}
-                        :
-                      </strong>
-                      <span className="truncate opacity-80">{replyingTo!.content}</span>
-                    </>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReplyingTo(null);
-                    if (editingMessage) {
-                      setEditingMessage(null);
-                      setDraft("");
-                    }
-                  }}
-                  className={styles.sectionPlusBtn}
-                  aria-label="Cancel"
+            <AnimatePresence initial={false}>
+              {(replyingTo || editingMessage) && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, height: 0, y: 6 }}
+                  animate={{ opacity: 1, height: "auto", y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, height: 0, y: 6 }}
+                  transition={{ duration: MOTION_DURATION.fast, ease: MOTION_EASE.sylf }}
+                  style={{ overflow: "hidden" }}
                 >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            {quickInsertOpen && (
-              <div className={styles.quickInsertPopover}>
-                {QUICK_INSERTS.map((item) => {
-                  const Icon = item.icon;
-                  return (
+                  <div className={styles.composerBanner}>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {editingMessage ? (
+                        <>
+                          <Edit2 size={13} className="shrink-0" />
+                          <span className="font-semibold">Editing message</span>
+                        </>
+                      ) : (
+                        <>
+                          <CornerUpLeft size={13} className="shrink-0" />
+                          <span>Replying to</span>
+                          <strong className="truncate">
+                            {server.nicknames[replyingTo!.authorId] ||
+                              replyingTo!.authorName ||
+                              replyingTo!.authorUsername}
+                            :
+                          </strong>
+                          <span className="truncate opacity-80">{replyingTo!.content}</span>
+                        </>
+                      )}
+                    </div>
                     <button
-                      key={item.id}
                       type="button"
                       onClick={() => {
-                        setDraft((prev) =>
-                          prev.trim() ? `${prev}\n${item.template}` : item.template
-                        );
-                        setQuickInsertOpen(false);
-                        textareaRef.current?.focus();
+                        setReplyingTo(null);
+                        if (editingMessage) {
+                          setEditingMessage(null);
+                          setDraft("");
+                        }
                       }}
-                      className={styles.quickInsertItem}
+                      className={styles.sectionPlusBtn}
+                      aria-label="Cancel"
                     >
-                      <Icon
-                        size={15}
-                        style={{
-                          color:
-                            "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))",
+                      <X size={14} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+              {quickInsertOpen && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
+                  transition={MOTION_SPRING.popover}
+                  style={{ transformOrigin: "bottom left" }}
+                  className={styles.quickInsertPopover}
+                >
+                  {QUICK_INSERTS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDraft((prev) =>
+                            prev.trim() ? `${prev}\n${item.template}` : item.template
+                          );
+                          setQuickInsertOpen(false);
+                          textareaRef.current?.focus();
                         }}
-                      />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                        className={styles.quickInsertItem}
+                      >
+                        <Icon
+                          size={15}
+                          style={{
+                            color:
+                              "var(--aloft-accent-ink, var(--accent-text-light, var(--accent-primary)))",
+                          }}
+                        />
+                        <span>{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {composerEmojiOpen && (
-              <div
-                className={styles.quickInsertPopover}
-                style={{ left: "auto", right: 12, width: "auto" }}
-              >
-                <div className="flex items-center gap-1 p-1">
-                  {QUICK_EMOJIS.map((emoji) => (
-                    <button
-                      key={emoji}
-                      type="button"
-                      onClick={() => {
-                        setDraft((prev) => prev + emoji);
-                        setComposerEmojiOpen(false);
-                        textareaRef.current?.focus();
-                      }}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center text-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer border-0 bg-transparent"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <AnimatePresence>
+              {composerEmojiOpen && (
+                <motion.div
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.94, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, scale: 0.94, y: 8 }}
+                  transition={MOTION_SPRING.popover}
+                  className={styles.quickInsertPopover}
+                  style={{ left: "auto", right: 12, width: "auto", transformOrigin: "bottom right" }}
+                >
+                  <div className="flex items-center gap-1 p-1">
+                    {QUICK_EMOJIS.map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setDraft((prev) => prev + emoji);
+                          setComposerEmojiOpen(false);
+                          textareaRef.current?.focus();
+                        }}
+                        className="w-9 h-9 rounded-lg flex items-center justify-center text-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer border-0 bg-transparent"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <form onSubmit={handleSubmit} className={styles.composerForm}>
               <button
@@ -1058,31 +1138,42 @@ function ServerChannelStageInner({
                 <SmilePlus size={18} />
               </button>
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={!draft.trim()}
-                className={styles.btnAccent}
+                whileTap={draft.trim() && !reducedMotion ? { scale: 0.92 } : undefined}
+                transition={MOTION_SPRING.snappy}
+                className={`${styles.btnAccent} transition-all duration-150`}
                 style={{ height: 32, padding: "0 12px" }}
                 aria-label="Send message"
               >
                 <SendHorizontal size={14} />
-              </button>
+              </motion.button>
             </form>
           </div>
 
           {/* Mobile Touch-First Message Action Sheet */}
-          {actionSheetMsg && (
-            <div
-              className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
-              onClick={() => {
-                setActionSheetMsg(null);
-                setConfirmDeleteId(null);
-              }}
-            >
-              <div
-                className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
-                onClick={(e) => e.stopPropagation()}
+          <AnimatePresence>
+            {actionSheetMsg && (
+              <motion.div
+                variants={backdropVariants}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
+                onClick={() => {
+                  setActionSheetMsg(null);
+                  setConfirmDeleteId(null);
+                }}
               >
+                <motion.div
+                  variants={bottomSheetVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
+                  onClick={(e) => e.stopPropagation()}
+                >
                 <div className="flex items-center justify-between gap-1 p-1.5 rounded-2xl bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]">
                   {QUICK_EMOJIS.map((emoji) => (
                     <button
@@ -1186,11 +1277,12 @@ function ServerChannelStageInner({
                       </button>
                     ))}
                 </div>
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </>
       )}
-    </section>
+    </motion.section>
   );
 }

@@ -236,6 +236,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .nameRow {
@@ -243,6 +244,8 @@
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  word-break: break-word;
 }
 
 .handlePronouns {
@@ -385,6 +388,11 @@
   padding-bottom: 10px;
   border-bottom: 1px solid var(--ps-line, rgba(255, 255, 255, 0.14));
   overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabsBar::-webkit-scrollbar {
+  display: none;
 }
 
 .tabBtn {
@@ -488,19 +496,97 @@ a.socialChip:hover {
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
+/* ─── Shimmer Loading Skeleton ──────────────────────────────────────────── */
+
+.skeletonCard {
+  background: var(--aloft-plane, var(--surface-1));
+}
+
+.skeletonBanner {
+  width: 100%;
+  height: 188px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.skeletonAvatarRing {
+  width: 114px;
+  height: 114px;
+  border-radius: 9999px;
+  padding: 5px;
+  background: var(--aloft-plane, var(--surface-1));
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.skeletonAvatarCircle {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+}
+
+@media (max-width: 767px) {
   .modalOverlay {
-    padding:
-      max(8px, env(safe-area-inset-top))
-      max(8px, env(safe-area-inset-right))
-      max(8px, env(safe-area-inset-bottom))
-      max(8px, env(safe-area-inset-left));
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .modalShell {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
   }
 
   /* Studio fills the phone screen instead of floating at 92% height. */
   .modalShellStudio {
     height: 100%;
     max-height: none;
+    border-radius: 0;
+  }
+
+  .cardScroll {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+@media (max-width: 640px) {
+  .skeletonBanner {
+    height: 148px;
+  }
+
+  .skeletonAvatarRing {
+    width: 98px;
+    height: 98px;
+  }
+
+  .floatingControls {
+    top: 10px;
+    right: 10px;
+    left: 10px;
+    gap: 6px;
+  }
+
+  .bannerActionBtn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .bannerIconBtn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .avatarIdentityHeader {
+    margin-top: -46px;
+    gap: 10px;
+  }
+
+  .thoughtAnchor {
+    min-width: 120px;
   }
 
   .cardInnerPad {

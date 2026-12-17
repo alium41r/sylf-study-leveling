@@ -299,6 +299,10 @@ export interface SocialRoomsContextValue {
   browseSpace: MobileBrowseSpace;
   setBrowseSpace: (space: MobileBrowseSpace) => void;
   returnToMobileBrowse: () => void;
+  swipeTargetView: SocialView | null;
+  hasSwipeableChat: boolean;
+  prepareMobileSwipeChat: () => void;
+  openSwipeTargetChat: () => void;
   pendingInviteCode: string | null;
   setPendingInviteCode: (code: string | null) => void;
 
@@ -431,6 +435,14 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     return "browse";
   });
   const [browseSpace, setBrowseSpace] = useState<MobileBrowseSpace>({ kind: "dms" });
+  const [lastDmConversationId, setLastDmConversationId] = useState<number | null>(() => {
+    if (chatParam) {
+      const parsedId = Number(chatParam);
+      if (Number.isSafeInteger(parsedId) && parsedId > 0) return parsedId;
+    }
+    return null;
+  });
+  const [lastChannelByServer, setLastChannelByServer] = useState<Record<string, string>>({});
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => inviteParam);
 
   const lastSyncedQueryKeyRef = useRef<string>(currentQueryKey);
@@ -843,9 +855,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       setMobileDrawerOpen(false);
       if (view.kind === "dm") {
         setBrowseSpace({ kind: "dms" });
+        setLastDmConversationId(view.conversationId);
         setMobileScreen("chat");
       } else if (view.kind === "server") {
         setBrowseSpace({ kind: "server", serverId: view.serverId });
+        setLastChannelByServer((prev) =>
+          prev[view.serverId] === view.channelId
+            ? prev
+            : { ...prev, [view.serverId]: view.channelId }
+        );
         setMobileScreen("chat");
       } else {
         setMobileScreen("browse");
@@ -891,6 +909,90 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     },
     [servers, setActiveView]
   );
+
+  const swipeTargetView = useMemo<SocialView | null>(() => {
+    if (browseSpace.kind === "server") {
+      const server = servers.find((s) => s.id === browseSpace.serverId);
+      if (!server) return null;
+      const allChannelIds = new Set(
+        server.categories.flatMap((cat) => cat.channels.map((ch) => ch.id))
+      );
+      let channelId: string | undefined;
+      if (
+        activeView.kind === "server" &&
+        activeView.serverId === server.id &&
+        allChannelIds.has(activeView.channelId)
+      ) {
+        channelId = activeView.channelId;
+      } else if (
+        lastChannelByServer[server.id] &&
+        allChannelIds.has(lastChannelByServer[server.id])
+      ) {
+        channelId = lastChannelByServer[server.id];
+      } else {
+        channelId = server.categories.find((c) => c.channels.length > 0)?.channels[0]?.id;
+      }
+      return channelId ? { kind: "server", serverId: server.id, channelId } : null;
+    }
+
+    if (
+      activeView.kind === "dm" &&
+      conversationsLive.some((c) => c.id === activeView.conversationId)
+    ) {
+      return { kind: "dm", conversationId: activeView.conversationId };
+    }
+    if (
+      lastDmConversationId !== null &&
+      conversationsLive.some((c) => c.id === lastDmConversationId)
+    ) {
+      return { kind: "dm", conversationId: lastDmConversationId };
+    }
+    if (conversationsLive.length > 0) {
+      return { kind: "dm", conversationId: conversationsLive[0].id };
+    }
+    return null;
+  }, [
+    browseSpace,
+    servers,
+    activeView,
+    lastChannelByServer,
+    conversationsLive,
+    lastDmConversationId,
+  ]);
+
+  const hasSwipeableChat = swipeTargetView !== null;
+
+  const prepareMobileSwipeChat = useCallback(() => {
+    if (!swipeTargetView) return;
+    setFocusPartyView(false);
+    setActiveViewState((prev) => {
+      if (
+        prev.kind === "dm" &&
+        swipeTargetView.kind === "dm" &&
+        prev.conversationId === swipeTargetView.conversationId
+      ) {
+        return prev;
+      }
+      if (
+        prev.kind === "server" &&
+        swipeTargetView.kind === "server" &&
+        prev.serverId === swipeTargetView.serverId &&
+        prev.channelId === swipeTargetView.channelId
+      ) {
+        return prev;
+      }
+      return swipeTargetView;
+    });
+  }, [swipeTargetView]);
+
+  const openSwipeTargetChat = useCallback(() => {
+    if (!swipeTargetView) return;
+    if (swipeTargetView.kind === "server") {
+      openServerChannelView(swipeTargetView.serverId, swipeTargetView.channelId);
+    } else if (swipeTargetView.kind === "dm") {
+      openDmView(swipeTargetView.conversationId);
+    }
+  }, [swipeTargetView, openServerChannelView, openDmView]);
 
   const startDmWithFriend = useCallback(
     async (friendId: number): Promise<number | null> => {
@@ -1457,6 +1559,10 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       browseSpace,
       setBrowseSpace,
       returnToMobileBrowse,
+      swipeTargetView,
+      hasSwipeableChat,
+      prepareMobileSwipeChat,
+      openSwipeTargetChat,
       pendingInviteCode,
       setPendingInviteCode,
       folders,
@@ -1555,6 +1661,10 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       mobileScreen,
       browseSpace,
       returnToMobileBrowse,
+      swipeTargetView,
+      hasSwipeableChat,
+      prepareMobileSwipeChat,
+      openSwipeTargetChat,
       pendingInviteCode,
       folders,
       addFolder,

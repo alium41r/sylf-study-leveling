@@ -592,7 +592,7 @@ export default function FocusToolsDock({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[10px] font-bold tracking-wider uppercase font-sans text-text-muted/70">
-                        Session Controls
+                        <span data-simple-hide>Session </span>Controls
                       </span>
                       <button
                         onClick={handleHideClick}
@@ -941,7 +941,7 @@ export default function FocusToolsDock({
                               </span>
                             )}
                           </div>
-                          <span className="text-xs text-text-muted">
+                          <span data-simple-hide className="text-xs text-text-muted">
                             {item.description}
                           </span>
                         </div>

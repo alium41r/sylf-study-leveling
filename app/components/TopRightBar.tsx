@@ -91,7 +91,7 @@ export default function TopRightBar() {
     };
   }, []);
 
-  if (simple || !user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
+  if (!user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
     return null;
   }
 
@@ -127,7 +127,7 @@ export default function TopRightBar() {
         right: "max(1.25rem, env(safe-area-inset-right, 0px))",
       }}
     >
-      {isDashboard && (
+      {isDashboard && !simple && (
         <>
           {/* ─── Sylph Badge ───────────────────────────────────── */}
           <div

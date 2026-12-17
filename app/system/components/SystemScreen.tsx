@@ -461,7 +461,7 @@ export function SystemScreen() {
                   <span className={styles.triggerBadge}>{sessions.length}</span>
                 </button>
               )}
-              {!simple && <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />}
+              <ImmersiveModeButton variant="header-pill" className="hidden md:inline-flex" />
             </div>
           </div>
         </header>

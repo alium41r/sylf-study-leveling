@@ -174,3 +174,6 @@
     height: 11px;
   }
 }
+
+/* Super Simple Today: drop the handle line; level and rank stay in .meta. */
+.compact .handle { display: none; }

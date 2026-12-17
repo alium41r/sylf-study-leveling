@@ -697,12 +697,10 @@ export default function StudentPlannerWorkspace({
               </span>
             </button>
           )}
-          {!simple && (
-            <ImmersiveModeButton
-              variant="header-pill"
-              className="hidden md:inline-flex"
-            />
-          )}
+          <ImmersiveModeButton
+            variant="header-pill"
+            className="hidden md:inline-flex"
+          />
         </header>
 
         {switcher && (

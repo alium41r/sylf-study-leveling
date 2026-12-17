@@ -101,7 +101,9 @@ describe("MobileBottomNav", () => {
   const destinations = () =>
     Array.from(document.querySelectorAll("[data-destination]")).map((el) => el.getAttribute("data-destination"));
 
-  it("shows exactly the five simple destinations in every Space when on", () => {
+  const SIMPLE_TABS = { home: ["today", "objectives", "timer", "social"], workspace: ["notes", "sylvie"] } as const;
+
+  it("shows only the simple destinations of the current Space when on", () => {
     on(true);
     for (const space of ["home", "workspace"] as const) {
       const { unmount } = render(
@@ -109,8 +111,8 @@ describe("MobileBottomNav", () => {
           <MobileBottomNav space={space} {...props} />
         </SettingsProvider>,
       );
-      expect(screen.getByRole("navigation", { name: "Navigation" })).toBeTruthy();
-      expect(destinations()).toEqual(["today", "timer", "objectives", "notes", "social"]);
+      expect(screen.getByRole("navigation", { name: /navigation/i })).toBeTruthy();
+      expect(destinations()).toEqual([...SIMPLE_TABS[space]]);
       unmount();
     }
   });
@@ -131,7 +133,7 @@ describe("MobileBottomNav", () => {
     );
     const workspaceTabs = destinations();
     expect(homeTabs).not.toEqual(workspaceTabs);
-    expect(homeTabs).not.toEqual(["today", "timer", "objectives", "notes", "social"]);
+    expect(homeTabs).toContain("calendar");
   });
 
   it("swaps to the simple tabs when the mode turns on after mount (as it does after hydration)", async () => {
@@ -140,11 +142,11 @@ describe("MobileBottomNav", () => {
         <MobileBottomNav space="home" {...props} />
       </SettingsProvider>,
     );
-    expect(destinations()).not.toEqual(["today", "timer", "objectives", "notes", "social"]);
+    expect(destinations()).toContain("calendar");
     act(() => setSuperSimple(true));
     // Behaviour guard only: jsdom finishes exit animations at once, so the real-browser case (Space tabs stranded behind
     // a pending "wait" exit after hydration) is covered by keying AnimatePresence in MobileBottomNav, checked in a browser.
-    await vi.waitFor(() => expect(destinations()).toEqual(["today", "timer", "objectives", "notes", "social"]));
+    await vi.waitFor(() => expect(destinations()).toEqual(["today", "objectives", "timer", "social"]));
   });
 });
 

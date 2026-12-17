@@ -31,19 +31,19 @@ export interface ProfileIdentity {
   activeSessionStartedAt?: string | null;
 }
 
-export function ProfileIdentityCard({ user }: { user: ProfileIdentity }) {
+export function ProfileIdentityCard({ user, compact = false }: { user: ProfileIdentity; compact?: boolean }) {
   const { openProfile } = useProfileModal();
   const style = useMemo(() => extractProfileStyle(user.characterConfig), [user.characterConfig]);
   const vars = useMemo(() => compileProfileStyleVars(style), [style]);
   const display = user.name?.trim() || user.username || "Scholar";
   const username = user.username;
   return (
-    <div className={`${styles.card} ${profileCardSkinClass(style)}`} style={vars as CSSProperties}>
+    <div className={`${styles.card} ${profileCardSkinClass(style)} ${compact ? styles.compact : ""}`} style={vars as CSSProperties}>
       <ProfileBackgroundLayer style={style} />
       <ProfileEffectLayer effect={style.profileEffect} density={style.effectDensity} surface={profileSurfaceTone(style)} accent={style.accentColor ?? style.nameColor} />
       <div className={styles.inner}>
         <div className={styles.bannerWrap}>
-          <ProfileBanner bannerUrl={user.bannerUrl} style={style} height={84} />
+          <ProfileBanner bannerUrl={user.bannerUrl} style={style} height={compact ? 56 : 84} />
         </div>
         <div className={styles.body}>
           {username ? (

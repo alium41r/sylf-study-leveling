@@ -203,6 +203,22 @@ export function DashboardScreen() {
             </div>
           </header>
 
+          <section aria-label="Profile">
+            <ProfileIdentityCard user={user} compact />
+            <div
+              className={styles.progressWell}
+              style={{ marginTop: "0.75rem" }}
+              role="progressbar"
+              aria-label="Experience"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={expPercent}
+              aria-valuetext={`${currentXP} of ${xpToNextLevel} XP, ${expPercent}%`}
+            >
+              <div className={styles.expFill} style={{ width: `${expPercent}%` }} />
+            </div>
+          </section>
+
           <section className={styles.simpleNumbers} aria-label="Today">
             <div className={styles.simpleNumber}>
               <p className={styles.simpleNumberValue}>{formatFocusMinutes(user.todayStudyMinutes)}</p>

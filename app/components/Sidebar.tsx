@@ -33,7 +33,7 @@ import {
   type SpaceDestination,
   type SpaceId,
 } from "@/lib/spaces-navigation";
-import { simpleDestinations } from "@/lib/super-simple";
+import { simpleDestinationsFor } from "@/lib/super-simple";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { useSpaces, useSpaceShortcuts } from "./spaces/useSpaces";
 import { SpacesSwitcher, SWITCHER_CONTROL, SWITCHER_TOP } from "./spaces/SpacesSwitcher";
@@ -143,9 +143,7 @@ function SpaceRail({
   destinations,
   active,
   userId,
-  simple = false,
 }: {
-  simple?: boolean;
   space: SpaceId;
   direction: number;
   destinations: SpaceDestination[];
@@ -156,7 +154,7 @@ function SpaceRail({
   const index = active ? destinations.findIndex((destination) => destination.id === active.id) : -1;
   const focusIndex = index >= 0 ? index : 0;
   return (
-    <nav aria-label={simple ? "Pages" : `${SPACE_LABELS[space]} pages`} data-space-rail={simple ? "simple" : space} onKeyDown={rovingKeyDown("vertical")} className="my-auto w-full">
+    <nav aria-label={`${SPACE_LABELS[space]} pages`} data-space-rail={space} onKeyDown={rovingKeyDown("vertical")} className="my-auto w-full">
     <motion.div
       className="relative flex w-full flex-col items-center"
       style={{ gap: RAIL_GAP }}
@@ -238,7 +236,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   const spaces = useSpaces({ userId: user?.id, isAdmin, resources });
   const { simple } = useSuperSimple();
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  useSpaceShortcuts(!mobile && !simple && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
+  useSpaceShortcuts(!mobile && Boolean(user), spaces.hrefFor, spaces.space, () => setSwitcherOpen(false));
 
   // The rail belongs to its Space: a new Space's rail arrives from the side it sits on in the switcher.
   const [railStage, setRailStage] = useState<{ space: SpaceId; direction: number }>({ space: spaces.space, direction: 0 });
@@ -936,19 +934,14 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         }}
       >
         {/* Room for the Spaces icon, which sits above the rail in the same column. */}
-        <div
-          aria-hidden="true"
-          className="shrink-0"
-          style={{ height: simple ? "calc(16px + env(safe-area-inset-top, 0px))" : `calc(${SWITCHER_TOP + SWITCHER_CONTROL + 16}px + env(safe-area-inset-top, 0px))` }}
-        />
+        <div aria-hidden="true" className="shrink-0" style={{ height: `calc(${SWITCHER_TOP + SWITCHER_CONTROL + 16}px + env(safe-area-inset-top, 0px))` }} />
 
         <div className="sidebar-scroll flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden py-2">
           <SpaceRail
-            key={simple ? "simple" : railStage.space}
+            key={railStage.space}
             space={railStage.space}
-            simple={simple}
             direction={railStage.direction}
-            destinations={simple ? simpleDestinations({ isAdmin, resources }) : destinationsFor(spaces.space, { isAdmin, resources })}
+            destinations={simple ? simpleDestinationsFor(spaces.space, { isAdmin, resources }) : destinationsFor(spaces.space, { isAdmin, resources })}
             active={spaces.destination}
             userId={user?.id}
           />
@@ -1071,10 +1064,10 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         </div>
 
         {/* A Space change is announced, as Native's switcher does. */}
-        {!simple && <span className="sr-only" aria-live="polite">{SPACE_LABELS[spaces.space]}</span>}
+        <span className="sr-only" aria-live="polite">{SPACE_LABELS[spaces.space]}</span>
       </aside>
 
-      {!simple && <SpacesSwitcher current={spaces.space} hrefFor={spaces.hrefFor} open={switcherOpen} onOpenChange={setSwitcherOpen} />}
+      <SpacesSwitcher current={spaces.space} hrefFor={spaces.hrefFor} open={switcherOpen} onOpenChange={setSwitcherOpen} />
     </>
   );
 }

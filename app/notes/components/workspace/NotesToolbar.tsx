@@ -144,7 +144,7 @@ export default function NotesToolbar(p: Props) {
       {p.insert?.length ? <span data-simple-hide style={{ display: "contents" }}><IconMenu label="Insert" icon={<Plus size={18} aria-hidden />} items={p.insert} /></span> : null}
       <Icon label="Pages" icon={p.pages.open ? <PanelRight size={17} aria-hidden /> : <Layers3 size={17} aria-hidden />} pressed={p.pages.open} onClick={p.pages.toggle} />
       <IconMenu label="More" icon={<Ellipsis size={18} aria-hidden />} items={p.more} />
-      <span className={r.fullscreen} data-simple-hide><ImmersiveModeButton variant="chat-header" /></span>
+      <span className={r.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>
 
       {p.selection ? (
         <div className={r.selection} role="toolbar" aria-label={`${p.selection.count} selected`}>

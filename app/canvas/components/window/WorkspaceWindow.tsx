@@ -6,9 +6,10 @@ import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useS
 import { GRID, OVERVIEW_ZOOM, WORLD, clamp, snapToGrid, type Rect } from "@/lib/workspace/canvas";
 import { TOOLS } from "@/lib/workspace/tools";
 import type { ToolState } from "@/lib/workspace/windows";
-import { useWorkspaceModel } from "@/lib/workspace/react";
+import { useWorkspaceModel } from "@/app/canvas/components/engine";
 import { Icon, IconButton, Text, TOOL_ICONS } from "@/app/canvas/components/ui";
 import type { WindowViewProps } from "../shell-contracts";
+import { isTyping } from "../useWorkspaceKeys";
 import { FillArrangeContext } from "./arrange-context";
 import { RESIZE_HANDLES, resizeRect, type ResizeHandle } from "./resize";
 import { ToolHost, ToolResting } from "./ToolHost";
@@ -25,6 +26,12 @@ function applyRect(el: HTMLElement, rect: Rect) {
   el.style.transform = "";
 }
 
+let lastKeyAt = -Infinity;
+let keyWatchers = 0;
+const noteKey = () => { lastKeyAt = performance.now(); };
+const recentlyKeyed = () => performance.now() - lastKeyAt < 1000;
+const GRAB = (id: string) => `[data-window-grab="${id}"]`;
+
 /** True while the camera is below the overview zoom. Re-renders only when the threshold is crossed, never per frame. */
 function useLiveOverview(camera: WindowViewProps["camera"], initial: boolean, enabled: boolean) {
   const [overview, setOverview] = useState(initial);
@@ -37,8 +44,17 @@ function useLiveOverview(camera: WindowViewProps["camera"], initial: boolean, en
   return enabled && overview;
 }
 
+/** After a window goes away, keep keyboard users in the workspace: the next recent window's title bar, else the tool's dock slot. */
+function returnFocus(model: ReturnType<typeof useWorkspaceModel>, tool: string) {
+  const active = document.activeElement;
+  if (active && active !== document.body) return;
+  const next = model.state().focused;
+  const target = (next && document.querySelector<HTMLElement>(GRAB(next))) || document.querySelector<HTMLElement>(`[data-testid="dock-${tool}"]`);
+  target?.focus({ preventScroll: true });
+}
+
 export const WindowView = memo(function WindowView(props: WindowViewProps) {
-  const { window: win, title, focused, lifecycle, fresh, fillOrder, stacked, tiled, preset, single, camera } = props;
+  const { window: win, title, focused, lifecycle, fresh, fillOrder, stacked, tiled, preset, single, camera, bottomInset } = props;
   const model = useWorkspaceModel();
   const arrange = useContext(FillArrangeContext);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -56,6 +72,32 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
 
   // The model's rect is the truth: after any commit (or a reflow) write it back over whatever a gesture left inline.
   useLayoutEffect(() => { if (frameRef.current) applyRect(frameRef.current, { x: rect.x, y: rect.y, width: rect.width, height: rect.height }); }, [rect.x, rect.y, rect.width, rect.height]);
+
+  /* ── Focus: follow a keyboard open, and hand focus back when this window goes away ── */
+  const hadFocus = useRef(false);
+  const wasFocused = useRef(false);
+  useEffect(() => {
+    keyWatchers += 1;
+    if (keyWatchers === 1) window.addEventListener("keydown", noteKey, true);
+    return () => { keyWatchers -= 1; if (keyWatchers === 0) window.removeEventListener("keydown", noteKey, true); };
+  }, []);
+  useEffect(() => {
+    const was = wasFocused.current;
+    wasFocused.current = focused;
+    if (!focused || was || win.minimized) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (isTyping(active) || frameRef.current?.contains(active)) return;
+    const fromDock = !!active?.closest?.('[role="toolbar"]');
+    const fromBody = (!active || active === document.body) && recentlyKeyed();
+    if (fromDock || fromBody) frameRef.current?.querySelector<HTMLElement>(GRAB(id))?.focus({ preventScroll: true });
+  }, [focused, win.minimized, id]);
+  const tool = win.tool;
+  useLayoutEffect(() => {
+    if (!win.minimized || !hadFocus.current) return;
+    const active = document.activeElement;
+    if (active && frameRef.current?.contains(active)) { (active as HTMLElement).blur?.(); returnFocus(model, tool); hadFocus.current = false; }
+  }, [win.minimized, model, tool]);
+  useEffect(() => () => { if (hadFocus.current) returnFocus(model, tool); }, [model, tool]);
 
   /* ── Move ── */
   const live = useRef<{ x: number; y: number } | null>(null);
@@ -76,8 +118,9 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
     if (tiled) { arrange?.move(id, event.clientX, event.clientY); return; }
     const zoom = stacked ? 1 : camera.get().zoom || 1;
     const r = rectRef.current;
-    const x = clamp(d.ox + dx / zoom, 0, WORLD.width - r.width);
-    const y = clamp(d.oy + dy / zoom, 0, WORLD.height - r.height);
+    // In a preset layout the window sits in screen space: follow the pointer freely and commit only the delta (see endDrag).
+    const x = stacked ? d.ox + dx : clamp(d.ox + dx / zoom, 0, WORLD.width - r.width);
+    const y = stacked ? d.oy + dy : clamp(d.oy + dy / zoom, 0, WORLD.height - r.height);
     const el = frameRef.current;
     if (el) el.style.transform = `translate(${x - r.x}px, ${y - r.y}px) scale(1.012)`;
     live.current = { x, y };
@@ -94,9 +137,15 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
     live.current = null;
     const el = frameRef.current;
     if (cancelled || !target) { if (el) applyRect(el, rectRef.current); return; }
+    const r = rectRef.current;
+    if (stacked) {
+      // Native applies the screen-space drag as a relative delta on the window's own world position.
+      model.move(id, snapToGrid(clamp(win.x + (target.x - r.x), 0, WORLD.width - win.width)), snapToGrid(clamp(win.y + (target.y - r.y), 0, WORLD.height - win.height)));
+      if (el) applyRect(el, r);
+      return;
+    }
     const x = snapToGrid(target.x);
     const y = snapToGrid(target.y);
-    const r = rectRef.current;
     if (el) { el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.transform = ""; }
     if (x !== r.x || y !== r.y) model.move(id, x, y);
     else if (el) applyRect(el, r);
@@ -163,7 +212,8 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
       className={`${styles.frame} ${hidden ? styles.hidden : ""} ${lifted ? `${styles.lifted} ${styles.dragging}` : ""}`}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height, zIndex: stacked && !preset ? 1 : win.z }}
       onPointerDownCapture={focusSelf}
-      onFocusCapture={() => { if (!focused) { model.focus(id); model.reveal(id); } }}
+      onFocusCapture={() => { hadFocus.current = true; if (!focused) { model.focus(id); model.reveal(id); } }}
+      onBlurCapture={(event) => { const to = event.relatedTarget as Node | null; if (to && !event.currentTarget.contains(to)) hadFocus.current = false; }}
       aria-hidden={hidden || undefined}
     >
       <div className={`${styles.plate} ${focused ? styles.focused : ""} ${tiled || preset ? styles.tiled : ""} ${fresh ? styles.fresh : ""}`}>
@@ -177,6 +227,7 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
                   className={`${styles.grab} ${movable || tiled ? styles.movable : ""}`}
                   role="button"
                   tabIndex={0}
+                  data-window-grab={id}
                   aria-label={barLabel}
                   onPointerDown={onBarDown}
                   onPointerMove={onBarMove}
@@ -198,7 +249,7 @@ export const WindowView = memo(function WindowView(props: WindowViewProps) {
                 </div>
               </div>
             )}
-            <ToolHost window={win} title={title} lifecycle={lifecycle} fillOrder={fillOrder} patchTool={patchTool} />
+            <ToolHost window={win} title={title} lifecycle={lifecycle} fillOrder={fillOrder} patchTool={patchTool} bottomInset={bottomInset} />
           </>
         )}
       </div>

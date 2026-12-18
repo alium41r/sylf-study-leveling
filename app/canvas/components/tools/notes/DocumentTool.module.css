@@ -20,3 +20,4 @@
 .error { color: var(--aloft-critical); font-size: var(--aloft-type-small-size); margin: 0; padding: 0 calc(var(--aloft-space) * 3); }
 .toast { position: absolute; left: 50%; bottom: calc(var(--aloft-space) * 3); transform: translateX(-50%); margin: 0; padding: calc(var(--aloft-space) * 2) calc(var(--aloft-space) * 3); border-radius: var(--aloft-radius-md); background: var(--aloft-float); color: var(--aloft-critical); border: 1px solid var(--aloft-line); }
 .hidden { display: none; }
+.claimed { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--aloft-space) * 3); padding: calc(var(--aloft-space) * 3); border-bottom: 1px solid var(--aloft-line); background: var(--aloft-sunken); font-size: var(--aloft-type-small-size); color: var(--aloft-ink-soft); }

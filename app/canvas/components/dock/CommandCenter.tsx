@@ -4,10 +4,11 @@
 // everything here is reachable with a mouse, touch, a pen or the keyboard. Canvas controls sit at the far end because they act on
 // the view, not on a tool. It lies along the bottom or stands upright against a side (`place`), and with a pointer it rests small
 // and grows while the pointer is over it, as a dock does. Ported from native's CommandCenter.tsx.
+import { createPortal } from "react-dom";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { LAUNCHER_TOOLS, TOOLS, type ToolId } from "@/lib/workspace/tools";
 import { isUprightDock, windowTitle, windowsOf, type WorkspaceState } from "@/lib/workspace/windows";
-import { useWorkspaceModel } from "@/lib/workspace/react";
+import { useWorkspaceModel } from "@/app/canvas/components/engine";
 import type { WorkspaceModel } from "@/lib/workspace/model";
 import { Icon, IconButton, Kbd, Plane, Text, TOOL_ICONS } from "../ui";
 import type { CommandCenterProps, ToolDrag } from "../shell-contracts";
@@ -34,17 +35,6 @@ function useMedia(query: string, fallback = false) {
     return () => list.removeEventListener?.("change", update);
   }, [query]);
   return matches;
-}
-
-function useViewportWidth() {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1280 : window.innerWidth));
-  useEffect(() => {
-    const update = () => setWidth(window.innerWidth);
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return width;
 }
 
 /** Resting small and growing under the pointer. Only the drawing scales; see dockFrame. Off for touch and reduced motion. */
@@ -84,12 +74,42 @@ function useMagnify(enabled: boolean, held: boolean, frame: RefObject<HTMLDivEle
   return { style, handlers, grown };
 }
 
+/** The slot's tooltip: portaled and fixed, so the scrolling strip and the canvas root cannot clip it. */
+function SlotTip({ anchor, side, label, shortcut }: { anchor: RefObject<HTMLButtonElement | null>; side: "top" | "left" | "right"; label: string; shortcut: string }) {
+  const tip = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = tip.current;
+    const a = anchor.current?.getBoundingClientRect();
+    if (!el || !a) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = side === "top" ? a.left + a.width / 2 - w / 2 : side === "right" ? a.right + 10 : a.left - 10 - w;
+    const top = side === "top" ? a.top - 10 - h : a.top + a.height / 2 - h / 2;
+    el.style.left = `${Math.max(4, Math.min(left, window.innerWidth - w - 4))}px`;
+    el.style.top = `${Math.max(4, top)}px`;
+  }, [anchor, side]);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <span ref={tip} className={styles.tip} role="tooltip" data-side={side}>
+      <Text variant="caption" tone="ink">{label}</Text>
+      <Kbd>{shortcut}</Kbd>
+    </span>,
+    document.body,
+  );
+}
+
 function ToolSlot({ tool, index, count, active, focused, lift, side, drag, onPress, onMenu }: {
   tool: ToolId; index: number; count: number; active: number; focused: boolean; lift: Lift; side: "top" | "left" | "right";
   drag?: ToolDrag; onPress(): void; onMenu(): void;
 }) {
   const gesture = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null);
   const suppress = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [tip, setTip] = useState(false);
+  const showTip = (delay: number) => { clearTimeout(tipTimer.current); tipTimer.current = setTimeout(() => setTip(true), delay); };
+  const hideTip = () => { clearTimeout(tipTimer.current); setTip(false); };
+  useEffect(() => () => clearTimeout(tipTimer.current), []);
 
   const down = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (!drag || event.button !== 0 || !event.isPrimary) return;
@@ -120,6 +140,7 @@ function ToolSlot({ tool, index, count, active, focused, lift, side, drag, onPre
   const label = `${TOOLS[tool].label}${count ? `, ${count} open` : ""}`;
   return (
     <button
+      ref={button}
       type="button"
       className={styles.slot}
       data-slot=""
@@ -129,7 +150,11 @@ function ToolSlot({ tool, index, count, active, focused, lift, side, drag, onPre
       data-lift={lift}
       aria-label={label}
       aria-keyshortcuts={`Alt+${index + 1}`}
-      onPointerDown={down}
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") showTip(380); }}
+      onPointerLeave={hideTip}
+      onFocus={(event) => { let visible = false; try { visible = event.currentTarget.matches(":focus-visible"); } catch { /* no :focus-visible */ } if (visible) showTip(0); }}
+      onBlur={hideTip}
+      onPointerDown={(event) => { hideTip(); down(event); }}
       onPointerMove={move}
       onPointerUp={(event) => finish(event, false)}
       onPointerCancel={(event) => finish(event, true)}
@@ -142,10 +167,7 @@ function ToolSlot({ tool, index, count, active, focused, lift, side, drag, onPre
           {Array.from({ length: Math.min(count, PIPS) }, (_, i) => <span key={i} className={styles.pip} data-on={i < active || undefined} />)}
         </span>
       )}
-      <span className={styles.tip} role="tooltip" data-side={side}>
-        <Text variant="caption" tone="ink">{TOOLS[tool].label}</Text>
-        <Kbd>{shortcutOf(index)}</Kbd>
-      </span>
+      {tip ? <SlotTip anchor={button} side={side} label={TOOLS[tool].label} shortcut={shortcutOf(index)} /> : null}
     </button>
   );
 }
@@ -185,13 +207,11 @@ function InstanceMenu({ tool, state, model, side, onClose, openTool }: {
   );
 }
 
-export const CommandCenter = memo(function CommandCenter({ state, height, drag, place = "bottom", room, magnify = false }: CommandCenterProps) {
+export const CommandCenter = memo(function CommandCenter({ state, height, drag, place = "bottom", room, magnify = false, compact = false }: CommandCenterProps) {
   const model = useWorkspaceModel();
   const { notice, node } = useDockNotice();
   const upright = isUprightDock(place);
-  const width = useViewportWidth();
-  const compact = width < 600;
-  const roomy = width >= 760 && !upright;
+  const roomy = !compact && !upright;
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const coarse = useMedia("(pointer: coarse)");
   const [menu, setMenu] = useState<ToolId | null>(null);

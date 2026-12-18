@@ -9,7 +9,7 @@ const model = {
   commitCamera: vi.fn(), cycle: vi.fn(), setLayout: vi.fn(), fit: vi.fn(), resetView: vi.fn(), zoomBy: vi.fn(), frameWindow: vi.fn(), close: vi.fn(), minimize: vi.fn(),
   move: vi.fn(), reveal: vi.fn(), dockFill: vi.fn(),
 };
-vi.mock("@/lib/workspace/react", () => ({
+vi.mock("@/app/canvas/components/engine", () => ({
   WorkspaceEngineProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useWorkspaceReady: () => h.ready,
   useWorkspaceModel: () => model,
@@ -41,9 +41,8 @@ vi.mock("@/app/canvas/components/sylvie", () => ({
 }));
 vi.mock("@/app/canvas/components/tools/notes/CanvasNotesLibrary", () => ({
   CanvasNotesLibraryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useCanvasNotesLibrary: () => ({ status: "opening", snapshot: { notes: [] }, importPdf: vi.fn() }),
+  useCanvasNotesActions: () => ({ ensure: vi.fn(async () => {}), importPdf: vi.fn(async () => "doc"), documentKind: () => null }),
 }));
-vi.mock("@/app/canvas/components/tools/notes/DocumentTool", () => ({ BOARD_EXTENSION: "canvasBoard" }));
 vi.mock("@/app/canvas/components/CanvasSkeleton", () => ({ default: () => <div data-testid="skeleton" /> }));
 
 import CanvasScreen from "@/app/canvas/components/CanvasScreen";
@@ -68,7 +67,7 @@ describe("CanvasScreen", () => {
   });
   it("shows the empty state copy", () => {
     render(<CanvasScreen />);
-    expect(screen.getByText("Workspace")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "No tools open" })).toBeTruthy();
     expect(screen.getByText("Drag a tool up from the dock to place it, or select it to open.")).toBeTruthy();
   });
   it("shows the compact copy and only the focused window on narrow screens", () => {
@@ -79,13 +78,13 @@ describe("CanvasScreen", () => {
     expect(screen.getByTestId("win-w1").getAttribute("data-lifecycle")).toBe("active");
     expect(h.lifecycles.length).toBeGreaterThan(0);
   });
-  it("suspends lifecycles while the document is hidden", () => {
+  it("drops live tools to background (never unmounts them) while the document is hidden", () => {
     h.state = withWindows([win("w1"), win("w2", 400)], "w1");
     render(<CanvasScreen />);
     expect(screen.getByTestId("win-w1").getAttribute("data-lifecycle")).toBe("active");
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-    expect(screen.getByTestId("win-w1").getAttribute("data-lifecycle")).toBe("suspended");
-    expect(screen.getByTestId("win-w2").getAttribute("data-lifecycle")).toBe("suspended");
+    expect(screen.getByTestId("win-w1").getAttribute("data-lifecycle")).toBe("background");
+    expect(screen.getByTestId("win-w2").getAttribute("data-lifecycle")).toBe("background");
   });
 });

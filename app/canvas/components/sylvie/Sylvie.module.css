@@ -2,9 +2,9 @@
 .layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .layer > * { pointer-events: auto; }
 
-.card { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: var(--aloft-float); color: var(--aloft-ink); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-lg); box-shadow: var(--aloft-shadow-float); font-family: var(--aloft-font-interface); will-change: transform; contain: layout style; }
+.card { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: var(--aloft-float); color: var(--aloft-ink); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-lg); box-shadow: var(--aloft-shadow-float); font-family: var(--aloft-font-interface); contain: layout style; }
 .card[data-provisional] { visibility: hidden; }
-.card[data-dragging] { box-shadow: var(--aloft-shadow-raised); }
+.card[data-dragging] { box-shadow: var(--aloft-shadow-raised); will-change: transform; }
 .card[data-kind="question"] { background: var(--aloft-raised); }
 .card[data-kind="step"], .card[data-kind="source"] { background: var(--aloft-raised); }
 .cardBar { display: flex; align-items: center; gap: calc(var(--aloft-space) * 2); min-height: 40px; padding: 0 calc(var(--aloft-space) * 2) 0 calc(var(--aloft-space) * 3); color: var(--aloft-ink-soft); cursor: grab; touch-action: none; user-select: none; }

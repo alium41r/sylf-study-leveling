@@ -2,13 +2,14 @@
 // The Canvas page: a large, finite dot-grid canvas with tools resting on it and a Command Center to reach them. Port of native's
 // WorkspaceSpace. All state is the model's; this file only decides what each window may do right now (what is in view, how much
 // of it stays alive, what the chrome covers, whether the screen is wide enough for a canvas at all) and composes the parts.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OVERVIEW_ZOOM, ZOOM, screenToWorld, type Point, type Rect, type Size } from "@/lib/workspace/canvas";
 import { planLifecycles, seenWindowIds } from "@/lib/workspace/lifecycle";
 import { LAUNCHER_TOOLS, type ToolId } from "@/lib/workspace/tools";
 import { canvasSylvieWindow } from "@/lib/workspace/sylvie-canvas";
+import type { ToolLifecycle } from "@/lib/workspace/lifecycle";
 import { fillTiles, isUprightDock, openWindows, pinchRegions, presetTiles, windowTitle, type DockPlace } from "@/lib/workspace/windows";
-import { WorkspaceEngineProvider, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceReady, useWorkspaceState } from "@/lib/workspace/react";
+import { WorkspaceEngineProvider, useSylvieCanvasModel, useWorkspaceModel, useWorkspaceReady, useWorkspaceState } from "@/app/canvas/components/engine";
 import type { ToolDrag } from "./shell-contracts";
 import CanvasSkeleton from "./CanvasSkeleton";
 import { WorkspaceCanvas, useCamera } from "./canvas";
@@ -19,8 +20,7 @@ import { useDockNotice, WORKSPACE_FULL } from "./dock/notice";
 import { useWorkspaceKeys } from "./useWorkspaceKeys";
 import { useDropTarget } from "./useDropTarget";
 import { ASK_BAR_HEIGHT, ASK_BESIDE_MIN_WIDTH, AskBar, PILL_HEIGHT, STRIP_HEIGHT, StatusPill, SylvieCanvasProvider, SylvieLayer } from "./sylvie";
-import { CanvasNotesLibraryProvider, useCanvasNotesLibrary, type CanvasNotesLibrary } from "./tools/notes/CanvasNotesLibrary";
-import { BOARD_EXTENSION } from "./tools/notes/DocumentTool";
+import { CanvasNotesLibraryProvider, useCanvasNotesActions } from "./tools/notes/CanvasNotesLibrary";
 import { Plane, Text } from "./ui";
 import { useShellMetrics } from "./canvas-metrics";
 import { ToolCarry } from "./ToolCarry";
@@ -33,10 +33,30 @@ const ASK_BESIDE_FROM = 900;
 /** Below this width the canvas shows one tool at a time. */
 const COMPACT_BELOW = 600;
 const MINIMIZED_STRIP = 36;
-const LIBRARY_WAIT_MS = 8000;
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, index) => id === b[index]);
 const cameraKey = (x: number, y: number, zoom: number) => Math.round(x / 96) * 1e8 + Math.round(y / 96) * 1e4 + Math.round(Math.log2(zoom) * 16);
+
+type Rects = Record<string, Rect>;
+/** Keeps each rect's identity while its numbers are unchanged (structural compare), and the whole map while nothing changed. */
+function stabilize(previous: Rects | null, next: Rects | null): Rects | null {
+  if (!next || !previous) return next;
+  const merged: Rects = {};
+  let identical = Object.keys(next).length === Object.keys(previous).length;
+  for (const [id, rect] of Object.entries(next)) {
+    const old = previous[id];
+    const keep = !!old && old.x === rect.x && old.y === rect.y && old.width === rect.width && old.height === rect.height;
+    merged[id] = keep ? old : rect;
+    if (!keep) identical = false;
+  }
+  return identical ? previous : merged;
+}
+function useStableRects(raw: Rects | null): Rects | null {
+  const [stable, setStable] = useState<Rects | null>(raw);
+  const next = stabilize(stable, raw);
+  if (next !== stable) setStable(next);
+  return next;
+}
 
 function useDocumentVisible(): boolean {
   const [visible, setVisible] = useState(true);
@@ -58,14 +78,15 @@ function Canvas() {
   const { control, edge, insets, top, topBarClear } = metrics;
   const visible = useDocumentVisible();
   const { notice, node: noticeNode } = useDockNotice();
-  const library = useCanvasNotesLibrary();
-  const libraryRef = useRef<CanvasNotesLibrary>(library);
-  useLayoutEffect(() => { libraryRef.current = library; });
+  // Notes are only booted when a document is dropped; merely visiting the canvas never opens the library.
+  const notesActions = useCanvasNotesActions();
 
   const [viewport, setViewport] = useState<Size | null>(null);
   const { camera, commit, stop } = useCamera(model, state.camera, viewport);
-  const regions = useMemo(() => pinchRegions(state), [state]);
-  const [seen, setSeen] = useState<string[]>([]);
+  // Only tools that zoom their own content keep a pinch (TOOLS[tool].ownsPinch); over any other window a pinch zooms the canvas, as native.
+  const regions = useMemo(() => pinchRegions(state).filter((region) => region.owned), [state]);
+  // null until the viewport is known: nothing is mounted as "background" before what is in view has been worked out.
+  const [seen, setSeen] = useState<string[] | null>(null);
   const [overview, setOverview] = useState(state.camera.zoom < OVERVIEW_ZOOM);
   const [hand, setHand] = useState(false);
   const [mountedIds] = useState(() => new Set(state.windows.map((window) => window.id)));
@@ -105,6 +126,12 @@ function Canvas() {
   // Dragging a tool out of the Command Center onto the canvas.
   const carryRef = useRef<HTMLDivElement>(null);
   const origin = useRef({ x: 0, y: 0 });
+  // The stage has a border, so its content box starts a clientLeft/clientTop inside its border box.
+  const stageOrigin = useCallback(() => {
+    const el = (root.current?.firstElementChild ?? root.current) as HTMLElement | null;
+    const box = el?.getBoundingClientRect();
+    return { x: (box?.left ?? 0) + (el?.clientLeft ?? 0), y: (box?.top ?? 0) + (el?.clientTop ?? 0), ok: !!box };
+  }, []);
   const pointer = useRef({ x: 0, y: 0 });
   const [placing, setPlacing] = useState<ToolId | null>(null);
   const writeCarry = useCallback(() => {
@@ -115,57 +142,50 @@ function Canvas() {
   const drag = useMemo<ToolDrag>(() => ({
     start(tool, at) {
       stop();
-      const box = root.current?.getBoundingClientRect();
-      origin.current = { x: box?.left ?? 0, y: box?.top ?? 0 };
+      const box = stageOrigin();
+      origin.current = { x: box.x, y: box.y };
       pointer.current = { x: at.clientX, y: at.clientY };
       setPlacing(tool);
     },
     move(at) { pointer.current = { x: at.clientX, y: at.clientY }; writeCarry(); },
     end(tool, clientX, clientY, cancelled) {
       setPlacing(null);
-      const box = root.current?.getBoundingClientRect();
-      if (cancelled || !viewport || !box) return;
-      const at = { x: clientX - box.left, y: clientY - box.top };
+      const box = stageOrigin();
+      if (cancelled || !viewport || !box.ok) return;
+      const at = { x: clientX - box.x, y: clientY - box.y };
       if (at.x < areaLeft || at.x >= viewport.width - areaRight || at.y < clearTop || at.y >= viewport.height - clearBottom) return;
       commit(camera.get());
       if (!model.openAt(tool, at)) notice(WORKSPACE_FULL);
     },
-  }), [stop, writeCarry, viewport, areaLeft, areaRight, clearTop, clearBottom, commit, camera, model, notice]);
+  }), [stop, stageOrigin, writeCarry, viewport, areaLeft, areaRight, clearTop, clearBottom, commit, camera, model, notice]);
 
   // A drop lands where it was let go: the window's title bar sits under the pointer.
   const worldAt = useCallback((at: Point): Point | null => {
-    const box = root.current?.getBoundingClientRect();
-    if (!viewport || !box) return null;
-    return screenToWorld({ x: at.x - box.left - 48, y: at.y - box.top - 16 }, camera.get(), viewport);
-  }, [viewport, camera]);
-  const openDocument = useCallback((id: string, at: Point) => {
-    const note = libraryRef.current.snapshot.notes.find((n) => n.id === id);
-    if (!note) return;
-    const descriptor = note.view.descriptor;
-    const tool: ToolId = descriptor.kind === "pdf" ? "pdfs" : descriptor.kind === "notebook" && descriptor.extensions[BOARD_EXTENSION] === true ? "whiteboard" : "notes";
+    const box = stageOrigin();
+    if (!viewport || !box.ok) return null;
+    return screenToWorld({ x: at.x - box.x - 48, y: at.y - box.y - 16 }, camera.get(), viewport);
+  }, [viewport, camera, stageOrigin]);
+  const openDocument = useCallback((id: string, at: Point, kind?: ToolId | null) => {
+    const tool: ToolId | null = kind ?? notesActions.documentKind(id);
+    if (!tool) return;
     const existing = model.state().windows.find((w) => w.state.document === id);
     if (existing) { model.focus(existing.id); model.reveal(existing.id); return; }
-    const opened = model.open(tool, { document: id, title: descriptor.title });
+    const opened = model.open(tool, { document: id });
     if (!opened) return void notice(WORKSPACE_FULL);
     const world = model.state().layout === "free" && !compact ? worldAt(at) : null;
     if (world) model.move(opened, world.x, world.y);
-  }, [model, notice, compact, worldAt]);
+  }, [model, notice, compact, worldAt, notesActions]);
   const importPdf = useCallback(async (file: { name: string; bytes: Uint8Array }, at: Point) => {
-    const waitFor = Date.now() + LIBRARY_WAIT_MS;
-    if (libraryRef.current.status !== "ready") notice("Opening your notes… try the drop again in a moment");
-    while (libraryRef.current.status === "opening" && Date.now() < waitFor) await new Promise((r) => setTimeout(r, 200));
-    const current = libraryRef.current;
-    if (current.status !== "ready") return void notice(current.status === "signed-out" ? "Sign in to add PDFs." : "Your notes are not open yet. Try the drop again in a moment.");
+    notice("Opening your notes…");
     try {
-      const id = await current.importPdf(new File([file.bytes as BlobPart], file.name, { type: "application/pdf" }));
-      const added = await new Promise<boolean>((resolve) => setTimeout(() => resolve(libraryRef.current.snapshot.notes.some((n) => n.id === id)), 0));
-      if (added) openDocument(id, at);
-      else notice("Added to PDFs.");
+      await notesActions.ensure();
+      const id = await notesActions.importPdf(new File([file.bytes as BlobPart], file.name, { type: "application/pdf" }));
+      openDocument(id, at, "pdfs");
     } catch (error) {
       notice(error instanceof Error ? error.message : "That PDF could not be added.");
     }
-  }, [notice, openDocument]);
-  const { over } = useDropTarget(root, { onDocument: openDocument, onPdf: (file, at) => void importPdf(file, at) });
+  }, [notice, openDocument, notesActions]);
+  const { over } = useDropTarget(root, { onDocument: (id, at) => openDocument(id, at), onPdf: (file, at) => void importPdf(file, at) });
 
   useEffect(() => {
     if (viewport) model.setFrame({ viewport, insets: { top: clearTop, right: frameRight, bottom: clearBottom, left: frameLeft } });
@@ -184,10 +204,10 @@ function Canvas() {
     setOverview((previous) => (previous === zoom < OVERVIEW_ZOOM ? previous : zoom < OVERVIEW_ZOOM));
     if (!viewport) return;
     const current = model.state();
-    const next = compact ? (current.focused ? [current.focused] : [])
+    const next: string[] = compact ? (current.focused ? [current.focused] : [])
       : current.layout !== "free" ? openWindows(current).map(({ id }) => id)
       : seenWindowIds({ ...current, camera: { x, y, zoom } }, viewport);
-    setSeen((previous) => (same(previous, next) ? previous : next));
+    setSeen((previous) => (previous && same(previous, next) ? previous : next));
   }, [model, viewport, compact]);
   // Re-checks what is in view whenever the model moves it; the state it sets is derived from the camera, an external store.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -218,34 +238,46 @@ function Canvas() {
     hand: setHand,
   });
 
-  // A hidden tab keeps no live tools: everything suspends until it is shown again.
-  const lifecycles = useMemo(() => (visible ? planLifecycles(state, seen) : {}), [visible, state, seen]);
+  // A hidden tab keeps no foreground tools: whatever was alive drops to "background" (state kept, no rendering work), never unmounts.
+  // Sylvie's canvas window is not a tool here, so it never spends budget.
+  const lifecycles = useMemo<Record<string, ToolLifecycle>>(() => {
+    if (!seen) return {};
+    const plan = planLifecycles(canvasId ? { ...state, windows: state.windows.filter((window) => window.id !== canvasId) } : state, seen);
+    if (visible) return plan;
+    return Object.fromEntries(Object.entries(plan).map(([id, lifecycle]): [string, ToolLifecycle] => [id, lifecycle === "suspended" ? lifecycle : "background"]));
+  }, [visible, state, seen, canvasId]);
   const fillOrder = useMemo(() => new Map(state.recent.map((id, index) => [id, index])), [state.recent]);
   const stackedRect = useMemo<Rect | null>(() => (compact && viewport ? { x: insets.left, y: clearTop, width: viewport.width - insets.left - insets.right, height: Math.max(0, viewport.height - clearTop - clearBottom) } : null), [compact, viewport, insets.left, insets.right, clearTop, clearBottom]);
   const fillArea = useMemo(() => (fill && viewport ? { x: insets.left, y: insets.top, width: Math.max(0, viewport.width - insets.left - insets.right), height: Math.max(0, viewport.height - insets.top - insets.bottom) } : null), [fill, viewport, insets.left, insets.right, insets.top, insets.bottom]);
   const presetBottom = state.layout === "focus" ? insets.bottom : clearBottom + (state.windows.some((window) => window.minimized) ? MINIMIZED_STRIP + XS : 0);
-  const panes = useMemo(() => {
+  const rawPanes = useMemo(() => {
     if (fillArea) return fillTiles(state, fillArea);
     if (!preset || !viewport) return null;
     const area = { x: areaLeft, y: clearTop, width: Math.max(0, viewport.width - areaLeft - areaRight), height: Math.max(0, viewport.height - clearTop - presetBottom) };
     return presetTiles(state, area, viewport.height > viewport.width);
   }, [fillArea, state, preset, viewport, areaLeft, areaRight, clearTop, presetBottom]);
+  // Rect objects keep their identity per window while their numbers are unchanged, so unrelated state changes re-render nothing.
+  const panes = useStableRects(rawPanes);
 
   // Moving a tool by its title bar in full screen: where it would land, shown while dragging, applied on release.
   const [arranging, setArranging] = useState<{ id: string; x: number; y: number } | null>(null);
   const latestTile = useRef<{ id: string; x: number; y: number } | null>(null);
+  const frame = useRef<number | null>(null);
   const drop = arranging && fillArea && panes ? dropZone(panes, arranging.id, arranging.x, arranging.y) : null;
   const arrange = useMemo(() => {
     const local = (id: string, clientX: number, clientY: number) => {
-      const box = root.current?.getBoundingClientRect();
-      return { id, x: clientX - (box?.left ?? 0), y: clientY - (box?.top ?? 0) };
+      const box = stageOrigin();
+      return { id, x: clientX - box.x, y: clientY - box.y };
     };
     return {
+      // One state write per frame, however fast the pointer reports.
       move: (id: string, clientX: number, clientY: number) => {
         latestTile.current = local(id, clientX, clientY);
-        setArranging(latestTile.current);
+        if (frame.current !== null) return;
+        frame.current = requestAnimationFrame(() => { frame.current = null; setArranging(latestTile.current); });
       },
       end: (id: string, cancelled: boolean) => {
+        if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; }
         const current = latestTile.current;
         latestTile.current = null;
         setArranging(null);
@@ -254,7 +286,8 @@ function Canvas() {
         if (target) model.dockFill(fillArea, id, target.target, target.zone);
       },
     };
-  }, [panes, fillArea, model]);
+  }, [panes, fillArea, model, stageOrigin]);
+  useEffect(() => () => { if (frame.current !== null) cancelAnimationFrame(frame.current); }, []);
 
   return (
     <SylvieCanvasProvider window={canvasWindow} obstacles={obstacles}>
@@ -274,7 +307,7 @@ function Canvas() {
               <>
                 {empty ? (
                   <div className={styles.empty} style={{ bottom: dockHeight, pointerEvents: "none" }}>
-                    <Text variant="title" as="h2">Workspace</Text>
+                    <Text variant="title" as="h2">No tools open</Text>
                     <Text variant="small" tone="soft">{compact ? "Open a tool below." : "Drag a tool up from the dock to place it, or select it to open."}</Text>
                   </div>
                 ) : null}
@@ -296,7 +329,7 @@ function Canvas() {
                     sides={{ left: frameLeft, right: frameRight }}
                     askBeside={askBeside}
                     ask={canvasId ? <AskBar beside={askBeside} /> : null}
-                    tools={<CommandCenter state={state} height={dockHeight} place={place} room={dockRoom} magnify={!compact} drag={!compact && state.layout === "free" ? drag : undefined} />}
+                    tools={<CommandCenter state={state} height={dockHeight} place={place} room={dockRoom} compact={compact} magnify={!compact} drag={!compact && state.layout === "free" ? drag : undefined} />}
                   />
                 ) : null}
                 {noticeNode}
@@ -346,10 +379,10 @@ function Inner() {
     return () => clearTimeout(timer);
   }, [ready]);
   return (
-    <div className={styles.root} aria-label="Canvas" role="region" tabIndex={0} data-testid="canvas-screen">
+    <div className={styles.root} data-testid="canvas-screen">
       <h1 className={styles.sr}>Canvas</h1>
       {ready ? <Canvas /> : null}
-      {skeleton ? <div className={`${styles.skeleton}${leaving ? ` ${styles.leaving}` : ""}`}><CanvasSkeleton /></div> : null}
+      {skeleton ? <div className={`${styles.skeleton}${leaving ? ` ${styles.leaving}` : ""}`} aria-hidden={leaving || undefined}><CanvasSkeleton still /></div> : null}
     </div>
   );
 }

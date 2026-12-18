@@ -59,7 +59,7 @@ export default function SylvieTool({ window: win, lifecycle, patch }: ToolProps)
   const retryStep = useCallback((step: string) => { void send(`Retry the step "${step}"`); }, [send]);
   const newChat = () => { chat.selectSession(null); setDraft(""); setMenuOpen(false); };
 
-  return <div className={styles.root} data-lifecycle={lifecycle} {...drop.dropProps}>
+  return <div className={styles.root} data-lifecycle={lifecycle} data-owns-wheel="scroll" {...drop.dropProps}>
     <ImageDropOverlay visible={drop.dragging} />
     <header className={styles.header}>
       <span className={styles.title}>{title || "New conversation"}</span>

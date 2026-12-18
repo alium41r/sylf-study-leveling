@@ -4,98 +4,34 @@
 // the same /api routes), lays the cards out with the canvas owner's engine (layoutThread), keeps new places, hands a saved reply the places
 // its live cards had, and moves the camera after the card she is writing while Follow is on. With no window on the canvas it holds nothing.
 // Port of native's SylvieCanvasContext. Mount it only once the workspace engine is ready (CanvasScreen gates on useWorkspaceReady).
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useSylvieChat, type ChatMessage } from "@/app/components/system/chat/useSylvieChat";
-import type { ChatImage } from "@/lib/ai/sylvie/image-contract";
-import { readSylvieTrailers, type SylvieQuestion, type SylvieStep } from "@/lib/ai/sylvie/rich/trailers";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
+import type { SylvieQuestion, SylvieStep } from "@/lib/ai/sylvie/rich/trailers";
 import type { Rect } from "@/lib/workspace/canvas";
-import { useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "@/lib/workspace/react";
+import { useSylvieCanvasModel, useWorkspaceModel, useWorkspaceState } from "@/app/canvas/components/engine";
 import { NEW_THREAD, layoutThread, threadKey } from "@/lib/workspace/sylvie-canvas";
 import type { WorkspaceWindow } from "@/lib/workspace/windows";
-import { sylvieConsent, useSylvieConsent, type SylvieConsent } from "./consent";
-import { treeBranches, type Branch } from "./connectors";
-import { buildTurns, livePlaces, type CanvasCard, type LiveTurn, type ThreadMessage } from "./turns";
+import { sylvieConsent, useSylvieConsent } from "./consent";
+import type { PlacedCard, ShareItem, SylvieCanvasSession, WorkspaceShare } from "./context";
+import { treeBranches } from "./connectors";
+import { toThread } from "./thread";
+import { buildTurns, livePlaces } from "./turns";
 import { buildSylvieWorkspace, shareLabel, shareableWindows } from "./workspace-context";
+
+export { toThread } from "./thread";
+export { useSylvieCanvas, type SylvieCanvasSession, type PlacedCard, type WorkspaceShare, type Connection } from "./context";
 
 const FOLLOW_EVERY_MS = 320;
 const TRUNK_REACH = 28 * 8;
 const PLACE_WITHIN_MS = 900;
 
-export interface PlacedCard extends CanvasCard {
-  rect: Rect;
-  moved: boolean;
-  /** Not given its place yet: laid out out of sight until every card it depends on has been measured. */
-  provisional: boolean;
-}
-export type Connection = Branch;
-export interface ShareItem { window: WorkspaceWindow; label: string; shared: boolean }
-export interface WorkspaceShare {
-  consent: SylvieConsent;
-  items: ShareItem[];
-  answer(consent: "yes" | "no"): void;
-  setShared(windowId: string, shared: boolean): void;
-  /** What a turn would share right now (null without consent or windows). */
-  collect(): ReturnType<typeof buildSylvieWorkspace>;
-}
-
-export interface SylvieCanvasSession {
-  window: WorkspaceWindow;
-  thread: string;
-  rows: PlacedCard[][];
-  connections: Connection[];
-  writing: PlacedCard | null;
-  working: boolean;
-  /** Her status words while she works ("Thinking", "Writing", the step she is on). */
-  status: string;
-  failure: string;
-  follow: boolean;
-  setFollow(follow: boolean): void;
-  reportHeight(key: string, height: number): void;
-  move(key: string, x: number, y: number): void;
-  hide(key: string): void;
-  draft: string;
-  setDraft(text: string): void;
-  askAbout(title: string): void;
-  askFocus: number;
-  send(text: string): Promise<boolean>;
-  answer(question: SylvieQuestion, words: string): Promise<boolean>;
-  retry(step: SylvieStep): Promise<boolean>;
-  answering: SylvieQuestion | null;
-  answerInOwnWords(question: SylvieQuestion | null): void;
-  stop(): void;
-  backToWindow(): void;
-  share: WorkspaceShare;
-}
-
-const Context = createContext<SylvieCanvasSession | null>(null);
-/** The session while Sylvie is on the canvas, or null. */
-export const useSylvieCanvas = () => useContext(Context);
-
-/** The web chat's messages as the canvas reads a thread: saved messages, and the reply still arriving as a live turn. */
-export function toThread(messages: readonly ChatMessage[]): { saved: ThreadMessage[]; live: LiveTurn | null } {
-  const last = messages[messages.length - 1];
-  const arriving = !!last && last.role === "assistant" && (last.status === "pending" || last.status === "streaming");
-  const settled = arriving ? messages.slice(0, -1) : messages;
-  const asked = arriving ? settled[settled.length - 1] : undefined;
-  const kept = asked && asked.role === "user" ? settled.slice(0, -1) : settled;
-  const saved: ThreadMessage[] = [];
-  for (const message of kept) {
-    if (message.role === "user") { saved.push({ id: message.id, type: "USER", content: message.content, ...(message.attachments?.length ? { attachments: message.attachments as ChatImage[] } : {}) }); continue; }
-    const trailers = readSylvieTrailers(message.content);
-    const steps = message.steps ?? trailers.steps;
-    const question = message.question !== undefined ? message.question : trailers.question;
-    const sources = message.sources ?? trailers.sources;
-    if (!trailers.content.trim() && !steps.length && !question) continue;
-    saved.push({ id: message.id, type: "AI", content: trailers.content, ...(steps.length ? { steps } : {}), ...(question ? { question } : {}), ...(sources.length ? { sources } : {}) });
-  }
-  if (!arriving || !last) return { saved, live: null };
-  const live: LiveTurn = { asked: asked && asked.role === "user" ? asked.content : "", text: readSylvieTrailers(last.content).content, working: true, status: last.label ?? null, steps: last.steps, question: last.question ?? null, sources: last.sources };
-  return { saved, live };
-}
-
 const savedSession = (window: WorkspaceWindow | null) => (window && typeof window.state.sessionId === "number" ? window.state.sessionId : null);
 
-export function SylvieCanvasProvider({ window, obstacles, children }: { window: WorkspaceWindow | null; obstacles: readonly Rect[]; children: ReactNode }) {
+/**
+ * Holds Sylvie's canvas session while she is on the canvas and publishes it upward (to the thin SylvieCanvasProvider in ./lazy). It renders
+ * nothing, so the canvas under it is never remounted when this chunk arrives. It is only mounted when a Sylvie window is on the canvas.
+ */
+export default function SylvieSessionHost({ window, obstacles, publish }: { window: WorkspaceWindow | null; obstacles: readonly Rect[]; publish: (session: SylvieCanvasSession | null) => void }) {
   const workspace = useWorkspaceModel();
   const workspaceState = useWorkspaceState();
   const canvas = useSylvieCanvasModel();
@@ -212,10 +148,24 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
   }, [windowId, rows, workspace]);
   useEffect(() => { if (!windowId) arrived.current = null; }, [windowId]);
 
+  // Card heights arrive from one shared observer, often many at once (a reply growing, a zoom); they are applied in one render per frame.
+  const pendingHeights = useRef<Record<string, number>>({});
+  const flushFrame = useRef(0);
   const reportHeight = useCallback((cardKey: string, height: number) => {
-    const rounded = Math.ceil(height);
-    setHeights((old) => (old[cardKey] === rounded ? old : { ...old, [cardKey]: rounded }));
+    pendingHeights.current[cardKey] = Math.ceil(height);
+    if (flushFrame.current) return;
+    flushFrame.current = requestAnimationFrame(() => {
+      flushFrame.current = 0;
+      const batch = pendingHeights.current;
+      pendingHeights.current = {};
+      setHeights((old) => {
+        let next: Record<string, number> | null = null;
+        for (const [cardKey, value] of Object.entries(batch)) if (old[cardKey] !== value) (next ??= { ...old })[cardKey] = value;
+        return next ?? old;
+      });
+    });
   }, []);
+  useEffect(() => () => { if (flushFrame.current) cancelAnimationFrame(flushFrame.current); }, []);
   const owner = useCallback((cardKey: string) => (placed[cardKey] ? cardKey : fallback[cardKey] ?? cardKey), [placed, fallback]);
 
   const { send: chatSend, setDraft: setChatDraft } = chat;
@@ -261,5 +211,7 @@ export function SylvieCanvasProvider({ window, obstacles, children }: { window: 
     backToWindow: () => workspace.patchTool(window.id, { presence: "window" }),
     share,
   } : null), [window, key, rows, connections, writing, working, status, chat.historyError, chat.quotaReached, chat.draft, chat.stop, follow, canvas, reportHeight, owner, setChatDraft, askAbout, askFocus, send, answer, retry, answering, answerInOwnWords, workspace, share]);
-  return <Context.Provider value={session}>{children}</Context.Provider>;
+  useEffect(() => { publish(session); }, [publish, session]);
+  useEffect(() => () => publish(null), [publish]);
+  return null;
 }

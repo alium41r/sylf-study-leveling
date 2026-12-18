@@ -34,25 +34,22 @@ export function pinchOwned(a: Point, b: Point, regions: readonly Rect[], camera:
   return regions.some((r) => [wa, wb].every((w) => w.x >= r.x && w.y >= r.y && w.x <= r.x + r.width && w.y <= r.y + r.height));
 }
 
-function scrollsFurther(node: HTMLElement, dx: number, dy: number): boolean {
+/** Whether a node scrolls on either axis the wheel is moving. Even at its limit it keeps the wheel, so a scroll never chains into a canvas pan. */
+function scrolls(node: HTMLElement, dx: number, dy: number): boolean {
   const style = getComputedStyle(node);
   const scrollable = (value: string) => value === "auto" || value === "scroll" || value === "overlay";
-  if (dy !== 0 && scrollable(style.overflowY) && node.scrollHeight > node.clientHeight) {
-    if (dy < 0 ? node.scrollTop > 0 : node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
-  }
-  if (dx !== 0 && scrollable(style.overflowX) && node.scrollWidth > node.clientWidth) {
-    if (dx < 0 ? node.scrollLeft > 0 : node.scrollLeft + node.clientWidth < node.scrollWidth - 1) return true;
-  }
+  if (dy !== 0 && scrollable(style.overflowY) && node.scrollHeight > node.clientHeight + 1) return true;
+  if (dx !== 0 && scrollable(style.overflowX) && node.scrollWidth > node.clientWidth + 1) return true;
   return false;
 }
 
-/** Whether a tool under the pointer keeps this wheel event (data-owns-wheel markers, or a scrollable that can still scroll). */
+/** Whether a tool under the pointer keeps this wheel event (data-owns-wheel markers, or any scrollable on the moving axis, even at its limit). */
 export function toolTakes(target: EventTarget | null, stage: HTMLElement, zooming: boolean, dx: number, dy: number): boolean {
   let node = target instanceof HTMLElement ? target : null;
   while (node && node !== stage) {
     const owns = node.dataset?.ownsWheel;
     if (owns === "all" || (owns === "zoom" && zooming) || (owns === "scroll" && !zooming)) return true;
-    if (!zooming && scrollsFurther(node, dx, dy)) return true;
+    if (!zooming && scrolls(node, dx, dy)) return true;
     node = node.parentElement;
   }
   return false;

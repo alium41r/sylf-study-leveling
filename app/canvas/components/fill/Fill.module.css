@@ -4,6 +4,6 @@
 .line { border-radius: 2px; background: var(--aloft-line-strong, currentColor); opacity: 0.35; transition: background-color 120ms ease, opacity 120ms ease; pointer-events: none; }
 .row .line { width: 2px; height: 100%; }
 .col .line { height: 2px; width: 100%; }
-.seam:hover .line, .seam:focus-visible .line, .active .line { background: var(--aloft-accent-line, var(--accent-primary)); opacity: 1; }
-.preview { position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; box-sizing: border-box; border-radius: var(--radius-md, 12px); border: 2px solid var(--aloft-accent-line, var(--accent-primary)); background: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 14%, transparent); transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), width 160ms cubic-bezier(0.2, 0, 0, 1), height 160ms cubic-bezier(0.2, 0, 0, 1); will-change: transform; }
+.seam:hover .line, .seam:focus-visible .line, .active .line { background: var(--aloft-accent-line); opacity: 1; }
+.preview { position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; box-sizing: border-box; border-radius: var(--aloft-radius-md); border: 2px solid var(--aloft-accent-line); background: color-mix(in srgb, var(--aloft-accent) 14%, transparent); transition: transform 160ms cubic-bezier(0.2, 0, 0, 1), width 160ms cubic-bezier(0.2, 0, 0, 1), height 160ms cubic-bezier(0.2, 0, 0, 1); will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .preview, .line { transition: none; } }

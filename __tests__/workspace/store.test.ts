@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SNAPSHOT_DELAY_MS, WORKSPACE_STORAGE_KEY, bindFlushOnHide, createSnapshotStore } from "@/lib/workspace/store";
+import { SNAPSHOT_DELAY_MS, SNAPSHOT_MAX_WAIT_MS, WORKSPACE_STORAGE_KEY, bindFlushOnHide, createSnapshotStore, workspaceStorageKey } from "@/lib/workspace/store";
 
 const memory = () => {
   const values = new Map<string, string>();
@@ -28,6 +28,39 @@ describe("snapshot store", () => {
     vi.advanceTimersByTime(1);
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     expect(JSON.parse(storage.values.get(WORKSPACE_STORAGE_KEY)!).snapshots.workspace).toEqual({ n: 2 });
+  });
+
+  it("persists a continuous stream of changes within the max wait", () => {
+    vi.useFakeTimers();
+    const storage = memory();
+    const store = createSnapshotStore(storage);
+    for (let t = 0; t < SNAPSHOT_MAX_WAIT_MS; t += SNAPSHOT_DELAY_MS - 40) {
+      store.setSpaceSnapshot("workspace", { t });
+      vi.advanceTimersByTime(SNAPSHOT_DELAY_MS - 40);
+    }
+    expect(storage.setItem).toHaveBeenCalled();
+  });
+
+  it("keys the record per user", () => {
+    expect(workspaceStorageKey(7)).toBe(`${WORKSPACE_STORAGE_KEY}:7`);
+    expect(workspaceStorageKey(null)).toBe(WORKSPACE_STORAGE_KEY);
+    const storage = memory();
+    const a = createSnapshotStore(storage, { key: workspaceStorageKey(1) });
+    a.setSpaceSnapshot("workspace", { n: 1 });
+    a.flush();
+    const b = createSnapshotStore(storage, { key: workspaceStorageKey(2) });
+    expect(b.getSnapshot().state.snapshots).toEqual({});
+  });
+
+  it("dispose cancels pending writes and makes the store inert", () => {
+    vi.useFakeTimers();
+    const storage = memory();
+    const store = createSnapshotStore(storage);
+    store.setSpaceSnapshot("workspace", { n: 1 });
+    store.dispose?.();
+    store.flush();
+    vi.advanceTimersByTime(5000);
+    expect(storage.setItem).not.toHaveBeenCalled();
   });
 
   it("updates memory and notifies at once, and unsubscribes", () => {

@@ -29,7 +29,7 @@ export default function ResourcesTool(_props: ToolProps) {
   if (!user) return null;
   if (user.resources !== "approved") {
     return (
-      <div className={s.gate}>
+      <div className={s.gate} data-owns-wheel="scroll">
         <h3>Resources is by invitation</h3>
         <p>{COPY[user.resources ?? ""] ?? "Past papers, topicals and worksheets are open to approved accounts."}</p>
         <Link href="/settings/resources-access" className={s.link}>Resources access</Link>
@@ -37,7 +37,7 @@ export default function ResourcesTool(_props: ToolProps) {
     );
   }
   return (
-    <div className={s.fill}>
+    <div className={s.fill} data-owns-wheel="scroll">
       <Suspense fallback={<ShelfShimmer />}>
         <FocusResources />
       </Suspense>

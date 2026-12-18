@@ -9,7 +9,7 @@ const model = {
   setLayout: vi.fn(), setDock: vi.fn(), fit: vi.fn(), resetView: vi.fn(), zoomTo: vi.fn(), clear: vi.fn(), frameWindow: vi.fn(),
   saveLayout: vi.fn(), applySavedLayout: vi.fn(), deleteSavedLayout: vi.fn(),
 };
-vi.mock("@/lib/workspace/react", () => ({ useWorkspaceModel: () => model }));
+vi.mock("@/app/canvas/components/engine", () => ({ useWorkspaceModel: () => model }));
 
 import { CommandCenter } from "@/app/canvas/components/dock/CommandCenter";
 import { DockShelf } from "@/app/canvas/components/dock/DockShelf";

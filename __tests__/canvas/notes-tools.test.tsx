@@ -1,10 +1,10 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ focus: vi.fn(), reveal: vi.fn(), windows: [] as unknown[], notes: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ focus: vi.fn(), reveal: vi.fn(), create: vi.fn(), mutate: vi.fn(), windows: [] as unknown[], notes: [] as unknown[] }));
 
-vi.mock("@/lib/workspace/react", () => ({
+vi.mock("@/app/canvas/components/engine", () => ({
   useWorkspaceModel: () => ({ focus: mocks.focus, reveal: mocks.reveal }),
   useWorkspaceState: () => ({ windows: mocks.windows }),
 }));
@@ -12,7 +12,7 @@ vi.mock("@/app/canvas/components/tools/notes/CanvasNotesLibrary", () => ({
   MAX_PDF_BYTES: 50 * 1024 * 1024,
   useCanvasNotesLibrary: () => ({
     status: "ready",
-    library: { create: vi.fn(), mutate: vi.fn() },
+    library: { create: mocks.create, mutate: mocks.mutate },
     snapshot: { notes: mocks.notes, folders: [], ready: true },
     error: "",
     retry: vi.fn(),
@@ -42,6 +42,10 @@ const win = (state = {}) => ({ id: "w1", tool: "notes", z: 1, minimized: false, 
 afterEach(() => {
   cleanup();
   mocks.windows = [];
+  mocks.create.mockReset();
+  mocks.mutate.mockReset();
+  mocks.focus.mockClear();
+  mocks.reveal.mockClear();
 });
 
 describe("canvas notes tools", () => {
@@ -73,5 +77,38 @@ describe("canvas notes tools", () => {
     render(<WhiteboardTool window={win()} lifecycle="active" patch={vi.fn()} />);
     expect(screen.getByText("Sketch")).toBeTruthy();
     expect(screen.queryByText("Handwriting")).toBeNull();
+  });
+
+  it("shows the picker, not a second editor, when an earlier window already shows the document", () => {
+    mocks.windows = [{ id: "w2", state: { document: "n1" } }, { id: "w1", state: { document: "n1" } }];
+    render(<DocumentTool window={win({ document: "n1" })} lifecycle="active" patch={vi.fn()} mode="note" />);
+    expect(screen.queryByText("editor")).toBeNull();
+    fireEvent.click(screen.getByText("Open in other window"));
+    expect(mocks.focus).toHaveBeenCalledWith("w2");
+    expect(mocks.reveal).toHaveBeenCalledWith("w2");
+  });
+
+  it("keeps the document in the earlier window", () => {
+    mocks.windows = [{ id: "w1", state: { document: "n1" } }, { id: "w2", state: { document: "n1" } }];
+    render(<DocumentTool window={win({ document: "n1" })} lifecycle="active" patch={vi.fn()} mode="note" />);
+    expect(screen.getByText("skeleton")).toBeTruthy();
+    expect(screen.queryByText("Open in other window")).toBeNull();
+  });
+
+  it("still opens a new whiteboard when tagging it fails, and says so", async () => {
+    mocks.create.mockResolvedValue("b2");
+    mocks.mutate.mockRejectedValue(new Error("Tag failed"));
+    const patch = vi.fn();
+    render(<WhiteboardTool window={win()} lifecycle="active" patch={patch} />);
+    fireEvent.click(screen.getByText("New whiteboard"));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith({ document: "b2", title: "Whiteboard" }));
+    expect(screen.getByRole("alert").textContent).toContain("Tag failed");
+  });
+
+  it("re-tags an ink notebook opened in a whiteboard window that is missing the board tag", async () => {
+    mocks.mutate.mockResolvedValue(undefined);
+    render(<WhiteboardTool window={win({ document: "h1" })} lifecycle="active" patch={vi.fn()} />);
+    await waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(1));
+    expect(mocks.mutate.mock.calls[0][0]).toBe("h1");
   });
 });

@@ -4,7 +4,7 @@ import { memo } from "react";
 import type { LiveCamera } from "@/app/canvas/components/shell-contracts";
 import { Connector } from "./Connector";
 import { SylvieCard } from "./SylvieCard";
-import { useSylvieCanvas } from "./SylvieCanvasProvider";
+import { useSylvieCanvas } from "./context";
 import styles from "./Sylvie.module.css";
 
 export const SylvieLayer = memo(function SylvieLayer({ overview, camera, active }: { overview: boolean; camera: LiveCamera; active: boolean }) {

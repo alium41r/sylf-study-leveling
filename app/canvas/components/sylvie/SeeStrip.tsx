@@ -2,10 +2,10 @@
 // "Sylvie can see": one quiet line above the ask bar. The first time there are windows she could see it asks once (Yes / No / Choose) and
 // the answer is kept on this device; then it lists what she is shown, with Change to hide a window or stop sharing.
 import { useState } from "react";
-import { useSylvieCanvas } from "./SylvieCanvasProvider";
+import { STRIP_HEIGHT } from "./constants";
+import { useSylvieCanvas } from "./context";
 import styles from "./Sylvie.module.css";
 
-export const STRIP_HEIGHT = 32;
 const SHOWN = 3;
 
 export function SeeStrip() {

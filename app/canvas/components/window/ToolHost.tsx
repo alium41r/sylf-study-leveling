@@ -26,7 +26,7 @@ export const FILL_STEP_MS = 48;
 
 export function ToolLoading() {
   return (
-    <div className={styles.loading} role="status" aria-label="Loading tool">
+    <div className={styles.loading} aria-busy="true" aria-label="Loading tool">
       <div className={styles.bar} /><div className={styles.bar} /><div className={styles.bar} /><div className={styles.bar} />
     </div>
   );
@@ -73,9 +73,11 @@ export interface ToolHostProps {
   lifecycle: ToolLifecycle;
   fillOrder: number;
   patchTool: (id: string, state: ToolState) => void;
+  /** Space the tool must leave clear at the bottom of its body (the tucked tool handle sits there). */
+  bottomInset?: number;
 }
 
-export const ToolHost = memo(function ToolHost({ window: win, title, lifecycle, fillOrder, patchTool }: ToolHostProps) {
+export const ToolHost = memo(function ToolHost({ window: win, title, lifecycle, fillOrder, patchTool, bottomInset = 0 }: ToolHostProps) {
   const [ready, setReady] = useState(fillOrder <= 0);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -100,7 +102,7 @@ export const ToolHost = memo(function ToolHost({ window: win, title, lifecycle, 
 
   if (!mounted) return <div className={styles.host}><ToolResting tool={win.tool} title={title || TOOLS[win.tool].label} /></div>;
   return (
-    <div className={`${styles.host} ${hidden ? styles.hostHidden : ""}`} aria-hidden={hidden || undefined} inert={hidden || undefined}>
+    <div className={`${styles.host} ${hidden ? styles.hostHidden : ""}`} style={bottomInset ? { paddingBottom: bottomInset } : undefined} aria-hidden={hidden || undefined} inert={hidden || undefined}>
       {content}
     </div>
   );

@@ -6,7 +6,8 @@ import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type Po
 import { IconButton, Icon, type GlyphName } from "@/app/canvas/components/ui";
 import type { LiveCamera } from "@/app/canvas/components/shell-contracts";
 import { copyText } from "./copy";
-import { useSylvieCanvas, type PlacedCard } from "./SylvieCanvasProvider";
+import { useSylvieCanvas, type PlacedCard } from "./context";
+import { observeSize } from "./measure";
 import { branchLabel, sourceLine, stepWords } from "./turns";
 import styles from "./Sylvie.module.css";
 
@@ -47,11 +48,10 @@ export const SylvieCard = memo(function SylvieCard({ card, overview, camera }: {
 
   useEffect(() => {
     const node = root.current;
-    if (!node || !report || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => report(card.key, node.offsetHeight));
-    observer.observe(node);
-    report(card.key, node.offsetHeight);
-    return () => observer.disconnect();
+    if (!node || !report) return;
+    const measure = () => report(card.key, node.offsetHeight);
+    measure();
+    return observeSize(node, measure);
   }, [report, card.key]);
 
   const down = useCallback((event: ReactPointerEvent) => {

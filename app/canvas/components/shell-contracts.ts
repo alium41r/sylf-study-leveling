@@ -104,6 +104,8 @@ export interface CommandCenterProps {
   room?: number;
   magnify: boolean;
   drag?: ToolDrag;
+  /** The canvas's own compact decision (stage width < 600), so the dock never re-measures the browser window. */
+  compact?: boolean;
 }
 
 /** A layout the page passes down for the root element, so parts can measure against it. */

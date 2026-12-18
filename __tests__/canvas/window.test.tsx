@@ -4,8 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { WorkspaceWindow } from "@/lib/workspace/windows";
 import { resizeRect } from "@/app/canvas/components/window/resize";
 
-const model = { focus: vi.fn(), minimize: vi.fn(), close: vi.fn(), move: vi.fn(), resize: vi.fn(), setLayout: vi.fn(), frameWindow: vi.fn(), reveal: vi.fn(), patchTool: vi.fn() };
-vi.mock("@/lib/workspace/react", () => ({ useWorkspaceModel: () => model }));
+const model = { focus: vi.fn(), minimize: vi.fn(), close: vi.fn(), move: vi.fn(), resize: vi.fn(), setLayout: vi.fn(), frameWindow: vi.fn(), reveal: vi.fn(), patchTool: vi.fn(), state: vi.fn(() => ({ focused: null })) };
+vi.mock("@/app/canvas/components/engine", () => ({ useWorkspaceModel: () => model }));
 
 const Quiet = () => <div data-testid="tool-body">tool</div>;
 vi.mock("@/app/canvas/components/tools/NotesTool", () => ({ default: Quiet }));
@@ -71,6 +71,19 @@ describe("WindowView", () => {
   });
 });
 
+describe("WindowView in a preset layout", () => {
+  it("commits the drag as a relative world delta, not screen coordinates", () => {
+    const stacked = { x: 100, y: 100, width: 300, height: 300 };
+    render(<WindowView {...viewProps({ stacked, preset: true })} />);
+    const bar = screen.getByRole("button", { name: /Move with the arrow keys/ });
+    fireEvent.pointerDown(bar, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(bar, { clientX: 66, clientY: 38, pointerId: 1 });
+    fireEvent.pointerUp(bar, { clientX: 66, clientY: 38, pointerId: 1 });
+    // window sits at world (280, 280); the pane moved by (+56, +28) on screen
+    expect(model.move).toHaveBeenCalledWith("w1", 336, 308);
+  });
+});
+
 describe("ToolHost", () => {
   const host = (tool: WorkspaceWindow["tool"], lifecycle: "active" | "background" | "suspended") =>
     <ToolHost window={win(tool)} title="Tool" lifecycle={lifecycle} fillOrder={0} patchTool={vi.fn()} />;
@@ -91,5 +104,35 @@ describe("ToolHost", () => {
     await act(async () => { fireEvent.click(screen.getByText("Retry")); });
     expect(await screen.findByText("This tool hit a problem")).toBeTruthy();
     spy.mockRestore();
+  });
+});
+
+describe("ToolHost loading and inset", () => {
+  it("marks loading with aria-busy instead of a live region", async () => {
+    const { container } = render(<ToolHost window={win("notes")} title="Notes" lifecycle="active" fillOrder={0} patchTool={() => {}} />);
+    expect(container.querySelector('[role="status"]')).toBeNull();
+    await screen.findByTestId("tool-body");
+  });
+  it("pads the tool body by bottomInset", async () => {
+    const { container } = render(<ToolHost window={win("notes")} title="Notes" lifecycle="active" fillOrder={0} patchTool={() => {}} bottomInset={44} />);
+    await screen.findByTestId("tool-body");
+    expect((container.firstElementChild as HTMLElement).style.paddingBottom).toBe("44px");
+  });
+});
+
+describe("WindowView focus", () => {
+  it("moves focus to the title bar when opened from the dock toolbar", () => {
+    const bar = document.createElement("div");
+    bar.setAttribute("role", "toolbar");
+    const slot = document.createElement("button");
+    bar.appendChild(slot);
+    document.body.appendChild(bar);
+    slot.focus();
+    render(<WindowView {...viewProps({ focused: false })} />);
+    expect(document.activeElement).toBe(slot);
+    cleanup();
+    render(<WindowView {...viewProps({ focused: true })} />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Move with the arrow keys/ }));
+    bar.remove();
   });
 });

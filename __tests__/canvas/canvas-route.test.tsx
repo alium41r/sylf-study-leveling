@@ -11,6 +11,11 @@ describe("canvas route", () => {
     expect(screen.getByText("Opening Canvas")).toHaveClass("sr-only");
   });
 
+  it("renders a still skeleton without entrance animations", () => {
+    const { container } = render(<CanvasSkeleton still />);
+    expect(container.firstElementChild?.className).toMatch(/still/);
+  });
+
   it("belongs to the workspace space", () => {
     expect(spaceForPath("/canvas")).toBe("workspace");
     expect(destinationForPath("/canvas")?.id).toBe("canvas");

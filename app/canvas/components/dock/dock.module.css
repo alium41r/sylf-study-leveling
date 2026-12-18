@@ -99,8 +99,10 @@
 .pip[data-on] { background: var(--aloft-ink-soft); }
 
 .tip {
-  position: absolute;
-  z-index: 3;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1001;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -111,15 +113,8 @@
   border: 1px solid var(--aloft-line);
   box-shadow: var(--aloft-shadow-raised, none);
   pointer-events: none;
-  opacity: 0;
-  transition: opacity calc(110ms * var(--aloft-motion-amount, 1)) ease-out;
+  animation: pop calc(110ms * var(--aloft-motion-amount, 1)) ease-out both;
 }
-.tip[data-side="top"] { bottom: calc(100% + 10px); left: 50%; translate: -50% 0; }
-.tip[data-side="right"] { left: calc(100% + 10px); top: 50%; translate: 0 -50%; }
-.tip[data-side="left"] { right: calc(100% + 10px); top: 50%; translate: 0 -50%; }
-.slot:hover .tip { opacity: 1; transition-delay: 380ms; }
-.slot:focus-visible .tip { opacity: 1; }
-.slot:active .tip { opacity: 0; transition-delay: 0ms; }
 
 .marker {
   position: absolute;
@@ -186,8 +181,10 @@
 
 /* ── Popover and menu rows ────────────────────────────── */
 .popover {
-  position: absolute;
-  z-index: 10;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
   width: 288px;
   max-width: calc(100vw - 16px);
   max-height: min(70vh, 560px);
@@ -197,9 +194,6 @@
   color: var(--aloft-ink);
   animation: pop calc(160ms * var(--aloft-motion-amount, 1)) var(--aloft-ease-settle, ease-out) both;
 }
-.popover[data-side="top"] { bottom: calc(100% + 10px); left: 50%; transform: translate(calc(-50% + var(--dx, 0px)), var(--dy, 0px)); }
-.popover[data-side="right"] { left: calc(100% + 10px); top: 50%; transform: translate(var(--dx, 0px), calc(-50% + var(--dy, 0px))); }
-.popover[data-side="left"] { right: calc(100% + 10px); top: 50%; transform: translate(var(--dx, 0px), calc(-50% + var(--dy, 0px))); }
 @keyframes pop { from { opacity: 0; filter: blur(2px); } to { opacity: 1; filter: none; } }
 
 .menuItem {

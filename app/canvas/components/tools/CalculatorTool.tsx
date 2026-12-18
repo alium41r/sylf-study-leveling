@@ -20,7 +20,7 @@ function KeypadShimmer() {
 
 export default function CalculatorTool(_props: ToolProps) {
   return (
-    <div className={s.fill} role="group" aria-label="Calculator">
+    <div className={s.fill} data-owns-wheel="scroll" role="group" aria-label="Calculator">
       <div className={s.calc}>
         <Suspense fallback={<KeypadShimmer />}>
           <FocusCalculator />

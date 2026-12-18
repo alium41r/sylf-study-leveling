@@ -3,20 +3,18 @@
 // then the real DocumentWorkspace, lazy, filling the window. The window state holds the document id; the title follows the document.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import WorkspaceSkeleton from "@/app/notes/components/workspace/WorkspaceSkeleton";
-import { useWorkspaceModel, useWorkspaceState } from "@/lib/workspace/react";
+import { useWorkspaceModel, useWorkspaceState } from "@/app/canvas/components/engine";
 import type { NoteSummary } from "@/lib/notes/library";
 import type { SaveState } from "@/lib/notes/engine";
 import { useCanvasNotesLibrary, MAX_PDF_BYTES } from "./CanvasNotesLibrary";
+import { BOARD_EXTENSION, isBoard } from "./constants";
 import { isSeen, type ToolProps } from "../contract";
 import styles from "./DocumentTool.module.css";
 
 const DocumentWorkspace = lazy(() => import("@/app/notes/components/workspace/DocumentWorkspace"));
 
 export type DocumentMode = "note" | "pdf" | "board";
-/** Marks a notebook as a whiteboard in its descriptor, so the whiteboard picker (and only it) lists it. */
-export const BOARD_EXTENSION = "canvasBoard";
-
-const isBoard = (n: NoteSummary) => n.view.descriptor.extensions[BOARD_EXTENSION] === true;
+export { BOARD_EXTENSION };
 
 /** The documents a window of this mode may show: its kind only, newest first, trashed excluded, optionally searched. */
 export function filterDocuments(notes: readonly NoteSummary[], mode: DocumentMode, query = ""): NoteSummary[] {
@@ -50,11 +48,31 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
   const docId = typeof win.state.document === "string" ? win.state.document : "";
   const note = docId ? lib.snapshot.notes.find((n) => n.id === docId) : undefined;
   const title = note?.view.descriptor.title;
+  // One document, one window: when another (earlier) window already shows this document, this one waits at its picker instead of
+  // mounting a second live editor. This covers restored state, openOrImport and Sylvie's openWindow, not only the picker.
+  const selfIndex = state.windows.findIndex((w) => w.id === win.id);
+  const claimedBy = docId ? state.windows.find((w, index) => w.id !== win.id && w.state.document === docId && (selfIndex < 0 || index < selfIndex)) : undefined;
 
   // The window is named for its document, and follows renames.
   useEffect(() => {
     if (note && title && win.state.title !== title) patch({ title });
   }, [note, title, win.state.title, patch]);
+  // A whiteboard is an ink notebook carrying the board tag. If creating one was interrupted before the tag was written, it is
+  // tagged here, so it never ends up as an unreachable notebook.
+  const repaired = useRef<string>("");
+  useEffect(() => {
+    const library = lib.library;
+    if (mode !== "board" || !note || !library || claimedBy) return;
+    if (note.view.descriptor.kind !== "notebook" || isBoard(note) || repaired.current === note.id) return;
+    repaired.current = note.id;
+    void (async () => {
+      try {
+        await library.mutate(note.id, (d) => void (d.extensions[BOARD_EXTENSION] = true));
+      } catch {
+        repaired.current = "";
+      }
+    })();
+  }, [mode, note, lib.library, claimedBy]);
   // A document that no longer exists (deleted elsewhere) returns the window to its picker.
   useEffect(() => {
     if (docId && lib.snapshot.ready && !note) patch({ document: null, title: null });
@@ -92,7 +110,15 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
       if (!library) return;
       const id =
         mode === "board" ? await library.create(copy.untitled, "notebook", null, "ink") : await library.create(copy.untitled, "flow", null, "typed");
-      if (mode === "board") await library.mutate(id, (d) => void (d.extensions[BOARD_EXTENSION] = true));
+      if (mode === "board") {
+        // library.create takes no descriptor options, so the tag is a second write. If it fails the board is still opened, and
+        // the repair effect above tags it, so a failure here is a notice, not a lost document.
+        try {
+          await library.mutate(id, (d) => void (d.extensions[BOARD_EXTENSION] = true));
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : "The whiteboard was created but could not be marked as one yet.");
+        }
+      }
       openDocument(id, copy.untitled);
     });
   const leaveToPicker = async () => {
@@ -125,9 +151,9 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
       </div>
     );
 
-  if (note)
+  if (note && !claimedBy)
     return (
-      <div className={styles.doc} data-seen={isSeen(lifecycle) ? "true" : "false"}>
+      <div className={styles.doc} data-owns-wheel={mode === "note" ? "zoom" : "all"} data-seen={isSeen(lifecycle) ? "true" : "false"}>
         <Suspense fallback={<WorkspaceSkeleton label={copy.skeleton} />}>
           <DocumentWorkspace
             library={lib.library}
@@ -143,7 +169,15 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
     );
 
   return (
-    <div className={styles.picker}>
+    <div className={styles.picker} data-owns-wheel="scroll">
+      {claimedBy && (
+        <div className={styles.claimed} role="status">
+          <span>{title ?? "This document"} is open in another window.</span>
+          <button type="button" className={styles.primary} onClick={() => { model.focus(claimedBy.id); model.reveal(claimedBy.id); }}>
+            Open in other window
+          </button>
+        </div>
+      )}
       <div className={styles.bar}>
         <input
           className={styles.search}

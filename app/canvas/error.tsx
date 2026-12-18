@@ -2,28 +2,26 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-
-const LAYOUT_KEY = "sylf.web.workspace.v1";
+import { useOptionalUser } from "@/app/components/AuthProvider";
+import { resetWorkspaceEngine } from "@/app/canvas/components/engine";
 
 const buttonBase = "px-5 py-2.5 rounded-lg text-sm font-semibold transition-opacity hover:opacity-90 cursor-pointer";
 
 export default function CanvasError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const user = useOptionalUser();
   useEffect(() => {
     console.error("[CanvasError]", error);
   }, [error]);
 
   function resetLayout() {
     if (!window.confirm("Reset the canvas layout? Your windows go back to their default places. Your notes are not affected.")) return;
-    try {
-      window.localStorage.removeItem(LAYOUT_KEY);
-    } catch {
-      /* storage unavailable */
-    }
+    // Drops the in-memory engine as well as the saved record, so nothing writes the bad layout back.
+    resetWorkspaceEngine(user?.id);
     reset();
   }
 
   return (
-    <main
+    <section
       className="relative flex h-full min-h-dvh w-full items-center justify-center px-6 py-12"
       style={{
         backgroundColor: "var(--aloft-ground)",
@@ -74,6 +72,6 @@ export default function CanvasError({ error, reset }: { error: Error & { digest?
           </Link>
         </div>
       </section>
-    </main>
+    </section>
   );
 }

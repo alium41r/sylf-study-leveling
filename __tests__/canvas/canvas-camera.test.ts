@@ -1,8 +1,12 @@
+import { createElement } from "react";
+import { act, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clampCamera, screenToWorld, type Camera } from "@/lib/workspace/canvas";
 import { applyWheel, pointInRegions, startCoast } from "@/app/canvas/components/canvas/canvas-input";
 import { dotPlate } from "@/app/canvas/components/canvas/DotGrid";
-import { createLiveCamera } from "@/app/canvas/components/canvas/useCamera";
+import { createLiveCamera, useCamera } from "@/app/canvas/components/canvas/useCamera";
+import { WorkspaceCanvas } from "@/app/canvas/components/canvas/WorkspaceCanvas";
+import type { WorkspaceModel } from "@/lib/workspace/model";
 
 const viewport = { width: 1200, height: 800 };
 const cam: Camera = { x: 5000, y: 3000, zoom: 1 };
@@ -82,5 +86,95 @@ describe("DotGrid", () => {
     expect(dotPlate({ ...cam, zoom: 0.25 }, viewport).backgroundSize).toBe("14px 14px");
     expect(dotPlate({ ...cam, zoom: 0.2 }, viewport).backgroundSize).toBe("11.2px 11.2px");
     expect(dotPlate(cam, viewport).width).toBe(1256);
+  });
+});
+
+describe("canvas input (DOM)", () => {
+  const size = (el: HTMLElement, props: Record<string, number>) => Object.entries(props).forEach(([k, v]) => Object.defineProperty(el, k, { configurable: true, value: v }));
+  let restore: Array<() => void> = [];
+  beforeEach(() => {
+    class RO { observe() {} disconnect() {} unobserve() {} }
+    vi.stubGlobal("ResizeObserver", RO);
+    for (const [key, value] of [["clientWidth", viewport.width], ["clientHeight", viewport.height]] as const) {
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
+      Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => value });
+      restore.push(() => (original ? Object.defineProperty(HTMLElement.prototype, key, original) : delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key]));
+    }
+    if (typeof PointerEvent === "undefined") {
+      vi.stubGlobal("PointerEvent", class extends MouseEvent {
+        pointerId: number; pointerType: string;
+        constructor(type: string, init: PointerEventInit = {}) { super(type, init); this.pointerId = init.pointerId ?? 1; this.pointerType = init.pointerType ?? "mouse"; }
+      });
+    }
+  });
+  afterEach(() => { restore.forEach((fn) => fn()); restore = []; });
+
+  function mount(inner?: (host: HTMLElement) => void) {
+    const live = createLiveCamera(cam, viewport);
+    const commit = vi.fn();
+    const stop = vi.fn();
+    const ui = render(createElement(WorkspaceCanvas, {
+      camera: live, viewport, regions: [{ x: 4000, y: 2000, width: 3000, height: 2000 }], stacked: false, hand: false, commit, stop,
+      onViewport: () => {}, onUserMove: () => {},
+    }, createElement("div", { "data-testid": "win" })));
+    const stage = ui.getByTestId("workspace-root");
+    const win = ui.getByTestId("win");
+    inner?.(win);
+    return { live, commit, stop, stage, win, ui };
+  }
+  const wheel = (el: Element, init: WheelEventInit) => {
+    const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: 600, clientY: 400, ...init });
+    el.dispatchEvent(e);
+    return e;
+  };
+
+  it("ctrl+wheel over a window that does not own it zooms the canvas and is prevented", () => {
+    const { live, win } = mount();
+    const e = wheel(win, { ctrlKey: true, deltaY: -100 });
+    expect(e.defaultPrevented).toBe(true);
+    expect(live.get().zoom).toBeGreaterThan(1);
+  });
+  it("leaves ctrl+wheel alone over data-owns-wheel=zoom", () => {
+    const { live, win } = mount((host) => host.setAttribute("data-owns-wheel", "zoom"));
+    const e = wheel(win, { ctrlKey: true, deltaY: -100 });
+    expect(e.defaultPrevented).toBe(false);
+    expect(live.get()).toEqual(cam);
+  });
+  it("does not pan from a scrollable already at its limit", () => {
+    const { live, win } = mount((host) => {
+      host.style.overflowY = "auto";
+      size(host, { scrollHeight: 500, clientHeight: 100, scrollTop: 400 });
+    });
+    const e = wheel(win, { deltaY: 50 });
+    expect(e.defaultPrevented).toBe(false);
+    expect(live.get()).toEqual(cam);
+  });
+  it("commits when a click on the empty canvas only halted a glide", () => {
+    const { commit, stop, stage } = mount();
+    fireEvent(stage, new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientX: 10, clientY: 10 }));
+    fireEvent(stage, new PointerEvent("pointerup", { bubbles: true, button: 0, pointerId: 1, clientX: 10, clientY: 10 }));
+    expect(stop).toHaveBeenCalled();
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+  it("commits a pending wheel when it unmounts", () => {
+    const { commit, win, ui } = mount();
+    wheel(win, { deltaY: 30 });
+    expect(commit).not.toHaveBeenCalled();
+    ui.unmount();
+    expect(commit).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not glide to a model camera while a gesture is in flight", () => {
+    const model = { commitCamera: vi.fn() } as unknown as WorkspaceModel;
+    const { result, rerender } = renderHook(({ resting }) => useCamera(model, resting, viewport), { initialProps: { resting: cam } });
+    act(() => result.current.stop());
+    queue = [];
+    rerender({ resting: { ...cam, x: cam.x + 400 } });
+    expect(queue.length).toBe(0);
+    expect(result.current.camera.get()).toEqual(cam);
+    // After the gesture commits, the model's camera glides again.
+    act(() => result.current.commit(result.current.camera.get()));
+    rerender({ resting: { ...cam, x: cam.x + 900 } });
+    expect(queue.length).toBeGreaterThan(0);
   });
 });

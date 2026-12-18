@@ -16,7 +16,7 @@ export function worldTransform(camera: Camera, viewport: Size): string {
 }
 
 type Sample = { t: number; x: number; y: number };
-interface Pointer { x: number; y: number; type: string }
+interface Pointer { x: number; y: number; type: string; inside: boolean }
 
 export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
   const { camera, stacked, hand, overlay, children, onViewport } = props;
@@ -29,7 +29,10 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
+    let last = { width: -1, height: -1 };
     const measure = (width: number, height: number) => {
+      if (width === last.width && height === last.height) return; // only a real resize is news
+      last = { width, height };
       const size = { width, height };
       (camera as LiveCamera & { setViewport?(size: Size): void }).setViewport?.(size);
       onViewport(size);
@@ -48,13 +51,19 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
   useLayoutEffect(() => {
     const el = world.current;
     if (!el || stacked) return;
-    const apply = (cam: Camera) => {
+    let rest = 0;
+    const apply = (cam: Camera, moving = true) => {
       const viewport = camera.viewport();
       if (viewport.width <= 0) return;
       el.style.transform = worldTransform(cam, viewport);
+      if (!moving) return;
+      el.classList.add(styles.moving);
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => el.classList.remove(styles.moving), 200);
     };
-    apply(camera.get());
-    return camera.subscribe(apply);
+    apply(camera.get(), false);
+    const off = camera.subscribe((cam) => apply(cam));
+    return () => { off(); window.clearTimeout(rest); };
   }, [camera, stacked]);
 
   useEffect(() => {
@@ -65,6 +74,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     let pinch: { cam: Camera; dist: number; world: { x: number; y: number } } | null = null;
     let coast: Coast | null = null;
     let wheelTimer = 0;
+    let wheelPending = false;
     let gesture: Camera | null = null;
 
     const local = (cx: number, cy: number) => {
@@ -74,14 +84,13 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     const vp = () => camera.viewport();
     const settle = () => { coast?.cancel(); coast = null; };
     const halt = () => { settle(); latest.current.stop(); };
-    const commit = () => latest.current.commit(camera.get());
+    const commit = () => { wheelPending = false; latest.current.commit(camera.get()); };
     const setClass = (name: string, on: boolean) => el.classList.toggle(name, on);
 
     const onWheel = (e: WheelEvent) => {
       const zoom = e.ctrlKey || e.metaKey;
       const p = local(e.clientX, e.clientY);
       const size = vp();
-      if (zoom && pointInRegions(p, latest.current.regions, camera.get(), size)) return;
       const isCanvas = !(e.target instanceof HTMLElement) || e.target === el || !el.contains(e.target) || e.target === world.current;
       if (!isCanvas && !latest.current.hand && toolTakes(e.target, el, zoom, e.deltaX, e.deltaY)) return;
       e.preventDefault();
@@ -89,6 +98,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       latest.current.onUserMove();
       camera.set(applyWheel(camera.get(), { dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, zoom, x: p.x, y: p.y }, size));
       window.clearTimeout(wheelTimer);
+      wheelPending = true;
       wheelTimer = window.setTimeout(commit, WHEEL_REST_MS);
     };
 
@@ -121,7 +131,8 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       pan = null;
       setClass(styles.panning, false);
       setClass(styles.dragging, false);
-      if (!p || !p.active) return;
+      if (!p) return;
+      if (!p.active) return commit(); // a click that only halted a glide still has to settle the camera
       const s = p.samples;
       const now = performance.now();
       const first = s[0];
@@ -138,7 +149,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     };
 
     const beginPinch = () => {
-      const [a, b] = [...pointers.values()].filter((p) => p.type === "touch");
+      const [a, b] = [...pointers.values()].filter((p) => p.type === "touch" && !p.inside);
       if (!a || !b) return;
       const pa = local(a.x, a.y);
       const pb = local(b.x, b.y);
@@ -151,7 +162,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       setClass(styles.dragging, true);
     };
     const movePinch = () => {
-      const [a, b] = [...pointers.values()].filter((p) => p.type === "touch");
+      const [a, b] = [...pointers.values()].filter((p) => p.type === "touch" && !p.inside);
       if (!pinch || !a || !b) return;
       const pa = local(a.x, a.y);
       const pb = local(b.x, b.y);
@@ -163,13 +174,13 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
     };
 
     const onDown = (e: PointerEvent) => {
+      const t = e.target;
+      const empty = t === el || t === world.current || !(t instanceof HTMLElement) || !el.contains(t);
       if (e.pointerType === "touch") {
-        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: "touch" });
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: "touch", inside: !empty });
         if (pointers.size === 2) { beginPinch(); return; }
         if (pointers.size > 2 || pinch) return;
       }
-      const t = e.target;
-      const empty = t === el || t === world.current || !(t instanceof HTMLElement) || !el.contains(t);
       const wantsPan = e.button === 1 || (e.button === 0 && (empty || latest.current.hand));
       if (!wantsPan || pan) return;
       if (e.button === 1) e.preventDefault();
@@ -197,7 +208,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       camera.set(clampCamera({ x: pan.cam.x - dx / pan.cam.zoom, y: pan.cam.y - dy / pan.cam.zoom, zoom: pan.cam.zoom }, vp()));
     };
     const onUp = (e: PointerEvent) => {
-      const had = pointers.delete(e.pointerId);
+      pointers.delete(e.pointerId);
       if (pinch) {
         if (pointers.size < 2) { pinch = null; setClass(styles.dragging, false); commit(); }
         return;
@@ -205,7 +216,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       if (pan && pan.id === e.pointerId) {
         try { el.releasePointerCapture(e.pointerId); } catch { /* already released */ }
         endPan(e.type === "pointercancel");
-      } else if (had) commit();
+      }
     };
     const onContext = (e: MouseEvent) => { if (pan?.active) e.preventDefault(); };
 
@@ -229,13 +240,15 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
       el.removeEventListener("pointercancel", onUp);
       el.removeEventListener("contextmenu", onContext);
       window.clearTimeout(wheelTimer);
+      // Settle whatever was in flight so the model never keeps a stale camera.
+      if (wheelPending || gesture || pinch || pan?.active) commit();
       coast?.cancel();
       el.classList.remove(styles.panning, styles.dragging);
     };
   }, [camera, stacked]);
 
   return (
-    <div ref={stage} className={`${styles.stage}${hand && !stacked ? ` ${styles.hand}` : ""}`} role="application" aria-label="Workspace" data-testid="workspace-root">
+    <div ref={stage} className={`${styles.stage}${hand && !stacked ? ` ${styles.hand}` : ""}`} role="group" aria-label="Canvas workspace" tabIndex={0} data-testid="workspace-root">
       {stacked ? null : <DotGrid camera={camera} />}
       {stacked ? <div className={styles.stacked}>{children}</div> : <div ref={world} className={styles.world}>{children}</div>}
       {overlay ? <div className={styles.overlay}>{overlay}</div> : null}

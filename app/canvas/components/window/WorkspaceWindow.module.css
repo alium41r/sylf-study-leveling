@@ -12,7 +12,7 @@
   transition: box-shadow calc(var(--aloft-duration-lift, 250ms) * var(--aloft-motion-amount, 1)) var(--aloft-ease-lift, ease-out);
 }
 .focused { box-shadow: var(--aloft-shadow-float, none), 0 0 0 1px var(--aloft-accent-line, transparent); }
-.lifted .plate { box-shadow: 0 28px 64px rgba(0, 0, 0, 0.26), 0 0 0 1px var(--aloft-accent-line, transparent); }
+.lifted .plate { box-shadow: 0 28px 64px color-mix(in srgb, var(--aloft-ink) 26%, transparent), 0 0 0 1px var(--aloft-accent-line, transparent); }
 .tiled { border-radius: 0; border-width: 0; border-right: 1px solid var(--aloft-line); border-bottom: 1px solid var(--aloft-line); box-shadow: none; }
 .fresh { animation: arrive calc(var(--aloft-duration-lift, 250ms) * var(--aloft-motion-amount, 1)) var(--aloft-ease-lift, ease-out) both; }
 @keyframes arrive { from { opacity: 0; transform: scale(var(--aloft-enter-scale, 0.975)); } to { opacity: 1; transform: scale(1); } }

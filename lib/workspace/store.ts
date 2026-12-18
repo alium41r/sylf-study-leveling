@@ -16,6 +16,8 @@ export interface SnapshotStore {
   subscribe(listener: () => void): () => void;
   setSpaceSnapshot(key: SnapshotKey, value: unknown): void;
   flush(): void;
+  /** Cancels any pending write and makes the store inert: later flushes write nothing (logout, layout reset). */
+  dispose?(): void;
 }
 
 /** Structural alias so the ported models compile unchanged. */
@@ -23,14 +25,22 @@ export type SpacesStore = SnapshotStore;
 
 export const WORKSPACE_STORAGE_KEY = "sylf.web.workspace.v1";
 export const SNAPSHOT_DELAY_MS = 240;
+/** A continuous stream of changes still reaches storage at least this often. */
+export const SNAPSHOT_MAX_WAIT_MS = 2000;
+
+/** The record key for one signed-in user; the bare `WORKSPACE_STORAGE_KEY` is only used when no user is known. */
+export function workspaceStorageKey(userId: string | number | null | undefined): string {
+  return userId === null || userId === undefined ? WORKSPACE_STORAGE_KEY : `${WORKSPACE_STORAGE_KEY}:${userId}`;
+}
 
 const EMPTY: SnapshotRecord = { version: 1, snapshots: {} };
 
 export function createSnapshotStore(
   storage?: WorkspaceStorage,
-  opts: { delay?: number; key?: string } = {},
+  opts: { delay?: number; maxWait?: number; key?: string } = {},
 ): SnapshotStore {
   const delay = opts.delay ?? SNAPSHOT_DELAY_MS;
+  const maxWait = opts.maxWait ?? SNAPSHOT_MAX_WAIT_MS;
   const key = opts.key ?? WORKSPACE_STORAGE_KEY;
 
   const load = (): SnapshotRecord => {
@@ -50,9 +60,17 @@ export function createSnapshotStore(
   let snapshot = { state: load() };
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let maxTimer: ReturnType<typeof setTimeout> | undefined;
+  let disposed = false;
+
+  const cancelTimers = () => {
+    if (timer) { clearTimeout(timer); timer = undefined; }
+    if (maxTimer) { clearTimeout(maxTimer); maxTimer = undefined; }
+  };
 
   const flush = () => {
-    if (timer) { clearTimeout(timer); timer = undefined; }
+    cancelTimers();
+    if (disposed) return;
     try { storage?.setItem(key, JSON.stringify(snapshot.state)); } catch { /* Storage full or blocked: the workspace still works this session. */ }
   };
 
@@ -62,10 +80,13 @@ export function createSnapshotStore(
     setSpaceSnapshot(snapshotKey, value) {
       snapshot = { state: { ...snapshot.state, snapshots: { ...snapshot.state.snapshots, [snapshotKey]: value } } };
       listeners.forEach((listener) => listener());
+      if (disposed) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(flush, delay);
+      if (!maxTimer) maxTimer = setTimeout(flush, maxWait);
     },
     flush,
+    dispose() { disposed = true; cancelTimers(); },
   };
 }
 

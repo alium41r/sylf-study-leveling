@@ -26,9 +26,13 @@ export function isTyping(target: EventTarget | null = typeof document === "undef
   const el = target as HTMLElement | null;
   return !!el && typeof el.closest === "function" && !!el.closest(TEXT);
 }
+const CONTROL = 'button, a[href], summary, input, select, textarea, [role], [tabindex]:not([tabindex="-1"])';
+/** True while focus is on something that owns Space and the arrow keys itself (a button, link, menu, ...), but not the canvas stage. */
 const onControl = (): boolean => {
   const el = document.activeElement as HTMLElement | null;
-  return !!el && el !== document.body && !!el.getAttribute("role");
+  if (!el || el === document.body || typeof el.closest !== "function") return false;
+  const control = el.closest<HTMLElement>(CONTROL);
+  return !!control && !control.matches('[data-testid="workspace-root"], [data-canvas-stage]');
 };
 
 /**
@@ -42,6 +46,7 @@ export function useWorkspaceKeys(actions: WorkspaceKeyActions): void {
     const act = (event: KeyboardEvent, run: () => void) => { event.preventDefault(); run(); };
     const onKeyDown = (event: KeyboardEvent) => {
       const a = latest.current;
+      if (event.defaultPrevented) return;
       if (event.metaKey || event.ctrlKey || isTyping(event.target) || isTyping()) return;
       if (event.altKey) {
         const digit = /^Digit(\d)$/.exec(event.code)?.[1];

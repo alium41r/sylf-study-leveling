@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
-import { render, cleanup } from "@testing-library/react";
+import { render, cleanup, act } from "@testing-library/react";
+import { useRef } from "react";
+import { useDropTarget } from "@/app/canvas/components/useDropTarget";
 import { dropZone } from "@/app/canvas/components/fill/drop-zone";
 import { useWorkspaceKeys, type WorkspaceKeyActions } from "@/app/canvas/components/useWorkspaceKeys";
 
@@ -78,5 +80,63 @@ describe("useWorkspaceKeys", () => {
     down({ code: "Space" }); expect(a.hand).toHaveBeenLastCalledWith(true);
     down({ code: "Space", repeat: true }); expect(a.hand).toHaveBeenCalledTimes(1);
     window.dispatchEvent(new KeyboardEvent("keyup", { code: "Space" })); expect(a.hand).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("useWorkspaceKeys on controls", () => {
+  it("arrow keys on a focused button (a dock slot) do not pan", () => {
+    const a = setup();
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    button.focus();
+    down({ key: "ArrowRight" }, button);
+    expect(a.pan).not.toHaveBeenCalled();
+  });
+  it("Space on a button does not start hand mode", () => {
+    const a = setup();
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    button.focus();
+    down({ code: "Space", key: " " }, button);
+    expect(a.hand).not.toHaveBeenCalled();
+  });
+  it("ignores events another handler already consumed", () => {
+    const a = setup();
+    document.addEventListener("keydown", (e) => e.preventDefault(), { once: true });
+    down({ key: "ArrowLeft" }, document.body);
+    expect(a.pan).not.toHaveBeenCalled();
+  });
+  it("still pans from the page body", () => {
+    const a = setup();
+    down({ key: "ArrowLeft" }, document.body);
+    expect(a.pan).toHaveBeenCalledWith(-112, 0);
+  });
+});
+
+describe("useDropTarget", () => {
+  const fire = (node: Element, type: string) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [], getData: () => "" } });
+    act(() => { node.dispatchEvent(event); });
+  };
+  function Probe() {
+    const ref = useRef<HTMLDivElement>(null);
+    const { over } = useDropTarget(ref, {});
+    return createElement("div", { ref, "data-testid": "root", "data-over": String(over) }, createElement("span", { "data-testid": "child" }));
+  }
+  it("keeps the hint while the drag crosses between children, and clears on dragend", () => {
+    const { getByTestId } = render(createElement(Probe));
+    const root = getByTestId("root");
+    const child = getByTestId("child");
+    fire(root, "dragenter"); fire(root, "dragover");
+    expect(root.dataset.over).toBe("true");
+    fire(child, "dragenter"); fire(root, "dragleave");
+    expect(root.dataset.over).toBe("true");
+    fire(child, "dragleave");
+    expect(root.dataset.over).toBe("false");
+    fire(root, "dragenter");
+    expect(root.dataset.over).toBe("true");
+    act(() => { document.dispatchEvent(new Event("dragend", { bubbles: true })); });
+    expect(root.dataset.over).toBe("false");
   });
 });

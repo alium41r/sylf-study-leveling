@@ -83,6 +83,16 @@
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+.still .window,
+.still .dock {
+  animation: none;
+  opacity: 1;
+}
+.still :global(.sylf-shimmer)::after {
+  animation: none;
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .window,
   .dock {

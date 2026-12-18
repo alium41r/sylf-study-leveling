@@ -284,7 +284,9 @@ export function clearClientCache(): void {
           key.startsWith("focus_scratchpad") ||
           key.startsWith("focus_notes") ||
           key.startsWith("pixel_studio:") ||
-          key.startsWith("sylf_calendar_"))
+          key.startsWith("sylf_calendar_") ||
+          key.startsWith("sylf.web.workspace.") ||
+          key.startsWith("sylf.web.sylvie."))
       ) {
         doomed.push(key);
       }

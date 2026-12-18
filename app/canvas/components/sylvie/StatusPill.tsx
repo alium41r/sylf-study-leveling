@@ -1,10 +1,9 @@
 "use client";
 // Sylvie's controls while she is on the canvas: Follow and back-to-window at the top right; while she works, her status words and Stop.
 import { IconButton } from "@/app/canvas/components/ui";
-import { useSylvieCanvas } from "./SylvieCanvasProvider";
+import { PILL_HEIGHT } from "./constants";
+import { useSylvieCanvas } from "./context";
 import styles from "./Sylvie.module.css";
-
-export const PILL_HEIGHT = 40;
 
 export function StatusPill({ top, right }: { top: number; right: number }) {
   const session = useSylvieCanvas();

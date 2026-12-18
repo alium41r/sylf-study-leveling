@@ -25,8 +25,9 @@
   width: 0;
   height: 0;
   transform-origin: 0 0;
-  will-change: transform;
 }
+/* Promoted to its own layer only while the camera moves, so text re-rasterises sharp at rest. */
+.world.moving { will-change: transform; }
 .stacked {
   position: absolute;
   inset: 0;
@@ -46,3 +47,4 @@
   pointer-events: none;
 }
 .overlay > * { pointer-events: auto; }
+.stage:focus-visible { outline: 2px solid var(--aloft-accent-line, currentColor); outline-offset: -3px; }

@@ -3,12 +3,11 @@
 // one. What it sends goes into the same conversation as her window.
 import { useEffect, useRef } from "react";
 import { IconButton } from "@/app/canvas/components/ui";
+import { ASK_BAR_HEIGHT } from "./constants";
 import { SeeStrip } from "./SeeStrip";
-import { useSylvieCanvas } from "./SylvieCanvasProvider";
+import { useSylvieCanvas } from "./context";
 import styles from "./Sylvie.module.css";
 
-export const ASK_BAR_HEIGHT = 52;
-export const ASK_BESIDE_MIN_WIDTH = 260;
 
 export function AskBar({ beside = false }: { beside?: boolean }) {
   const session = useSylvieCanvas();

@@ -10,7 +10,7 @@
 import { createElement, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Maximize2, Shapes } from "lucide-react";
 import { svgFrame, type SvgChild, type SvgNode } from "@/lib/ai/sylvie/rich/svg-sanitize";
-import { adaptPaint, type PaintRole } from "@/lib/ai/sylvie/rich/svg-theme";
+import { adaptPaint, parsePaint, type PaintRole } from "@/lib/ai/sylvie/rich/svg-theme";
 import { RichDialog } from "./RichDialog";
 import styles from "./Rich.module.css";
 
@@ -18,6 +18,13 @@ const PAINTS = new Set(["fill", "stroke", "stop-color"]);
 /** Attributes of the root that belong to the frame, not to what is drawn in it. */
 const FRAME = new Set(["width", "height", "viewBox", "preserveAspectRatio", "x", "y", "id"]);
 const TEXT = new Set(["text", "tspan"]);
+/** Tags whose fill is a shape's body (a box, a blob), as opposed to a label or an arrowhead. */
+const SHAPES = new Set(["rect", "circle", "ellipse", "polygon", "path"]);
+/** Heaviest line, and largest label, a drawing keeps (in its own units): textbook line art, not poster art. */
+const MAX_STROKE = 1.75;
+const MAX_FONT = 16;
+/** How much of a real colour a shape's fill keeps: a calm tint that still reads as that colour, on light or dark. */
+const TINT = 0.2;
 const camel = (name: string) => name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 interface Look { ink: string; surface: string; prefix: string }
@@ -31,6 +38,12 @@ function roleOf(name: string, tag: string, inMarker: boolean): PaintRole {
   return "fill";
 }
 
+/** A real colour (not a grey, `none` or a gradient reference): the kind of fill that is softened to a tint. */
+function isSaturated(value: string): boolean {
+  const color = parsePaint(value);
+  return !!color && Math.max(color[0], color[1], color[2]) - Math.min(color[0], color[1], color[2]) > 51;
+}
+
 /** Checked attributes as React props. Paints go through `style`, where the theme's CSS variables resolve. */
 function props(attrs: Record<string, string>, look: Look, tag: string, inMarker: boolean, skip?: Set<string>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -39,8 +52,16 @@ function props(attrs: Record<string, string>, look: Look, tag: string, inMarker:
     if (skip?.has(name)) continue;
     let value = raw.replace(/url\(\s*#([\w-]+)\s*\)/g, (_, id: string) => `url(#${look.prefix}-${id})`);
     if (name === "id") value = `${look.prefix}-${raw}`;
-    if (PAINTS.has(name)) style[camel(name)] = adaptPaint(value, look, roleOf(name, tag, inMarker));
-    else out[camel(name)] = value;
+    if (PAINTS.has(name)) {
+      const paint = adaptPaint(value, look, roleOf(name, tag, inMarker));
+      style[camel(name)] = name === "fill" && SHAPES.has(tag) && !inMarker && isSaturated(value) ? `color-mix(in srgb, ${paint} ${TINT * 100}%, transparent)` : paint;
+    } else if (name === "stroke-width") {
+      const width = Number.parseFloat(raw);
+      out.strokeWidth = Number.isFinite(width) && width > MAX_STROKE ? String(MAX_STROKE) : value;
+    } else if (name === "font-size") {
+      const size = Number.parseFloat(raw);
+      out.fontSize = Number.isFinite(size) && size > MAX_FONT ? String(MAX_FONT) : value;
+    } else out[camel(name)] = value;
   }
   // Text without a fill of its own inherits the drawing's ink; with no font-family allowed, it uses the page's font.
   if (TEXT.has(tag) && !attrs.fill) style.fill = look.ink;

@@ -41,7 +41,7 @@ function Question({ item, number, verdictId, picked, onPick }: { item: QuizQuest
     {answered && item.choices ? <p id={verdictId} className={`${styles.verdict} ${picked === item.answer ? styles.rightText : styles.wrongText}`} role="status">
       {picked === item.answer ? "Right." : `Not quite. The answer is ${LETTERS[order.indexOf(item.answer)]}.`}
     </p> : null}
-    {answered && item.explain ? <div className={styles.soft}><ChatText content={item.explain} compact /></div> : null}
+    {answered && item.explain ? <div className={`${styles.soft} ${styles.explain}`}><ChatText content={item.explain} compact /></div> : null}
   </div>;
 }
 

@@ -55,6 +55,7 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
           transition={{ duration: 0.25, ease: "easeInOut" }}
           className="w-full flex-1 flex flex-col justify-between items-center z-10 min-h-0"
           data-testid="focus-timer-layout"
+          data-focus-timer-shell=""
           data-timer-scale={appliedScale}
           // CSS zoom scales the whole card (digits, labels, buttons) while the
           // wrapper's own width/flex size stays fitted to the workspace.

@@ -9,6 +9,7 @@ import { FocusToolsProvider } from "./FocusToolsContext";
 import { useSuperSimple } from "@/app/components/super-simple";
 import FocusToolsDock from "./FocusToolsDock";
 import FocusToolWindow from "./FocusToolWindow";
+import InvisibleSylvie from "./sylvie/InvisibleSylvie";
 import { useFocusEyeComfort } from "../hooks/useFocusEyeComfort";
 import { isStudyModeId, modeNext, modeStart, onDemandBreak, takesBreaksOnDemand, type ModeSettings, type StudyModeId } from "@/lib/timer-modes";
 import { useScreenWakeLock } from "../hooks/useScreenWakeLock";
@@ -1591,6 +1592,7 @@ function FocusContent() {
       </AnimatePresence>
 
         <FocusToolWindow />
+        <InvisibleSylvie timerAlign={soloPlacement.align} scenic={!focusBg.isClassic} />
         <FocusToolsDock
           dimControl={{ isDimActive, isLightMode, onToggleDim: toggleDim }}
           keepAwakeControl={{

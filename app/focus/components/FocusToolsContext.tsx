@@ -70,6 +70,12 @@ interface FocusToolsContextType {
   openDocumentPage: number;
   setOpenDocument: (document: FocusOpenDocument | null) => void;
   setOpenDocumentPage: (page: number) => void;
+  /** Invisible Sylvie: her chat drawn straight on the Focus background instead of in a window. Kept on this device. */
+  sylvieInvisible: boolean;
+  setSylvieInvisible: (invisible: boolean) => void;
+  /** The conversation Sylvie has open, shared by her window and invisible mode so switching keeps it. */
+  sylvieSessionId: number | null;
+  setSylvieSessionId: (id: number | null) => void;
   openTool: (tool: ToolType) => void;
   closeTool: (tool?: ToolType) => void;
   toggleTool: (tool: ToolType) => void;
@@ -91,6 +97,8 @@ interface FocusToolsContextType {
   setDockAnchor: (anchor: DockAnchor) => void;
   setDockPosition: (pos: DockPosition | null) => void;
 }
+
+const SYLVIE_INVISIBLE_KEY = "focus_sylvie_invisible";
 
 const FocusToolsContext = createContext<FocusToolsContextType | undefined>(undefined);
 
@@ -153,6 +161,39 @@ export function FocusToolsProvider({
   });
   const [openDocument, setOpenDocument] = useState<FocusOpenDocument | null>(null);
   const [openDocumentPage, setOpenDocumentPage] = useState(1);
+  const [sylvieInvisible, setSylvieInvisibleState] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(SYLVIE_INVISIBLE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [sylvieSessionId, setSylvieSessionId] = useState<number | null>(null);
+
+  const setSylvieInvisible = useCallback((invisible: boolean) => {
+    setSylvieInvisibleState(invisible);
+    try {
+      localStorage.setItem(SYLVIE_INVISIBLE_KEY, String(invisible));
+    } catch {}
+    if (!invisible) return;
+    // Invisible Sylvie has no window: take her off an edge strip and out of the minimised or fullscreen states.
+    setDockedTools((prev) => {
+      if (!prev.ai) return prev;
+      const next = { ...prev };
+      delete next.ai;
+      return next;
+    });
+    setDockedOrder((prev) => ({
+      left: prev.left.filter((t) => t !== "ai"),
+      right: prev.right.filter((t) => t !== "ai"),
+      bottom: prev.bottom.filter((t) => t !== "ai"),
+    }));
+    setMinimizedTools((prev) => (prev.ai ? { ...prev, ai: false } : prev));
+    setMaximizedTools((prev) => (prev.ai ? { ...prev, ai: false } : prev));
+    setOpenTools((prev) => (prev.includes("ai") ? prev : [...prev, "ai"]));
+    setActiveTool("ai");
+  }, []);
 
   const handleSetDockAnchor = useCallback((anchor: DockAnchor) => {
     setDockAnchor(anchor);
@@ -761,6 +802,10 @@ export function FocusToolsProvider({
         openDocumentPage,
         setOpenDocument,
         setOpenDocumentPage,
+        sylvieInvisible,
+        setSylvieInvisible,
+        sylvieSessionId,
+        setSylvieSessionId,
         openTool,
         closeTool,
         toggleTool,

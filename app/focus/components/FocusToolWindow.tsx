@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useCallback, useEffect, useState } from "react";
+import React, { useRef, useCallback, useEffect, useState, useMemo } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useFocusTools, TOOL_CONFIG, ToolType, type DockEdge } from "./FocusToolsContext";
 import { useToolWindowManager, ManagedToolWindow, SafeBounds } from "../hooks/useToolWindowManager";
@@ -1156,7 +1156,14 @@ export default function FocusToolWindow() {
     dockToolToEdge,
     undockTool,
     undockAllFromEdge,
+    sylvieInvisible,
   } = useFocusTools();
+  // Invisible Sylvie is drawn by the Focus screen itself, straight on the background, so her window steps aside.
+  const windowTools = useMemo(
+    () => (sylvieInvisible ? openTools.filter((t) => t !== "ai") : openTools),
+    [openTools, sylvieInvisible]
+  );
+  const windowActiveTool = sylvieInvisible && activeTool === "ai" ? windowTools.at(-1) ?? null : activeTool;
 
   const [activeSnapEdge, setActiveSnapEdge] = useState<DockEdge | null>(null);
   const pullOutCleanupRef = useRef<(() => void) | null>(null);
@@ -1181,8 +1188,8 @@ export default function FocusToolWindow() {
     getResizeArea,
     getWorkspaceRect,
   } = useToolWindowManager({
-    openTools,
-    activeTool,
+    openTools: windowTools,
+    activeTool: windowActiveTool,
     isMultiToolMode,
     dockAnchor,
     minimizedTools,

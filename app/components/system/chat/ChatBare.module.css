@@ -1,0 +1,47 @@
+/* Sylvie's chat with no container: messages and the composer drawn straight on whatever is behind them (Invisible Sylvie on the Focus
+   page). Applied next to Chat.module.css classes, so every rule here is written to win over the boxed defaults. Colours are semantic
+   tokens; the host may redefine them (and --sylvie-ink-shadow) for a photo background. */
+
+/* ── Transcript: no scrollbar, messages dissolve into the background at the top ── */
+.conversation { -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 20px), transparent 100%); mask-image:linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 20px), transparent 100%); }
+.transcript.transcript { scrollbar-width:none; scrollbar-gutter:auto; }
+.transcript::-webkit-scrollbar { display:none; }
+.flow.flow { max-width:none; padding:84px 6px 28px; gap:30px; }
+
+/* ── Messages: text on the background, each one materialising as it arrives ── */
+.message { animation:materialize .7s cubic-bezier(.16,1,.3,1) both; text-shadow:var(--sylvie-ink-shadow, none); }
+.message.user { align-self:flex-end; max-width:84%; padding:2px 14px 2px 0; background:none; border:0; border-radius:0; text-align:right; color:var(--text-secondary); font-size:14px; line-height:1.6; font-weight:500; }
+.message.user::after { content:""; position:absolute; top:4px; right:0; bottom:4px; width:2px; border-radius:2px; background:linear-gradient(to bottom, var(--accent-primary), color-mix(in srgb, var(--accent-primary) 10%, transparent)); box-shadow:0 0 10px color-mix(in srgb, var(--accent-primary) 55%, transparent); }
+.message.assistant { padding:0; font-size:15px; }
+.message.assistant :global(.katex) { text-shadow:none; }
+.meta.meta { display:none; }
+.actions.actions { margin:6px 0 -6px -6px; opacity:0; transition:opacity .25s ease; }
+.message:hover .actions, .message:focus-within .actions { opacity:1; }
+@media (hover:none) { .actions.actions { opacity:.8; } }
+@keyframes materialize { from { opacity:0; transform:translateY(12px); filter:blur(8px); } }
+
+/* ── Composer: one line on the background, an underline that lights up from the centre ── */
+.area.area { max-width:none; padding:10px 2px max(14px, env(safe-area-inset-bottom)); }
+.area .composer.composer { position:relative; display:flex; flex-wrap:wrap; align-items:flex-end; gap:4px; padding:2px 0 8px; background:none; border:0; border-radius:0; box-shadow:none; }
+.area .composer::before, .area .composer::after { content:""; position:absolute; left:0; right:0; bottom:0; height:1px; pointer-events:none; }
+.area .composer::before { background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-primary) 38%, transparent) 18%, color-mix(in srgb, var(--text-primary) 38%, transparent) 82%, transparent); opacity:.7; }
+.area .composer::after { height:2px; bottom:-.5px; background:linear-gradient(90deg, transparent, var(--accent-primary) 30%, var(--accent-primary) 70%, transparent); box-shadow:0 0 14px color-mix(in srgb, var(--accent-primary) 70%, transparent); transform:scaleX(.12); opacity:0; transition:transform .7s cubic-bezier(.16,1,.3,1), opacity .35s ease; }
+.area .composer:focus-within::after { transform:scaleX(1); opacity:1; }
+.area .composer > :not(textarea):not(.controls) { flex-basis:100%; }
+.area .composer .input.input { flex:1 1 60%; order:1; min-height:40px; padding:9px 2px; font-size:15px; line-height:1.55; color:var(--text-primary); text-shadow:var(--sylvie-ink-shadow, none); caret-color:var(--accent-primary); }
+.area .composer .input::placeholder { color:var(--text-muted); transition:opacity .3s ease, transform .4s cubic-bezier(.16,1,.3,1); }
+.area .composer .input:focus::placeholder { opacity:.55; transform:translateX(4px); }
+.controls.controls { display:contents; }
+.controls > :first-child { order:2; align-self:center; gap:0; opacity:.55; transition:opacity .3s ease; }
+.area .composer:focus-within .controls > :first-child, .controls > :first-child:hover { opacity:1; }
+.area .composer .controls button:not(.send) { min-width:30px; min-height:30px; color:var(--text-secondary); border-radius:999px; }
+.area .composer .controls button:not(.send):hover:not(:disabled) { background:color-mix(in srgb, var(--text-primary) 10%, transparent); color:var(--text-primary); }
+.area .composer .send.send { order:3; align-self:center; width:32px; height:32px; min-width:32px; min-height:32px; margin-left:2px; box-shadow:0 0 18px color-mix(in srgb, var(--accent-primary) 45%, transparent); transition:transform .45s cubic-bezier(.34,1.56,.64,1), opacity .25s ease; }
+.area .composer .send:disabled { opacity:0; transform:scale(.4) rotate(-45deg); pointer-events:none; }
+.area .composer .send:hover:not(:disabled) { transform:scale(1.06); opacity:1; }
+
+@media (max-width:639px) { .area .composer .input.input { font-size:16px; } .flow.flow { padding-top:64px; } }
+@media (prefers-reduced-motion:reduce) {
+  .message { animation:none; }
+  .area .composer::after, .area .composer .send, .actions.actions, .area .composer .input::placeholder { transition:none; }
+}

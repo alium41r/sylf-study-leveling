@@ -10,11 +10,13 @@ import SylvieResponseActions from "../SylvieResponseActions";
 import { openQuestion, type ChatMessage } from "./useSylvieChat";
 import { SylvieReply, StepList } from "./rich/SylvieReply";
 import styles from "./Chat.module.css";
+import bareStyles from "./ChatBare.module.css";
 import { resolveApiUrl } from "@/lib/api-transport";
 import { OUTPUT_LIMIT_NOTICE } from "@/lib/ai/sylvie/completion";
 import { plainCanvasMarkup } from "@/lib/ai/sylvie/canvas-markup";
 
-const Message = memo(function Message({ message, latest, busy, onConfirm, onSave, showModel, onReuse, questionOpen, onAnswer, onRetryStep }: {
+const Message = memo(function Message({ message, latest, busy, onConfirm, onSave, showModel, onReuse, questionOpen, onAnswer, onRetryStep, bare }: {
+  bare?: boolean;
   message: ChatMessage; latest: boolean; busy: boolean; onConfirm: (token: string) => void;
   onSave?: (text: string) => void;
   showModel?: boolean;
@@ -30,8 +32,8 @@ const Message = memo(function Message({ message, latest, busy, onConfirm, onSave
   const live = message.status === "pending" || message.status === "streaming";
   // What is copied or saved is her words as plain Markdown: no trailers, card lines read as titles.
   const words = assistant ? plainCanvasMarkup(message.content) : message.content;
-  return <article className={`${styles.message} ${assistant ? styles.assistant : styles.user}`} data-message-id={message.id} data-status={message.status}>
-    <div className={styles.messageMeta}>
+  return <article className={`${styles.message} ${assistant ? styles.assistant : styles.user}${bare ? ` ${bareStyles.message} ${assistant ? bareStyles.assistant : bareStyles.user}` : ""}`} data-message-id={message.id} data-status={message.status}>
+    <div className={`${styles.messageMeta}${bare ? ` ${bareStyles.meta}` : ""}`}>
       <span>{assistant && <SylvieIcon size={15} />}{assistant ? "Sylvie" : "You"}</span>
       {message.createdAt && <time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>}
     </div>
@@ -54,7 +56,7 @@ const Message = memo(function Message({ message, latest, busy, onConfirm, onSave
     {message.status === "incomplete" && <p className={styles.notice} role="status">{OUTPUT_LIMIT_NOTICE}</p>}
     {assistant && message.modelUsed?.includes("Gemini unavailable") && <p className={styles.mediaStatus}>Gemini was unavailable. DeepSeek answered this image instead.</p>}
     {assistant && !incomplete && <SylvieResponseActions pendingAction={latest ? message.pendingAction : undefined} plannerHandoff={message.plannerHandoff} busy={busy} onConfirm={onConfirm} />}
-    {assistant && message.content && (!incomplete || message.status === "incomplete") && <div className={styles.messageActions}>
+    {assistant && message.content && (!incomplete || message.status === "incomplete") && <div className={`${styles.messageActions}${bare ? ` ${bareStyles.actions}` : ""}`}>
       <button type="button" className={styles.iconButton} aria-label={copied ? "Reply copied" : "Copy reply"} title="Copy reply" onClick={async () => {
         try { await navigator.clipboard.writeText(words); setCopied(true); setCopyError(false); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1800); }
         catch { setCopyError(true); }
@@ -75,8 +77,11 @@ interface Props {
   onAnswer?: (choice: string) => void;
   /** Asks her to try a step of her newest reply again. */
   onRetryStep?: (title: string) => void;
+  /** "bare" draws the transcript with no boxes, straight on what is behind it (Invisible Sylvie). */
+  variant?: "default" | "bare";
 }
-export default memo(function ChatConversation({ messages, busy, loading, historyError, viewKey, onConfirm, onReload, onSave, empty, compact, showModels, onReuse, onAnswer, onRetryStep }: Props) {
+export default memo(function ChatConversation({ messages, busy, loading, historyError, viewKey, onConfirm, onReload, onSave, empty, compact, showModels, onReuse, onAnswer, onRetryStep, variant = "default" }: Props) {
+  const bare = variant === "bare";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null);
   const pinned = useRef(true), [showLatest, setShowLatest] = useState(false);
   const previousCount = useRef(0), frame = useRef<number | null>(null);
@@ -103,16 +108,16 @@ export default memo(function ChatConversation({ messages, busy, loading, history
   }, [bottom]);
   const latest = messages.findLast(message => message.role === "assistant")?.id;
   const asking = openQuestion(messages)?.messageId;
-  return <div className={`${styles.conversation} ${compact ? styles.compact : ""}`}>
-    <div ref={viewport} className={styles.transcript} role="log" aria-label="Conversation" aria-live="off" onScroll={() => {
+  return <div className={`${styles.conversation} ${compact ? styles.compact : ""}${bare ? ` ${bareStyles.conversation}` : ""}`} data-variant={variant}>
+    <div ref={viewport} className={`${styles.transcript}${bare ? ` ${bareStyles.transcript}` : ""}`} role="log" aria-label="Conversation" aria-live="off" onScroll={() => {
       const element = viewport.current;
       if (element) { pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 64; if (pinned.current) setShowLatest(false); }
     }}>
-      <div ref={content} className={styles.flow}>
+      <div ref={content} className={`${styles.flow}${bare ? ` ${bareStyles.flow}` : ""}`}>
         {loading ? <p className={styles.loading} role="status">Loading conversation…</p>
           : historyError ? <div className={styles.loading} role="alert"><p>{historyError}</p><button className={styles.textButton} type="button" onClick={onReload}>Try again</button></div>
           : messages.length ? messages.map(message => <Message key={message.id} message={message} showModel={showModels} latest={message.id === latest} busy={busy} onReuse={onReuse} onConfirm={onConfirm} onSave={onSave}
-            questionOpen={message.id === asking} onAnswer={onAnswer} onRetryStep={onRetryStep} />) : empty}
+            questionOpen={message.id === asking} onAnswer={onAnswer} onRetryStep={onRetryStep} bare={bare} />) : empty}
         {messages.some(message => message.status === "error" || message.status === "stopped") && <button type="button" className={styles.textButton} onClick={onReload} disabled={busy}><RefreshCw size={14} />Refresh conversation</button>}
       </div>
     </div>

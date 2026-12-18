@@ -225,6 +225,7 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
       updatedAt: new Date().toISOString(),
       disbandedAt: null,
       isCurrentUserLeader: true,
+      kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null,
       memberCount: 2,
     },
     members: [
@@ -331,15 +332,15 @@ describe("Unified Focus Party Focus Room — Background System & Timer Architect
     expect(screen.getByText("YOU")).toBeInTheDocument();
   });
 
-  it("renders open seats up to maxCapacity of 4", async () => {
+  it("renders only actual members, with no vacant seat rows", async () => {
     setupRoomContext();
     await act(async () => {
       render(<FocusPartyRoom />);
     });
 
-    expect(screen.getAllByRole("listitem", { name: "Open seat" })).toHaveLength(2);
-    expect(screen.getByText("Seat 3")).toBeInTheDocument();
-    expect(screen.getByText("Seat 4")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem", { name: /(Ali|Dark)/ })).toHaveLength(2);
+    expect(screen.queryByRole("listitem", { name: "Open seat" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Seat \d/)).not.toBeInTheDocument();
   });
 
   it("distinguishes Back to Lobby from Leave Focus (session remains active on back)", async () => {

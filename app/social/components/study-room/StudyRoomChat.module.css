@@ -1,0 +1,334 @@
+/* Study room chat: an invisible container. No panel, border or card. */
+.root {
+  --src-ink: var(--aloft-ink, var(--text-primary));
+  --src-ink-soft: var(--aloft-ink-soft, var(--text-secondary));
+  --src-ink-faint: var(--aloft-ink-faint, var(--text-muted));
+  --src-shadow: 0 1px 2px var(--aloft-ground, transparent), 0 0 10px var(--aloft-ground, transparent);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  color: var(--src-ink);
+  font-family: var(--aloft-font-interface, inherit);
+  pointer-events: none; /* only messages and controls catch input */
+}
+
+.overlay {
+  position: absolute;
+  left: 0;
+  bottom: var(--study-chat-bottom-offset, 0px);
+  width: min(360px, 100%);
+  max-height: 100%;
+  z-index: 5;
+  padding: 0 12px 12px;
+}
+
+.panel {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px 12px;
+}
+
+.listWrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.overlay .listWrap {
+  flex: 0 1 auto;
+  max-height: var(--src-max-height, 280px);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-top: 32px;
+  /* Older messages dissolve toward the top. */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 36px);
+  pointer-events: auto;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}
+
+.run {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
+}
+
+.avatarButton {
+  all: unset;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--aloft-radius-full, 9999px);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.avatarButton:focus-visible,
+.name:focus-visible,
+.chatButton:focus-visible,
+.sendButton:focus-visible,
+.newPill:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+.avatar {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--aloft-radius-full, 9999px);
+  overflow: hidden;
+  background: var(--aloft-raised, var(--surface-2));
+}
+
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.avatarFallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--src-ink-soft);
+}
+
+.runBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-shadow: var(--src-shadow);
+}
+
+.meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  all: unset;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--src-ink);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.time {
+  flex: none;
+  font-size: 11px;
+  color: var(--src-ink-faint);
+}
+
+.text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--src-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.pending {
+  opacity: 0.6;
+}
+
+.newPill {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--aloft-glass-rim, var(--aloft-line));
+  border-radius: var(--aloft-radius-full, 9999px);
+  background: var(--aloft-glass-fill, var(--aloft-float));
+  backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  color: var(--src-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--aloft-critical, var(--accent-danger));
+  text-shadow: var(--src-shadow);
+}
+
+.composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  min-width: 0;
+  pointer-events: auto;
+}
+
+.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--aloft-control-touch, 44px);
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--aloft-glass-rim, var(--aloft-line));
+  border-radius: var(--aloft-radius-full, 9999px);
+  background: var(--aloft-glass-fill, var(--aloft-float));
+  backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  color: var(--src-ink);
+  font: inherit;
+  font-size: 16px; /* stops iOS zoom on focus */
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--src-ink-faint);
+}
+
+.input:focus-visible {
+  border-color: var(--aloft-accent-line, var(--aloft-accent));
+}
+
+.sendButton,
+.chatButton {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--aloft-radius-full, 9999px);
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
+.sendButton {
+  border: 0;
+  background: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, var(--text-on-accent));
+  transition: opacity var(--aloft-duration-settle, 160ms) var(--aloft-ease-settle, ease);
+}
+
+.sendButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.chatButton {
+  border: 1px solid var(--aloft-glass-rim, var(--aloft-line));
+  background: var(--aloft-glass-fill, var(--aloft-float));
+  backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
+  color: var(--src-ink);
+}
+
+.badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--aloft-radius-full, 9999px);
+  background: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, var(--text-on-accent));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Collapsed: last messages faded plus the chat button. */
+.collapsedRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.peek {
+  flex: 1 1 auto;
+  min-width: 0;
+  opacity: 0.75;
+  max-height: 96px;
+  overflow: hidden;
+}
+
+.peek .list {
+  overflow: hidden;
+  padding-top: 0;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 70%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 70%);
+}
+
+.collapsedRow .chatButton {
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .overlay {
+    /* Sit above the timer dock; the composer rides above the keyboard. */
+    width: 100%;
+    bottom: max(var(--study-chat-bottom-offset, 96px), var(--keyboard-inset, 0px));
+    padding: 0 12px 12px;
+  }
+
+  .overlay:not(.isCollapsed) {
+    bottom: var(--keyboard-inset, 0px);
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .overlay .listWrap {
+    max-height: min(var(--src-max-height, 280px), 38dvh);
+  }
+
+  .peek {
+    max-height: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sendButton {
+    transition: none;
+  }
+}

@@ -17,11 +17,12 @@ import { UserAvatar } from "@/app/components/UserAvatar";
 import type { FocusPartyMemberView } from "@/lib/focus-party-types";
 import { useFocusParty } from "./FocusPartyContext";
 import { markPartyAutostart } from "./focus-party-utils";
+import { MAX_STUDY_ROOM_MEMBERS } from "@/lib/study-rooms/contracts";
 import { useSafeRouter, useSafeUser } from "./focus-room-hooks";
 import stage from "../rooms/ChannelsStage.module.css";
 import styles from "./FocusRoom.module.css";
 
-const MAX_CAPACITY = 4;
+const MAX_CAPACITY = MAX_STUDY_ROOM_MEMBERS;
 const MAX_FACES = 5;
 
 function roomHref(partyId: number) {

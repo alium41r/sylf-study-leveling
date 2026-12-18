@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import type {
@@ -23,6 +24,8 @@ import { extractProfileStyle } from "@/lib/profile-style";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { SimpleSwap } from "@/app/components/super-simple";
 import styles from "./ChannelsStage.module.css";
+import mine from "./YourPeople.module.css";
+import { useStudyWithFriend } from "../useStudyWithFriend";
 
 export interface YourPeopleCurrentUser {
   id: number;
@@ -104,10 +107,11 @@ export function YourPeopleStage({
   onOpenProfile,
 }: YourPeopleStageProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [sortBy, setSortBy] = useState<SortBy>("STUDY_TIME");
+  const [sortBy, setSortBy] = useState<SortBy>("ACTIVE");
   const [filterQuery, setFilterQuery] = useState("");
   const [serversCollapsed, setServersCollapsed] = useState(false);
   const [serversDismissed, setServersDismissed] = useState(false);
+  const { studyWith, pendingFriendId, error: studyError, clearError } = useStudyWithFriend();
 
   const anyStudying = useMemo(() => friends.some((f) => f.isStudying), [friends]);
   const [localNowMs, setLocalNowMs] = useState(() => Date.now());
@@ -154,6 +158,13 @@ export function YourPeopleStage({
   const studyingCount = useMemo(
     () => friends.filter((f) => f.isStudying).length,
     [friends]
+  );
+  const studyingFriends = useMemo(
+    () =>
+      friends
+        .filter((f) => f.isStudying)
+        .sort((a, b) => getLiveFriendSeconds(b, nowMs) - getLiveFriendSeconds(a, nowMs)),
+    [friends, nowMs]
   );
   const onlineCount = useMemo(
     () => friends.filter((f) => f.isOnline || f.isStudying).length,
@@ -219,6 +230,144 @@ export function YourPeopleStage({
       </header>
 
       <div className={styles.stageBody}>
+        {/* Inline Pending Friend Requests */}
+        {requests.length > 0 && (
+          <div className={styles.requestsSection}>
+            <div className="flex items-center justify-between">
+              <span className={styles.sectionEyebrow}>
+                Pending requests ({requests.length})
+              </span>
+            </div>
+            <div className={styles.requestsGrid}>
+              {requests.map((req) => {
+                const busy = actionLoadingRequestId === req.id;
+                const display = req.sender.name || req.sender.username;
+                return (
+                  <div key={req.id} className={styles.requestCard}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile(req.sender.username)}
+                      className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
+                    >
+                      <DecoratedAvatar
+                        avatarUrl={req.sender.avatarUrl}
+                        name={display}
+                        username={req.sender.username}
+                        size={36}
+                        style={extractProfileStyle(req.sender.characterConfig)}
+                        compact
+                        fallbackClassName={styles.avatarFallback}
+                      />
+                      <span className="min-w-0 flex flex-col">
+                        <span className="text-[13px] font-semibold truncate">
+                          {display}
+                        </span>
+                        <span
+                          className={`${styles.instrumentReadout} text-[11px] truncate`}
+                          style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                        >
+                          @{req.sender.username} · Rank {req.sender.hunterRank} · Lv.{" "}
+                          {req.sender.level}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onAcceptRequest(req.id)}
+                        className={`${styles.btnAccent} ${mine.actionBtn}`}
+                        aria-label={`Accept friend request from ${display}`}
+                      >
+                        <Check size={13} />
+                        <span>Accept</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onDeclineRequest(req.id)}
+                        className={`${styles.btnSecondary} ${mine.actionBtn}`}
+                        aria-label={`Decline friend request from ${display}`}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {studyError && (
+          <p className={mine.errorLine} role="alert">
+            <span>{studyError}</span>
+            <button type="button" onClick={clearError}>
+              Dismiss
+            </button>
+          </p>
+        )}
+
+        {/* Studying-now hero */}
+        {friends.length > 0 && (
+          <section className={mine.hero} aria-label="Studying now">
+            <div className={mine.heroHead}>
+              <h2 className={mine.heroTitle}>
+                <span className={styles.liveDot} aria-hidden="true" />
+                Studying now
+              </h2>
+              <span className={mine.heroCount}>{studyingCount}</span>
+            </div>
+            {studyingFriends.length === 0 ? (
+              <p className={mine.heroEmpty}>
+                <Users size={16} aria-hidden="true" />
+                <span>Nobody is studying right now. Start a session and invite someone.</span>
+              </p>
+            ) : (
+              <div className={mine.heroScroller} role="list">
+                {studyingFriends.map((friend) => {
+                  const displayName = friend.name || friend.username;
+                  return (
+                    <div key={friend.id} role="listitem" className={mine.heroCard}>
+                      <button
+                        type="button"
+                        className={mine.heroIdentity}
+                        onClick={() => onOpenProfile(friend.username)}
+                        aria-label={`Open ${displayName}'s profile`}
+                      >
+                        <DecoratedAvatar
+                          avatarUrl={friend.avatarUrl}
+                          name={displayName}
+                          username={friend.username}
+                          size={56}
+                          style={extractProfileStyle(friend.characterConfig)}
+                          presence="studying"
+                          compact={false}
+                          fallbackClassName={styles.avatarFallback}
+                        />
+                        <span className={mine.heroName}>{displayName}</span>
+                      </button>
+                      <span className={mine.heroTime}>
+                        {formatStudyHHMMSS(getLiveFriendSeconds(friend, nowMs))}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={pendingFriendId !== null}
+                        onClick={() => void studyWith(friend.id)}
+                        className={`${styles.btnAccent} ${mine.actionBtn} ${mine.actionBtnWide}`}
+                      >
+                        <Users size={14} />
+                        <span>{pendingFriendId === friend.id ? "Joining..." : "Study together"}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Stories Strip */}
         <div className={styles.storiesSection} data-simple-hide>
           <span className={styles.sectionEyebrow}>Stories</span>
@@ -395,78 +544,6 @@ export function YourPeopleStage({
           )
         )}
 
-        {/* Inline Pending Friend Requests */}
-        {requests.length > 0 && (
-          <div className={styles.requestsSection}>
-            <div className="flex items-center justify-between">
-              <span className={styles.sectionEyebrow}>
-                Pending requests ({requests.length})
-              </span>
-            </div>
-            <div className={styles.requestsGrid}>
-              {requests.map((req) => {
-                const busy = actionLoadingRequestId === req.id;
-                const display = req.sender.name || req.sender.username;
-                return (
-                  <div key={req.id} className={styles.requestCard}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenProfile(req.sender.username)}
-                      className="flex items-center gap-2.5 min-w-0 bg-transparent border-0 p-0 text-left cursor-pointer"
-                    >
-                      <DecoratedAvatar
-                        avatarUrl={req.sender.avatarUrl}
-                        name={display}
-                        username={req.sender.username}
-                        size={36}
-                        style={extractProfileStyle(req.sender.characterConfig)}
-                        compact
-                        fallbackClassName={styles.avatarFallback}
-                      />
-                      <span className="min-w-0 flex flex-col">
-                        <span className="text-[13px] font-semibold truncate">
-                          {display}
-                        </span>
-                        <span
-                          className={`${styles.instrumentReadout} text-[11px] truncate`}
-                          style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                        >
-                          @{req.sender.username} · Rank {req.sender.hunterRank} · Lv.{" "}
-                          {req.sender.level}
-                        </span>
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onAcceptRequest(req.id)}
-                        className={styles.btnAccent}
-                        style={{ height: 30, padding: "0 10px", fontSize: 12 }}
-                        aria-label={`Accept friend request from ${display}`}
-                      >
-                        <Check size={13} />
-                        <span>Accept</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => onDeclineRequest(req.id)}
-                        className={styles.btnSecondary}
-                        style={{ height: 30, padding: "0 10px", fontSize: 12 }}
-                        aria-label={`Decline friend request from ${display}`}
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* Friends Roster or Empty State */}
         {friends.length === 0 ? (
           <p className={styles.emptyFriendsCopy}>
@@ -527,7 +604,7 @@ export function YourPeopleStage({
                     onChange={(e) => setFilterQuery(e.target.value)}
                     placeholder="Filter friends..."
                     aria-label="Filter friends"
-                    className={styles.searchInset}
+                    className={`${styles.searchInset} ${mine.formControl}`}
                   />
                 </div>
 
@@ -536,7 +613,7 @@ export function YourPeopleStage({
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortBy)}
                     aria-label="Sort friends"
-                    className={styles.sortSelect}
+                    className={`${styles.sortSelect} ${mine.formControl}`}
                   >
                     <option value="STUDY_TIME">Study time</option>
                     <option value="ACTIVE">Active</option>
@@ -553,7 +630,7 @@ export function YourPeopleStage({
                 <SimpleSwap simple={<>No matches</>}>No friends match that filter.</SimpleSwap>
               </p>
             ) : (
-              <div className={styles.friendsGrid}>
+              <div className={`${styles.friendsGrid} ${mine.rosterGrid}`}>
                 {filteredFriends.map((friend) => {
                   const displayName = friend.name || friend.username;
                   const liveSeconds = getLiveFriendSeconds(friend, nowMs);
@@ -663,14 +740,26 @@ export function YourPeopleStage({
                         </span>
                       </div>
 
-                      <div className={styles.friendActions}>
+                      <div className={`${styles.friendActions} ${mine.actionsRow}`}>
+                        <button
+                          type="button"
+                          disabled={pendingFriendId !== null}
+                          onClick={() => void studyWith(friend.id)}
+                          className={`${styles.btnAccent} ${mine.actionBtn} flex-1`}
+                        >
+                          <Users size={14} />
+                          <span>
+                            {pendingFriendId === friend.id ? "Joining..." : "Study together"}
+                          </span>
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => onMessageFriend(friend.id)}
-                          className={`${styles.btnSecondary} flex-1`}
-                          style={{ height: 32, fontSize: 12.5 }}
+                          className={`${styles.btnSecondary} ${mine.actionBtn}`}
+                          aria-label={`Message ${displayName}`}
                         >
-                          <MessageSquare size={13} />
+                          <MessageSquare size={14} />
                           <span>Message</span>
                         </button>
 
@@ -679,22 +768,13 @@ export function YourPeopleStage({
                             type="button"
                             disabled={isInviting || isInvited}
                             onClick={() => onInviteToParty(friend.id)}
-                            className={styles.btnAccent}
-                            style={{ height: 32, padding: "0 10px", fontSize: 12.5 }}
+                            className={`${styles.btnSecondary} ${mine.actionBtn}`}
                             data-simple-hide
                             title="Invite to Focus Room"
+                            aria-label={`Invite ${displayName} to your focus room`}
                           >
-                            {isInvited ? (
-                              <>
-                                <Check size={13} />
-                                <span>Invited</span>
-                              </>
-                            ) : (
-                              <>
-                                <Sparkles size={13} />
-                                <span>{isInviting ? "Sending..." : "Invite to party"}</span>
-                              </>
-                            )}
+                            {isInvited ? <Check size={14} /> : <Sparkles size={14} />}
+                            <span>{isInvited ? "Invited" : isInviting ? "Sending..." : "Invite"}</span>
                           </button>
                         )}
                       </div>

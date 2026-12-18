@@ -43,7 +43,12 @@ import {
 } from "@/lib/social-rooms";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { UserAvatar } from "@/app/components/UserAvatar";
-import { FocusPartySection } from "@/app/social/components/focus-party/FocusPartySection";
+import { StudyRoomLobby } from "@/app/social/components/study/StudyRoomLobby";
+import {
+  DeleteStudyRoomDialog,
+  RenameStudyRoomDialog,
+} from "@/app/social/components/study/StudyRoomManageDialogs";
+import { useSocialRooms } from "./SocialRoomsContext";
 import {
   type PinnedMessageRecord,
   PINS_UPDATED_EVENT,
@@ -164,7 +169,6 @@ function ServerChannelStageInner({
   channel,
   currentUserId,
   currentUsername,
-  friends = [],
   localePrefs,
   sidePanelOpen = false,
   memberRoles,
@@ -219,21 +223,15 @@ function ServerChannelStageInner({
 
   const isPartyChannel = channel.kind === "voice" || channel.kind === "focus";
 
-  const partyFriends = useMemo(
-    () =>
-      friends.map((f) => ({
-        id: f.id,
-        name: f.name,
-        username: f.username,
-        hunterRank: f.hunterRank ?? undefined,
-        level: f.level ?? undefined,
-        companion: f.companion,
-        avatarUrl: f.avatarUrl,
-        isOnline: f.isOnline,
-        isStudying: f.isStudying,
-      })),
-    [friends]
-  );
+  const roomsCtx = useSocialRooms();
+  const canManageRoom = server.isOfficial
+    ? currentUserId !== null && server.ownerId === currentUserId
+    : roomsCtx.canManageServer(server.id);
+  const [roomDialog, setRoomDialog] = useState<"rename" | "delete" | null>(null);
+  const closeRoomDialog = useCallback(() => setRoomDialog(null), []);
+  // The official server's layout is fixed, so its rooms can't be renamed or deleted here.
+  const renameRoom = canManageRoom && !server.isOfficial ? () => setRoomDialog("rename") : undefined;
+  const deleteRoom = canManageRoom && !server.isOfficial ? () => setRoomDialog("delete") : undefined;
 
   const messages: ServerMessage[] = useMemo(
     () => server.messages[channel.id] ?? [],
@@ -559,10 +557,29 @@ function ServerChannelStageInner({
         </div>
       </header>
 
-      {/* Voice / Focus Channel -> Embed FocusPartySection */}
+      {/* Voice / Focus channel -> per-room study lobby */}
       {isPartyChannel ? (
         <div className={styles.stageBody}>
-          <FocusPartySection friends={partyFriends} />
+          <StudyRoomLobby
+            scope={{ kind: "server", serverId: server.id, channelId: channel.id }}
+            title={channel.name}
+            topic={channel.topic}
+            canManage={canManageRoom}
+            onRename={renameRoom}
+            onDelete={deleteRoom}
+          />
+          <RenameStudyRoomDialog
+            open={roomDialog === "rename"}
+            currentName={channel.name}
+            onSubmit={(name) => roomsCtx.renameServerChannel(server.id, channel.id, name)}
+            onClose={closeRoomDialog}
+          />
+          <DeleteStudyRoomDialog
+            open={roomDialog === "delete"}
+            roomName={channel.name}
+            onConfirm={() => roomsCtx.deleteServerChannel(server.id, channel.id)}
+            onClose={closeRoomDialog}
+          />
         </div>
       ) : (
         <>

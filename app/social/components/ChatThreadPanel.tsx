@@ -33,6 +33,11 @@ export interface ChatThreadPanelProps {
   onConversationRead?: (id: number) => void;
 }
 
+async function serverErrorMessage(res: Response, fallback: string): Promise<string> {
+  const data = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof data?.error === "string" && data.error.trim() ? data.error : fallback;
+}
+
 export function ChatThreadPanel(props: ChatThreadPanelProps) {
   // Keying by conversationId cleanly resets state & scroll refs when switching threads.
   return <ChatThreadPanelInner key={props.conversationId} {...props} />;
@@ -168,6 +173,9 @@ function ChatThreadPanelInner({
 
   // ─── Realtime push: new messages arrive via postgres_changes ──
   const conversationRef = useRef<ConversationDetail | null>(null);
+  const fetchChatRef = useRef<(silent?: boolean, refresh?: boolean) => Promise<void>>(
+    async () => {}
+  );
   const mergeRef = useRef(mergeServerMessages);
   useEffect(() => {
     conversationRef.current = conversation;
@@ -206,6 +214,8 @@ function ChatThreadPanelInner({
         isOptimistic: false,
       };
       mergeRef.current([msg]);
+      // Unknown sender (e.g. a freshly added group member): refresh participants.
+      if (!senderProfile) void fetchChatRef.current(true, true);
       const numericId = Number(conversationId);
       if (Number.isFinite(numericId)) {
         onConversationReadRef.current?.(numericId);
@@ -276,6 +286,10 @@ function ChatThreadPanelInner({
     },
     [userId, conversationId, mergeServerMessages, notifyReadOnce, embedded]
   );
+
+  useEffect(() => {
+    fetchChatRef.current = fetchChat;
+  });
 
   // Load older message page via cursor (`?before=<oldestId>`)
   const handleLoadOlderMessages = async () => {
@@ -527,7 +541,7 @@ function ChatThreadPanelInner({
     setIsSending(true);
 
     try {
-      const res = await fetch(`/api/conversations/${conversationId}/messages`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}/messages`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -576,7 +590,7 @@ function ChatThreadPanelInner({
       );
 
       try {
-        const res = await fetch(`/api/conversations/${conversationId}/messages/${messageId}`, {
+        const res = await apiFetch(`/api/conversations/${conversationId}/messages/${messageId}`, {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
@@ -617,7 +631,7 @@ function ChatThreadPanelInner({
       });
 
       try {
-        const res = await fetch(`/api/conversations/${conversationId}/messages/${messageId}`, {
+        const res = await apiFetch(`/api/conversations/${conversationId}/messages/${messageId}`, {
           method: "DELETE",
         });
 
@@ -648,7 +662,7 @@ function ChatThreadPanelInner({
   // Group Management Actions
   const handleAddMember = async (memberId: number) => {
     try {
-      const res = await fetch(`/api/conversations/${conversationId}`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -660,7 +674,7 @@ function ChatThreadPanelInner({
         invalidateClientCache("/api/conversations");
         void fetchChat(true);
       } else {
-        setErrorToast("Failed to add member to group.");
+        setErrorToast(await serverErrorMessage(res, "Failed to add member to group."));
       }
     } catch {
       setErrorToast("Network error adding member.");
@@ -669,7 +683,7 @@ function ChatThreadPanelInner({
 
   const handleRemoveMember = async (memberId: number) => {
     try {
-      const res = await fetch(`/api/conversations/${conversationId}`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -681,7 +695,7 @@ function ChatThreadPanelInner({
         invalidateClientCache("/api/conversations");
         void fetchChat(true);
       } else {
-        setErrorToast("Failed to remove member.");
+        setErrorToast(await serverErrorMessage(res, "Failed to remove member."));
       }
     } catch {
       setErrorToast("Network error removing member.");
@@ -690,7 +704,7 @@ function ChatThreadPanelInner({
 
   const handleUpdateGroupName = async (name: string) => {
     try {
-      const res = await fetch(`/api/conversations/${conversationId}`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -702,7 +716,7 @@ function ChatThreadPanelInner({
         invalidateClientCache("/api/conversations");
         void fetchChat(true);
       } else {
-        setErrorToast("Failed to rename group.");
+        setErrorToast(await serverErrorMessage(res, "Failed to rename group."));
       }
     } catch {
       setErrorToast("Network error renaming group.");
@@ -712,7 +726,7 @@ function ChatThreadPanelInner({
   const handleUpdateGroupAvatar = async (avatarUrl: string | null) => {
     setConversation((prev) => (prev ? { ...prev, avatarUrl } : prev));
     try {
-      const res = await fetch(`/api/conversations/${conversationId}`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -743,7 +757,7 @@ function ChatThreadPanelInner({
   const handleLeaveGroup = async () => {
     if (!user) return;
     try {
-      const res = await fetch(`/api/conversations/${conversationId}`, {
+      const res = await apiFetch(`/api/conversations/${conversationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
@@ -759,7 +773,7 @@ function ChatThreadPanelInner({
           router.push("/social");
         }
       } else {
-        setErrorToast("Failed to leave group.");
+        setErrorToast(await serverErrorMessage(res, "Failed to leave group."));
       }
     } catch {
       setErrorToast("Network error leaving group.");
@@ -912,15 +926,19 @@ function ChatThreadPanelInner({
         >
       {/* Floating Error Toast */}
       {errorToast && (
-        <div className="fixed top-4 right-4 z-50 p-3.5 rounded-xl bg-rose-950/90 border border-rose-500/50 text-rose-200 text-xs font-['Rajdhani'] flex items-center gap-2 shadow-2xl backdrop-blur-md animate-fade-in-down">
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          <span>{errorToast}</span>
+        <div
+          role="alert"
+          className="fixed left-3 right-3 top-[max(0.75rem,env(safe-area-inset-top,0px))] z-50 mx-auto flex max-w-sm items-center gap-2 rounded-[var(--aloft-radius-md,12px)] border border-[var(--aloft-critical,var(--status-red))] bg-[var(--aloft-float,var(--surface-1))] p-3 text-sm text-[var(--aloft-ink,var(--text-primary))] shadow-[var(--aloft-shadow-float,0_8px_24px_rgb(0_0_0/0.2))] md:left-auto md:right-4 md:top-4"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 text-[var(--aloft-critical,var(--status-red))]" />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{errorToast}</span>
           <button
             type="button"
             onClick={() => setErrorToast(null)}
-            className="p-1 hover:text-white ml-2 text-rose-400"
+            aria-label="Dismiss"
+            className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--aloft-ink-faint,var(--text-muted))]"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -1001,7 +1019,7 @@ function ChatThreadPanelInner({
         <div
           ref={messagesContainerRef}
           onScroll={handleScroll}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 md:p-5 space-y-0.5"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar px-2 py-2.5 md:p-5 space-y-0.5 [overflow-wrap:anywhere]"
           style={{ overscrollBehavior: "contain", WebkitOverflowScrolling: "touch" }}
         >
           {hasMore && !searchQuery && (
@@ -1010,7 +1028,7 @@ function ChatThreadPanelInner({
                 type="button"
                 onClick={handleLoadOlderMessages}
                 disabled={isLoadingOlder}
-                className="px-3.5 py-1.5 rounded-full text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] border border-[var(--aloft-line,var(--border-subtle))] transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-3.5 py-2 min-h-11 md:min-h-0 rounded-full text-[11px] font-bold font-['Rajdhani'] uppercase tracking-wider text-[var(--aloft-ink-soft,var(--text-secondary))] hover:text-[var(--aloft-ink,var(--text-primary))] bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] border border-[var(--aloft-line,var(--border-subtle))] transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isLoadingOlder ? "Loading older messages..." : "Load older messages"}
               </button>
@@ -1130,7 +1148,7 @@ function ChatThreadPanelInner({
               <button
                 type="button"
                 onClick={scrollToLatest}
-                className="absolute bottom-3 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] text-xs font-semibold shadow-xl cursor-pointer hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
+                className="absolute bottom-3 inline-flex items-center gap-1.5 px-4 py-2.5 min-h-11 rounded-full bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] text-xs font-semibold shadow-xl cursor-pointer hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors"
               >
                 <ArrowDown className="w-3.5 h-3.5" />
                 <span>Jump to latest</span>

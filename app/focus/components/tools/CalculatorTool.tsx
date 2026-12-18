@@ -343,7 +343,7 @@ export default function CalculatorTool({ acceptKey }: CalculatorToolProps = {}) 
   }, [handleDigit, handleDecimal, handleOperator, appendText, handleFunction, calculate, handleBackspace, handleClear]);
 
   return (
-    <div className="flex flex-col text-text-primary select-none font-sans text-xs bg-bg-void/40">
+    <div className="flex flex-col min-h-0 max-md:flex-1 max-md:overflow-y-auto text-text-primary select-none font-sans text-xs bg-bg-void/40">
       {/* ─── Mode & Utility Header Ribbon ─── */}
       <div className="px-3 py-2 bg-bg-abyss border-b border-border-subtle flex items-center justify-between gap-2 shadow-sm">
         {/* Left Toggles: DEG/RAD, 2nd */}
@@ -823,6 +823,15 @@ export default function CalculatorTool({ acceptKey }: CalculatorToolProps = {}) 
         }
         .btn-calc-equal:active {
           transform: translateY(1px);
+        }
+
+        @media (max-width: 767px) {
+          .btn-calc-num, .btn-calc-op, .btn-calc-action, .btn-calc-equal { min-height: 52px; font-size: 1.25rem; }
+          .btn-calc-action { font-size: 1rem; }
+          .btn-calc-sci { min-height: 44px; font-size: 0.9rem; }
+        }
+        @media (hover: none) {
+          .btn-calc-num:hover, .btn-calc-op:hover, .btn-calc-sci:hover, .btn-calc-equal:hover { transform: none; }
         }
       `}</style>
     </div>

@@ -13,6 +13,9 @@ import styles from "./RoomsModals.module.css";
 
 export type NewMessageTab = "dm" | "group";
 
+/** A group needs you plus at least this many others. */
+export const MIN_GROUP_OTHERS = 2;
+
 export interface CreateGroupInput {
   name: string;
   avatarUrl: string | null;
@@ -146,11 +149,23 @@ function NewMessageModalBody({
   };
 
   const canCreateGroup =
-    groupName.trim().length > 0 && selectedIds.length > 0 && !busy;
+    groupName.trim().length > 0 && selectedIds.length >= MIN_GROUP_OTHERS && !busy;
+  const selectedFriends = selectedIds
+    .map((id) => friends.find((f) => f.id === id))
+    .filter((f): f is SocialFriend => Boolean(f));
+  const missingMembers = Math.max(0, MIN_GROUP_OTHERS - selectedIds.length);
 
   const handleSubmitGroup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canCreateGroup) return;
+    if (busy) return;
+    if (!groupName.trim()) {
+      setError("Give your group a name.");
+      return;
+    }
+    if (selectedIds.length < MIN_GROUP_OTHERS) {
+      setError(`Pick at least ${MIN_GROUP_OTHERS} friends. For just one person, send a direct message.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -160,7 +175,7 @@ function NewMessageModalBody({
         memberIds: selectedIds,
       });
       if (res !== false) onClose();
-      else setError("Couldn't create the group. Try again.");
+      else setError("Couldn't create the group. Check your connection and try again.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create the group.");
     } finally {
@@ -194,10 +209,10 @@ function NewMessageModalBody({
   };
 
   return (
-    <>
+    <div data-new-message-sheet>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>
-          New message
+          {tab === "group" ? "New group" : "New message"}
         </h2>
         <button
           type="button"
@@ -302,7 +317,10 @@ function NewMessageModalBody({
                   placeholder="Study squad"
                   value={groupName}
                   maxLength={60}
-                  onChange={(e) => setGroupName(e.target.value)}
+                  onChange={(e) => {
+                    setGroupName(e.target.value);
+                    setError(null);
+                  }}
                   autoFocus
                 />
               </div>
@@ -370,6 +388,29 @@ function NewMessageModalBody({
                 <span className={styles.label}>Select friends</span>
                 <span className={`${styles.friendSub} tabular-nums`}>{selectedIds.length} picked</span>
               </div>
+
+              {selectedFriends.length > 0 && (
+                <div className={styles.memberChips} aria-label="Selected members">
+                  {selectedFriends.map((f) => (
+                    <span key={f.id} className={styles.memberChip}>
+                      {f.name || f.username}
+                      <button
+                        type="button"
+                        className={styles.memberChipX}
+                        aria-label={`Remove ${f.name || f.username}`}
+                        onClick={() => toggleMember(f.id)}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {missingMembers > 0 && (
+                <p className={styles.minHint}>
+                  Add {missingMembers} more {missingMembers === 1 ? "friend" : "friends"} to make a group.
+                </p>
+              )}
 
               {friends.length > 5 && (
                 <div className={styles.searchWrap}>
@@ -458,6 +499,6 @@ function NewMessageModalBody({
         </form>
       )}
       </motion.div>
-    </>
+    </div>
   );
 }

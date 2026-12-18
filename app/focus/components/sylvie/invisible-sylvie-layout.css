@@ -17,7 +17,7 @@
 }
 /* A phone has no room beside the timer: it fades back while she writes over the screen. */
 @media (max-width: 767px) {
-  [data-focus-workspace][data-sylvie-side] [data-focus-timer-shell] { opacity: 0.12; }
+  [data-focus-workspace][data-sylvie-side] [data-focus-timer-shell] { opacity: 0.2; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-focus-workspace] [data-focus-timer-shell] { transition: none; }

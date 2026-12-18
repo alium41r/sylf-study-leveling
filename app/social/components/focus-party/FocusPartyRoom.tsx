@@ -311,7 +311,7 @@ export function FocusPartyRoom() {
             </div>
           </div>
 
-          <FocusPartyMemberStage participants={participants} maxCapacity={4} />
+          <FocusPartyMemberStage participants={participants} />
 
         </aside>
 

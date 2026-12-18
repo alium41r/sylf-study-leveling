@@ -6,7 +6,7 @@
 // ============================================================================
 "use client";
 
-import React, { memo, useCallback, useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
 import { ClassicTimerLayout } from "./layouts/ClassicTimerLayout";
@@ -19,6 +19,7 @@ import {
   loadTimerScale,
   saveTimerScale,
 } from "@/lib/focus-tool-window-preference";
+import { fitTimerScale } from "@/lib/focus-timer-fit";
 
 export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
   props: FocusTimerLayoutProps
@@ -37,7 +38,43 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
     setTimerScale(next);
     saveTimerScale(next);
   }, []);
-  const appliedScale = isPreview ? DEFAULT_SCALE : timerScale;
+  const requestedScale = isPreview ? DEFAULT_SCALE : timerScale;
+
+  // CSS zoom multiplies layout size, so cap it to what fits the visible area.
+  // The wrapper is unzoomed; the dock's natural height is its measured height
+  // with the zoom divided back out.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [fitScale, setFitScale] = useState<number | null>(null);
+  const appliedScale = fitScale ?? requestedScale;
+  const appliedRef = useRef(appliedScale);
+  appliedRef.current = appliedScale;
+  const placementSize = props.placement?.size ?? 1;
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || isPreview) return;
+    const measure = () => {
+      const dock = stage.querySelector<HTMLElement>("[data-simple-dock]");
+      if (!dock) return;
+      const zoom = appliedRef.current * placementSize;
+      const natural = dock.getBoundingClientRect().height / (zoom || 1);
+      // Layout padding and the dock's outer margins around the card.
+      const available = stage.clientHeight - 40;
+      const next = fitTimerScale({
+        requestedScale,
+        placementScale: placementSize,
+        availableHeight: available,
+        naturalHeight: natural,
+      });
+      setFitScale((prev) => (prev !== null && Math.abs(prev - next) < 0.01 ? prev : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    const dock = stage.querySelector("[data-simple-dock]");
+    if (dock) observer.observe(dock);
+    return () => observer.disconnect();
+  }, [isPreview, requestedScale, placementSize]);
 
   return (
     <>
@@ -46,6 +83,7 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
         timerScale={isPreview ? undefined : timerScale}
         onTimerScaleChange={isPreview ? undefined : handleTimerScaleChange}
       />
+      <div ref={stageRef} className="w-full flex-1 flex flex-col min-h-0 min-w-0">
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={normalizedKey}
@@ -53,7 +91,7 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25, ease: "easeInOut" }}
-          className="w-full flex-1 flex flex-col justify-between items-center z-10 min-h-0"
+          className="w-full flex-1 flex flex-col justify-between items-center z-10 min-h-0 min-w-0"
           data-testid="focus-timer-layout"
           data-focus-timer-shell=""
           data-timer-scale={appliedScale}
@@ -64,6 +102,7 @@ export const FocusTimerLayoutRouter = memo(function FocusTimerLayoutRouter(
           <ClassicTimerLayout {...props} />
         </motion.div>
       </AnimatePresence>
+      </div>
     </>
   );
 });

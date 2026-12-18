@@ -64,7 +64,7 @@ const ClassicClockDigits = memo(function ClassicClockDigits({
         density === "compact"
           ? "text-5xl xs:text-6xl sm:text-7xl"
           : "text-5xl xs:text-6xl sm:text-7xl md:text-8xl"
-      } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none ${
+      } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none max-w-full ${
         hasScenicBackdrop ? "text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]" : "text-[var(--text-primary)]"
       } text-center`}
       style={{
@@ -118,7 +118,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
 
   return (
     <div
-      className={`flex items-center justify-between w-full text-[11px] font-mono ${
+      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 w-full min-w-0 text-[11px] font-mono ${
         hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
       } mt-1 px-1`}
     >
@@ -213,7 +213,7 @@ const ClassicStretchNudgeButton = memo(function ClassicStretchNudgeButton({
     <button
       data-simple-hide
       onClick={stretchNudge.onAction}
-      className="mt-2 w-full py-1.5 px-3 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+      className="mt-2 w-full py-1.5 px-3 max-sm:min-h-11 rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-400 text-xs font-sans font-bold uppercase tracking-wider hover:bg-amber-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
     >
       <Coffee className="w-3.5 h-3.5" />
       <span>{message}</span>
@@ -313,7 +313,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               <span
                 className={`text-xs font-medium ${
                   hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
-                } truncate max-w-[240px] tracking-wide`}
+                } truncate max-w-[min(240px,60vw)] tracking-wide`}
               >
                 {title || subtitle}
               </span>
@@ -420,7 +420,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               }
               onClick={primaryAction.onClick}
               disabled={primaryAction.disabled || primaryAction.isLoading}
-              className={`flex items-center gap-2 px-5 py-2 rounded-full border text-xs font-bold uppercase tracking-wider font-sans transition-colors shadow-md cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center justify-center gap-2 px-5 py-2 max-sm:min-h-11 max-sm:min-w-[7.5rem] rounded-full border text-xs font-bold uppercase tracking-wider font-sans transition-colors shadow-md cursor-pointer disabled:opacity-50 ${
                 isPaused
                   ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-300"
                   : hasScenicBackdrop
@@ -458,7 +458,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               data-testid={sec.testId}
               onClick={sec.onClick}
               disabled={sec.disabled || sec.isLoading}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center justify-center gap-1.5 px-4 py-2 max-sm:min-h-11 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-colors cursor-pointer disabled:opacity-50 ${
                 sec.variant === "end"
                   ? hasScenicBackdrop
                     ? "bg-black/35 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
@@ -593,7 +593,7 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   }
 
   return (
-    <div className="w-full flex-1 flex flex-col justify-between pt-2 pb-2 sm:pt-4 sm:pb-6 px-2 sm:px-4 md:px-8 z-10 select-none">
+    <div className="w-full flex-1 min-h-0 min-w-0 flex flex-col justify-between pt-2 pb-2 sm:pt-4 sm:pb-6 px-2 sm:px-4 md:px-8 z-10 select-none">
       {/* ─── Lower-Third Cinematic HUD ─────────────────────────────────── */}
       {/* Positioned towards bottom so scenic vista remains wide open above */}
       <div

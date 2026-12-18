@@ -1,4 +1,5 @@
 import type { SelectedPixelCompanion } from "./pixel-companion-contract";
+import type { StudyRoomScopeFields } from "./study-rooms/contracts";
 // ============================================================================
 // Focus Party — Type Definitions & State Contracts
 // ============================================================================
@@ -24,6 +25,10 @@ export type FocusPartyErrorCode =
   | "USER_ALREADY_IN_PARTY"
   | "FRIEND_REQUIRED"
   | "USER_BLOCKED"
+  | "SCOPE_FORBIDDEN"
+  | "SCOPE_NOT_FOUND"
+  | "RATE_LIMITED"
+  | "INVALID_REQUEST"
   | "UNAUTHORIZED"
   | "INTERNAL_ERROR";
 
@@ -106,7 +111,7 @@ export interface FocusSessionView {
   members: MemberTimerView[];
 }
 
-export interface FocusPartySummaryView {
+export interface FocusPartySummaryView extends StudyRoomScopeFields {
   id: number;
   name: string;
   leaderId: number;

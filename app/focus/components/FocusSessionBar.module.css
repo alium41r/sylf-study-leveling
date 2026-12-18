@@ -162,6 +162,9 @@
 
 @media (max-width: 639px) {
   .bar {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     min-height: 44px;
     font-size: 11px;
     padding-left: 12px;
@@ -177,7 +180,12 @@
   }
 
   .subject {
+    flex: 1 1 0;
     padding: 0 10px;
+  }
+
+  .status {
+    max-width: 34vw;
   }
 
   .environment,

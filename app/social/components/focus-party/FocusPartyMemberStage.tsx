@@ -5,13 +5,11 @@
 // ============================================================================
 // A teammates panel: one row per member with their companion portrait, state,
 // live timer and a focus bar scaled against the squad's longest run, so you
-// can see at a glance who is deep in it. Open seats stay visible as dashed
-// rows. The panel sits beside the timer on wide screens and becomes a
+// can see at a glance who is deep in it. Every member gets a row. The panel sits beside the timer on wide screens and becomes a
 // horizontal strip on narrow ones; it never overlaps the timer dock.
 // ============================================================================
 
 import React, { memo } from "react";
-import { Armchair } from "lucide-react";
 import type { SelectedPixelCompanion } from "@/lib/pixel-companion-contract";
 import { formatFocusTime } from "./focus-party-utils";
 import styles from "./FocusParty.module.css";
@@ -32,7 +30,6 @@ export interface FocusPartyStageParticipant {
 
 interface FocusPartyMemberStageProps {
   participants: FocusPartyStageParticipant[];
-  maxCapacity?: number;
 }
 
 function stateLabel(state: FocusPartyStageParticipant["timerState"]): string {
@@ -50,33 +47,18 @@ function stateLabel(state: FocusPartyStageParticipant["timerState"]): string {
 
 export const FocusPartyMemberStage = memo(function FocusPartyMemberStage({
   participants,
-  maxCapacity = 4,
 }: FocusPartyMemberStageProps) {
   const ordered = [...participants].sort((a, b) => Number(b.isCurrentUser) - Number(a.isCurrentUser));
-  const seats: (FocusPartyStageParticipant | null)[] = Array.from(
-    { length: maxCapacity },
-    (_, idx) => ordered[idx] || null
-  );
   const longest = Math.max(60, ...participants.map((p) => p.liveSeconds || 0));
 
   return (
     <section
       data-testid="focus-party-member-stage"
       aria-label="Party study stations"
-      className={styles.squad}
+      className={`${styles.squad} ${styles.squadScroll}`}
     >
       <ul role="list" style={{ display: "contents" }}>
-        {seats.map((p, index) => {
-          if (!p) {
-            return (
-              <li key={`vacant-${index}`} role="listitem" aria-label="Open seat" className={styles.squadVacant}>
-                <span className={styles.squadVacantIcon}>
-                  <Armchair size={20} strokeWidth={1.8} />
-                </span>
-                <span>{`Seat ${index + 1}`}</span>
-              </li>
-            );
-          }
+        {ordered.map((p) => {
           const isFocusing = p.timerState === "FOCUSING";
           const isPaused = p.timerState === "PAUSED";
           const pct = Math.min(100, Math.round(((p.liveSeconds || 0) / longest) * 100));

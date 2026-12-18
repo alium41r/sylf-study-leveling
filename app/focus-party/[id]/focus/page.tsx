@@ -3,9 +3,8 @@
 // ============================================================================
 // Dedicated Focus Room Page — Isolated Study Experience (Phase 4B)
 // ============================================================================
-// Fully isolated page rendered at /focus-party/[id]/focus: no social chrome or
-// sidebar, just the room HUD over the member's own focus background. Timers
-// are derived from epoch snapshots by the party context.
+// Two-page study room at /focus-party/[id]/focus: the normal Focus timer with
+// room chat/presence on top (page 1) and everyone in the room (page 2).
 // ============================================================================
 
 import React, { use, useEffect } from "react";
@@ -15,7 +14,7 @@ import {
   FocusPartyProvider,
   useFocusParty,
 } from "@/app/social/components/focus-party/FocusPartyContext";
-import { FocusPartyRoom } from "@/app/social/components/focus-party/FocusPartyRoom";
+import { StudyRoomScreen } from "@/app/social/components/study-room/StudyRoomScreen";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { SimpleSwap } from "@/app/components/super-simple";
 import styles from "@/app/social/components/focus-party/FocusParty.module.css";
@@ -94,11 +93,8 @@ function FocusPartyRoomGate() {
   }
 
   return (
-    <main
-      data-testid="dedicated-focus-room"
-      className="min-h-[100dvh] w-full bg-bg-void text-text-primary flex flex-col overflow-x-hidden pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px))] md:pb-0"
-    >
-      <FocusPartyRoom />
+    <main data-testid="dedicated-focus-room" className="h-[100dvh] w-full overflow-hidden bg-bg-void text-text-primary">
+      <StudyRoomScreen />
     </main>
   );
 }

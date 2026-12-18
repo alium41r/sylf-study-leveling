@@ -34,6 +34,7 @@ import {
   type FocusClockStore,
 } from "./FocusClockContext";
 import * as AcousticsContextModule from "@/app/components/AcousticsContext";
+import type { FocusScreenProps, FocusTimerBridgeEvent } from "../focus-screen-contract";
 
 const { AcousticsProvider } = AcousticsContextModule;
 let resolvedUseAcoustics: (() => { playChime?: (chimeId?: string) => void }) | null = null;
@@ -91,11 +92,19 @@ function formatTime(seconds: number): string {
 
 /* ─── FocusContent ─────────────────────────────────────────── */
 
-function FocusContent() {
+function FocusContent({
+  variant = "solo",
+  embedded = false,
+  roomOverlay,
+  onTimerEvent,
+  endRedirect,
+  onReset,
+}: FocusScreenProps & { onReset?: () => void }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  useEffect(() => { router.prefetch?.("/timer"); }, [router]);
+  // Embedded in a study room the page never leaves for /timer, so there is nothing to prefetch.
+  useEffect(() => { if (!embedded) router.prefetch?.("/timer"); }, [router, embedded]);
 
   const { playChime: playAcousticsChime } = useAcousticsHook();
 
@@ -197,6 +206,48 @@ function FocusContent() {
   const sessionStartPendingRef = useRef(false);
   const bcRef = useRef<BroadcastChannel | null>(null);
   const lastRemoteTsRef = useRef(0);
+
+  // ─── Study-room bridge + end-of-session destination ───
+  // Only the primary (leader) tab reports timer transitions; mirror tabs stay silent.
+  // Each transition fires once: the effect below diffs against the previous state.
+  const timerEventRef = useRef(onTimerEvent);
+  const bridgePrevRef = useRef<{ kind: "focus" | "break" | "done"; paused: boolean } | null>(null);
+  const bridgeStartedRef = useRef(false);
+  const bridgeEndedRef = useRef(false);
+  // Only the tab that ended the session reports `end`; mirror tabs must not.
+  const endedLocallyRef = useRef(false);
+  const emitTimerEvent = useCallback((type: FocusTimerBridgeEvent["type"], kind: "focus" | "break" | "done") => {
+    const callback = timerEventRef.current;
+    if (!callback) return;
+    try {
+      const d = deriveTimer(snapRef.current, Date.now());
+      callback({
+        type,
+        phase: kind === "focus" ? "focus" : "break",
+        isPaused: snapRef.current.isPaused,
+        focusSeconds: Math.max(0, Math.floor(d.focusSec)),
+      });
+    } catch {
+      /* The room mirror must never interfere with the timer. */
+    }
+  }, []);
+  const notifyTimerEnd = useCallback(() => {
+    if (bridgeEndedRef.current || !endedLocallyRef.current) return;
+    bridgeEndedRef.current = true;
+    emitTimerEvent("end", "done");
+  }, [emitTimerEvent]);
+  // undefined → "/timer" (the solo default); a string → that path; null → stay and reset to the ready state.
+  const leaveAfterEndRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    leaveAfterEndRef.current = () => {
+      notifyTimerEnd();
+      if (endRedirect === undefined) router.replace("/timer");
+      else if (endRedirect === null) onReset?.();
+      else router.replace(endRedirect);
+    };
+  });
+  const leaveAfterEnd = useCallback(() => leaveAfterEndRef.current(), []);
+  useEffect(() => { timerEventRef.current = onTimerEvent; });
 
   // Stale State Closure Protection Refs (async flush paths read these)
   const elapsedSecondsRef = useRef<number>(0);
@@ -712,11 +763,11 @@ function FocusContent() {
         snapRef.current = pauseSnapshot(snapRef.current, Date.now());
         snapRef.current.phase = "done"; setPhase("done"); phaseRef.current = "done";
         setIsPaused(true); isPausedRef.current = true;
-        endingRef.current = true; setIsEnding(true); releaseLeadership(); router.replace("/timer");
+        endingRef.current = true; setIsEnding(true); releaseLeadership(); leaveAfterEnd();
       }
       persistTimerState(); broadcastSnapshot();
     });
-  }, [user, persistTimerState, broadcastSnapshot, syncStateFromSnapshot, releaseLeadership, router, endError]);
+  }, [user, persistTimerState, broadcastSnapshot, syncStateFromSnapshot, releaseLeadership, router, endError, leaveAfterEnd]);
 
   // Storage is also the cross-tab fallback when BroadcastChannel is unavailable.
   useEffect(() => {
@@ -724,7 +775,7 @@ function FocusContent() {
       if (!user || endingRef.current) return;
       if (journalRef.current && getTimerSync(user.id).journal(journalRef.current.clientKey)?.endedAt) {
         snapRef.current = pauseSnapshot(snapRef.current, Date.now()); snapRef.current.phase = "done";
-        endingRef.current = true; setIsPaused(true); setPhase("done"); releaseLeadership(); router.replace("/timer"); return;
+        endingRef.current = true; setIsPaused(true); setPhase("done"); releaseLeadership(); leaveAfterEnd(); return;
       }
       if (event.key !== cacheKey || !event.newValue || isPrimaryRef.current) return;
       try {
@@ -741,7 +792,7 @@ function FocusContent() {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [cacheKey, user, isPrimaryRef, router, releaseLeadership, syncStateFromSnapshot]);
+  }, [cacheKey, user, isPrimaryRef, router, releaseLeadership, syncStateFromSnapshot, leaveAfterEnd]);
 
   // ─── Fetch Quest Data if questId is present ────────
   useEffect(() => {
@@ -801,6 +852,7 @@ function FocusContent() {
 
     // Trigger Fullscreen for Deep Work (respects the autoFullscreen setting)
     if (
+      !embedded &&
       activeMode.id === "deepwork" &&
       getSetting(activeMode, "autoFullscreen", true) !== false
     ) {
@@ -815,7 +867,7 @@ function FocusContent() {
         // ignore if not allowed by browser
       }
     }
-  }, [activeMode, questData, questId, setCountdown, isPrimary, isPrimaryRef]);
+  }, [activeMode, questData, questId, setCountdown, isPrimary, isPrimaryRef, embedded]);
 
   // ─── Notification chime (delegates to AcousticsContext) ───────
   const playChime = useCallback(() => {
@@ -1271,7 +1323,8 @@ function FocusContent() {
       document.documentElement.removeAttribute("data-focus-autofullscreen");
       void document.exitFullscreen().catch(() => {});
     }
-    releaseLeadership(); announceSessionEnd(); if (navigator.onLine !== false) router.replace("/timer");
+    endedLocallyRef.current = true;
+    releaseLeadership(); announceSessionEnd(); if (endRedirect === null || navigator.onLine !== false) leaveAfterEnd();
   };
   const handleEndSession = () => finishSession(false);
   const handleCompleteQuest = () => finishSession(true);
@@ -1390,10 +1443,24 @@ function FocusContent() {
   const modeDisplayName = activeMode?.name || "Free Flow";
   useEffect(() => {
     if (!isEnding) return;
-    const connected = () => router.replace("/timer");
+    const connected = () => leaveAfterEnd();
     window.addEventListener("online", connected);
     return () => window.removeEventListener("online", connected);
-  }, [isEnding, router]);
+  }, [isEnding, leaveAfterEnd]);
+
+  // Report each timer transition once, from the primary tab only (see the bridge refs above).
+  useEffect(() => {
+    if (activeMode === null && !questData) return; // the timer has not been initialised yet
+    const kind = phase === "done" ? "done" : phase === "focus" ? "focus" : "break";
+    const prev = bridgePrevRef.current;
+    bridgePrevRef.current = { kind, paused: isPaused };
+    if (!isPrimaryRef.current) return;
+    if (kind === "done") { notifyTimerEnd(); return; }
+    if (!bridgeStartedRef.current) { bridgeStartedRef.current = true; emitTimerEvent("start", kind); return; }
+    if (!prev) return;
+    if (prev.kind !== kind) emitTimerEvent("phase", kind);
+    else if (prev.paused !== isPaused) emitTimerEvent(isPaused ? "pause" : "resume", kind);
+  }, [phase, isPaused, activeMode, questData, isPrimary, isPrimaryRef, emitTimerEvent, notifyTimerEnd]);
 
 
   // Navigation may need an uncached route while offline. The focus room still
@@ -1403,7 +1470,7 @@ function FocusContent() {
   if (isEnding && simple) return (
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
       <h1 className="text-3xl font-bold">Saved ✓</h1>
-      <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => router.replace("/timer")}>Done</button>
+      <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => leaveAfterEnd()}>Done</button>
     </div>
   );
 
@@ -1411,7 +1478,7 @@ function FocusContent() {
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
       <h1 className="text-2xl font-bold">Session ended</h1>
       <p className="text-text-muted">Saved on this device. Your progress will sync automatically.</p>
-      <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => router.replace("/timer")}>Return to Timer</button>
+      <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => leaveAfterEnd()}>Return to Timer</button>
     </div>
   );
 
@@ -1419,11 +1486,15 @@ function FocusContent() {
     <FocusToolsProvider subjectName={subjectName} questTitle={questData?.title}>
       <div
         data-focus-workspace="true"
+        data-focus-variant={variant}
         className="h-full w-full max-h-[100dvh] flex flex-col justify-between items-center pt-3 pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+3.5rem)] sm:py-8 px-3 sm:px-4 select-none relative overflow-hidden bg-bg-void text-text-primary transition-colors duration-500 touch-none overscroll-none"
         style={{
-          height: "100dvh",
-          maxHeight: "100dvh",
-          touchAction: "none",
+          // Embedded: the parent (room pager) provides the size.
+          height: embedded ? "100%" : "100dvh",
+          maxHeight: embedded ? "100%" : "100dvh",
+          // Embedded: allow native panning so a horizontal pager around this page can swipe;
+          // the page itself never scrolls (overflow hidden), so nothing else changes.
+          touchAction: embedded ? "pan-x pan-y" : "none",
           overscrollBehavior: "none",
         }}
       >
@@ -1591,6 +1662,12 @@ function FocusContent() {
         )}
       </AnimatePresence>
 
+        {roomOverlay ? (
+          // Above the timer, below tool windows/modals. The overlay sets pointer-events:auto on its own hit areas.
+          <div className="absolute inset-0 z-20 pointer-events-none" data-focus-room-overlay="true">
+            {roomOverlay}
+          </div>
+        ) : null}
         <FocusToolWindow />
         <InvisibleSylvie timerAlign={soloPlacement.align} scenic={!focusBg.isClassic} />
         <FocusToolsDock
@@ -1624,18 +1701,27 @@ function FocusContent() {
   );
 }
 
-function FocusRoute() {
+function FocusRoute(props: FocusScreenProps) {
   const params = useSearchParams();
-  return <FocusContent key={`${params.get("subjectId") ?? "general"}:${params.get("questId") ?? "none"}`} />;
+  // Bumped when a session ends with endRedirect={null}: remounting FocusContent is the same
+  // fresh start a new visit gets (finishSession already cleared the cache and journal).
+  const [resetNonce, setResetNonce] = useState(0);
+  return (
+    <FocusContent
+      key={`${params.get("subjectId") ?? "general"}:${params.get("questId") ?? "none"}:${resetNonce}`}
+      {...props}
+      onReset={() => setResetNonce((n) => n + 1)}
+    />
+  );
 }
 
-export function FocusScreen() {
+export function FocusScreen(props: FocusScreenProps = {}) {
   const { user } = useAuth();
   if (!user) return <div className="min-h-screen bg-bg-void" />;
   return (
     <Suspense fallback={<div className="min-h-screen bg-bg-void" />}>
       <AcousticsProvider>
-        <FocusRoute key={user.id} />
+        <FocusRoute key={user.id} {...props} />
       </AcousticsProvider>
     </Suspense>
   );

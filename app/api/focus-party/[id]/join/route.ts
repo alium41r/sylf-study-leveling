@@ -5,7 +5,7 @@ import { joinParty, mapFocusPartyError } from "@/lib/focus-party-service";
 /**
  * POST /api/focus-party/[id]/join
  * Joins an existing Focus Party. Requires an active pending invitation or being the leader.
- * Enforces maximum capacity of 4 members.
+ * Study rooms authorise by scope; capacity ceiling is 200 members.
  */
 export async function POST(
   req: NextRequest,

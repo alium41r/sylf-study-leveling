@@ -47,6 +47,13 @@ import type {
 } from "@/lib/social-rooms";
 import { useFocusParty } from "../focus-party";
 import { ChannelIcon } from "./ChannelsSidebar";
+import { NewMessageModal, type CreateGroupInput } from "./NewMessageModal";
+import { CreateStudyRoomModal, isStudyRoomChannel } from "./CreateStudyRoomModal";
+import { StudyTogetherButton } from "@/app/social/components/study/StudyTogetherButton";
+import { RoomOccupantsRow } from "@/app/social/components/study/RoomOccupantsRow";
+import { useStudyRoomOccupancy } from "@/app/hooks/useStudyRoomOccupancy";
+import { useStudyTogether } from "@/app/hooks/useStudyTogether";
+import { studyRoomScopeKey } from "@/lib/study-rooms/contracts";
 import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
 import { SylfMark } from "./RoomsWidgets";
@@ -129,6 +136,8 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
     setActiveModal,
     openSettings,
     startDmWithFriend,
+    createGroupConversation,
+    canManageServer,
     addServerChannel,
     addServerCategory,
     toggleServerCategoryCollapsed,
@@ -161,6 +170,9 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
   const [nicknameDraft, setNicknameDraft] = useState("");
   const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
   const [invitedFriendIds, setInvitedFriendIds] = useState<number[]>([]);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [createRoomFor, setCreateRoomFor] = useState<{ categoryId: string | null } | null>(null);
+  const { start: startStudy, pendingKey: studyPendingKey, error: studyError } = useStudyTogether();
 
   const unreadDmCount = useMemo(
     () => conversations.filter((c) => c.hasUnread).length,
@@ -172,6 +184,22 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
     if (browseSpace.kind !== "server") return null;
     return servers.find((s) => s.id === browseSpace.serverId) ?? null;
   }, [browseSpace, servers]);
+
+  const canManage = Boolean(
+    activeServer && !activeServer.isOfficial && canManageServer(activeServer.id)
+  );
+  const isStudyCategory = (cat: { name: string; channels: { kind: string }[] }) =>
+    cat.name.trim().toLowerCase() === "study rooms" ||
+    (cat.channels.length > 0 && cat.channels.every((c) => c.kind === "focus" || c.kind === "voice"));
+
+  const conversationIds = useMemo(() => conversations.map((c) => c.id), [conversations]);
+  const inServerSpace = browseSpace.kind === "server" && Boolean(activeServer);
+  const dmOccupancy = useStudyRoomOccupancy(
+    !inServerSpace && conversationIds.length > 0 ? { conversationIds } : null
+  ).rooms;
+  const serverOccupancy = useStudyRoomOccupancy(
+    inServerSpace && activeServer ? { serverId: activeServer.id } : null
+  ).rooms;
 
   const userCharConfig =
     (user as { characterConfig?: Record<string, unknown> | null } | null)?.characterConfig ?? null;
@@ -201,6 +229,15 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
       return haystack.includes(q);
     });
   }, [conversations, folders, selectedFolderId, searchQuery, user?.id, simple]);
+
+  const filteredDms = useMemo(
+    () => filteredConversations.filter((c) => !c.isGroup),
+    [filteredConversations]
+  );
+  const filteredGroups = useMemo(
+    () => filteredConversations.filter((c) => c.isGroup),
+    [filteredConversations]
+  );
 
   const filteredFriends = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -235,19 +272,19 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
     }
   };
 
-  const handleCreateChannel = (serverId: string, categoryId?: string) => {
+  const handleCreateChannel = async (serverId: string, categoryId?: string) => {
     const target = servers.find((s) => s.id === serverId);
     if (!target) return;
     const targetCatId = categoryId || target.categories[0]?.id;
     if (!targetCatId) return;
     const count = target.categories.reduce((sum, c) => sum + c.channels.length, 0);
     const nextId = `ch-room-${Date.now().toString(36)}`;
-    addServerChannel(serverId, targetCatId, {
+    const createdId = await addServerChannel(serverId, targetCatId, {
       id: nextId,
       name: `room-${count + 1}`,
       kind: "text",
     });
-    openServerChannelView(serverId, nextId);
+    if (createdId) openServerChannelView(serverId, createdId);
   };
 
   const handleCreateCategory = (serverId: string) => {
@@ -274,6 +311,13 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
       : Boolean(partner?.isOnline);
     const friendMatch = partner ? friends.find((f) => f.id === partner.id) : null;
     const isStudying = Boolean(friendMatch?.isStudying);
+
+    const scope = {
+      kind: convo.isGroup ? ("group" as const) : ("dm" as const),
+      conversationId: convo.id,
+    };
+    const room = dmOccupancy.get(studyRoomScopeKey(scope));
+    const studyingCount = room?.count ?? 0;
 
     const preview = convo.lastMessage
       ? convo.isGroup
@@ -330,9 +374,19 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             </span>
           </div>
           <div className={styles.dmBottomLine}>
-            <span className={styles.dmPreview} data-simple-hide>{preview}</span>
+            {studyingCount > 0 ? (
+              <span className={styles.liveStudy}>
+                <span className={styles.liveStudyDot} aria-hidden="true" />
+                {convo.isGroup ? `${studyingCount} studying` : "Studying together"}
+                {convo.isGroup && room && (
+                  <RoomOccupantsRow occupants={room.occupants} total={room.count} max={3} variant="stack" size={16} />
+                )}
+              </span>
+            ) : (
+              <span className={styles.dmPreview} data-simple-hide>{preview}</span>
+            )}
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-              {convo.isGroup && (
+              {convo.isGroup && studyingCount === 0 && (
                 <span className={styles.groupPill}>
                   {convo.participants.length}
                 </span>
@@ -341,6 +395,17 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
             </span>
           </div>
         </div>
+
+        {studyingCount > 0 && !simple && (
+          <span className={styles.rowJoin} onClick={(e) => e.stopPropagation()}>
+            <StudyTogetherButton
+              variant="icon"
+              count={studyingCount}
+              loading={studyPendingKey === studyRoomScopeKey(scope)}
+              onClick={() => void startStudy(scope)}
+            />
+          </span>
+        )}
       </div>
     );
   };
@@ -807,16 +872,51 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                         </div>
                       </div>
                     ))
-                  ) : filteredConversations.length === 0 ? (
-                    <div className={styles.emptyState}>
-                      {searchQuery
-                        ? "No matches"
-                        : simple
-                          ? "No chats yet"
-                          : "No chats yet. Tap the compose icon above to start one."}
-                    </div>
                   ) : (
-                    filteredConversations.map(renderConversationRow)
+                    <>
+                      {studyError && (
+                        <p className={styles.studyError} role="alert">
+                          {studyError}
+                        </p>
+                      )}
+                      <div className={styles.stickyHeader}>
+                        <span>Direct messages</span>
+                      </div>
+                      {filteredDms.length === 0 ? (
+                        <div className={styles.emptyState}>
+                          {searchQuery
+                            ? "No matches"
+                            : simple
+                              ? "No chats yet"
+                              : "No chats yet. Tap the compose icon above to start one."}
+                        </div>
+                      ) : (
+                        filteredDms.map(renderConversationRow)
+                      )}
+                      <div className={styles.stickyHeader}>
+                        <span>Groups</span>
+                        <button
+                          type="button"
+                          className={styles.stickyHeaderBtn}
+                          aria-label="New group"
+                          onClick={() => setGroupModalOpen(true)}
+                        >
+                          <Plus size={16} />
+                        </button>
+                      </div>
+                      {filteredGroups.length === 0 ? (
+                        <button
+                          type="button"
+                          className={styles.createRoomRow}
+                          onClick={() => setGroupModalOpen(true)}
+                        >
+                          <Plus size={16} aria-hidden="true" />
+                          <span>{searchQuery ? "No matching groups" : "Start a study group"}</span>
+                        </button>
+                      ) : (
+                        filteredGroups.map(renderConversationRow)
+                      )}
+                    </>
                   )}
                 </div>
               </motion.div>
@@ -1079,7 +1179,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 <button
                   type="button"
                   className={styles.serverPillBtn}
-                  onClick={() => handleCreateChannel(activeServer.id)}
+                  onClick={() => void handleCreateChannel(activeServer.id)}
                 >
                   <Plus size={15} />
                   <span>Channel</span>
@@ -1089,6 +1189,11 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
 
             {/* Collapsible Categories & Channels */}
             <div className={styles.scrollFeed}>
+              {studyError && (
+                <p className={styles.studyError} role="alert">
+                  {studyError}
+                </p>
+              )}
               {activeServer.categories.map((cat) => (
                 <div key={cat.id} className={styles.categorySection}>
                   <div className={styles.categoryHeader}>
@@ -1108,17 +1213,28 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                       </motion.span>
                       <span>{cat.name}</span>
                     </button>
-                    {!activeServer.isOfficial && (
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        style={{ width: 28, height: 28 }}
-                        aria-label={`Add channel to ${cat.name}`}
-                        onClick={() => handleCreateChannel(activeServer.id, cat.id)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    )}
+                    {!activeServer.isOfficial &&
+                      (isStudyCategory(cat) ? (
+                        canManage && (
+                          <button
+                            type="button"
+                            className={styles.iconBtn}
+                            aria-label={`New study room in ${cat.name}`}
+                            onClick={() => setCreateRoomFor({ categoryId: cat.id })}
+                          >
+                            <Plus size={16} />
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.iconBtn}
+                          aria-label={`Add channel to ${cat.name}`}
+                          onClick={() => void handleCreateChannel(activeServer.id, cat.id)}
+                        >
+                          <Plus size={16} />
+                        </button>
+                      ))}
                   </div>
 
                   <AnimatePresence initial={false}>
@@ -1151,6 +1267,50 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                             activeView.channelId === ch.id;
                           const msgs = activeServer.messages[ch.id] ?? [];
                           const lastMsg = msgs[msgs.length - 1];
+                          if (isStudyRoomChannel(ch)) {
+                            const scope = {
+                              kind: "server" as const,
+                              serverId: activeServer.id,
+                              channelId: ch.id,
+                            };
+                            const key = studyRoomScopeKey(scope);
+                            const room = serverOccupancy.get(key);
+                            const count = room?.count ?? 0;
+                            return (
+                              <div key={ch.id} className={styles.studyRoom}>
+                                <div className={styles.studyRoomHead}>
+                                  <button
+                                    type="button"
+                                    className={`${styles.channelRow} ${styles.studyRoomBtn} ${
+                                      isChannelActive ? styles.channelRowActive : ""
+                                    }`}
+                                    onClick={() => openServerChannelView(activeServer.id, ch.id)}
+                                  >
+                                    <ChannelIcon channel={{ kind: "focus", icon: ch.icon ?? "focus" }} size={17} />
+                                    <div className={styles.channelTextWrap}>
+                                      <span className={styles.channelName}>{ch.name}</span>
+                                      <span className={styles.channelTopic}>
+                                        {count > 0 ? `${count} studying` : "Empty · tap to open"}
+                                      </span>
+                                    </div>
+                                  </button>
+                                  <span className={styles.rowJoin}>
+                                    <StudyTogetherButton
+                                      variant="icon"
+                                      count={count}
+                                      loading={studyPendingKey === key}
+                                      onClick={() => void startStudy(scope)}
+                                    />
+                                  </span>
+                                </div>
+                                {room && count > 0 && (
+                                  <div className={styles.studyRoomOccupants}>
+                                    <RoomOccupantsRow occupants={room.occupants} total={room.count} max={6} />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
                           return (
                             <button
                               key={ch.id}
@@ -1181,11 +1341,45 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   </AnimatePresence>
                 </div>
               ))}
+              {canManage && !activeServer.categories.some((c) => c.channels.some(isStudyRoomChannel)) && (
+                <button
+                  type="button"
+                  className={styles.createRoomRow}
+                  onClick={() => setCreateRoomFor({ categoryId: null })}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Create a study room</span>
+                </button>
+              )}
             </div>
           </motion.div>
         )}
         </AnimatePresence>
       </section>
+
+      {groupModalOpen && (
+        <NewMessageModal
+          open
+          initialTab="group"
+          friends={friends}
+          onClose={() => setGroupModalOpen(false)}
+          onStartDm={async (friendId) => (await startDmWithFriend(friendId)) !== null}
+          onCreateGroup={async (input: CreateGroupInput) =>
+            (await createGroupConversation({
+              name: input.name,
+              memberIds: input.memberIds,
+              avatarUrl: input.avatarUrl ?? undefined,
+            })) !== null
+          }
+        />
+      )}
+      {createRoomFor && activeServer && (
+        <CreateStudyRoomModal
+          server={activeServer}
+          categoryId={createRoomFor.categoryId}
+          onClose={() => setCreateRoomFor(null)}
+        />
+      )}
 
       {/* ─── Self Status Popover Sheet ───────────────────────────────────── */}
       <AnimatePresence>
@@ -1345,7 +1539,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   className={styles.sheetItem}
                   onClick={() => {
                     setServerActionsOpen(false);
-                    handleCreateChannel(activeServer.id);
+                    void handleCreateChannel(activeServer.id);
                   }}
                 >
                   <Plus size={16} />

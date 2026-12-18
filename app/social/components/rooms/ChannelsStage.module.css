@@ -2067,3 +2067,107 @@
   transition-duration: 120ms;
   transform: none !important;
 }
+
+/* ─── Study together: row join affordance, study rooms ──────────────── */
+
+.rowJoin {
+  flex-shrink: 0;
+  display: inline-flex;
+  opacity: 0;
+  transition: opacity var(--aloft-duration-settle, 150ms) ease;
+}
+
+.rowJoin button {
+  width: 32px;
+  height: 32px;
+}
+
+.dmRowWrap:hover .rowJoin,
+.dmRowWrap:focus-within .rowJoin,
+.studyRoomHead:hover .rowJoin,
+.studyRoomHead:focus-within .rowJoin,
+.rowJoinLive {
+  opacity: 1;
+}
+
+.studyRoom {
+  display: flex;
+  flex-direction: column;
+}
+
+.studyRoomHead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: var(--aloft-radius-sm, 8px);
+  padding-right: 2px;
+}
+
+.studyRoomBtn {
+  flex: 1;
+  min-width: 0;
+}
+
+.studyRoomCount {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: calc(11px * var(--social-text-scale, 1));
+  font-weight: 700;
+  color: var(--aloft-positive, var(--status-green));
+}
+
+.studyRoomOccupants {
+  padding: 0 10px 6px 34px;
+  min-width: 0;
+}
+
+.createRoomRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: var(--aloft-radius-sm, 8px);
+  border: 1px dashed var(--aloft-line, var(--border-subtle));
+  background: transparent;
+  color: var(--aloft-ink-faint, var(--text-muted));
+  font-size: calc(12.5px * var(--social-text-scale, 1));
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--aloft-duration-settle, 150ms) ease,
+    color var(--aloft-duration-settle, 150ms) ease;
+}
+
+.createRoomRow:hover {
+  background: var(--aloft-hover, var(--chip-bg));
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.createRoomRow:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.studyError {
+  margin: 6px 10px;
+  font-size: calc(12px * var(--social-text-scale, 1));
+  color: var(--aloft-critical, var(--accent-red));
+}
+
+@media (hover: none) {
+  .rowJoin:not(.rowJoinLive) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowJoin {
+    transition: none;
+  }
+}

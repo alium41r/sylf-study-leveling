@@ -139,7 +139,7 @@ export function FocusScalePopover({
 }
 
 const stepButtonClass =
-  "flex h-8 w-8 items-center justify-center rounded-lg border border-border-subtle bg-bg-panel text-text-primary transition-colors hover:border-accent-primary/60 hover:text-accent-text-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:cursor-not-allowed disabled:opacity-40";
+  "flex h-8 w-8 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-lg border border-border-subtle bg-bg-panel text-text-primary transition-colors hover:border-accent-primary/60 hover:text-accent-text-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary disabled:cursor-not-allowed disabled:opacity-40";
 
 interface ScaleStepperRowProps {
   label: string;

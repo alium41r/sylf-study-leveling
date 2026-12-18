@@ -1,0 +1,172 @@
+/* Extra styling for the Social home: "studying now" hero + touch-sized actions. */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.heroHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.heroTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--aloft-font-voice, var(--font-inter), system-ui, sans-serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.heroCount {
+  font-family: var(--aloft-font-instrument, ui-monospace, monospace);
+  font-size: 12px;
+  color: var(--aloft-ink-faint, var(--text-muted));
+}
+
+.heroScroller {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  margin: 0 -2px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.heroScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.heroCard {
+  flex: 0 0 auto;
+  width: 188px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 12px;
+  border-radius: var(--aloft-radius-lg, 14px);
+  border: 1px solid var(--aloft-accent-line, var(--border-active));
+  background: var(--aloft-raised, var(--surface-2));
+  box-shadow: var(--aloft-shadow-plane, none);
+  min-width: 0;
+}
+
+.heroIdentity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  cursor: pointer;
+  font: inherit;
+}
+
+.heroName {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.heroTime {
+  font-family: var(--aloft-font-instrument, ui-monospace, monospace);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--aloft-positive, var(--status-green));
+  font-variant-numeric: tabular-nums;
+}
+
+.heroEmpty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--aloft-radius-lg, 14px);
+  border: 1px dashed var(--aloft-line-strong, var(--border-subtle));
+  color: var(--aloft-ink-faint, var(--text-muted));
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.errorLine {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--aloft-radius-md, 10px);
+  border: 1px solid var(--aloft-critical, var(--status-red));
+  background: var(--aloft-critical-wash, transparent);
+  color: var(--aloft-ink, var(--text-primary));
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.errorLine button {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  cursor: pointer;
+  font: inherit;
+}
+
+/* Friend-card / hero action buttons: roomy on touch, compact on desktop. */
+.actionBtn.actionBtn {
+  min-height: 36px;
+  height: 36px;
+  font-size: 13px;
+}
+
+.actionBtnWide.actionBtnWide {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.actionsRow.actionsRow {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  /* 16px stops iOS from zooming into the field. */
+  .formControl.formControl {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .heroCard {
+    width: 164px;
+  }
+
+  .actionBtn.actionBtn {
+    min-height: 44px;
+    height: 44px;
+    font-size: 14px;
+  }
+
+  /* One column of large rows for the roster on phones. */
+  .rosterGrid {
+    grid-template-columns: 1fr;
+  }
+}

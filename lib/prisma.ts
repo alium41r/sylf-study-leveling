@@ -19,7 +19,7 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 // Increment this version whenever schema fields are modified
-const SCHEMA_BUILD_VERSION = 51;
+const SCHEMA_BUILD_VERSION = 53;
 let applicationPool: Pool | undefined;
 
 const MIN_POOL_MAX = 1;

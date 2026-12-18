@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { backdropVariants, modalDialogVariants } from "@/lib/motion";
+import { MAX_STUDY_ROOM_MEMBERS } from "@/lib/study-rooms/contracts";
 import { useFocusParty } from "./FocusPartyContext";
 import type { FocusRoomFriend } from "./focus-room-hooks";
 import styles from "./FocusParty.module.css";
@@ -22,7 +23,7 @@ interface FocusPartyInviteModalProps {
   onClose: () => void;
 }
 
-const MAX_CAPACITY = 4;
+const MAX_CAPACITY = MAX_STUDY_ROOM_MEMBERS;
 
 export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModalProps) {
   const { party, inviteFriend, isActionLoading, error, clearError } = useFocusParty();
@@ -34,7 +35,6 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
   const members = useMemo(() => party?.members ?? [], [party]);
   const memberIds = useMemo(() => new Set(members.map((m) => m.userId)), [members]);
   const isPartyFull = members.length >= MAX_CAPACITY;
-  const seatsLeft = Math.max(0, MAX_CAPACITY - members.length);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -93,12 +93,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
             Invite friends
           </h2>
           <span className={styles.pill} style={{ marginTop: 8 }}>
-            <span className={styles.pips} aria-hidden="true">
-              {Array.from({ length: MAX_CAPACITY }).map((_, i) => (
-                <span key={i} className={cx(styles.pip, i < members.length && styles.pipFilled)} />
-              ))}
-            </span>
-            <span>{seatsLeft === 1 ? "1 seat left" : `${seatsLeft} seats left`}</span>
+            <span>{members.length === 1 ? "1 studying" : `${members.length} studying`}</span>
           </span>
           <button type="button" onClick={onClose} className={cx(styles.iconBtn, styles.modalClose)} aria-label="Close">
             <X size={16} />
@@ -108,7 +103,7 @@ export function FocusPartyInviteModal({ friends, onClose }: FocusPartyInviteModa
         {isPartyFull && (
           <div className={cx(styles.notice, styles.noticeWarn)}>
             <AlertCircle size={16} />
-            <span>This room is full (4 of 4).</span>
+            <span>This room is full ({MAX_CAPACITY} of {MAX_CAPACITY}).</span>
           </div>
         )}
 

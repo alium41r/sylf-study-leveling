@@ -169,6 +169,7 @@ describe("Focus Party & Solo Focus Background System Unification Rigorous Verifi
       updatedAt: new Date().toISOString(),
       disbandedAt: null,
       isCurrentUserLeader: true,
+      kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null,
       memberCount: 2,
     },
     members: [

@@ -1104,7 +1104,7 @@ export function ContextualSidePanel({
                   className={`${styles.instrumentReadout} flex items-center justify-between text-[12px]`}
                   style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
                 >
-                  <span>{partySummary.memberCount} / 4 members</span>
+                  <span>{partySummary.memberCount} studying</span>
                   {typeof partySummary.collectiveSeconds === "number" && (
                     <span>{formatStudyHHMMSS(partySummary.collectiveSeconds)}</span>
                   )}

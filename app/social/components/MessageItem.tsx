@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useRef, memo, lazy, Suspense } from "react";
-import { Edit2, Trash2, Check, X, Clock, CornerUpLeft, Copy, Pin } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Edit2, Trash2, Check, X, Clock, CornerUpLeft, Copy, Pin, UserPlus } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { MOTION_SPRING, backdropVariants, bottomSheetVariants } from "@/lib/motion";
 
@@ -110,19 +111,26 @@ function parseReplyQuote(content: string): {
 const getRankColorStyles = (rank: string) => {
   switch (rank?.toUpperCase()) {
     case "S":
-      return "border-rose-500/50 text-rose-700 dark:text-rose-400 bg-rose-500/10 shadow-[0_0_10px_rgba(244,63,94,0.2)]";
+      return "border-[var(--aloft-critical,var(--status-red))] text-[var(--aloft-critical,var(--status-red))] bg-[var(--aloft-critical-wash,transparent)]";
     case "A":
-      return "border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-500/10 shadow-[0_0_10px_rgba(245,158,11,0.18)]";
+      return "border-[var(--aloft-caution,var(--status-yellow))] text-[var(--aloft-caution,var(--status-yellow))] bg-[var(--aloft-caution-wash,transparent)]";
     case "B":
-      return "border-purple-500/50 text-purple-700 dark:text-purple-300 bg-purple-500/10";
+      return "border-[var(--aloft-accent-line,var(--accent-primary))] text-[color:var(--aloft-accent-ink,var(--accent-primary))] bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]";
     case "C":
-      return "border-sky-500/50 text-sky-700 dark:text-sky-300 bg-sky-500/10";
     case "D":
-      return "border-emerald-500/50 text-emerald-700 dark:text-emerald-300 bg-emerald-500/10";
+      return "border-[var(--aloft-positive,var(--status-green))] text-[var(--aloft-positive,var(--status-green))] bg-[var(--aloft-positive-wash,transparent)]";
     default:
       return "border-[var(--aloft-line-strong,var(--border-subtle))] text-[var(--aloft-ink-soft,var(--text-secondary))] bg-[var(--aloft-hover,var(--sub-surface))]";
   }
 };
+
+/** System lines (e.g. "[GROUP_ADDED] **Ali** added you…") render as centred notes, never bubbles. */
+const SYSTEM_PREFIX_REGEX = /^\[(GROUP_[A-Z_]+)\]\s*/;
+export function parseSystemMessage(content: string): string | null {
+  const match = content.match(SYSTEM_PREFIX_REGEX);
+  if (!match) return null;
+  return content.slice(match[0].length).replace(/\*\*/g, "").trim();
+}
 
 export const MessageItem = memo(function MessageItem({
   message,
@@ -243,8 +251,21 @@ export const MessageItem = memo(function MessageItem({
     }
   };
 
+  const systemText = parseSystemMessage(message.content);
   const senderRank = message.sender?.hunterRank || "E";
   const rankStyle = getRankColorStyles(senderRank);
+
+  if (systemText !== null) {
+    return (
+      <div
+        role="note"
+        className="flex items-center justify-center gap-1.5 px-4 py-2 text-center text-[12px] leading-snug text-[var(--aloft-ink-faint,var(--text-muted))] [overflow-wrap:anywhere]"
+      >
+        <UserPlus aria-hidden className="h-3.5 w-3.5 shrink-0" />
+        <span>{systemText}</span>
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -318,7 +339,7 @@ export const MessageItem = memo(function MessageItem({
               <textarea
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
-                className="input-field text-sm p-2.5 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border-[var(--aloft-line,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] rounded-xl resize-none focus:outline-none focus:border-accent-primary/60 font-sans"
+                className="input-field text-[16px] md:text-sm p-2.5 bg-[var(--aloft-sunken,var(--input-bg,var(--surface-2)))] border-[var(--aloft-line,var(--border-subtle))] text-[var(--aloft-ink,var(--text-primary))] rounded-xl resize-none focus:outline-none focus:border-accent-primary/60 font-sans"
                 rows={2}
                 autoFocus
               />
@@ -329,7 +350,7 @@ export const MessageItem = memo(function MessageItem({
                     setIsEditing(false);
                     setEditContent(message.content);
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--aloft-sunken,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-colors cursor-pointer"
+                  className="px-3 py-1.5 min-h-11 md:min-h-0 rounded-lg bg-[var(--aloft-sunken,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -337,7 +358,7 @@ export const MessageItem = memo(function MessageItem({
                   type="button"
                   onClick={handleSaveEdit}
                   disabled={isSaving || !editContent.trim()}
-                  className="px-3.5 py-1.5 rounded-lg bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] font-bold transition-all shadow-md disabled:opacity-40 cursor-pointer"
+                  className="px-3.5 py-1.5 min-h-11 md:min-h-0 rounded-lg bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] font-bold transition-all shadow-md disabled:opacity-40 cursor-pointer"
                 >
                   {isSaving ? "Saving..." : "Save"}
                 </button>
@@ -352,7 +373,7 @@ export const MessageItem = memo(function MessageItem({
               onTouchEnd={clearLongPress}
               className={`px-3.5 py-2.5 min-w-0 max-w-full [overflow-wrap:anywhere] break-words text-sm leading-[1.45] relative transition-colors duration-200 ${getCornerRadiusClass()} ${
                 isMe
-                  ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-[inset_0_-3px_0_rgba(0,0,0,0.16),0_3px_0_var(--accent-primary-dark,var(--accent-primary))]"
+                  ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-[0_2px_0_var(--accent-primary-dark,var(--aloft-accent-line,var(--accent-primary)))]"
                   : "bg-[var(--aloft-raised,var(--surface-2))] text-[var(--aloft-ink,var(--text-primary))] border border-[var(--aloft-line,var(--border-subtle))] shadow-[0_3px_0_var(--aloft-line,var(--border-subtle))] hover:border-accent-primary/40"
               }`}
             >
@@ -360,7 +381,7 @@ export const MessageItem = memo(function MessageItem({
                 <div
                   className={`mb-1.5 px-2 py-1 rounded-lg border-l-2 text-xs ${
                     isMe
-                      ? "bg-black/15 border-white/60 text-accent-foreground/90"
+                      ? "bg-[color-mix(in_srgb,var(--aloft-accent-on,#fff)_16%,transparent)] border-[var(--aloft-accent-on,var(--accent-foreground))] text-[var(--aloft-accent-on,var(--accent-foreground))]"
                       : "bg-[var(--aloft-sunken,var(--surface-1))] border-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-ink-soft,var(--text-secondary))]"
                   }`}
                 >
@@ -380,7 +401,7 @@ export const MessageItem = memo(function MessageItem({
 
               {/* Single Precise Timestamp & Delivery State inside bubble */}
               <div
-                className={`flex items-center justify-end gap-1.5 mt-1 text-[10px] font-mono select-none leading-none ${
+                className={`flex items-center justify-end gap-1.5 mt-1 text-[11px] font-mono select-none leading-none ${
                   isMe ? "text-accent-foreground/75" : "text-text-muted"
                 }`}
               >
@@ -504,7 +525,7 @@ export const MessageItem = memo(function MessageItem({
                       <button
                         type="button"
                         onClick={() => onDelete(message.id)}
-                        className="p-1 rounded text-[var(--aloft-critical,var(--status-red,#f43f5e))] hover:bg-rose-500/10 cursor-pointer"
+                        className="p-1 rounded text-[var(--aloft-critical,var(--status-red))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] cursor-pointer"
                         title="Confirm Delete"
                       >
                         <Check className="w-3 h-3 stroke-[3]" />
@@ -522,7 +543,7 @@ export const MessageItem = memo(function MessageItem({
                     <button
                       type="button"
                       onClick={() => setShowDeleteConfirm(true)}
-                      className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-critical,var(--status-red,#f43f5e))] hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-critical,var(--status-red))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] transition-colors cursor-pointer"
                       title="Delete message"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -535,7 +556,9 @@ export const MessageItem = memo(function MessageItem({
         </div>
       </div>
 
-      {/* ─── Touch-First Mobile Message Action Sheet ─────────── */}
+      {/* ─── Touch-First Mobile Message Action Sheet (portaled: entrance transform would trap fixed) ── */}
+      {typeof document !== "undefined" &&
+        createPortal(
       <AnimatePresence>
         {actionSheetOpen && (
           <motion.div
@@ -543,7 +566,7 @@ export const MessageItem = memo(function MessageItem({
             initial="initial"
             animate="animate"
             exit="exit"
-            className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-black/50 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-end justify-center md:hidden bg-[color-mix(in_srgb,#000_50%,transparent)]"
             onClick={() => {
               setActionSheetOpen(false);
               setShowDeleteConfirm(false);
@@ -554,7 +577,7 @@ export const MessageItem = memo(function MessageItem({
               initial="initial"
               animate="animate"
               exit="exit"
-              className="w-full max-w-md rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
+              className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-[var(--aloft-float,var(--surface-raised,var(--surface-1)))] border-t border-[var(--aloft-line-strong,var(--border-subtle))] p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] shadow-2xl flex flex-col gap-3"
               onClick={(e) => e.stopPropagation()}
             >
             {/* Quick Emoji Reaction Bar */}
@@ -567,7 +590,7 @@ export const MessageItem = memo(function MessageItem({
                     handleToggleReaction(emoji);
                     setActionSheetOpen(false);
                   }}
-                  className={`flex-1 h-10 rounded-xl flex items-center justify-center text-xl transition-colors cursor-pointer ${
+                  className={`flex-1 h-11 rounded-xl flex items-center justify-center text-xl transition-colors cursor-pointer ${
                     myReactions[emoji]
                       ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]"
                       : "hover:bg-[var(--aloft-hover,var(--sub-surface))]"
@@ -601,7 +624,7 @@ export const MessageItem = memo(function MessageItem({
                 className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] cursor-pointer text-left"
               >
                 {copied ? (
-                  <Check className="w-4 h-4 text-[color:var(--aloft-positive,var(--status-green,#10b981))]" />
+                  <Check className="w-4 h-4 text-[color:var(--aloft-positive,var(--status-green))]" />
                 ) : (
                   <Copy className="w-4 h-4 text-[var(--aloft-ink-faint,var(--text-muted))]" />
                 )}
@@ -646,7 +669,7 @@ export const MessageItem = memo(function MessageItem({
                           setActionSheetOpen(false);
                           void onDelete(message.id);
                         }}
-                        className="flex-1 py-2.5 rounded-xl bg-rose-500/15 text-[var(--aloft-critical,var(--status-red,#f43f5e))] font-semibold text-sm cursor-pointer"
+                        className="flex-1 py-2.5 rounded-xl bg-[var(--aloft-critical-wash,var(--aloft-hover))] text-[var(--aloft-critical,var(--status-red))] font-semibold text-sm cursor-pointer"
                       >
                         Confirm Delete
                       </button>
@@ -662,7 +685,7 @@ export const MessageItem = memo(function MessageItem({
                     <button
                       type="button"
                       onClick={() => setShowDeleteConfirm(true)}
-                      className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-critical,var(--status-red,#f43f5e))] hover:bg-rose-500/10 cursor-pointer text-left"
+                      className="flex items-center gap-3 w-full px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--aloft-critical,var(--status-red))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] cursor-pointer text-left"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>Delete Message</span>
@@ -674,7 +697,9 @@ export const MessageItem = memo(function MessageItem({
           </motion.div>
         </motion.div>
       )}
-      </AnimatePresence>
+      </AnimatePresence>,
+          document.body
+        )}
     </motion.div>
   );
 });

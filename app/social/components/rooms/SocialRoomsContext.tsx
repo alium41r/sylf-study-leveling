@@ -19,25 +19,40 @@ import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
 import { useFocusParty } from "../focus-party";
 import {
+  ServerApiError,
+  serverApi,
+  classifyInviteInput,
+  blueprintToCreateRequest,
+  parsedDslToCreateRequest,
+  lastPersistedMessageId,
+  mergeFullMessages,
+  mergeMessages,
+  mergeServerList,
+  mergeServerView,
+  newChannelIds,
+} from "@/lib/social-rooms/server-client";
+import type { StudyServerRole, StudyServerView } from "@/lib/social-rooms/server-api-contracts";
+import {
   addStory,
-  appendChannelMessage,
+  archiveLegacyServersSlice,
   applyPreset,
   clampChannelsWidth,
   compileSocialAppearanceVars,
   createDefaultAppearanceState,
   createDefaultArrangeState,
   createFolder,
-  createFreshServer,
-  createServerFromDsl,
+  decodeServerInvite,
   deleteFolder,
-  editChannelMessage,
-  joinServerByInvite,
+  parseServerDsl,
+  loadCollapsedServerCategories,
+  loadLegacyLocalServers,
+  remapFolderServerIds,
+  saveCollapsedServerCategories,
   loadAppearanceState,
   loadArrangeState,
   loadFolders,
   loadLocalePrefs,
   loadProfileCardPrefs,
-  loadServers,
   loadStories,
   loadVoicePrefs,
   markStoryViewed as markStoryViewedStore,
@@ -47,10 +62,8 @@ import {
   saveFolders,
   saveLocalePrefs,
   saveProfileCardPrefs,
-  saveServers,
   saveStories,
   saveVoicePrefs,
-  setServerNickname,
   stepWidgetOrder,
   toggleConversationInFolder,
   togglePanelsJoined,
@@ -331,19 +344,39 @@ export interface SocialRoomsContextValue {
   servers: StudyServer[];
   officialServerJoined: boolean | null;
   rejoinOfficialServer: () => Promise<StudyServer | null>;
-  createServerFresh: (name: string, opts?: { icon?: string; accentHex?: string }) => StudyServer;
+  /** Set when GET /api/servers fails; cleared on the next successful load. */
+  serverLoadError: string | null;
+  /** Last failed server mutation (rate limits, permissions); cleared by clearServerActionError. */
+  serverActionError: string | null;
+  clearServerActionError: () => void;
+  /** The caller's role in a server (official server: "member"); null if unknown. */
+  serverRoleFor: (serverId: string) => StudyServerRole | null;
+  canManageServer: (serverId: string) => boolean;
+  /** (Re)load a channel's messages from the API (no-op for the official server). */
+  loadServerChannelMessages: (serverId: string, channelId: string) => Promise<void>;
+  /** Rejects with an Error whose message is safe to show. */
+  createServerFresh: (name: string, opts?: { icon?: string; accentHex?: string }) => Promise<StudyServer>;
   createServerFromCode: (
     source: string
-  ) => { ok: true; server: StudyServer } | { ok: false; error: string };
+  ) => Promise<{ ok: true; server: StudyServer } | { ok: false; error: string }>;
   joinServerByCode: (
     rawInvite: string
-  ) => { ok: true; server: StudyServer; alreadyJoined: boolean } | { ok: false; error: string };
+  ) => Promise<
+    { ok: true; server: StudyServer; alreadyJoined: boolean } | { ok: false; error: string }
+  >;
   leaveOrDeleteServer: (serverId: string) => void;
   sendServerMessage: (serverId: string, channelId: string, content: string, replyToId?: string) => void;
   editServerMessage: (serverId: string, channelId: string, messageId: string, nextContent: string) => void;
   deleteServerMessage: (serverId: string, channelId: string, messageId: string) => void;
   updateServerNickname: (serverId: string, nickname: string) => void;
-  addServerChannel: (serverId: string, categoryId: string, channel: ServerChannel) => void;
+  /** Resolves with the id the server assigned to the new channel (null on failure). */
+  addServerChannel: (
+    serverId: string,
+    categoryId: string,
+    channel: Pick<ServerChannel, "name" | "kind"> & Partial<ServerChannel>
+  ) => Promise<string | null>;
+  renameServerChannel: (serverId: string, channelId: string, name: string) => Promise<void>;
+  deleteServerChannel: (serverId: string, channelId: string) => Promise<void>;
   addServerCategory: (serverId: string, category: ServerCategory) => void;
   toggleServerCategoryCollapsed: (serverId: string, categoryId: string) => void;
   updateServerDetails: (
@@ -398,25 +431,35 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   );
   const [folders, setFolders] = useState<ChatFolder[]>(() => loadFolders(userIdKey));
   const [stories, setStories] = useState<StoryItem[]>(() => loadStories(userIdKey));
-  const [localServers, setLocalServers] = useState<StudyServer[]>(() => loadServers(userIdKey));
+  const [apiServers, setApiServers] = useState<StudyServerView[]>([]);
+  const [apiServersLoaded, setApiServersLoaded] = useState(false);
+  const [serverLoadError, setServerLoadError] = useState<string | null>(null);
+  const [serverActionError, setServerActionError] = useState<string | null>(null);
+  const apiServersRef = useRef<StudyServerView[]>([]);
+  useEffect(() => {
+    apiServersRef.current = apiServers;
+  }, [apiServers]);
   const [officialServer, setOfficialServer] = useState<StudyServer | null>(null);
   const [officialServerJoined, setOfficialServerJoined] = useState<boolean | null>(null);
-  const [officialCollapsedCategories, setOfficialCollapsedCategories] = useState<
-    Record<string, boolean>
-  >({});
+  // Per-user UI pref keyed `${serverId}:${categoryId}`; never sent to the server.
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>(() =>
+    loadCollapsedServerCategories(userIdKey)
+  );
 
   const servers = useMemo<StudyServer[]>(() => {
-    const custom = localServers.filter((s) => s.id !== SYLF_OFFICIAL_SERVER_ID);
-    if (!officialServer) return custom;
-    const withCollapsed: StudyServer = {
-      ...officialServer,
-      categories: officialServer.categories.map((cat) => ({
+    const withCollapsed = <T extends StudyServer>(srv: T): T => ({
+      ...srv,
+      categories: (srv.categories ?? []).map((cat) => ({
         ...cat,
-        collapsed: Boolean(officialCollapsedCategories[cat.id]),
+        collapsed: Boolean(collapsedCategories[`${srv.id}:${cat.id}`]),
       })),
-    };
-    return [withCollapsed, ...custom];
-  }, [officialServer, officialCollapsedCategories, localServers]);
+    });
+    const custom = apiServers
+      .filter((s) => s.id !== SYLF_OFFICIAL_SERVER_ID)
+      .map((s) => withCollapsed(s));
+    if (!officialServer) return custom;
+    return [withCollapsed(officialServer), ...custom];
+  }, [officialServer, collapsedCategories, apiServers]);
   const [profileCard, setProfileCard] = useState<ProfileCardPrefs>(() =>
     loadProfileCardPrefs(userIdKey)
   );
@@ -426,7 +469,9 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const tabParam = searchParams.get("tab");
   const chatParam = searchParams.get("chat");
   const inviteParam = searchParams.get("invite");
-  const currentQueryKey = `${tabParam ?? ""}|${chatParam ?? ""}|${inviteParam ?? ""}`;
+  const serverParam = searchParams.get("server");
+  const channelParam = searchParams.get("channel");
+  const currentQueryKey = `${tabParam ?? ""}|${chatParam ?? ""}|${inviteParam ?? ""}|${serverParam ?? ""}|${channelParam ?? ""}`;
 
   // ─── UI & Modal State ───────────────────────────────────────────────────
   const [activeView, setActiveViewState] = useState<SocialView>(() => {
@@ -469,10 +514,24 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
   const [pendingInviteCode, setPendingInviteCode] = useState<string | null>(() => inviteParam);
 
   const lastSyncedQueryKeyRef = useRef<string>(currentQueryKey);
+  // Query keys this provider pushed recently; the router echo of those must not re-apply state.
+  const pushedQueryKeysRef = useRef<Map<string, number>>(new Map());
+  // A `?server=&channel=` target waiting for the server list to arrive.
+  const urlServerRef = useRef<{ serverId: string; channelId: string | null } | null>(
+    serverParam && !chatParam && tabParam !== "party"
+      ? { serverId: serverParam, channelId: channelParam }
+      : null
+  );
+  const [urlRestoreTick, setUrlRestoreTick] = useState(0);
 
   useEffect(() => {
     if (currentQueryKey === lastSyncedQueryKeyRef.current) return;
     lastSyncedQueryKeyRef.current = currentQueryKey;
+    const pushedAt = pushedQueryKeysRef.current.get(currentQueryKey);
+    if (pushedAt !== undefined) {
+      pushedQueryKeysRef.current.delete(currentQueryKey);
+      if (Date.now() - pushedAt < 5_000) return;
+    }
 
     let cancelled = false;
     queueMicrotask(() => {
@@ -480,6 +539,11 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       if (inviteParam) {
         setPendingInviteCode(inviteParam);
         setActiveModal({ kind: "create-server", initialTab: "join" });
+      }
+      if (serverParam && !chatParam && tabParam !== "party") {
+        urlServerRef.current = { serverId: serverParam, channelId: channelParam };
+        setUrlRestoreTick((n) => n + 1);
+        return;
       }
       if (chatParam) {
         const parsedId = Number(chatParam);
@@ -514,7 +578,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [currentQueryKey, tabParam, chatParam, inviteParam]);
+  }, [currentQueryKey, tabParam, chatParam, inviteParam, serverParam, channelParam]);
 
   // Global Cmd/Ctrl + K quick switcher shortcut
   useEffect(() => {
@@ -660,6 +724,72 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     }
   }, [user?.id]);
 
+  const importingLegacyRef = useRef(false);
+  // Backoff for the legacy import: blocked for the session after a 4xx, exponential after 5xx/network.
+  const legacyImportRef = useRef({ blocked: false, failures: 0, nextAttemptAt: 0 });
+  /** One-time upload of legacy localStorage servers; failure keeps them for a later, backed-off retry. Returns true if it imported. */
+  const migrateLegacyServers = useCallback(async (): Promise<boolean> => {
+    const gate = legacyImportRef.current;
+    if (!user?.id || importingLegacyRef.current || gate.blocked || Date.now() < gate.nextAttemptAt) return false;
+    const legacy = loadLegacyLocalServers(userIdKey);
+    if (legacy.length === 0) return false;
+    importingLegacyRef.current = true;
+    try {
+      const res = await serverApi.importLegacy({
+        servers: legacy.map((s) => ({
+          id: s.id,
+          name: s.name,
+          icon: s.icon,
+          accentHex: s.accentHex,
+          categories: s.categories,
+          roles: s.roles,
+        })),
+      });
+      setFolders(remapFolderServerIds(userIdKey, res.idMap));
+      archiveLegacyServersSlice(userIdKey);
+      gate.failures = 0;
+      return true;
+    } catch (err) {
+      const status = err instanceof ServerApiError ? err.status : 0;
+      if (status >= 400 && status < 500) {
+        gate.blocked = true;
+      } else {
+        gate.failures += 1;
+        gate.nextAttemptAt = Date.now() + Math.min(5 * 60_000, 15_000 * 2 ** (gate.failures - 1));
+      }
+      console.warn("[SocialRooms] legacy server import failed; will retry later", err);
+      return false;
+    } finally {
+      importingLegacyRef.current = false;
+    }
+  }, [user?.id, userIdKey]);
+
+  const loadApiServers = useCallback(async () => {
+    if (!user?.id) return;
+    const listServers = async () => {
+      const res = await serverApi.list();
+      setApiServers((prev) => mergeServerList(prev, res.servers));
+      setServerLoadError(null);
+      // Only a successful list makes the server set authoritative (deep-link restore).
+      setApiServersLoaded(true);
+    };
+    try {
+      await listServers();
+    } catch (err) {
+      setServerLoadError(err instanceof Error ? err.message : "Could not load your servers.");
+      return;
+    }
+    // Import legacy servers without blocking the list, then show them.
+    void migrateLegacyServers().then(async (imported) => {
+      if (!imported) return;
+      try {
+        await listServers();
+      } catch {
+        // The next poll refreshes.
+      }
+    });
+  }, [user?.id, migrateLegacyServers]);
+
   const presence = useRealtimePresence();
 
   const loadersRef = useRef({
@@ -676,6 +806,122 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       loadOfficialServer,
     };
   }, [loadFriends, loadRequests, loadConversations, loadOfficialServer]);
+
+  // ─── Real servers: channel messages (realtime + visibility-aware polling) ──
+  const activeApiChannel = useMemo(() => {
+    if (activeView.kind !== "server" || isOfficialSylfServer(activeView.serverId)) return null;
+    return { serverId: activeView.serverId, channelId: activeView.channelId };
+  }, [activeView]);
+  const activeApiChannelRef = useRef(activeApiChannel);
+  useEffect(() => {
+    activeApiChannelRef.current = activeApiChannel;
+  }, [activeApiChannel]);
+
+  const setChannelMessages = useCallback(
+    (
+      serverId: string,
+      channelId: string,
+      updater: (list: StudyServer["messages"][string]) => StudyServer["messages"][string]
+    ) => {
+      setApiServers((prev) =>
+        prev.map((srv) =>
+          srv.id === serverId
+            ? {
+                ...srv,
+                messages: { ...srv.messages, [channelId]: updater(srv.messages[channelId] ?? []) },
+              }
+            : srv
+        )
+      );
+    },
+    []
+  );
+
+  // Per-channel request sequence: a full response older than one already applied is dropped.
+  const channelSeqRef = useRef<Map<string, { issued: number; appliedFull: number }>>(new Map());
+
+  const fetchChannelMessages = useCallback(
+    async (serverId: string, channelId: string, incremental: boolean) => {
+      if (isOfficialSylfServer(serverId)) return;
+      const current =
+        apiServersRef.current.find((s) => s.id === serverId)?.messages[channelId] ?? [];
+      const after = incremental ? lastPersistedMessageId(current) : null;
+      const key = `${serverId}:${channelId}`;
+      const seqState = channelSeqRef.current.get(key) ?? { issued: 0, appliedFull: 0 };
+      channelSeqRef.current.set(key, seqState);
+      const seq = (seqState.issued += 1);
+      try {
+        const res = await serverApi.messages(serverId, channelId, after);
+        if (!after) {
+          if (seq < seqState.appliedFull) return;
+          seqState.appliedFull = seq;
+        }
+        setChannelMessages(serverId, channelId, (list) =>
+          after ? mergeMessages(list, res.messages) : mergeFullMessages(list, res.messages)
+        );
+      } catch {
+        // Polling/realtime will retry; a failed refresh must not wipe the list.
+      }
+    },
+    [setChannelMessages]
+  );
+
+  const loadServerChannelMessages = useCallback(
+    (serverId: string, channelId: string) => fetchChannelMessages(serverId, channelId, false),
+    [fetchChannelMessages]
+  );
+
+  const { connected: serverPushConnected } = usePostgresChanges(
+    activeApiChannel
+      ? [
+          {
+            event: "INSERT",
+            table: "StudyServerMessage",
+            filter: `serverId=eq.${activeApiChannel.serverId}`,
+          },
+          {
+            event: "UPDATE",
+            table: "StudyServerMessage",
+            filter: `serverId=eq.${activeApiChannel.serverId}`,
+          },
+        ]
+      : [],
+    (payload) => {
+      const target = activeApiChannelRef.current;
+      if (!target) return;
+      // New rows only need the tail; edits/deletes need the full window.
+      void fetchChannelMessages(target.serverId, target.channelId, payload.eventType === "INSERT");
+    }
+  );
+
+  const activeApiServerId = activeApiChannel?.serverId ?? null;
+  const activeApiChannelId = activeApiChannel?.channelId ?? null;
+  useEffect(() => {
+    if (!activeApiServerId || !activeApiChannelId || !apiServersLoaded) return;
+    if (!apiServersRef.current.some((s) => s.id === activeApiServerId)) return;
+    void fetchChannelMessages(activeApiServerId, activeApiChannelId, false);
+
+    // 5s append-only polls while push is down (full refetch every 30s for edits/deletes);
+    // a single 30s full refetch as a safety net while push is connected.
+    const intervalMs = serverPushConnected ? 30_000 : 5_000;
+    let tick = 0;
+    const timer = setInterval(() => {
+      if (isSocialDocumentHidden()) return;
+      tick += 1;
+      const full = serverPushConnected || tick % 6 === 0;
+      void fetchChannelMessages(activeApiServerId, activeApiChannelId, !full);
+    }, intervalMs);
+    const onVisible = () => {
+      if (!isSocialDocumentHidden()) {
+        void fetchChannelMessages(activeApiServerId, activeApiChannelId, false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [activeApiServerId, activeApiChannelId, apiServersLoaded, serverPushConnected, fetchChannelMessages]);
 
   const { connected: pushConnected } = usePostgresChanges(
     [
@@ -730,6 +976,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
           loadRequests(),
           loadConversations(),
           loadOfficialServer(),
+          loadApiServers(),
           refreshPrivacy(),
         ]);
       } catch (err) {
@@ -742,7 +989,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, loadFriends, loadRequests, loadConversations, loadOfficialServer, refreshPrivacy]);
+  }, [
+    user?.id,
+    loadFriends,
+    loadRequests,
+    loadConversations,
+    loadOfficialServer,
+    loadApiServers,
+    refreshPrivacy,
+  ]);
 
   // Visibility-aware polling safety net
   useEffect(() => {
@@ -793,6 +1048,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         }
         void loadConversations();
         void loadOfficialServer();
+        void loadApiServers();
       }, rosterMs);
     };
 
@@ -808,6 +1064,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         void loadFriends();
         void loadConversations();
         void loadOfficialServer();
+        void loadApiServers();
       }
       if (awayMs >= requestsMs) {
         void loadRequests();
@@ -821,7 +1078,15 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       stopPolling();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [user?.id, pushConnected, loadFriends, loadRequests, loadConversations, loadOfficialServer]);
+  }, [
+    user?.id,
+    pushConnected,
+    loadFriends,
+    loadRequests,
+    loadConversations,
+    loadOfficialServer,
+    loadApiServers,
+  ]);
 
   const refreshAll = useCallback(
     async (forceFresh = true) => {
@@ -830,10 +1095,11 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         loadRequests(forceFresh),
         loadConversations(forceFresh),
         loadOfficialServer(),
+        loadApiServers(),
         refreshPrivacy(),
       ]);
     },
-    [loadFriends, loadRequests, loadConversations, loadOfficialServer, refreshPrivacy]
+    [loadFriends, loadRequests, loadConversations, loadOfficialServer, loadApiServers, refreshPrivacy]
   );
 
   const friendsLive = useMemo(() => {
@@ -898,10 +1164,29 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
 
   const syncUrlForView = useCallback(
     (view: SocialView, party: boolean) => {
+      const pushed = pushedQueryKeysRef.current;
+      const now = Date.now();
+      for (const [k, at] of pushed) if (now - at > 5_000) pushed.delete(k);
+      // Mirrors `currentQueryKey`: tab|chat|invite|server|channel
+      pushed.set(
+        party
+          ? "party||||"
+          : view.kind === "dm"
+            ? `|${view.conversationId}|||`
+            : view.kind === "server"
+              ? `|||${view.serverId}|${view.channelId}`
+              : "||||",
+        now
+      );
       if (party) {
         router.replace("/social?tab=party", { scroll: false });
       } else if (view.kind === "dm") {
         router.replace(`/social?chat=${view.conversationId}`, { scroll: false });
+      } else if (view.kind === "server") {
+        router.replace(
+          `/social?server=${encodeURIComponent(view.serverId)}&channel=${encodeURIComponent(view.channelId)}`,
+          { scroll: false }
+        );
       } else {
         router.replace("/social", { scroll: false });
       }
@@ -933,6 +1218,37 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     },
     [syncUrlForView]
   );
+
+  // Restore `?server=&channel=` once the server list has arrived.
+  useEffect(() => {
+    const target = urlServerRef.current;
+    if (!target) return;
+    const official = isOfficialSylfServer(target.serverId);
+    if (official ? officialServerJoined === null : !apiServersLoaded) return;
+    urlServerRef.current = null;
+    const srv = servers.find((s) => s.id === target.serverId);
+    if (!srv) {
+      router.replace("/social", { scroll: false });
+      return;
+    }
+    const channels = srv.categories.flatMap((c) => c.channels);
+    const ch =
+      channels.find((c) => c.id === target.channelId) ??
+      channels.find((c) => c.kind === "text") ??
+      channels[0];
+    if (!ch) return;
+    queueMicrotask(() => {
+      setFocusPartyView(false);
+      setBrowseSpace({ kind: "server", serverId: srv.id });
+      setLastChannelByServer((prev) => ({ ...prev, [srv.id]: ch.id }));
+      setMobileScreen("chat");
+      setActiveViewState((prev) =>
+        prev.kind === "server" && prev.serverId === srv.id && prev.channelId === ch.id
+          ? prev
+          : { kind: "server", serverId: srv.id, channelId: ch.id }
+      );
+    });
+  }, [servers, apiServersLoaded, officialServerJoined, urlRestoreTick, router]);
 
   const openFriendsView = useCallback(() => {
     setActiveView({ kind: "friends" });
@@ -1348,66 +1664,134 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     return null;
   }, []);
 
-  const createServerFresh = useCallback(
-    (name: string, opts?: { icon?: string; accentHex?: string }): StudyServer => {
-      const server = createFreshServer(user?.id ?? 0, name, opts);
-      setLocalServers((prev) => saveServers(userIdKey, [...prev, server]));
-      return server;
+  const reportServerError = useCallback((err: unknown, fallback: string) => {
+    setServerActionError(err instanceof Error && err.message ? err.message : fallback);
+  }, []);
+  const clearServerActionError = useCallback(() => setServerActionError(null), []);
+
+  /** Applies a full ServerResponse view while keeping already-loaded messages. */
+  const applyServerView = useCallback((view: StudyServerView) => {
+    setApiServers((prev) =>
+      prev.some((s) => s.id === view.id)
+        ? prev.map((s) => (s.id === view.id ? mergeServerView(s, view) : s))
+        : [...prev, mergeServerView(undefined, view)]
+    );
+  }, []);
+
+  const serverRoleFor = useCallback(
+    (serverId: string): StudyServerRole | null => {
+      if (isOfficialSylfServer(serverId)) return officialServer ? "member" : null;
+      return apiServers.find((s) => s.id === serverId)?.myRole ?? null;
     },
-    [user?.id, userIdKey]
+    [apiServers, officialServer]
+  );
+
+  const canManageServer = useCallback(
+    (serverId: string) => {
+      const role = serverRoleFor(serverId);
+      return role === "owner" || role === "admin";
+    },
+    [serverRoleFor]
+  );
+
+  const createServerFresh = useCallback(
+    async (name: string, opts?: { icon?: string; accentHex?: string }): Promise<StudyServer> => {
+      const res = await serverApi.create({
+        name: name.trim() || "Study server",
+        ...(opts?.icon ? { icon: opts.icon } : {}),
+        ...(opts?.accentHex ? { accentHex: opts.accentHex } : {}),
+      });
+      applyServerView(res.server);
+      return res.server;
+    },
+    [applyServerView]
   );
 
   const createServerFromCode = useCallback(
-    (source: string): { ok: true; server: StudyServer } | { ok: false; error: string } => {
-      const res = createServerFromDsl(user?.id ?? 0, source);
-      if (!res.ok) {
+    async (
+      source: string
+    ): Promise<{ ok: true; server: StudyServer } | { ok: false; error: string }> => {
+      const parsed = parseServerDsl(source);
+      if (!parsed.ok) {
         return {
           ok: false,
-          error: res.diagnostics[0]?.message || "Invalid server blueprint.",
+          error:
+            parsed.diagnostics.find((d) => d.severity === "error")?.message ||
+            "Invalid server blueprint.",
         };
       }
-      setLocalServers((prev) => saveServers(userIdKey, [...prev, res.server]));
-      return { ok: true, server: res.server };
+      try {
+        const res = await serverApi.create(parsedDslToCreateRequest(parsed));
+        applyServerView(res.server);
+        return { ok: true, server: res.server };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not create the server.",
+        };
+      }
     },
-    [user?.id, userIdKey]
+    [applyServerView]
   );
 
   const joinServerByCode = useCallback(
-    (
+    async (
       rawInvite: string
-    ): { ok: true; server: StudyServer; alreadyJoined: boolean } | { ok: false; error: string } => {
+    ): Promise<
+      { ok: true; server: StudyServer; alreadyJoined: boolean } | { ok: false; error: string }
+    > => {
       if (isOfficialSylfInviteInput(rawInvite)) {
         if (officialServer) {
           return { ok: true, server: officialServer, alreadyJoined: true };
         }
-        void rejoinOfficialServer();
-        const placeholder = createFreshServer(user?.id ?? 0, "Sylf");
+        const rejoined = await rejoinOfficialServer();
+        if (rejoined) return { ok: true, server: rejoined, alreadyJoined: false };
+        return { ok: false, error: "Could not join the Sylf server. Try again." };
+      }
+      const invite = classifyInviteInput(rawInvite);
+      try {
+        if (invite.kind === "real") {
+          const res = await serverApi.join(invite.code);
+          applyServerView(res.server);
+          return { ok: true, server: res.server, alreadyJoined: res.alreadyMember };
+        }
+        if (invite.kind === "legacy") {
+          // Old blueprint codes carry no live server: create it as the joiner's own.
+          const decoded = decodeServerInvite(rawInvite);
+          if (!decoded.ok) return { ok: false, error: decoded.error };
+          const res = await serverApi.create(blueprintToCreateRequest(decoded.server));
+          applyServerView(res.server);
+          return { ok: true, server: res.server, alreadyJoined: false };
+        }
+      } catch (err) {
         return {
-          ok: true,
-          server: { ...placeholder, id: SYLF_OFFICIAL_SERVER_ID, isOfficial: true },
-          alreadyJoined: false,
+          ok: false,
+          error: err instanceof Error ? err.message : "Could not join the server.",
         };
       }
-      const res = joinServerByInvite(user?.id ?? 0, rawInvite);
-      if (res.ok) {
-        setLocalServers(loadServers(userIdKey));
-      }
-      return res;
+      return {
+        ok: false,
+        error: invite.kind === "empty" ? "Paste an invite link or code." : "That invite code isn't valid.",
+      };
     },
-    [user?.id, userIdKey, officialServer, rejoinOfficialServer]
+    [officialServer, rejoinOfficialServer, applyServerView]
   );
 
   const leaveOrDeleteServer = useCallback(
     (serverId: string) => {
-      if (isOfficialSylfServer(serverId)) {
-        setOfficialServer(null);
-        setOfficialServerJoined(false);
+      const leaveView = () => {
         if (activeView.kind === "server" && activeView.serverId === serverId) {
           openFriendsView();
         }
         setBrowseSpace((prev) =>
           prev.kind === "server" && prev.serverId === serverId ? { kind: "dms" } : prev
         );
+      };
+
+      if (isOfficialSylfServer(serverId)) {
+        setOfficialServer(null);
+        setOfficialServerJoined(false);
+        leaveView();
         void fetchWithTimeout(
           apiFetch as typeof fetch,
           "/api/social/sylf-server/membership",
@@ -1423,39 +1807,36 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         return;
       }
 
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.filter((s) => s.id !== serverId)
-        )
-      );
-      if (activeView.kind === "server" && activeView.serverId === serverId) {
-        openFriendsView();
-      }
-      setBrowseSpace((prev) =>
-        prev.kind === "server" && prev.serverId === serverId ? { kind: "dms" } : prev
-      );
+      const target = apiServersRef.current.find((s) => s.id === serverId);
+      if (!target) return;
+      setApiServers((prev) => prev.filter((s) => s.id !== serverId));
+      leaveView();
+      const op = target.myRole === "owner" ? serverApi.remove(serverId) : serverApi.leave(serverId);
+      void op.catch((err) => {
+        reportServerError(err, "Could not leave the server.");
+        void loadApiServers();
+      });
     },
-    [userIdKey, activeView, openFriendsView, loadOfficialServer]
+    [activeView, openFriendsView, loadOfficialServer, loadApiServers, reportServerError]
   );
 
   const sendServerMessage = useCallback(
     (serverId: string, channelId: string, content: string, replyToId?: string) => {
       const trimmed = content.trim();
       if (!trimmed || !user) return;
+      const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const optimistic: StudyServer["messages"][string][number] = {
+        id: tempId,
+        channelId,
+        authorId: user.id,
+        authorName: user.name || user.username,
+        authorUsername: user.username,
+        authorAvatarUrl: user.avatarUrl ?? null,
+        content: trimmed,
+        ...(replyToId ? { replyToId } : {}),
+        createdAt: Date.now(),
+      };
       if (isOfficialSylfServer(serverId)) {
-        const tempId = `tmp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-        const optimistic: StudyServer["messages"][string][number] = {
-          id: tempId,
-          channelId,
-          authorId: user.id,
-          authorName: user.name || user.username,
-          authorUsername: user.username,
-          authorAvatarUrl: user.avatarUrl ?? null,
-          content: trimmed,
-          ...(replyToId ? { replyToId } : {}),
-          createdAt: Date.now(),
-        };
         setOfficialServer((prev) => {
           if (!prev) return prev;
           const prevList = prev.messages[channelId] ?? [];
@@ -1527,17 +1908,24 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         return;
       }
 
-      const updated = appendChannelMessage(userIdKey, serverId, channelId, {
-        authorId: user.id,
-        authorName: user.name || user.username,
-        authorUsername: user.username,
-        authorAvatarUrl: user.avatarUrl ?? null,
-        content: trimmed,
-        replyToId,
-      });
-      setLocalServers(updated);
+      setChannelMessages(serverId, channelId, (list) => [...list, optimistic]);
+      serverApi
+        .postMessage(serverId, { channelId, content: trimmed, ...(replyToId ? { replyToId } : {}) })
+        .then((res) => {
+          // Realtime may have delivered the saved row already; mergeMessages dedupes by id.
+          setChannelMessages(serverId, channelId, (list) =>
+            mergeMessages(
+              list.filter((m) => m.id !== tempId),
+              [res.message]
+            )
+          );
+        })
+        .catch((err) => {
+          setChannelMessages(serverId, channelId, (list) => list.filter((m) => m.id !== tempId));
+          reportServerError(err, "Message not sent.");
+        });
     },
-    [user, userIdKey]
+    [user, setChannelMessages, reportServerError]
   );
 
   const editServerMessage = useCallback(
@@ -1571,10 +1959,20 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         });
         return;
       }
-      const updated = editChannelMessage(userIdKey, serverId, channelId, messageId, trimmed);
-      setLocalServers(updated);
+      setChannelMessages(serverId, channelId, (list) =>
+        list.map((m) => (m.id === messageId ? { ...m, content: trimmed, editedAt: Date.now() } : m))
+      );
+      serverApi
+        .editMessage(serverId, messageId, trimmed)
+        .then((res) =>
+          setChannelMessages(serverId, channelId, (list) => mergeMessages(list, [res.message]))
+        )
+        .catch((err) => {
+          reportServerError(err, "Could not edit the message.");
+          void fetchChannelMessages(serverId, channelId, false);
+        });
     },
-    [userIdKey, loadOfficialServer]
+    [loadOfficialServer, setChannelMessages, reportServerError, fetchChannelMessages]
   );
 
   const deleteServerMessage = useCallback(
@@ -1604,116 +2002,150 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
         });
         return;
       }
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.map((srv) => {
-            if (srv.id !== serverId) return srv;
-            const list = srv.messages[channelId] ?? [];
-            return {
-              ...srv,
-              messages: {
-                ...srv.messages,
-                [channelId]: list.filter((m) => m.id !== messageId),
-              },
-            };
-          })
-        )
-      );
+      setChannelMessages(serverId, channelId, (list) => list.filter((m) => m.id !== messageId));
+      serverApi.deleteMessage(serverId, messageId).catch((err) => {
+        reportServerError(err, "Could not delete the message.");
+        void fetchChannelMessages(serverId, channelId, false);
+      });
     },
-    [userIdKey, loadOfficialServer]
+    [loadOfficialServer, setChannelMessages, reportServerError, fetchChannelMessages]
   );
 
+  // No nickname endpoint exists yet: the change lives in memory for this session only.
   const updateServerNickname = useCallback(
     (serverId: string, nickname: string) => {
       if (!user || isOfficialSylfServer(serverId)) return;
-      setLocalServers(setServerNickname(userIdKey, serverId, user.id, nickname));
+      const trimmed = nickname.trim().slice(0, 32);
+      const applyNickname = (value: string | undefined) =>
+        setApiServers((prev) =>
+          prev.map((srv) => {
+            if (srv.id !== serverId) return srv;
+            const next = { ...srv.nicknames };
+            if (value) next[user.id] = value;
+            else delete next[user.id];
+            return { ...srv, nicknames: next };
+          })
+        );
+      const previous = apiServersRef.current.find((s) => s.id === serverId)?.nicknames[user.id];
+      applyNickname(trimmed || undefined);
+      serverApi
+        .setMyNickname(serverId, trimmed || null)
+        .then((res) => {
+          setApiServers((prev) =>
+            prev.map((srv) => (srv.id === serverId ? mergeServerView(srv, res.server) : srv))
+          );
+        })
+        .catch((err) => {
+          applyNickname(previous);
+          reportServerError(err, "Nickname not saved.");
+        });
     },
-    [user, userIdKey]
+    [user, reportServerError]
   );
 
   const addServerChannel = useCallback(
-    (serverId: string, categoryId: string, channel: ServerChannel) => {
-      if (isOfficialSylfServer(serverId)) return;
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.map((srv) => {
-            if (srv.id !== serverId) return srv;
-            return {
-              ...srv,
-              categories: srv.categories.map((cat) =>
-                cat.id === categoryId
-                  ? { ...cat, channels: [...cat.channels, channel] }
-                  : cat
-              ),
-            };
-          })
-        )
-      );
+    async (
+      serverId: string,
+      categoryId: string,
+      channel: Pick<ServerChannel, "name" | "kind"> & Partial<ServerChannel>
+    ): Promise<string | null> => {
+      if (isOfficialSylfServer(serverId)) return null;
+      const before = apiServersRef.current.find((s) => s.id === serverId);
+      try {
+        const res = await serverApi.createChannel(serverId, {
+          name: channel.name,
+          kind: channel.kind,
+          categoryId,
+          ...(channel.topic ? { topic: channel.topic } : {}),
+        });
+        applyServerView(res.server);
+        return newChannelIds(before, res.server)[0] ?? null;
+      } catch (err) {
+        reportServerError(err, "Could not create the channel.");
+        return null;
+      }
     },
-    [userIdKey]
+    [applyServerView, reportServerError]
+  );
+
+  const renameServerChannel = useCallback(
+    async (serverId: string, channelId: string, name: string) => {
+      if (isOfficialSylfServer(serverId)) return;
+      try {
+        const res = await serverApi.renameChannel(serverId, { channelId, name });
+        applyServerView(res.server);
+      } catch (err) {
+        reportServerError(err, "Could not rename the channel.");
+      }
+    },
+    [applyServerView, reportServerError]
+  );
+
+  const deleteServerChannel = useCallback(
+    async (serverId: string, channelId: string) => {
+      if (isOfficialSylfServer(serverId)) return;
+      try {
+        const res = await serverApi.deleteChannel(serverId, channelId);
+        applyServerView(res.server);
+        if (activeView.kind === "server" && activeView.channelId === channelId) {
+          const fallback = res.server.categories.flatMap((c) => c.channels)[0];
+          if (fallback) setActiveView({ kind: "server", serverId, channelId: fallback.id });
+          else openFriendsView();
+        }
+      } catch (err) {
+        reportServerError(err, "Could not delete the channel.");
+      }
+    },
+    [applyServerView, reportServerError, activeView, setActiveView, openFriendsView]
   );
 
   const addServerCategory = useCallback(
-    (serverId: string, category: ServerCategory) => {
+    async (serverId: string, category: ServerCategory) => {
       if (isOfficialSylfServer(serverId)) return;
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.map((srv) =>
-            srv.id === serverId
-              ? { ...srv, categories: [...srv.categories, category] }
-              : srv
-          )
-        )
-      );
+      const target = apiServersRef.current.find((s) => s.id === serverId);
+      if (!target) return;
+      try {
+        const res = await serverApi.update(serverId, {
+          categories: [...target.categories, category],
+        });
+        applyServerView(res.server);
+      } catch (err) {
+        reportServerError(err, "Could not add the category.");
+      }
     },
-    [userIdKey]
+    [applyServerView, reportServerError]
   );
 
   const toggleServerCategoryCollapsed = useCallback(
     (serverId: string, categoryId: string) => {
-      if (isOfficialSylfServer(serverId)) {
-        setOfficialCollapsedCategories((prev) => ({
-          ...prev,
-          [categoryId]: !prev[categoryId],
-        }));
-        return;
-      }
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.map((srv) =>
-            srv.id === serverId
-              ? {
-                  ...srv,
-                  categories: srv.categories.map((cat) =>
-                    cat.id === categoryId ? { ...cat, collapsed: !cat.collapsed } : cat
-                  ),
-                }
-              : srv
-          )
-        )
-      );
+      const key = `${serverId}:${categoryId}`;
+      setCollapsedCategories((prev) => {
+        const next = { ...prev };
+        if (next[key]) delete next[key];
+        else next[key] = true;
+        saveCollapsedServerCategories(userIdKey, next);
+        return next;
+      });
     },
     [userIdKey]
   );
 
   const updateServerDetails = useCallback(
-    (
+    async (
       serverId: string,
       patch: Partial<Pick<StudyServer, "name" | "icon" | "accentHex">>
     ) => {
       if (isOfficialSylfServer(serverId)) return;
-      setLocalServers((prev) =>
-        saveServers(
-          userIdKey,
-          prev.map((srv) => (srv.id === serverId ? { ...srv, ...patch } : srv))
-        )
-      );
+      setApiServers((prev) => prev.map((s) => (s.id === serverId ? { ...s, ...patch } : s)));
+      try {
+        const res = await serverApi.update(serverId, patch);
+        applyServerView(res.server);
+      } catch (err) {
+        reportServerError(err, "Could not update the server.");
+        void loadApiServers();
+      }
     },
-    [userIdKey]
+    [applyServerView, reportServerError, loadApiServers]
   );
 
   const updateProfileCard = useCallback(
@@ -1759,6 +2191,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
     );
   }, [focusParty.hasActiveParty, focusParty.party, focusParty.partySummary, focusParty.timerViews]);
 
+  /* eslint-disable react-hooks/refs -- the callbacks below read refs only when invoked (event handlers, effects, timers), never while this value is built during render */
   const value = useMemo<SocialRoomsContextValue>(
     () => ({
       user,
@@ -1849,6 +2282,12 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       markStoryRead,
       deleteStory,
       servers,
+      serverLoadError,
+      serverActionError,
+      clearServerActionError,
+      serverRoleFor,
+      canManageServer,
+      loadServerChannelMessages,
       officialServerJoined,
       rejoinOfficialServer,
       createServerFresh,
@@ -1860,6 +2299,8 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       deleteServerMessage,
       updateServerNickname,
       addServerChannel,
+      renameServerChannel,
+      deleteServerChannel,
       addServerCategory,
       toggleServerCategoryCollapsed,
       updateServerDetails,
@@ -1952,6 +2393,12 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       markStoryRead,
       deleteStory,
       servers,
+      serverLoadError,
+      serverActionError,
+      clearServerActionError,
+      serverRoleFor,
+      canManageServer,
+      loadServerChannelMessages,
       officialServerJoined,
       rejoinOfficialServer,
       createServerFresh,
@@ -1963,6 +2410,8 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       deleteServerMessage,
       updateServerNickname,
       addServerChannel,
+      renameServerChannel,
+      deleteServerChannel,
       addServerCategory,
       toggleServerCategoryCollapsed,
       updateServerDetails,
@@ -1974,6 +2423,7 @@ function SocialRoomsProviderInner({ children }: { children: ReactNode }) {
       updateLocalePrefs,
     ]
   );
+  /* eslint-enable react-hooks/refs */
 
   return (
     <StudyTickerContext.Provider value={studyTicker}>

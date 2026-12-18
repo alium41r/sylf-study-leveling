@@ -138,7 +138,7 @@ function CreateStudyRoomBody({
       </div>
 
       <div className={styles.body}>
-        <p className={styles.helper}>
+        <p className={styles.helper} data-simple-text="secondary">
           Members can drop into a study room any time and see who else is studying.
         </p>
         <div className={styles.field}>
@@ -161,7 +161,8 @@ function CreateStudyRoomBody({
         </div>
 
         {server.categories.length > 1 && (
-          <div className={styles.field}>
+          // Super Simple keeps the default category; the room can be moved later.
+          <div className={styles.field} data-simple-hide>
             <span className={styles.label}>Category</span>
             <div className={styles.chipRow} role="radiogroup" aria-label="Category">
               {server.categories.map((cat) => (

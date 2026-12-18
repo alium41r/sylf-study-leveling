@@ -311,13 +311,18 @@ export function YourPeopleStage({
 
         {/* Studying-now hero */}
         {friends.length > 0 && (
-          <section className={mine.hero} aria-label="Studying now">
+          <section
+            className={mine.hero}
+            aria-label="Studying now"
+            // Super Simple shows the section only when someone is studying: then its Study together buttons are the core action.
+            data-simple-hide={studyingFriends.length === 0 ? "" : undefined}
+          >
             <div className={mine.heroHead}>
               <h2 className={mine.heroTitle}>
                 <span className={styles.liveDot} aria-hidden="true" />
                 Studying now
               </h2>
-              <span className={mine.heroCount}>{studyingCount}</span>
+              <span className={mine.heroCount} data-simple-decor>{studyingCount}</span>
             </div>
             {studyingFriends.length === 0 ? (
               <p className={mine.heroEmpty}>

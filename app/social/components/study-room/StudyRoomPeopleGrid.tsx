@@ -181,11 +181,11 @@ export function StudyRoomPeopleGrid({
       <header className={styles.header}>
         <div className={styles.headerText}>
           <h2 className={styles.title}>{roomName}</h2>
-          <p className={styles.sub}>
+          <p className={styles.sub} data-simple-text="secondary">
             {ranked.length} in the room · {focusingCount} focusing
           </p>
         </div>
-        <div className={styles.collective}>
+        <div className={styles.collective} data-simple-hide>
           <span className={styles.collectiveValue}>{formatTotal(collective)}</span>
           <span className={styles.collectiveLabel}>together</span>
         </div>
@@ -207,7 +207,7 @@ export function StudyRoomPeopleGrid({
           <div className={styles.empty}>
             <Users size={22} strokeWidth={1.8} aria-hidden="true" />
             <p className={styles.emptyTitle}>It&apos;s just you for now</p>
-            <p className={styles.emptyText}>Invite someone to study alongside you.</p>
+            <p className={styles.emptyText} data-simple-text="secondary">Invite someone to study alongside you.</p>
             {emptyAction}
           </div>
         ) : null}

@@ -86,7 +86,7 @@ export function StudyRoomLobby({ scope, title, topic, canManage, onRename, onDel
         <header className={styles.head}>
           <div className={styles.headText}>
             <h2 className={styles.title}>{title}</h2>
-            {topic ? <p className={styles.topic}>{topic}</p> : null}
+            {topic ? <p className={styles.topic} data-simple-text="secondary">{topic}</p> : null}
           </div>
           {showMenu ? (
             <div className={styles.menuWrap} ref={menuRef}>
@@ -150,7 +150,7 @@ export function StudyRoomLobby({ scope, title, topic, canManage, onRename, onDel
           <p className={styles.more}>+{count - occupants.length} more studying</p>
         ) : null}
 
-        <p className={styles.explainer}>
+        <p className={styles.explainer} data-simple-text="secondary">
           Rooms are silent co-working: your timer, everyone&apos;s progress, a quiet chat.
         </p>
         {error ? (

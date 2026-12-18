@@ -206,7 +206,7 @@ export function StudyRoomChat({
                 <button type="button" className={styles.name} onClick={openSender}>
                   {name}
                 </button>
-                <time className={styles.time} dateTime={first.createdAt}>
+                <time className={styles.time} dateTime={first.createdAt} data-simple-decor>
                   {formatTime(first.createdAt)}
                 </time>
               </div>

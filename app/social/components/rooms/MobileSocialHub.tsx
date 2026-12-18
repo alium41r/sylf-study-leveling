@@ -16,11 +16,12 @@ import {
   Plus,
   Search,
   Settings,
-  Sparkles,
   SquarePen,
   UserPlus,
   Users,
   X,
+  BookOpenCheck,
+  Loader2,
 } from "lucide-react";
 import {
   AnimatePresence,
@@ -45,7 +46,6 @@ import type {
   SocialFriend,
   StudyServer,
 } from "@/lib/social-rooms";
-import { useFocusParty } from "../focus-party";
 import { ChannelIcon } from "./ChannelsSidebar";
 import { NewMessageModal, type CreateGroupInput } from "./NewMessageModal";
 import { CreateStudyRoomModal, isStudyRoomChannel } from "./CreateStudyRoomModal";
@@ -53,6 +53,7 @@ import { StudyTogetherButton } from "@/app/social/components/study/StudyTogether
 import { RoomOccupantsRow } from "@/app/social/components/study/RoomOccupantsRow";
 import { useStudyRoomOccupancy } from "@/app/hooks/useStudyRoomOccupancy";
 import { useStudyTogether } from "@/app/hooks/useStudyTogether";
+import { useStudyWithFriend } from "../useStudyWithFriend";
 import { studyRoomScopeKey } from "@/lib/study-rooms/contracts";
 import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
@@ -149,7 +150,6 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
   } = useSocialRooms();
 
   const { openProfile } = useProfileModal();
-  const focusParty = useFocusParty({ subscribeClock: false });
 
   const needsStudyTicker = useMemo(
     () => friends.some((f) => f.isStudying && f.activeSessionStartedAt),
@@ -168,8 +168,8 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
   const [serverActionsOpen, setServerActionsOpen] = useState(false);
   const [nicknamePromptOpen, setNicknamePromptOpen] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState("");
-  const [invitingFriendId, setInvitingFriendId] = useState<number | null>(null);
-  const [invitedFriendIds, setInvitedFriendIds] = useState<number[]>([]);
+  // Friend rows start the DM study room, the same as the desktop people page.
+  const { studyWith, pendingFriendId, error: friendStudyError } = useStudyWithFriend();
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [createRoomFor, setCreateRoomFor] = useState<{ categoryId: string | null } | null>(null);
   const { start: startStudy, pendingKey: studyPendingKey, error: studyError } = useStudyTogether();
@@ -255,22 +255,6 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
       });
   }, [friends, friendFilter, searchQuery]);
 
-  const handleInviteFriend = async (friendId: number) => {
-    if (invitingFriendId !== null) return;
-    setInvitingFriendId(friendId);
-    try {
-      if (!focusParty.hasActiveParty) {
-        const created = await focusParty.createParty();
-        if (!created.success) return;
-      }
-      const res = await focusParty.inviteFriend(friendId);
-      if (res.success) {
-        setInvitedFriendIds((prev) => (prev.includes(friendId) ? prev : [...prev, friendId]));
-      }
-    } finally {
-      setInvitingFriendId(null);
-    }
-  };
 
   const handleCreateChannel = async (serverId: string, categoryId?: string) => {
     const target = servers.find((s) => s.id === serverId);
@@ -879,7 +863,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                           {studyError}
                         </p>
                       )}
-                      <div className={styles.stickyHeader}>
+                      <div className={styles.stickyHeader} data-simple-hide>
                         <span>Direct messages</span>
                       </div>
                       {filteredDms.length === 0 ? (
@@ -893,7 +877,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                       ) : (
                         filteredDms.map(renderConversationRow)
                       )}
-                      <div className={styles.stickyHeader}>
+                      <div className={styles.stickyHeader} data-simple-hide>
                         <span>Groups</span>
                         <button
                           type="button"
@@ -908,6 +892,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                         <button
                           type="button"
                           className={styles.createRoomRow}
+                          data-simple-hide
                           onClick={() => setGroupModalOpen(true)}
                         >
                           <Plus size={16} aria-hidden="true" />
@@ -929,6 +914,11 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 animate="animate"
                 exit="exit"
               >
+                {friendStudyError && (
+                  <p className={styles.studyError} role="alert">
+                    {friendStudyError}
+                  </p>
+                )}
                 {/* Friends Filter Chips */}
                 <div className={styles.chipsRow} data-simple-hide data-horizontal-scroll="true">
                   <button
@@ -972,8 +962,7 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   ) : (
                     filteredFriends.map((friend) => {
                       const liveSec = getLiveFriendSeconds(friend, nowMs);
-                      const isInvited = invitedFriendIds.includes(friend.id);
-                      const isInviting = invitingFriendId === friend.id;
+                      const isJoining = pendingFriendId === friend.id;
                       return (
                         <div key={friend.id} className={styles.friendRow}>
                           <button
@@ -1023,12 +1012,14 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                             <button
                               type="button"
                               className={`${styles.friendActionBtn} ${styles.friendActionBtnPrimary}`}
-                              data-simple-hide
-                              disabled={isInviting || isInvited}
-                              aria-label={`Invite ${friend.name || friend.username} to study`}
-                              onClick={() => void handleInviteFriend(friend.id)}
+                              // Super Simple keeps it only for a friend who is studying now: joining them is the core action.
+                              data-simple-hide={friend.isStudying ? undefined : ""}
+                              disabled={pendingFriendId !== null}
+                              aria-label={`Study together with ${friend.name || friend.username}`}
+                              title="Study together"
+                              onClick={() => void studyWith(friend.id)}
                             >
-                              {isInvited ? <Check size={14} /> : <Sparkles size={14} />}
+                              {isJoining ? <Loader2 size={14} className="animate-spin" /> : <BookOpenCheck size={14} />}
                             </button>
                           </div>
                         </div>

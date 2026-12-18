@@ -223,3 +223,8 @@
     pointer-events: none;
   }
 }
+
+/* Super Simple hides the page dots (the room bar's people button still opens page 2), so the session bar moves up into their space. */
+:global(html[data-simple="on"] [data-focus-workspace][data-focus-variant="room"]) {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 64px);
+}

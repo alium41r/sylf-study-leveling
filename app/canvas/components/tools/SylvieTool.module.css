@@ -1,0 +1,15 @@
+.root { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; min-width: 0; background: var(--aloft-float); color: var(--aloft-ink); font-family: var(--aloft-font-interface); }
+.root[data-lifecycle="background"] { pointer-events: none; }
+.header { flex-shrink: 0; display: flex; align-items: center; gap: calc(var(--aloft-space) * 2); min-height: 36px; padding: 0 calc(var(--aloft-space) * 2) 0 calc(var(--aloft-space) * 3); border-bottom: 1px solid var(--aloft-line); }
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--aloft-type-caption-size); color: var(--aloft-ink-soft); }
+.body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.menu { position: absolute; top: 0; right: calc(var(--aloft-space) * 2); z-index: 5; width: min(320px, calc(100% - 16px)); max-height: 70%; overflow-y: auto; margin-top: calc(var(--aloft-space) * 1); padding: calc(var(--aloft-space) * 1); background: var(--aloft-float); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-md); box-shadow: var(--aloft-shadow-float); }
+.menuItem { display: block; width: 100%; padding: calc(var(--aloft-space) * 2) calc(var(--aloft-space) * 3); border: 0; border-radius: var(--aloft-radius-sm); background: transparent; color: var(--aloft-ink); font: inherit; font-size: var(--aloft-type-small-size); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.menuItem:hover { background: var(--aloft-hover); }
+.menuItem[data-active="true"] { background: var(--aloft-selected); }
+.menuItem:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: -2px; }
+.menuEmpty { margin: 0; padding: calc(var(--aloft-space) * 3); color: var(--aloft-ink-faint); font-size: var(--aloft-type-caption-size); }
+.skeleton { flex: 1; display: flex; flex-direction: column; gap: calc(var(--aloft-space) * 4); padding: calc(var(--aloft-space) * 5); }
+.bubble { height: 52px; width: 70%; border-radius: var(--aloft-radius-lg); background: var(--aloft-sunken); position: relative; overflow: hidden; }
+.bubble:nth-child(2) { align-self: flex-end; width: 50%; height: 36px; }
+.bubble:nth-child(3) { width: 82%; height: 72px; }

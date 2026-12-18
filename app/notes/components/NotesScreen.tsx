@@ -4,7 +4,6 @@ import {
   Suspense,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -40,18 +39,12 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
-import { fetchCachedJSON } from "@/lib/client-data-cache";
 import {
   NotesLibrary,
   type NoteSummary,
-  type NotesCloudConnection,
   type LibrarySnapshot,
 } from "@/lib/notes/library";
 import { notesRequest } from "@/lib/notes/drive-transport";
-import {
-  alternateNotesURL,
-  freshDeploymentNotesURL,
-} from "@/lib/notes/connection-location";
 import { navigateNotes } from "@/lib/notes/navigation";
 import { prepareNotesLogout } from "@/lib/notes/session";
 import { notesResourceURL } from "@/lib/resources";
@@ -69,6 +62,7 @@ import {
   ListSkeleton,
 } from "@/app/components/ui/DeferredLoading";
 import WorkspaceSkeleton from "./workspace/WorkspaceSkeleton";
+import { notesMessage, useNotesLibraryBootstrap } from "../hooks/useNotesLibraryBootstrap";
 import { SimpleHide, SimpleSwap } from "@/app/components/super-simple";
 import s from "../Notes.module.css";
 const DocumentWorkspace = lazy(() => import("./workspace/DocumentWorkspace"));
@@ -85,34 +79,14 @@ const emptySnapshot: LibrarySnapshot = {
   searchTotal: 0,
 };
 const noopSubscribe = () => () => {};
-const message = (error: unknown) =>
-  error instanceof Error
-    ? {
-        AUTH: "Reconnect the original Google Drive account. Your local notes are retained.",
-        NETWORK:
-          "Notes could not reach its storage service. Your local changes are retained.",
-        QUOTA: "Cloud storage is full. Free space in Drive, then retry.",
-        THROTTLE: "Drive is busy. Notes will retry after a short pause.",
-      }[error.message] || error.message
-    : "Notes could not finish this operation.";
+const message = notesMessage;
 
 export default function NotesScreen() {
   const { user, isLoading, refreshStats } = useAuth(),
     router = useRouter(),
     params = useSearchParams();
-  const ownerId = user ? String(user.id) : "",
-    owner = useRef(ownerId);
-  useLayoutEffect(() => {
-    owner.current = ownerId;
-  }, [ownerId]);
-  const [library, setLibrary] = useState<NotesLibrary>(),
-    [headerRecoveryFor, setHeaderRecoveryFor] = useState<string>(),
-    [connection, setConnection] = useState<NotesCloudConnection | null>(),
-    [configured, setConfigured] = useState(false),
-    [canonicalNotesURL, setCanonicalNotesURL] = useState<string>(),
-    [localAccess, setLocalAccess] = useState(false),
-    [opening, setOpening] = useState(true),
-    [error, setError] = useState(""),
+  const ownerId = user ? String(user.id) : "";
+  const [headerRecoveryFor, setHeaderRecoveryFor] = useState<string>(),
     [retry, setRetry] = useState(0),
     [busy, setBusy] = useState(false),
     [navOpen, setNavOpen] = useState(false),
@@ -137,6 +111,24 @@ export default function NotesScreen() {
     importInput = useRef<HTMLInputElement>(null),
     pdfInput = useRef<HTMLInputElement>(null),
     imageInput = useRef<HTMLInputElement>(null);
+  const { library, connection, configured, canonicalNotesURL, localAccess, opening, error, setError, owner } =
+    useNotesLibraryBootstrap({
+      ownerId,
+      retry,
+      headerRecoveryFor,
+      onSubjects: setSubjects,
+      onReset: () => {
+        leave.current = undefined;
+        navigation.current++;
+        setSubjects([]);
+        setModal(undefined);
+        setQuery("");
+        setFilter("all");
+        setNavOpen(false);
+        setLimit(50);
+        setSaveState("ready");
+      },
+    });
   const diagnostics = !!user?.isAdmin && params.get("dev") === "true";
   const selectURL = useCallback(
     (href: string) => {
@@ -169,7 +161,7 @@ export default function NotesScreen() {
     return () => {
       cancelled = true;
     };
-  }, [library, snapshot, ownerId, refreshStats]);
+  }, [library, snapshot, ownerId, refreshStats, owner]);
   const documentId = params.get("document"),
     pageId = params.get("page") || undefined;
   const note =
@@ -209,7 +201,7 @@ export default function NotesScreen() {
         })
       );
   }, [ownsLibrary, library, note, pageId, resolvedPage, selectURL]);
-  const onError = useCallback((value: string) => setError(value), []),
+  const onError = useCallback((value: string) => setError(value), [setError]),
     onState = useCallback(
       (state: SaveState) => {
         setSaveState((previous) =>
@@ -227,100 +219,12 @@ export default function NotesScreen() {
       };
     }, []);
   useEffect(() => {
-    let disposed = false,
-      opened: NotesLibrary | undefined;
-    queueMicrotask(() => {
-      if (!disposed) {
-        setOpening(!!ownerId);
-        setError("");
-        setConfigured(false);
-        setConnection(undefined);
-        setCanonicalNotesURL(undefined);
-        setLocalAccess(false);
-        leave.current = undefined;
-        navigation.current++;
-        setSubjects([]);
-        setModal(undefined);
-        setQuery("");
-        setFilter("all");
-        setNavOpen(false);
-        setLimit(50);
-        setSaveState("ready");
-      }
-    });
-    if (!ownerId)
-      return () => {
-        disposed = true;
-      };
-    void (async () => {
-      let emptyDeviceTarget: string | undefined;
-      opened = await NotesLibrary.bootstrap(
-        ownerId,
-        () => !disposed && owner.current === ownerId,
-        headerRecoveryFor === ownerId,
-        (result) => {
-          if (disposed || owner.current !== ownerId) return false;
-          const canonical = alternateNotesURL(
-            result.notesUrl,
-            window.location.href
-          );
-          setConfigured(result.configured);
-          setConnection(result.connection);
-          setCanonicalNotesURL(canonical);
-          setLocalAccess(result.localAccess === true || !canonical);
-          if (result.localAccess === true)
-            emptyDeviceTarget = freshDeploymentNotesURL(
-              result.notesUrl,
-              window.location.href
-            );
-          return (
-            (!canonical || result.localAccess === true) && !!result.connection
-          );
-        },
-        () => {
-          if (disposed || owner.current !== ownerId) return false;
-          if (!emptyDeviceTarget) return true;
-          window.location.replace(emptyDeviceTarget);
-          return false;
-        }
-      );
-      if (opened) {
-        if (disposed) {
-          await opened.dispose();
-          return;
-        }
-        setLibrary(opened);
-        // Optional subject associations never hold the Notes opening operation.
-        void fetchCachedJSON<NotesSubject[]>("/api/subjects", undefined, {
-          ttlMs: 60000,
-          onUpdate: (fresh) => {
-            if (!disposed) setSubjects(Array.isArray(fresh) ? fresh : []);
-          },
-        })
-          .then((loaded) => {
-            if (!disposed) setSubjects(Array.isArray(loaded) ? loaded : []);
-          })
-          .catch(() => {});
-      }
-    })()
-      .catch((error) => {
-        if (!disposed) setError(message(error));
-      })
-      .finally(() => {
-        if (!disposed) setOpening(false);
-      });
-    return () => {
-      disposed = true;
-      if (opened) void opened.dispose().catch(() => {});
-    };
-  }, [ownerId, retry, headerRecoveryFor]);
-  useEffect(() => {
     if (!ownsLibrary || !query.trim()) return;
     const timer = setTimeout(() => {
       void library.indexSearch().catch((error) => setError(message(error)));
     }, 350);
     return () => clearTimeout(timer);
-  }, [library, ownsLibrary, query]);
+  }, [library, ownsLibrary, query, setError]);
   const connect = async () => {
     setBusy(true);
     setError("");

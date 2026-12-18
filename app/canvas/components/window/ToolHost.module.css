@@ -1,0 +1,22 @@
+.host { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; background: var(--aloft-float); color: var(--aloft-ink); display: flex; flex-direction: column; }
+.hostHidden { visibility: hidden; pointer-events: none; }
+.tool { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+
+.resting { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--aloft-space-md, 12px); padding: var(--aloft-space-lg, 16px); text-align: center; background: var(--aloft-float); color: var(--aloft-ink-soft); }
+.restingTitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.overview { appearance: none; border: 0; border-radius: 0; width: 100%; height: 100%; cursor: pointer; font: inherit; color: var(--aloft-ink); gap: var(--aloft-space-lg, 16px); }
+.overview:focus-visible { outline: 2px solid var(--aloft-accent-line, currentColor); outline-offset: -3px; }
+.overviewTitle { font-family: var(--aloft-font-voice, inherit); font-size: 64px; line-height: 72px; color: var(--aloft-ink); }
+
+.loading { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.bar { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--aloft-line) 0%, var(--aloft-line-strong, var(--aloft-line)) 50%, var(--aloft-line) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; opacity: 0.7; }
+.bar:nth-child(1) { width: 55%; height: 16px; }
+.bar:nth-child(2) { width: 100%; }
+.bar:nth-child(3) { width: 86%; }
+.bar:nth-child(4) { width: 64%; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+
+.error { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; color: var(--aloft-ink-soft); }
+.retry { appearance: none; border: 1px solid var(--aloft-line); background: var(--aloft-raised); color: var(--aloft-ink); border-radius: var(--aloft-radius-md); padding: 6px 14px; font: inherit; cursor: pointer; }
+.retry:focus-visible { outline: 2px solid var(--aloft-accent-line, currentColor); outline-offset: 2px; }

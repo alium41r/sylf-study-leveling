@@ -33,6 +33,8 @@ describe("spaces navigation catalog", () => {
       "/planner/plan_123": "home",
       "/profile/kai": "home",
       "/focus": "home",
+      "/canvas": "workspace",
+      "/canvas/x": "workspace",
       "/notes": "workspace",
       "/system": "workspace",
       "/resources": "workspace",
@@ -81,9 +83,9 @@ describe("spaces navigation catalog", () => {
   });
 
   it("keeps Studio off the rail for everyone, administrators included", () => {
-    expect(destinationsFor("workspace").map((d) => d.id)).toEqual(["notes", "sylvie"]);
-    expect(destinationsFor("workspace", { resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
-    expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["notes", "sylvie", "resources"]);
+    expect(destinationsFor("workspace").map((d) => d.id)).toEqual(["canvas", "notes", "sylvie"]);
+    expect(destinationsFor("workspace", { resources: true }).map((d) => d.id)).toEqual(["canvas", "notes", "sylvie", "resources"]);
+    expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["canvas", "notes", "sylvie", "resources"]);
     expect(destinationsFor("home").map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
     expect(destinationsFor("world", { world: true }).map((d) => d.id)).toEqual(["locker", "shop"]);
   });
@@ -188,12 +190,12 @@ describe("restoration", () => {
 
   it("leads to the remembered page, or the first page the person may see", () => {
     expect(hrefForSpace("home", {})).toBe("/dashboard");
-    expect(hrefForSpace("workspace", {})).toBe("/notes");
+    expect(hrefForSpace("workspace", {})).toBe("/canvas");
     expect(hrefForSpace("world", {})).toBe("/locker");
     expect(hrefForSpace("home", { home: "calendar" })).toBe("/calendar");
     expect(hrefForSpace("world", { world: "shop" }, { world: true })).toBe("/inventory");
     // A remembered Studio from before it moved is dropped, so the Space opens on its first page.
     expect(parseSpacesMemory('{"workspace":"studio"}')).toEqual({});
-    expect(hrefForSpace("workspace", { workspace: "studio" } as never, { isAdmin: true })).toBe("/notes");
+    expect(hrefForSpace("workspace", { workspace: "studio" } as never, { isAdmin: true })).toBe("/canvas");
   });
 });

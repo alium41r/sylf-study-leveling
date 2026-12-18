@@ -166,6 +166,7 @@ export function prefetchRouteData(
         { ttlMs: 15_000, staleMs: 120_000 }
       );
       break;
+    case "/canvas":
     case "/notes":
       scheduleIdlePrefetch(
         `route:/notes:subjects${ownerSuffix}`,

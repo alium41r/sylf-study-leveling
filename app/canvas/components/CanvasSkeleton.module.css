@@ -1,0 +1,106 @@
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--aloft-ground);
+}
+
+.root::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at center, var(--aloft-line-strong) 1.3px, transparent 1.6px);
+  background-size: 28px 28px;
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--aloft-radius-lg);
+  border: var(--aloft-border-float) solid var(--aloft-border-color);
+  background-color: var(--aloft-float);
+  box-shadow: var(--aloft-shadow-float);
+  opacity: 0;
+  animation: ghost-in 480ms var(--ease-smooth, ease) forwards;
+}
+
+.windowA { left: 8%; top: 12%; width: min(46%, 520px); height: 46%; animation-delay: 80ms; }
+.windowB { right: 7%; top: 20%; width: min(36%, 400px); height: 40%; animation-delay: 200ms; }
+.windowC { left: 30%; bottom: 20%; width: min(34%, 380px); height: 28%; animation-delay: 320ms; }
+
+.titleBar {
+  height: max(var(--aloft-control, 36px), 40px);
+  flex: none;
+  border-radius: var(--aloft-radius-lg) var(--aloft-radius-lg) 0 0;
+}
+
+.body {
+  flex: 1;
+}
+
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--aloft-radius-full);
+  border: var(--aloft-border-float) solid var(--aloft-border-color);
+  background-color: var(--aloft-raised);
+  box-shadow: var(--aloft-shadow-float);
+  opacity: 0;
+  animation: ghost-in 480ms var(--ease-smooth, ease) 400ms forwards;
+}
+
+.slot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+@media (max-width: 640px) {
+  .windowA { left: 5%; width: 80%; }
+  .windowB { right: 5%; width: 60%; }
+  .windowC { left: 10%; width: 70%; }
+  .slot { width: 30px; height: 30px; }
+  .dock { gap: 6px; padding: 8px 10px; }
+}
+
+@keyframes ghost-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.dock { animation-name: ghost-in-dock; }
+@keyframes ghost-in-dock {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.still .window,
+.still .dock {
+  animation: none;
+  opacity: 1;
+}
+.still :global(.sylf-shimmer)::after {
+  animation: none;
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window,
+  .dock {
+    animation: none;
+    opacity: 1;
+  }
+  .root :global(.sylf-shimmer)::after {
+    animation: none;
+    display: none;
+  }
+}

@@ -1,0 +1,50 @@
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+  background: var(--aloft-ground);
+  border: 1px solid var(--aloft-line);
+  cursor: grab;
+  contain: layout paint;
+  overscroll-behavior: none;
+}
+.dragging,
+.dragging * { user-select: none; }
+.hand,
+.hand * { cursor: grab; }
+.panning,
+.panning * { cursor: grabbing !important; }
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+/* Promoted to its own layer only while the camera moves, so text re-rasterises sharp at rest. */
+.world.moving { will-change: transform; }
+.stacked {
+  position: absolute;
+  inset: 0;
+}
+.dots {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background-image: radial-gradient(circle 1.3px at center, var(--aloft-line-strong) 0%, var(--aloft-line-strong) 60%, transparent 100%);
+  will-change: transform;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.overlay > * { pointer-events: auto; }
+.stage:focus-visible { outline: 2px solid var(--aloft-accent-line, currentColor); outline-offset: -3px; }

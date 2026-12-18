@@ -64,6 +64,12 @@ export const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
   social: svgIcon(
     "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"
   ),
+  canvas: (
+    <svg className="w-[22px] h-[22px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="4" />
+      <path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" strokeWidth={2.4} />
+    </svg>
+  ),
   notes: <NotebookPen size={22} strokeWidth={1.8} aria-hidden="true" />,
   sylvie: <SylvieIcon size={22} />,
   resources: <LibraryBig size={22} strokeWidth={1.8} aria-hidden="true" />,

@@ -3,10 +3,10 @@
    tokens; the host may redefine them (and --sylvie-ink-shadow) for a photo background. */
 
 /* ── Transcript: no scrollbar, messages dissolve into the background at the top ── */
-.conversation { -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 20px), transparent 100%); mask-image:linear-gradient(to bottom, transparent 0, #000 72px, #000 calc(100% - 20px), transparent 100%); }
+.conversation { -webkit-mask-image:linear-gradient(to bottom, transparent 0, transparent 34px, #000 104px, #000 calc(100% - 20px), transparent 100%); mask-image:linear-gradient(to bottom, transparent 0, transparent 34px, #000 104px, #000 calc(100% - 20px), transparent 100%); }
 .transcript.transcript { scrollbar-width:none; scrollbar-gutter:auto; }
 .transcript::-webkit-scrollbar { display:none; }
-.flow.flow { max-width:none; padding:84px 6px 28px; gap:30px; }
+.flow.flow { max-width:none; padding:108px 6px 28px; gap:30px; }
 
 /* ── Messages: text on the background, each one materialising as it arrives ── */
 .message { animation:materialize .7s cubic-bezier(.16,1,.3,1) both; text-shadow:var(--sylvie-ink-shadow, none); }
@@ -40,7 +40,7 @@
 .area .composer .send:disabled { opacity:0; transform:scale(.4) rotate(-45deg); pointer-events:none; }
 .area .composer .send:hover:not(:disabled) { transform:scale(1.06); opacity:1; }
 
-@media (max-width:639px) { .area .composer .input.input { font-size:16px; } .flow.flow { padding-top:64px; } }
+@media (max-width:639px) { .area .composer .input.input { font-size:16px; } .flow.flow { padding-top:96px; } }
 @media (prefers-reduced-motion:reduce) {
   .message { animation:none; }
   .area .composer::after, .area .composer .send, .actions.actions, .area .composer .input::placeholder { transition:none; }

@@ -280,7 +280,7 @@ describe("Multi Tools Authoritative Window Manager & Animation System", () => {
       expect(width).toBeGreaterThan(300);
     });
 
-    it("renders full-width bottom sheet on mobile screens (390x844)", () => {
+    it("renders the tool as a bottom sheet on mobile screens (390x844)", () => {
       window.innerWidth = 390;
       window.innerHeight = 844;
       window.dispatchEvent(new Event("resize"));
@@ -304,12 +304,10 @@ describe("Multi Tools Authoritative Window Manager & Animation System", () => {
 
       fireEvent.click(screen.getByText("Launch Mobile Notes"));
 
-      const notesHeader = screen.getByText("FOCUS SCRATCHPAD");
-      const mobileWindow = notesHeader.closest("[style*='position: fixed']") as HTMLElement;
-
-      // On mobile (390px), window width matches viewport width (390px)
-      expect(mobileWindow.style.width).toBe("390px");
-      expect(mobileWindow.style.left).toBe("0px");
+      // Phones get a bottom sheet (FocusToolSheet) instead of a floating window.
+      const sheet = screen.getByRole("dialog", { name: "FOCUS SCRATCHPAD" });
+      expect(sheet.getAttribute("data-snap")).toBe("full");
+      expect(sheet.closest("[style*='position: fixed']")).toBeNull();
 
       unmount();
     });

@@ -2,7 +2,6 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { useFocusTools, ToolType, DockAnchor } from "./FocusToolsContext";
 import { useAcoustics } from "@/app/components/AcousticsContext";
 import { SylvieIcon } from "@/app/components/icons";
@@ -24,6 +23,8 @@ import {
   BatteryLow,
   LibraryBig,
 } from "lucide-react";
+import FocusToolsLauncher from "./FocusToolsLauncher";
+import styles from "./FocusToolsMobile.module.css";
 import { setFocusLowPower, useFocusLowPowerPreference } from "@/lib/focus-low-power";
 
 interface DockItem {
@@ -423,10 +424,65 @@ export default function FocusToolsDock({
     };
   }, [dockPosition, isMobile, clampDock]);
 
+  const launcherSheet = (
+      <AnimatePresence>
+        {isMobile && showMobileSheet && (
+          <FocusToolsLauncher
+            key="mobile-tools-launcher"
+            items={DOCK_ITEMS.map(({ id, label, description, icon }) => ({ id, label, description, icon }))}
+            activeTool={activeTool}
+            minimizedTools={minimizedTools}
+            dockedTools={dockedTools}
+            onPickTool={(id) => {
+              if (minimizedTools[id]) restoreTool(id);
+              else openTool(id);
+              setShowMobileSheet(false);
+            }}
+            onClose={() => setShowMobileSheet(false)}
+            dimControl={dimControl}
+            keepAwakeControl={keepAwakeControl}
+            lowPower={lowPower}
+            onToggleLowPower={() => setFocusLowPower(!lowPower)}
+            isMultiToolMode={isMultiToolMode}
+            onToggleMulti={() => toggleMultiToolMode()}
+            isToolbarHidden={isToolbarHidden}
+            onSetToolbarHidden={setIsToolbarHidden}
+          />
+        )}
+      </AnimatePresence>
+  );
+
   // Overlap Prevention on Mobile: If a visible (unminimized, undocked) tool window is active on mobile, hide the floating dock
   const hasVisibleToolOnMobile = isMobile && openTools.some((t) => !minimizedTools[t] && !dockedTools[t]);
   if (hasVisibleToolOnMobile) {
     return null;
+  }
+
+  if (isMobile) {
+    const anchor = dockAnchor.endsWith("left") ? "left" : dockAnchor.endsWith("center") ? "center" : "right";
+    const toolCount = openTools.length;
+    return (
+      <>
+        <button
+          type="button"
+          className={styles.trigger}
+          data-focus-tools-trigger=""
+          data-anchor={anchor}
+          data-busy={showMobileSheet || toolCount > 0 || undefined}
+          onClick={() => setShowMobileSheet((prev) => !prev)}
+          aria-expanded={showMobileSheet}
+          aria-haspopup="dialog"
+          aria-label="Toggle Study Utilities Dock"
+          title="Toggle Study Utilities Dock"
+        >
+          <Wrench size={18} aria-hidden="true" />
+          <span className={styles.triggerLabel}>Tools</span>
+          {toolCount > 0 && <span className={styles.triggerCount}>{toolCount}</span>}
+          {(isAudioPlaying || keepAwakeControl?.isActive) && <span className={styles.triggerDot} aria-hidden="true" />}
+        </button>
+        {launcherSheet}
+      </>
+    );
   }
 
   const activePos = dragOffset || dockPosition;
@@ -824,275 +880,7 @@ export default function FocusToolsDock({
         </motion.div>
       </div>
 
-      {/* ─── Dedicated Mobile Focus Tools Quick-Launch Sheet ─── */}
-      <AnimatePresence>
-        {isMobile && showMobileSheet && (
-          <motion.div
-            key="mobile-sheet-backdrop"
-            variants={backdropVariants}
-            initial="initial"
-            animate="animate"
-            exit="exit"
-            className="fixed inset-0 z-50 flex flex-col justify-end"
-          >
-            {/* Backdrop */}
-            <div
-              onClick={() => setShowMobileSheet(false)}
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            />
-
-            {/* Bottom Drawer */}
-            <motion.div
-              key="mobile-sheet-drawer"
-              variants={bottomSheetVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              className="relative z-10 w-full bg-bg-panel/95 border-t border-border-active rounded-t-3xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-2xl backdrop-blur-2xl flex flex-col gap-4 max-h-[85vh] overflow-y-auto"
-            >
-              {/* Drag Handle Bar */}
-              <div className="w-12 h-1.5 rounded-full bg-border-subtle self-center mb-1 opacity-70" />
-
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b border-border-subtle pb-3">
-                <div className="flex items-center gap-2">
-                  <Wrench className="w-4 h-4 text-accent-light" />
-                  <h3 className="text-sm font-bold tracking-widest text-text-primary font-sans uppercase">
-                    Study Utilities
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsToolbarHidden(!isToolbarHidden)}
-                    className="p-1.5 rounded-lg bg-bg-abyss text-text-muted hover:text-text-primary border border-border-subtle text-xs"
-                    title={isToolbarHidden ? "Show Session Controls" : "Hide Session Controls"}
-                    aria-label={isToolbarHidden ? "Show Session Controls" : "Hide Session Controls"}
-                  >
-                    {isToolbarHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowMobileSheet(false)}
-                    className="p-1.5 rounded-lg bg-bg-abyss text-text-muted hover:text-text-primary border border-border-subtle text-xs"
-                    aria-label="Close sheet"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
-
-              {/* Tool Cards Grid (Mobile) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {DOCK_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  const dockEdge = dockedTools[item.id];
-                  const isDocked = Boolean(dockEdge);
-                  const isActive = activeTool === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        if (minimizedTools[item.id]) {
-                          restoreTool(item.id);
-                        } else {
-                          openTool(item.id);
-                        }
-                        setShowMobileSheet(false);
-                      }}
-                      title={
-                        isDocked
-                          ? `${item.label} (Docked on ${dockEdge} • Click to pull out)`
-                          : undefined
-                      }
-                      className={`w-full flex items-center justify-between p-3 rounded-2xl border transition-all duration-200 text-left ${
-                        minimizedTools[item.id]
-                          ? "bg-amber-500/10 border-amber-400/50 shadow-md"
-                          : isDocked
-                          ? "bg-accent-primary/15 border-accent-primary/50 shadow-md"
-                          : isActive
-                          ? "bg-accent-primary-dim/30 border-accent-primary-mid shadow-md"
-                          : "bg-bg-abyss/80 border-border-subtle hover:border-accent-primary-mid/40 hover:bg-bg-abyss"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5">
-                        <div className={`p-2.5 rounded-xl bg-bg-panel border border-border-subtle ${minimizedTools[item.id] ? "text-amber-400" : item.color}`}>
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm font-sans text-text-primary uppercase tracking-wide">
-                              {item.label}
-                            </span>
-                            {minimizedTools[item.id] && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                MINIMIZED
-                              </span>
-                            )}
-                            {isDocked && dockEdge && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono uppercase bg-accent-primary/20 text-accent-text-light border border-accent-primary/40">
-                                {dockEdge}
-                              </span>
-                            )}
-                            {item.id === "audio" && isAudioPlaying && (
-                              <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                PLAYING
-                              </span>
-                            )}
-                          </div>
-                          <span data-simple-hide className="text-xs text-text-muted">
-                            {item.description}
-                          </span>
-                        </div>
-                      </div>
-
-                      <span className="text-xs font-mono text-accent-text-light px-2 py-1 rounded bg-bg-panel border border-border-subtle">
-                        {isDocked && dockEdge ? dockEdge.toUpperCase() : item.hotkey}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Session Controls in Mobile Drawer (when not hidden) */}
-              {!isToolbarHidden ? (
-                <div className="flex flex-col gap-2 pt-2 border-t border-border-subtle">
-                  {/* Eye Comfort Dim Option */}
-                  {dimControl && dimControl.isLightMode && (
-                    <div className="flex items-center justify-between py-1">
-                      <div className="flex items-center gap-2">
-                        <SunDim className="w-4 h-4 text-cyan-400" />
-                        <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
-                          Eye Comfort Dim Mode
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={dimControl.onToggleDim}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
-                          dimControl.isDimActive
-                            ? "bg-cyan-400/20 text-cyan-300 border-cyan-400/50"
-                            : "bg-bg-abyss text-text-muted border-border-subtle"
-                        }`}
-                      >
-                        {dimControl.isDimActive ? "ACTIVE" : "TURN ON"}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Keep Screen Awake Option */}
-                  {keepAwakeControl && (
-                    <div className="flex items-center justify-between py-1">
-                      <div className="flex items-center gap-2">
-                        <Power className="w-4 h-4 text-emerald-400" />
-                        <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
-                          Keep Screen Awake
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => keepAwakeControl.onToggle()}
-                        disabled={!keepAwakeControl.isSupported}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
-                          keepAwakeControl.isActive
-                            ? "bg-emerald-400/20 text-emerald-300 border-emerald-400/50"
-                            : keepAwakeControl.isSupported
-                            ? "bg-bg-abyss text-text-muted border-border-subtle"
-                            : "bg-bg-abyss text-text-muted/40 border-border-subtle cursor-not-allowed opacity-60"
-                        }`}
-                      >
-                        {keepAwakeControl.isActive
-                          ? "ACTIVE"
-                          : keepAwakeControl.isSupported
-                          ? "TURN ON"
-                          : "N/A"}
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Low Power Option */}
-                  <div className="flex items-center justify-between py-1">
-                    <div className="flex items-center gap-2">
-                      <BatteryLow className="w-4 h-4 text-accent-primary-light" />
-                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
-                        Low Power
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setFocusLowPower(!lowPower)}
-                      aria-pressed={lowPower}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
-                        lowPower
-                          ? "bg-accent-primary-dim/30 text-text-primary border-accent-primary-mid"
-                          : "bg-bg-abyss text-text-muted border-border-subtle"
-                      }`}
-                    >
-                      {lowPower ? "ACTIVE" : "TURN ON"}
-                    </button>
-                  </div>
-
-                  {/* Multi-Tool Mode Option */}
-                  <div className="flex items-center justify-between py-1">
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-purple-400" />
-                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
-                        Multi-Tool Windows
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => toggleMultiToolMode()}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border transition-all ${
-                        isMultiToolMode
-                          ? "bg-purple-500/20 text-purple-300 border-purple-500/50"
-                          : "bg-bg-abyss text-text-muted border-border-subtle"
-                      }`}
-                    >
-                      {isMultiToolMode ? "MULTI: ON" : "MULTI: OFF"}
-                    </button>
-                  </div>
-
-                  {/* Hide Controls Option in Mobile Drawer */}
-                  <div className="flex items-center justify-between py-1">
-                    <div className="flex items-center gap-2">
-                      <EyeOff className="w-4 h-4 text-text-muted" />
-                      <span className="text-xs font-bold text-text-secondary font-sans uppercase tracking-wider">
-                        Session Controls Row
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setIsToolbarHidden(true)}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold font-sans uppercase tracking-wider border border-border-subtle bg-bg-abyss text-text-muted hover:text-text-primary transition-all"
-                    >
-                      HIDE
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="pt-2 border-t border-border-subtle">
-                  <button
-                    type="button"
-                    onClick={() => setIsToolbarHidden(false)}
-                    className="w-full py-2 px-3 rounded-xl bg-bg-abyss text-text-secondary hover:text-text-primary border border-border-subtle text-xs font-sans font-bold uppercase tracking-wider flex items-center justify-center gap-2"
-                  >
-                    <Eye className="w-4 h-4 text-accent-light" />
-                    <span>Show Session Controls</span>
-                  </button>
-                </div>
-              )}
-
-              {keepAwakeControl?.error && (
-                <p className="pt-1 text-[10px] text-amber-300/90 font-mono leading-relaxed">
-                  {keepAwakeControl.error}
-                </p>
-              )}
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {launcherSheet}
     </>
   );
 }

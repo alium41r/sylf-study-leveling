@@ -53,6 +53,7 @@ import {
   Globe,
   Lock,
   MessageSquare,
+  BookOpenCheck,
   MoreVertical,
   ShieldCheck,
   Sparkles,
@@ -61,6 +62,7 @@ import {
   X,
 } from "lucide-react";
 import { QuestEmblemIcon, StreakFlameIcon, SylvieIcon } from "@/app/components/icons";
+import { useStudyTogether } from "@/app/hooks/useStudyTogether";
 import styles from "./profile/PublicProfileModal.module.css";
 
 interface ProfileDossier {
@@ -646,6 +648,32 @@ function PublicProfileModalBody({ username }: { username: string }) {
     }
   };
 
+  const { start: startStudyRoom, pendingKey: studyPendingKey } = useStudyTogether();
+  const handleStudyTogether = async () => {
+    if (!dossier || actionLoading || studyPendingKey) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ participantIds: [dossier.id] }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        showToast(errData.error || "Could not start studying together");
+        return;
+      }
+      const data = (await res.json()) as { id: number };
+      const studyFailure = await startStudyRoom({ kind: "dm", conversationId: data.id });
+      if (studyFailure) showToast(studyFailure);
+      else closeProfile();
+    } catch (err) {
+      showToast(err instanceof Error && err.message ? err.message : "Network error starting study room");
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleAddFriend = async () => {
     if (!dossier || actionLoading) return;
     setActionLoading(true);
@@ -925,6 +953,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
                     onClose={closeProfile}
                     onOpenCustomize={() => {}}
                     onSendMessage={handleSendMessage}
+                onStudyTogether={handleStudyTogether}
                     onAddFriend={handleAddFriend}
                     onOpenConfirm={setConfirmModal}
                     selfCog={null}
@@ -966,6 +995,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
                 onClose={closeProfile}
                 onOpenCustomize={() => setMode("customize")}
                 onSendMessage={handleSendMessage}
+                onStudyTogether={handleStudyTogether}
                 onAddFriend={handleAddFriend}
                 onOpenConfirm={setConfirmModal}
                 selfCog={selfCog}
@@ -1015,6 +1045,7 @@ interface DiscordProfileCardProps {
   onClose: () => void;
   onOpenCustomize: () => void;
   onSendMessage: () => void;
+  onStudyTogether: () => void;
   onAddFriend: () => void;
   onOpenConfirm: React.Dispatch<
     React.SetStateAction<{
@@ -1054,6 +1085,7 @@ function DiscordProfileCard({
   onClose,
   onOpenCustomize,
   onSendMessage,
+  onStudyTogether,
   onAddFriend,
   onOpenConfirm,
   selfCog,
@@ -1163,6 +1195,22 @@ function DiscordProfileCard({
                 >
                   <MessageSquare size={13} />
                   <span>Message</span>
+                </button>
+              )}
+
+              {permissions.canSendMessage && relationship === "FRIEND" && (
+                <button
+                  type="button"
+                  onClick={onStudyTogether}
+                  disabled={actionLoading}
+                  className={styles.bannerActionBtn}
+                >
+                  <BookOpenCheck size={13} />
+                  <span>
+                    {dossier.isStudying
+                      ? `Study with ${(dossier.name || dossier.username).split(" ")[0]}`
+                      : "Study together"}
+                  </span>
                 </button>
               )}
 

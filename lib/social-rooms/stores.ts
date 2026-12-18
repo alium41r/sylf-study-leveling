@@ -32,6 +32,7 @@ export type SocialStoreSlice =
   | "folders"
   | "stories"
   | "servers"
+  | "serverCollapsed"
   | "profileCard"
   | "voicePrefs"
   | "localePrefs";
@@ -642,6 +643,70 @@ export function setServerNickname(
   return saveServers(userId, next);
 }
 
+// ─── Server migration & per-user UI prefs (real servers live in the API) ──
+
+/** Non-official servers still sitting in the legacy localStorage slice. */
+export function loadLegacyLocalServers(userId: number | string): StudyServer[] {
+  return loadServers(userId).filter((s) => !s.isOfficial && s.id !== "srv-sylf-official");
+}
+
+/**
+ * Moves the legacy servers slice to a `.migrated` backup key and stops
+ * reading it. The backup is never deleted so nothing is ever lost.
+ */
+export function archiveLegacyServersSlice(userId: number | string): void {
+  const key = socialStorageKey("servers", userId);
+  const raw = readRaw(key);
+  if (raw === null) return;
+  if (!writeRaw(`${key}.migrated`, raw)) return;
+  const storage = getStorage();
+  try {
+    storage?.removeItem(key);
+  } catch {
+    // keep the original slice if it cannot be removed; the backup exists
+  }
+}
+
+/** Rewrites folder serverIds after a legacy import (old local id → new id). */
+export function remapFolderServerIds(
+  userId: number | string,
+  idMap: Record<string, string>
+): ChatFolder[] {
+  const folders = loadFolders(userId);
+  if (Object.keys(idMap).length === 0) return folders;
+  const next = folders.map((folder) => ({
+    ...folder,
+    serverIds: Array.from(new Set(folder.serverIds.map((id) => idMap[id] ?? id))),
+  }));
+  return saveFolders(userId, next);
+}
+
+/** Collapsed category ids (per user, local UI pref, never sent to the server). */
+export function loadCollapsedServerCategories(
+  userId: number | string
+): Record<string, boolean> {
+  const raw = readRaw(socialStorageKey("serverCollapsed", userId));
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value === true) out[key] = true;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCollapsedServerCategories(
+  userId: number | string,
+  collapsed: Record<string, boolean>
+): void {
+  writeRaw(socialStorageKey("serverCollapsed", userId), JSON.stringify(collapsed));
+}
+
 // ─── Profile Card, Voice & Locale Prefs Stores ───────────────────
 
 export const DEFAULT_PROFILE_CARD_PREFS: ProfileCardPrefs = {
@@ -872,6 +937,7 @@ const ALL_SLICES: readonly SocialStoreSlice[] = [
   "folders",
   "stories",
   "servers",
+  "serverCollapsed",
   "profileCard",
   "voicePrefs",
   "localePrefs",

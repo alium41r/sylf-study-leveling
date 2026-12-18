@@ -341,7 +341,7 @@ export default function ScratchpadTool() {
   const readingTimeMinutes = Math.ceil(wordCount / 200);
 
   return (
-    <div className="flex flex-col h-full text-text-primary font-sans text-xs bg-bg-void/40 select-none">
+    <div className="flex flex-col h-full min-h-0 text-text-primary font-sans text-xs bg-bg-void/40 select-none">
       {/* ─── Top Header & Action Bar (Clean Flex Deck) ─── */}
       <div className="px-3.5 py-2 bg-bg-panel/40 border-b border-border-subtle flex items-center justify-between gap-2 shadow-sm">
         {/* Left Side: Draft Selector & + New Icon Button */}
@@ -600,7 +600,7 @@ export default function ScratchpadTool() {
             placeholder={`Jot down quick thoughts, derivations, or formulas for ${
               subjectName || "this study session"
             }...\n\nSupports Markdown formatting (e.g. **bold**, *italic*, - lists, # headings, $$latex$$).`}
-            className="flex-1 w-full p-3.5 bg-bg-abyss/80 border border-border-subtle rounded-2xl text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary resize-none leading-relaxed custom-scrollbar font-mono select-text"
+            className="flex-1 w-full p-3.5 bg-bg-abyss/80 border border-border-subtle rounded-2xl text-xs max-md:text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary resize-none leading-relaxed custom-scrollbar font-mono select-text"
           />
         )}
       </div>

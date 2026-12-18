@@ -300,12 +300,14 @@ describe("Focus Tool Edge Docking, Fullscreen & Collapsible Header", () => {
       );
 
       fireEvent.click(screen.getByText("Open Notes"));
-      const notesDialog = getDialog("FOCUS SCRATCHPAD");
+      expect(screen.getByTestId("tool-sheet-notes")).toBeInTheDocument();
 
+      // On phones a tool opens as a bottom sheet; maximizing swaps it for the full-screen window.
       fireEvent.click(screen.getByRole("button", { name: "Maximize FOCUS SCRATCHPAD" }));
-      expect(parseTranslate(notesDialog)).toEqual({ x: 0, y: 0 });
-      expect(notesDialog.style.width).toBe("390px");
-      expect(notesDialog.style.height).toBe("844px");
+      const fullDialog = getDialog("FOCUS SCRATCHPAD");
+      expect(parseTranslate(fullDialog)).toEqual({ x: 0, y: 0 });
+      expect(fullDialog.style.width).toBe("390px");
+      expect(fullDialog.style.height).toBe("844px");
     });
   });
 

@@ -6,10 +6,10 @@
   max-width: min(100%, 48rem);
   min-height: 40px;
   padding-left: 14px;
-  border: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+  /* No container: the bar floats as text and icons on the workspace's top veil (classic-simple.css). */
+  border: 0;
   border-radius: var(--aloft-radius-full);
-  background: color-mix(in srgb, var(--bg-abyss) 86%, transparent);
-  backdrop-filter: blur(16px);
+  background: transparent;
   color: var(--text-secondary);
   font-family: var(--aloft-font-interface);
   font-size: 12px;
@@ -50,8 +50,7 @@
 .subject {
   min-width: 0;
   padding: 0 12px;
-  border-left: 1px solid
-    color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-left: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -78,8 +77,7 @@
   max-width: 12rem;
   padding: 0 14px;
   border: 0;
-  border-left: 1px solid
-    color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-left: 0;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -89,8 +87,8 @@
     color 150ms;
 }
 
-.environment:last-child {
-  border-radius: 0 var(--aloft-radius-full) var(--aloft-radius-full) 0;
+.environment {
+  border-radius: var(--aloft-radius-full);
 }
 
 .environment svg {
@@ -121,8 +119,7 @@
   min-height: 38px;
   padding: 0 12px;
   border: 0;
-  border-left: 1px solid
-    color-mix(in srgb, var(--text-primary) 12%, transparent);
+  border-left: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
@@ -131,8 +128,8 @@
     color 150ms;
 }
 
-.sizeWrap:last-child .size {
-  border-radius: 0 999px 999px 0;
+.size {
+  border-radius: var(--aloft-radius-full);
 }
 
 .size:hover,
@@ -162,6 +159,9 @@
 
 @media (max-width: 639px) {
   .bar {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     min-height: 44px;
     font-size: 11px;
     padding-left: 12px;
@@ -177,7 +177,12 @@
   }
 
   .subject {
+    flex: 1 1 0;
     padding: 0 10px;
+  }
+
+  .status {
+    max-width: 34vw;
   }
 
   .environment,
@@ -194,4 +199,9 @@
   .size {
     transition: none;
   }
+}
+
+/* Controls rendered by other components (immersive mode) drop their dividers here too. */
+.bar button {
+  border-left-color: transparent;
 }

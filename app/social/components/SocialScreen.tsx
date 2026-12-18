@@ -300,7 +300,7 @@ function SocialRoomsWorkspace() {
   );
 
   const handleCreateChannel = useCallback(
-    (serverId: string, categoryId?: string) => {
+    async (serverId: string, categoryId?: string) => {
       const target = servers.find((s) => s.id === serverId);
       if (!target) return;
       const targetCatId = categoryId || target.categories[0]?.id;
@@ -309,13 +309,11 @@ function SocialRoomsWorkspace() {
         (sum, c) => sum + c.channels.length,
         0
       );
-      const nextId = `ch-room-${Date.now().toString(36)}`;
-      addServerChannel(serverId, targetCatId, {
-        id: nextId,
+      const nextId = await addServerChannel(serverId, targetCatId, {
         name: `room-${existingCount + 1}`,
         kind: "text",
       });
-      openServerChannelView(serverId, nextId);
+      if (nextId) openServerChannelView(serverId, nextId);
     },
     [servers, addServerChannel, openServerChannelView]
   );
@@ -667,19 +665,19 @@ function SocialRoomsWorkspace() {
             if (rejoined) openServerChannelView(rejoined.id);
           }}
           onClose={closeModal}
-          onCreateFresh={(name) => {
-            const srv = createServerFresh(name);
+          onCreateFresh={async (name) => {
+            const srv = await createServerFresh(name);
             openServerChannelView(srv.id);
           }}
-          onCreateFromDsl={(source) => {
-            const res = createServerFromCode(source);
+          onCreateFromDsl={async (source) => {
+            const res = await createServerFromCode(source);
             if (!res.ok) {
               throw new Error(res.error);
             }
             openServerChannelView(res.server.id);
           }}
-          onJoinByInvite={(inviteInput) => {
-            const res = joinServerByCode(inviteInput);
+          onJoinByInvite={async (inviteInput) => {
+            const res = await joinServerByCode(inviteInput);
             if (!res.ok) {
               throw new Error(res.error);
             }

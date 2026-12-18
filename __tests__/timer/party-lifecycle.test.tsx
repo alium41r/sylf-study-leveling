@@ -17,7 +17,7 @@ const t0 = "2026-10-14T09:00:00.000Z";
 const member = { userId: 7, timerState: "FOCUSING" as const, accumulatedSeconds: 30, liveSeconds: 50,
   isFocusing: true, currentStartedAt: t0, joinedAt: t0, leftAt: null };
 const summary = { id: 4, name: "Study", leaderId: 7, createdAt: t0, updatedAt: t0,
-  disbandedAt: null, isCurrentUserLeader: true, memberCount: 1 };
+  disbandedAt: null, isCurrentUserLeader: true, kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null, memberCount: 1 };
 const session = { id: 8, startedAt: t0, collectiveSeconds: 50, members: [member] };
 const party = { party: summary, members: [{ userId: 7, username: "timer", name: null, hunterRank: "E",
   avatarUrl: null, characterConfig: null, joinedAt: t0, isLeader: true }], activeSession: session };

@@ -9,7 +9,7 @@ import { parseStrictPositiveInt } from "@/lib/api-validation";
  * Body: { friendId: number }
  * Enforces:
  * - Caller must be an active member of the party.
- * - Party must not be disbanded or full (max 4).
+ * - Party must not be disbanded or full (max 200).
  * - Invitee must be a confirmed friend of the caller.
  * - Invitee must not be in an active party or already have a pending invite.
  */

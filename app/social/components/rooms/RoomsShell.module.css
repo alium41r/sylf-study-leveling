@@ -1447,7 +1447,10 @@
   min-width: 0;
   width: 100%;
   height: 100%;
+  /* The hub and chat layers slide by transform, never by scrolling. `clip` (unlike `hidden`) also refuses programmatic scrolls,
+     so a focus or scrollIntoView inside the off-screen chat layer can no longer drag the hub half off the screen. */
   overflow: hidden;
+  overflow: clip;
   overscroll-behavior: contain;
   background: var(--sr-ground);
   touch-action: pan-y;

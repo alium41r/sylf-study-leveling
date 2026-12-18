@@ -19,6 +19,7 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
   return (
     pathname === "/focus" ||
     pathname.startsWith("/focus/") ||
+    pathname.startsWith("/focus-party/") ||
     pathname === "/planner" ||
     pathname.startsWith("/planner/") ||
     pathname === "/system" ||

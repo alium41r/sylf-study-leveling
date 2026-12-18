@@ -27,11 +27,13 @@ import {
   buildServerInviteUrl,
   decodeServerInvite,
   exportServerToDsl,
+  isOfficialSylfInviteInput,
   parseServerDsl,
   type DslToken,
   type DslTokenType,
   type StudyServer,
 } from "@/lib/social-rooms";
+import { buildRealInviteLink, classifyInviteInput } from "@/lib/social-rooms/server-client";
 import styles from "./RoomsModals.module.css";
 
 function subscribeMobileMedia(onChange: () => void): () => void {
@@ -386,9 +388,24 @@ function ServerModalBody({
     [parsedDsl.categories]
   );
 
-  const decodedInvite = useMemo(() => {
+  const inviteInfo = useMemo<
+    | null
+    | { kind: "official" }
+    | { kind: "real"; code: string }
+    | { kind: "legacy"; decoded: Extract<ReturnType<typeof decodeServerInvite>, { ok: true }> }
+    | { kind: "error"; error: string }
+  >(() => {
     if (!inviteInput.trim()) return null;
-    return decodeServerInvite(inviteInput);
+    if (isOfficialSylfInviteInput(inviteInput)) return { kind: "official" };
+    const classified = classifyInviteInput(inviteInput);
+    if (classified.kind === "real") return { kind: "real", code: classified.code };
+    if (classified.kind === "legacy") {
+      const decoded = decodeServerInvite(inviteInput);
+      return decoded.ok
+        ? { kind: "legacy", decoded }
+        : { kind: "error", error: decoded.error };
+    }
+    return { kind: "error", error: "Invite codes are 8 letters and numbers." };
   }, [inviteInput]);
 
   const syncScroll = () => {
@@ -415,7 +432,7 @@ function ServerModalBody({
 
   const canSubmitFresh = freshName.trim().length > 0 && !busy;
   const canSubmitCode = parsedDsl.ok && !busy;
-  const canSubmitJoin = Boolean(decodedInvite?.ok) && !busy;
+  const canSubmitJoin = Boolean(inviteInfo && inviteInfo.kind !== "error") && !busy;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -451,7 +468,7 @@ function ServerModalBody({
       return;
     }
 
-    if (!decodedInvite?.ok) return;
+    if (!inviteInfo || inviteInfo.kind === "error") return;
     setBusy(true);
     try {
       const res = await onJoinByInvite(inviteInput.trim());
@@ -696,39 +713,45 @@ function ServerModalBody({
                 id={joinInputId}
                 type="text"
                 className={`${styles.input} ${styles.inputMono}`}
-                placeholder="https://sylf.app/social?invite=hTKzmak"
+                placeholder="ABCD2345 or https://sylf.app/social?invite=ABCD2345"
                 value={inviteInput}
                 onChange={(e) => setInviteInput(e.target.value)}
                 autoFocus
               />
             </div>
 
-            {decodedInvite &&
-              (decodedInvite.ok ? (
-                <div className={styles.previewCard}>
-                  <span className={styles.previewTitle}>
-                    {decodedInvite.server.name}
-                  </span>
-                  <span className={`${styles.previewMeta} tabular-nums`}>
-                    {decodedInvite.server.roles.length}{" "}
-                    {decodedInvite.server.roles.length === 1 ? "role" : "roles"} ·{" "}
-                    {decodedInvite.server.categories.length}{" "}
-                    {decodedInvite.server.categories.length === 1
-                      ? "category"
-                      : "categories"}{" "}
-                    ·{" "}
-                    {decodedInvite.server.categories.reduce(
-                      (sum, cat) => sum + cat.channels.length,
-                      0
-                    )}{" "}
-                    channels
-                  </span>
-                </div>
-              ) : (
-                <p className={styles.errorText} role="alert">
-                  {decodedInvite.error}
-                </p>
-              ))}
+            {inviteInfo?.kind === "error" && (
+              <p className={styles.errorText} role="alert">
+                {inviteInfo.error}
+              </p>
+            )}
+            {inviteInfo?.kind === "real" && (
+              <div className={styles.previewCard}>
+                <span className={styles.previewTitle}>Join with code {inviteInfo.code}</span>
+                <span className={styles.previewMeta}>
+                  You&apos;ll join the live server and see its channels and members.
+                </span>
+              </div>
+            )}
+            {inviteInfo?.kind === "official" && (
+              <div className={styles.previewCard}>
+                <span className={styles.previewTitle}>Sylf Official Server</span>
+                <span className={styles.previewMeta}>The official Sylf community server.</span>
+              </div>
+            )}
+            {inviteInfo?.kind === "legacy" && (
+              <div className={styles.previewCard}>
+                <span className={styles.previewTitle}>{inviteInfo.decoded.server.name}</span>
+                <span className={`${styles.previewMeta} tabular-nums`}>
+                  Older blueprint code: this creates your own server with{" "}
+                  {inviteInfo.decoded.server.categories.reduce(
+                    (sum, cat) => sum + cat.channels.length,
+                    0
+                  )}{" "}
+                  channels. Ask for a new invite link to join the live one.
+                </span>
+              </div>
+            )}
 
             {submitError && (
               <p className={styles.errorText} role="alert">
@@ -780,7 +803,7 @@ export function InviteExportModal({
 }: InviteExportModalProps) {
   const titleId = useId();
   const linkInputId = useId();
-  const [copiedKind, setCopiedKind] = useState<"link" | "code" | null>(null);
+  const [copiedKind, setCopiedKind] = useState<"link" | "invite" | "code" | null>(null);
 
   const inviteUrl = useMemo(() => {
     const resolvedOrigin =
@@ -788,9 +811,12 @@ export function InviteExportModal({
       (typeof window !== "undefined" && window.location.origin
         ? window.location.origin
         : "https://sylf.app");
-    return buildServerInviteUrl(server.inviteCode, resolvedOrigin);
+    return classifyInviteInput(server.inviteCode).kind === "real"
+      ? buildRealInviteLink(resolvedOrigin, server.inviteCode)
+      : buildServerInviteUrl(server.inviteCode, resolvedOrigin);
   }, [server.inviteCode, origin]);
 
+  const isRealInvite = classifyInviteInput(server.inviteCode).kind === "real";
   const dslCode = useMemo(() => exportServerToDsl(server), [server]);
 
   useEffect(() => {
@@ -799,7 +825,7 @@ export function InviteExportModal({
     return () => window.clearTimeout(timer);
   }, [copiedKind]);
 
-  const copyText = async (text: string, kind: "link" | "code") => {
+  const copyText = async (text: string, kind: "link" | "invite" | "code") => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKind(kind);
@@ -847,7 +873,7 @@ export function InviteExportModal({
       <div className={styles.body}>
         <div className={styles.field}>
           <label htmlFor={linkInputId} className={styles.label}>
-            Portable invite link
+            Invite link
           </label>
           <div className={styles.copyRow}>
             <input
@@ -868,6 +894,30 @@ export function InviteExportModal({
             </button>
           </div>
         </div>
+
+        {isRealInvite && (
+          <div className={styles.field}>
+            <span className={styles.label}>Invite code</span>
+            <div className={styles.copyRow}>
+              <input
+                type="text"
+                readOnly
+                aria-label="Invite code"
+                className={`${styles.input} ${styles.inputMono}`}
+                value={server.inviteCode}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                onClick={() => void copyText(server.inviteCode, "invite")}
+              >
+                {copiedKind === "invite" ? <Check size={14} /> : <Copy size={14} />}
+                {copiedKind === "invite" ? "Copied" : "Copy"}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className={styles.field}>
           <div className={styles.labelRow}>

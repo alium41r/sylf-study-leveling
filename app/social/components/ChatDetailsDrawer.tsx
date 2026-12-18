@@ -359,7 +359,7 @@ export function ChatDetailsDrawer({
           <motion.div
             variants={backdropVariants}
             onClick={onClose}
-            className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,rgba(0,0,0,0.55)))] backdrop-blur-sm"
+            className="absolute inset-0 bg-[var(--aloft-scrim,var(--overlay-bg,color-mix(in_srgb,#000_55%,transparent)))] backdrop-blur-sm"
             aria-hidden="true"
           />
 
@@ -466,7 +466,7 @@ export function ChatDetailsDrawer({
                   <div className="p-4 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5 text-[var(--aloft-ink,var(--text-primary))] text-xs font-bold font-['Rajdhani']">
-                        {isMuted ? <BellOff className="w-4 h-4 text-[var(--aloft-critical,var(--status-red,#f43f5e))]" /> : <Bell className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]" />}
+                        {isMuted ? <BellOff className="w-4 h-4 text-[var(--aloft-critical,var(--status-red))]" /> : <Bell className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]" />}
                         <span>Mute Notifications</span>
                       </div>
                       <button
@@ -551,7 +551,7 @@ export function ChatDetailsDrawer({
                             <button
                               type="button"
                               onClick={handleSaveGroupName}
-                              className="p-1 text-[var(--aloft-positive,var(--status-green,#22c55e))] hover:opacity-80"
+                              className="p-1 text-[var(--aloft-positive,var(--status-green))] hover:opacity-80"
                             >
                               <Check className="w-4 h-4" />
                             </button>
@@ -674,7 +674,7 @@ export function ChatDetailsDrawer({
                                   <button
                                     type="button"
                                     onClick={() => setPreviewAvatarUrl("")}
-                                    className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-rose-500/20 border border-[var(--aloft-line,var(--border-subtle))] hover:border-rose-500/40 text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-rose-500 transition-all"
+                                    className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-2 flex items-center justify-center rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-[var(--aloft-critical,var(--status-red))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-critical,var(--status-red))] transition-all"
                                     title="Clear chosen file"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
@@ -701,7 +701,7 @@ export function ChatDetailsDrawer({
                                 <button
                                   type="button"
                                   onClick={() => setPreviewAvatarUrl("")}
-                                  className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-rose-500/20 border border-[var(--aloft-line,var(--border-subtle))] hover:border-rose-500/40 text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-rose-500 transition-all"
+                                  className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-2 flex items-center justify-center rounded-xl bg-[var(--aloft-raised,var(--surface-2))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] border border-[var(--aloft-line,var(--border-subtle))] hover:border-[var(--aloft-critical,var(--status-red))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-critical,var(--status-red))] transition-all"
                                   title="Clear URL"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -717,7 +717,7 @@ export function ChatDetailsDrawer({
                                 type="button"
                                 disabled={isSavingAvatar}
                                 onClick={handleRemoveAvatar}
-                                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
+                                className="px-3 py-1.5 rounded-lg bg-[var(--aloft-critical-wash,var(--aloft-hover))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] border border-[var(--aloft-critical,var(--status-red))] text-[var(--aloft-critical,var(--status-red))] text-xs font-['Rajdhani'] font-bold uppercase tracking-wider transition-all flex items-center gap-1 disabled:opacity-50"
                               >
                                 <Trash2 className="w-3 h-3" />
                                 <span>Remove Image</span>
@@ -819,7 +819,7 @@ export function ChatDetailsDrawer({
                               <button
                                 type="button"
                                 onClick={() => onRemoveMember(p.id)}
-                                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded flex items-center justify-center text-rose-500 opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:bg-rose-500/20 transition-all text-xs shrink-0"
+                                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 p-1.5 rounded flex items-center justify-center text-[var(--aloft-critical,var(--status-red))] opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] transition-all text-xs shrink-0"
                                 title="Remove member from group"
                                 aria-label={`Remove ${p.name || p.username}`}
                               >
@@ -856,7 +856,7 @@ export function ChatDetailsDrawer({
                         {visibleSearchResults.map((res) => (
                           <div
                             key={res.id}
-                            className="p-2 rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between text-xs"
+                            className="min-h-11 min-w-11 md:min-h-0 md:min-w-0 p-2 flex items-center justify-center rounded-xl bg-[var(--aloft-raised,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))] flex items-center justify-between text-xs"
                           >
                             <span className="font-['Rajdhani'] font-semibold text-[var(--aloft-ink,var(--text-primary))] truncate pr-2">
                               {res.name || res.username} (@{res.username})
@@ -883,7 +883,7 @@ export function ChatDetailsDrawer({
                     <button
                       type="button"
                       onClick={onLeaveGroup}
-                      className="w-full py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-['Rajdhani'] font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
+                      className="w-full py-3 min-h-11 rounded-xl bg-[var(--aloft-critical-wash,var(--aloft-hover))] hover:bg-[var(--aloft-critical-wash,var(--aloft-hover))] border border-[var(--aloft-critical,var(--status-red))] text-[var(--aloft-critical,var(--status-red))] font-['Rajdhani'] font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-colors"
                     >
                       <LogOut className="w-4 h-4" />
                       <span>LEAVE GROUP</span>

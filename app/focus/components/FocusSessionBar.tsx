@@ -44,6 +44,7 @@ export const FocusSessionBar = memo(function FocusSessionBar({
       role="group"
       aria-label="Focus session"
       data-testid="focus-session-bar"
+      data-focus-session-bar=""
     >
       <span
         className={styles.status}

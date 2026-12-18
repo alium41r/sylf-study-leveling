@@ -8,6 +8,9 @@ export interface KeyboardChangeDetail {
   viewportHeight: number;
 }
 
+/** Consumers share the global CSS vars; only the last one to unmount resets them. */
+let activeConsumers = 0;
+
 function isEditableFocused(): boolean {
   if (typeof document === "undefined") return false;
   const el = document.activeElement;
@@ -34,6 +37,7 @@ export function useVisualViewportKeyboard(enabled: boolean): void {
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
 
+    activeConsumers += 1;
     const root = document.documentElement;
     const vv = window.visualViewport;
 
@@ -132,7 +136,8 @@ export function useVisualViewportKeyboard(enabled: boolean): void {
       window.removeEventListener("orientationchange", scheduleSync);
       document.removeEventListener("focusin", scheduleSync);
       document.removeEventListener("focusout", scheduleSync);
-      resetStyles();
+      activeConsumers = Math.max(0, activeConsumers - 1);
+      if (activeConsumers === 0) resetStyles();
     };
   }, [enabled]);
 }

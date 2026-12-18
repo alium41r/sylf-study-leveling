@@ -12,6 +12,7 @@
 
 import { selectedCompanionsForUsers } from "./pixel-companion-service";
 import { prisma } from "@/lib/prisma";
+import { MAX_STUDY_ROOM_MEMBERS } from "./study-rooms/contracts";
 import type {
   FocusTimerState,
   FocusPartyMemberView,
@@ -57,13 +58,30 @@ export function mapFocusPartyError(err: unknown): FocusPartyError {
     raw.includes("PARTY_FULL") ||
     raw.includes("FOCUS_PARTY_FULL") ||
     msg.includes("party is full") ||
+    msg.includes("maximum 200 members") ||
     msg.includes("maximum 4 members") ||
     msg.includes("max 4")
   ) {
     return {
       code: "PARTY_FULL",
-      message: "This Focus Party has reached its maximum capacity of 4 members.",
+      message: "This room is full.",
       statusCode: 409,
+    };
+  }
+
+  if (raw.includes("STUDY_ROOM_SCOPE_FORBIDDEN") || raw.includes("SCOPE_FORBIDDEN")) {
+    return {
+      code: "SCOPE_FORBIDDEN",
+      message: "You can't join this study room.",
+      statusCode: 403,
+    };
+  }
+
+  if (raw.includes("STUDY_ROOM_SCOPE_NOT_FOUND") || raw.includes("SCOPE_NOT_FOUND")) {
+    return {
+      code: "SCOPE_NOT_FOUND",
+      message: "This study room doesn't exist any more.",
+      statusCode: 404,
     };
   }
 
@@ -225,7 +243,7 @@ export async function createParty(
 }
 
 /**
- * Joins an existing Focus Party (enforces invitation and max 4 capacity).
+ * Joins an existing Focus Party (invite for private parties, scope membership for study rooms; 200-member ceiling).
  */
 export async function joinParty(
   partyId: number,
@@ -511,6 +529,10 @@ export async function getUserActiveParty(
       : null,
     isCurrentUserLeader: membership.party.leaderId === userId,
     memberCount: membership.party._count.members,
+    kind: membership.party.kind as FocusPartySummaryView["kind"],
+    conversationId: membership.party.conversationId,
+    serverId: membership.party.serverId,
+    channelId: membership.party.channelId,
   };
 }
 
@@ -630,8 +652,8 @@ export async function inviteFriend(
   const memberCount = await prisma.focusPartyMember.count({
     where: { partyId },
   });
-  if (memberCount >= 4) {
-    throw new Error("Party is full (maximum 4 members)");
+  if (memberCount >= MAX_STUDY_ROOM_MEMBERS) {
+    throw new Error(`Party is full (maximum ${MAX_STUDY_ROOM_MEMBERS} members)`);
   }
 
   // 6. Check for duplicate pending invite
@@ -693,7 +715,7 @@ export async function respondToInvite(
     throw new Error("Invite does not have an associated partyId");
   }
 
-  // Join party (enforces max 4 capacity and sets status to ACCEPTED)
+  // Join party (enforces capacity and sets status to ACCEPTED)
   await joinParty(invite.partyId, userId);
 
   return { success: true, partyId: invite.partyId };

@@ -7,6 +7,10 @@ import { ArrowLeft, Search, Info, X, Users } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { MOTION_DURATION, MOTION_EASE } from "@/lib/motion";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
+import { StudyTogetherButton } from "@/app/social/components/study/StudyTogetherButton";
+import { useStudyTogether } from "@/app/hooks/useStudyTogether";
+import { useStudyRoomOccupancy } from "@/app/hooks/useStudyRoomOccupancy";
+import { studyRoomScopeKey, type StudyRoomScope } from "@/lib/study-rooms/contracts";
 
 export interface ParticipantProfile {
   id: number;
@@ -93,6 +97,15 @@ export function ChatHeader({
   const rankStyle = getRankColorStyles(otherParticipant?.hunterRank || "E");
   const reducedMotion = useReducedMotion() ?? false;
   const { simple } = useSuperSimple();
+
+  const studyScope: StudyRoomScope = conversation.isGroup
+    ? { kind: "group", conversationId: conversation.id }
+    : { kind: "dm", conversationId: conversation.id };
+  const { start: startStudy, pendingKey, error: studyError } = useStudyTogether();
+  const { rooms } = useStudyRoomOccupancy({ conversationIds: [conversation.id] });
+  const studyKey = studyRoomScopeKey(studyScope);
+  const studyRoom = rooms.get(studyKey);
+  const studyCount = studyRoom?.count ?? 0;
 
   return (
     <div
@@ -205,7 +218,16 @@ export function ChatHeader({
               </div>
 
               <div data-simple-text="secondary" className="text-[11px] font-bold font-['Rajdhani'] text-[var(--aloft-ink-faint,var(--text-muted))] truncate flex items-center gap-1.5 mt-0.5 md:mt-1">
-                {conversation.isGroup ? (
+                {studyError ? (
+                  <span role="alert" className="text-[color:var(--aloft-critical,var(--status-red,#ef4444))] truncate">
+                    {studyError}
+                  </span>
+                ) : studyCount > 0 ? (
+                  <span className="text-[color:var(--aloft-positive,var(--status-green,#10b981))] flex items-center gap-1 font-semibold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--aloft-positive,var(--status-green,#10b981))] inline-block" />
+                    {studyCount} studying
+                  </span>
+                ) : conversation.isGroup ? (
                   <span>
                     {conversation.participants.length} members ·{" "}
                     <span className="text-[color:var(--aloft-positive,var(--status-green,#10b981))] font-semibold">{onlineCount} online</span>
@@ -224,7 +246,12 @@ export function ChatHeader({
         </div>
 
         {/* Right Tools: Search & Details Drawer Toggle */}
-        <div className="flex items-center gap-1 md:gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 md:gap-1.5 shrink-0">
+          <StudyTogetherButton
+            onClick={() => void startStudy(studyScope)}
+            loading={pendingKey === studyKey}
+            count={studyCount}
+          />
           <button
             type="button"
             data-simple-hide

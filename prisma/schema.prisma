@@ -242,6 +242,10 @@ model User {
   resourceAnnotations    ResourceAnnotation[]
   resourceFileOpens      ResourceFileOpen[]
   resourceWorksheets     ResourceWorksheet[]
+  studyServersOwned      StudyServer[]          @relation("StudyServerOwner")
+  studyServerMembers     StudyServerMember[]
+  studyServerMessages    StudyServerMessage[]
+  studyServerBans        StudyServerBan[]
   resourceLibraryFolders ResourceLibraryFolder[]
   resourceLibraryItems   ResourceLibraryItem[]
   resourceAttempts       ResourceQuestionAttempt[]
@@ -267,6 +271,7 @@ model User {
   receivedInvites     SessionInvite[]           @relation("receivedInvites")
   ledParties          FocusParty[]              @relation("partyLeader")
   partyMemberships    FocusPartyMember[]
+  focusPartyMessages  FocusPartyMessage[]
   sessionMemberships  FocusSessionMember[]
 
   // Progression & Cognitive Stats Engine
@@ -933,6 +938,7 @@ model Conversation {
 
   participants ConversationParticipant[]
   messages     Message[]
+  focusParties FocusParty[]
 }
 
 model ConversationParticipant {
@@ -991,12 +997,39 @@ model FocusParty {
   updatedAt   DateTime  @default(now()) @updatedAt
   disbandedAt DateTime?
 
+  /// PRIVATE | DM | GROUP | SERVER (CHECK constraint in the 20261218000000_study_rooms migration)
+  kind           String        @default("PRIVATE")
+  conversationId Int?
+  /// No FK: the official server (srv-sylf-official) is not a table row.
+  serverId       String?
+  channelId      String?
+  conversation   Conversation? @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
   members  FocusPartyMember[]
   sessions FocusSession[]
   invites  SessionInvite[]
+  messages FocusPartyMessage[]
 
   @@index([leaderId])
   @@index([disbandedAt])
+  // Partial unique indexes (one active room per scope) live in the migration:
+  //   FocusParty_active_conversation_key ("conversationId") WHERE "conversationId" IS NOT NULL AND "disbandedAt" IS NULL
+  //   FocusParty_active_channel_key ("serverId", "channelId") WHERE both NOT NULL AND "disbandedAt" IS NULL
+}
+
+/// Study room chat. RLS: visible to current party members (migration 20261218000000_study_rooms).
+model FocusPartyMessage {
+  id        Int        @id @default(autoincrement())
+  partyId   Int
+  senderId  Int
+  /// CHECK char_length 1..1000 in the migration
+  content   String
+  createdAt DateTime   @default(now())
+  party     FocusParty @relation(fields: [partyId], references: [id], onDelete: Cascade)
+  sender    User       @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([partyId, id])
+  @@index([senderId])
 }
 
 model FocusPartyMember {
@@ -2045,4 +2078,71 @@ model ResourceQuestionAttempt {
 
   @@index([userId, createdAt])
   @@index([partId])
+}
+
+/// A user-created study server (lib/social-rooms/server/study-server-service.ts). Channels live in `categories`.
+model StudyServer {
+  id          String               @id
+  name        String
+  icon        String?
+  accentHex   String?
+  description String?
+  ownerId     Int
+  inviteCode  String               @unique
+  categories  Json                 @default("[]")
+  roles       Json                 @default("[]")
+  nicknames   Json                 @default("{}")
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  owner       User                 @relation("StudyServerOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members     StudyServerMember[]
+  messages    StudyServerMessage[]
+  bans        StudyServerBan[]
+
+  @@index([ownerId])
+}
+
+model StudyServerMember {
+  id       Int         @id @default(autoincrement())
+  serverId String
+  userId   Int
+  /// owner | admin | member (CHECK constraint in the migration)
+  role     String      @default("member")
+  nickname String?
+  joinedAt DateTime    @default(now())
+  server   StudyServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, userId])
+  @@index([userId])
+}
+
+/// Removed (kicked) users; joinServerByInvite refuses them until an owner/admin unbans. No grants, RLS on.
+model StudyServerBan {
+  id         Int         @id @default(autoincrement())
+  serverId   String
+  userId     Int
+  bannedById Int
+  createdAt  DateTime    @default(now())
+  server     StudyServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([serverId, userId])
+  @@index([userId])
+}
+
+model StudyServerMessage {
+  id        Int         @id @default(autoincrement())
+  serverId  String
+  channelId String
+  senderId  Int
+  content   String
+  replyToId Int?
+  editedAt  DateTime?
+  deletedAt DateTime?
+  createdAt DateTime    @default(now())
+  server    StudyServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, channelId, id])
 }

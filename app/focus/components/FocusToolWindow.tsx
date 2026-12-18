@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useFocusTools, TOOL_CONFIG, ToolType, type DockEdge } from "./FocusToolsContext";
 import { useToolWindowManager, ManagedToolWindow, SafeBounds } from "../hooks/useToolWindowManager";
 import FocusEdgeToolStrip from "./FocusEdgeToolStrip";
+import FocusToolSheet from "./FocusToolSheet";
 import CalculatorTool from "./tools/CalculatorTool";
 import AiAssistantTool from "./tools/AiAssistantTool";
 import AudioMixerTool from "./tools/AudioMixerTool";
@@ -522,8 +523,10 @@ function FloatingWindowItem({
           : toolId === "calculator" && !hasCustomSize && !isMaximized
           ? "auto"
           : `${rect.height}px`,
-        maxHeight: isMaximized ? "100dvh" : isMobile ? "92vh" : "calc(100vh - 80px)",
+        maxHeight: isMaximized ? "100dvh" : isMobile ? "100dvh" : "calc(100vh - 80px)",
         zIndex: rect.zIndex,
+        paddingTop: isMobile && isMaximized ? "env(safe-area-inset-top, 0px)" : undefined,
+        paddingBottom: isMobile && isMaximized ? "env(safe-area-inset-bottom, 0px)" : undefined,
         pointerEvents: "auto",
         display: isMinimized || isDocked ? "none" : "flex",
       }}
@@ -758,7 +761,7 @@ function FloatingWindowItem({
             </FocusScalePopover>
 
             {/* Dock-to-Side Picker */}
-            <div ref={dockMenuRef} className="relative">
+            <div ref={dockMenuRef} className="relative max-md:hidden">
               <button
                 type="button"
                 data-testid={`tool-dock-menu-${toolId}`}
@@ -824,7 +827,7 @@ function FloatingWindowItem({
                 onToggleHeaderCollapsed(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer max-md:hidden"
               title="Hide top toolbar"
               aria-label={`Hide ${currentConfig.title} toolbar`}
             >
@@ -839,7 +842,7 @@ function FloatingWindowItem({
                 onToggleMinimized(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-bg-abyss hover:text-text-primary transition-colors cursor-pointer max-md:hidden"
               title={isMinimized ? "Restore Window" : "Minimize Window"}
               aria-label={isMinimized ? `Restore ${currentConfig.title}` : `Minimize ${currentConfig.title}`}
             >
@@ -858,7 +861,7 @@ function FloatingWindowItem({
                 onToggleMaximize(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+              className={`p-1.5 max-md:p-3 rounded-lg transition-colors cursor-pointer ${
                 isMaximized
                   ? "bg-accent-primary/20 text-accent-text-light"
                   : "hover:bg-bg-abyss hover:text-text-primary"
@@ -881,7 +884,7 @@ function FloatingWindowItem({
                 onClose(toolId);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-lg hover:bg-red-500/20 hover:text-red-400 transition-colors cursor-pointer"
+              className="p-1.5 max-md:p-3 rounded-lg hover:bg-red-500/20 hover:text-red-400 transition-colors cursor-pointer"
               title={`Close ${currentConfig.title} Window`}
               aria-label={`Close ${currentConfig.title} Window`}
             >
@@ -1322,6 +1325,22 @@ export default function FocusToolWindow() {
     [managedWindows, getSafeBounds, getWorkspaceRect, undockTool, updateWindowPosition, dockToolToEdge]
   );
 
+  // Phones show one tool at a time as a bottom sheet; a maximized tool keeps the full-screen window.
+  const user = useOptionalUser();
+  const mobileSwitcherTools = useMemo(
+    () =>
+      (["calculator", "ai", "audio", "notes", "formulas", "resources"] as const).filter(
+        (t) => (t !== "resources" || user?.resources === "approved") && !(sylvieInvisible && t === "ai")
+      ),
+    [user?.resources, sylvieInvisible]
+  );
+  const mobileSheetTool = useMemo(() => {
+    if (!isMobile) return null;
+    const visible = windowTools.filter((t) => !minimizedTools[t] && !maximizedTools[t] && !dockedTools[t]);
+    if (windowActiveTool && visible.includes(windowActiveTool)) return windowActiveTool;
+    return visible.at(-1) ?? null;
+  }, [isMobile, windowTools, windowActiveTool, minimizedTools, maximizedTools, dockedTools]);
+
   const hasFullscreenWindow = managedWindows.some(
     (w) => w.isMaximized && !w.isMinimized && !w.isDocked
   );
@@ -1334,8 +1353,25 @@ export default function FocusToolWindow() {
         } overflow-hidden`}
         aria-live="polite"
       >
+        {isMobile && (
+          <PresenceWrapper>
+            {mobileSheetTool && (
+              <FocusToolSheet
+                key="mobile-tool-sheet"
+                toolId={mobileSheetTool}
+                switcherTools={mobileSwitcherTools}
+                openToolIds={windowTools}
+                textScale={textScales[mobileSheetTool] ?? DEFAULT_SCALE}
+                onTextScaleChange={handleTextScaleChange}
+                onSwitch={openTool}
+                onClose={closeTool}
+                onMaximize={toggleMaximizeTool}
+              />
+            )}
+          </PresenceWrapper>
+        )}
         <PresenceWrapper>
-          {managedWindows.map((windowData) => (
+          {managedWindows.filter((w) => !isMobile || w.isMaximized).map((windowData) => (
             <FloatingWindowItem
               key={windowData.toolId}
               windowData={windowData}
@@ -1370,7 +1406,7 @@ export default function FocusToolWindow() {
       <FocusEdgeToolStrip
         dockedOrder={dockedOrder}
         activeSnapEdge={activeSnapEdge}
-        hidden={hasFullscreenWindow}
+        hidden={hasFullscreenWindow || isMobile}
         onClickTool={undockTool}
         onCloseTool={closeTool}
         onUndockAll={undockAllFromEdge}

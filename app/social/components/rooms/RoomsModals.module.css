@@ -1648,3 +1648,177 @@
     transform: translateY(0);
   }
 }
+
+/* ─── Study rooms & group creation (study-together) ─────────────────── */
+
+.roomNameWrap {
+  position: relative;
+}
+
+.roomNameIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--aloft-ink-faint, var(--text-muted));
+  pointer-events: none;
+}
+
+.roomNameInput {
+  padding-left: 36px;
+  min-height: var(--aloft-control-touch, 44px);
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pickChip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--aloft-control-touch, 44px);
+  padding: 0 14px;
+  border-radius: var(--aloft-radius-full, 999px);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pickChip:hover {
+  background: var(--aloft-hover, var(--chip-bg));
+}
+
+.pickChipOn {
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  border-color: var(--aloft-accent-line, var(--accent-primary));
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+}
+
+.memberChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.memberChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--aloft-radius-full, 999px);
+  border: 1px solid var(--aloft-accent-line, var(--accent-primary));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.memberChipX {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.memberChipX:hover {
+  background: var(--aloft-hover, var(--chip-bg));
+}
+
+.minHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--aloft-ink-faint, var(--text-muted));
+}
+
+@media (max-width: 767px) {
+  .motionDialog.dialogMd:has([data-new-message-sheet]) {
+    height: 92dvh;
+    max-height: 92dvh;
+  }
+
+  [data-new-message-sheet] .friendRow,
+  [data-new-message-sheet] .btnPrimary,
+  [data-new-message-sheet] .btnSecondary {
+    min-height: var(--aloft-control-touch, 44px);
+  }
+
+  [data-new-message-sheet] .input {
+    min-height: var(--aloft-control-touch, 44px);
+    font-size: 16px;
+  }
+
+  [data-new-message-sheet] .friendList {
+    max-height: none;
+    overflow: visible;
+  }
+
+  [data-new-message-sheet] .footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--aloft-float, var(--surface-1));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--aloft-line, var(--border-subtle));
+  }
+}
+
+/* ─── Study-room manage dialogs (rename / delete) ─────────────────── */
+
+.dialogSm {
+  width: min(400px, calc(100vw - 24px));
+}
+
+.btnCritical,
+.btnCritical:hover:not(:disabled) {
+  background: var(--aloft-critical, var(--accent-red, #ef4444));
+  color: var(--aloft-critical-on, var(--aloft-accent-on, #fff));
+  border-color: transparent;
+}
+
+.btnCritical:focus-visible {
+  outline-color: var(--aloft-critical, var(--accent-red, #ef4444));
+}
+
+.manageBody {
+  gap: 10px;
+}
+
+@media (max-width: 767px) {
+  .motionDialog.dialogSm {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 90dvh;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+
+  .manageInput {
+    min-height: var(--aloft-control-touch, 44px);
+    font-size: 16px;
+  }
+
+  .manageFooter {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .manageBtn {
+    flex: 1 1 0;
+    min-height: var(--aloft-control-touch, 44px);
+  }
+}

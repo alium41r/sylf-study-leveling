@@ -1,0 +1,509 @@
+/* Phone presentation of the Focus tools: one bottom sheet per tool, a launcher sheet, and the compact trigger.
+   Desktop windows and the floating dock are untouched; none of this renders at 768px and wider. */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: auto;
+  background: color-mix(in srgb, #000 52%, transparent);
+}
+
+/* ── Sheet shell ─────────────────────────────────────────── */
+.sheet {
+  --sheet-top-gap: calc(env(safe-area-inset-top, 0px) + 8px);
+  --sheet-target: 56dvh;
+  --sheet-cap: calc(100dvh - var(--sheet-top-gap));
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 51;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: min(var(--sheet-target), var(--sheet-max, var(--sheet-cap)));
+  max-height: min(var(--sheet-cap), var(--sheet-max, var(--sheet-cap)));
+  overflow: hidden;
+  color: var(--aloft-ink, var(--text-primary));
+  background: var(--aloft-glass-fill, var(--aloft-float, var(--bg-panel)));
+  background-image: var(--aloft-glass-sheen, none);
+  -webkit-backdrop-filter: var(--aloft-glass-filter, none);
+  backdrop-filter: var(--aloft-glass-filter, none);
+  border: var(--aloft-border-float, 1px) solid var(--aloft-glass-rim, var(--aloft-line, var(--border-subtle)));
+  border-bottom: 0;
+  border-radius: var(--aloft-radius-xl, 24px) var(--aloft-radius-xl, 24px) 0 0;
+  box-shadow: var(--aloft-shadow-float, 0 -12px 40px color-mix(in srgb, #000 28%, transparent));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transition: height var(--aloft-duration-settle, 0.24s) var(--aloft-ease-settle, ease);
+  overscroll-behavior: contain;
+  font-family: var(--aloft-font-interface, inherit);
+}
+.sheet[data-snap="full"] {
+  --sheet-target: var(--sheet-cap);
+}
+.sheet[data-dragging="true"] {
+  transition: none;
+}
+
+.grabber {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  cursor: grab;
+  touch-action: none;
+}
+.grabber::before {
+  content: "";
+  width: 40px;
+  height: 4px;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-line-strong, var(--border-active));
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 8px 4px 14px;
+  touch-action: none;
+}
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--aloft-ink, var(--text-primary));
+}
+.title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.titleIcon {
+  flex: none;
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+}
+.headerActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+/* The tool's own title-bar controls (Sylvie's chat and history buttons) are portaled in here. */
+.headerSlot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.headerSlot:empty {
+  display: none;
+}
+
+.iconBtn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--aloft-control-touch, 44px);
+  height: var(--aloft-control-touch, 44px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background var(--aloft-duration-settle, 0.2s) var(--aloft-ease-settle, ease), color var(--aloft-duration-settle, 0.2s) var(--aloft-ease-settle, ease);
+}
+.iconBtn:active,
+.iconBtn[aria-pressed="true"],
+.iconBtn[aria-expanded="true"] {
+  background: var(--aloft-selected, var(--bg-abyss));
+  color: var(--aloft-ink, var(--text-primary));
+}
+.iconBtn:focus-visible,
+.pill:focus-visible,
+.row:focus-visible,
+.trigger:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline-offset: 2px;
+}
+.closeBtn:active {
+  color: var(--aloft-critical, var(--accent-primary));
+}
+
+/* ── Tool switcher ───────────────────────────────────────── */
+.switcher {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
+}
+.switcher::-webkit-scrollbar {
+  display: none;
+}
+.pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--aloft-control-touch, 44px);
+  padding: 0 14px;
+  border-radius: var(--aloft-radius-full, 999px);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pill[aria-current="true"] {
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  border-color: var(--aloft-accent-line, var(--accent-primary-mid));
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+}
+.pill:active {
+  background: var(--aloft-hover, var(--bg-abyss));
+}
+
+/* ── Tool content ────────────────────────────────────────── */
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+.bodyInner {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Tools were written for a floating window on a desktop. On a phone, lift their text to a legible size, give every
+   control a thumb-sized target, stop iOS zooming into fields, and take away the hover-only lifts. */
+.bodyInner :global(textarea),
+.bodyInner :global(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])),
+.bodyInner :global(select) {
+  font-size: 16px !important;
+}
+.bodyInner :global(button:not([class*="btn-calc"])),
+.bodyInner :global(select),
+.bodyInner :global([role="button"]),
+.bodyInner :global([role="tab"]) {
+  min-height: 40px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bodyInner :global(button:not([class*="btn-calc"])) {
+  min-width: 40px;
+}
+.bodyInner :global([class*="text-[9px]"]),
+.bodyInner :global([class*="text-[10px]"]),
+.bodyInner :global([class*="text-[11px]"]) {
+  font-size: 12px !important;
+  line-height: 1.4;
+}
+.bodyInner :global(input[type="range"]) {
+  width: 100%;
+  min-height: 32px;
+  touch-action: pan-y;
+}
+.bodyInner :global(input[type="range"])::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+}
+.bodyInner :global(input[type="range"])::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+}
+.bodyInner :global(img),
+.bodyInner :global(canvas),
+.bodyInner :global(svg:not([class*="w-"]):not([class*="h-"])) {
+  max-width: 100%;
+}
+.bodyInner :global(pre),
+.bodyInner :global(table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (hover: none) {
+  .bodyInner :global(button:hover) {
+    transform: none !important;
+  }
+}
+
+/* ── Launcher sheet ──────────────────────────────────────── */
+.launcherScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sectionLabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--aloft-ink-faint, var(--text-muted));
+}
+.toolGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (min-width: 560px) {
+  .toolGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.toolCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 88px;
+  min-width: 0;
+  padding: 12px;
+  text-align: left;
+  border-radius: var(--aloft-radius-lg, 16px);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  background: var(--aloft-plane, var(--bg-panel));
+  color: var(--aloft-ink, var(--text-primary));
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.toolCard:active {
+  background: var(--aloft-hover, var(--bg-abyss));
+}
+.toolCard[data-active="true"] {
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  border-color: var(--aloft-accent-line, var(--accent-primary-mid));
+}
+.toolIcon {
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+}
+.toolName {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+.toolHint {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--aloft-ink-faint, var(--text-muted));
+}
+.toolBadge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 2px 8px;
+  border-radius: var(--aloft-radius-full, 999px);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  color: var(--aloft-accent-ink, var(--accent-text-light));
+}
+.optionList {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 16px);
+  background: var(--aloft-plane, var(--bg-panel));
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 8px 6px 14px;
+}
+.row + .row {
+  border-top: 1px solid var(--aloft-line, var(--border-subtle));
+}
+.rowIcon {
+  flex: none;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.rowText {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.switchBtn {
+  flex: none;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--aloft-radius-full, 999px);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.switchBtn[aria-pressed="true"] {
+  background: var(--aloft-accent, var(--accent-primary));
+  border-color: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, #fff);
+}
+.switchBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--aloft-caution, var(--text-muted));
+}
+
+/* ── Compact trigger (replaces the draggable dock pill on phones) ── */
+.trigger {
+  position: fixed;
+  z-index: 45;
+  /* Sits inside the 3.5rem dock row that --focus-bottom-reserve keeps clear, never over the timer. */
+  bottom: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px 0 14px;
+  border-radius: var(--aloft-radius-full, 999px);
+  border: var(--aloft-border-float, 1px) solid var(--aloft-glass-rim, var(--aloft-line, var(--border-subtle)));
+  background: var(--aloft-glass-fill, var(--aloft-float, var(--bg-panel)));
+  -webkit-backdrop-filter: var(--aloft-glass-filter, none);
+  backdrop-filter: var(--aloft-glass-filter, none);
+  box-shadow: var(--aloft-shadow-float, 0 8px 24px color-mix(in srgb, #000 25%, transparent));
+  color: var(--aloft-ink, var(--text-primary));
+  font-family: var(--aloft-font-interface, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.trigger[data-anchor="right"] {
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+}
+.trigger[data-anchor="left"] {
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+}
+.trigger[data-anchor="center"] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.trigger[data-busy="true"] {
+  background: var(--aloft-accent, var(--accent-primary));
+  border-color: var(--aloft-accent, var(--accent-primary));
+  color: var(--aloft-accent-on, #fff);
+}
+.triggerCount {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-inverse, var(--accent-primary));
+  color: var(--aloft-inverse-on, #fff);
+  font-size: 11px;
+  font-weight: 700;
+}
+.triggerDot {
+  position: absolute;
+  top: 8px;
+  left: 28px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aloft-positive, var(--accent-primary));
+}
+/* Landscape phones are short: the trigger drops to an icon so it stays clear of the timer controls. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .trigger {
+    width: 48px;
+    padding: 0;
+    justify-content: center;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+  .triggerLabel,
+  .triggerCount {
+    display: none;
+  }
+  .sheet {
+    --sheet-target: var(--sheet-cap);
+    left: 50%;
+    right: auto;
+    width: min(100%, 640px);
+    translate: -50% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet {
+    transition: none;
+  }
+}
+
+.headerSlot :global(button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--aloft-control-touch, 44px);
+  min-height: var(--aloft-control-touch, 44px);
+  border-radius: var(--aloft-radius-full, 999px);
+}
+.bodyInner > :global(*) {
+  min-height: 0;
+  min-width: 0;
+}

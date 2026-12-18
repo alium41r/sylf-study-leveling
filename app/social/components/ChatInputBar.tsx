@@ -92,7 +92,7 @@ export function ChatInputBar({
 
   // Click outside to close emoji picker or quick insert popover
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
         setShowEmojiPicker(false);
       }
@@ -101,9 +101,9 @@ export function ChatInputBar({
       }
     };
     if (showEmojiPicker || showQuickInsert) {
-      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("pointerdown", handleClickOutside);
     }
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("pointerdown", handleClickOutside);
   }, [showEmojiPicker, showQuickInsert]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -179,7 +179,7 @@ export function ChatInputBar({
                   type="button"
                   onClick={onCancelReply}
                   aria-label="Cancel reply"
-                  className="p-1 rounded-md text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] shrink-0 cursor-pointer"
+                  className="flex h-9 w-9 -my-1.5 -mr-1.5 items-center justify-center rounded-full text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] shrink-0 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -199,7 +199,7 @@ export function ChatInputBar({
             exit={reducedMotion ? undefined : { opacity: 0, y: 8, scale: 0.94 }}
             transition={MOTION_SPRING.popover}
             style={{ transformOrigin: "bottom left" }}
-            className="absolute bottom-full left-2.5 sm:left-4 mb-2 w-[min(280px,calc(100vw-1.5rem))] rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised,var(--surface-1))))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-1.5 flex flex-col gap-0.5"
+            className="absolute bottom-full left-2.5 sm:left-4 mb-2 w-[min(280px,calc(100%-1rem))] rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised,var(--surface-1))))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-1.5 flex flex-col gap-0.5"
           >
             {QUICK_INSERTS.map((item) => {
               const Icon = item.icon;
@@ -208,7 +208,7 @@ export function ChatInputBar({
                   key={item.id}
                   type="button"
                   onClick={() => handleInsertTemplate(item.template)}
-                  className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl text-left text-xs font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors cursor-pointer"
+                  className="flex items-center gap-2.5 w-full px-3 py-3 min-h-11 rounded-xl text-left text-sm md:text-xs font-medium text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] transition-colors cursor-pointer"
                 >
                   <Icon className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light,var(--accent-primary)))] shrink-0" />
                   <span>{item.label}</span>
@@ -229,7 +229,7 @@ export function ChatInputBar({
             exit={reducedMotion ? undefined : { opacity: 0, y: 10, scale: 0.94 }}
             transition={MOTION_SPRING.popover}
             style={{ transformOrigin: "bottom left" }}
-            className="absolute bottom-full left-2 sm:left-4 mb-2.5 w-[calc(100vw-1.5rem)] max-w-sm sm:max-w-md rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised)))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-3.5 flex flex-col gap-2.5"
+            className="absolute bottom-full left-2 sm:left-4 mb-2.5 w-[calc(100%-1rem)] max-w-sm sm:max-w-md rounded-2xl bg-[var(--aloft-float,var(--dialog-bg,var(--surface-raised)))] border border-[var(--aloft-line-strong,var(--border-subtle))] shadow-2xl backdrop-blur-2xl z-50 p-3.5 flex flex-col gap-2.5"
           >
             <div className="flex items-center justify-between border-b border-[var(--aloft-line,var(--border-subtle))] pb-2">
               <span className="text-xs font-bold font-['Rajdhani'] uppercase tracking-widest text-[color:var(--aloft-accent-ink,var(--accent-text-light))] flex items-center gap-1.5">
@@ -239,7 +239,8 @@ export function ChatInputBar({
               <button
                 type="button"
                 onClick={() => setShowEmojiPicker(false)}
-                className="p-1 rounded text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] text-xs transition-colors cursor-pointer"
+                className="flex h-10 w-10 -my-2 -mr-2 items-center justify-center rounded-full text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-hover,var(--sub-surface))] text-xs transition-colors cursor-pointer"
+                aria-label="Close emoji picker"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -252,7 +253,7 @@ export function ChatInputBar({
                   key={cat.name}
                   type="button"
                   onClick={() => setActiveCategory(cat.name)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
+                  className={`px-3 py-2 min-h-10 md:min-h-0 md:py-1 rounded-lg text-[11px] font-['Rajdhani'] font-bold uppercase tracking-wider shrink-0 transition-colors cursor-pointer ${
                     activeCategory === cat.name
                       ? "bg-[var(--aloft-accent,var(--accent-primary))] text-[var(--aloft-accent-on,var(--accent-foreground))] shadow-sm"
                       : "bg-[var(--aloft-hover,var(--sub-surface))] text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))]"
@@ -270,7 +271,7 @@ export function ChatInputBar({
                   key={idx}
                   type="button"
                   onClick={() => handleInsertEmoji(emoji)}
-                  className="w-8 h-8 rounded-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] flex items-center justify-center text-lg transition-colors cursor-pointer select-none"
+                  className="w-full h-10 md:h-8 rounded-lg hover:bg-[var(--aloft-hover,var(--sub-surface))] flex items-center justify-center text-lg transition-colors cursor-pointer select-none"
                 >
                   {emoji}
                 </button>
@@ -291,7 +292,7 @@ export function ChatInputBar({
             setShowQuickInsert((prev) => !prev);
             setShowEmojiPicker(false);
           }}
-          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full md:rounded-xl transition-all shrink-0 flex items-center justify-center cursor-pointer ${
+          className={`w-11 h-11 md:w-10 md:h-10 rounded-full md:rounded-xl transition-all shrink-0 flex items-center justify-center cursor-pointer ${
             showQuickInsert
               ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] text-[color:var(--aloft-accent-ink,var(--accent-text-light))] border border-accent-primary/40"
               : "text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]"
@@ -327,7 +328,7 @@ export function ChatInputBar({
             setShowEmojiPicker((prev) => !prev);
             setShowQuickInsert(false);
           }}
-          className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full md:rounded-xl transition-all shrink-0 flex items-center justify-center cursor-pointer ${
+          className={`w-11 h-11 md:w-10 md:h-10 rounded-full md:rounded-xl transition-all shrink-0 flex items-center justify-center cursor-pointer ${
             showEmojiPicker
               ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] text-[color:var(--aloft-accent-ink,var(--accent-text-light))] border border-accent-primary/40"
               : "text-[var(--aloft-ink-faint,var(--text-muted))] hover:text-[var(--aloft-ink,var(--text-primary))] hover:bg-[var(--aloft-accent-wash,var(--accent-primary-dim))]"
@@ -349,7 +350,7 @@ export function ChatInputBar({
           disabled={!canSend}
           whileTap={canSend && !reducedMotion ? { scale: 0.92 } : undefined}
           transition={MOTION_SPRING.snappy}
-          className="h-9 sm:h-10 px-3 sm:px-4 rounded-full md:rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-all duration-150 shrink-0 shadow-[0_3px_0_var(--accent-primary-dark,var(--accent-primary))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
+          className="h-11 min-w-11 md:h-10 px-3 sm:px-4 rounded-full md:rounded-xl bg-[var(--aloft-accent,var(--accent-primary))] hover:brightness-110 text-[var(--aloft-accent-on,var(--accent-foreground))] disabled:opacity-30 disabled:hover:brightness-100 transition-all duration-150 shrink-0 shadow-[0_2px_0_var(--accent-primary-dark,var(--aloft-accent-line,var(--accent-primary)))] flex items-center justify-center gap-1.5 cursor-pointer font-['Rajdhani'] font-bold uppercase text-[13px] tracking-[0.04em]"
           title="Send message (Enter)"
           aria-label="Send message"
         >

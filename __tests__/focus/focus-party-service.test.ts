@@ -88,6 +88,17 @@ describe("Focus Party: Database Invariant & Security Pinnings", () => {
     expect(migrationSql).toContain("PERFORM 1 FROM public.\"FocusParty\" WHERE id = NEW.\"partyId\" FOR UPDATE");
   });
 
+  it("pins the 200-member ceiling that replaced the 4-seat cap", () => {
+    const studyRoomsSql = fs.readFileSync(
+      path.join(MIGRATIONS_DIR, "20261218000000_study_rooms", "migration.sql"),
+      "utf8"
+    );
+    expect(studyRoomsSql).toContain("IF v_count >= 200 THEN");
+    expect(studyRoomsSql).toContain("Party is full (maximum 200 members)");
+    expect(studyRoomsSql).not.toContain("v_count >= 4");
+    expect(mapFocusPartyError(new Error("Party is full (maximum 200 members)")).code).toBe("PARTY_FULL");
+  });
+
   it("pins single active session per party partial unique index", () => {
     expect(migrationSql).toMatch(
       /CREATE UNIQUE INDEX IF NOT EXISTS "focus_session_single_active_per_party"\s+ON public\."FocusSession" \("partyId"\)\s+WHERE "endedAt" IS NULL;/

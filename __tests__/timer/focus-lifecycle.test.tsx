@@ -10,7 +10,10 @@ vi.mock("@/app/focus/hooks/useFocusEyeComfort", () => ({ useFocusEyeComfort: () 
 vi.mock("@/app/focus/hooks/useScreenWakeLock", () => ({ useScreenWakeLock: () => ({}) }));
 vi.mock("@/app/focus/hooks/useTimerLeadership", () => ({ useTimerLeadership: () => ({ isPrimary: mocks.primary.current,
   isPrimaryRef: mocks.primary, acquireLeadership: mocks.acquire, releaseLeadership: vi.fn() }) }));
-vi.mock("@/app/focus/components/FocusToolsContext", () => ({ FocusToolsProvider: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/app/focus/components/FocusToolsContext", () => ({
+  FocusToolsProvider: ({ children }: { children: React.ReactNode }) => children,
+  useFocusTools: () => ({ openTools: [], sylvieInvisible: false, closeTool: () => {} }),
+}));
 vi.mock("@/app/focus/components/FocusToolsDock", () => ({ default: () => null }));
 vi.mock("@/app/focus/components/FocusToolWindow", () => ({ default: () => null }));
 vi.mock("@/app/focus/components/FocusBackgroundRenderer", () => ({ FocusBackgroundRenderer: () => null }));

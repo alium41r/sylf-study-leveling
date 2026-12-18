@@ -40,6 +40,26 @@
 .area .composer .send:disabled { opacity:0; transform:scale(.4) rotate(-45deg); pointer-events:none; }
 .area .composer .send:hover:not(:disabled) { transform:scale(1.06); opacity:1; }
 
+/* ── Phone (the Focus bottom sheet): wraps everything, 44px controls, transform/opacity-only entrances ── */
+@media (max-width:767px) {
+  .conversation { -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 12px), transparent 100%); mask-image:linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 12px), transparent 100%); }
+  .transcript.transcript { touch-action:pan-y; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  .flow.flow { min-width:0; padding:16px 2px 22px; gap:22px; }
+  .flow > * { min-width:0; }
+  .message { animation-name:materializeSoft; animation-duration:.4s; }
+  .message.assistant { min-width:0; max-width:100%; font-size:15px; overflow-wrap:anywhere; }
+  .message.assistant [class*="markdown"] { font-size:15px; line-height:1.65; }
+  .message :is(img, video, canvas, iframe, svg) { max-width:100%; height:auto; }
+  .message.user { max-width:90%; font-size:15px; }
+  .actions.actions { opacity:.85; }
+  .actions.actions button { min-width:36px; min-height:36px; }
+  .area.area { padding:8px 0 max(12px, env(safe-area-inset-bottom)); }
+  :global(html[data-keyboard-open="true"]) .area.area { padding-bottom:8px; }
+  .area .composer .input.input { font-size:16px; min-height:44px; }
+  .area .composer .controls button:not(.send) { min-width:44px; min-height:44px; }
+  .area .composer .send.send { width:44px; height:44px; min-width:44px; min-height:44px; }
+}
+@keyframes materializeSoft { from { opacity:0; transform:translateY(8px); } }
 @media (max-width:639px) { .area .composer .input.input { font-size:16px; } .flow.flow { padding-top:96px; } }
 @media (prefers-reduced-motion:reduce) {
   .message { animation:none; }

@@ -120,6 +120,7 @@ const roomParty = {
     updatedAt: new Date().toISOString(),
     disbandedAt: null,
     isCurrentUserLeader: true,
+    kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null,
     memberCount: 3,
   },
   members: [
@@ -334,7 +335,7 @@ describe("Focus Room: entry with a room", () => {
     expect(leaveParty).toHaveBeenCalled();
   });
 
-  it("hides Invite when the room is full", () => {
+  it("keeps Invite available with four members (cap is 200)", () => {
     const full = {
       ...roomParty,
       members: [
@@ -344,7 +345,7 @@ describe("Focus Room: entry with a room", () => {
     };
     vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue(withRoom({ party: full }));
     render(<FocusRoomEntry onOpenInvite={vi.fn()} />);
-    expect(screen.queryByTestId("lobby-invite-btn")).not.toBeInTheDocument();
+    expect(screen.getByTestId("lobby-invite-btn")).toBeInTheDocument();
   });
 
   it("lets the owner remove someone, but not themselves", async () => {
@@ -434,6 +435,7 @@ describe("Focus Party: Focus Room Component", () => {
       updatedAt: new Date().toISOString(),
       disbandedAt: null,
       isCurrentUserLeader: true,
+      kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null,
       memberCount: 2,
     },
     members: [
@@ -578,9 +580,9 @@ describe("Focus Party: Invite Friends Modal", () => {
 
   const setupInviteContext = (memberIds: number[] = [1]) => {
     vi.spyOn(FocusPartyContextModule, "useFocusParty").mockReturnValue({
-      partySummary: { id: 10, name: "Alpha Squad", leaderId: 1, createdAt: "", updatedAt: "", disbandedAt: null, isCurrentUserLeader: true, memberCount: memberIds.length },
+      partySummary: { id: 10, name: "Alpha Squad", leaderId: 1, createdAt: "", updatedAt: "", disbandedAt: null, isCurrentUserLeader: true, kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null, memberCount: memberIds.length },
       party: {
-        party: { id: 10, name: "Alpha Squad", leaderId: 1, createdAt: "", updatedAt: "", disbandedAt: null, isCurrentUserLeader: true, memberCount: memberIds.length },
+        party: { id: 10, name: "Alpha Squad", leaderId: 1, createdAt: "", updatedAt: "", disbandedAt: null, isCurrentUserLeader: true, kind: "PRIVATE" as const, conversationId: null, serverId: null, channelId: null, memberCount: memberIds.length },
         members: memberIds.map(id => ({ userId: id, name: `User ${id}`, username: `user${id}`, hunterRank: "B", avatarUrl: null, characterConfig: null, joinedAt: "", isLeader: id === 1 })),
         activeSession: null,
       },
@@ -644,14 +646,13 @@ describe("Focus Party: Invite Friends Modal", () => {
     expect(screen.getByText("In room")).toBeInTheDocument();
   });
 
-  it("disables invite buttons when party capacity is full (4/4)", () => {
+  it("keeps invites enabled with four members (no 4-seat cap)", () => {
     setupInviteContext([1, 5, 6, 7]); // 4 members
     render(<FocusPartyInviteModal friends={friendsList} onClose={vi.fn()} />);
 
-    expect(screen.getByText(/This room is full/i)).toBeInTheDocument();
-    const buttons = screen.getAllByRole("button", { name: /Invite/i });
-    buttons.forEach((btn) => {
-      expect(btn).toBeDisabled();
-    });
+    expect(screen.queryByText(/This room is full/i)).not.toBeInTheDocument();
+    expect(screen.getByText("4 studying")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Invite/i }).length).toBeGreaterThan(0);
   });
+
 });

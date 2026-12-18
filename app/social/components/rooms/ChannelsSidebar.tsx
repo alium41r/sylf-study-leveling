@@ -48,6 +48,14 @@ import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
 import styles from "./ChannelsStage.module.css";
 import { useSuperSimple } from "@/app/components/super-simple";
+import { StudyTogetherButton } from "@/app/social/components/study/StudyTogetherButton";
+import { RoomOccupantsRow } from "@/app/social/components/study/RoomOccupantsRow";
+import { useStudyRoomOccupancy } from "@/app/hooks/useStudyRoomOccupancy";
+import { useStudyTogether } from "@/app/hooks/useStudyTogether";
+import { studyRoomScopeKey, type StudyRoomOccupancy } from "@/lib/study-rooms/contracts";
+import { useSocialRooms } from "./SocialRoomsContext";
+import { NewMessageModal, type CreateGroupInput } from "./NewMessageModal";
+import { CreateStudyRoomModal, isStudyRoomChannel } from "./CreateStudyRoomModal";
 
 export interface ChannelsSidebarProps {
   compact?: boolean;
@@ -263,6 +271,29 @@ export function ChannelsSidebar({
   const [localCollapsedCategories, setLocalCollapsedCategories] = useState<Record<string, boolean>>({});
   const sidebarRef = useRef<HTMLElement | null>(null);
 
+  // Study together: live occupancy, one-tap join, and the modals this sidebar owns.
+  const socialRooms = useSocialRooms();
+  const { start: startStudy, pendingKey: studyPendingKey, error: studyError } = useStudyTogether();
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [createRoomFor, setCreateRoomFor] = useState<{ categoryId: string | null } | null>(null);
+
+  const conversationIdsKey = conversations.map((c) => c.id).join(",");
+  const occupancyServerId =
+    activeView.kind === "server" && !compact ? activeView.serverId : null;
+  const dmOccupancy = useStudyRoomOccupancy(
+    occupancyServerId || conversations.length === 0
+      ? null
+      : { conversationIds: conversationIdsKey.split(",").map(Number) }
+  ).rooms;
+  const serverOccupancy = useStudyRoomOccupancy(
+    occupancyServerId ? { serverId: occupancyServerId } : null
+  ).rooms;
+
+  const occupancyForConversation = (conv: SocialConversation): StudyRoomOccupancy | undefined =>
+    dmOccupancy.get(
+      studyRoomScopeKey({ kind: conv.isGroup ? "group" : "dm", conversationId: conv.id })
+    );
+
   useEffect(() => {
     if (!openMenu) return;
     const handleOutside = (e: PointerEvent) => {
@@ -363,6 +394,10 @@ export function ChannelsSidebar({
       localePrefs
     );
     const menuOpen = openMenu?.kind === "conv" && openMenu.id === conv.id;
+    const room = occupancyForConversation(conv);
+    const studyingCount = room?.count ?? 0;
+    const roomLive = studyingCount > 0;
+    const scope = { kind: conv.isGroup ? ("group" as const) : ("dm" as const), conversationId: conv.id };
 
     return (
       <div
@@ -419,11 +454,21 @@ export function ChannelsSidebar({
             </span>
 
             <span className={styles.dmBottomLine}>
-              {isStudying && (
-                <span className={styles.studyingChip}>
+              {roomLive ? (
+                <span className={styles.studyingChip} data-testid="conv-study-live">
                   <span className={styles.liveDot} aria-hidden="true" />
-                  Studying
+                  {conv.isGroup ? `${studyingCount} studying` : "Studying together"}
+                  {conv.isGroup && room && (
+                    <RoomOccupantsRow occupants={room.occupants} total={room.count} max={3} variant="stack" size={14} />
+                  )}
                 </span>
+              ) : (
+                isStudying && (
+                  <span className={styles.studyingChip}>
+                    <span className={styles.liveDot} aria-hidden="true" />
+                    Studying
+                  </span>
+                )
               )}
               {!simple && <span className={styles.dmSnippet}>{snippet}</span>}
               {conv.hasUnread && (
@@ -432,6 +477,20 @@ export function ChannelsSidebar({
             </span>
           </span>
         </button>
+
+        {!simple && (
+          <span
+            className={`${styles.rowJoin} ${roomLive ? styles.rowJoinLive : ""}`}
+            data-study-join
+          >
+            <StudyTogetherButton
+              variant="icon"
+              count={studyingCount}
+              loading={studyPendingKey === studyRoomScopeKey(scope)}
+              onClick={() => void startStudy(scope)}
+            />
+          </span>
+        )}
 
         {folders.length > 0 && onToggleConversationInFolder && (
           <button
@@ -728,6 +787,9 @@ export function ChannelsSidebar({
   // ─── Server Mode Sidebar ───────────────────────────────────────────
   if (isServerMode && resolvedServer) {
     const isOwner = currentUserId !== null && resolvedServer.ownerId === currentUserId;
+    const canManage =
+      !resolvedServer.isOfficial && socialRooms.canManageServer(resolvedServer.id);
+    const hasStudyRooms = resolvedServer.categories.some((c) => c.channels.some(isStudyRoomChannel));
     const serverMenuOpen =
       openMenu?.kind === "server" && openMenu.id === resolvedServer.id;
 
@@ -881,6 +943,9 @@ export function ChannelsSidebar({
           {resolvedServer.categories.map((cat) => {
             const isCollapsed =
               localCollapsedCategories[cat.id] ?? Boolean(cat.collapsed);
+            const isStudyCategory =
+              cat.name.trim().toLowerCase() === "study rooms" ||
+              (cat.channels.length > 0 && cat.channels.every(isStudyRoomChannel));
             return (
               <div key={cat.id} className={styles.folderGroup}>
                 <div className={styles.sectionHeader}>
@@ -903,18 +968,30 @@ export function ChannelsSidebar({
                     <span className="truncate">{cat.name}</span>
                   </button>
 
-                  {onCreateChannel && (
-                    <button
-                      type="button"
-                      className={styles.sectionPlusBtn}
-                      data-simple-hide
-                      title={`Create channel in ${cat.name}`}
-                      aria-label={`Create channel in ${cat.name}`}
-                      onClick={() => onCreateChannel(resolvedServer.id, cat.id)}
-                    >
-                      <Plus size={13} />
-                    </button>
-                  )}
+                  {isStudyCategory
+                    ? canManage && (
+                        <button
+                          type="button"
+                          className={styles.sectionPlusBtn}
+                          title={`New study room in ${cat.name}`}
+                          aria-label={`New study room in ${cat.name}`}
+                          onClick={() => setCreateRoomFor({ categoryId: cat.id })}
+                        >
+                          <Plus size={13} />
+                        </button>
+                      )
+                    : onCreateChannel && (
+                        <button
+                          type="button"
+                          className={styles.sectionPlusBtn}
+                          data-simple-hide
+                          title={`Create channel in ${cat.name}`}
+                          aria-label={`Create channel in ${cat.name}`}
+                          onClick={() => onCreateChannel(resolvedServer.id, cat.id)}
+                        >
+                          <Plus size={13} />
+                        </button>
+                      )}
                 </div>
 
                 {!isCollapsed &&
@@ -923,6 +1000,60 @@ export function ChannelsSidebar({
                       activeView.kind === "server" &&
                       activeView.serverId === resolvedServer.id &&
                       activeView.channelId === ch.id;
+                    if (isStudyRoomChannel(ch)) {
+                      const scope = {
+                        kind: "server" as const,
+                        serverId: resolvedServer.id,
+                        channelId: ch.id,
+                      };
+                      const key = studyRoomScopeKey(scope);
+                      const room = serverOccupancy.get(key);
+                      const count = room?.count ?? 0;
+                      return (
+                        <div key={ch.id} className={styles.studyRoom}>
+                          <div className={`${styles.studyRoomHead} ${active ? styles.channelRowActive : ""}`}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSelectView({
+                                  kind: "server",
+                                  serverId: resolvedServer.id,
+                                  channelId: ch.id,
+                                })
+                              }
+                              className={`${styles.channelRow} ${styles.studyRoomBtn}`}
+                              aria-current={active ? "page" : undefined}
+                            >
+                              {active && <span className={styles.aloftMarker} aria-hidden="true" />}
+                              <ChannelIcon channel={{ kind: "focus", icon: ch.icon ?? "focus" }} size={15} />
+                              <span className="truncate">{ch.name}</span>
+                              {count > 0 && (
+                                <span className={`${styles.studyRoomCount} ${styles.instrumentReadout}`}>
+                                  <span className={styles.liveDot} aria-hidden="true" />
+                                  {count} studying
+                                </span>
+                              )}
+                            </button>
+                            <span
+                              className={`${styles.rowJoin} ${count > 0 ? styles.rowJoinLive : ""}`}
+                              data-study-join
+                            >
+                              <StudyTogetherButton
+                                variant="icon"
+                                count={count}
+                                loading={studyPendingKey === key}
+                                onClick={() => void startStudy(scope)}
+                              />
+                            </span>
+                          </div>
+                          {room && count > 0 && (
+                            <div className={styles.studyRoomOccupants}>
+                              <RoomOccupantsRow occupants={room.occupants} total={room.count} max={6} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
                     return (
                       <button
                         key={ch.id}
@@ -948,7 +1079,31 @@ export function ChannelsSidebar({
               </div>
             );
           })}
+
+          {canManage && !hasStudyRooms && (
+            <button
+              type="button"
+              className={styles.createRoomRow}
+              onClick={() => setCreateRoomFor({ categoryId: null })}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Create a study room</span>
+            </button>
+          )}
+          {studyError && (
+            <p className={styles.studyError} role="alert">
+              {studyError}
+            </p>
+          )}
         </div>
+
+        {createRoomFor && (
+          <CreateStudyRoomModal
+            server={resolvedServer}
+            categoryId={createRoomFor.categoryId}
+            onClose={() => setCreateRoomFor(null)}
+          />
+        )}
       </aside>
     );
   }
@@ -1192,14 +1347,36 @@ export function ChannelsSidebar({
           unfolderedDms.map((dm) => renderConversationRow(dm, false))
         )}
 
-        {/* Groups (shown when groups exist) */}
-        {groups.length > 0 && (
-          <>
-            <div className={styles.sectionHeader} data-simple-hide>
-              <span>Groups</span>
-            </div>
-            {groups.map((grp) => renderConversationRow(grp, false))}
-          </>
+        {/* Groups: private small groups, separate from servers */}
+        <div className={styles.sectionHeader} data-simple-hide>
+          <span>Groups</span>
+          <button
+            type="button"
+            onClick={() => setGroupModalOpen(true)}
+            className={styles.sectionPlusBtn}
+            title="New group"
+            aria-label="New group"
+          >
+            <Plus size={14} />
+          </button>
+        </div>
+        {groups.length === 0 ? (
+          <button
+            type="button"
+            className={styles.createRoomRow}
+            data-simple-hide
+            onClick={() => setGroupModalOpen(true)}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>{normalizedQuery ? "No matching groups" : "Start a study group"}</span>
+          </button>
+        ) : (
+          groups.map((grp) => renderConversationRow(grp, false))
+        )}
+        {studyError && (
+          <p className={styles.studyError} role="alert">
+            {studyError}
+          </p>
         )}
       </div>
 
@@ -1214,6 +1391,23 @@ export function ChannelsSidebar({
           Change
         </button>
       </div>
+
+      {groupModalOpen && (
+        <NewMessageModal
+          open
+          initialTab="group"
+          friends={friends}
+          onClose={() => setGroupModalOpen(false)}
+          onStartDm={async (friendId) => (await socialRooms.startDmWithFriend(friendId)) !== null}
+          onCreateGroup={async (input: CreateGroupInput) =>
+            (await socialRooms.createGroupConversation({
+              name: input.name,
+              memberIds: input.memberIds,
+              avatarUrl: input.avatarUrl ?? undefined,
+            })) !== null
+          }
+        />
+      )}
     </aside>
   );
 }

@@ -1,0 +1,191 @@
+.root {
+  --study-chat-bottom-offset: 96px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--aloft-font-interface, inherit);
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+/* One soft veil behind the room bar, page dots and session bar instead of three boxes. It is tinted from the theme's own void
+   colour, so it reads as a shade of the scene in dark and light modes alike, and fades to nothing before the timer. */
+.root::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(max(env(safe-area-inset-top, 0px), 8px) + 160px);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg-void) 64%, transparent) 0%,
+    color-mix(in srgb, var(--bg-void) 40%, transparent) 45%,
+    color-mix(in srgb, var(--bg-void) 14%, transparent) 75%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.bar {
+  position: absolute;
+  top: max(env(safe-area-inset-top, 0px), 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 620px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  /* No container: the room bar floats on the top veil (.root::before) as plain text and icons. */
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  pointer-events: auto;
+  min-width: 0;
+}
+
+.iconBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  color: var(--aloft-ink, var(--text-primary));
+  cursor: pointer;
+  transition: background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
+}
+.iconBtn:hover { background: var(--aloft-hover, var(--bg-hover)); }
+.iconBtn:focus-visible, .peopleBtn:focus-visible, .menuItem:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.identity { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 0 4px; }
+.name {
+  margin: 0;
+  font-family: var(--aloft-font-voice, inherit);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  white-space: nowrap;
+}
+.liveDot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--aloft-positive, var(--status-green));
+}
+
+.strip { display: none; align-items: center; padding-right: 6px; }
+.stripAvatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin-left: -8px;
+  border-radius: 50%; overflow: hidden;
+  background: var(--aloft-raised, var(--bg-panel));
+  border: 2px solid var(--aloft-plane, var(--bg-void));
+  font-size: 0.6875rem; font-weight: 600;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+}
+.stripAvatar:first-child { margin-left: 0; }
+.stripAvatar img { width: 100%; height: 100%; object-fit: cover; }
+.stripMore { background: var(--aloft-selected, var(--bg-hover)); }
+
+.peopleBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+  color: var(--aloft-accent-ink, var(--text-primary));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.peopleBtn:hover { background: var(--aloft-hover, var(--bg-hover)); }
+.peopleLabel { display: none; }
+.count { font-family: var(--aloft-font-instrument, inherit); font-variant-numeric: tabular-nums; }
+
+.menuAnchor { position: relative; flex: 0 0 auto; }
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: var(--aloft-radius-lg, 16px);
+  background: var(--aloft-float, var(--bg-panel));
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  box-shadow: var(--aloft-shadow-float, none);
+  pointer-events: auto;
+}
+.menuItem {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 0 12px;
+  border: 0; border-radius: var(--aloft-radius-md, 12px);
+  background: transparent; color: var(--aloft-ink, var(--text-primary));
+  font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer;
+}
+.menuItem:hover { background: var(--aloft-hover, var(--bg-hover)); }
+.menuItem:disabled { opacity: 0.6; cursor: default; }
+.menuDanger { color: var(--aloft-critical, var(--status-red)); }
+.menuError {
+  display: flex; align-items: center; gap: 6px; margin: 4px 8px 6px;
+  font-size: 0.75rem; color: var(--aloft-critical, var(--status-red));
+}
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.toasts {
+  position: absolute;
+  top: calc(max(env(safe-area-inset-top, 0px), 8px) + 84px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 420px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-glass-fill, var(--aloft-float, var(--bg-panel)));
+  backdrop-filter: var(--aloft-glass-filter, none);
+  -webkit-backdrop-filter: var(--aloft-glass-filter, none);
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  font-size: 0.8125rem;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.toast b { color: var(--aloft-ink, var(--text-primary)); font-weight: 600; }
+
+@media (min-width: 768px) {
+  .root { --study-chat-bottom-offset: 88px; }
+  .strip { display: inline-flex; }
+  .peopleLabel { display: inline; }
+  .name { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}

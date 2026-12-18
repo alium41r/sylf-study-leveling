@@ -52,13 +52,38 @@
 .history [data-active] { border-color:transparent; border-radius:10px; }
 .history [data-active=false]:hover { background:color-mix(in srgb, var(--text-primary) 7%, transparent); }
 
+/* ── Landscape phones and other short desktop windows: the column uses the whole height ── */
+@media (min-width:768px) and (max-height:500px) { .root { top:56px; bottom:12px; } .empty { min-height:0; } }
+
+/* ── Phone: a bottom sheet written on a rising veil, above the tools dock and bottom nav ──
+   The wrapper tracks the visual viewport (--vvh / --vv-offset-top from useVisualViewportKeyboard), so the composer rides above the
+   keyboard; only the sheet takes touches, the veil behind it dismisses. */
+.grab { display:none; }
 @media (max-width:767px) {
-  .veil { width:100vw; }
-  .veil[data-side=right], .veil[data-side=left] { background:color-mix(in srgb, var(--bg-void) 84%, transparent); }
-  .veil[data-scenic][data-side=right], .veil[data-scenic][data-side=left] { background:rgba(4, 6, 10, .6); }
-  .veil[data-side=right]::before, .veil[data-side=left]::before { -webkit-mask-image:none; mask-image:none; }
-  .root { left:12px; right:12px; width:auto; top:56px; bottom:calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 96px); }
-  .root[data-side=right], .root[data-side=left] { left:12px; right:12px; }
-  .header { opacity:1; }
+  .veil { z-index:54; top:var(--vv-offset-top, 0px); bottom:auto; left:0; right:0; width:auto; height:var(--vvh, 100dvh); pointer-events:auto; touch-action:none; }
+  .veil::before { -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); -webkit-mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.7) 30%, rgba(0,0,0,.25) 55%, transparent 75%); mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.7) 30%, rgba(0,0,0,.25) 55%, transparent 75%); }
+  .veil[data-side=right], .veil[data-side=left] { background:linear-gradient(to top, color-mix(in srgb, var(--bg-void) 92%, transparent) 0%, color-mix(in srgb, var(--bg-void) 84%, transparent) 30%, color-mix(in srgb, var(--bg-void) 58%, transparent) 52%, color-mix(in srgb, var(--bg-void) 24%, transparent) 70%, color-mix(in srgb, var(--bg-void) 6%, transparent) 86%, color-mix(in srgb, var(--bg-void) 0%, transparent) 100%); }
+  .veil[data-scenic][data-side=right], .veil[data-scenic][data-side=left] { background:linear-gradient(to top, rgba(4, 6, 10, .78) 0%, rgba(4, 6, 10, .68) 30%, rgba(4, 6, 10, .46) 52%, rgba(4, 6, 10, .18) 70%, rgba(4, 6, 10, .05) 86%, rgba(4, 6, 10, 0) 100%); }
+  .veil[data-side=right]::before, .veil[data-side=left]::before { -webkit-mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.7) 30%, rgba(0,0,0,.25) 55%, transparent 75%); mask-image:linear-gradient(to top, #000 0%, rgba(0,0,0,.7) 30%, rgba(0,0,0,.25) 55%, transparent 75%); }
+
+  .root, .root[data-side=right], .root[data-side=left] { z-index:55; left:0; right:0; width:auto; top:var(--vv-offset-top, 0px); bottom:auto; height:var(--vvh, 100dvh); justify-content:flex-end; pointer-events:none; }
+  .column { flex:none; height:min(74%, 620px); padding:0 max(16px, env(safe-area-inset-left)) 0 max(16px, env(safe-area-inset-right)); pointer-events:auto; }
+  :global(html[data-keyboard-open="true"]) .column { height:calc(100% - 8px); }
+
+  .grab { display:flex; align-items:center; justify-content:center; flex-shrink:0; height:28px; margin:0 -16px; touch-action:none; cursor:grab; }
+  .grab span { width:36px; height:4px; border-radius:999px; background:color-mix(in srgb, var(--text-primary) 38%, transparent); }
+
+  /* The header is a real row on a phone (not floating over the transcript), with 44px targets and no hover-to-reveal. */
+  .header { position:relative; flex-shrink:0; opacity:1; padding:0; gap:6px; }
+  .mark { font-size:13px; }
+  .headerActions button { min-width:44px; min-height:44px; display:inline-grid; place-items:center; }
+  .history.history { padding:8px 0 12px; overscroll-behavior:contain; }
+  .history button { min-height:44px; }
+
+  .empty { min-height:0; padding:28px 2px 10px; animation:riseSoft .5s cubic-bezier(.16, 1, .3, 1) both; }
+  .empty h2 { font-size:22px; }
+  .empty p { font-size:15px; }
 }
+@keyframes riseSoft { from { opacity:0; transform:translateY(10px); } }
+@media (max-width:767px) and (max-height:500px) { .column { height:calc(100% - 8px); } .grab { height:20px; } .empty { padding:8px 2px; } }
 @media (prefers-reduced-motion:reduce) { .empty { animation:none; } .header { transition:none; } }

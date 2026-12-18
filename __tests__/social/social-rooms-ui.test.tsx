@@ -184,6 +184,43 @@ function createEmptyFixtures(): FetchFixtureState {
 }
 
 function installFetchMock(state: FetchFixtureState) {
+  // In-memory stand-in for the /api/servers tables (user-created servers are server-backed).
+  const serverRows: Array<Record<string, unknown>> = [];
+  let serverSeq = 0;
+  const buildServerView = (body: {
+    name?: string;
+    icon?: string;
+    accentHex?: string;
+    categories?: unknown[];
+    roles?: unknown[];
+  }) => {
+    serverSeq += 1;
+    return {
+      id: `srv-test-${serverSeq}`,
+      name: body.name ?? "Study server",
+      ...(body.icon ? { icon: body.icon } : {}),
+      ...(body.accentHex ? { accentHex: body.accentHex } : {}),
+      ownerId: 1,
+      inviteCode: `TESTCD${String(serverSeq).padStart(2, "2")}`,
+      roles: body.roles ?? [],
+      categories:
+        body.categories && body.categories.length > 0
+          ? body.categories
+          : [
+              {
+                id: `cat-${serverSeq}`,
+                name: "Text",
+                channels: [{ id: `ch-${serverSeq}`, name: "general", kind: "text" }],
+              },
+            ],
+      nicknames: {},
+      messages: {},
+      memberCount: 1,
+      createdAt: Date.now(),
+      myRole: "owner",
+    };
+  };
+
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input.toString();
     const method = (init?.method ?? "GET").toUpperCase();
@@ -193,6 +230,32 @@ function installFetchMock(state: FetchFixtureState) {
         status,
         headers: { "Content-Type": "application/json" },
       });
+
+    if (url === "/api/servers" && method === "GET") {
+      return jsonResponse({ servers: serverRows });
+    }
+    if (url === "/api/servers" && method === "POST") {
+      const view = buildServerView(JSON.parse(String(init?.body ?? "{}")));
+      serverRows.push(view);
+      return jsonResponse({ server: view }, 201);
+    }
+    if (url === "/api/servers/join" && method === "POST") {
+      const view = buildServerView({ name: "Joined server" });
+      serverRows.push(view);
+      return jsonResponse({ server: view, alreadyMember: false });
+    }
+    if (url === "/api/servers/import" && method === "POST") {
+      return jsonResponse({ servers: [], idMap: {} });
+    }
+    if (/^\/api\/servers\/[^/]+\/messages/.test(url) && method === "GET") {
+      return jsonResponse({ messages: [] });
+    }
+    if (/^\/api\/servers\/[^/]+\/members/.test(url) && method === "GET") {
+      return jsonResponse({ members: [] });
+    }
+    if (url.startsWith("/api/study-rooms/occupancy")) {
+      return jsonResponse({ rooms: [] });
+    }
 
     if (url.startsWith("/api/friends/requests/") && method === "PATCH") {
       const id = Number(url.split("/").pop());
@@ -979,22 +1042,30 @@ describe("Social Rooms UI & Interactions", () => {
     const mainStage = await screen.findByRole("main", { name: "Your people" });
 
     // Live study timer & populated roster (zero TargetPixelCompanion)
-    expect(await within(mainStage).findByText("Elena Vance")).toBeInTheDocument();
-    expect(within(mainStage).getByText("Marcus Chen")).toBeInTheDocument();
-    expect(within(mainStage).getByText(/01:02:/)).toBeInTheDocument();
+    // "Studying now" hero lists studying friends (Elena only); roster cards are everything else.
+    const hero = await within(mainStage).findByRole("region", { name: "Studying now" });
+    expect(within(hero).getByText("Elena Vance")).toBeInTheDocument();
+    expect(within(hero).queryByText("Marcus Chen")).not.toBeInTheDocument();
+    const rosterText = (text: string | RegExp) =>
+      within(mainStage)
+        .queryAllByText(text)
+        .filter((el) => !hero.contains(el));
+    expect(rosterText("Elena Vance")).toHaveLength(1);
+    expect(rosterText("Marcus Chen")).toHaveLength(1);
+    expect(within(mainStage).getAllByText(/01:02:/).length).toBeGreaterThan(0);
     expect(screen.queryByTestId("pixel-companion")).not.toBeInTheDocument();
 
     // Filter by Studying
     fireEvent.click(within(mainStage).getByRole("tab", { name: /Studying/i }));
-    expect(within(mainStage).getByText("Elena Vance")).toBeInTheDocument();
-    expect(within(mainStage).queryByText("Marcus Chen")).not.toBeInTheDocument();
+    expect(rosterText("Elena Vance")).toHaveLength(1);
+    expect(rosterText("Marcus Chen")).toHaveLength(0);
 
     // Filter by All + search query
     fireEvent.click(within(mainStage).getByRole("tab", { name: /^All/i }));
     const searchInput = within(mainStage).getByPlaceholderText("Filter friends...");
     fireEvent.change(searchInput, { target: { value: "marcus" } });
-    expect(within(mainStage).queryByText("Elena Vance")).not.toBeInTheDocument();
-    expect(within(mainStage).getByText("Marcus Chen")).toBeInTheDocument();
+    expect(rosterText("Elena Vance")).toHaveLength(0);
+    expect(rosterText("Marcus Chen")).toHaveLength(1);
     fireEvent.change(searchInput, { target: { value: "" } });
 
     // Pending requests Accept & Decline
@@ -1017,7 +1088,7 @@ describe("Social Rooms UI & Interactions", () => {
 
     // Message button opens inline ChatThreadPanel without calling scrollIntoView
     mockScrollIntoView.mockClear();
-    const elenaCard = within(mainStage).getByText("Elena Vance").closest("article")!;
+    const elenaCard = rosterText("Elena Vance")[0].closest("article")!;
     fireEvent.click(within(elenaCard).getByRole("button", { name: /Message/i }));
 
     await waitFor(() => {

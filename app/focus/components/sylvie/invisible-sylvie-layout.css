@@ -1,0 +1,24 @@
+/* Invisible Sylvie's room on the Focus screen. InvisibleSylvie sets data-sylvie-side / data-sylvie-shift on the workspace while she is
+   open; the timer slides toward the free side so the two never overlap. Global because the timer is rendered outside her tree. */
+[data-focus-workspace] {
+  --sylvie-invisible-width: clamp(340px, 34vw, 540px);
+  --sylvie-invisible-inset: clamp(16px, 3vw, 48px);
+}
+[data-focus-workspace] [data-focus-timer-shell] {
+  transition: translate 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease;
+}
+@media (min-width: 768px) {
+  [data-focus-workspace][data-sylvie-shift="left"] [data-focus-timer-shell] {
+    translate: calc((var(--sylvie-invisible-width) + var(--sylvie-invisible-inset)) / -2) 0;
+  }
+  [data-focus-workspace][data-sylvie-shift="right"] [data-focus-timer-shell] {
+    translate: calc((var(--sylvie-invisible-width) + var(--sylvie-invisible-inset)) / 2) 0;
+  }
+}
+/* A phone has no room beside the timer: it fades back while she writes over the screen. */
+@media (max-width: 767px) {
+  [data-focus-workspace][data-sylvie-side] [data-focus-timer-shell] { opacity: 0.12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-focus-workspace] [data-focus-timer-shell] { transition: none; }
+}

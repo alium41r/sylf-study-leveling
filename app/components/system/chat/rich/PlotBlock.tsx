@@ -16,9 +16,11 @@ import { formatParam, visibleSegments } from "@/lib/ai/sylvie/rich/plot-scale";
 import { KEY_POINT_WORDS, fitTicks, formatCoordinate, initialView, keyPoints, panView, sampleAdaptive, traceAt, zoomView, type PlotView } from "@/lib/ai/sylvie/rich/plot-view";
 import { formatValue } from "@/lib/ai/sylvie/rich/chart-scale";
 import { RichDialog } from "./RichDialog";
-import { SERIES_COLORS, useWidth } from "./useWidth";
+import { useWidth } from "./useWidth";
 import styles from "./Rich.module.css";
 
+/** A calm series set: the accent, then muted tones blended toward the text colour so they sit well on any background. */
+const SERIES_COLORS = ["var(--accent-primary)", "color-mix(in srgb, var(--status-green) 75%, var(--text-muted))", "color-mix(in srgb, var(--status-gold) 75%, var(--text-muted))", "color-mix(in srgb, var(--status-red) 70%, var(--text-muted))"] as const;
 /** A slider playing sweeps its whole range in this long, then turns back. */
 const SWEEP_MS = 4000;
 /** How close (in pixels) the pointer must be to a key point or one of her points for the trace to snap to it. */
@@ -39,15 +41,15 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
   const width = useWidth(frame);
   const height = tall
     ? Math.round(Math.max(320, Math.min(typeof window === "undefined" ? 560 : window.innerHeight * 0.62, width * 0.7)))
-    : Math.round(Math.min(360, Math.max(240, width * 0.62)));
+    : Math.round(Math.min(300, Math.max(200, width * 0.56)));
   const spanX = view.x1 - view.x0, spanY = view.y1 - view.y0;
 
   // ── Ticks that fit, and a left margin as wide as the widest y label. ──
-  const yTicks = fitTicks(view.y0, view.y1, Math.max(1, height - 34), () => 14, tickLabel, 48, 8);
+  const yTicks = fitTicks(view.y0, view.y1, Math.max(1, height - 34), () => 14, tickLabel, 60, 8);
   const left = Math.round(Math.min(76, Math.max(30, Math.max(0, ...yTicks.ticks.map(tick => labelWidth(tickLabel(tick, yTicks.step)))) + 12)));
-  const pad = { top: 12, right: 14, bottom: 24, left };
+  const pad = { top: 10, right: 12, bottom: 22, left };
   const area = { width: Math.max(1, width - pad.left - pad.right), height: Math.max(1, height - pad.top - pad.bottom) };
-  const xTicks = fitTicks(view.x0, view.x1, area.width, labelWidth, tickLabel, 70, 12);
+  const xTicks = fitTicks(view.x0, view.x1, area.width, labelWidth, tickLabel, 96, 12);
   const toX = (x: number) => pad.left + (area.width * (x - view.x0)) / spanX;
   const toY = (y: number) => pad.top + area.height * (1 - (y - view.y0) / spanY);
   const planeX = (px: number) => view.x0 + ((px - pad.left) / area.width) * spanX;
@@ -222,20 +224,20 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
       onPointerLeave={event => { if (event.pointerType === "mouse" && !pointers.current.size) setTrace(null); }}>
       {width > 0 && <svg width={width} height={height} role="img" aria-label={summary.slice(0, 700)}>
         <defs><clipPath id={clipId}><rect x={pad.left} y={pad.top} width={area.width} height={area.height} /></clipPath></defs>
-        {xTicks.ticks.map(tick => <line key={`gx${tick}`} x1={toX(tick)} x2={toX(tick)} y1={pad.top} y2={pad.top + area.height} className={styles.gridLine} />)}
-        {yTicks.ticks.map(tick => <line key={`gy${tick}`} x1={pad.left} x2={pad.left + area.width} y1={toY(tick)} y2={toY(tick)} className={styles.gridLine} />)}
-        {zeroX !== null && <line x1={zeroX} x2={zeroX} y1={pad.top} y2={pad.top + area.height} className={styles.axisLine} strokeWidth={1.5} />}
-        {zeroY !== null && <line x1={pad.left} x2={pad.left + area.width} y1={zeroY} y2={zeroY} className={styles.axisLine} strokeWidth={1.5} />}
-        {xTicks.ticks.map(tick => <text key={`tx${tick}`} x={toX(tick)} y={height - 7} textAnchor="middle" className={styles.axisText}>{tickLabel(tick, xTicks.step)}</text>)}
-        {yTicks.ticks.map(tick => <text key={`ty${tick}`} x={pad.left - 6} y={toY(tick) + 4} textAnchor="end" className={styles.axisText}>{tickLabel(tick, yTicks.step)}</text>)}
+        {xTicks.ticks.map(tick => <line key={`gx${tick}`} x1={toX(tick)} x2={toX(tick)} y1={pad.top} y2={pad.top + area.height} className={styles.gridLine} style={{ opacity: 0.45 }} />)}
+        {yTicks.ticks.map(tick => <line key={`gy${tick}`} x1={pad.left} x2={pad.left + area.width} y1={toY(tick)} y2={toY(tick)} className={styles.gridLine} strokeDasharray="2 4" />)}
+        {zeroX !== null && <line x1={zeroX} x2={zeroX} y1={pad.top} y2={pad.top + area.height} className={styles.axisLine} strokeWidth={1} />}
+        {zeroY !== null && <line x1={pad.left} x2={pad.left + area.width} y1={zeroY} y2={zeroY} className={styles.axisLine} strokeWidth={1} />}
+        {xTicks.ticks.map(tick => <text key={`tx${tick}`} x={toX(tick)} y={height - 6} textAnchor="middle" className={styles.axisText}>{tickLabel(tick, xTicks.step)}</text>)}
+        {yTicks.ticks.map(tick => <text key={`ty${tick}`} x={pad.left - 7} y={toY(tick) + 3.5} textAnchor="end" className={styles.axisText}>{tickLabel(tick, yTicks.step)}</text>)}
         <g clipPath={`url(#${clipId})`}>
           {plot.xLabel && <text x={pad.left + area.width - 6} y={xLabelY} textAnchor="end" className={styles.axisName}>{plot.xLabel}</text>}
           {plot.yLabel && <text x={yLabelX} y={pad.top + 14} className={styles.axisName}>{plot.yLabel}</text>}
-          {curves.map((parts, index) => <g key={`c${index}`} data-curve={index} style={{ stroke: SERIES_COLORS[index % SERIES_COLORS.length], opacity: nearest !== null && nearest !== index ? 0.4 : 1, transition: "opacity .15s" }}>
-            {parts.map((part, partIndex) => <polyline key={partIndex} fill="none" strokeWidth={nearest === index ? 3.25 : 2.5} strokeLinejoin="round" strokeLinecap="round"
+          {curves.map((parts, index) => <g key={`c${index}`} data-curve={index} style={{ stroke: SERIES_COLORS[index % SERIES_COLORS.length], opacity: nearest !== null && nearest !== index ? 0.35 : 1, transition: "opacity .15s" }}>
+            {parts.map((part, partIndex) => <polyline key={partIndex} fill="none" strokeWidth={nearest === index ? 2.5 : 2} strokeLinejoin="round" strokeLinecap="round"
               points={part.map(([x, y]) => `${toX(x).toFixed(1)},${toY(y).toFixed(1)}`).join(" ")} />)}
           </g>)}
-          {shownKeys.map((point, index) => <circle key={`k${index}`} cx={toX(point.x)} cy={toY(point.y)} r={3.5} strokeWidth={1.5} style={{ fill: "var(--surface-1)", stroke: "var(--text-muted)" }}>
+          {shownKeys.map((point, index) => <circle key={`k${index}`} cx={toX(point.x)} cy={toY(point.y)} r={3} strokeWidth={1.25} style={{ fill: "var(--surface-1)", stroke: "var(--text-muted)" }}>
             <title>{`${KEY_POINT_WORDS[point.kind]} (${formatCoordinate(point.x, spanX)}, ${formatCoordinate(point.y, spanY)})`}</title>
           </circle>)}
           {plot.points.map((point, index) => {
@@ -243,13 +245,13 @@ function PlotCanvas({ plot, view, setView, start, values, tall, describedBy }: {
             const flipX = px > pad.left + area.width * 0.68;
             const flipY = py < pad.top + 22;
             return <g key={`p${index}`}>
-              <circle cx={px} cy={py} r={4.5} style={{ fill: "var(--text-primary)", stroke: "var(--surface-2)" }} strokeWidth={2} />
+              <circle cx={px} cy={py} r={3.5} style={{ fill: "var(--text-primary)", stroke: "var(--surface-1)" }} strokeWidth={1.5} />
               {point.label && <text x={flipX ? px - 8 : px + 8} y={flipY ? py + 16 : py - 8} textAnchor={flipX ? "end" : "start"} className={styles.pointLabel}>{point.label}</text>}
             </g>;
           })}
           {trace && <>
-            <line x1={toX(trace.x)} x2={toX(trace.x)} y1={pad.top} y2={pad.top + area.height} className={styles.axisLine} strokeDasharray="3 4" />
-            {traced.map((value, index) => value === null ? null : <circle key={`t${index}`} cx={toX(trace.x)} cy={toY(value)} r={index === nearest ? 5.5 : 4} strokeWidth={2}
+            <line x1={toX(trace.x)} x2={toX(trace.x)} y1={pad.top} y2={pad.top + area.height} className={styles.axisLine} strokeDasharray="2 4" style={{ opacity: 0.7 }} />
+            {traced.map((value, index) => value === null ? null : <circle key={`t${index}`} cx={toX(trace.x)} cy={toY(value)} r={index === nearest ? 4.5 : 3} strokeWidth={1.75}
               style={{ fill: index === nearest ? SERIES_COLORS[index % SERIES_COLORS.length] : "var(--surface-1)", stroke: SERIES_COLORS[index % SERIES_COLORS.length] }} />)}
           </>}
         </g>

@@ -10,7 +10,7 @@
 .veil[data-side=left] { left:0; background:linear-gradient(to right, var(--veil-strong) 0%, var(--veil-soft) 55%, transparent 100%); -webkit-mask-image:linear-gradient(to right, #000 35%, transparent 100%); mask-image:linear-gradient(to right, #000 35%, transparent 100%); }
 
 /* ── Her column ── */
-.root { position:fixed; z-index:40; top:max(60px, 7vh); bottom:max(104px, 12vh); width:var(--sylvie-invisible-width); display:flex; flex-direction:column; }
+.root { position:fixed; z-index:40; top:max(88px, 10vh); bottom:max(104px, 12vh); width:var(--sylvie-invisible-width); display:flex; flex-direction:column; }
 .root[data-side=right] { right:var(--sylvie-invisible-inset); }
 .root[data-side=left] { left:var(--sylvie-invisible-inset); }
 .root[data-scenic] {

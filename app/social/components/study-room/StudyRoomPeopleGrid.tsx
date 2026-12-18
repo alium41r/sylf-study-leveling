@@ -16,7 +16,7 @@ import type {
   MemberTimerView,
 } from "@/lib/focus-party-types";
 import { useFocusParty } from "../focus-party/FocusPartyContext";
-import { rankRoomMembers, type RankedRoomMember, type RoomMemberState } from "./rankRoomMembers";
+import { rankRoomMembers, sessionTimerViews, type RankedRoomMember, type RoomMemberState } from "./rankRoomMembers";
 import styles from "./StudyRoomPeopleGrid.module.css";
 
 export interface StudyRoomPeopleGridProps {
@@ -220,7 +220,9 @@ export function StudyRoomPeopleGrid({
 export function ConnectedStudyRoomPeopleGrid(
   props: Pick<StudyRoomPeopleGridProps, "currentUserId" | "onOpenProfile" | "emptyAction" | "className">
 ) {
-  const { party, timerViews } = useFocusParty({ subscribeClock: false });
+  // The grid ticks with its own shared clock; the session snapshot gives each member's state and base seconds.
+  const { party, session } = useFocusParty({ subscribeClock: false });
+  const timerViews = useMemo(() => sessionTimerViews(session), [session]);
   return (
     <StudyRoomPeopleGrid
       {...props}

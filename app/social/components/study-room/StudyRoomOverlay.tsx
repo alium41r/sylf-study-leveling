@@ -17,6 +17,7 @@ import { useSafeUser } from "../focus-party/focus-room-hooks";
 import type { FocusRoomFriend } from "../focus-party/focus-room-hooks";
 import { StudyRoomChat } from "./StudyRoomChat";
 import { roomOriginHref } from "./roomOrigin";
+import { sessionTimerViews } from "./rankRoomMembers";
 import styles from "./StudyRoomOverlay.module.css";
 
 const TOAST_MS = 6000;
@@ -163,7 +164,10 @@ export function StudyRoomOverlay({ onOpenPeople }: StudyRoomOverlayProps) {
   const router = useRouter();
   const user = useSafeUser();
   const reduceMotion = useReducedMotion();
-  const { party, session, timerViews, collectiveSeconds } = useFocusParty({ subscribeClock: false });
+  // subscribeClock:false keeps this layer from re-rendering every second; its timerViews are then empty by design, so member
+  // states come from the session snapshot.
+  const { party, session, collectiveSeconds } = useFocusParty({ subscribeClock: false });
+  const timerViews = useMemo(() => sessionTimerViews(session), [session]);
   const members = useMemo(() => party?.members ?? [], [party]);
   const feed = usePartyFeed(party, session, collectiveSeconds, user?.id ?? null);
   const [toastFloor, setToastFloor] = useState(() => Date.now());

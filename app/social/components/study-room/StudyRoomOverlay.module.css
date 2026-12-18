@@ -7,6 +7,25 @@
   color: var(--aloft-ink, var(--text-primary));
 }
 
+/* One soft veil behind the room bar, page dots and session bar instead of three boxes. It is tinted from the theme's own void
+   colour, so it reads as a shade of the scene in dark and light modes alike, and fades to nothing before the timer. */
+.root::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(max(env(safe-area-inset-top, 0px), 8px) + 160px);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg-void) 64%, transparent) 0%,
+    color-mix(in srgb, var(--bg-void) 40%, transparent) 45%,
+    color-mix(in srgb, var(--bg-void) 14%, transparent) 75%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
 .bar {
   position: absolute;
   top: max(env(safe-area-inset-top, 0px), 8px);
@@ -17,12 +36,11 @@
   align-items: center;
   gap: 4px;
   padding: 4px;
+  /* No container: the room bar floats on the top veil (.root::before) as plain text and icons. */
   border-radius: var(--aloft-radius-full, 999px);
-  background: var(--aloft-glass-fill, var(--aloft-float, var(--bg-panel)));
-  backdrop-filter: var(--aloft-glass-filter, none);
-  -webkit-backdrop-filter: var(--aloft-glass-filter, none);
-  border: 1px solid var(--aloft-glass-rim, var(--aloft-line, var(--border-subtle)));
-  box-shadow: var(--aloft-shadow-raised, none);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   pointer-events: auto;
   min-width: 0;
 }
@@ -92,9 +110,9 @@
   gap: 6px;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border: 0;
   border-radius: var(--aloft-radius-full, 999px);
-  background: var(--aloft-accent-wash, transparent);
+  background: transparent;
   color: var(--aloft-accent-ink, var(--text-primary));
   font: inherit;
   font-size: 0.8125rem;

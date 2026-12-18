@@ -410,7 +410,8 @@
 .trigger {
   position: fixed;
   z-index: 45;
-  bottom: calc(var(--focus-bottom-reserve, calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 3.5rem)) + 8px);
+  /* Sits inside the 3.5rem dock row that --focus-bottom-reserve keeps clear, never over the timer. */
+  bottom: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 4px);
   display: inline-flex;
   align-items: center;
   gap: 8px;

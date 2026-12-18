@@ -4,8 +4,21 @@ import {
   deriveMemberTimer,
   normalizeFocusTimestamp,
   type FocusPartyMemberView,
+  type FocusSessionView,
   type MemberTimerView,
 } from "@/lib/focus-party-types";
+
+/**
+ * Per-member timer snapshots keyed by user id, from the session. The snapshots change only on timer events (start, pause, leave),
+ * so room views read them instead of the per-second party clock and derive live seconds with their own `now`.
+ */
+export function sessionTimerViews(
+  session: Pick<FocusSessionView, "members"> | null | undefined
+): Record<number, MemberTimerView> {
+  const views: Record<number, MemberTimerView> = {};
+  for (const member of session?.members ?? []) views[member.userId] = member;
+  return views;
+}
 
 export type RoomMemberState = "focusing" | "paused" | "idle" | "left";
 

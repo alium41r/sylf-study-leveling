@@ -15,9 +15,10 @@
     translate: calc((var(--sylvie-invisible-width) + var(--sylvie-invisible-inset)) / 2) 0;
   }
 }
-/* A phone has no room beside the timer: it fades back while she writes over the screen. */
+/* A phone has no room beside the timer: it fades out entirely while she writes over the screen, so her words never print over a
+   ghost of the digits. The session bar stays, and the timer returns as soon as she closes. */
 @media (max-width: 767px) {
-  [data-focus-workspace][data-sylvie-side] [data-focus-timer-shell] { opacity: 0.2; }
+  [data-focus-workspace][data-sylvie-side] [data-focus-timer-shell] { opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0s linear 0.3s; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-focus-workspace] [data-focus-timer-shell] { transition: none; }

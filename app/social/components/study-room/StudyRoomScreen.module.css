@@ -52,7 +52,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--aloft-ink-ghost, var(--text-muted));
+  background: color-mix(in srgb, var(--aloft-ink, var(--text-primary)) 45%, transparent);
   transition: width var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
     background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
 }
@@ -201,4 +201,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .dot { transition: none; }
+}
+
+/* ─── Page 1 stacking ───
+   The room bar (top) and the page dots under it are drawn over the embedded Focus page, so the page's own session bar starts below
+   both instead of covering them. Attribute pair beats the workspace's own padding utilities and the phone padding in classic-simple. */
+:global([data-focus-workspace][data-focus-variant="room"]) {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 88px);
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  :global([data-focus-workspace][data-focus-variant="room"]) {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 84px);
+  }
+}
+
+/* Phone: the open room chat owns the bottom of page 1, so the Tools pill steps aside until the chat closes. */
+@media (max-width: 767px) {
+  :global([data-focus-workspace][data-focus-variant="room"]:has([data-room-chat="open"]) [data-focus-tools-trigger]) {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
 }

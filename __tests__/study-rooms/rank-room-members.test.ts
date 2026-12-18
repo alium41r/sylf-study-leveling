@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FocusPartyMemberView, MemberTimerView } from "@/lib/focus-party-types";
-import { rankRoomMembers } from "@/app/social/components/study-room/rankRoomMembers";
+import { rankRoomMembers, sessionTimerViews } from "@/app/social/components/study-room/rankRoomMembers";
 
 const NOW = Date.parse("2026-01-01T12:00:00.000Z");
 
@@ -79,5 +79,23 @@ describe("rankRoomMembers", () => {
     const all = rankRoomMembers(members, views, NOW, 2, { includeLeft: true });
     expect(all.map((r) => r.member.userId)).toEqual([1, 2, 3]);
     expect(all[2].state).toBe("idle");
+  });
+});
+
+// The room overlay and people grid read the party with subscribeClock:false, whose timerViews are empty by design; member
+// states must come from the session snapshot or every member shows as idle ("0 studying").
+describe("sessionTimerViews", () => {
+  it("keys the session's member snapshots by user id", () => {
+    const views = sessionTimerViews({
+      members: [timer(1, "FOCUSING", 0, "2026-01-01T11:59:00.000Z"), timer(2, "PAUSED", 300)],
+    });
+    expect(Object.keys(views).map(Number)).toEqual([1, 2]);
+    const ranked = rankRoomMembers([member(1), member(2)], views, NOW, 1);
+    expect(ranked.find((r) => r.member.userId === 1)?.state).toBe("focusing");
+    expect(ranked.find((r) => r.member.userId === 1)?.seconds).toBe(60);
+  });
+
+  it("is empty with no session", () => {
+    expect(sessionTimerViews(null)).toEqual({});
   });
 });

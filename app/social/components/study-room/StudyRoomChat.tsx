@@ -223,7 +223,12 @@ export function StudyRoomChat({
   );
 
   return (
-    <section className={rootClass} style={rootStyle} aria-label="Study room chat">
+    <section
+      className={rootClass}
+      style={rootStyle}
+      aria-label="Study room chat"
+      data-room-chat={isOverlay ? (collapsed ? "collapsed" : "open") : "panel"}
+    >
       {collapsed ? (
         <div className={styles.collapsedRow}>
           {visibleRuns.length > 0 ? <div className={styles.peek}>{messageList}</div> : null}

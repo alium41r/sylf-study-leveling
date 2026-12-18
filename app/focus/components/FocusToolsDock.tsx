@@ -466,6 +466,7 @@ export default function FocusToolsDock({
         <button
           type="button"
           className={styles.trigger}
+          data-focus-tools-trigger=""
           data-anchor={anchor}
           data-busy={showMobileSheet || toolCount > 0 || undefined}
           onClick={() => setShowMobileSheet((prev) => !prev)}

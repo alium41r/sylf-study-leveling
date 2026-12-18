@@ -15,7 +15,8 @@
   position: relative;
   display: flex;
   min-width: 0;
-  max-width: 100%;
+  /* No percentage cap: the dock's width includes this frame's negative margins (see dockFrame), so `max-width: 100%` fed the
+     measured size back into itself and the resting dock jittered. The plate's --dock-room caps the size instead. */
   transform-origin: center;
 }
 .frame[data-magnify] {
@@ -30,7 +31,9 @@
   display: flex;
   align-items: center;
   height: var(--dock-h, 60px);
-  max-width: min(100%, var(--dock-room, 100%));
+  /* The measured room only: a percentage here resolves against a parent that shrink-wraps this plate, and Chrome then squeezes
+     the tool strip into a scroller even with room to spare. */
+  max-width: var(--dock-room, none);
   padding: 0 4px;
   gap: 4px;
   box-sizing: border-box;

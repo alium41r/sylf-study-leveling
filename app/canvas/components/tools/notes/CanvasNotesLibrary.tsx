@@ -6,7 +6,7 @@ import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useM
 import type { LibrarySnapshot, NotesLibrary } from "@/lib/notes/library";
 import { isBoard } from "./constants";
 
-export type CanvasLibraryStatus = "idle" | "opening" | "ready" | "signed-out" | "locked" | "error";
+export type CanvasLibraryStatus = "idle" | "opening" | "ready" | "signed-out" | "connect" | "locked" | "error";
 
 export interface LiveLibrary {
   library?: NotesLibrary;
@@ -15,6 +15,8 @@ export interface LiveLibrary {
   error: string;
   signedOut: boolean;
   locked: boolean;
+  /** The bootstrap finished without a library or an error: Google Drive is not connected for this address (Notes shows Connect Drive). */
+  connect: boolean;
   retry: () => void;
 }
 interface Ctx {
@@ -26,6 +28,8 @@ interface Ctx {
 }
 
 export type DocumentKind = "notes" | "pdfs" | "whiteboard";
+
+export const CONNECT_MESSAGE = "Connect Google Drive in Notes to open your library here.";
 
 const emptySnapshot: LibrarySnapshot = { notes: [], folders: [], ready: false, syncing: false, pending: 0, searchIndexed: 0, searchTotal: 0 };
 const noopSubscribe = () => () => {};
@@ -57,6 +61,7 @@ export function CanvasNotesLibraryProvider({ children }: { children: ReactNode }
           if (!current) return false;
           if (current.ownsLibrary && current.library) return done(() => resolve(current.library!));
           if (current.signedOut) return done(() => reject(new Error("Sign in to open your library.")));
+          if (!current.opening && current.connect) return done(() => reject(new Error(CONNECT_MESSAGE)));
           if (!current.opening && (current.locked || current.error))
             return done(() => reject(new Error(current.error || "Your library is locked. Open Notes to confirm your sign-in.")));
           return false;
@@ -158,7 +163,9 @@ export function useCanvasNotesLibrary(): CanvasNotesLibrary {
         ? "signed-out"
         : live.opening
           ? "opening"
-          : live.locked || live.error
+          : live.connect
+            ? "connect"
+            : live.locked || live.error
             ? live.error && !live.locked ? "error" : "locked"
             : "locked";
   const importPdf = useCallback(async (file: File) => importPdfInto(await ensure(), file), [ensure]);

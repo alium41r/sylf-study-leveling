@@ -2,7 +2,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const mocks = vi.hoisted(() => ({ focus: vi.fn(), reveal: vi.fn(), create: vi.fn(), mutate: vi.fn(), windows: [] as unknown[], notes: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({ status: "ready" as string, focus: vi.fn(), reveal: vi.fn(), create: vi.fn(), mutate: vi.fn(), windows: [] as unknown[], notes: [] as unknown[] }));
 
 vi.mock("@/app/canvas/components/engine", () => ({
   useWorkspaceModel: () => ({ focus: mocks.focus, reveal: mocks.reveal }),
@@ -10,8 +10,9 @@ vi.mock("@/app/canvas/components/engine", () => ({
 }));
 vi.mock("@/app/canvas/components/tools/notes/CanvasNotesLibrary", () => ({
   MAX_PDF_BYTES: 50 * 1024 * 1024,
+  CONNECT_MESSAGE: "Connect Google Drive in Notes to open your library here.",
   useCanvasNotesLibrary: () => ({
-    status: "ready",
+    status: mocks.status,
     library: { create: mocks.create, mutate: mocks.mutate },
     snapshot: { notes: mocks.notes, folders: [], ready: true },
     error: "",
@@ -41,6 +42,7 @@ const win = (state = {}) => ({ id: "w1", tool: "notes", z: 1, minimized: false, 
 
 afterEach(() => {
   cleanup();
+  mocks.status = "ready";
   mocks.windows = [];
   mocks.create.mockReset();
   mocks.mutate.mockReset();
@@ -110,5 +112,14 @@ describe("canvas notes tools", () => {
     render(<WhiteboardTool window={win({ document: "h1" })} lifecycle="active" patch={vi.fn()} />);
     await waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(1));
     expect(mocks.mutate.mock.calls[0][0]).toBe("h1");
+  });
+
+  it("says Connect Drive, as Notes does, when Drive is not connected for this address", () => {
+    mocks.status = "connect";
+    render(<DocumentTool mode="note" window={win()} lifecycle="active" patch={vi.fn()} />);
+    expect(screen.getByText("Connect Drive")).toBeTruthy();
+    expect(screen.getByText(/Connect Google Drive in Notes/)).toBeTruthy();
+    expect(screen.queryByText("Your library is locked")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open Notes" }).getAttribute("href")).toBe("/notes");
   });
 });

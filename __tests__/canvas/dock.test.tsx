@@ -66,6 +66,24 @@ describe("Command Center", () => {
     expect(model.zoomTo).toHaveBeenCalledWith(1);
   });
 
+  it("holds a mouse press on its slot, so a quick click still opens after the dock grows under the pointer", () => {
+    const capture = vi.fn();
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "setPointerCapture");
+    Object.defineProperty(HTMLElement.prototype, "setPointerCapture", { configurable: true, value: capture });
+    try {
+      dock(stateWith([]));
+      const slot = screen.getByTestId("dock-timer");
+      fireEvent.pointerDown(slot, { pointerId: 7, pointerType: "mouse", button: 0, isPrimary: true });
+      expect(capture).toHaveBeenCalledWith(7);
+      capture.mockClear();
+      fireEvent.pointerDown(slot, { pointerId: 8, pointerType: "touch", button: 0, isPrimary: true });
+      expect(capture).not.toHaveBeenCalled();
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "setPointerCapture", original);
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>).setPointerCapture;
+    }
+  });
+
   it("a click without movement opens; a drag past the threshold drags and does not open", () => {
     const drag: ToolDrag = { start: vi.fn(), move: vi.fn(), end: vi.fn() };
     dock(stateWith([]), drag);

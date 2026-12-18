@@ -128,6 +128,21 @@ describe("canvas input (DOM)", () => {
     return e;
   };
 
+  it("a stacked layout (Split, Tile) drops the camera transform and keeps the same windows mounted", () => {
+    const { live, win, ui, commit, stop } = mount();
+    const layer = win.parentElement!;
+    expect(layer.style.transform).toContain("scale(1)");
+    ui.rerender(createElement(WorkspaceCanvas, {
+      camera: live, viewport, regions: [], stacked: true, hand: false, commit, stop, onViewport: () => {}, onUserMove: () => {},
+    }, createElement("div", { "data-testid": "win" })));
+    expect(ui.getByTestId("win")).toBe(win);
+    expect(win.parentElement!.style.transform).toBe("");
+    ui.rerender(createElement(WorkspaceCanvas, {
+      camera: live, viewport, regions: [], stacked: false, hand: false, commit, stop, onViewport: () => {}, onUserMove: () => {},
+    }, createElement("div", { "data-testid": "win" })));
+    expect(win.parentElement!.style.transform).toContain("scale(1)");
+  });
+
   it("ctrl+wheel over a window that does not own it zooms the canvas and is prevented", () => {
     const { live, win } = mount();
     const e = wheel(win, { ctrlKey: true, deltaY: -100 });

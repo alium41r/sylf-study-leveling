@@ -35,8 +35,9 @@ export default function CanvasLibraryBootstrap({ publish }: { publish: (live: Li
       error,
       signedOut: !isLoading && !user,
       locked,
+      connect: !!ownerId && !opening && !library && !error && !locked,
       retry: doRetry,
     });
-  }, [publish, library, ownsLibrary, opening, isLoading, error, user, locked, doRetry]);
+  }, [publish, library, ownsLibrary, opening, isLoading, error, user, locked, doRetry, ownerId]);
   return null;
 }

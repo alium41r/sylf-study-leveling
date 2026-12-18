@@ -50,7 +50,14 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
   // The world layer follows the camera by transform alone.
   useLayoutEffect(() => {
     const el = world.current;
-    if (!el || stacked) return;
+    if (!el) return;
+    // One element serves both layers, so the windows (and their tools) are never remounted by a layout switch. The camera's
+    // transform is written outside React, so a stacked layout must clear it, or its screen-space panes ride the old camera.
+    if (stacked) {
+      el.style.transform = "";
+      el.classList.remove(styles.moving);
+      return;
+    }
     let rest = 0;
     const apply = (cam: Camera, moving = true) => {
       const viewport = camera.viewport();
@@ -250,7 +257,7 @@ export function WorkspaceCanvas(props: WorkspaceCanvasProps) {
   return (
     <div ref={stage} className={`${styles.stage}${hand && !stacked ? ` ${styles.hand}` : ""}`} role="group" aria-label="Canvas workspace" tabIndex={0} data-testid="workspace-root">
       {stacked ? null : <DotGrid camera={camera} />}
-      {stacked ? <div className={styles.stacked}>{children}</div> : <div ref={world} className={styles.world}>{children}</div>}
+      <div ref={world} className={stacked ? styles.stacked : styles.world}>{children}</div>
       {overlay ? <div className={styles.overlay}>{overlay}</div> : null}
     </div>
   );

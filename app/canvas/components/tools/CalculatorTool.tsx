@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import type { ToolProps } from "./contract";
 import s from "./ToolFill.module.css";
 
@@ -18,12 +18,19 @@ function KeypadShimmer() {
   );
 }
 
-export default function CalculatorTool(_props: ToolProps) {
+export default function CalculatorTool({ lifecycle }: ToolProps) {
+  // The Focus calculator listens to the whole page. On the canvas, other windows and the canvas shortcuts (Alt+4, Shift+1) share
+  // that page, so only the active calculator window takes keys, and never with a modifier held.
+  const active = useRef(lifecycle === "active");
+  useEffect(() => {
+    active.current = lifecycle === "active";
+  }, [lifecycle]);
+  const acceptKey = useCallback((event: KeyboardEvent) => active.current && !event.altKey && !event.ctrlKey && !event.metaKey, []);
   return (
     <div className={s.fill} data-owns-wheel="scroll" role="group" aria-label="Calculator">
       <div className={s.calc}>
         <Suspense fallback={<KeypadShimmer />}>
-          <FocusCalculator />
+          <FocusCalculator acceptKey={acceptKey} />
         </Suspense>
       </div>
     </div>

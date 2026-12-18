@@ -36,7 +36,16 @@ export function evaluateMathExpression(
   return { success: res.success, result: res.result, error: res.error };
 }
 
-export default function CalculatorTool() {
+export interface CalculatorToolProps {
+  /** When given, a key reaches the calculator only if this accepts it (the Workspace canvas: only its active window, no modifiers). */
+  acceptKey?: (event: KeyboardEvent) => boolean;
+}
+
+export default function CalculatorTool({ acceptKey }: CalculatorToolProps = {}) {
+  const acceptKeyRef = useRef(acceptKey);
+  useEffect(() => {
+    acceptKeyRef.current = acceptKey;
+  });
   const [expression, setExpression] = useState<string>("");
   const [result, setResult] = useState<string>("0");
   const [ansValue, setAnsValue] = useState<number>(0);
@@ -281,6 +290,7 @@ export default function CalculatorTool() {
   // Keyboard Support
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (acceptKeyRef.current && !acceptKeyRef.current(e)) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
         return;

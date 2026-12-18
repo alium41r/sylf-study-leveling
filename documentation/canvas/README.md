@@ -126,6 +126,8 @@ Note that the native contract lists Alt+F as Expand one window. The web code map
 - **Resources needs access.** Until the account's Resources access is approved, the window shows its pending, requested or revoked state and does not list documents.
 - **Audio is not a launcher tool.** Saved Audio windows still open, but new sound is played from the timer dock.
 - **Drops need Notes.** Dropping a PDF or a note waits for the Notes library. A signed-out user is told to sign in.
+- **Notes, PDFs and Whiteboard need a Drive connection.** The canvas opens the same library as `/notes`. Where Notes shows *Connect Drive* (Drive not connected, or not at this site's Notes address, as on a local dev server), these windows show *Connect Drive* too, and a drop is refused with that message.
+- **Calculator takes keys only when it is the active window.** The Focus calculator listens to the whole page, so the canvas passes `acceptKey` and drops keys held with Alt, Ctrl or Cmd, which are canvas shortcuts.
 - **Compact screens have no canvas.** Below 600 pt, one tool fills the screen and the window positions are kept but not shown.
 - **Sylvie canvas on narrow screens.** Her cards and ask bar move above the Command Center below 900 pt of usable width (`ASK_BESIDE_FROM`).
 - **Tablet and Electron checks are native-only.** Native's tablet verification is outstanding, and the web has no equivalent of `npm run desktop:workspace-check`. Web coverage is the Vitest suites in `__tests__/canvas/` and `__tests__/workspace/`.

@@ -112,7 +112,13 @@ function ToolSlot({ tool, index, count, active, focused, lift, side, drag, onPre
   useEffect(() => () => clearTimeout(tipTimer.current), []);
 
   const down = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag || event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || !event.isPrimary) return;
+    // The dock grows the moment a mouse arrives, so a quick click's release can land beside the slot it pressed and the click would go
+    // to the canvas. Holding the pointer from the press keeps the release, and so the click, on this slot. Touch already holds it.
+    if (event.pointerType !== "touch") {
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* the pointer is gone */ }
+    }
+    if (!drag) return;
     gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
   };
   const move = (event: ReactPointerEvent<HTMLButtonElement>) => {

@@ -8,7 +8,7 @@ import { ArrowLeftRight, FileStack, LoaderCircle, NotebookText, ScrollText, Sear
 import { useAuth } from "@/app/components/AuthProvider";
 import Reader from "@/app/components/pdf-reader/Reader";
 import { openPdfSource, type PdfInput } from "@/app/components/pdf-reader/pdf-engine";
-import { useFocusTools } from "../FocusToolsContext";
+import { useOptionalFocusTools } from "../FocusToolsContext";
 import WorksheetIndex from "@/app/resources/components/WorksheetIndex";
 import { readThrough, useLibraryDocuments } from "@/app/resources/components/use-library-documents";
 import { apiFetch } from "@/lib/api-transport";
@@ -294,8 +294,12 @@ function WorksheetReader({ opened, owner, onClose }: { opened: Extract<Opened, {
  * it by key), so nothing is loaded twice; it is cleared when the reader closes.
  */
 function Publish({ pdf, kind, id, title, index }: { pdf: PdfInput; kind: "paper" | "worksheet"; id: string; title: string; index?: WorksheetIndexChapter[] }) {
-  const { setOpenDocument, setOpenDocumentPage } = useFocusTools();
+  const tools = useOptionalFocusTools();
+  const setOpenDocument = tools?.setOpenDocument;
+  const setOpenDocumentPage = tools?.setOpenDocumentPage;
   useEffect(() => {
+    // Outside the Focus page (e.g. the Workspace canvas) there is no Sylvie window to tell.
+    if (!setOpenDocument || !setOpenDocumentPage) return;
     const source = openPdfSource(pdf);
     let live = true;
     setOpenDocumentPage(1);
@@ -308,8 +312,8 @@ function Publish({ pdf, kind, id, title, index }: { pdf: PdfInput; kind: "paper"
 
 /** The page in view, from the reader's own page (counted from 0). */
 function PageTracker({ page }: { page: number }) {
-  const { setOpenDocumentPage } = useFocusTools();
-  useEffect(() => setOpenDocumentPage(page + 1), [page, setOpenDocumentPage]);
+  const setOpenDocumentPage = useOptionalFocusTools()?.setOpenDocumentPage;
+  useEffect(() => setOpenDocumentPage?.(page + 1), [page, setOpenDocumentPage]);
   return null;
 }
 

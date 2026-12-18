@@ -26,6 +26,7 @@ export type DestinationId =
   | "calendar"
   | "timer"
   | "social"
+  | "canvas"
   | "notes"
   | "sylvie"
   | "resources"
@@ -55,6 +56,7 @@ export const SPACE_DESTINATIONS: Record<SpaceId, readonly SpaceDestination[]> = 
     { id: "social", space: "home", label: "Social", href: "/social", matches: ["/social"] },
   ],
   workspace: [
+    { id: "canvas", space: "workspace", label: "Canvas", href: "/canvas", matches: ["/canvas"] },
     { id: "notes", space: "workspace", label: "Notes", href: "/notes", matches: ["/notes"] },
     { id: "sylvie", space: "workspace", label: "Sylvie", href: "/system", matches: ["/system"] },
     { id: "resources", space: "workspace", label: "Resources", href: "/resources", matches: ["/resources"], resourcesOnly: true },

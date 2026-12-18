@@ -1,0 +1,76 @@
+/* Wrappers that let the Focus calculator and the Resources shelf fill a canvas window, from 280x420 up to 560x840. */
+.fill {
+  container-type: size;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--aloft-float);
+  color: var(--aloft-ink);
+}
+.calc {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  margin-inline: auto;
+  max-width: 560px;
+}
+.calc > * { flex: 1 1 auto; }
+.pad {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: calc(var(--aloft-space) * 1.5);
+  height: 100%;
+  padding: calc(var(--aloft-space) * 3);
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(var(--aloft-space) * 1.5);
+}
+.readout, .key {
+  border-radius: var(--aloft-radius-md);
+  background: var(--aloft-sunken);
+}
+.readout { height: 72px; }
+.key { min-height: 36px; }
+@container (max-width: 340px) {
+  .keys { grid-template-columns: repeat(4, 1fr); }
+  .key:nth-child(n + 21) { display: none; }
+}
+.shelf { padding: calc(var(--aloft-space) * 3); display: flex; flex-direction: column; gap: calc(var(--aloft-space) * 2); }
+.line { height: 14px; border-radius: var(--aloft-radius-sm); background: var(--aloft-sunken); }
+.gate {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--aloft-space) * 2);
+  padding: calc(var(--aloft-space) * 6);
+  text-align: center;
+  background: var(--aloft-float);
+  color: var(--aloft-ink-soft);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  line-height: var(--aloft-type-small-line);
+}
+.gate h3 { margin: 0; color: var(--aloft-ink); font-size: var(--aloft-type-heading-size); font-weight: 600; font-family: var(--aloft-font-voice); }
+.gate p { margin: 0; max-width: 32ch; }
+.link {
+  margin-top: var(--aloft-space);
+  padding: calc(var(--aloft-space) * 2) calc(var(--aloft-space) * 4);
+  border-radius: var(--aloft-radius-control);
+  background: var(--aloft-accent);
+  color: var(--aloft-accent-on);
+  font-weight: 500;
+  text-decoration: none;
+}
+.link:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .readout, .key, .line { animation: pulse 1.4s ease-in-out infinite; }
+}
+@keyframes pulse { 50% { opacity: 0.55; } }

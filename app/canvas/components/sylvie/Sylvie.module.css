@@ -1,0 +1,75 @@
+/* Sylvie on the canvas. Aloft tokens only. */
+.layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.layer > * { pointer-events: auto; }
+
+.card { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; background: var(--aloft-float); color: var(--aloft-ink); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-lg); box-shadow: var(--aloft-shadow-float); font-family: var(--aloft-font-interface); will-change: transform; contain: layout style; }
+.card[data-provisional] { visibility: hidden; }
+.card[data-dragging] { box-shadow: var(--aloft-shadow-raised); }
+.card[data-kind="question"] { background: var(--aloft-raised); }
+.card[data-kind="step"], .card[data-kind="source"] { background: var(--aloft-raised); }
+.cardBar { display: flex; align-items: center; gap: calc(var(--aloft-space) * 2); min-height: 40px; padding: 0 calc(var(--aloft-space) * 2) 0 calc(var(--aloft-space) * 3); color: var(--aloft-ink-soft); cursor: grab; touch-action: none; user-select: none; }
+.card[data-dragging] .cardBar { cursor: grabbing; }
+.cardTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--aloft-type-label-size); color: var(--aloft-ink); }
+.card[data-overview] .cardTitle { font-size: var(--aloft-type-heading-size); }
+.cardLabel { flex-shrink: 0; font-size: var(--aloft-type-micro-size); color: var(--aloft-ink-faint); }
+.cardActions { display: flex; align-items: center; opacity: 0; transition: opacity var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.card:hover .cardActions, .card:focus-within .cardActions { opacity: 1; }
+.cardBody { position: relative; padding: 0 calc(var(--aloft-space) * 4) calc(var(--aloft-space) * 3); font-size: var(--aloft-type-body-size); line-height: var(--aloft-type-body-line); overflow-wrap: anywhere; }
+.plain { margin: 0; white-space: pre-wrap; }
+.markdown { min-width: 0; }
+.skeleton { height: 48px; border-radius: var(--aloft-radius-md); background: var(--aloft-sunken); position: relative; overflow: hidden; }
+.writing { display: inline-block; width: 8px; height: 8px; margin-top: calc(var(--aloft-space) * 2); border-radius: var(--aloft-radius-full); background: var(--aloft-accent); animation: pulse 1.2s ease-in-out infinite; }
+.step { display: flex; align-items: center; gap: calc(var(--aloft-space) * 2); font-size: var(--aloft-type-small-size); }
+.step[data-status="failed"] { color: var(--aloft-critical); }
+.step[data-status="done"] { color: var(--aloft-ink-soft); }
+.stepWords { margin-left: auto; color: var(--aloft-ink-faint); font-size: var(--aloft-type-caption-size); }
+.link { border: 0; background: transparent; color: var(--aloft-accent-ink); font: inherit; font-size: var(--aloft-type-caption-size); cursor: pointer; text-decoration: underline; }
+.sources { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--aloft-space) * 1); font-size: var(--aloft-type-small-size); }
+.sources li { display: flex; flex-direction: column; min-width: 0; }
+.sources a { color: var(--aloft-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sources span, .more { color: var(--aloft-ink-faint); font-size: var(--aloft-type-caption-size); }
+.askCard { display: flex; flex-direction: column; gap: calc(var(--aloft-space) * 2); }
+.answered { margin: 0; padding: calc(var(--aloft-space) * 2) calc(var(--aloft-space) * 3); border-radius: var(--aloft-radius-md); background: var(--aloft-selected); }
+.choices { display: flex; flex-wrap: wrap; gap: calc(var(--aloft-space) * 2); }
+.choice, .stripButton { min-height: 28px; padding: 0 calc(var(--aloft-space) * 3); border: var(--aloft-border-float) solid var(--aloft-line); border-radius: var(--aloft-radius-full); background: transparent; color: var(--aloft-ink); font: inherit; font-size: var(--aloft-type-caption-size); cursor: pointer; }
+.choice:hover, .stripButton:hover { background: var(--aloft-hover); }
+.choice:focus-visible, .stripButton:focus-visible, .stripItem:focus-visible, .send:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 1px; }
+
+/* Connectors */
+.connector { position: absolute; overflow: visible; pointer-events: none; }
+.connector path { fill: none; stroke: var(--aloft-line-strong); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.connector[data-weight="trunk"] path { stroke-width: 2; }
+.connector[data-weight="twig"] path { stroke-width: 1; }
+.connector[data-active] path { stroke: var(--aloft-accent); stroke-dasharray: 2 8; animation: flow 1.1s linear infinite; }
+.connector[data-active][data-backwards] path { animation-direction: reverse; }
+
+/* Status pill */
+.pillBox { position: absolute; z-index: 20; pointer-events: none; display: flex; justify-content: flex-end; max-width: 60%; }
+.pill { pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 0 calc(var(--aloft-space) * 1); background: var(--aloft-float); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-full); box-shadow: var(--aloft-shadow-float); color: var(--aloft-ink); }
+.pillLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 calc(var(--aloft-space) * 1); font-size: var(--aloft-type-small-size); }
+.marker { width: 8px; height: 8px; margin-left: calc(var(--aloft-space) * 3); border-radius: var(--aloft-radius-full); background: var(--aloft-accent); animation: pulse 1.2s ease-in-out infinite; flex-shrink: 0; }
+
+/* Ask bar and strip */
+.ask { display: flex; flex-direction: column; gap: 2px; width: 100%; max-width: 560px; }
+.ask[data-beside] { width: 440px; flex-shrink: 1; min-width: 260px; max-width: 520px; }
+.failure { margin: 0; text-align: center; font-size: var(--aloft-type-caption-size); color: var(--aloft-critical); }
+.askField { display: flex; align-items: center; gap: calc(var(--aloft-space) * 1); padding: 0 calc(var(--aloft-space) * 2) 0 calc(var(--aloft-space) * 4); background: var(--aloft-float); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-full); box-shadow: var(--aloft-shadow-float); }
+.askField:focus-within { border-color: var(--aloft-focus); }
+.askInput { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--aloft-ink); font: inherit; font-size: var(--aloft-type-body-size); }
+.askInput::placeholder { color: var(--aloft-ink-faint); }
+.send { min-height: 32px; padding: 0 calc(var(--aloft-space) * 3); border: 0; border-radius: var(--aloft-radius-full); background: transparent; color: var(--aloft-accent-ink); font: inherit; font-size: var(--aloft-type-small-size); cursor: pointer; }
+.send:disabled { color: var(--aloft-ink-ghost); cursor: default; }
+.strip { position: relative; display: flex; align-items: center; gap: calc(var(--aloft-space) * 2); align-self: flex-start; max-width: 100%; padding: 0 calc(var(--aloft-space) * 1) 0 calc(var(--aloft-space) * 3); background: var(--aloft-float); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-full); box-shadow: var(--aloft-shadow-float); }
+.stripGroup { display: flex; align-items: center; gap: calc(var(--aloft-space) * 1); min-width: 0; flex-shrink: 1; }
+.stripText { font-size: var(--aloft-type-caption-size); color: var(--aloft-ink-soft); white-space: nowrap; }
+.chip { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px calc(var(--aloft-space) * 2); border-radius: var(--aloft-radius-full); background: var(--aloft-selected); font-size: var(--aloft-type-caption-size); color: var(--aloft-ink); }
+.stripMenu { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 30; width: 320px; max-width: 90vw; padding: calc(var(--aloft-space) * 1); background: var(--aloft-float); border: var(--aloft-border-float) solid var(--aloft-border-color); border-radius: var(--aloft-radius-md); box-shadow: var(--aloft-shadow-float); }
+.stripItem { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: calc(var(--aloft-space) * 2) calc(var(--aloft-space) * 3); border: 0; border-radius: var(--aloft-radius-sm); background: transparent; color: var(--aloft-ink); font: inherit; font-size: var(--aloft-type-small-size); text-align: left; cursor: pointer; }
+.stripItem:hover { background: var(--aloft-hover); }
+
+@keyframes flow { to { stroke-dashoffset: -20; } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .connector[data-active] path, .writing, .marker { animation: none; }
+  .cardActions { transition: none; }
+}

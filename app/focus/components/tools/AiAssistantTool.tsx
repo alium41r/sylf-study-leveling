@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Plus, History, Trash2, X, GitBranch, Search } from "lucide-react";
-import { useFocusTools } from "../FocusToolsContext";
+import { useOptionalFocusTools } from "../FocusToolsContext";
 import { ToolHeaderActions, useToolHeaderSlot } from "../ToolHeaderSlot";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/ImageDrop";
@@ -18,7 +18,8 @@ import styles from "@/app/components/system/chat/Chat.module.css";
 const HEADER_BUTTON = "p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-bg-abyss hover:text-text-primary data-[active]:text-accent-text-light data-[active]:bg-accent-primary/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-primary";
 
 export default function AiAssistantTool() {
-  const { subjectName, openTool } = useFocusTools();
+  const focusTools = useOptionalFocusTools();
+  const subjectName = focusTools?.subjectName ?? "", openTool = focusTools?.openTool;
   const headerSlot = useToolHeaderSlot();
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false), [historyError, setHistoryError] = useState("");
@@ -48,7 +49,7 @@ export default function AiAssistantTool() {
     try {
       const key = `focus_scratchpad_${subjectName ? subjectName.toLowerCase().replace(/\s+/g, "_") : "general"}`;
       localStorage.setItem(key, `${localStorage.getItem(key) || ""}\n\n### AI Note [${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}]\n${text}\n`);
-      openTool("notes");
+      openTool?.("notes");
     } catch { setHistoryError("This note couldn’t be saved on this device."); }
   }, [subjectName, openTool]);
   const newChat = () => { chat.selectSession(null); setInput(""); setHistoryOpen(false); };

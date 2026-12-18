@@ -795,3 +795,8 @@ export function useFocusTools() {
   }
   return context;
 }
+
+/** Like useFocusTools, but null outside a FocusToolsProvider (e.g. a tool hosted in a Workspace window). */
+export function useOptionalFocusTools() {
+  return useContext(FocusToolsContext);
+}

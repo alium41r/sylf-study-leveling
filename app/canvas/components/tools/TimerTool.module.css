@@ -1,0 +1,22 @@
+.root { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--aloft-space) * 3); padding: calc(var(--aloft-space) * 4); container-type: size; color: var(--aloft-ink); text-align: center; overflow: auto; }
+.ringWrap { position: relative; width: min(220px, 70cqw, 62cqh); aspect-ratio: 1; flex: none; display: grid; place-items: center; }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.track { fill: none; stroke: var(--aloft-line); stroke-width: 6; }
+.arc { fill: none; stroke: var(--aloft-accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 400ms linear; }
+.arcBreak { stroke: var(--aloft-positive); }
+.arcPaused { stroke: var(--aloft-ink-faint); }
+.readout { position: relative; font-family: var(--aloft-font-instrument); font-variant-numeric: tabular-nums; font-size: clamp(28px, 17cqw, 52px); line-height: 1; letter-spacing: -0.02em; font-weight: 500; }
+.state { font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--aloft-ink-soft); display: inline-flex; align-items: center; gap: calc(var(--aloft-space) * 2); }
+.dot { width: 7px; height: 7px; border-radius: 999px; background: var(--aloft-accent); }
+.dotBreak { background: var(--aloft-positive); }
+.dotPaused { background: var(--aloft-ink-faint); }
+.subject { font-size: 14px; color: var(--aloft-ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { font-family: var(--aloft-font-instrument); font-size: 11px; color: var(--aloft-ink-faint); font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: calc(var(--aloft-space) * 2); flex-wrap: wrap; justify-content: center; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--aloft-control); padding: 0 calc(var(--aloft-space) * 4); border-radius: var(--aloft-radius-control); font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer; border: 1px solid var(--aloft-line-strong); background: var(--aloft-raised); color: var(--aloft-ink); }
+.button:hover { background: var(--aloft-hover); }
+.button:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 2px; }
+.primary { background: var(--aloft-accent); color: var(--aloft-accent-on); border-color: transparent; }
+.primary:hover { background: var(--aloft-accent); filter: brightness(1.06); }
+.hint { font-size: 12px; color: var(--aloft-ink-faint); max-width: 28ch; line-height: 1.4; }
+@media (prefers-reduced-motion: reduce) { .arc { transition: none; } }

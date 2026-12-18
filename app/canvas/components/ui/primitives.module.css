@@ -1,0 +1,92 @@
+/* Web equivalents of the native design-system primitives. Only --aloft-* variables; no literal colours. */
+
+.plane { background: var(--aloft-plane); color: var(--aloft-ink); }
+.raised {
+  background: var(--aloft-raised);
+  border: var(--aloft-border-raised, 1px) solid var(--aloft-border-color, var(--aloft-line));
+  box-shadow: var(--aloft-shadow-raised, none);
+}
+.float {
+  background: var(--aloft-float);
+  border: var(--aloft-border-float, 1px) solid var(--aloft-border-color, var(--aloft-line));
+  box-shadow: var(--aloft-shadow-float, none);
+}
+.rXs { border-radius: var(--aloft-radius-xs); }
+.rSm { border-radius: var(--aloft-radius-sm); }
+.rMd { border-radius: var(--aloft-radius-md); }
+.rLg { border-radius: var(--aloft-radius-lg); }
+.rXl { border-radius: var(--aloft-radius-xl); }
+.rFull { border-radius: var(--aloft-radius-full); }
+
+/* IconButton */
+.iconButton {
+  --ib-side: var(--aloft-control, 36px);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--ib-side);
+  height: var(--ib-side);
+  padding: 0;
+  border: 0;
+  border-radius: var(--aloft-radius-md);
+  background: transparent;
+  color: var(--aloft-ink-soft);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color calc(var(--aloft-duration-settle, 120ms) * var(--aloft-motion-amount, 1)) var(--aloft-ease-settle, ease-out),
+    transform calc(var(--aloft-duration-settle, 120ms) * var(--aloft-motion-amount, 1)) var(--aloft-ease-settle, ease-out);
+}
+.iconButtonSmall { --ib-side: calc(var(--aloft-control, 36px) * 0.82); }
+/* Keep a 44px hit target on small buttons without growing their look. */
+.iconButtonSmall::after { content: ""; position: absolute; inset: 50% auto auto 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.iconButton:hover:not(:disabled) { background: var(--aloft-hover); color: var(--aloft-ink); }
+.iconButton:active:not(:disabled) { background: var(--aloft-press); transform: scale(var(--aloft-press-scale, 1)); }
+.iconButton:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 1px; }
+.iconButton:disabled { opacity: 0.4; cursor: default; }
+.iconButtonActive { color: var(--aloft-ink); }
+.iconButtonActive:not(.iconButtonBare) { background: var(--aloft-selected); }
+
+/* Text */
+.text { margin: 0; font-family: var(--aloft-font-interface); }
+.vtitle { font-family: var(--aloft-font-voice); font-size: var(--aloft-type-title-size); line-height: var(--aloft-type-title-line); letter-spacing: var(--aloft-type-title-tracking); }
+.vheading { font-size: var(--aloft-type-heading-size); line-height: var(--aloft-type-heading-line); letter-spacing: var(--aloft-type-heading-tracking); font-weight: 600; }
+.vsubheading { font-size: var(--aloft-type-subheading-size); line-height: var(--aloft-type-subheading-line); letter-spacing: var(--aloft-type-subheading-tracking); font-weight: 500; }
+.vbody { font-size: var(--aloft-type-body-size); line-height: var(--aloft-type-body-line); letter-spacing: var(--aloft-type-body-tracking); }
+.vsmall { font-size: var(--aloft-type-small-size); line-height: var(--aloft-type-small-line); letter-spacing: var(--aloft-type-small-tracking); }
+.vlabel { font-size: var(--aloft-type-label-size); line-height: var(--aloft-type-label-line); letter-spacing: var(--aloft-type-label-tracking); font-weight: 500; }
+.vcaption { font-size: var(--aloft-type-caption-size); line-height: var(--aloft-type-caption-line); letter-spacing: var(--aloft-type-caption-tracking); font-weight: 500; }
+.vmicro { font-family: var(--aloft-font-instrument); font-size: var(--aloft-type-micro-size); line-height: var(--aloft-type-micro-line); letter-spacing: var(--aloft-type-micro-tracking); }
+.vvalue { font-family: var(--aloft-font-instrument); font-size: var(--aloft-type-value-size); line-height: var(--aloft-type-value-line); letter-spacing: var(--aloft-type-value-tracking); font-variant-numeric: tabular-nums; }
+
+.tInk { color: var(--aloft-ink); }
+.tSoft { color: var(--aloft-ink-soft); }
+.tFaint { color: var(--aloft-ink-faint); }
+.tGhost { color: var(--aloft-ink-ghost); }
+.tAccent { color: var(--aloft-accent-ink); }
+.tCritical { color: var(--aloft-critical); }
+
+/* Kbd */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.6em;
+  padding: 0 calc(var(--aloft-space, 0.25rem) * 1.5);
+  border: 1px solid var(--aloft-line);
+  border-bottom-width: 2px;
+  border-radius: var(--aloft-radius-xs);
+  background: var(--aloft-raised);
+  color: var(--aloft-ink-soft);
+  font-family: var(--aloft-font-instrument);
+  font-size: var(--aloft-type-micro-size);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iconButton { transition: none; }
+  .iconButton:active:not(:disabled) { transform: none; }
+}

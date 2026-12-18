@@ -30,7 +30,9 @@ export interface ChatRequest {
   signal: AbortSignal; onDelta: (text: string) => void; onReset: () => void;
   onSession: (value: ChatReply) => void;
   /** The website's Sylvie conversation runs on the canvas runtime (`surface: "chat"`). Every other caller leaves it out and is unchanged. */
-  surface?: "chat";
+  surface?: "chat" | "canvas";
+  /** The student's shared open windows (canvas surface only; the server ignores it elsewhere). Sent only with their consent; checked and bounded server-side. */
+  workspace?: object | null;
   /** How hard she thinks, when the student chose a level. Left out, the server's router decides (today's behaviour). */
   thinking?: SylvieThinking | null;
   /** What the student asked her to include in this reply. */
@@ -51,6 +53,7 @@ export function requestSylvieChat(input: ChatRequest): Promise<ChatReply> {
     pageContext: input.pageContext, confirmationToken: input.confirmationToken,
     ...(input.images?.some(image => image.reference) ? { imageReferences: input.images.flatMap(image => image.reference ? [image.reference] : []) } : {}),
     ...(input.surface ? { surface: input.surface } : {}),
+    ...(input.workspace ? { workspace: input.workspace } : {}),
     ...(input.thinking ? { thinking: input.thinking } : {}),
     // A form carries the list as one comma-separated field; JSON carries the list.
     ...(input.skills?.length ? { skills: [...input.skills] } : {}),

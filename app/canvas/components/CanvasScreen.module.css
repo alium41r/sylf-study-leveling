@@ -1,0 +1,11 @@
+.root { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; height: 100%; overflow: hidden; outline: none; contain: layout paint; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.canvas { position: absolute; inset: 0; animation: reveal 220ms ease-out both; }
+.skeleton { position: absolute; inset: 0; z-index: 30; transition: opacity 220ms ease-out; }
+.leaving { opacity: 0; pointer-events: none; }
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+.empty { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 24px; text-align: center; pointer-events: none; }
+.carry { position: absolute; left: 0; top: 0; z-index: 20; pointer-events: none; will-change: transform; }
+.carryPlane { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0 12px; }
+.dropHint { position: absolute; inset: 8px; z-index: 15; border: 2px dashed var(--accent-primary, currentColor); border-radius: 16px; display: flex; align-items: center; justify-content: center; pointer-events: none; background: color-mix(in srgb, var(--accent-primary, #888) 8%, transparent); }
+@media (prefers-reduced-motion: reduce) { .canvas { animation: none; } .skeleton { transition: none; } }

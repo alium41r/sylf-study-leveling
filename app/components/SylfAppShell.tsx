@@ -26,6 +26,8 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
     pathname === "/social" ||
     pathname.startsWith("/social/") ||
     pathname === "/notes" ||
+    pathname === "/canvas" ||
+    pathname.startsWith("/canvas/") ||
     pathname.startsWith("/resources/read/")
   );
 }

@@ -41,6 +41,7 @@ const PROTECTED_ROUTES = [
   "/studio",
   "/admin",
   "/notes",
+  "/canvas",
   "/resources",
 ];
 

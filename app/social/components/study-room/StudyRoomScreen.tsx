@@ -10,6 +10,8 @@ import { SimpleHide } from "@/app/components/super-simple";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
 import { useFocusParty } from "../focus-party/FocusPartyContext";
 import { useFocusPartyTimerBridge } from "../focus-party/useFocusPartyTimerBridge";
+import { useLeaveRoomOnEnd } from "./useLeaveRoomOnEnd";
+import { roomOriginHref } from "./roomOrigin";
 import { useSafeUser } from "../focus-party/focus-room-hooks";
 import { RoomMenuButton, StudyRoomOverlay } from "./StudyRoomOverlay";
 import { StudyRoomChat } from "./StudyRoomChat";
@@ -142,7 +144,11 @@ function PeoplePage({ active, onBack }: { active: boolean; onBack: () => void })
 /** The two-page study room: Focus timer (page 1) and everyone in the room (page 2). */
 export function StudyRoomScreen() {
   const { page, setPage, visitedPeople, trackRef, trackTransform, trackHandlers } = useRoomPager();
-  const onTimerEvent = useFocusPartyTimerBridge();
+  // Ending the session leaves the room: FocusScreen goes back to where the room belongs (no remount into a fresh session)
+  // and the hook leaves the party on the same `end`.
+  const onTimerEvent = useLeaveRoomOnEnd(useFocusPartyTimerBridge());
+  const { party } = useFocusParty({ subscribeClock: false });
+  const endRedirect = roomOriginHref(party?.party);
 
   return (
     <StudyRoomMessagesProvider>
@@ -157,7 +163,7 @@ export function StudyRoomScreen() {
           <FocusScreen
             variant="room"
             embedded
-            endRedirect={null}
+            endRedirect={endRedirect}
             onTimerEvent={onTimerEvent}
             roomOverlay={<StudyRoomOverlay onOpenPeople={() => setPage(1)} />}
           />

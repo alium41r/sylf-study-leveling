@@ -79,28 +79,3 @@ html[data-simple="on"] [data-simple-dock] .simple-quiet-complete svg { display: 
     font-size: clamp(3rem, 24vh, 6rem);
   }
 }
-
-/* ── Top veil ──────────────────────────────────────────────────────────────
-   The session bar has no box; one soft shade behind the top of the screen keeps it legible on photo backdrops. Tinted from the
-   theme's own void colour, so it is invisible on plain backgrounds and correct in light and dark modes. Above the backdrop
-   (z-0), below the timer (z-10) and the bar (z-30). Study rooms draw their own taller veil behind the room bar. */
-[data-focus-workspace]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  height: calc(env(safe-area-inset-top, 0px) + 120px);
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--bg-void) 60%, transparent) 0%,
-    color-mix(in srgb, var(--bg-void) 32%, transparent) 45%,
-    color-mix(in srgb, var(--bg-void) 10%, transparent) 75%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-[data-focus-workspace][data-focus-variant="room"]::before {
-  display: none;
-}

@@ -6,7 +6,7 @@
   max-width: min(100%, 48rem);
   min-height: 40px;
   padding-left: 14px;
-  /* No container: the bar floats as text and icons on the workspace's top veil (classic-simple.css). */
+  /* No container: the bar floats as text and icons over the backdrop. */
   border: 0;
   border-radius: var(--aloft-radius-full);
   background: transparent;

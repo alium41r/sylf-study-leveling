@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Brain, Plus } from "lucide-react";
+import { Brain, HeartPulse, Plus, Shield, Sparkles, Target, Zap, type LucideIcon } from "lucide-react";
 import { SylphIcon } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import { Segmented } from "@/app/components/aloft/ui";
@@ -31,6 +31,14 @@ interface CognitiveState {
   abilities: CognitiveAbility[];
 }
 
+const AXIS_ICONS: Record<string, LucideIcon> = {
+  endurance: HeartPulse,
+  tenacity: Shield,
+  velocity: Zap,
+  discipline: Target,
+  synthesis: Brain,
+};
+
 async function readAttributes(): Promise<CognitiveState> {
   const res = await fetch("/api/cognitive-stats/invest", {
     credentials: "include",
@@ -39,24 +47,42 @@ async function readAttributes(): Promise<CognitiveState> {
   return res.json();
 }
 
-/** Radar of the cognitive abilities: grid rings at 50 and 100, filled shape by value. */
+/** Radar of the abilities. The outer ring is the next round step above the highest value, so low values stay readable. */
 function Radar({ abilities }: { abilities: CognitiveAbility[] }) {
   const n = abilities.length;
-  const at = (i: number, radius: number) => {
-    const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
-    return `${(50 + radius * Math.cos(angle)).toFixed(2)},${(50 + radius * Math.sin(angle)).toFixed(2)}`;
-  };
-  const ring = (scale: number) => abilities.map((_, i) => at(i, 40 * scale)).join(" ");
-  const shape = abilities.map((a, i) => at(i, (Math.min(100, Math.max(a.value, 4)) / 100) * 40)).join(" ");
+  const top = Math.max(...abilities.map((a) => a.value), 0);
+  const outer = Math.min(100, Math.max(20, Math.ceil((top + 1) / 20) * 20));
+  const R = 32;
+  const angle = (i: number) => (i / n) * Math.PI * 2 - Math.PI / 2;
+  const at = (i: number, radius: number) => ({ x: 50 + radius * Math.cos(angle(i)), y: 50 + radius * Math.sin(angle(i)) });
+  const poly = (radius: (i: number) => number) =>
+    abilities
+      .map((_, i) => {
+        const p = at(i, radius(i));
+        return `${p.x.toFixed(2)},${p.y.toFixed(2)}`;
+      })
+      .join(" ");
   return (
-    <svg viewBox="0 0 100 100" className={styles.radar} aria-hidden="true" focusable="false">
-      <polygon className={styles.radarGrid} points={ring(1)} />
-      <polygon className={styles.radarGrid} points={ring(0.5)} />
-      {abilities.map((_, i) => (
-        <line key={i} className={styles.radarGrid} x1={50} y1={50} x2={at(i, 40).split(",")[0]} y2={at(i, 40).split(",")[1]} />
-      ))}
-      <polygon className={styles.radarShape} points={shape} />
-    </svg>
+    <span className={styles.radarBox}>
+      <svg viewBox="0 0 100 100" className={styles.radar} aria-hidden="true" focusable="false">
+        <polygon className={styles.radarGrid} points={poly(() => R)} />
+        <polygon className={styles.radarGrid} points={poly(() => R / 2)} />
+        {abilities.map((_, i) => {
+          const p = at(i, R);
+          return <line key={i} className={styles.radarGrid} x1={50} y1={50} x2={p.x} y2={p.y} />;
+        })}
+        <polygon className={styles.radarShape} points={poly((i) => (Math.min(outer, Math.max(abilities[i].value, 1)) / outer) * R)} />
+      </svg>
+      {abilities.map((a, i) => {
+        const p = at(i, 43);
+        const Icon = AXIS_ICONS[a.key] ?? Sparkles;
+        return (
+          <span key={a.key} className={styles.axisIcon} style={{ left: `${p.x}%`, top: `${p.y}%` }} aria-hidden="true">
+            <Icon size={16} />
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -208,7 +234,7 @@ export function CognitiveAttributes() {
     <>
       <HubCard span={2} title="Attributes" label="Cognitive attributes" onClick={() => setOpen(true)}>
         <span className={styles.radarTile}>
-          {state ? <Radar abilities={state.abilities} /> : <Brain size={28} aria-hidden="true" className={styles.radarIdle} />}
+          {state ? <Radar abilities={state.abilities} /> : <Brain size={40} aria-hidden="true" className={styles.radarIdle} />}
           {state && (
             <span className={styles.balances}>
               <span>{state.skillPoints} SP</span>

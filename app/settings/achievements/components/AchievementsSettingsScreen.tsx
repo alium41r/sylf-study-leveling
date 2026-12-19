@@ -16,7 +16,6 @@ import {
   HubCard,
   HubEmpty,
   HubPage,
-  HubSkeleton,
   HubState,
   Ring,
 } from "../../components/hub";
@@ -340,14 +339,22 @@ function AchievementsContent() {
   if (!hasData && !deferred.showContent && !error) {
     return (
       <HubPage title="Achievements" action={action}>
-        <div aria-busy="true">
-          {deferred.showSkeleton ? (
-            deferred.slow ? (
-              <HubState loading title="Loading" onRetry={retry} />
-            ) : (
-              <HubSkeleton variant="hero" />
-            )
-          ) : null}
+        <div className={styles.stack} aria-busy="true">
+          {deferred.showSkeleton && (
+            <>
+              <div className={`sylf-shimmer ${styles.skelHero}`} aria-hidden="true" />
+              <div className={styles.skelGrid} aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5].map((key) => (
+                  <div key={key} className={`sylf-shimmer ${styles.skelDot}`} />
+                ))}
+              </div>
+              {deferred.slow && (
+                <div className={styles.skelRetry}>
+                  <Button onClick={retry}>Try again</Button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </HubPage>
     );
@@ -502,12 +509,11 @@ function AchievementsContent() {
                 onClick={() => setCategory(name)}
               >
                 {name === "All" ? (
-                  <Trophy size={16} aria-hidden="true" />
+                  <span aria-hidden="true" className={styles.chipIcon}>
+                    <Trophy />
+                  </span>
                 ) : (
-                  <span
-                    aria-hidden="true"
-                    style={{ display: "inline-flex", width: 16, height: 16 }}
-                  >
+                  <span aria-hidden="true" className={styles.chipIcon}>
                     {CATEGORY_ICONS[name]}
                   </span>
                 )}
@@ -518,6 +524,7 @@ function AchievementsContent() {
         </div>
 
         <Segmented
+          className={styles.status}
           label="Achievement status"
           value={status}
           options={statusOptions}

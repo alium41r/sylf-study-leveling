@@ -35,3 +35,4 @@ export { Ring } from "./Ring";
 export { HubSheet } from "./HubSheet";
 export { HubEmpty, HubState, HubSkeleton } from "./HubStates";
 export { HubLink, HubChip } from "./HubBits";
+export { HubLoading } from "./HubLoading";

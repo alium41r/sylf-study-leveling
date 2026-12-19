@@ -77,7 +77,7 @@ export default function ConnectedAccounts({
                     Unlink
                   </Button>
                 ) : (
-                  <Button size="small" variant="solid" onClick={() => handleConnect(provider.id)} disabled={connections === null}>
+                  <Button size="small" onClick={() => handleConnect(provider.id)} disabled={connections === null}>
                     Link
                   </Button>
                 )}

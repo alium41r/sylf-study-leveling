@@ -12,10 +12,13 @@ export function PlacementGrid({
   align,
   height,
   onPlace,
+  auto = false,
 }: {
   align: TimerAlign;
   height: TimerHeight;
   onPlace: (align: TimerAlign, height: TimerHeight) => void;
+  /** The timer follows the backdrop: the selected cell is outlined dashed. */
+  auto?: boolean;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const selected = Math.max(
@@ -40,6 +43,7 @@ export function PlacementGrid({
     <div
       ref={group}
       className={styles.grid}
+      data-auto={auto ? "true" : undefined}
       role="radiogroup"
       aria-label="Timer position"
       title="Timer position (desktop; phones keep the timer centred)"

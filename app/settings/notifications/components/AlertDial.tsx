@@ -8,7 +8,7 @@ const SWEEP = CIRC * 0.75;
 /** Volume dial: 270 degree arc plus a bell that gains sound arcs with the share of alerts on. */
 export function AlertDial({ count, total, off, saved }: { count: number; total: number; off: boolean; saved: boolean }) {
   const share = total > 0 ? count / total : 0;
-  const waves = off || count === 0 ? 0 : Math.max(1, Math.ceil(share * 3));
+  const waves = off || count === 0 ? 0 : Math.max(1, Math.ceil(share * 2));
   const label = off ? "Alerts off" : `${count} of ${total} alerts on`;
   return (
     <div className={styles.dial} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={off ? 0 : count}>
@@ -22,17 +22,17 @@ export function AlertDial({ count, total, off, saved }: { count: number; total: 
           strokeDasharray={`${SWEEP * share} ${CIRC}`}
           transform="rotate(135 50 50)"
         />
-        <g className={`${styles.bell} ${off ? styles.bellOff : ""}`} transform="translate(34 30) scale(1.33)">
+        <g className={`${styles.bell} ${off ? styles.bellOff : ""}`} transform="translate(38 34)">
           <path d="M10.268 21a2 2 0 0 0 3.464 0" />
           <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
         </g>
-        {[1, 2, 3].map((n) => (
+        {[1, 2].map((n) => (
           <g key={n} className={`${styles.wave} ${waves >= n ? styles.waveOn : ""}`}>
-            <path d={`M${68 + n * 5} ${46 - n * 5} a${5 + n * 3} ${5 + n * 3} 0 0 1 0 ${n * 10}`} />
-            <path d={`M${32 - n * 5} ${46 - n * 5} a${5 + n * 3} ${5 + n * 3} 0 0 0 0 ${n * 10}`} />
+            <path d={`M${60 + n * 6} ${46 - n * 4} a${n * 4} ${n * 4} 0 0 1 0 ${n * 8}`} />
+            <path d={`M${40 - n * 6} ${46 - n * 4} a${n * 4} ${n * 4} 0 0 0 0 ${n * 8}`} />
           </g>
         ))}
-        {off && <line className={styles.slash} x1="33" y1="26" x2="67" y2="66" />}
+        {off && <line className={styles.slash} x1="37" y1="32" x2="63" y2="60" />}
       </svg>
       <span className={styles.dialCount}>
         <span className={styles.num}>{off ? 0 : count}</span>

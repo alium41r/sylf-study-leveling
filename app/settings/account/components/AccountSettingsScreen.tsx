@@ -15,7 +15,7 @@ import DangerZone from "../DangerZone";
 import { AccountHero } from "../AccountHero";
 import { PROVIDERS } from "../providers";
 import { useAccountData } from "../useAccountData";
-import { privacyLevelLabel, securityRing, sheetFromKey, type Notice, type SheetId } from "../account-model";
+import { privacyLevelLabel, securityRing, sheetFromKey, type Notice, type SecurityRing, type SheetId } from "../account-model";
 import styles from "../account.module.css";
 
 const SHEET_TITLES: Record<SheetId, string> = {
@@ -50,12 +50,10 @@ function Tile({
         {icon}
       </span>
       <span className={styles.tileName}>{name}</span>
-      {status ? (
-        <span className={styles.tileStatus}>
-          {tone === "ok" || tone === "warn" ? <span className={`${styles.dot} ${tone === "ok" ? styles.dotOk : styles.dotWarn}`} aria-hidden="true" /> : null}
-          {status}
-        </span>
-      ) : null}
+      <span className={styles.tileStatus}>
+        {status && (tone === "ok" || tone === "warn") ? <span className={`${styles.dot} ${tone === "ok" ? styles.dotOk : styles.dotWarn}`} aria-hidden="true" /> : null}
+        {status}
+      </span>
     </HubCard>
   );
 }
@@ -132,19 +130,27 @@ export function AccountSettingsScreen() {
   }
 
   const linked = data.connections ? PROVIDERS.filter((p) => data.connections?.[p.id]?.isLinked) : null;
-  const ring = securityRing({
+  const rawRing = securityRing({
     emailVerified: user.verificationStatus ? user.verificationStatus === "VERIFIED" : null,
     hasPassword: user.hasPassword ?? null,
     providerLinked: simple || !linked ? null : linked.length > 0,
     sessionCount: simple || !data.sessions ? null : data.sessions.length,
   });
+  const connFailed = !simple && !linked && data.connectionsError;
+  const sessFailed = !simple && !data.sessions && Boolean(data.sessionsError);
+  const ringState = connFailed || sessFailed ? "error" : !simple && (!linked || !data.sessions) ? "pending" : "ready";
+  const ring: SecurityRing = ringState === "ready" ? rawRing : { checks: [], passed: 0, total: 0, next: null };
+  const retryFacts = () => {
+    if (connFailed) void data.reloadConnections();
+    if (sessFailed) void data.reloadSessions();
+  };
   const visibleSheet = sheet && !(simple && SIMPLE_HIDDEN.includes(sheet)) ? sheet : null;
   const verified = user.verificationStatus === "VERIFIED";
   const profileLevel = data.privacyLoaded ? privacyLevelLabel(data.privacy.profileVisibility) : "";
 
   return (
     <HubPage title="Account" width="narrow">
-      <AccountHero user={user} ring={ring} onOpen={open} />
+      <AccountHero user={user} ring={ring} state={ringState} onRetry={retryFacts} onOpen={open} />
 
       <div className={styles.tiles}>
         <Tile
@@ -158,8 +164,8 @@ export function AccountSettingsScreen() {
         <Tile
           icon={<Lock size={22} />}
           name="Security"
-          status={ring.total > 0 ? <span data-instrument>{`${ring.passed}/${ring.total}`}</span> : undefined}
-          statusText={ring.total > 0 ? `${ring.passed} of ${ring.total}` : undefined}
+          status={ringState === "ready" && ring.total > 0 ? <span data-instrument>{`${ring.passed}/${ring.total}`}</span> : undefined}
+          statusText={ringState === "ready" && ring.total > 0 ? `${ring.passed} of ${ring.total}` : undefined}
           onClick={() => open("security")}
         />
         {simple ? null : (
@@ -169,7 +175,9 @@ export function AccountSettingsScreen() {
               icon={<Link2 size={22} />}
               name="Connected"
               status={
-                linked ? (
+                connFailed ? (
+                  "Retry"
+                ) : linked ? (
                   linked.length > 0 ? (
                     <span className={styles.logos}>{linked.map((p) => <span key={p.id}>{p.icon(16)}</span>)}</span>
                   ) : (
@@ -177,19 +185,19 @@ export function AccountSettingsScreen() {
                   )
                 ) : undefined
               }
-              statusText={linked ? (linked.length > 0 ? linked.map((p) => p.name).join(", ") : "None") : undefined}
-              onClick={() => open("connected")}
+              statusText={connFailed ? "Retry" : linked ? (linked.length > 0 ? linked.map((p) => p.name).join(", ") : "None") : undefined}
+              onClick={() => (connFailed ? void data.reloadConnections() : open("connected"))}
             />
             <Tile
               icon={<Monitor size={22} />}
               name="Devices"
-              status={data.sessions ? <span data-instrument>{data.sessions.length}</span> : undefined}
-              statusText={data.sessions ? String(data.sessions.length) : undefined}
-              onClick={() => open("devices")}
+              status={data.sessions ? <span data-instrument>{data.sessions.length}</span> : sessFailed ? "Retry" : undefined}
+              statusText={data.sessions ? String(data.sessions.length) : sessFailed ? "Retry" : undefined}
+              onClick={() => (sessFailed ? void data.reloadSessions() : open("devices"))}
             />
           </>
         )}
-        <Tile icon={<TriangleAlert size={22} />} name="Danger" tone="danger" onClick={() => open("danger")} />
+        <Tile icon={<TriangleAlert size={22} />} name="Danger" tone="danger" status="Reset, delete" statusText="Reset, delete" onClick={() => open("danger")} />
       </div>
 
       <HubSheet open={visibleSheet !== null} onClose={close} title={visibleSheet ? SHEET_TITLES[visibleSheet] : ""}>

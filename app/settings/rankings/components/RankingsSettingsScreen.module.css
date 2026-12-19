@@ -22,6 +22,14 @@
   white-space: nowrap;
 }
 
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: 5rem;
+}
+
 .stage {
   min-width: 0;
   padding: 14px 8px 0;
@@ -289,7 +297,8 @@
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
-  background: var(--surface-raised, var(--surface-1));
+  background-color: var(--bg-abyss, var(--surface-1));
+  background-image: linear-gradient(var(--surface-raised, var(--surface-1)), var(--surface-raised, var(--surface-1)));
   border: var(--aloft-border-raised, 1px) solid var(--accent-primary);
   border-radius: var(--aloft-radius-xl);
   box-shadow: var(--aloft-shadow-float);
@@ -414,4 +423,38 @@
   .trackFill {
     transition: none;
   }
+}
+
+.scope.scope {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+.scope.scope > button {
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .scope.scope {
+    display: inline-flex;
+    width: auto;
+  }
+}
+.skel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.skelStage {
+  padding-bottom: 0;
+}
+.skelPlinth {
+  display: block;
+  align-self: stretch;
+  margin-top: 4px;
+  border-radius: var(--aloft-radius-control) var(--aloft-radius-control) 0 0;
+}
+.skelRow {
+  min-height: 52px;
+  border-radius: var(--aloft-radius-lg);
 }

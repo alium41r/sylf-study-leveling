@@ -13,10 +13,15 @@ import styles from "./account.module.css";
 export function AccountHero({
   user,
   ring,
+  state,
+  onRetry,
   onOpen,
 }: {
   user: UserStats;
   ring: SecurityRing;
+  /** pending: some fact still loading; error: a fact failed to load; ready: ring is honest. */
+  state: "pending" | "error" | "ready";
+  onRetry: () => void;
   onOpen: (sheet: SheetId) => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -36,7 +41,8 @@ export function AccountHero({
     timer.current = setTimeout(() => setCopied(false), 2000);
   };
 
-  const known = ring.total > 0;
+  const known = state === "ready" && ring.total > 0;
+  const done = known && ring.passed === ring.total;
   const next = ring.next;
   const tone = !known ? "default" : ring.passed === ring.total ? "success" : ring.passed * 2 < ring.total ? "warn" : "default";
 
@@ -61,25 +67,38 @@ export function AccountHero({
         <Ring
           value={known ? ring.passed : 0}
           max={known ? ring.total : 1}
-          size={96}
+          size="var(--acct-ring)"
           stroke={10}
           tone={tone}
           label={known ? `Security: ${ring.passed} of ${ring.total} checks` : "Security"}
         >
-          {known ? (
+          {done ? <Check size={26} aria-hidden="true" /> : known ? (
             <span className={styles.ringNumber}>
               {ring.passed}
               <small>/{ring.total}</small>
             </span>
           ) : (
-            <ShieldCheck size={28} aria-hidden="true" />
+            <ShieldCheck size={26} aria-hidden="true" />
           )}
         </Ring>
-        {next ? (
-          <Button size="small" variant="emphasis" onClick={() => onOpen(next.sheet)}>
-            {next.label}
-          </Button>
-        ) : null}
+        <div className={styles.ringSide}>
+          {known ? (
+            <span className={styles.ringText}>
+              Security
+            </span>
+          ) : state === "pending" ? (
+            <span className={`sylf-shimmer ${styles.ringPlaceholder}`} aria-hidden="true" />
+          ) : null}
+          {state === "error" ? (
+            <Button size="small" onClick={onRetry}>
+              Retry
+            </Button>
+          ) : next && known ? (
+            <Button size="small" variant="emphasis" onClick={() => onOpen(next.sheet)}>
+              {next.label}
+            </Button>
+          ) : null}
+        </div>
       </HubCard>
     </div>
   );

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Image from "next/image";
 import type { LucideIcon } from "lucide-react";
 import { Check, Lock } from "lucide-react";
+import { Button } from "@/app/components/aloft/ui";
 import styles from "./collection.module.css";
 
 /** One thing in the gallery: everything the tile and its sheet need, derived from data the page already loads. */
@@ -115,12 +116,36 @@ export function TileButton({ tile, onOpen, mini = false }: { tile: Tile; onOpen:
   );
 }
 
-export function TileGrid({ tiles, onOpen, wide = false }: { tiles: Tile[]; onOpen: (tile: Tile) => void; wide?: boolean }): ReactNode {
+export function TileGrid({ tiles, onOpen, wide = false, after }: { tiles: Tile[]; onOpen: (tile: Tile) => void; wide?: boolean; after?: ReactNode }): ReactNode {
   return (
     <div className={`${styles.gallery} ${wide ? styles.galleryWide : ""}`}>
       {tiles.map((tile) => (
         <TileButton key={tile.key} tile={tile} onOpen={onOpen} />
       ))}
+      {after}
+    </div>
+  );
+}
+
+/** Shelf + tiles placeholder; offers a retry only once the wait is real. */
+export function CollectionSkeleton({ slow, onRetry }: { slow: boolean; onRetry: () => void }) {
+  return (
+    <div className={styles.skel} aria-busy="true">
+      <div className={styles.skelShelf} aria-hidden="true">
+        {[1, 2, 3, 4].map((key) => (
+          <div key={key} className={`sylf-shimmer ${styles.skelCat}`} />
+        ))}
+      </div>
+      <div className={`${styles.gallery} ${styles.galleryWide}`} aria-hidden="true">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((key) => (
+          <div key={key} className={`sylf-shimmer ${styles.skelTile}`} />
+        ))}
+      </div>
+      {slow && (
+        <div className={styles.skelRetry}>
+          <Button onClick={onRetry}>Try again</Button>
+        </div>
+      )}
     </div>
   );
 }

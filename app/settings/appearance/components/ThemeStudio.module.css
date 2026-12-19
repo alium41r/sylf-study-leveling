@@ -25,6 +25,9 @@
   min-width: 0;
 }
 @media (min-width: 1024px) {
+  .studio:not([data-simple]) .controls {
+    padding-top: 8px;
+  }
   .studio:not([data-simple]) {
     grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
     gap: 32px;
@@ -79,7 +82,10 @@
 
 /* Mode: icons only, the words stay for screen readers. */
 .mode {
-  justify-self: start;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: stretch;
+  width: 100%;
 }
 .mode button > span {
   position: absolute;
@@ -95,8 +101,7 @@
 }
 
 /* Accent + saved: rails of discs */
-.swatchRail,
-.rail {
+.swatchRail {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -105,8 +110,7 @@
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
-.swatchRail::-webkit-scrollbar,
-.rail::-webkit-scrollbar {
+.swatchRail::-webkit-scrollbar {
   display: none;
 }
 .disc {
@@ -284,5 +288,47 @@
   }
   .tile:active {
     transform: none;
+  }
+}
+
+.activeChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 9rem;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--aloft-radius-control);
+  background: var(--accent-primary-dim, var(--aloft-sunken));
+  color: color-mix(in srgb, var(--accent-text, var(--accent-primary)) 55%, var(--text-primary));
+  font-family: var(--aloft-font-interface);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: default;
+}
+.activeChip:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+}
+@media (max-width: 359px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.redoSheet.redoSheet {
+  display: none;
+}
+@media (max-width: 359px) {
+  .redoHead.redoHead {
+    display: none;
+  }
+  .redoSheet.redoSheet {
+    display: inline-flex;
+    margin-bottom: 8px;
   }
 }

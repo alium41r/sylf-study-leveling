@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Bell, Brain, Check, Clock, Coffee, Compass, Flame, Infinity as InfinityIcon, Moon, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Target, Tv } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import Link from "next/link";
+import { Bell, Brain, Check, Clock, Coffee, Compass, Flag, Flame, Hourglass, Infinity as InfinityIcon, Moon, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Target, Timer, Tv } from "lucide-react";
 import { Button, IconButton, Slider } from "@/app/components/aloft/ui";
-import { HubCard, HubLink, HubPage, HubState } from "../../components/hub";
+import { HubCard, HubPage, HubState } from "../../components/hub";
 import { ModeDial } from "./ModeDial";
 import { ModeRing } from "./ModeRing";
 import { ModeTuneSheet } from "./ModeTuneSheet";
@@ -66,6 +67,7 @@ export function ModesSettingsScreen() {
   const [selectedId, setSelectedId] = useState(() => modes.find((mode) => mode.isActive)?.id ?? "pomodoro");
   const [available, setAvailable] = useState<number | null>(null);
   const [tuneOpen, setTuneOpen] = useState(false);
+  const railRef = useRef<HTMLDivElement>(null);
   const [notice, setNotice] = useState("");
   const [saveError, setSaveError] = useState(false);
 
@@ -118,6 +120,12 @@ export function ModesSettingsScreen() {
   const fit = available !== null && plan.kind === "fixed" ? fitPlan(available, { id: selected.id, rounds: plan.rounds }) : null;
   const endsAt = ready && now > 0 && plan.kind === "fixed" ? new Date(now + plan.total * 60_000) : null;
 
+  useEffect(() => {
+    const rail = railRef.current;
+    const tile = rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (rail && tile && typeof rail.scrollTo === "function") rail.scrollTo({ left: tile.offsetLeft - (rail.clientWidth - tile.offsetWidth) / 2, behavior: "smooth" });
+  }, [selectedId]);
+
   const activate = () =>
     save(
       modes.map((mode) => ({ ...mode, isActive: mode.id === selected.id })),
@@ -125,13 +133,13 @@ export function ModesSettingsScreen() {
     );
 
   return (
-    <HubPage title="Modes" action={<HubLink href="/timer">Timer</HubLink>}>
+    <HubPage title="Modes" action={<Link href="/timer" className={styles.timerLink}><Timer size={18} aria-hidden="true" /><span>Timer</span></Link>}>
       {!ready ? (
         <HubState loading title="Loading your modes…" />
       ) : (
         <div className={styles.layout}>
           <section className={styles.rail} aria-label="Choose a study mode">
-            <div className={styles.railScroll}>
+            <div className={styles.railScroll} ref={railRef}>
               {modes.map((mode) => {
                 const isSelected = mode.id === selected.id;
                 const isBest = suggestion?.id === mode.id;
@@ -152,20 +160,26 @@ export function ModesSettingsScreen() {
           </section>
 
           <HubCard as="section" label={`${selected.name} settings`} className={styles.hero}>
-            {selected.settings.length > 0 && (
-              <span className={styles.tuneButton}>
-                <IconButton label="Tune" icon={<SlidersHorizontal size={18} aria-hidden="true" />} onClick={() => setTuneOpen(true)} />
-              </span>
-            )}
-            <h2 className={styles.modeName}>{selected.name}</h2>
+            <div className={styles.heroHead}>
+              <h2 className={styles.modeName}>{selected.name}</h2>
+              {selected.settings.length > 0 && (
+                <span className={styles.tuneButton}>
+                  <IconButton label="Tune" icon={<SlidersHorizontal size={18} aria-hidden="true" />} onClick={() => setTuneOpen(true)} />
+                </span>
+              )}
+            </div>
+            <div className={styles.heroMain}>
             <ModeDial name={selected.name} plan={plan} />
             <div className={styles.facts} data-instrument>
               {plan.kind === "fixed" && (
-                <span aria-label={`${formatMinutes(plan.total)} in all`}>{formatMinutes(plan.total)}</span>
+                <span role="img" aria-label={`Total ${formatMinutes(plan.total)}`}>
+                  <Hourglass size={16} aria-hidden="true" />
+                  {formatMinutes(plan.total)}
+                </span>
               )}
               {endsAt && (
-                <span>
-                  <span className={styles.dot} aria-hidden="true" />
+                <span role="img" aria-label={`Finishes at ${endsAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}>
+                  <Flag size={16} aria-hidden="true" />
                   {endsAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                 </span>
               )}
@@ -176,18 +190,19 @@ export function ModesSettingsScreen() {
                 </span>
               )}
             </div>
-            <Button
-              variant="emphasis"
-              className={styles.use}
-              disabled={Boolean(selected.isActive)}
-              onClick={activate}
-              aria-label={selected.isActive ? "Active" : `Use ${selected.name}`}
-              icon={selected.isActive ? <Check size={18} aria-hidden="true" /> : undefined}
-            >
-              {selected.isActive ? "Active" : "Use"}
-            </Button>
+            {selected.isActive ? (
+              <div className={styles.activeChip}>
+                <Check size={18} aria-hidden="true" />
+                Active
+              </div>
+            ) : (
+              <Button variant="emphasis" className={styles.use} onClick={activate} aria-label={`Use ${selected.name}`}>
+                Use
+              </Button>
+            )}
             <div className={`${styles.status} ${saveError ? styles.statusError : styles.statusQuiet}`} role="status" aria-live="polite">
               {notice}
+            </div>
             </div>
           </HubCard>
 

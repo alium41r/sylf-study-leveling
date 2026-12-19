@@ -35,13 +35,10 @@
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--aloft-line-strong);
   border-radius: 50%;
   cursor: pointer;
   transition: box-shadow var(--aloft-duration-settle) var(--aloft-ease-settle);
-}
-.swatch[data-edge="true"] {
-  border: 1px solid var(--aloft-line-strong);
 }
 .swatch[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--aloft-ground), 0 0 0 4px var(--text-primary);

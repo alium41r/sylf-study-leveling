@@ -21,7 +21,7 @@
 }
 .start:focus-visible,
 .open:focus-visible,
-.legendDot:focus-visible,
+.legendRow:focus-visible,
 .barButton:focus-visible,
 .clock:focus-visible,
 .invest:focus-visible,
@@ -49,7 +49,7 @@
 }
 .clock {
   position: relative;
-  width: min(100%, 300px);
+  width: min(100%, 260px);
   aspect-ratio: 1;
   border-radius: 50%;
   touch-action: manipulation;
@@ -115,9 +115,11 @@
   pointer-events: none;
 }
 .clockCenter strong {
+  max-width: 46%;
+  text-align: center;
   font-family: var(--aloft-font-instrument);
   font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
-  font-size: clamp(1.25rem, 6.4vw, 1.7rem);
+  font-size: clamp(1.05rem, 5.2vw, 1.5rem);
   font-weight: 700;
   line-height: 1;
   color: var(--text-primary);
@@ -211,14 +213,22 @@
 
 /* ─── Bento ─────────────────────────────────────────────────────────────── */
 .level.level {
+  --lvl-ring: 96px;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding-block: 20px;
+  justify-content: flex-start;
+  gap: 16px;
+  padding-block: 14px;
+}
+.levelInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 .rank {
   font-family: var(--aloft-font-voice);
-  font-size: clamp(2rem, 11vw, 2.8rem);
+  font-size: 1.9rem;
   font-weight: 700;
   line-height: 1;
   color: var(--text-primary);
@@ -226,9 +236,10 @@
 .levelNo {
   font-family: var(--aloft-font-instrument);
   font-variant-numeric: tabular-nums;
-  font-size: 0.85rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  color: var(--text-secondary);
+  line-height: 1.1;
+  color: var(--text-primary);
 }
 .xpLine {
   font-family: var(--aloft-font-instrument);
@@ -243,6 +254,9 @@
   color: var(--text-secondary);
 }
 .open {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -254,6 +268,8 @@
 }
 .questBody {
   display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
   align-items: center;
   gap: 16px;
   min-width: 0;
@@ -265,9 +281,9 @@
   font-weight: 700;
 }
 .counts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -286,6 +302,16 @@
   flex-shrink: 0;
   color: var(--accent-text, var(--accent-primary));
 }
+.counts b {
+  min-width: 2ch;
+  font-weight: 700;
+}
+.counts small {
+  font-family: var(--aloft-font-interface);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
 .counts span:nth-child(3) svg {
   color: var(--status-danger, var(--text-secondary));
 }
@@ -293,6 +319,8 @@
 /* Subjects */
 .subjectBody {
   display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
   align-items: center;
   gap: 14px;
   min-width: 0;
@@ -345,30 +373,51 @@
 }
 .legend {
   display: flex;
-  flex-wrap: wrap;
-  align-content: center;
-  gap: 0;
+  flex-direction: column;
+  flex: 1 1 auto;
+  max-height: 180px;
+  overflow-y: auto;
   min-width: 0;
 }
-.legendDot {
-  display: inline-flex;
+.legendRow {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
+  min-width: 0;
 }
-.legendDot i {
-  width: 14px;
-  height: 14px;
+.legendRow span {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.legendRow i {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
 }
-.legendDot[aria-pressed="true"] i {
-  transform: scale(1.4);
+.legendRow[aria-pressed="true"] {
+  color: var(--text-primary);
+}
+.legendRow[aria-pressed="true"] i {
+  transform: scale(1.35);
 }
 
 /* Sessions strip */
@@ -376,14 +425,33 @@
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 64px;
+  flex: 1 1 auto;
+  min-height: 64px;
+  margin-bottom: 10px;
   min-width: 0;
 }
 .strip i {
   flex: 1 1 0;
   min-width: 0;
   border-radius: var(--aloft-radius-xs, 2px);
-  opacity: 0.9;
+  opacity: 0.55;
+}
+.strip i {
+  position: relative;
+}
+.strip i.newest {
+  opacity: 1;
+}
+.strip i.newest::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--text-primary);
 }
 .stripMeta {
   display: flex;
@@ -507,15 +575,27 @@
 /* Attributes */
 .radarTile {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
 }
-.radar {
-  width: min(34vw, 120px);
+.radarBox {
+  position: relative;
+  width: min(62vw, 220px);
   aspect-ratio: 1;
-  flex: 0 0 auto;
+}
+.radar {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.axisIcon {
+  position: absolute;
+  display: inline-flex;
+  transform: translate(-50%, -50%);
+  color: var(--text-secondary);
 }
 .radarIdle {
   color: var(--text-secondary);
@@ -534,9 +614,9 @@
 }
 .balances {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   font-family: var(--aloft-font-instrument);
   font-variant-numeric: tabular-nums;
   font-size: 0.9rem;
@@ -547,6 +627,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--aloft-radius-full);
+  background: var(--aloft-sunken, var(--surface-2));
 }
 .srOnly {
   position: absolute;
@@ -689,17 +773,28 @@
 }
 
 @media (min-width: 640px) {
+  .clock {
+    width: min(100%, 300px);
+  }
   .level.level {
+    --lvl-ring: 164px;
     grid-row: span 3;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding-block: 20px;
+  }
+  .levelInfo {
+    align-items: center;
+  }
+  .rank {
+    font-size: 2.8rem;
   }
   .attributesList {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .donut {
     width: 150px;
-  }
-  .radar {
-    width: 130px;
   }
 }
 @media (min-width: 768px) {
@@ -717,7 +812,31 @@
   .wedge,
   .bar,
   .segment,
-  .legendDot i {
+  .legendRow i {
     transition: none;
   }
+}
+
+.detailList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detailList p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 44px;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+}
+.detailList p span {
+  flex: 1 1 auto;
+}
+.detailList p b {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.1rem;
+  color: var(--text-primary);
 }

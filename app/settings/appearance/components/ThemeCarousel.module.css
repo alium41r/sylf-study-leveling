@@ -149,11 +149,18 @@
   }
 }
 
+.dotRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 0;
+}
 .dots {
   display: flex;
   width: fit-content;
+  min-width: 0;
   max-width: 100%;
-  margin-inline: auto;
   overflow-x: auto;
   scrollbar-width: none;
 }

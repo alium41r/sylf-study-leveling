@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, Eye, EyeOff, LogOut, MonitorOff, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Eye, EyeOff, LogOut, MonitorOff, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../components/AuthProvider";
 import { Button, Callout, IconButton, TextField } from "@/app/components/aloft/ui";
 import { prepareNotesLogout, cancelNotesLogout } from "@/lib/notes/session";
 import { getAccountCapability } from "./services/account-capability";
-import { IconRow, NoticeLine } from "./AccountBits";
+import { NoticeLine } from "./AccountBits";
 import type { Notice } from "./account-model";
 import styles from "./account.module.css";
 
@@ -223,11 +223,13 @@ export default function DangerZone({ onBusyChange }: { onBusyChange?: (busy: boo
     return (
       <div className={`${styles.stack} ${styles.rows}`}>
         {ACTIONS.map((action) => (
-          <IconRow key={action.id} icon={action.icon} label={action.label} tone="danger">
-            <Button size="small" className={styles.dangerBtn} onClick={() => open(action.id)}>
-              {action.label}
-            </Button>
-          </IconRow>
+          <button key={action.id} type="button" className={styles.dangerRow} onClick={() => open(action.id)}>
+            <span className={styles.rowIcon} aria-hidden="true">
+              {action.icon}
+            </span>
+            <span className={styles.rowLabel}>{action.label}</span>
+            <ChevronRight size={18} aria-hidden="true" className={styles.dangerChevron} />
+          </button>
         ))}
       </div>
     );

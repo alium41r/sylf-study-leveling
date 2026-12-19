@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Clock, Flame, Globe, Shield, Target, Trophy, Users } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
 import { ChipGroup, Segmented } from "@/app/components/aloft/ui";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
-import { HubPage, HubEmpty, HubLink, HubSkeleton, HubState } from "../../components/hub";
+import { HubPage, HubEmpty, HubLink, HubState } from "../../components/hub";
 import { Ladder } from "./RankingsLadder";
-import { GhostPodium, Podium } from "./RankingsPodium";
+import { GhostPodium, Podium, RankingsSkeleton } from "./RankingsPodium";
 import { YouBar } from "./RankingsYouBar";
 import type { RankingsData, SortOption, TabOption } from "./rankingsModel";
 import styles from "./RankingsSettingsScreen.module.css";
@@ -35,6 +35,8 @@ export function RankingsSettingsScreen() {
   const [sortBy, setSortBy] = useState<SortOption>("level");
   const [tab, setTab] = useState<TabOption>("global");
   const [attempt, setAttempt] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [ownVisible, setOwnVisible] = useState(false);
 
   const requestKey = `${userId}:${sortBy}:${attempt}`;
   const isLoading = response?.key !== requestKey;
@@ -71,6 +73,26 @@ export function RankingsSettingsScreen() {
     };
   }, [userId, sortBy, attempt, requestKey]);
 
+  const hasOwnEntry = Boolean(
+    data && (tab === "friends" ? data.friends : data.global).some((entry) => entry.isCurrentUser)
+  );
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root || !hasOwnEntry || typeof IntersectionObserver === "undefined") return;
+    const own = root.querySelectorAll("[data-you]");
+    if (!own.length) return;
+    const seen = new Set<Element>();
+    const observer = new IntersectionObserver((records) => {
+      for (const record of records) {
+        if (record.isIntersecting) seen.add(record.target);
+        else seen.delete(record.target);
+      }
+      setOwnVisible(seen.size > 0);
+    });
+    own.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [hasOwnEntry, tab, sortBy, data]);
+
   const entries = data ? (tab === "friends" ? data.friends : data.global) : [];
   const current =
     data?.friends.find((entry) => entry.isCurrentUser) ??
@@ -106,6 +128,7 @@ export function RankingsSettingsScreen() {
           label="Leaderboard scope"
           value={tab}
           options={scopes}
+          className={styles.scope}
           onChange={setTab}
         />
       }
@@ -118,7 +141,7 @@ export function RankingsSettingsScreen() {
         className={styles.metrics}
       />
       {pending ? (
-        <HubSkeleton variant="hero" />
+        <RankingsSkeleton />
       ) : !user ? (
         <HubState title="Sign in to find your place">
           <HubLink href="/login">Sign in</HubLink>
@@ -139,7 +162,7 @@ export function RankingsSettingsScreen() {
           }
         />
       ) : (
-        <>
+        <div ref={listRef} className={styles.content}>
           <section
             className={styles.stage}
             aria-label={`${tab === "friends" ? "Friends" : "Global"} leaderboard`}
@@ -153,7 +176,7 @@ export function RankingsSettingsScreen() {
           {!soloFriends && rest.length > 0 && (
             <Ladder rows={rest} leader={entries[0]} sort={sortBy} scope={tab} />
           )}
-          {position > 0 && (
+          {position > 0 && !(hasOwnEntry && ownVisible) && (
             <YouBar
               position={position}
               percentile={soloFriends ? null : percentile}
@@ -162,7 +185,7 @@ export function RankingsSettingsScreen() {
               sort={sortBy}
             />
           )}
-        </>
+        </div>
       )}
     </HubPage>
   );

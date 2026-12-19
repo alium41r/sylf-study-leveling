@@ -3,7 +3,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { modalDialogVariants } from "@/lib/motion";
-import styles from "@/app/settings/components/SystemHubPage.module.css";
+import styles from "./ConfirmationModal.module.css";
 import { X, AlertTriangle } from "lucide-react";
 
 interface ConfirmationModalProps {

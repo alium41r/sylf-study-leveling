@@ -29,7 +29,7 @@ export default function LogoutSettingsPage() {
   };
 
   return (
-    <HubPage title="Account" width="narrow">
+    <HubPage title="Log out" width="narrow">
       <div className={styles.wrap}>
         <div className={styles.card}>
           {user ? (
@@ -41,7 +41,7 @@ export default function LogoutSettingsPage() {
               </div>
             </>
           ) : null}
-          <p className={styles.question}>Log out?</p>
+          <h2 className={styles.question}>Log out?</h2>
           <div className={styles.actions}>
             <Button className={styles.danger} onClick={handleConfirmLogout} disabled={isLoggingOut}>
               {isLoggingOut ? "Signing out" : "Log out"}

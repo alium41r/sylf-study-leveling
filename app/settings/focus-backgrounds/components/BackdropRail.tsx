@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- Official assets and expiring signed URLs use the existing direct image delivery flow. */
 import { useEffect, useRef } from "react";
-import { Check, Image as ImageIcon, Plus, Search, Shuffle } from "lucide-react";
+import { Check, Image as ImageIcon, Plus, Search, Shuffle, Timer } from "lucide-react";
 import Link from "next/link";
 import { ChipGroup, IconButton, Segmented } from "@/app/components/aloft/ui";
 import { HubEmpty, HubSkeleton, HubState, Ring } from "../../components/hub";
@@ -132,6 +132,7 @@ export function BackdropRail({
                 </small>
               )}
             </span>
+            <span className={styles.caption}>Add</span>
           </button>
         )}
         {items.map((item) => (
@@ -157,7 +158,10 @@ export function BackdropRail({
                   }}
                 />
               ) : item.source === "classic" ? (
-                <span className={styles.aura} aria-hidden="true" />
+                <>
+                  <span className={styles.aura} aria-hidden="true" />
+                  <Timer size={22} aria-hidden="true" />
+                </>
               ) : (
                 <ImageIcon size={22} aria-hidden="true" />
               )}
@@ -167,6 +171,7 @@ export function BackdropRail({
                 </i>
               )}
             </span>
+            <span className={styles.caption}>{item.name}</span>
           </button>
         ))}
       </div>

@@ -17,9 +17,10 @@ export function StudioActions() {
   return (
     <>
       <IconButton label="Undo" icon={<Undo2 size={18} aria-hidden="true" />} className={styles.big} disabled={!snapshot.canUndo} onClick={() => store.undo()} />
-      <IconButton label="Redo" icon={<Redo2 size={18} aria-hidden="true" />} className={styles.big} disabled={!snapshot.canRedo} onClick={() => store.redo()} />
+      <IconButton label="Redo" icon={<Redo2 size={18} aria-hidden="true" />} className={`${styles.big} ${styles.redoHead}`} disabled={!snapshot.canRedo} onClick={() => store.redo()} />
       <IconButton label="More" icon={<MoreHorizontal size={18} aria-hidden="true" />} className={styles.big} onClick={() => setMore(true)} />
       <HubSheet open={more} onClose={() => setMore(false)} title="More">
+        <Button className={styles.redoSheet} icon={<Redo2 size={16} aria-hidden="true" />} disabled={!snapshot.canRedo} onClick={() => { store.redo(); setMore(false); }}>Redo</Button>
         <Button icon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => { store.resetAll(); setMore(false); }}>Reset all</Button>
       </HubSheet>
     </>

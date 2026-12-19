@@ -70,8 +70,6 @@
 }
 .cat:focus-visible,
 .tile:focus-visible,
-.tool:focus-visible,
-.chipBtn:focus-visible,
 .retry:focus-visible {
   outline: 2px solid var(--aloft-focus, var(--accent-primary));
   outline-offset: 2px;
@@ -102,19 +100,12 @@
   gap: 8px;
   min-width: 0;
 }
-.tool {
+.tool.tool,
+.chipBtn.chipBtn {
   flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
   width: 44px;
+  min-height: 44px;
   height: 44px;
-  padding: 0;
-  font: inherit;
-  color: var(--text-secondary);
-  background: var(--surface-1);
-  border: var(--aloft-border-plane) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-full);
-  cursor: pointer;
 }
 .searchField {
   flex: 1 1 auto;
@@ -123,11 +114,11 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 0 0 12px;
   color: var(--text-secondary);
   background: var(--surface-1);
   border: var(--aloft-border-plane) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-full);
+  border-radius: var(--aloft-radius-control);
 }
 .searchField input {
   flex: 1 1 auto;
@@ -154,21 +145,7 @@
 .chips::-webkit-scrollbar {
   display: none;
 }
-.chipBtn {
-  flex: 0 0 auto;
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  font: inherit;
-  color: var(--text-secondary);
-  background: transparent;
-  border: var(--aloft-border-plane) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-full);
-  cursor: pointer;
-}
-.chipBtn[aria-pressed="true"] {
+.chipBtn.chipBtn[aria-pressed="true"] {
   color: var(--accent-contrast, var(--text-primary));
   background: var(--accent-primary);
   border-color: var(--accent-primary);
@@ -183,7 +160,7 @@
 /* ─── Gallery + tiles ───────────────────────────────────────────────────── */
 .groupHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   margin: 4px 2px 0;
   font-size: 0.85rem;
@@ -444,17 +421,62 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.retry {
+.retry.retry {
   flex: 0 0 auto;
   min-height: 44px;
-  padding: 0 16px;
-  font: inherit;
+}
+.addTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  aspect-ratio: 16 / 10;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--accent-contrast, var(--text-primary));
-  background: var(--accent-primary);
-  border: 0;
-  border-radius: var(--aloft-radius-full);
-  cursor: pointer;
+  text-decoration: none;
+  border: 2px dashed var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+}
+.addTile:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+/* ─── Loading ───────────────────────────────────────────────────────────── */
+.skel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: colSkelIn 150ms linear 150ms backwards;
+}
+.skelShelf {
+  display: flex;
+  gap: 8px;
+  margin: 0 -12px;
+  padding: 2px 12px;
+  overflow: hidden;
+}
+.skelCat {
+  flex: 1 1 0;
+  min-width: 76px;
+  height: 88px;
+  border-radius: var(--aloft-radius-lg);
+}
+.skelTile {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--aloft-radius-lg);
+}
+.skelRetry {
+  display: flex;
+  justify-content: center;
+}
+@keyframes colSkelIn {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (min-width: 640px) {
@@ -465,6 +487,10 @@
   }
   .cat {
     flex: 1 1 0;
+  }
+  .skelShelf {
+    margin: 0;
+    padding: 2px;
   }
   .gallery {
     grid-template-columns: repeat(5, minmax(0, 1fr));

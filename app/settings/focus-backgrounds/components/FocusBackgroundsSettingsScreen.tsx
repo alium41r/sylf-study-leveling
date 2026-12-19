@@ -78,6 +78,7 @@ export function FocusBackgroundsSettingsScreen() {
     focalX: preview.focalX,
   });
 
+  const follows = settings.align === "backdrop" && settings.height === "backdrop";
   const update = (patch: Partial<TimerSurfaceSettings>) =>
     environment.updateTimerCustomization?.((current) => withSurfaceSettings(current, surface, patch));
   const reset = () =>
@@ -194,6 +195,7 @@ export function FocusBackgroundsSettingsScreen() {
               placing={placing}
               onPlacing={setPlacing}
               onPlace={place}
+              auto={follows}
               adjustOpen={adjustOpen}
               onAdjust={() => setAdjustOpen((open) => !open)}
               onMore={() => setMoreOpen(true)}
@@ -285,18 +287,17 @@ export function FocusBackgroundsSettingsScreen() {
               </Button>
             </>
           )}
-          {(settings.align !== "backdrop" || settings.height !== "backdrop") && (
-            <Button
-              icon={<Wand2 />}
-              aria-label="Follow backdrop placement"
-              onClick={() => {
-                update({ align: "backdrop", height: "backdrop" });
-                setMoreOpen(false);
-              }}
-            >
-              Auto
-            </Button>
-          )}
+          <Button
+            icon={<Wand2 />}
+            aria-label="Follow backdrop placement"
+            aria-pressed={follows}
+            onClick={() => {
+              update({ align: "backdrop", height: "backdrop" });
+              setMoreOpen(false);
+            }}
+          >
+            Auto
+          </Button>
           {preview.original && (
             <>
               <Button icon={<SlidersHorizontal />} disabled={pending} data-testid="customise-preset-btn" onClick={customise}>

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, EyeOff, FolderPlus, ImageIcon, Plus, Settings2, SlidersHorizontal } from "lucide-react";
-import { ChipGroup, IconButton, Segmented, TextField } from "@/app/components/aloft/ui";
+import { Button, ChipGroup, IconButton, Segmented, TextField } from "@/app/components/aloft/ui";
 import { cornerToastVariants } from "@/lib/motion";
 import { HubEmpty, HubPage, HubSheet, HubSkeleton, HubState } from "../../components/hub";
 import { CategorySheet } from "./CategorySheet";
@@ -93,12 +93,14 @@ export default function StudioScreen() {
             )}
           </div>
 
-          {scenes.length === 0 && filtered ? (
+          {categories.length === 0 ? (
+            <HubEmpty icon={<FolderPlus size={28} />} title="Add a category first" action={<Button variant="solid" icon={<FolderPlus size={16} aria-hidden="true" />} onClick={() => setCategory("new")}>New category</Button>} />
+          ) : scenes.length === 0 && filtered ? (
             <HubEmpty icon={<ImageIcon size={28} />} title="No matches" />
           ) : (
             <ul className={styles.gallery}>
               <li>
-                <button type="button" className={styles.uploadTile} onClick={() => setUploadOpen(true)} disabled={categories.length === 0} aria-label="Upload background">
+                <button type="button" className={styles.uploadTile} onClick={() => setUploadOpen(true)} aria-label="Upload background">
                   <Plus size={28} aria-hidden="true" />
                   <span>Upload</span>
                 </button>

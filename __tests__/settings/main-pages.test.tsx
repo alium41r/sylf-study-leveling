@@ -326,7 +326,7 @@ describe("Modes timer configuration", () => {
     });
     tune();
     fireEvent.click(
-      screen.getByRole("switch", { name: "Auto-trigger Next Sprint" })
+      screen.getByRole("switch", { name: "Auto sprints" })
     );
     fireEvent.click(screen.getByRole("radio", { name: "Extreme" }));
     let config = saved();
@@ -345,7 +345,7 @@ describe("Modes timer configuration", () => {
     expect(
       screen.getByRole("img", { name: /13m focus, 2m break/ })
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Close Tune" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Sprint Mode" }));
     fireEvent.click(screen.getByRole("button", { name: "Use Sprint Mode" }));
     config = saved();
     expect(
@@ -361,7 +361,8 @@ describe("Modes timer configuration", () => {
       screen.getByRole("region", { name: "Sprint Mode settings" })
     ).toBeVisible();
     expect(screen.getByRole("slider", { name: "Focus" })).toHaveValue("13");
-    expect(screen.getByRole("button", { name: "Active" })).toBeDisabled();
+    expect(screen.getByText("Active")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Use / })).not.toBeInTheDocument();
   });
   it("restores legacy configurations safely and keeps Free Flow free of hidden settings", () => {
     localStorage.setItem(
@@ -383,9 +384,9 @@ describe("Modes timer configuration", () => {
     expect(screen.getByRole("slider", { name: "Focus" })).toHaveValue("180");
     tune();
     expect(
-      screen.getByRole("switch", { name: "Force Fullscreen Mode" })
+      screen.getByRole("switch", { name: "Fullscreen" })
     ).toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Close Tune" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Deep Work" }));
     choose("Free Flow");
     // only the "I have" time-fit slider remains
     expect(screen.getAllByRole("slider")).toHaveLength(1);

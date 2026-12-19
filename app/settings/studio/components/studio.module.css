@@ -70,18 +70,18 @@
   object-fit: cover;
 }
 .scene[data-inactive="true"] img {
-  opacity: 0.45;
+  filter: grayscale(1) brightness(0.6);
 }
 .sceneName {
   position: absolute;
   inset: auto 0 0 0;
-  padding: 18px 10px 8px;
+  padding: 22px 10px 8px;
   font-family: var(--aloft-font-voice);
   font-size: 0.95rem;
   font-weight: 700;
   text-align: left;
   color: #fff;
-  background: linear-gradient(transparent, color-mix(in oklab, black 70%, transparent));
+  background: linear-gradient(transparent, color-mix(in oklab, black 80%, transparent));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -106,10 +106,13 @@
   justify-content: center;
   gap: 4px;
   font-weight: 600;
-  color: var(--accent-text, var(--accent-primary));
+  color: var(--text-primary);
   background: var(--accent-primary-dim, var(--surface-1));
   border-style: dashed;
   border-color: var(--accent-primary-mid, var(--aloft-border-color));
+}
+.uploadTile svg {
+  color: var(--accent-text, var(--accent-primary));
 }
 .uploadTile:disabled {
   opacity: 0.5;

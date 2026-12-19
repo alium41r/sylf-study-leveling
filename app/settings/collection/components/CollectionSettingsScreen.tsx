@@ -10,6 +10,7 @@ import {
   ImageIcon,
   Layers,
   Package,
+  Plus,
   Search,
   Shield,
   Sparkles,
@@ -31,9 +32,10 @@ import {
 } from "@/lib/system-collection";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { WORLD_ENABLED, hidesWorldLink } from "@/lib/sylf-world";
-import { CardGridSkeleton } from "@/app/components/ui/DeferredLoading";
-import { HubCard, HubChip, HubEmpty, HubLink, HubPage, HubSheet, Ring } from "../../components/hub";
-import { Art, TileButton, TileGrid, rarityLabel, rarityOf, type Tile } from "./collectionTiles";
+import Link from "next/link";
+import { Button, IconButton } from "@/app/components/aloft/ui";
+import { HubCard, HubChip, HubEmpty, HubLink, HubPage, HubSheet, HubState, Ring } from "../../components/hub";
+import { Art, CollectionSkeleton, TileButton, TileGrid, rarityLabel, rarityOf, type Tile } from "./collectionTiles";
 import styles from "./collection.module.css";
 
 type Section = "items" | "character" | "backgrounds" | "audio" | "profile" | "economy";
@@ -302,10 +304,18 @@ function CollectionContent() {
     setSearchOpen(false);
     setItemFilter("All");
   };
+  const allFailed = !loading && errors.length >= 5;
   const searchable = section !== "economy" && section !== "profile";
   const emptyFiltered = Boolean(search) || itemFilter !== "All";
 
   const audioLink = linkFor("audio");
+  const canUpload = Boolean(data.backgrounds && !search && data.backgrounds.quota.used < data.backgrounds.quota.max);
+  const uploadTile = (
+    <Link className={styles.addTile} href="/settings/focus-backgrounds" aria-label="Upload">
+      <Plus size={24} aria-hidden="true" />
+      <span>Upload</span>
+    </Link>
+  );
   const currentLink = linkFor(current.id);
   const gallery = (() => {
     if (section === "items") {
@@ -322,15 +332,16 @@ function CollectionContent() {
       return (
         <>
           <div className={styles.groupHead}>
-            <ImageIcon size={16} aria-label="Personal" role="img" />
+            <ImageIcon size={16} aria-hidden="true" />
+            <span>Yours</span>
             {data.backgrounds && (
               <strong>
                 {data.backgrounds.quota.used} / {data.backgrounds.quota.max}
               </strong>
             )}
           </div>
-          {personalTiles.length ? (
-            <TileGrid tiles={personalTiles} onOpen={setOpen} wide />
+          {personalTiles.length || canUpload ? (
+            <TileGrid tiles={personalTiles} onOpen={setOpen} wide after={canUpload ? uploadTile : undefined} />
           ) : (
             <HubEmpty
               icon={<ImageIcon size={28} />}
@@ -339,13 +350,14 @@ function CollectionContent() {
             />
           )}
           <div className={styles.groupHead}>
-            <Sparkles size={16} aria-label="Official" role="img" />
+            <Sparkles size={16} aria-hidden="true" />
+            <span>Official</span>
             {data.catalog && <strong>{officialBackgrounds.length}</strong>}
           </div>
           {officialTiles.length ? (
             <TileGrid tiles={officialTiles} onOpen={setOpen} wide />
           ) : (
-            <HubEmpty icon={<Sparkles size={28} />} title={search ? "No matches" : "Official unavailable"} />
+            <HubEmpty icon={<Sparkles size={28} />} title={search ? "No matches" : data.catalog ? "None yet" : "Unavailable"} />
           )}
         </>
       );
@@ -403,25 +415,21 @@ function CollectionContent() {
 
   return (
     <HubPage title="Collection">
-      {errors.length > 0 && (
-        <div className={styles.alert} role="alert">
-          <span>Could not load {errors.join(", ")}.</span>
-          <button type="button" className={styles.retry} onClick={retry}>
-            Retry
-          </button>
-        </div>
+      {allFailed ? (
+        <HubState title="Couldn't load" onRetry={retry} />
+      ) : (
+        errors.length > 0 && (
+          <div className={styles.alert} role="alert">
+            <span>Some items didn&apos;t load</span>
+            <Button className={styles.retry} onClick={retry}>
+              Retry
+            </Button>
+          </div>
+        )
       )}
-      {!deferred.showContent || !user ? (
+      {allFailed ? null : !deferred.showContent || !user ? (
         deferred.showSkeleton ? (
-          <CardGridSkeleton
-            cards={6}
-            columnsClassName={styles.gallery}
-            cardHeight={110}
-            minHeight={360}
-            slow={deferred.slow}
-            onRetry={retry}
-            label="Opening your collection…"
-          />
+          <CollectionSkeleton slow={deferred.slow} onRetry={retry} />
         ) : (
           <div className="min-h-[360px]" aria-busy="true" />
         )
@@ -458,7 +466,7 @@ function CollectionContent() {
                     <span className={styles.catIcon}>{icon}</span>
                   )}
                   <span className={styles.catName}>{title}</span>
-                  <span className={styles.catCount}>{count === null ? "—" : count.toLocaleString()}</span>
+                  <span className={styles.catCount}>{count === null ? "\u00a0" : count.toLocaleString()}</span>
                 </button>
               );
             })}
@@ -475,37 +483,35 @@ function CollectionContent() {
                     autoFocus
                     onChange={(event) => setQuery(event.target.value)}
                   />
-                  <button
-                    type="button"
+                  <IconButton
                     className={styles.tool}
-                    aria-label="Close search"
+                    label="Close search"
+                    icon={<X size={18} aria-hidden="true" />}
                     onClick={() => {
                       setQuery("");
                       setSearchOpen(false);
                     }}
-                  >
-                    <X size={18} aria-hidden="true" />
-                  </button>
+                  />
                 </label>
               ) : (
-                <button type="button" className={styles.tool} aria-label="Search collection" title="Search" onClick={() => setSearchOpen(true)}>
-                  <Search size={18} aria-hidden="true" />
-                </button>
+                <IconButton
+                  className={styles.tool}
+                  label="Search collection"
+                  icon={<Search size={18} aria-hidden="true" />}
+                  onClick={() => setSearchOpen(true)}
+                />
               ))}
             {section === "items" && !searchOpen && (
               <div className={styles.chips} role="group" aria-label="Item filters">
                 {FILTERS.map(({ id, label, icon: Icon }) => (
-                  <button
+                  <IconButton
                     key={id}
-                    type="button"
                     className={styles.chipBtn}
                     aria-pressed={itemFilter === id}
-                    aria-label={label}
-                    title={label}
+                    label={label}
+                    icon={<Icon size={18} aria-hidden="true" />}
                     onClick={() => setItemFilter(id)}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                  </button>
+                  />
                 ))}
               </div>
             )}

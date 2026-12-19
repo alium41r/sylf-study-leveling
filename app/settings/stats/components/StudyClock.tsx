@@ -8,9 +8,10 @@ import styles from "./Stats.module.css";
 
 const SIZE = 240;
 const C = SIZE / 2;
-const INNER = 56;
-const MAX_LEN = 38;
-const MIN_LEN = 5;
+const HALF = 118;
+const INNER = 60;
+const MAX_LEN = 30;
+const MIN_LEN = 4;
 
 function point(radius: number, hour: number) {
   const angle = ((hour + 0.5) / 24) * Math.PI * 2;
@@ -19,7 +20,7 @@ function point(radius: number, hour: number) {
 
 function pct(radius: number, hour: number) {
   const angle = (hour / 24) * Math.PI * 2;
-  return { left: `${50 + ((radius / C) * 50) * Math.sin(angle)}%`, top: `${50 - ((radius / C) * 50) * Math.cos(angle)}%` };
+  return { left: `${50 + (radius / HALF) * 50 * Math.sin(angle)}%`, top: `${50 - (radius / HALF) * 50 * Math.cos(angle)}%` };
 }
 
 /**
@@ -65,8 +66,8 @@ export function StudyClock({
 
   const shown = picked ?? currentHour;
   const valueText = `${formatHour(shown)}: ${duration(hours[shown] ?? 0)}${shown === currentHour ? ", now" : ""}`;
-  const arcStart = claim ? point(101, claim.start - 0.5) : null;
-  const arcEnd = claim ? point(101, claim.start + 2.5) : null;
+  const arcStart = claim ? point(99, claim.start - 0.5) : null;
+  const arcEnd = claim ? point(99, claim.start + 2.5) : null;
 
   return (
     <div className={styles.clockWrap}>
@@ -95,7 +96,7 @@ export function StudyClock({
           if (event.pointerType === "mouse") setPicked(null);
         }}
       >
-        <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className={styles.clockSvg} aria-hidden="true" focusable="false">
+        <svg viewBox={`${C - HALF} ${C - HALF} ${HALF * 2} ${HALF * 2}`} className={styles.clockSvg} aria-hidden="true" focusable="false">
           <circle className={styles.clockTrack} cx={C} cy={C} r={INNER - 8} />
           {hours.map((seconds, hour) => {
             const ratio = seconds / max;
@@ -118,21 +119,21 @@ export function StudyClock({
           {arcStart && arcEnd && claim && (
             <path
               className={styles.clockArc}
-              d={`M ${arcStart.x.toFixed(2)} ${arcStart.y.toFixed(2)} A 101 101 0 0 1 ${arcEnd.x.toFixed(2)} ${arcEnd.y.toFixed(2)}`}
+              d={`M ${arcStart.x.toFixed(2)} ${arcStart.y.toFixed(2)} A 99 99 0 0 1 ${arcEnd.x.toFixed(2)} ${arcEnd.y.toFixed(2)}`}
             />
           )}
           <circle className={styles.clockNow} cx={point(103, currentHour).x} cy={point(103, currentHour).y} r={2.6} />
         </svg>
-        <span className={styles.mark} style={pct(112, 0)} aria-hidden="true">
+        <span className={styles.mark} style={pct(111, 0)} aria-hidden="true">
           <Moon size={14} />
         </span>
-        <span className={styles.mark} style={pct(112, 12)} aria-hidden="true">
+        <span className={styles.mark} style={pct(111, 12)} aria-hidden="true">
           <Sun size={14} />
         </span>
-        <span className={styles.mark} style={pct(112, 6)} aria-hidden="true">
+        <span className={styles.mark} style={pct(111, 6)} aria-hidden="true">
           6
         </span>
-        <span className={styles.mark} style={pct(112, 18)} aria-hidden="true">
+        <span className={styles.mark} style={pct(111, 18)} aria-hidden="true">
           18
         </span>
         <div className={styles.clockCenter} aria-hidden="true">

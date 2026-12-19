@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight,
+  ChevronRight,
   CircleCheck,
   CirclePlay,
   CircleX,
@@ -22,7 +22,7 @@ import {
 import { useAuth } from "@/app/components/AuthProvider";
 import { Segmented } from "@/app/components/aloft/ui";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
-import { HubCard, HubEmpty, HubGrid, HubLink, HubPage, HubSkeleton, HubState, Ring, StatTile } from "../../components/hub";
+import { HubCard, HubEmpty, HubGrid, HubLink, HubPage, HubSheet, HubSkeleton, HubState, Ring, StatTile } from "../../components/hub";
 import { CognitiveAttributes } from "./CognitiveAttributes";
 import { SessionHistory, type SessionLogEntry } from "./SessionHistory";
 import { duration, minutesLabel } from "./stats-format";
@@ -82,15 +82,24 @@ interface DetailedStats {
   summary: Summary;
 }
 
+// A clock that moves at most once a minute; 0 before hydration.
+const subscribeMinute = (notify: () => void) => {
+  const id = setInterval(notify, 60_000);
+  return () => clearInterval(id);
+};
+const minuteSnapshot = () => Math.floor(Date.now() / 60_000) * 60_000;
+const minuteServerSnapshot = () => 0;
+
 function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: string }) {
   const { user, dailyStudy, subjectBreakdown, sessionLog, questStats, goalStats, summary } = data;
   const [period, setPeriod] = useState<"7" | "30">("30");
-  const [now] = useState(() => Date.now());
+  const now = useSyncExternalStore(subscribeMinute, minuteSnapshot, minuteServerSnapshot);
+  const [questsOpen, setQuestsOpen] = useState(false);
   const length = period === "7" ? 7 : 30;
   const days = dailyStudy.slice(-length);
   const total = days.reduce((sum, day) => sum + day.minutes, 0);
   const since = days[0]?.date;
-  const hours = useMemo(() => hourlyFocus(sessionLog, timeZone, since), [sessionLog, timeZone, since]);
+  const hours = hourlyFocus(sessionLog, timeZone, since);
 
   const lastWeek = dailyStudy.slice(-7).reduce((sum, day) => sum + day.minutes, 0);
   const previousWeek = dailyStudy.slice(-14, -7).reduce((sum, day) => sum + day.minutes, 0);
@@ -125,19 +134,25 @@ function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: stri
             periodLabel={`${length}d`}
             currentHour={currentLocalHour(now, timeZone)}
           />
-          <StudyRhythm days={days} today={data.todayDate} />
+          {total > 0 ? (
+            <StudyRhythm days={days} today={data.todayDate} />
+          ) : (
+            <HubEmpty icon={<Clock size={22} />} title="No study yet" action={<HubLink href="/timer">Study</HubLink>} />
+          )}
         </div>
       </HubCard>
 
       <HubGrid>
         <HubCard className={styles.level} span={2} label="Level">
-          <Ring value={xp} max={100} size="min(44vw, 164px)" stroke={8} label="Level experience">
+          <Ring value={xp} max={100} size="var(--lvl-ring)" stroke={8} label="Level experience">
             <span className={styles.rank}>{user.hunterRank}</span>
-            <span className={styles.levelNo}>Lv {user.level}</span>
           </Ring>
-          <span className={styles.xpLine}>
-            {user.currentXP.toLocaleString()}
-            <small> / {user.xpToNextLevel.toLocaleString()} XP</small>
+          <span className={styles.levelInfo}>
+            <span className={styles.levelNo}>Lv {user.level}</span>
+            <span className={styles.xpLine}>
+              {user.currentXP.toLocaleString()}
+              <small> / {user.xpToNextLevel.toLocaleString()} XP</small>
+            </span>
           </span>
         </HubCard>
         <StatTile icon={<Flame size={18} />} value={user.streakDays} unit="wk" label="Streak" />
@@ -173,41 +188,59 @@ function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: stri
           span={2}
           title="Quests"
           action={
-            <Link href="/quests" className={styles.open} aria-label="Open quests">
-              <ArrowUpRight size={18} aria-hidden="true" />
-            </Link>
+            <button type="button" className={styles.open} aria-label="Quest details" onClick={() => setQuestsOpen(true)}>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
           }
         >
           <div className={styles.questBody}>
-            <Ring value={summary.completionRate} max={100} size={92} stroke={10} label="Quest completion">
+            <Ring value={summary.completionRate} max={100} size={112} stroke={10} label="Quest completion">
               <span className={styles.ringNo}>{summary.completionRate}%</span>
             </Ring>
             <div className={styles.counts}>
-              <span aria-label={`${questStats.completed} completed`}>
+              <span>
                 <CircleCheck size={16} aria-hidden="true" />
-                {questStats.completed}
+                <b>{questStats.completed}</b>
+                <small>Done</small>
               </span>
-              <span aria-label={`${active} active`}>
+              <span>
                 <CirclePlay size={16} aria-hidden="true" />
-                {active}
+                <b>{active}</b>
+                <small>Open</small>
               </span>
-              <span aria-label={`${questStats.failed} failed`}>
+              <span>
                 <CircleX size={16} aria-hidden="true" />
-                {questStats.failed}
-              </span>
-              <span
-                aria-label={`Goals: ${goalStats.active} active, ${goalStats.completed} completed, ${goalStats.total} total`}
-              >
-                <Flag size={16} aria-hidden="true" />
-                {goalStats.completed}/{goalStats.total}
-              </span>
-              <span aria-label={`${questStats.totalXPEarned.toLocaleString()} quest XP earned`}>
-                <Sparkles size={16} aria-hidden="true" />
-                {questStats.totalXPEarned.toLocaleString()}
+                <b>{questStats.failed}</b>
+                <small>Missed</small>
               </span>
             </div>
           </div>
         </HubCard>
+        <HubSheet open={questsOpen} onClose={() => setQuestsOpen(false)} title="Quests">
+          <div className={styles.detailList}>
+            <p>
+              <Flag size={16} aria-hidden="true" />
+              <span>Goals active</span>
+              <b>{goalStats.active}</b>
+            </p>
+            <p>
+              <Flag size={16} aria-hidden="true" />
+              <span>Goals done</span>
+              <b>{goalStats.completed}</b>
+            </p>
+            <p>
+              <Flag size={16} aria-hidden="true" />
+              <span>Goals total</span>
+              <b>{goalStats.total}</b>
+            </p>
+            <p>
+              <Sparkles size={16} aria-hidden="true" />
+              <span>Quest XP</span>
+              <b>{questStats.totalXPEarned.toLocaleString()}</b>
+            </p>
+            <HubLink href="/quests">Open quests</HubLink>
+          </div>
+        </HubSheet>
 
         <CognitiveAttributes />
         <SessionHistory sessions={sessionLog} longestSeconds={summary.longestSessionSeconds} timeZone={timeZone} />
@@ -262,10 +295,10 @@ export function StatsSettingsScreen() {
   const content = () => {
     if (authLoading || (currentUser && isLoading))
       return (
-        <>
-          <HubState loading title="Loading" />
+        <div role="status">
+          <span className={styles.srOnly}>Loading</span>
           <HubSkeleton variant="hero" />
-        </>
+        </div>
       );
     if (!currentUser)
       return (

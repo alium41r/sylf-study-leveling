@@ -18,8 +18,8 @@ import {
 import { Segmented } from "@/app/components/aloft/ui";
 import { useSuperSimple } from "@/app/components/super-simple/SuperSimple";
 import { NotificationPreferences, DEFAULT_NOTIFICATION_PREFERENCES } from "@/lib/notification-preferences";
-import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
-import { HubPage, HubSkeleton } from "../../components/hub";
+import { fetchCachedJSON, invalidateClientCache, readCachedJSON } from "@/lib/client-data-cache";
+import { HubPage, HubSkeleton, HubState } from "../../components/hub";
 import { AlertDial } from "./AlertDial";
 import { AlertTile } from "./AlertTile";
 import { alertShare, detectLevel, levelToPatch, PROGRESSION_KEYS, type AlertKey, type AlertLevelState } from "./alert-levels";
@@ -42,6 +42,7 @@ interface TileDef {
 interface GroupDef {
   id: string;
   label: string;
+  short: string;
   icon: ReactNode;
   tiles: TileDef[];
 }
@@ -51,6 +52,7 @@ const GROUPS: GroupDef[] = [
   {
     id: "progression",
     label: "Progression",
+    short: "Progress",
     icon: <Trophy size={16} aria-hidden="true" />,
     tiles: [
       { key: "levelRankPromotions", name: "Rank", meaning: "Level and rank promotions", icon: <Crown size={ICON} /> },
@@ -61,6 +63,7 @@ const GROUPS: GroupDef[] = [
   {
     id: "study",
     label: "Study",
+    short: "Study",
     icon: <BookOpen size={16} aria-hidden="true" />,
     tiles: [
       { key: "aiStudyPlans", name: "AI plans", meaning: "AI study plan generation", icon: <Sparkles size={ICON} /> },
@@ -71,6 +74,7 @@ const GROUPS: GroupDef[] = [
   {
     id: "social",
     label: "Social",
+    short: "Social",
     icon: <Users size={16} aria-hidden="true" />,
     tiles: [
       { key: "incomingFriendRequests", name: "Friends", meaning: "Incoming friend requests", icon: <UserPlus size={ICON} /> },
@@ -95,7 +99,7 @@ export function NotificationsSettingsScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const mountedRef = useRef(true);
   const requestGenRef = useRef(0);
   const busyRef = useRef(false);
@@ -121,18 +125,31 @@ export function NotificationsSettingsScreen() {
           staleMs: 120_000,
           onUpdate: (updated) => {
             if (!mountedRef.current || requestGenRef.current !== gen) return;
-            if (updated?.preferences) setPreferences(updated.preferences);
+            if (updated?.preferences) {
+              setPreferences(updated.preferences);
+              setLoaded(true);
+            }
           },
         }
       );
       if (!mountedRef.current || requestGenRef.current !== gen) return;
-      if (data?.preferences) setPreferences(data.preferences);
-      setLoadFailed(false);
+      if (data?.preferences) {
+        setPreferences(data.preferences);
+        setLoaded(true);
+      } else {
+        throw new Error("No preferences in response");
+      }
     } catch (e) {
       if (mountedRef.current && requestGenRef.current === gen) {
         console.error("Failed to load notification preferences:", e);
-        setLoadFailed(true);
-        setErrorMessage("Could not load alerts. Showing defaults.");
+        const cached = readCachedJSON<{ preferences?: NotificationPreferences }>(ENDPOINT, { staleMs: 120_000 });
+        if (cached?.preferences) {
+          setPreferences(cached.preferences);
+          setLoaded(true);
+          setErrorMessage("Showing saved alerts. Couldn't refresh.");
+        } else {
+          setErrorMessage(null);
+        }
       }
     } finally {
       if (mountedRef.current && requestGenRef.current === gen) setIsLoading(false);
@@ -199,6 +216,14 @@ export function NotificationsSettingsScreen() {
     );
   }
 
+  if (!loaded) {
+    return (
+      <HubPage title="Alerts">
+        <HubState title="Couldn't load alerts" onRetry={() => void fetchPreferences()} />
+      </HubPage>
+    );
+  }
+
   return (
     <HubPage title="Alerts">
       <div className={styles.body}>
@@ -206,11 +231,6 @@ export function NotificationsSettingsScreen() {
           <div className={styles.msg} role="alert">
             <AlertCircle size={18} aria-hidden="true" />
             <span>{errorMessage}</span>
-            {loadFailed && (
-              <button type="button" className={styles.retry} onClick={() => void fetchPreferences()}>
-                Try again
-              </button>
-            )}
           </div>
         )}
 
@@ -241,8 +261,9 @@ export function NotificationsSettingsScreen() {
         <div className={styles.groups}>
           {groups.map((group) => (
             <div key={group.id} className={styles.group} role="group" aria-label={group.label}>
-              <span className={styles.groupHead} title={group.label}>
+              <span className={styles.groupHead} aria-hidden="true">
                 {group.icon}
+                {group.short}
               </span>
               <div className={styles.grid}>
                 {group.tiles.map((tile) => (

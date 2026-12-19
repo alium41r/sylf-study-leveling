@@ -1,5 +1,5 @@
-import RouteLoading from "../../components/RouteLoading";
+import { HubLoading } from "../components/hub";
 
 export default function Loading() {
-  return <RouteLoading label="Crunching Analytics..." />;
+  return <HubLoading title="Stats" />;
 }

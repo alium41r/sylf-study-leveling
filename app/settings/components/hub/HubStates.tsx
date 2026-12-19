@@ -1,6 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { CircleAlert } from "lucide-react";
+import { Button } from "@/app/components/aloft/ui";
 import styles from "./hub.module.css";
 
 /** Empty state: icon, 1-5 word title, optional single action. */
@@ -16,7 +18,7 @@ export function HubEmpty({ icon, title, action }: { icon: ReactNode; title: stri
   );
 }
 
-/** Loading (role=status) or error (role=alert) block. Same contract as the old MainHubLayout HubState. */
+/** Loading (role=status) or error (role=alert) block. */
 export function HubState({
   loading,
   title,
@@ -30,13 +32,17 @@ export function HubState({
 }) {
   return (
     <div className={styles.state} role={loading ? "status" : "alert"}>
-      {loading && <span className={styles.spinner} aria-hidden="true" />}
-      <h2 className={`${styles.stateTitle} ${loading ? "" : styles.stateErr}`}>{title}</h2>
+      {loading ? (
+        <span className={styles.spinner} aria-hidden="true" />
+      ) : (
+        <span className={styles.emptyIcon} aria-hidden="true">
+          <CircleAlert size={28} />
+        </span>
+      )}
+      <h2 className={styles.stateTitle}>{title}</h2>
       {children && <p className={styles.stateText}>{children}</p>}
       {onRetry && (
-        <button type="button" className={styles.retry} onClick={onRetry}>
-          Try again
-        </button>
+        <Button onClick={onRetry}>Try again</Button>
       )}
     </div>
   );

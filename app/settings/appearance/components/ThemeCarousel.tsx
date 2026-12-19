@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { ThemeScope, useAloft } from "@/app/components/aloft/AloftProvider";
 import { SylfMark } from "@/app/components/aloft/SylfMark";
 import { Button, IconButton, Marker, ProgressBar } from "@/app/components/aloft/ui";
@@ -55,7 +55,7 @@ function Placeholder({ slide, dark }: { slide: Slide; dark: boolean }) {
  * Swipe through themes. Only the centred slide and its neighbours are rendered for real; the rest are flat placeholders,
  * so a long list of saved themes costs nothing. Landing on a slide previews it here and nowhere else.
  */
-export function ThemeCarousel({ slides, index, onIndex, activeId, liveAxes }: { slides: Slide[]; index: number; onIndex: (next: number) => void; activeId: string; liveAxes: ThemeAxes }) {
+export function ThemeCarousel({ slides, index, onIndex, activeId, liveAxes, trailing }: { slides: Slide[]; index: number; onIndex: (next: number) => void; activeId: string; liveAxes: ThemeAxes; trailing?: ReactNode }) {
   const { mode } = useAloft();
   const track = useRef<HTMLDivElement>(null);
   const dots = useRef<HTMLDivElement>(null);
@@ -149,12 +149,15 @@ export function ThemeCarousel({ slides, index, onIndex, activeId, liveAxes }: { 
         <IconButton label="Previous theme" icon={<ChevronLeft size={20} aria-hidden="true" />} className={`${styles.arrow} ${styles.prev}`} disabled={index <= 0} onClick={() => step(-1)} />
         <IconButton label="Next theme" icon={<ChevronRight size={20} aria-hidden="true" />} className={`${styles.arrow} ${styles.next}`} disabled={index >= slides.length - 1} onClick={() => step(1)} />
       </div>
+      <div className={styles.dotRow}>
       <div ref={dots} role="radiogroup" aria-label="Themes" className={styles.dots} onKeyDown={(event) => onKeys(event, true)}>
         {slides.map((slide, i) => (
           <button key={slide.id} type="button" role="radio" aria-checked={i === index} aria-label={slide.name} title={slide.name} tabIndex={i === index ? 0 : -1} className={styles.dot} onClick={() => onIndex(i)}>
             <i style={{ background: slide.axes.accentHex }} />
           </button>
         ))}
+      </div>
+      {trailing}
       </div>
     </div>
   );

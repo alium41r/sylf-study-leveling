@@ -101,7 +101,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -122,7 +122,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -143,7 +143,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -192,7 +192,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     );
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Backdrops", level: 1 })).toBeDefined();
-      expect(screen.getByRole("navigation", { name: "System Hub Appearance" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 3000 });
   });
 

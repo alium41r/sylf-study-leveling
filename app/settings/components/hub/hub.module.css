@@ -19,6 +19,7 @@
   max-width: 44rem;
 }
 .header {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -37,6 +38,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Same size everywhere; step down only when two 44px actions would clip the title. */
+@container (max-width: 340px) {
+  .header:has(.action) .title {
+    font-size: 1.1rem;
+  }
 }
 .action {
   display: flex;
@@ -60,6 +67,7 @@
   scroll-snap-align: start;
 }
 .body {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -172,6 +180,11 @@
   }
 }
 @media (hover: hover) {
+  .close:hover,
+  .back:hover {
+    background: var(--aloft-sunken, var(--surface-2));
+    color: var(--text-primary);
+  }
   .interactive:hover {
     border-color: var(--accent-primary-mid, var(--aloft-border-color));
   }
@@ -402,6 +415,7 @@
   justify-content: center;
   gap: 10px;
   min-width: 0;
+  min-height: min(50dvh, 320px);
   padding: 28px 16px;
   text-align: center;
 }
@@ -410,21 +424,24 @@
   color: var(--text-secondary);
   opacity: 0.8;
 }
-.emptyTitle,
-.stateTitle {
+.emptyTitle {
   margin: 0;
   font-family: var(--aloft-font-voice);
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--text-primary);
 }
+.stateTitle {
+  margin: 0;
+  font-family: var(--aloft-font-interface);
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
 .stateText {
   margin: 0;
   font-size: 0.9rem;
   color: var(--text-secondary);
-}
-.stateErr {
-  color: var(--status-red);
 }
 .spinner {
   width: 24px;
@@ -434,23 +451,22 @@
   border-radius: 50%;
   animation: hubSpin 0.8s linear infinite;
 }
+@keyframes hubSkelIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes hubSpin {
   to {
     transform: rotate(360deg);
   }
 }
-.retry {
-  min-height: 44px;
-  padding: 0 18px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--surface-2);
-  border: var(--aloft-border-plane) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
-  cursor: pointer;
-}
 .skel {
+  /* Short loads never flash a skeleton: it fades in only after 150ms. */
+  animation: hubSkelIn 150ms ease-out 150ms both;
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -509,6 +525,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sheet,
+  .skel,
   .spinner {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Check, Inbox, Search, UserX, Users, X } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
 import { apiFetch } from "@/lib/api-transport";
-import { Segmented, Button } from "@/app/components/aloft/ui";
 import { HubPage, HubCard, HubEmpty, HubState, HubSkeleton } from "../../components/hub";
 import styles from "./ResourcesAccessScreen.module.css";
 
@@ -23,7 +22,7 @@ interface Account {
 }
 
 const TABS: Access[] = ["REQUESTED", "APPROVED", "REVOKED", "PENDING"];
-const TAB_LABEL: Record<Access, string> = { REQUESTED: "Requests", APPROVED: "Approved", REVOKED: "Removed", PENDING: "Not asked" };
+const TAB_LABEL: Record<Access, string> = { REQUESTED: "New", APPROVED: "Approved", REVOKED: "Removed", PENDING: "None" };
 const STATUS_LABEL: Record<Access, string> = { REQUESTED: "Requested", APPROVED: "Approved", REVOKED: "Removed", PENDING: "Not asked" };
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -35,6 +34,19 @@ function ago(iso: string | null, now: number): string {
     return hours > -1 ? "just now" : relative.format(hours, "hour");
   }
   return Math.abs(days) < 30 ? relative.format(days, "day") : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** now, 5h, 2d, 3w, 4mo: the full date goes in the title. */
+function compactAge(iso: string | null, now: number): string {
+  if (!iso) return "";
+  const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  if (mins < 60) return "now";
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.round(hours / 24);
+  if (days < 14) return `${days}d`;
+  if (days < 60) return `${Math.round(days / 7)}w`;
+  return `${Math.round(days / 30)}mo`;
 }
 
 export default function ResourcesAccessScreen() {
@@ -109,7 +121,6 @@ export default function ResourcesAccessScreen() {
 
   const searching = search.length >= 2;
   const asRows = searching || tab === "REQUESTED";
-  const options = TABS.map((access) => ({ value: access, label: counts ? `${TAB_LABEL[access]} ${counts[access]}` : TAB_LABEL[access] }));
   const selectTab = (next: Access) => {
     setQuery("");
     setSearch("");
@@ -121,21 +132,24 @@ export default function ResourcesAccessScreen() {
     const disabled = busy === account.id;
     if (account.resourcesAccess === "APPROVED") {
       return (
-        <Button size="small" icon={<UserX size={16} aria-hidden="true" />} disabled={disabled} onClick={() => setAccess(account, "REVOKED")} aria-label={`Remove ${account.username}`}>
-          Remove
-        </Button>
+        <button type="button" className={styles.iconBtn} disabled={disabled} onClick={() => setAccess(account, "REVOKED")} aria-label={`Remove ${account.username}`} title="Remove">
+          <UserX size={18} aria-hidden="true" />
+          <span className={styles.word}>Remove</span>
+        </button>
       );
     }
     return (
       <>
         {account.resourcesAccess === "REQUESTED" && (
-          <Button size="small" icon={<X size={16} aria-hidden="true" />} disabled={disabled} onClick={() => setAccess(account, "PENDING")} aria-label={`Decline ${account.username}`}>
-            Deny
-          </Button>
+          <button type="button" className={styles.iconBtn} disabled={disabled} onClick={() => setAccess(account, "PENDING")} aria-label={`Decline ${account.username}`} title="Deny">
+            <X size={18} aria-hidden="true" />
+            <span className={styles.word}>Deny</span>
+          </button>
         )}
-        <Button size="small" variant="solid" icon={<Check size={16} aria-hidden="true" />} disabled={disabled} onClick={() => setAccess(account, "APPROVED")} aria-label={`Approve ${account.username}`}>
-          Approve
-        </Button>
+        <button type="button" className={`${styles.iconBtn} ${styles.approve}`} disabled={disabled} onClick={() => setAccess(account, "APPROVED")} aria-label={`Approve ${account.username}`} title="Approve">
+          <Check size={18} aria-hidden="true" />
+          <span className={styles.word}>Approve</span>
+        </button>
       </>
     );
   };
@@ -152,12 +166,13 @@ export default function ResourcesAccessScreen() {
           <li key={account.id} className={styles.row}>
             <span className={styles.avatar} aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
             <span className={styles.who}>
-              <span className={styles.name}>{account.username}</span>
-              <span className={styles.meta}>
-                {searching ? (account.isAdmin ? "Admin" : STATUS_LABEL[account.resourcesAccess]) : account.resourcesRequestedAt ? ago(account.resourcesRequestedAt, now) : ""}
-                {searching ? "" : ""}
+              <span className={styles.nameLine}>
+                <span className={styles.name}>{account.username}</span>
+                <span className={styles.time} title={!searching && account.resourcesRequestedAt ? ago(account.resourcesRequestedAt, now) : undefined} aria-label={!searching && account.resourcesRequestedAt ? `Asked ${ago(account.resourcesRequestedAt, now)}` : undefined}>
+                  {searching ? (account.isAdmin ? "Admin" : STATUS_LABEL[account.resourcesAccess]) : compactAge(account.resourcesRequestedAt, now)}
+                </span>
               </span>
-              {account.email && <span className={styles.meta}>{account.email}</span>}
+              {account.email && <span className={styles.meta} title={account.email}>{account.email}</span>}
             </span>
             <span className={styles.actions}>{renderActions(account)}</span>
           </li>
@@ -176,7 +191,7 @@ export default function ResourcesAccessScreen() {
           <li key={account.id} className={styles.tile}>
             <span className={styles.avatar} aria-hidden="true">{account.username.slice(0, 1).toUpperCase()}</span>
             <span className={styles.name}>{account.username}</span>
-            {account.email && <span className={styles.meta}>{account.email}</span>}
+            {account.email && <span className={styles.meta} title={account.email}>{account.email}</span>}
             <span className={styles.actions}>{renderActions(account)}</span>
           </li>
         ))}
@@ -185,7 +200,16 @@ export default function ResourcesAccessScreen() {
   }
 
   return (
-    <Frame tabs={<Segmented label="Accounts by access" value={searching ? ("" as Access) : tab} options={options} onChange={selectTab} />}>
+    <Frame tabs={
+        <div className={styles.tabs} role="radiogroup" aria-label="Accounts by access">
+          {TABS.map((access) => (
+            <button key={access} type="button" role="radio" aria-checked={!searching && tab === access} aria-label={counts ? `${TAB_LABEL[access]}, ${counts[access]}` : TAB_LABEL[access]} className={styles.tab} onClick={() => selectTab(access)}>
+              <span>{TAB_LABEL[access]}</span>
+              <small>{counts ? counts[access] : "–"}</small>
+            </button>
+          ))}
+        </div>
+      }>
       <label className={styles.search}>
         <Search size={18} aria-hidden="true" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find any account" aria-label="Find an account by name or email" maxLength={80} />

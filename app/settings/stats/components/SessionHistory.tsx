@@ -51,9 +51,10 @@ export function SessionHistory({
         onClick={() => setOpen(true)}
       >
         <span className={styles.strip} aria-hidden="true">
-          {recent.map((session) => (
+          {recent.map((session, index) => (
             <i
               key={session.id}
+              className={index === recent.length - 1 ? styles.newest : undefined}
               style={{
                 height: `${Math.max(12, (session.durationSeconds / max) * 100)}%`,
                 background: session.subjectColor || "var(--accent-primary)",

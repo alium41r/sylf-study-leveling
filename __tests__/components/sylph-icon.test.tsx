@@ -47,7 +47,7 @@ describe("Overlay & Focus Party safe centering CSS contracts", () => {
       "utf8"
     );
     expect(css).toMatch(/\.hubBackdrop\s*\{[\s\S]*display:\s*flex;[\s\S]*flex-direction:\s*column;[\s\S]*overflow-y:\s*auto;/);
-    expect(css).toMatch(/\.dialogShell\s*\{[\s\S]*max-width:\s*880px;[\s\S]*margin:\s*auto;/);
+    expect(css).toMatch(/\.dialogShell\s*\{[\s\S]*max-width:\s*72rem;[\s\S]*margin:\s*auto;/);
   });
 
   it("centers Focus Party timer across the viewport with desktop grid tracks", () => {

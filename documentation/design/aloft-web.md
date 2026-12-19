@@ -19,7 +19,7 @@ Fonts are the OFL families from Native, served from `public/fonts/aloft/` (licen
 
 ## Appearance (System Hub)
 
-[Appearance](../../app/settings/appearance/components/AppearanceSettingsScreen.tsx) is the Theme Studio: the seven themes of Sylf Native (Sylf Signature, Liquid Glass, Studio, Arcane, Voxel, Cozy, Student), all fifteen axes, saved themes, recents, undo/redo and the access preferences (contrast, motion, transparency, text size). Gestures preview live and commit on release, so one drag is one undo step.
+[Appearance](../../app/settings/appearance/components/AppearanceSettingsScreen.tsx) is the Theme Studio, laid out as a theme carousel stage plus grouped axis tiles that open in sheets (shared [hub kit](../../app/settings/components/hub/index.ts)): the seven themes of Sylf Native (Sylf Signature, Liquid Glass, Studio, Arcane, Voxel, Cozy, Student), all fifteen axes, saved themes, recents, undo/redo and the access preferences (contrast, motion, transparency, text size). Gestures preview live and commit on release, so one drag is one undo step.
 
 Persistence:
 

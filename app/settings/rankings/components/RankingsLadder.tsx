@@ -45,7 +45,7 @@ export function Ladder({
               {place}
             </span>
             <Monogram entry={entry} />
-            <span className={styles.rowName} aria-hidden="true">
+            <span className={styles.rowName} aria-hidden="true" title={displayName(entry)}>
               {entry.isCurrentUser ? "You" : displayName(entry)}
             </span>
             <span className={styles.rowScore} aria-hidden="true">

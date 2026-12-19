@@ -141,6 +141,11 @@
 .cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
+/* "You" is a 2x2 card on phones so no label is cut. */
+.categoryCard[data-group="you"] .categoryTiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* ─── Tiles ────────────────────────────────────────────────── */
 .tile {
   display: flex;
@@ -184,9 +189,8 @@
 
 .tileLabel {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: anywhere;
   font-family: var(--aloft-font-interface);
   font-weight: 600;
   font-size: 0.75rem;
@@ -200,9 +204,12 @@
   border-color: color-mix(in srgb, var(--danger) 28%, transparent);
 }
 
-.tileDanger .tileIcon,
-.tileDanger .tileLabel {
+.tileDanger .tileIcon {
   color: var(--danger);
+}
+
+.tileDanger .tileLabel {
+  color: color-mix(in srgb, var(--danger) 65%, var(--ink));
 }
 
 .tileDanger:hover {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Image as ImageIcon, LayoutGrid, MoreHorizontal, SlidersHorizontal } from "lucide-react";
+import { Check, Image as ImageIcon, LayoutGrid, MoreHorizontal, SlidersHorizontal, Timer, Users } from "lucide-react";
 import { Button, IconButton, Segmented } from "@/app/components/aloft/ui";
 import type { ResolvedTimerPlacement, TimerAlign, TimerHeight, TimerSurface } from "@/lib/focus-timer-customization";
 import { BackdropScene, TimerMock } from "./BackdropArt";
@@ -19,6 +19,7 @@ export function BackdropStage({
   placing,
   onPlacing,
   onPlace,
+  auto,
   adjustOpen,
   onAdjust,
   onMore,
@@ -38,6 +39,7 @@ export function BackdropStage({
   placing: boolean;
   onPlacing: (value: boolean) => void;
   onPlace: (align: TimerAlign, height: TimerHeight) => void;
+  auto: boolean;
   adjustOpen: boolean;
   onAdjust: () => void;
   onMore: () => void;
@@ -93,7 +95,7 @@ export function BackdropStage({
 
       {!broken && placing && (
         <div className={styles.field}>
-          <PlacementGrid align={placement.align} height={placement.height} onPlace={onPlace} />
+          <PlacementGrid auto={auto} align={placement.align} height={placement.height} onPlace={onPlace} />
         </div>
       )}
 
@@ -102,8 +104,8 @@ export function BackdropStage({
           label="Surface"
           value={surface}
           options={[
-            { value: "solo", label: "Focus" },
-            { value: "room", label: "Room" },
+            { value: "solo", label: "Focus", icon: <Timer aria-hidden="true" /> },
+            { value: "room", label: "Room", icon: <Users aria-hidden="true" /> },
           ]}
           onChange={onSurface}
         />
@@ -141,15 +143,16 @@ export function BackdropStage({
       </div>
 
       <div className={`${styles.corner} ${styles.cornerBottomEnd}`}>
-        <Button
-          variant="solid"
-          className={styles.use}
-          icon={isCurrent ? <Check /> : undefined}
-          disabled={pending || isCurrent || broken}
-          onClick={onUse}
-        >
-          {loading ? "Loading" : isCurrent ? "Active" : "Use"}
-        </Button>
+        {isCurrent ? (
+          <span className={styles.activeChip}>
+            <Check size={16} aria-hidden="true" />
+            Active
+          </span>
+        ) : (
+          <Button variant="solid" className={styles.use} disabled={pending || broken} onClick={onUse}>
+            {loading ? "Loading" : "Use"}
+          </Button>
+        )}
       </div>
     </section>
   );

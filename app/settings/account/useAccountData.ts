@@ -27,6 +27,7 @@ const DEFAULT_PRIVACY: Record<string, string> = {
  */
 export function useAccountData(userId: number | undefined) {
   const [connections, setConnections] = useState<Record<string, ConnectedAccountInfo> | null>(null);
+  const [connectionsError, setConnectionsError] = useState(false);
   const [sessions, setSessions] = useState<SessionItem[] | null>(null);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
@@ -44,7 +45,10 @@ export function useAccountData(userId: number | undefined) {
 
   const loadConnections = useCallback(async () => {
     const apply = (payload: { connections?: ConnectedAccountInfo[] } | null) => {
-      if (mountedRef.current && payload?.connections) setConnections(buildConnectionsMap(payload.connections));
+      if (mountedRef.current && payload?.connections) {
+        setConnections(buildConnectionsMap(payload.connections));
+        setConnectionsError(false);
+      }
     };
     try {
       const data = await fetchCachedJSON<{ connections?: ConnectedAccountInfo[] }>(
@@ -52,9 +56,11 @@ export function useAccountData(userId: number | undefined) {
         { credentials: "include" },
         { ttlMs: 30_000, staleMs: 120_000, onUpdate: apply }
       );
+      if (!data?.connections && mountedRef.current) setConnectionsError(true);
       apply(data);
     } catch (err) {
       console.error("Failed to load connections:", err);
+      if (mountedRef.current) setConnectionsError(true);
     }
   }, []);
 
@@ -159,6 +165,7 @@ export function useAccountData(userId: number | undefined) {
 
   return {
     connections,
+    connectionsError,
     reloadConnections: loadConnections,
     sessions,
     sessionsLoading,

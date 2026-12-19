@@ -167,7 +167,7 @@ describe("Current System collection", () => {
       )
     );
     render(<CollectionSettingsScreen />);
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Could not load items"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Some items didn't load"));
     await screen.findByRole("heading", { name: "Items unavailable" });
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   });

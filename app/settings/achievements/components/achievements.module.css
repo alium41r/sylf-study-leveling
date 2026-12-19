@@ -117,8 +117,9 @@
 }
 .minis {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   gap: 8px;
+  min-width: 0;
 }
 .mini {
   display: flex;
@@ -265,6 +266,7 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  min-height: 2.4em;
   overflow-wrap: anywhere;
 }
 .badge {
@@ -272,11 +274,12 @@
   display: inline-grid;
   place-items: center;
   min-width: 0;
+  container-type: inline-size;
 }
 .disc {
   display: grid;
   place-items: center;
-  width: 74%;
+  width: 64cqw;
   aspect-ratio: 1;
   border-radius: 50%;
   color: var(--text-primary);
@@ -284,8 +287,33 @@
   border: 2px solid transparent;
 }
 .disc svg {
-  width: 44%;
-  height: 44%;
+  display: block;
+  width: 26cqw;
+  height: 26cqw;
+}
+.chipIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.chipIcon svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.status.status {
+  display: flex;
+  width: 100%;
+  align-self: stretch;
+}
+.status.status > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .badge[data-state="locked"] .disc {
   color: var(--text-secondary);
@@ -306,13 +334,15 @@
 }
 .dot {
   position: absolute;
-  top: 6%;
-  right: 6%;
-  width: 14px;
-  height: 14px;
+  top: 17.5%;
+  left: 82.5%;
+  width: clamp(9px, 16cqw, 14px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   background: var(--accent-primary);
   border: 2px solid var(--surface-1);
+  box-sizing: border-box;
 }
 .celebrate {
   animation: medallionPop 700ms var(--aloft-ease-lift, ease-out);
@@ -463,8 +493,26 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 18px 12px;
   }
+  .hero {
+    flex-direction: row;
+    align-items: center;
+  }
+  .lead {
+    flex: 1 1 45%;
+  }
   .minis {
-    grid-template-columns: repeat(2, minmax(0, 20rem));
+    flex: 1 1 55%;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+  .status.status {
+    display: inline-flex;
+    width: auto;
+    align-self: flex-start;
+  }
+  .status.status > button {
+    flex: 0 0 auto;
+    padding-left: 26px;
+    padding-right: 14px;
   }
   .medTitle {
     font-size: 0.85rem;
@@ -491,4 +539,68 @@
 .more.more {
   width: 100%;
   min-height: 44px;
+}
+
+/* ─── Loading skeleton ──────────────────────────────────────────────────── */
+.skelHero {
+  height: 172px;
+  border-radius: var(--aloft-radius-lg);
+}
+.skelGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 8px;
+  justify-items: center;
+}
+.skelDot {
+  width: min(100%, 92px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.skelRetry {
+  display: flex;
+  justify-content: center;
+}
+@media (min-width: 640px) {
+  .skelGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .skelGrid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.catName {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-secondary);
+}
+.catTrack {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--aloft-radius-full);
+  background: var(--aloft-sunken, var(--surface-2));
+}
+.catFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-primary);
+}
+@media (min-width: 640px) {
+  .hero {
+    align-items: stretch;
+  }
+  .minis {
+    align-self: stretch;
+    grid-auto-rows: 1fr;
+  }
+  .lead {
+    align-self: center;
+  }
 }

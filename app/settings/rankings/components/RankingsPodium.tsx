@@ -52,7 +52,7 @@ export function Podium({
             aria-label={`#${place} ${displayName(entry)}${entry.isCurrentUser ? " (you)" : ""}, ${score(entry, sort)}`}
           >
             <Monogram entry={entry} className={styles.podiumAvatar} />
-            <span className={styles.podiumName} aria-hidden="true">
+            <span className={styles.podiumName} aria-hidden="true" title={displayName(entry)}>
               {entry.isCurrentUser ? "You" : displayName(entry)}
             </span>
             <span className={styles.podiumScore} aria-hidden="true">
@@ -91,6 +91,27 @@ export function GhostPodium() {
         <Users size={16} aria-hidden="true" />
         Add friends
       </Link>
+    </div>
+  );
+}
+
+/** Loading placeholder shaped like the real page: podium, then rows. */
+export function RankingsSkeleton() {
+  return (
+    <div className={styles.skel} aria-hidden="true">
+      <div className={`${styles.stage} ${styles.skelStage}`}>
+        <div className={styles.podium}>
+          {[2, 1, 3].map((place) => (
+            <div key={place} className={styles.step} data-place={place}>
+              <span className={`sylf-shimmer ${styles.avatar} ${styles.podiumAvatar}`} />
+              <span className={`sylf-shimmer ${styles.skelPlinth}`} style={{ height: `calc(var(--plinth-h) * var(--rise, 0.5))` }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      {[1, 2, 3].map((k) => (
+        <div key={k} className={`sylf-shimmer ${styles.skelRow}`} />
+      ))}
     </div>
   );
 }

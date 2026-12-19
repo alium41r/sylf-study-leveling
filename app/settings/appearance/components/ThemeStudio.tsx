@@ -31,7 +31,7 @@ type Notice = { message: string; undo?: () => void; tone?: "caution" };
 type NameSheet = { kind: "save" } | { kind: "rename"; id: string } | null;
 
 export function ThemeStudio() {
-  const { store, snapshot, mode } = useAloft();
+  const { store, snapshot } = useAloft();
   const { preference } = snapshot;
   const axes = useLiveAxes();
   const sync = useAloftSync();
@@ -95,11 +95,20 @@ export function ThemeStudio() {
   return (
     <div className={styles.studio} data-simple={simple ? "true" : undefined}>
       <section className={styles.stage} aria-label="Preview">
-        <ThemeCarousel slides={slides} index={at} onIndex={setIndex} activeId={preference.themeId} liveAxes={axes} />
+        <ThemeCarousel slides={slides} index={at} onIndex={setIndex} activeId={preference.themeId} liveAxes={axes} trailing={simple ? undefined : (
+          <button type="button" className={styles.disc} aria-label="Save theme" title="Save theme" onClick={openSave}>
+            <i className={styles.addDisc}><Plus size={16} aria-hidden="true" /></i>
+          </button>
+        )} />
         <div className={styles.useRow}>
-          <Button variant={isActive ? "default" : "emphasis"} className={styles.use} icon={isActive ? <Check size={16} aria-hidden="true" /> : undefined} aria-pressed={isActive} onClick={() => { if (!isActive) store.selectTheme(current.id); }}>
-            {isActive ? "Active" : "Use"}
-          </Button>
+          {isActive ? (
+            <button type="button" className={styles.activeChip} aria-pressed="true">
+              <Check size={16} aria-hidden="true" />
+              Active
+            </button>
+          ) : (
+            <Button variant="emphasis" className={styles.use} onClick={() => store.selectTheme(current.id)}>Use</Button>
+          )}
           {!simple && isActive && dirty ? <IconButton label="Revert" icon={<RotateCcw size={16} aria-hidden="true" />} className={styles.big} onClick={() => store.revert()} /> : null}
           {!simple && isActive && dirty && onSaved ? <Button size="small" onClick={() => { store.updateSaved(); setNotice({ message: "Theme updated" }); }}>Update</Button> : null}
           {!simple && savedCurrent ? (
@@ -136,6 +145,7 @@ export function ThemeStudio() {
 
         {simple ? null : (
           <>
+            {shown === "colour" ? null : (
             <div className={styles.swatchRail} role="group" aria-label="Accent">
               {accents.map((swatch) => {
                 const selected = swatch.hex.toLowerCase() === axes.accentHex.toLowerCase();
@@ -149,6 +159,7 @@ export function ThemeStudio() {
                 <i className={styles.discCustom}><Palette size={14} aria-hidden="true" /></i>
               </button>
             </div>
+            )}
 
             <GroupTiles axes={axes} active={shown ?? group} onPick={setGroup} />
 
@@ -157,20 +168,6 @@ export function ThemeStudio() {
                 <GroupControls id={shown} axes={axes} />
               </section>
             ) : null}
-
-            <div className={styles.rail} role="group" aria-label="Saved themes">
-              {preference.saved.map((theme) => {
-                const place = slides.findIndex((slide) => slide.id === theme.id);
-                return (
-                  <button key={theme.id} type="button" className={styles.disc} aria-label={theme.name} aria-pressed={current.id === theme.id} title={theme.name} onClick={() => setIndex(place)}>
-                    <i className={styles.savedDisc} style={{ background: `linear-gradient(135deg, ${theme.axes.accentHex} 50%, ${mode === "light" ? theme.axes.groundDay : theme.axes.groundNight} 50%)` }} />
-                  </button>
-                );
-              })}
-              <button type="button" className={styles.disc} aria-label="Save theme" title="Save theme" onClick={openSave}>
-                <i className={styles.addDisc}><Plus size={16} aria-hidden="true" /></i>
-              </button>
-            </div>
           </>
         )}
       </div>

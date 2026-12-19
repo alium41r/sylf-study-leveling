@@ -5,7 +5,6 @@ import type {
   AchievementCategory,
   EnrichedAchievement,
 } from "@/lib/achievements-catalog";
-import { ProgressBar } from "@/app/components/aloft/ui";
 import { HubSheet, Ring } from "../../components/hub";
 import { CATEGORY_ICONS } from "./Medallion";
 import styles from "./achievements.module.css";
@@ -47,7 +46,22 @@ export function OverallSheet({
                   {CATEGORY_ICONS[name]}
                 </span>
                 <div className={styles.catBar}>
-                  <ProgressBar value={done / Math.max(entries.length, 1)} label={name} />
+                  <span className={styles.catName}>{name}</span>
+                  <div
+                    className={styles.catTrack}
+                    role="progressbar"
+                    aria-label={name}
+                    aria-valuemin={0}
+                    aria-valuemax={entries.length}
+                    aria-valuenow={done}
+                  >
+                    {done > 0 && (
+                      <span
+                        className={styles.catFill}
+                        style={{ width: `${(done / Math.max(entries.length, 1)) * 100}%` }}
+                      />
+                    )}
+                  </div>
                 </div>
                 <span className={styles.catCount}>
                   {done}/{entries.length}
@@ -63,7 +77,7 @@ export function OverallSheet({
             aria-label={`${retiredCount} retired achievements kept in your history`}
           >
             <Archive size={16} aria-hidden="true" />
-            {retiredCount}
+            Retired {retiredCount}
           </span>
         )}
       </div>

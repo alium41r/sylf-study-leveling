@@ -69,7 +69,7 @@ Make a surface Super-Simple-aware with the smallest tool that works:
 
 - `SIMPLE_SETTINGS_SECTIONS` = **Account, Appearance, Alerts (`notifications`), Logout**. [`SettingsPanel.tsx`](../../app/components/SettingsPanel.tsx) shows them as one flat list with no category headings, titled "Settings".
 - Admin tiles remain for admins; they are role-gated and kept.
-- The System Hub's own sub-navigation (`MainHubLayout`, `AppearanceHubLayout`) is marked `data-simple-hide`.
+- System Hub pages use the shared `HubPage` frame ([`hub/`](../../app/settings/components/hub/index.ts)); it has no category sub-navigation, so there is nothing further to hide.
 - Appearance keeps the Super Simple card and the Theme Studio reduced to presets and mode only ([`ThemeStudio.tsx`](../../app/settings/appearance/components/ThemeStudio.tsx), `.studioSimple`).
 
 ## Per-surface summary
@@ -100,7 +100,7 @@ Read from the diffs of each changed file. "Keeps" is the core job. "Hides" is wh
 | Sylvie ([`SystemScreen.tsx`](../../app/system/components/SystemScreen.tsx), [`ConversationPanel.tsx`](../../app/system/components/ConversationPanel.tsx)) | In Workspace navigation; conversation (forced to the conversation tab), New chat, full screen; "Ask anything" | Mode switcher, archives, eyebrows, starter prompts. |
 | Resources ([`ResourcesScreen.tsx`](../../app/resources/components/ResourcesScreen.tsx), [`ResourcePaperScreen.tsx`](../../app/resources/components/ResourcePaperScreen.tsx), [`ResourceDocumentList.tsx`](../../app/resources/components/ResourceDocumentList.tsx), [`ResourceSubjectScreen.tsx`](../../app/resources/components/ResourceSubjectScreen.tsx)) | Subjects, papers, documents | Subject counts, filter bar and result line (saved filters are ignored, so every paper stays reachable), paper codes, long notes, worksheet copy. |
 | Library and Resources request ([`MyLibraryScreen.tsx`](../../app/resources/components/MyLibraryScreen.tsx), [`ResourcesRequestScreen.tsx`](../../app/resources/components/ResourcesRequestScreen.tsx)) | Empty-state and request status | Descriptions, detail lines. |
-| System Hub shell ([`SettingsPanel.tsx`](../../app/components/SettingsPanel.tsx), [`MainHubLayout.tsx`](../../app/settings/components/MainHubLayout.tsx), [`AppearanceHubLayout.tsx`](../../app/settings/components/AppearanceHubLayout.tsx), [`SystemLibrary.tsx`](../../app/settings/components/SystemLibrary.tsx)) | Flat list of four tiles plus admin tiles | Category headings, sub-navigation, library eyebrow. Title becomes "Settings". |
+| System Hub shell ([`SettingsPanel.tsx`](../../app/components/SettingsPanel.tsx), [`HubPage.tsx`](../../app/settings/components/hub/HubPage.tsx)) | Flat list of four tiles plus admin tiles | Category headings. Title becomes "Settings". |
 | Account ([`AccountSettingsScreen.tsx`](../../app/settings/account/components/AccountSettingsScreen.tsx)) | Account settings | Plan badge and extra controls (`SimpleHide`), descriptions. |
 | Alerts ([`NotificationsSettingsScreen.tsx`](../../app/settings/notifications/components/NotificationsSettingsScreen.tsx)) | Alert switches that are not progression | Descriptions, progression alert section (see limits). |
 | Theme Studio ([`ThemeStudio.tsx`](../../app/settings/appearance/components/ThemeStudio.tsx)) | Single column with the studio's simple branch | Studio sections that the component hides in Super Simple (`simple ? null : …`). |

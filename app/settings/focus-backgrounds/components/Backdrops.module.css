@@ -35,6 +35,7 @@
   width: 100%;
   min-width: 0;
   aspect-ratio: 4 / 3;
+  min-height: 15rem;
   max-height: 45dvh;
   container-type: inline-size;
   isolation: isolate;
@@ -84,17 +85,19 @@
 /* The timer mock sits in the safe area between the corner controls. */
 .timerLayer {
   position: absolute;
-  inset: 56px 4%;
+  inset: 56px 0;
+  z-index: 2;
   pointer-events: none;
   font-size: clamp(0.7rem, 3.6cqw, 1.5rem);
 }
 .timer {
   position: absolute;
-  left: calc(var(--px) * 100%);
-  top: calc(var(--py) * 100%);
-  translate: calc(var(--px) * -100%) calc(var(--py) * -100%);
+  /* Centred on the placement cell, so the timer and its dot agree. */
+  left: calc((var(--px) * 4 + 1) / 6 * 100%);
+  top: calc((var(--py) * 4 + 1) / 6 * 100%);
+  translate: -50% -50%;
   scale: var(--s);
-  transform-origin: calc(var(--px) * 100%) calc(var(--py) * 100%);
+  transform-origin: center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -108,8 +111,7 @@
     left var(--aloft-duration-settle) var(--aloft-ease-settle),
     top var(--aloft-duration-settle) var(--aloft-ease-settle),
     translate var(--aloft-duration-settle) var(--aloft-ease-settle),
-    scale var(--aloft-duration-settle) var(--aloft-ease-settle),
-    transform-origin var(--aloft-duration-settle) var(--aloft-ease-settle);
+    scale var(--aloft-duration-settle) var(--aloft-ease-settle);
 }
 .timerFace {
   position: relative;
@@ -150,6 +152,22 @@
   gap: 0.9em;
   color: var(--text-secondary);
 }
+/* Phone stage: the mock shrinks to one cell, clear of the corner controls. */
+@media (max-width: 639px) {
+  .timerLayer {
+    font-size: 0.6rem;
+  }
+  .timer {
+    padding: 0.35em;
+  }
+  .timerFace {
+    width: 4.6em;
+    height: 4.6em;
+  }
+  .timerKeys {
+    display: none;
+  }
+}
 .people {
   position: absolute;
   left: 0;
@@ -172,7 +190,7 @@
 .field {
   position: absolute;
   inset: 56px 0;
-  z-index: 3;
+  z-index: 1;
 }
 .grid {
   position: absolute;
@@ -213,7 +231,7 @@
   border-radius: var(--aloft-radius-md);
 }
 @media (hover: hover) {
-  .cell:hover::after {
+  .cell:not([aria-checked="true"]):hover::after {
     opacity: 0.95;
   }
 }
@@ -280,9 +298,23 @@
 }
 .tap.tap[data-on="true"],
 .tap.tap[aria-pressed="true"] {
-  background: var(--accent-primary-dim);
-  border-color: var(--accent-primary-mid);
+  background: var(--surface-1);
+  border-color: var(--accent-primary);
   color: var(--accent-text);
+}
+.activeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--surface-1);
+  border: 1px solid var(--accent-primary);
+  border-radius: var(--aloft-radius-control);
+  color: var(--accent-text);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size, 0.875rem);
+  font-weight: 600;
 }
 .use.use {
   min-height: 44px;
@@ -336,6 +368,13 @@
   min-height: 44px;
   justify-content: flex-start;
 }
+.options.options > button[aria-pressed="true"] {
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+}
+.cornerStart [role="radio"] > svg {
+  display: none;
+}
 .deleteContent p {
   margin: 0 0 8px;
   color: var(--text-secondary);
@@ -387,21 +426,15 @@
   width: max-content;
 }
 .rail {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   min-width: 0;
-  margin-inline: -12px;
-  padding: 3px 12px 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scroll-padding-inline: 12px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  padding: 3px 0 6px;
 }
 .thumb {
-  flex: 0 0 auto;
-  width: 7.25rem;
+  min-width: 0;
+  width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -418,6 +451,21 @@
   outline: 2px solid var(--aloft-focus, var(--accent-primary));
   outline-offset: 2px;
   border-radius: var(--aloft-radius-md);
+}
+.caption {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--aloft-font-interface);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.thumb[aria-pressed="true"] .caption {
+  color: var(--text-primary);
 }
 .thumbArt {
   position: relative;
@@ -535,7 +583,7 @@
   object-fit: cover;
 }
 .focal .timerLayer {
-  inset: 6% 4%;
+  inset: 4%;
 }
 .focalHit {
   position: absolute;
@@ -600,15 +648,21 @@
     aspect-ratio: 16 / 9;
     margin-inline: auto;
   }
-  .chipScroll,
-  .rail {
-    margin-inline: 0;
-    padding-inline: 2px;
-  }
   .chipScroll {
+    margin-inline: 0;
     padding-inline: 0;
   }
+  .rail {
+    display: flex;
+    padding-inline: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
   .thumb {
+    flex: 0 0 auto;
     width: 9rem;
   }
 }
@@ -620,11 +674,44 @@
     width: 100%;
   }
   .rail {
-    flex-wrap: wrap;
-    max-height: 15rem;
-    overflow-x: hidden;
-    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    overflow: visible;
     scroll-snap-type: none;
+  }
+  .thumb {
+    width: 100%;
+  }
+}
+
+/* Under ~350px Focus / Room shrink to their icons so the toolbar never covers them. */
+@media (min-width: 640px) {
+  .cornerStart [role="radio"] > svg {
+    display: block;
+  }
+}
+@media (max-width: 349px) {
+  .cornerStart [role="radio"] > svg {
+    display: block;
+  }
+  .cornerStart [role="radiogroup"] > span[aria-hidden="true"] {
+    display: none;
+  }
+  .cornerStart [role="radio"][aria-checked="true"] {
+    background: var(--surface-1);
+    border: 1px solid var(--accent-primary);
+    color: var(--accent-text);
+  }
+  .cornerStart [role="radio"] {
+    padding-inline: 12px;
+  }
+  .cornerStart [role="radio"] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

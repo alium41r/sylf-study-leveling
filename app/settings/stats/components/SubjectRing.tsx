@@ -23,16 +23,15 @@ export function SubjectRing({ subjects }: { subjects: SubjectBreakdown[] }) {
   const active = list.find((subject) => subject.name === picked) ?? top;
   if (!active || total <= 0) return null;
   const colorOf = (subject: SubjectBreakdown) => subject.color || "var(--accent-primary)";
-  let cursor = 0;
+  const offsets = list.map((_, i) => list.slice(0, i).reduce((sum, subject) => sum + (subject.minutes / total) * CIRC, 0));
   return (
     <div className={styles.subjectBody}>
       <div className={styles.donut}>
         <svg viewBox="0 0 100 100" className={styles.donutSvg} aria-hidden="true" focusable="false">
-          {list.map((subject) => {
+          {list.map((subject, index) => {
             const length = (subject.minutes / total) * CIRC;
             const gap = list.length > 1 ? Math.min(1.5, length * 0.3) : 0;
-            const offset = -cursor;
-            cursor += length;
+            const offset = -offsets[index];
             const on = subject.name === active.name;
             return (
               <circle
@@ -61,12 +60,13 @@ export function SubjectRing({ subjects }: { subjects: SubjectBreakdown[] }) {
           <button
             key={subject.name}
             type="button"
-            className={styles.legendDot}
+            className={styles.legendRow}
             aria-pressed={subject.name === active.name}
             aria-label={`${subject.name}: ${minutesLabel(subject.minutes)}, ${Math.round((subject.minutes / total) * 100)}%`}
             onClick={() => setPicked(subject.name)}
           >
             <i style={{ background: colorOf(subject) }} />
+            <span>{subject.name}</span>
           </button>
         ))}
       </div>

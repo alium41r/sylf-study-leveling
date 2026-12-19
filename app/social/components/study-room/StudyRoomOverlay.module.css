@@ -171,7 +171,6 @@
   border-radius: var(--aloft-radius-full, 999px);
   background: var(--aloft-glass-fill, var(--aloft-float, var(--bg-panel)));
   backdrop-filter: var(--aloft-glass-filter, none);
-  -webkit-backdrop-filter: var(--aloft-glass-filter, none);
   border: 1px solid var(--aloft-line, var(--border-subtle));
   font-size: 0.8125rem;
   color: var(--aloft-ink-soft, var(--text-secondary));

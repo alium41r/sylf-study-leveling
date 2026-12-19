@@ -162,8 +162,6 @@
   background: var(--tab-bar-bg);
   border: 1px solid var(--tab-bar-border);
   box-shadow: var(--tab-bar-shadow);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-radius: var(--aloft-radius-md);
   padding: 2px;
   display: inline-flex;
@@ -490,8 +488,6 @@
 .sidebarContainer {
   background: var(--surface);
   border-left: 1px solid var(--subtle-line);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 
 :global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .sidebarContainer {
@@ -672,8 +668,6 @@
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   padding: 12px 14px 10px;
   transition: all 200ms ease;
 }
@@ -744,8 +738,6 @@
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   padding: 1.5rem;
   position: relative;
   overflow: hidden;

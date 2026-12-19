@@ -23,8 +23,10 @@ interface SettingsTile {
 
 interface SettingsCategory {
   label: string;
-  /** Tiles per row on a phone. From 640px every card is two across, and a third tile spans the row. */
+  /** Tiles per row on a phone. From 640px cards are two across, and a third tile spans the row. */
   columns: 2 | 3;
+  /** From 640px: spans both columns, with its tiles in one row. */
+  wide?: boolean;
   tiles: SettingsTile[];
 }
 
@@ -32,8 +34,9 @@ const ICON_SIZE = "w-6 h-6";
 
 const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
-    label: "Main",
+    label: "You",
     columns: 2,
+    wide: true,
     tiles: [
       {
         key: "stats",
@@ -53,12 +56,6 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
           </svg>
         ),
       },
-    ],
-  },
-  {
-    label: "System",
-    columns: 2,
-    tiles: [
       {
         key: "collection",
         label: "Collection",
@@ -154,6 +151,7 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
 const ADMIN_CATEGORY: SettingsCategory = {
   label: "Admin",
   columns: 2,
+  wide: true,
   tiles: [
     {
       key: "resources-access",
@@ -341,7 +339,7 @@ export default function SettingsPanel() {
               </h2>
             </div>
 
-            {/* Four even cards: stacked on phones, two by two from 640px */}
+            {/* Stacked on phones; from 640px You spans the top with Style and Config side by side below */}
             <div className={`${styles.panelGrid} ${simple ? styles.panelGridSimple : ""}`}>
               {categories.map((category, catIdx) => (
                 <motion.div
@@ -349,7 +347,7 @@ export default function SettingsPanel() {
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: catIdx * 0.05, duration: 0.25 }}
-                  className={`${styles.categoryCard} ${category === ADMIN_CATEGORY ? styles.categoryWide : ""}`}
+                  className={`${styles.categoryCard} ${category.wide ? styles.categoryWide : ""}`}
                 >
                   {!simple && (
                     <p className={styles.categoryLabel}>

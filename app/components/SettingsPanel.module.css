@@ -1,4 +1,4 @@
-/* System Hub overlay: four even cards (Main, System, Style, Config), two by two, and one phone screen. */
+/* System Hub overlay: You across the top, Style and Config side by side below. Fits one phone screen. */
 
 .hubBackdrop {
   --page: var(--surface-2, var(--bg-shadow));
@@ -233,7 +233,7 @@
   vertical-align: middle;
 }
 
-/* ─── From 640px: two by two, the third tile spans its card ── */
+/* ─── From 640px: You on top, Style and Config below ──────── */
 @media (min-width: 640px) {
   .hubBackdrop {
     padding-block: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-bottom, 0px));
@@ -265,6 +265,10 @@
 
   .categoryWide {
     grid-column: 1 / -1;
+  }
+
+  .categoryWide .categoryTiles {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   }
 
   .categoryLabel {

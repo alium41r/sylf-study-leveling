@@ -18,7 +18,6 @@
   inset: 0;
   background: var(--aloft-scrim, rgba(5, 5, 12, 0.74));
   backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 
 .motionDialog {

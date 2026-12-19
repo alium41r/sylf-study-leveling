@@ -70,7 +70,6 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       import("@/app/settings/backgrounds/components/BackgroundsSettingsScreen"),
       import("@/app/settings/notifications/components/NotificationsSettingsScreen"),
       import("@/app/settings/modes/components/ModesSettingsScreen"),
-      import("@/app/settings/calendar/components/CalendarSettingsScreen"),
       import("@/app/settings/account/components/AccountSettingsScreen"),
     ]);
   });
@@ -180,22 +179,6 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Modes", level: 1 })).toBeDefined();
       expect(screen.getByText("Free Flow")).toBeDefined();
       expect(screen.getByRole("region", { name: "Pomodoro settings" })).toBeDefined();
-    }, { timeout: 3000 });
-  });
-
-  it("renders CalendarSettingsScreen when navigating to /settings/calendar", async () => {
-    window.location.hash = "#/settings/calendar";
-
-    render(
-      <NavigationProvider initialPath="/settings/calendar">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
-      </NavigationProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Calendar Customization").length).toBeGreaterThan(0);
     }, { timeout: 3000 });
   });
 

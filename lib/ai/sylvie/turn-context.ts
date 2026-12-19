@@ -39,7 +39,6 @@ const PAGES: Record<string, string> = {
   "/locker": "Locker",
   "/shop": "Shop",
   "/settings": "Settings",
-  "/settings/archive": "Archive",
   "/settings/appearance": "Appearance",
   "/settings/history": "Study history",
   "/settings/stats": "Statistics",

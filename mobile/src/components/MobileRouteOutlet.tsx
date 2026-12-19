@@ -142,19 +142,7 @@ const AchievementsSettingsScreen = React.lazy(() =>
   }))
 );
 
-const ArchiveSettingsScreen = React.lazy(() =>
-  import("@/app/settings/archive/components/ArchiveSettingsScreen").then((m) => ({
-    default: m.ArchiveSettingsScreen,
-  }))
-);
-
 const ResourcesAccessScreen = React.lazy(() => import("@/app/settings/resources-access/components/ResourcesAccessScreen"));
-
-const CalendarSettingsScreen = React.lazy(() =>
-  import("@/app/settings/calendar/components/CalendarSettingsScreen").then((m) => ({
-    default: m.CalendarSettingsScreen,
-  }))
-);
 
 const ProfileRedirectController = React.lazy(() =>
   import("@/app/settings/profile/components/ProfileRedirectController").then((m) => ({
@@ -223,9 +211,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/settings/focus-backgrounds": () => <FocusBackgroundsSettingsScreen />,
   "/settings/collection": () => <CollectionSettingsScreen />,
   "/settings/achievements": () => <AchievementsSettingsScreen />,
-  "/settings/archive": () => <ArchiveSettingsScreen />,
   "/settings/resources-access": () => <ResourcesAccessScreen />,
-  "/settings/calendar": () => <CalendarSettingsScreen />,
   "/settings/profile": () => <ProfileRedirectController />,
   "/settings/badges": () => <BadgesRedirectController />,
   "/settings/sync": () => <SyncRedirectController />,

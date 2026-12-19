@@ -1,6 +1,12 @@
 # System Hub documentation
 
-This area covers the **System Hub**, including Main, Appearance, Collection, Achievements, and Archive.
+This area covers the **System Hub**, including Main, Appearance, Collection, and Achievements.
+
+## Overlay
+
+[`SettingsPanel`](../../app/components/SettingsPanel.tsx) opens as three cards: **You** (Stats, Rankings, Collection, Achievements), **Style** (Appearance, Backdrops, Modes) and **Config** (Account, Alerts, Logout), plus an Admin card for administrators. On a phone every group fits one screen without scrolling; tablets use two columns and desktops three. Super Simple keeps its flat list.
+
+The former System Hub **Archive** and **Calendar** pages were removed. `/settings/archive` redirects to `/dashboard` and `/settings/calendar` to `/calendar` (see `next.config.ts`). The [archive catalog](../../lib/archive-catalog.ts) remains as Sylvie's knowledge source and is read by Sylf Native.
 
 ## Main
 
@@ -17,13 +23,12 @@ These screens share [Main Hub navigation and controls](../../app/settings/compon
   - **Timer layout** (`TimerLayoutSettings`, anchor `#timer-layout`; `#timer-layout-room` opens the Focus Room tab) customises the **Focus timer** and the **Focus Room** separately: side (left/centre/right), height (top/middle/bottom), size (80–130%, CSS `zoom`), Full/Compact details, backdrop dim and blur, and for the room a backdrop of its own (or the Focus timer's). Defaults keep earlier behaviour: the Focus timer follows each backdrop, the room docks bottom centre. Phones keep the timer centred.
   - **Customise** on a built-in backdrop (Classic Sylf or an official scene) opens `PresetEditor` to override its timer placement and focal point (there is one timer framing, Classic, so no style choice; saved `style` values from earlier versions are dropped on read, and stored `classic`/`anime`/`landscape`/`fantasy` layout keys all render as Classic); only differences from Sylf's original are kept, and **Restore original** clears them. Personal backdrops keep their server-side editor.
   - These settings are device-local: [`lib/focus-timer-customization.ts`](../../lib/focus-timer-customization.ts) normalises and stores them (`sylf_focus_timer_custom_v1`, with same-tab and `storage` events), and `useFocusBackground` exposes them (`timerCustomization`, `updateTimerCustomization`, `resolveBackdrop`) and applies preset overrides to the active backdrop. `FocusScreen` and `FocusPartyRoom` resolve placement with `resolveTimerPlacement` and pass it to the layouts, `FocusPartyTimerLayoutRouter` and `FocusBackgroundRenderer`.
-- Calendar remains outside this phase. Its existing page and the three Main pages are unchanged.
 
 These screens use [Appearance Hub navigation](../../app/settings/components/AppearanceHubLayout.tsx), the existing Main control tokens, and native modal dialogs with focus restoration. Backdrops is also the label in System Hub, Collection, and the timer picker. The 17 October implementation report records responsive, appearance, interaction, and build verification.
 
-## Collection, Achievements, and Archive
+## Collection and Achievements
 
-Current entry points are [Collection](../../app/settings/collection/), [Achievements](../../app/settings/achievements/), [Archive](../../app/settings/archive/), [collection logic](../../lib/system-collection.ts), [achievement catalog](../../lib/achievements-catalog.ts), [archive catalog](../../lib/archive-catalog.ts), and [achievement API](../../app/api/achievements/route.ts).
+Current entry points are [Collection](../../app/settings/collection/), [Achievements](../../app/settings/achievements/), [collection logic](../../lib/system-collection.ts), [achievement catalog](../../lib/achievements-catalog.ts), and [achievement API](../../app/api/achievements/route.ts).
 
 The 1 October refresh audit is a historical implementation/audit report. It records retired content, reward changes, coverage, and its test/build results; it is not a standalone current feature specification. No separately associated evidence files were found for this report.
 

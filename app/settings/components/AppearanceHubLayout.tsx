@@ -2,14 +2,13 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, Image, Palette } from "lucide-react";
+import { Image, Palette } from "lucide-react";
 import BackToSettings from "@/app/components/BackToSettings";
 import hub from "./MainHub.module.css";
 import styles from "./AppearanceHub.module.css";
 
 const destinations = [
   { name: "Appearance", href: "/settings/appearance", icon: Palette },
-  { name: "Calendar", href: "/settings/calendar", icon: CalendarDays },
   { name: "Backdrops", href: "/settings/focus-backgrounds", icon: Image },
 ] as const;
 
@@ -17,7 +16,7 @@ export function AppearanceHubLayout({
   title,
   children,
 }: {
-  title: "Appearance" | "Calendar" | "Backdrops";
+  title: "Appearance" | "Backdrops";
   children: ReactNode;
 }) {
   return (

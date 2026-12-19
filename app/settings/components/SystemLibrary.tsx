@@ -6,7 +6,7 @@ import BackToSettings from "@/app/components/BackToSettings";
 import { useSystemAppearance } from "./useSystemAppearance";
 import styles from "./SystemLibrary.module.css";
 
-export type SystemVolume = "Collection" | "Achievements" | "Archive";
+export type SystemVolume = "Collection" | "Achievements";
 
 export function SystemLibrary({
   volume,

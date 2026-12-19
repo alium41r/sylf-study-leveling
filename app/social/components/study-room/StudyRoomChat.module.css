@@ -177,7 +177,6 @@
   border-radius: var(--aloft-radius-full, 9999px);
   background: var(--aloft-glass-fill, var(--aloft-float));
   backdrop-filter: var(--aloft-glass-filter, blur(18px));
-  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
   color: var(--src-ink);
   font-size: 12px;
   font-weight: 600;
@@ -211,7 +210,6 @@
   border-radius: var(--aloft-radius-full, 9999px);
   background: var(--aloft-glass-fill, var(--aloft-float));
   backdrop-filter: var(--aloft-glass-filter, blur(18px));
-  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
   color: var(--src-ink);
   font: inherit;
   font-size: 16px; /* stops iOS zoom on focus */
@@ -257,7 +255,6 @@
   border: 1px solid var(--aloft-glass-rim, var(--aloft-line));
   background: var(--aloft-glass-fill, var(--aloft-float));
   backdrop-filter: var(--aloft-glass-filter, blur(18px));
-  -webkit-backdrop-filter: var(--aloft-glass-filter, blur(18px));
   color: var(--src-ink);
 }
 

@@ -210,7 +210,6 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
 .liquid-glass-sidebar {
   background: var(--sidebar-bg, var(--glass-liquid-bg));
   backdrop-filter: var(--aloft-glass-filter);
-  -webkit-backdrop-filter: var(--aloft-glass-filter);
   border-color: var(--sidebar-border, var(--border-subtle));
   color: var(--sidebar-fg, var(--text-primary));
 }
@@ -221,13 +220,11 @@ html:where([data-surface-polarity="light"], [data-mode="light"]:not([data-surfac
   border-radius: var(--aloft-radius-lg);
   box-shadow: var(--glass-liquid-shadow);
   backdrop-filter: var(--aloft-glass-filter);
-  -webkit-backdrop-filter: var(--aloft-glass-filter);
 }
 
 .liquid-glass-dock {
   background: var(--glass-liquid-bg);
   backdrop-filter: var(--aloft-glass-filter);
-  -webkit-backdrop-filter: var(--aloft-glass-filter);
   border: var(--aloft-border-float) solid var(--glass-liquid-border);
   box-shadow: var(--glass-liquid-shadow);
 }
@@ -447,9 +444,8 @@ body.static-viewport #app-bg-layer {
     rgba(8, 13, 22, 0.84) 0%,
     rgba(2, 5, 10, 0.94) 100%
   );
-  /* Brightness crush + warm sepia to remove blue-light glare */
-  backdrop-filter: brightness(0.45) saturate(0.7) sepia(0.18);
-  -webkit-backdrop-filter: brightness(0.45) saturate(0.7) sepia(0.18);
+  /* The gradient alone does the dimming. A backdrop-filter here would darken the screen a second time and
+     re-filter the whole viewport on every timer tick. */
   transition: opacity 0.3s ease;
   will-change: opacity;
 }
@@ -1457,7 +1453,6 @@ html {
   box-shadow: var(--aloft-shadow-float);
   background-image: var(--aloft-glass-sheen);
   backdrop-filter: var(--aloft-glass-filter);
-  -webkit-backdrop-filter: var(--aloft-glass-filter);
 }
 
 /* ─── Liquid Glass: water behind the glass, light in the glass ──────────────────────────────────────────────────────

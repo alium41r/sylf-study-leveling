@@ -171,7 +171,7 @@ describe("System Hub Navigation & SettingsContext", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
-  it("renders balanced Appearance category with Backdrops wide tile", () => {
+  it("groups the pages into You, Style and Config", () => {
     render(
       <SettingsProvider>
         <TestConsumer />
@@ -190,7 +190,7 @@ describe("System Hub Navigation & SettingsContext", () => {
     expect(dialog).toHaveAttribute("data-testid", "system-hub-dialog");
     expect(dialog.getAttribute("style") ?? "").not.toContain("margin: 0px auto");
 
-    // Verify the three groups exist
+    // The three groups exist
     expect(screen.getByText("You")).toBeDefined();
     expect(screen.getByText("Style")).toBeDefined();
     expect(screen.getByText("Config")).toBeDefined();

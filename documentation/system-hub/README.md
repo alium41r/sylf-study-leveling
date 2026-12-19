@@ -4,7 +4,7 @@ This area covers the **System Hub** pages.
 
 ## Overlay
 
-[`SettingsPanel`](../../app/components/SettingsPanel.tsx) opens as three cards: **You** (Stats, Rankings, Collection, Achievements), **Style** (Appearance, Backdrops, Modes) and **Config** (Account, Alerts, Logout), plus an Admin card for administrators. On a phone every group fits one screen without scrolling; tablets use two columns and desktops three. Super Simple keeps its flat list.
+[`SettingsPanel`](../../app/components/SettingsPanel.tsx) opens over a blurred page as three cards: **You** (Stats, Rankings, Collection, Achievements) across the top and, side by side below it from 640px, **Style** (Appearance, Backdrops, Modes) and **Config** (Account, Alerts, Logout), plus a full-width Admin card for administrators. On a phone the cards stack and fit one screen. Write `backdrop-filter` without a hand-written `-webkit-` line: the build drops the standard property when both are present, and Chrome then shows no blur. Super Simple keeps its flat list.
 
 The former System Hub **Archive** and **Calendar** pages were removed. `/settings/archive` redirects to `/dashboard` and `/settings/calendar` to `/calendar` (see `next.config.ts`). The [archive catalog](../../lib/archive-catalog.ts) remains as Sylvie's knowledge source and is read by Sylf Native.
 

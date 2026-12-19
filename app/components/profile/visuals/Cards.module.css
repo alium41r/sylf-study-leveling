@@ -77,8 +77,6 @@
 
 .skin.mGlass {
   background: color-mix(in oklab, var(--ps-primary, #201b38) calc(var(--ps-surface-opacity, 0.94) * 82%), transparent);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
 }
 
 .skin.mGlass::before {
@@ -94,8 +92,6 @@
     color-mix(in oklab, var(--ps-primary, #201b38) 80%, rgba(225, 235, 255, 0.5)) 0%,
     color-mix(in oklab, var(--ps-secondary, #141122) 84%, rgba(215, 226, 255, 0.35)) 100%
   );
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
 }
 
 .skin.mFrosted::before {
@@ -109,8 +105,6 @@
 
 .skin.mAuroraGlass {
   background: color-mix(in oklab, var(--ps-primary, #201b38) calc(var(--ps-surface-opacity, 0.94) * 80%), transparent);
-  backdrop-filter: blur(22px) saturate(170%);
-  -webkit-backdrop-filter: blur(22px) saturate(170%);
 }
 
 .skin.mAuroraGlass::before {

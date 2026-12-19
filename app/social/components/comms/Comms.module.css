@@ -760,7 +760,6 @@
   inset: 0;
   background: var(--overlay-bg);
   backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 
 .dialog {

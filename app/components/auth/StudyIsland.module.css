@@ -470,8 +470,6 @@
   width: max-content;
   background: rgba(11, 17, 33, 0.82);
   border: 1px solid rgba(129, 140, 248, 0.28);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border-radius: var(--aloft-radius-lg);
   padding: 0.85rem 1.15rem;
   transform: rotate(-2.5deg);

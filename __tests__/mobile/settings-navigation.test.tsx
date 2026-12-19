@@ -70,7 +70,6 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       import("@/app/settings/backgrounds/components/BackgroundsSettingsScreen"),
       import("@/app/settings/notifications/components/NotificationsSettingsScreen"),
       import("@/app/settings/modes/components/ModesSettingsScreen"),
-      import("@/app/settings/calendar/components/CalendarSettingsScreen"),
       import("@/app/settings/account/components/AccountSettingsScreen"),
     ]);
   });
@@ -102,7 +101,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -123,7 +122,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -144,7 +143,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
       expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined();
       expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-      expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 8000 });
   });
 
@@ -160,8 +159,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Alerts & Notifications")).toBeDefined();
-      expect(screen.getByText("Master System Alerts")).toBeDefined();
+      expect(screen.getByRole("heading", { name: "Alerts" })).toBeDefined();
     }, { timeout: 3000 });
   });
 
@@ -183,22 +181,6 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     }, { timeout: 3000 });
   });
 
-  it("renders CalendarSettingsScreen when navigating to /settings/calendar", async () => {
-    window.location.hash = "#/settings/calendar";
-
-    render(
-      <NavigationProvider initialPath="/settings/calendar">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
-      </NavigationProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Calendar Customization").length).toBeGreaterThan(0);
-    }, { timeout: 3000 });
-  });
-
   it("renders Backdrops at the existing focus-backgrounds route", async () => {
     window.location.hash = "#/settings/focus-backgrounds";
     render(
@@ -210,7 +192,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     );
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Backdrops", level: 1 })).toBeDefined();
-      expect(screen.getByRole("navigation", { name: "System Hub Appearance" })).toBeDefined();
+      expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
     }, { timeout: 3000 });
   });
 
@@ -227,7 +209,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { level: 1, name: /^Account( Settings)?$/i })).toBeDefined();
-      expect(screen.getByText("Account Information")).toBeDefined();
+      expect(screen.getByRole("button", { name: "Profile" })).toBeDefined();
     }, { timeout: 3000 });
   });
 

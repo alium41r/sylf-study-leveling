@@ -42,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Milestone register interactions", () => {
+describe("Achievements medallions", () => {
   it("refreshes eligibility after an XP claim and preserves the user's character configuration", async () => {
     const fetchMock = vi
       .fn()
@@ -80,15 +80,10 @@ describe("Milestone register interactions", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(3, "/api/achievements", {
       cache: "no-store",
     });
-    expect(
-      screen.getByRole("region", { name: "Milestone register" })
-    ).toHaveAttribute("tabindex", "0");
-    expect(
-      screen.queryByRole("navigation", { name: "System library" })
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("claimed");
   });
 
-  it("filters milestones and resets the right pane when changing category", async () => {
+  it("filters milestones by category and search", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -101,25 +96,69 @@ describe("Milestone register interactions", () => {
         )
     );
     render(<AchievementsSettingsScreen />);
-    await screen.findByRole("heading", { name: "First Session" });
-    const pane = screen.getByRole("region", { name: "Milestone register" });
-    pane.scrollTop = 250;
-    const index = screen.getByRole("complementary", {
-      name: "Achievement index",
-    });
-    fireEvent.click(within(index).getByRole("button", { name: /Rank/ }));
-    expect(pane.scrollTop).toBe(0);
+    const grid = await screen.findByRole("list", { name: "Achievements" });
+    expect(within(grid).getByRole("button", { name: /First Session/ })).toBeVisible();
+    const rail = screen.getByRole("group", { name: "Category" });
+    fireEvent.click(within(rail).getByRole("button", { name: /Rank/ }));
     expect(
-      screen.queryByRole("heading", { name: "First Session" })
+      within(grid).queryByRole("button", { name: /First Session/ })
     ).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Reach D-Rank" })).toBeVisible();
+    expect(within(grid).getByRole("button", { name: /Reach D-Rank/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Search achievements" }));
     fireEvent.change(
       screen.getByRole("searchbox", { name: "Search achievements" }),
       { target: { value: "missing" } }
     );
+    expect(screen.getByRole("heading", { name: "No matches" })).toBeVisible();
+  });
+
+  it("shows 18 medallions at a time and resets when filtering", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(response(ACHIEVEMENTS_CATALOG.map((entry) => ({ ...entry, currentProgress: 0, isClaimed: false }))))
+    );
+    render(<AchievementsSettingsScreen />);
+    const grid = await screen.findByRole("list", { name: "Achievements" });
+    expect(within(grid).getAllByRole("button")).toHaveLength(18);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(within(grid).getAllByRole("button")).toHaveLength(Math.min(36, ACHIEVEMENTS_CATALOG.length));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Category" })).getByRole("button", { name: /Rank/ })
+    );
+    expect(within(grid).getAllByRole("button").length).toBeLessThanOrEqual(18);
+  });
+
+  it("claims all ready milestones one after another and stops on the first failure", async () => {
+    const posts: string[] = [];
+    let release: (value: Response) => void = () => {};
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(JSON.parse(String(init.body)).achievementId);
+        if (posts.length === 1)
+          return new Response(JSON.stringify({ success: true }));
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        });
+      }
+      return response([
+        milestone("study_first_session", 1),
+        milestone("rank_d", 10),
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<AchievementsSettingsScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: "Claim all 2" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
     expect(
-      screen.getByRole("heading", { name: "No matching milestones" })
-    ).toBeVisible();
+      screen.getByRole("button", { name: "Claim Reach D-Rank" })
+    ).toBeDisabled();
+    expect(posts).toHaveLength(2);
+    release(
+      new Response(JSON.stringify({ error: "Already claimed." }), { status: 409 })
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent("Already claimed.")
+    );
   });
 
   it("allows a failed register to be retried without treating it as zero progress", async () => {
@@ -134,7 +173,7 @@ describe("Milestone register interactions", () => {
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded")
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reload register" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("button", { name: "Claim First Session" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

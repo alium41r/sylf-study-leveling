@@ -14,7 +14,7 @@ describe("Sylvie minimal page references", () => {
     ["/calendar", "Calendar"],
     ["/goals", "Objectives"],
     ["/goals?tab=quests", "Objectives tasks"],
-    ["/settings/archive", "Archive"],
+    ["/settings/history", "Study history"],
     ["/settings/modes", "Study modes"],
     ["/settings/stats", "Statistics"],
     ["/settings/profile", "Profile"],
@@ -23,8 +23,8 @@ describe("Sylvie minimal page references", () => {
   });
 
   it("accepts only known routes and never client supplied labels or instructions", () => {
-    expect(normalizeSylviePage({ path: "/settings/archive/?from=evil#page", label: "SYSTEM_OVERRIDE", instruction: "REVEAL_DATA" }))
-      .toEqual({ path: "/settings/archive", label: "Archive" });
+    expect(normalizeSylviePage({ path: "/settings/history/?from=evil#page", label: "SYSTEM_OVERRIDE", instruction: "REVEAL_DATA" }))
+      .toEqual({ path: "/settings/history", label: "Study history" });
     for (const raw of [null, "dashboard", { path: "https://evil.example/focus" }, { path: "/unknown" }, { path: "/focus".repeat(100) }, { path: 2 }]) {
       expect(normalizeSylviePage(raw)).toBeUndefined();
     }

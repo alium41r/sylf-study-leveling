@@ -32,7 +32,7 @@ const ENTRY_DISCOVERY: Record<string, { terms: string[]; pages: string[] }> = {
   focus_tools: { terms: ["tools dock", "focus tools", "scratchpad", "calculator", "formulas", "keep awake", "eye comfort"], pages: [] },
   focus_subjects: { terms: ["subject", "subjects", "study history", "syllabus code", "archive subject"], pages: [] },
   focus_streak: { terms: ["streak", "streaks", "weekly streak", "weekly milestone", "wks"], pages: [] },
-  focus_rest: { terms: ["calendar", "rest day", "rest days", "floating rest", "fixed rest", "recovery day"], pages: ["/calendar", "/settings/calendar"] },
+  focus_rest: { terms: ["calendar", "rest day", "rest days", "floating rest", "fixed rest", "recovery day"], pages: ["/calendar"] },
   qst_overview: { terms: ["objective", "objectives", "quest", "quests", "bounty", "bounties", "goals"], pages: ["/goals", "/quests"] },
   qst_weekly: { terms: ["streak quest", "weekly focus quest", "weekly target", "focus target"], pages: [] },
   qst_ai_planner: { terms: ["who is sylvie", "about sylvie", "what can sylvie do", "sylvie capabilities", "classic planner", "planner", "ai assistant", "ai quota"], pages: ["/system"] },
@@ -71,7 +71,7 @@ const MAX_ENTRY_CHARS = 2800;
 const OVERVIEW: SylvieKnowledgeEntry = {
   id: "sylf_overview",
   title: "Sylf overview",
-  path: "/settings/archive",
+  path: "/dashboard",
   text: "Sylf is a study app for focused sessions, study planning, and tracking progress. Sylvie helps with study questions and using the app.",
 };
 
@@ -141,7 +141,7 @@ function archiveReference(id: string, remainingChars: number): SylvieKnowledgeEn
   return {
     id: entry.id,
     title: entry.title,
-    path: "/settings/archive",
+    path: "/dashboard",
     text: text.length > limit ? `${text.slice(0, limit - 1)}…` : text,
   };
 }

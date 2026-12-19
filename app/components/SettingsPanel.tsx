@@ -19,11 +19,12 @@ interface SettingsTile {
   icon: React.ReactNode;
   danger?: boolean;
   action?: "logout";
-  colSpan?: number;
 }
 
 interface SettingsCategory {
   label: string;
+  /** Tiles per row on a phone. */
+  columns: 2 | 3 | 4;
   tiles: SettingsTile[];
 }
 
@@ -31,7 +32,8 @@ const ICON_SIZE = "w-6 h-6";
 
 const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
-    label: "MAIN",
+    label: "You",
+    columns: 4,
     tiles: [
       {
         key: "stats",
@@ -52,55 +54,6 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
         ),
       },
       {
-        key: "modes",
-        label: "Modes",
-        icon: (
-          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        ),
-        colSpan: 2,
-      },
-    ],
-  },
-  {
-    label: "APPEARANCE",
-    tiles: [
-      {
-        key: "appearance",
-        label: "Appearance",
-        icon: (
-          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-          </svg>
-        ),
-      },
-      {
-        key: "calendar",
-        label: "Calendar",
-        icon: (
-          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        ),
-      },
-      {
-        key: "focus-backgrounds",
-        label: "Backdrops",
-        icon: (
-          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        ),
-        colSpan: 2,
-      },
-    ],
-  },
-  {
-    label: "SYSTEM",
-    tiles: [
-      {
         key: "collection",
         label: "Collection",
         icon: (
@@ -118,20 +71,45 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
           </svg>
         ),
       },
+    ],
+  },
+  {
+    label: "Style",
+    columns: 3,
+    tiles: [
       {
-        key: "archive",
-        label: "Archive",
+        key: "appearance",
+        label: "Appearance",
         icon: (
           <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
           </svg>
         ),
-        colSpan: 2,
+      },
+      {
+        key: "focus-backgrounds",
+        label: "Backdrops",
+        icon: (
+          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        ),
+      },
+      {
+        key: "modes",
+        label: "Modes",
+        icon: (
+          <svg className={ICON_SIZE} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 3h6M12 3v2.5M12 9.5V13l2.5 2M19 8l-1.5 1.5" />
+            <circle cx="12" cy="13.5" r="7" strokeWidth={1.5} />
+          </svg>
+        ),
       },
     ],
   },
   {
-    label: "CONFIG",
+    label: "Config",
+    columns: 3,
     tiles: [
       {
         key: "account",
@@ -161,7 +139,6 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
         ),
         danger: true,
         action: "logout",
-        colSpan: 2,
       },
     ],
   },
@@ -169,7 +146,8 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
 
 /** Shown to administrators only: who may open Resources, and the focus-background Studio. The pages and their APIs check the account again on the server. */
 const ADMIN_CATEGORY: SettingsCategory = {
-  label: "ADMIN",
+  label: "Admin",
+  columns: 2,
   tiles: [
     {
       key: "resources-access",
@@ -225,14 +203,15 @@ export default function SettingsPanel() {
   const categories: SettingsCategory[] = simple
     ? [
         {
-          label: "SETTINGS",
+          label: "Settings",
+          columns: 2,
           tiles: fullCategories
             .flatMap((category) =>
               category === ADMIN_CATEGORY
                 ? category.tiles
                 : category.tiles.filter((tile) => SIMPLE_SETTINGS_SECTIONS.includes(tile.key)),
             )
-            .map((tile) => ({ ...tile, colSpan: undefined })),
+            .map((tile) => ({ ...tile })),
         },
       ]
     : fullCategories;
@@ -300,9 +279,6 @@ export default function SettingsPanel() {
           {/* Hardware-accelerated full-screen frosted glass blur layer */}
           <div className={styles.backdropLayer} aria-hidden="true" />
 
-          {/* ─── Ambient Starlight Canvas Glow ────────────────────────── */}
-          <div className={styles.topGlow} aria-hidden="true" />
-
           {/* Close button */}
           <button
             type="button"
@@ -344,20 +320,22 @@ export default function SettingsPanel() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: catIdx * 0.05, duration: 0.25 }}
                   className={`${styles.categoryCard} ${category === ADMIN_CATEGORY ? styles.categoryWide : ""}`}
+                  data-group={category.label.toLowerCase()}
                 >
-                  <div className={styles.topHighlight} aria-hidden="true" />
                   {!simple && (
                     <p className={styles.categoryLabel}>
                       {category.label}
                     </p>
                   )}
-                  <div className={`${styles.categoryTiles} ${simple ? styles.categoryTilesSimple : ""}`}>
+                  <div
+                    className={`${styles.categoryTiles} ${simple ? styles.categoryTilesSimple : styles[`cols${category.columns}`]}`}
+                  >
                     {category.tiles.map((tile) => (
                       <button
                         key={tile.key}
                         className={`${styles.tile} ${
                           tile.danger ? styles.tileDanger : ""
-                        } ${tile.colSpan === 2 ? styles.tileWide : ""}`}
+                        }`}
                         onClick={() => handleTileClick(tile)}
                         onMouseEnter={
                           tile.action !== "logout"
@@ -369,9 +347,6 @@ export default function SettingsPanel() {
                             ? () => router.prefetch(`/settings/${tile.key}`)
                             : undefined
                         }
-                        style={{
-                          gridColumn: tile.colSpan ? `span ${tile.colSpan}` : undefined,
-                        }}
                       >
                         <span className={styles.tileIcon}>
                           {tile.icon}

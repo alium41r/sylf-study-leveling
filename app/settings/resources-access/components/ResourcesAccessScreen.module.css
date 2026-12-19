@@ -1,153 +1,286 @@
-/* Builds on the System Hub page styles (MainHub.module.css); only the list and toolbar are its own. */
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.count {
-  min-width: 18px;
-  padding: 1px 6px;
-  border-radius: var(--aloft-radius-full, 999px);
-  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
-  color: var(--text-secondary);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-.count[data-alert="true"] {
-  background: var(--accent-primary);
-  color: var(--accent-contrast);
-}
+/* Resources access: avatar rows for requests, a tile grid for everyone else. Aloft tokens only. */
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: min(320px, 100%);
-  min-height: 38px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--hub-line);
-  border-radius: var(--aloft-radius-md);
-  background: var(--surface-1);
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  min-width: 0;
   color: var(--text-secondary);
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
 }
-/* The box shows focus; the field inside it does not draw a second ring. */
 .search:focus-within {
-  border-color: var(--accent-primary-mid);
-  outline: 2px solid var(--hub-accent);
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
   outline-offset: 2px;
 }
-.search.search input:focus-visible {
-  outline: none;
-}
 .search input {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  min-height: 42px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text-primary);
+  background: transparent;
   border: 0;
   outline: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-}
-.search input::-webkit-search-cancel-button {
-  display: none;
 }
 .search button {
   display: inline-flex;
-  padding: 4px;
-  border: 0;
-  border-radius: var(--aloft-radius-sm);
-  background: transparent;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
   color: var(--text-secondary);
+  background: transparent;
+  border: 0;
   cursor: pointer;
 }
 .error {
-  margin: 0 0 14px;
-  color: var(--danger, var(--text-primary));
-  font-size: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: var(--status-red);
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-control);
 }
 .list {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--hub-line);
-  border-radius: var(--aloft-radius-lg);
-  background: var(--surface-1);
-  overflow: hidden;
+  min-width: 0;
 }
 .row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 12px 16px;
+  gap: 10px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px 10px;
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
 }
-.row + .row {
-  border-top: 1px solid var(--hub-line);
+.nameLine {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.time {
+  flex-shrink: 0;
+  font-family: var(--aloft-font-instrument);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+}
+.iconBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.iconBtn:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+.iconBtn.approve {
+  color: var(--accent-contrast, #fff);
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.word {
+  display: none;
 }
 .avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--aloft-radius-full, 999px);
-  background: var(--accent-primary-dim);
-  color: var(--accent-text);
-  font-size: 14px;
-  font-weight: 600;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  font-family: var(--aloft-font-voice);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--accent-contrast, var(--text-primary));
+  background: var(--accent-primary);
+  border-radius: 50%;
 }
 .who {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: 1;
   min-width: 0;
 }
 .name {
-  font-size: 14px;
-  font-weight: 600;
+  min-width: 0;
+  font-family: var(--aloft-font-voice);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .meta {
+  min-width: 0;
+  font-size: 0.8rem;
   color: var(--text-secondary);
-  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .actions {
   display: flex;
+  flex-wrap: nowrap;
   gap: 8px;
-  flex: none;
+  min-width: 0;
 }
-.actions button {
-  min-height: 36px;
-  padding: 8px 14px;
+.actions > button {
+  min-height: 44px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 10px 10px;
+  text-align: center;
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  box-shadow: var(--aloft-shadow-plane);
+}
+.tile .name,
+.tile .meta {
+  max-width: 100%;
+}
+.tile .word {
+  display: inline;
+}
+.tile .iconBtn {
+  padding: 0 12px;
+}
+.tile .actions {
+  justify-content: center;
+  margin-top: auto;
+}
+@media (min-width: 640px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .word {
+    display: inline;
+  }
+  .iconBtn {
+    padding: 0 14px;
+  }
+  .tile .iconBtn {
+    padding: 0 12px;
+  }
+}
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 
-@media (max-width: 640px) {
-  .toolbar > * {
-    width: 100%;
-  }
-  .toolbar [role="group"] {
-    overflow-x: auto;
-  }
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-control);
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 2px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 0;
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+}
+.tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab small {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+.tab[aria-checked="true"] {
+  color: var(--text-primary);
+  background: var(--surface-1);
+  box-shadow: var(--aloft-shadow-plane);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+@media (max-width: 349px) {
   .row {
-    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 8px;
+    min-height: 56px;
   }
-  .actions {
-    width: 100%;
-    padding-left: 50px;
+  .row .avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
   }
-  .actions button {
-    flex: 1;
+  .row .nameLine {
+    gap: 4px;
+  }
+  .row .name {
+    font-size: 1rem;
+  }
+  .row .actions {
+    gap: 6px;
   }
 }

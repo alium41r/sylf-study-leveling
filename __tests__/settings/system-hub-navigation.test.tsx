@@ -190,15 +190,17 @@ describe("System Hub Navigation & SettingsContext", () => {
     expect(dialog).toHaveAttribute("data-testid", "system-hub-dialog");
     expect(dialog.getAttribute("style") ?? "").not.toContain("margin: 0px auto");
 
-    // Verify all 4 categories exist
-    expect(screen.getByText("MAIN")).toBeDefined();
-    expect(screen.getByText("APPEARANCE")).toBeDefined();
-    expect(screen.getAllByText("SYSTEM").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("CONFIG")).toBeDefined();
+    // Verify the three groups exist
+    expect(screen.getByText("You")).toBeDefined();
+    expect(screen.getByText("Style")).toBeDefined();
+    expect(screen.getByText("Config")).toBeDefined();
+    expect(screen.getByText("Collection")).toBeDefined();
+    expect(screen.getByText("Modes")).toBeDefined();
 
     // Verify Appearance tiles
     expect(screen.getByText("Appearance")).toBeDefined();
-    expect(screen.getByText("Calendar")).toBeDefined();
+    expect(screen.queryByText("Calendar")).toBeNull();
+    expect(screen.queryByText("Archive")).toBeNull();
     const focusEnvBtn = screen.getByText("Backdrops");
     expect(focusEnvBtn).toBeDefined();
 

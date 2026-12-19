@@ -1,0 +1,116 @@
+/* Controls inside a group sheet (or the desktop panel): colour picker, visual choice samples, comfort rows.
+   Every colour, corner and depth reads the theme's tokens. */
+
+.stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.readouts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+/* Colour picker */
+.picker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.pickerHead h3 {
+  margin: 0;
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-subheading-size);
+  font-weight: 600;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--aloft-line-strong);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: box-shadow var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--aloft-ground), 0 0 0 4px var(--text-primary);
+}
+.swatch:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 3px;
+}
+
+/* Visual choice samples */
+.fontSample {
+  font-size: 24px;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+.fontName {
+  color: var(--text-secondary);
+  font-size: var(--aloft-type-caption-size);
+}
+.cornerSample {
+  display: block;
+  width: 36px;
+  height: 28px;
+  border: 2px solid var(--aloft-ink-soft);
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+}
+.materialSample {
+  display: block;
+  width: 36px;
+  height: 28px;
+  border-style: solid;
+  border-color: var(--aloft-line-strong);
+  border-radius: var(--aloft-radius-sm);
+  background: var(--aloft-plane);
+}
+.markerSample {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 28px;
+}
+.markerSample i {
+  display: block;
+  background: var(--aloft-accent-mote);
+}
+
+/* Comfort rows */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  min-width: 0;
+}
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 500;
+}
+.rowName svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+.rowName small {
+  color: var(--text-secondary);
+  font-size: var(--aloft-type-caption-size);
+  font-weight: 400;
+}

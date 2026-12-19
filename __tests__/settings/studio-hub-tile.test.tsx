@@ -40,13 +40,13 @@ describe("Studio in the System Hub", () => {
   it("is hidden from people who are not administrators", () => {
     renderHub();
     expect(screen.queryByRole("button", { name: /Studio/ })).toBeNull();
-    expect(screen.queryByText("ADMIN")).toBeNull();
+    expect(screen.queryByText("Admin")).toBeNull();
   });
 
   it("appears in the ADMIN group for administrators and opens /settings/studio", () => {
     auth.isAdmin = true;
     renderHub();
-    expect(screen.getByText("ADMIN")).toBeInTheDocument();
+    expect(screen.getByText("Admin")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Studio/ }));
     expect(push).toHaveBeenCalledWith("/settings/studio");
   });

@@ -139,18 +139,26 @@ afterEach(() => {
 describe("Stats study insights", () => {
   it("preserves sub-minute accuracy, chart periods, session history, break time, and progression", async () => {
     mocks.cached.mockResolvedValue(stats());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 500 }))
+    );
     render(<StatsSettingsScreen />);
-    await screen.findByRole("heading", { name: "Study rhythm" });
+    await screen.findByLabelText("Daily study time");
     expect(screen.getAllByText("15s").length).toBeGreaterThan(1);
-    expect(screen.getByText("3 weeks")).toBeVisible();
+    expect(screen.getByText("Streak")).toBeVisible();
     expect(
       screen.getByRole("meter", { name: "Level experience" })
     ).toHaveAttribute("aria-valuenow", "25");
+    const clock = screen.getByRole("slider", { name: /Study clock/ });
+    // Too little focus to name a best window.
+    expect(screen.queryByText(/^Best /)).not.toBeInTheDocument();
+    fireEvent.keyDown(clock, { key: "ArrowRight" });
+    expect(clock).toHaveAttribute("aria-valuetext", expect.stringMatching(/:/));
     const chart = screen.getByLabelText("Daily study time");
     expect(within(chart).getAllByRole("button")).toHaveLength(30);
-    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+    fireEvent.click(screen.getByRole("radio", { name: "7d" }));
     expect(within(chart).getAllByRole("button")).toHaveLength(7);
-    expect(screen.getByText("Focus time · last 7 days")).toBeVisible();
     fireEvent.focus(within(chart).getAllByRole("button")[0]);
     expect(within(chart).getAllByRole("button")[0]).toHaveAttribute(
       "aria-pressed",
@@ -162,9 +170,8 @@ describe("Stats study insights", () => {
     expect(within(chart).getAllByRole("button")[1]).toHaveFocus();
     fireEvent.keyDown(within(chart).getAllByRole("button")[1], { key: "End" });
     expect(within(chart).getAllByRole("button")[6]).toHaveFocus();
-    const history = within(
-      screen.getByRole("region", { name: "Session history" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Session history/ }));
+    const history = within(screen.getByRole("dialog"));
     expect(history.getAllByText(/Review \d/)).toHaveLength(6);
     expect(history.getAllByText("3s break")).toHaveLength(6);
     expect(history.getAllByText("83% focus rate")).toHaveLength(6);
@@ -187,13 +194,15 @@ describe("Stats study insights", () => {
     empty.subjectBreakdown = [];
     empty.sessionLog = [];
     mocks.cached.mockResolvedValueOnce(null).mockResolvedValue(empty);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 500 }))
+    );
     render(<StatsSettingsScreen />);
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    await screen.findByText("No subject focus yet.");
-    expect(
-      screen.getByText("Your first focus session starts your story.")
-    ).toBeVisible();
-    expect(screen.queryByText(/% more focus/)).not.toBeInTheDocument();
+    await screen.findByText("No subjects yet");
+    expect(screen.getByText("No sessions yet")).toBeVisible();
+    expect(screen.queryByText(/^Best /)).not.toBeInTheDocument();
     expect(mocks.cached.mock.calls.at(-1)?.[2]).toMatchObject({
       forceFresh: true,
     });
@@ -201,28 +210,26 @@ describe("Stats study insights", () => {
 });
 
 describe("Rankings scope and ordering", () => {
-  it("uses friend positions for both the standing and ladder and retains weekly units", async () => {
+  it("uses friend positions for both the standing and podium and retains weekly units", async () => {
     mocks.cached.mockResolvedValue(rankings());
     render(<RankingsSettingsScreen />);
     const standing = within(
       await screen.findByRole("complementary", { name: "Your standing" })
     );
     expect(standing.getByText("Top 30%")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Friends" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Friends" }));
     expect(standing.getByText("Top 100%")).toBeVisible();
-    expect(standing.getByText(/of 2 scholars/)).toBeVisible();
-    const row = screen.getByRole("row", { name: /Scholar 1/ });
-    expect(within(row).getByRole("cell", { name: "02" })).toBeVisible();
-    fireEvent.change(screen.getByRole("combobox", { name: "Rank by" }), {
-      target: { value: "streak" },
-    });
+    expect(
+      screen.getByRole("listitem", { name: /^#2 Scholar 1/ })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Streak" }));
     await screen.findByRole("complementary", { name: "Your standing" });
     expect(mocks.cached.mock.calls.at(-1)?.[0]).toBe(
       "/api/user/rankings?sortBy=streak"
     );
-    expect(
-      within(screen.getByRole("table")).getAllByText("3 weeks")
-    ).toHaveLength(2);
+    expect(screen.getAllByRole("listitem", { name: /3 weeks/ })).toHaveLength(
+      2
+    );
   });
   it("does not show a stale response after quickly changing the ranking metric", async () => {
     let finishOld!: (data: ReturnType<typeof rankings>) => void;
@@ -234,20 +241,43 @@ describe("Rankings scope and ordering", () => {
       )
       .mockResolvedValue(rankings());
     render(<RankingsSettingsScreen />);
-    fireEvent.change(screen.getByRole("combobox", { name: "Rank by" }), {
-      target: { value: "studyHours" },
-    });
-    await screen.findByRole("table");
+    fireEvent.click(screen.getByRole("radio", { name: "Hours" }));
+    await screen.findByRole("list", { name: "Podium" });
     await act(async () => {
       finishOld({ ...rankings(), currentUserRank: 9 });
     });
-    expect(screen.getByText("of 10 scholars · focus hours")).toBeVisible();
     expect(screen.getByText("Top 30%")).toBeVisible();
-    expect(within(screen.getByRole("table")).getAllByText("1.5h")).toHaveLength(
-      3
-    );
+    expect(screen.getAllByRole("listitem", { name: /1\.5h/ })).toHaveLength(3);
   });
-  it("keeps a scholar outside the top 50 visible and offers friends when alone", async () => {
+  it("states the exact gap to the place ahead and ladders ranks beyond the podium", async () => {
+    const withLevel = (entry: ReturnType<typeof ranked>, level: number) => ({
+      ...entry,
+      level,
+    });
+    mocks.cached.mockResolvedValue({
+      ...rankings(),
+      global: [
+        withLevel(ranked(2, 1), 15),
+        withLevel(ranked(3, 2), 14),
+        withLevel(ranked(4, 3), 13),
+        withLevel(ranked(1, 4, true), 12),
+      ],
+      currentUserRank: 4,
+    });
+    render(<RankingsSettingsScreen />);
+    const standing = within(
+      await screen.findByRole("complementary", { name: "Your standing" })
+    );
+    expect(standing.getByText("+1 lvl")).toBeVisible();
+    expect(standing.getByText("#3")).toBeVisible();
+    expect(
+      within(screen.getByRole("list", { name: "Rankings" })).getByRole(
+        "listitem",
+        { name: /^#4 Scholar 1 \(you\)/ }
+      )
+    ).toHaveAttribute("aria-current", "true");
+  });
+  it("keeps a scholar outside the top 50 visible with no invented gap and offers friends when alone", async () => {
     mocks.cached.mockResolvedValue({
       ...rankings(),
       global: [ranked(2, 1)],
@@ -256,16 +286,14 @@ describe("Rankings scope and ordering", () => {
       totalPlayers: 164,
     });
     render(<RankingsSettingsScreen />);
-    await screen.findByText("of 164 scholars · level");
-    expect(screen.getByText("Top 50%")).toBeVisible();
-    expect(
-      within(
-        screen.getByRole("complementary", { name: "Your standing" })
-      ).getByText("Lv. 12")
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Friends" }));
-    expect(screen.getByText("Better with a study circle")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Find friends" })).toHaveAttribute(
+    const standing = within(
+      await screen.findByRole("complementary", { name: "Your standing" })
+    );
+    expect(standing.getByText("Top 50%")).toBeVisible();
+    expect(standing.getByText("Lv. 12")).toBeVisible();
+    expect(standing.queryByRole("meter")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Friends" }));
+    expect(screen.getByRole("link", { name: "Add friends" })).toHaveAttribute(
       "href",
       "/social"
     );
@@ -279,24 +307,28 @@ describe("Rankings scope and ordering", () => {
     });
     render(<RankingsSettingsScreen />);
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    await screen.findByText("Your place is still taking shape");
+    await screen.findByText("No ranks yet");
     expect(screen.queryByText(/Top \d+%/)).not.toBeInTheDocument();
-    expect(screen.getByText("A new ladder is taking shape")).toBeVisible();
+    expect(
+      screen.queryByRole("complementary", { name: "Your standing" })
+    ).not.toBeInTheDocument();
   });
 });
 
 describe("Modes timer configuration", () => {
+  const tune = () => fireEvent.click(screen.getByRole("button", { name: "Tune" }));
   it("preserves all timer settings, persists edits, and activates only on request", () => {
     const view = render(<ModesSettingsScreen />);
     choose("Sprint Mode");
     expect(localStorage.getItem("study_mode_config")).toBeNull();
-    fireEvent.change(screen.getByRole("slider", { name: "Sprint Duration" }), {
+    fireEvent.change(screen.getByRole("slider", { name: "Focus" }), {
       target: { value: "13" },
     });
+    tune();
     fireEvent.click(
-      screen.getByRole("switch", { name: "Auto-trigger Next Sprint" })
+      screen.getByRole("switch", { name: "Auto sprints" })
     );
-    fireEvent.click(screen.getByRole("button", { name: "Extreme" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Extreme" }));
     let config = saved();
     expect(
       config.modes.find((mode: { isActive: boolean }) => mode.isActive).id
@@ -310,7 +342,10 @@ describe("Modes timer configuration", () => {
         { key: "intensity", value: "Extreme" },
       ])
     );
-    expect(screen.getAllByText("13m focus · 2m break")).toHaveLength(1);
+    expect(
+      screen.getByRole("img", { name: /13m focus, 2m break/ })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close Sprint Mode" }));
     fireEvent.click(screen.getByRole("button", { name: "Use Sprint Mode" }));
     config = saved();
     expect(
@@ -325,10 +360,9 @@ describe("Modes timer configuration", () => {
     expect(
       screen.getByRole("region", { name: "Sprint Mode settings" })
     ).toBeVisible();
-    expect(screen.getByRole("slider", { name: "Sprint Duration" })).toHaveValue(
-      "13"
-    );
-    expect(screen.getByRole("button", { name: "Current mode" })).toBeDisabled();
+    expect(screen.getByRole("slider", { name: "Focus" })).toHaveValue("13");
+    expect(screen.getByText("Active")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Use / })).not.toBeInTheDocument();
   });
   it("restores legacy configurations safely and keeps Free Flow free of hidden settings", () => {
     localStorage.setItem(
@@ -347,19 +381,37 @@ describe("Modes timer configuration", () => {
       })
     );
     render(<ModesSettingsScreen />);
+    expect(screen.getByRole("slider", { name: "Focus" })).toHaveValue("180");
+    tune();
     expect(
-      screen.getByRole("slider", { name: "Protected Block Length" })
-    ).toHaveValue("180");
-    expect(
-      screen.getByRole("switch", { name: "Force Fullscreen Mode" })
+      screen.getByRole("switch", { name: "Fullscreen" })
     ).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Close Deep Work" }));
     choose("Free Flow");
-    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    // only the "I have" time-fit slider remains
+    expect(screen.getAllByRole("slider")).toHaveLength(1);
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Tune" })
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Use Free Flow" }));
     expect(
       saved().modes.find((mode: { isActive: boolean }) => mode.isActive)
     ).toMatchObject({ id: "freeflow", settings: [] });
+  });
+  it("suggests a mode for the time you have without activating or editing anything", () => {
+    render(<ModesSettingsScreen />);
+    expect(screen.queryByLabelText(/best fit/)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider", { name: "I have" }), {
+      target: { value: "70" },
+    });
+    expect(
+      within(
+        screen.getByRole("region", { name: "Choose a study mode" })
+      ).getByRole("button", { name: /best fit/ })
+    ).toBeVisible();
+    expect(localStorage.getItem("study_mode_config")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Use / })).toBeEnabled();
   });
   it("reports storage failure without claiming a mode was activated", () => {
     localStorage.setItem("study_mode_config", "{bad json");
@@ -372,7 +424,7 @@ describe("Modes timer configuration", () => {
     expect(screen.getByText(/Couldn’t save on this device/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Use Deep Work" })).toBeEnabled();
     expect(
-      screen.getAllByText("Pomodoro", { selector: "strong" })[0]
+      screen.getByRole("button", { name: "Pomodoro, active" })
     ).toBeVisible();
   });
 });
@@ -410,11 +462,10 @@ describe("Cognitive investment", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<CognitiveAttributes />);
-    expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("button", { name: /Cognitive attributes/ })
     );
-    fireEvent.click(await screen.findByRole("button", { name: "10 SP" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "10 SP" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Invest in Endurance with SP" })
     );

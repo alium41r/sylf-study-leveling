@@ -1,475 +1,334 @@
-/* The Theme Studio. Layout only: every color, corner, face and depth comes from the theme's tokens, so the Studio is
-   itself a preview of whatever theme is being edited. */
+/* The Theme Studio. Mobile first (360-430px): stage, mode and accent, five tiles. From 1024px the stage sticks at the left
+   and the chosen group opens inline at the right. Every colour, corner and depth reads the theme's tokens. */
 
 .studio {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--aloft-space, 0.25rem) * 8);
+  gap: 12px;
   align-items: start;
+  min-width: 0;
   color: var(--text-primary);
 }
-@media (max-width: 768px) {
-  .studio {
-    gap: calc(var(--aloft-space, 0.25rem) * 4);
-  }
-  .controls {
-    gap: calc(var(--aloft-space, 0.25rem) * 3.5);
-  }
+.studio[data-simple="true"] {
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
 }
-@media (min-width: 1180px) {
-  .studio {
-    grid-template-columns: minmax(0, 1fr) minmax(380px, 46%);
-  }
+.stage {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
 }
 .controls {
   display: grid;
-  gap: calc(var(--aloft-space, 0.25rem) * 6);
+  gap: 12px;
   min-width: 0;
 }
-.preview {
-  min-width: 0;
-}
-@media (min-width: 1180px) {
-  .preview {
+@media (min-width: 1024px) {
+  .studio:not([data-simple]) .controls {
+    padding-top: 8px;
+  }
+  .studio:not([data-simple]) {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 32px;
+  }
+  .studio:not([data-simple]) .stage {
     position: sticky;
-    top: calc(var(--aloft-space, 0.25rem) * 6);
-    max-height: calc(100dvh - var(--aloft-space, 0.25rem) * 12);
-    overflow-y: auto;
+    top: 24px;
   }
 }
-@media (min-width: 720px) and (max-width: 1179px) {
-  .preview {
-    order: -1;
-  }
-}
-/* On a phone the whole app is already the preview (changes apply at once), so the controls come first and the stage after. */
 
-.toolbar {
+.big.big {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.useRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--aloft-space, 0.25rem) * 3);
+  justify-content: center;
+  gap: 8px;
   min-width: 0;
 }
-.history {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--aloft-space, 0.25rem) * 1.5);
+.use.use {
+  min-width: 9rem;
+  min-height: 44px;
 }
+
 .status {
-  min-height: 1.5em;
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--aloft-type-small-size);
+  font-size: 0.875rem;
+  text-align: center;
 }
-.status button,
-.status [data-tone] button {
-  margin-left: 8px;
-  padding: 0;
+.status:empty {
+  display: none;
+}
+.status button {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--aloft-accent-ink);
+  color: var(--accent-text, var(--accent-primary));
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
 }
 .status [data-tone="caution"] {
-  color: var(--aloft-caution);
-}
-.rule {
-  width: 100%;
-  height: 0;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--aloft-line);
-}
-.section {
-  min-width: 0;
-}
-.stack {
-  display: grid;
-  gap: calc(var(--aloft-space, 0.25rem) * 6);
-  min-width: 0;
-}
-.note {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--aloft-type-caption-size);
-  line-height: 1.5;
-}
-.readouts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--aloft-space, 0.25rem) * 8);
+  color: var(--status-gold, var(--text-primary));
 }
 
-/* ── Gallery ── */
-.gallery {
+/* Mode: icons only, the words stay for screen readers. */
+.mode {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(156px, 100%), 1fr));
-  gap: calc(var(--aloft-space, 0.25rem) * 2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: stretch;
+  width: 100%;
+}
+.mode button > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.mode button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Accent + saved: rails of discs */
+.swatchRail {
+  display: flex;
+  align-items: center;
   min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
 }
-.savedTile {
-  position: relative;
-  display: contents;
+.swatchRail::-webkit-scrollbar {
+  display: none;
 }
-.tileScope {
-  position: relative;
+.disc {
   display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+  scroll-snap-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+.disc > i {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--aloft-line-strong);
+  border-radius: 50%;
+  transition: transform var(--aloft-duration-settle, 200ms) var(--aloft-ease-settle, ease), box-shadow var(--aloft-duration-settle, 200ms) var(--aloft-ease-settle, ease);
+}
+.disc[aria-pressed="true"] > i {
+  box-shadow: 0 0 0 2px var(--aloft-ground, var(--surface-1)), 0 0 0 4px var(--text-primary);
+}
+.disc:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: -4px;
+  border-radius: 50%;
+}
+.discCustom,
+.addDisc {
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  border-style: dashed;
+}
+.savedDisc {
+  border-color: var(--aloft-line-strong);
+}
+
+/* The five groups */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
   min-width: 0;
-  background: transparent !important;
-  border-radius: var(--aloft-radius-lg);
 }
 .tile {
   display: grid;
-  align-content: start;
-  gap: 4px;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
   min-width: 0;
-  min-height: 132px;
-  padding: calc(var(--aloft-space, 0.25rem) * 3);
-  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-line);
+  min-height: 76px;
+  padding: 8px 2px;
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-border-color);
   border-radius: var(--aloft-radius-lg);
-  background: var(--aloft-ground);
-  box-shadow: var(--aloft-shadow-raised);
-  color: var(--aloft-ink);
+  background: var(--surface-1);
+  box-shadow: var(--aloft-shadow-plane);
+  color: var(--text-primary);
   font-family: var(--aloft-font-interface);
-  text-align: left;
+  font-size: 0.8125rem;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--aloft-duration-settle, 200ms) var(--aloft-ease-settle, ease), border-color var(--aloft-duration-settle, 200ms) var(--aloft-ease-settle, ease);
+}
+.tile > span:last-child {
+  max-width: 100%;
   overflow: hidden;
-  transition: border-color var(--aloft-duration-settle) var(--aloft-ease-settle), box-shadow var(--aloft-duration-settle) var(--aloft-ease-settle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tile[aria-checked="true"] {
-  border-width: 2px;
-  border-color: var(--aloft-accent-ink);
+.tile:active {
+  transform: scale(0.96);
 }
-.tileTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: auto;
-  min-height: 22px;
+.tile[aria-pressed="true"] {
+  border-color: var(--accent-primary);
 }
-.tileName {
-  font-family: var(--aloft-font-voice);
-  font-size: 20px;
-  line-height: 1.25;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: geometricPrecision;
-  text-transform: var(--aloft-voice-case);
-  letter-spacing: var(--aloft-voice-tracking);
-}
-.tileTagline {
-  color: var(--aloft-ink-soft);
-  font-size: var(--aloft-type-caption-size);
-  line-height: 1.35;
-}
-.tileSwatches {
-  display: flex;
-  gap: 4px;
-  margin-top: 6px;
-}
-.tileSwatches i {
-  display: block;
-  height: 8px;
-  border-radius: min(var(--aloft-radius-xs), 4px);
-}
-.tileSwatches [data-role="accent"] {
-  width: 22px;
-  background: var(--aloft-accent);
-}
-.tileSwatches [data-role="plane"] {
-  width: 14px;
-  background: var(--aloft-plane);
-  border: 1px solid var(--aloft-line);
-}
-.tileSwatches [data-role="ink"] {
-  width: 8px;
-  background: var(--aloft-ink);
-}
-.tileActions {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  display: flex;
-  gap: 2px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--aloft-duration-settle) ease;
-}
-.tileScope:hover .tileActions,
-.tileScope:focus-within .tileActions {
-  opacity: 1;
-  pointer-events: auto;
-}
-.tileAction {
-  width: 28px;
-  min-height: 28px;
-  background: var(--aloft-plane);
-}
-.renameRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: calc(var(--aloft-space, 0.25rem) * 2);
-}
-.renameRow > :first-child {
-  flex: 1 1 220px;
+.tile:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
 }
 
-/* ── Color picker ── */
-.picker {
-  display: grid;
-  gap: calc(var(--aloft-space, 0.25rem) * 3);
-  min-width: 0;
-}
-.pickerHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.pickerHead h3 {
-  margin: 0;
-  font-family: var(--aloft-font-interface);
-  font-size: var(--aloft-type-subheading-size);
-  font-weight: 600;
-}
-.pickerHead small {
-  color: var(--text-secondary);
-  font-size: var(--aloft-type-caption-size);
-}
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--aloft-space, 0.25rem) * 2);
-}
-.swatch {
+.glyph {
+  position: relative;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--aloft-radius-sm);
-  cursor: pointer;
-  transition: box-shadow var(--aloft-duration-settle) var(--aloft-ease-settle);
+  color: var(--text-primary);
 }
-.swatch[data-edge="true"] {
+.glyph i {
+  display: block;
+}
+.glyphGround {
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
   border: 1px solid var(--aloft-line-strong);
+  border-radius: 50%;
 }
-.swatch[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--aloft-ground), 0 0 0 4px var(--aloft-ink);
+.glyphAccent {
+  position: absolute;
+  right: 2px;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
 }
-.swatch:hover:not([aria-pressed="true"]) {
-  box-shadow: 0 0 0 2px var(--aloft-line-strong);
+.glyphCorner {
+  width: 24px;
+  height: 24px;
+  border-top: 3px solid currentColor;
+  border-left: 3px solid currentColor;
 }
-
-/* ── Choice cards ── */
-.fontSample {
-  font-size: 24px;
+.glyphType {
+  font-size: 1.35rem;
   font-weight: 400;
   font-synthesis: none;
-  text-rendering: geometricPrecision;
-  line-height: 1.2;
-  color: var(--text-primary);
+  line-height: 1;
 }
-.fontName {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-.fontCharacter {
-  color: var(--text-secondary);
-  font-size: var(--aloft-type-caption-size);
-}
-.cornerSample {
-  display: block;
-  width: 36px;
-  height: 28px;
-  border: 2px solid var(--aloft-ink-soft);
-  border-right-color: transparent;
-  border-bottom-color: transparent;
-}
-.markerSample {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 28px;
-}
-.markerSample i {
-  display: block;
-  background: var(--aloft-accent-mote);
-}
-
-.accessRow {
+.glyphBars {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--aloft-space, 0.25rem) * 4);
-}
-.accessRow strong {
-  font-weight: 500;
-}
-
-/* ── Live stage ── */
-.stage {
-  display: grid;
-  gap: calc(var(--aloft-space, 0.25rem) * 5);
-  padding: calc(var(--aloft-space, 0.25rem) * 6);
-  border: 1px solid var(--aloft-line);
-  border-radius: var(--aloft-radius-xl);
-  background: var(--aloft-ground);
-  overflow: hidden;
-  min-width: 0;
-}
-.stageBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.stageBrand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--aloft-ink-soft);
-}
-.stageBrand small {
-  font-size: var(--aloft-type-caption-size);
-}
-.stageTitle {
-  display: grid;
-  gap: 4px;
-}
-.stageTitle h2 {
-  margin: 0;
-  font-family: var(--aloft-font-voice);
-  font-size: var(--aloft-type-display-size);
-  line-height: 1.15;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: geometricPrecision;
-  letter-spacing: var(--aloft-voice-tracking);
-  text-transform: var(--aloft-voice-case);
-}
-.stageTitle blockquote {
-  margin: 0;
-  color: var(--aloft-ink-soft);
-  font-size: var(--aloft-type-quote-size);
-  line-height: 1.4;
-  text-rendering: geometricPrecision;
-}
-.stageReadout {
-  display: flex;
-  flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: calc(var(--aloft-space, 0.25rem) * 5);
+  justify-content: center;
+  gap: 3px;
 }
-.stageMeters {
-  display: grid;
-  flex: 1 1 160px;
-  gap: calc(var(--aloft-space, 0.25rem) * 3);
+.glyphBars i {
+  width: 4px;
+  border-radius: 2px;
+  background: var(--aloft-line-strong);
 }
-.stageIcons {
+.glyphBars i[data-on="true"] {
+  background: currentColor;
+}
+.glyphLines {
   display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--aloft-space, 0.25rem) * 3);
-  color: var(--aloft-ink-soft);
+  flex-direction: column;
+  justify-content: center;
 }
-.stageIcons span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--aloft-line);
-  border-radius: var(--aloft-radius-md);
-  background: var(--aloft-plane);
-}
-.stageActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--aloft-space, 0.25rem) * 2);
-}
-.stageSpacer {
-  flex: 1;
+.glyphLines i {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: currentColor;
 }
 
-/* ── Save dialog ── */
-.dialog {
-  width: min(440px, calc(100% - 40px));
-  padding: calc(var(--aloft-space, 0.25rem) * 6);
-  border: var(--aloft-border-float) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-xl);
-  background: var(--aloft-glass-fill);
-  background-image: var(--aloft-glass-sheen);
-  box-shadow: var(--aloft-shadow-float);
-  backdrop-filter: var(--aloft-glass-filter);
-  color: var(--text-primary);
+.panel {
+  min-width: 0;
+  padding: 16px;
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  background: var(--surface-1);
 }
-.dialog::backdrop {
-  background: var(--aloft-scrim);
-}
-.dialog form {
+
+.nameForm {
   display: grid;
-  gap: calc(var(--aloft-space, 0.25rem) * 4);
+  gap: 16px;
 }
-.dialog h2 {
-  margin: 0;
-  font-size: var(--aloft-type-title-size);
-}
-.dialogActions {
+.nameActions {
   display: flex;
   justify-content: flex-end;
-  gap: calc(var(--aloft-space, 0.25rem) * 2);
+  gap: 8px;
 }
 
-/* A floating layer over something worth seeing through: the material of every popover, sheet and dock, shown as it is. */
-.scene {
-  position: relative;
-  min-height: calc(var(--aloft-space, 0.25rem) * 52);
-  border-radius: var(--aloft-radius-lg);
-  overflow: hidden;
-  padding: calc(var(--aloft-space, 0.25rem) * 4);
-  background:
-    radial-gradient(ellipse at 78% 62%, color-mix(in oklab, white 82%, var(--aloft-accent)) 0%, transparent 26%),
-    radial-gradient(ellipse at 22% 18%, color-mix(in oklab, var(--aloft-accent) 55%, white) 0%, transparent 46%),
-    repeating-linear-gradient(104deg, rgba(255, 255, 255, 0.1) 0 5px, transparent 5px 19px),
-    linear-gradient(180deg, color-mix(in oklab, var(--aloft-accent) 36%, #0b1118) 0%, color-mix(in oklab, var(--aloft-accent) 18%, #1c2a34) 56%, color-mix(in oklab, var(--aloft-accent) 30%, #070b10) 100%);
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .disc > i {
+    transition: none;
+  }
+  .tile:active {
+    transform: none;
+  }
 }
-.menu {
-  position: relative;
-  width: min(100%, calc(var(--aloft-space, 0.25rem) * 60));
-  padding: calc(var(--aloft-space, 0.25rem) * 2) 0;
-  display: grid;
-}
-.menu button {
-  display: flex;
+
+.activeChip {
+  display: inline-flex;
   align-items: center;
-  gap: calc(var(--aloft-space, 0.25rem) * 3);
-  padding: calc(var(--aloft-space, 0.25rem) * 2.5) calc(var(--aloft-space, 0.25rem) * 5);
-  background: none;
+  justify-content: center;
+  gap: 8px;
+  min-width: 9rem;
+  min-height: 44px;
+  padding: 0 18px;
   border: 0;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  border-radius: var(--aloft-radius-control);
+  background: var(--accent-primary-dim, var(--aloft-sunken));
+  color: color-mix(in srgb, var(--accent-text, var(--accent-primary)) 55%, var(--text-primary));
+  font-family: var(--aloft-font-interface);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: default;
 }
-.menu button:hover {
-  background: var(--aloft-hover);
+.activeChip:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
 }
-.menu hr {
-  border: 0;
-  height: 1px;
-  margin: calc(var(--aloft-space, 0.25rem) * 1.5) 0;
-  background: var(--aloft-line);
+@media (max-width: 639px) {
+}
+@media (max-width: 359px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
-/* Super Simple: one column (presets and mode only), whatever the width. Declared last so it beats the wide-screen grid. */
-.studioSimple {
-  grid-template-columns: minmax(0, 1fr);
-  gap: calc(var(--aloft-space, 0.25rem) * 4);
+.redoSheet.redoSheet {
+  display: none;
+}
+@media (max-width: 359px) {
+  .redoHead.redoHead {
+    display: none;
+  }
+  .redoSheet.redoSheet {
+    display: inline-flex;
+    margin-bottom: 8px;
+  }
 }

@@ -158,18 +158,19 @@ describe("ThemeStudio", () => {
       </AloftProvider>,
     );
 
-  it("shows Customize and Save as when off", () => {
+  it("shows the five groups and Save theme when off", () => {
     renderStudio();
-    expect(screen.getByLabelText("Customize")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Save as" })).toBeTruthy();
+    expect(screen.getByLabelText("Customise")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save theme" })).toBeTruthy();
   });
 
-  it("hides Customize and Save as when on, keeping Mode", () => {
+  it("hides the groups and Save theme when on, keeping the presets and Mode", () => {
     on(true);
     renderStudio();
-    expect(screen.queryByLabelText("Customize")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save as" })).toBeNull();
+    expect(screen.queryByLabelText("Customise")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save theme" })).toBeNull();
     expect(screen.getByLabelText("Mode")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeTruthy();
   });
 });
 

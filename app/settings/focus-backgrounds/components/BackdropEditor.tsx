@@ -1,24 +1,20 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Blob previews and short-lived signed image URLs are rendered directly. */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type FormEvent,
-} from "react";
-import { Crosshair, ImagePlus, Upload } from "lucide-react";
-import { AppearanceDialog } from "../../components/AppearanceDialog";
-import { FocusTimerLayoutPreview } from "@/app/focus/components/FocusTimerLayoutPreview";
-import {
-  VALID_TIMER_POSITIONS,
-  type FocusTimerPosition,
-  type UserFocusBackgroundClient,
-} from "@/lib/focus-background-types";
-import hub from "../../components/MainHub.module.css";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Check, ImagePlus } from "lucide-react";
+import { Button, Segmented, TextField } from "@/app/components/aloft/ui";
+import { HubSheet } from "../../components/hub";
+import type { FocusTimerPosition, UserFocusBackgroundClient } from "@/lib/focus-background-types";
+import { FocalPicker } from "./FocalPicker";
 import styles from "./Backdrops.module.css";
+
+const POSITIONS: FocusTimerPosition[] = ["auto", "left", "center", "right"];
+const POSITION_LABELS: Record<FocusTimerPosition, string> = {
+  auto: "Auto",
+  left: "Left",
+  center: "Centre",
+  right: "Right",
+};
 
 export function broadcastBackdropChange(
   type: "BACKGROUND_UPDATED" | "BACKGROUND_DELETED",
@@ -144,54 +140,8 @@ export function BackdropEditor({
       fail("This image couldn’t be opened. Please choose another file.");
     image.src = url;
   };
-  const selectPoint = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.detail === 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setFocalX(
-      Number(
-        Math.max(
-          0,
-          Math.min(1, (event.clientX - rect.left) / rect.width)
-        ).toFixed(2)
-      )
-    );
-    setFocalY(
-      Number(
-        Math.max(
-          0,
-          Math.min(1, (event.clientY - rect.top) / rect.height)
-        ).toFixed(2)
-      )
-    );
-  };
-  const movePoint = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (
-      !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
-    )
-      return;
-    event.preventDefault();
-    const step = event.shiftKey ? 0.1 : 0.02;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight")
-      setFocalX((value) =>
-        Number(
-          Math.max(
-            0,
-            Math.min(1, value + (event.key === "ArrowLeft" ? -step : step))
-          ).toFixed(2)
-        )
-      );
-    else
-      setFocalY((value) =>
-        Number(
-          Math.max(
-            0,
-            Math.min(1, value + (event.key === "ArrowUp" ? -step : step))
-          ).toFixed(2)
-        )
-      );
-  };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (busy || (!background && !file)) return;
     const trimmed = name.trim();
     if (trimmed.length < 2 || trimmed.length > 60) {
@@ -246,11 +196,32 @@ export function BackdropEditor({
     }
   };
   const imageUrl = background?.signedUrl ?? previewUrl;
+  const close = () => {
+    if (!busy) onClose();
+  };
   return (
-    <AppearanceDialog
+    <HubSheet
+      open
+      onClose={close}
       title={background ? "Edit backdrop" : "Add a backdrop"}
-      onClose={onClose}
-      busy={busy}
+      size="wide"
+      footer={
+        <>
+          <Button onClick={close} disabled={busy}>
+            Cancel
+          </Button>
+          <Button
+            variant="solid"
+            icon={<Check />}
+            disabled={busy || (!background && !file)}
+            onClick={() => {
+              void submit();
+            }}
+          >
+            {busy ? "Saving…" : background ? "Save changes" : "Add to library"}
+          </Button>
+        </>
+      }
     >
       <form
         onSubmit={(event) => {
@@ -290,142 +261,57 @@ export function BackdropEditor({
               if (next && !busy) selectFile(next);
             }}
           >
-            <ImagePlus size={29} strokeWidth={1.3} />
-            <strong>
-              {decoding
-                ? "Checking your image…"
-                : "Choose an image or drop it here"}
-            </strong>
-            <span>JPEG, PNG or WebP · up to 10 MB</span>
-            <small>At least 1280×720 pixels. Wide images work best.</small>
+            <ImagePlus size={32} strokeWidth={1.4} aria-hidden="true" />
+            <strong>{decoding ? "Checking…" : "Choose image"}</strong>
+            <small>JPG · PNG · WebP</small>
           </button>
         ) : (
-          <div className={styles.editorBody}>
-            <div className={styles.editorCanvas}>
-              {/* The timer preview has its own (inert) buttons, so the focal
-                  control is a transparent button laid over it, not a wrapper. */}
-              <div className={styles.focalPreview}>
-                {imageUrl ? (
-                  <img
-                    src={imageUrl}
-                    alt="Backdrop artwork"
-                    style={{
-                      objectPosition: `${focalX * 100}% ${focalY * 100}%`,
-                    }}
-                  />
-                ) : (
-                  <span className={styles.focalEmpty}>
-                    Image unavailable. You can still adjust its settings.
-                  </span>
-                )}
-                <FocusTimerLayoutPreview
-                  layoutKey="classic"
-                  timerPosition={position}
-                  focalX={focalX}
-                  focalY={focalY}
-                  subjectName={name || "Your study session"}
-                />
-                <button
-                  type="button"
-                  className={styles.focalHit}
-                  onClick={selectPoint}
-                  onKeyDown={movePoint}
-                  disabled={busy}
-                  aria-label="Artwork focal point. Click or use arrow keys to reposition."
-                  aria-describedby="focal-point-coordinates"
-                />
-                <i
-                  className={styles.reticle}
-                  style={{ left: `${focalX * 100}%`, top: `${focalY * 100}%` }}
-                >
-                  <Crosshair size={18} />
-                </i>
-              </div>
-              <div className={styles.focalHelp}>
-                <p>
-                  Keep the important part in view.
-                  <small>
-                    Click the image or use arrow keys to set its focal point.
-                  </small>
-                </p>
-                {!background && (
-                  <button
-                    type="button"
-                    className={hub.secondaryButton}
-                    disabled={busy}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    Change image
-                  </button>
-                )}
-              </div>
-              {(dimensions || background) && (
-                <p id="focal-point-coordinates" className={styles.imageMeta}>
-                  {dimensions?.width ?? background?.width} ×{" "}
-                  {dimensions?.height ?? background?.height} px · Focal point{" "}
-                  {Math.round(focalX * 100)}%, {Math.round(focalY * 100)}%
-                </p>
+          <>
+            <FocalPicker
+              url={imageUrl}
+              alt="Backdrop artwork"
+              focalX={focalX}
+              focalY={focalY}
+              position={position}
+              disabled={busy}
+              describedBy="focal-point-coordinates"
+              onChange={(x, y) => {
+                setFocalX(x);
+                setFocalY(y);
+              }}
+            />
+            <p id="focal-point-coordinates" className={styles.editorMeta}>
+              <span>
+                {dimensions?.width ?? background?.width}×{dimensions?.height ?? background?.height}
+              </span>
+              <span>
+                {Math.round(focalX * 100)}% · {Math.round(focalY * 100)}%
+              </span>
+              {!background && (
+                <button type="button" className={styles.linkButton} disabled={busy} onClick={() => fileInput.current?.click()}>
+                  Change image
+                </button>
               )}
-            </div>
+            </p>
             <fieldset disabled={busy} className={styles.editorFields}>
-              <label className={styles.nameField}>
-                Backdrop name
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  maxLength={60}
-                  required
-                  placeholder="Give this space a name"
-                />
-              </label>
-              <div>
-                <span className={styles.fieldLabel} id="position-label">
-                  Timer position
-                </span>
-                <div
-                  className={styles.positionOptions}
-                  role="group"
-                  aria-labelledby="position-label"
-                >
-                  {VALID_TIMER_POSITIONS.map((value) => (
-                    <button
-                      key={value}
-                      type="button"
-                      aria-pressed={position === value}
-                      onClick={() => setPosition(value)}
-                    >
-                      <i data-position={value} />
-                      <span>
-                        {value === "auto"
-                          ? "Automatic"
-                          : value[0].toUpperCase() + value.slice(1)}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <TextField
+                label="Backdrop name"
+                value={name}
+                onChange={setName}
+                maxLength={60}
+                required
+                placeholder="Name"
+              />
+              <Segmented
+                label="Timer position"
+                value={position}
+                options={POSITIONS.map((value) => ({ value, label: POSITION_LABELS[value] }))}
+                onChange={setPosition}
+              />
             </fieldset>
-          </div>
+          </>
         )}
-        <div className={styles.editorActions}>
-          <button
-            type="button"
-            className={hub.secondaryButton}
-            onClick={onClose}
-            disabled={busy}
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className={hub.primaryButton}
-            disabled={busy || (!background && !file)}
-          >
-            <Upload size={14} />
-            {busy ? "Saving…" : background ? "Save changes" : "Add to library"}
-          </button>
-        </div>
       </form>
-    </AppearanceDialog>
+    </HubSheet>
   );
 }

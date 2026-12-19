@@ -536,7 +536,7 @@ describe("Phase 3 cache wiring", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { unmount } = render(React.createElement(RankingsSettingsScreen));
-    await screen.findByText("Scholar 55");
+    await screen.findByRole("listitem", { name: /Scholar 55/ });
     expect(
       readCachedJSON("/api/user/rankings?sortBy=level", {
         storageKey: "rankings:55:level",

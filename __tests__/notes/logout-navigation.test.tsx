@@ -22,10 +22,10 @@ afterEach(() => {
 it("keeps the logout settings page available when durable Notes preparation rejects", async () => {
   mocks.logout.mockRejectedValue(new Error("Notes quota fault"));
   render(<LogoutSettingsPage />);
-  fireEvent.click(screen.getByRole("button", { name: "Sign Out" }));
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }));
   await waitFor(() => expect(mocks.logout).toHaveBeenCalled());
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Sign Out" })).toBeEnabled()
+    expect(screen.getByRole("button", { name: "Log out" })).toBeEnabled()
   );
   expect(mocks.push).not.toHaveBeenCalled();
 });
@@ -33,8 +33,9 @@ it("keeps the logout settings page available when durable Notes preparation reje
 it("the account danger-zone logout uses the canonical save guard and stays put on rejection", async () => {
   mocks.logout.mockRejectedValue(new Error("Notes quota fault"));
   render(<DangerZone />);
-  fireEvent.click(screen.getByRole("button", { name: /^Log Out$/ }));
-  fireEvent.click(screen.getAllByRole("button", { name: /^Log Out$/ })[1]);
+  // The row opens an inline confirm step inside the sheet; its button has the same name.
+  fireEvent.click(screen.getByRole("button", { name: /^Log out$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Log out$/ }));
   await waitFor(() => expect(mocks.logout).toHaveBeenCalledOnce());
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent("Notes quota fault")

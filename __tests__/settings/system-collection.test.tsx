@@ -123,47 +123,38 @@ afterEach(() => {
 describe("Current System collection", () => {
   it("reads current inventory quantities and equipped state without treating zero as one", async () => {
     render(<CollectionSettingsScreen />);
-    await screen.findByRole("heading", { name: "Item 1" });
-    expect(
-      screen.queryByRole("heading", { name: "Item 2" })
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Qty 2")).toBeVisible();
-    expect(screen.getByText(/1 distinct · 2 total · 1 equipped/)).toBeVisible();
-    expect(
-      screen.queryByRole("navigation", { name: "System library" })
-    ).not.toBeInTheDocument();
+    const tiles = await screen.findAllByRole("button", { name: /^Item 1,/ });
+    // Once in the equipped showcase, once in the gallery.
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0]).toHaveAccessibleName(/Rare, equipped, quantity 2/);
+    expect(screen.queryByRole("button", { name: /^Item 2/ })).not.toBeInTheDocument();
+    fireEvent.click(tiles[1]);
+    const sheet = document.querySelector("dialog") as HTMLElement;
+    expect(within(sheet).getByRole("heading", { name: "Item 1" })).toBeVisible();
+    expect(within(sheet).getByText("From the live inventory")).toBeVisible();
+    expect(within(sheet).getByText("×2")).toBeVisible();
+    expect(within(sheet).getByRole("link", { name: /Locker/ })).toHaveAttribute("href", "/locker?tab=items");
+    expect(screen.queryByRole("navigation", { name: "System library" })).not.toBeInTheDocument();
   });
   it("distinguishes available styles, saved personal images, official availability and local audio", async () => {
     render(<CollectionSettingsScreen />);
-    await screen.findByRole("heading", { name: "Item 1" });
-    const index = screen.getByRole("complementary", {
-      name: "Collection index",
-    });
-    const pane = screen.getByRole("region", { name: "Items & equipment" });
-    expect(pane).toHaveAttribute("tabindex", "0");
-    pane.scrollTop = 250;
-    fireEvent.click(
-      within(index).getByRole("button", { name: /Pixel companion|Character styles/i })
-    );
-    expect(pane.scrollTop).toBe(0);
-    expect(screen.getByRole("heading", { name: /^Meadow|Deadpool$/i })).toBeVisible();
-    expect(screen.getAllByText("Selected").length).toBeGreaterThan(0);
-    expect(
-      screen.queryByRole("heading", { name: "Scholar" })
-    ).not.toBeInTheDocument();
-    fireEvent.click(
-      within(index).getByRole("button", { name: /Backdrops/ })
-    );
-    expect(
-      screen.getByRole("heading", { name: "My study space" })
-    ).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Sanctum" })).toBeVisible();
-    expect(screen.getByText("Shared gallery")).toBeVisible();
-    fireEvent.click(
-      within(index).getByRole("button", { name: /Audio library/ })
-    );
-    expect(screen.getByRole("heading", { name: "Rain study" })).toBeVisible();
-    expect(screen.getAllByText(/Mix soundscapes/).length).toBeGreaterThan(0);
+    await screen.findAllByRole("button", { name: /^Item 1,/ });
+    const shelf = screen.getByRole("navigation", { name: "Collection" });
+    fireEvent.click(within(shelf).getByRole("button", { name: /^Styles/ }));
+    expect(within(shelf).getByRole("button", { name: /^Styles/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("button", { name: /^Meadow,.*equipped/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /^Scholar/ })).not.toBeInTheDocument();
+    fireEvent.click(within(shelf).getByRole("button", { name: /^Backdrops/ }));
+    expect(screen.getByRole("button", { name: "My study space" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Sanctum" }));
+    expect(within(document.querySelector("dialog") as HTMLElement).getByText("Shared")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Close Sanctum" }));
+    fireEvent.click(within(shelf).getByRole("button", { name: /^Audio/ }));
+    expect(screen.getAllByRole("button", { name: /^Rain study/ }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Search collection" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search collection" }), { target: { value: "zzz" } });
+    expect(screen.queryByRole("button", { name: /^Rain study/, hidden: false })).toBeNull();
+    expect(screen.getByRole("heading", { name: "No matches" })).toBeVisible();
   });
   it("surfaces failed sources without reporting them as empty owned collections", async () => {
     vi.stubGlobal(
@@ -176,12 +167,8 @@ describe("Current System collection", () => {
       )
     );
     render(<CollectionSettingsScreen />);
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        "Could not load items"
-      )
-    );
-    await screen.findByRole("heading", { name: "Inventory unavailable" });
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Some items didn't load"));
+    await screen.findByRole("heading", { name: "Items unavailable" });
     expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
   });
   it("excludes appearance preferences, old portraits, duplicates and baseline defaults from acquisitions", () => {
@@ -214,21 +201,20 @@ describe("Collection while Sylf World is switched off", () => {
 
   it("leaves out Shop items, the companion and every link into the Locker", async () => {
     render(<CollectionSettingsScreen />);
-    const index = screen.getByRole("complementary", { name: "Collection index" });
-    expect(within(index).getAllByRole("button").map((button) => button.querySelector("span")?.textContent)).toEqual([
+    const shelf = await screen.findByRole("navigation", { name: "Collection" });
+    expect(within(shelf).getAllByRole("button").map((button) => button.querySelector("span:nth-of-type(1)")?.parentElement?.textContent?.match(/[A-Za-z]+/)?.[0])).toEqual([
       "Backdrops",
-      "Audio library",
-      "Profile & keepsakes",
-      "Currency ledger",
+      "Audio",
+      "Keepsakes",
+      "Sylph",
     ]);
-    expect(screen.queryByText("Owned items")).not.toBeInTheDocument();
-    expect(screen.queryByText("Available styles")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Item 1/ })).not.toBeInTheDocument();
     // Opens on the first section still shown, with its own link.
-    expect(await screen.findByRole("region", { name: "Backdrops" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Open gallery/ })).toHaveAttribute("href", "/settings/focus-backgrounds");
-    for (const name of [/Audio library/, /Profile & keepsakes/]) {
-      fireEvent.click(within(index).getByRole("button", { name }));
-      expect(screen.queryByRole("link", { name: /Open Acoustics|Profile Studio|Open Locker/ })).not.toBeInTheDocument();
+    expect(within(shelf).getByRole("button", { name: /^Backdrops/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("link", { name: /Gallery/ })).toHaveAttribute("href", "/settings/focus-backgrounds");
+    for (const name of [/^Audio/, /^Keepsakes/]) {
+      fireEvent.click(within(shelf).getByRole("button", { name }));
+      expect(screen.queryByRole("link", { name: /Acoustics|Studio|Locker/ })).not.toBeInTheDocument();
     }
     expect(document.querySelector('a[href^="/locker"]')).toBeNull();
   });

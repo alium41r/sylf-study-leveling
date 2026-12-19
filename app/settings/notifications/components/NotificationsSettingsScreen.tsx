@@ -1,132 +1,124 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import BackToSettings from "@/app/components/BackToSettings";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import {
-  BellRing,
-  BellOff,
-  Trophy,
-  BookOpen,
-  Clock,
-  UserPlus,
-  MessageCircle,
-  Users2,
-  Check,
-  RotateCcw,
   AlertCircle,
-  Bell,
+  BookOpen,
+  CalendarClock,
+  Crown,
+  Flame,
+  MessageCircle,
+  SlidersHorizontal,
+  Sparkles,
+  Target,
+  Trophy,
+  UserPlus,
+  Users,
 } from "lucide-react";
-import {
-  LevelInsigniaIcon,
-  StreakFlameIcon,
-  SylvieIcon,
-  QuestEmblemIcon,
-} from "@/app/components/icons";
-import {
-  NotificationPreferences,
-  DEFAULT_NOTIFICATION_PREFERENCES,
-} from "@/lib/notification-preferences";
-import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
-import styles from "../../components/SystemHubPage.module.css";
+import { Segmented } from "@/app/components/aloft/ui";
+import { useSuperSimple } from "@/app/components/super-simple/SuperSimple";
+import { NotificationPreferences, DEFAULT_NOTIFICATION_PREFERENCES } from "@/lib/notification-preferences";
+import { fetchCachedJSON, invalidateClientCache, readCachedJSON } from "@/lib/client-data-cache";
+import { HubPage, HubSkeleton, HubState } from "../../components/hub";
+import { AlertDial } from "./AlertDial";
+import { AlertTile } from "./AlertTile";
+import { alertShare, detectLevel, levelToPatch, PROGRESSION_KEYS, type AlertKey, type AlertLevelState } from "./alert-levels";
+import styles from "./alerts.module.css";
 
-interface ToggleItemProps {
-  id: keyof NotificationPreferences;
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (id: keyof NotificationPreferences, value: boolean) => void;
+const ENDPOINT = "/api/notifications/preferences";
+const LEVEL_OPTIONS: { value: AlertLevelState; label: string }[] = [
+  { value: "off", label: "Off" },
+  { value: "calm", label: "Calm" },
+  { value: "balanced", label: "Balanced" },
+  { value: "all", label: "All" },
+];
+
+interface TileDef {
+  key: AlertKey;
+  name: string;
+  meaning: string;
+  icon: ReactNode;
+}
+interface GroupDef {
+  id: string;
+  label: string;
+  short: string;
+  icon: ReactNode;
+  tiles: TileDef[];
 }
 
-function ToggleItem({
-  id,
-  title,
-  description,
-  icon,
-  checked,
-  disabled = false,
-  onChange,
-}: ToggleItemProps) {
-  return (
-    <div
-      className={`flex items-center justify-between p-4 rounded-xl transition-all border ${
-        disabled
-          ? "opacity-45 bg-[var(--sub-surface)] border-[var(--sub-border)] cursor-not-allowed"
-          : "bg-[var(--sub-surface)] hover:bg-[var(--sub-surface-hover)] border-[var(--sub-border)] hover:border-[var(--line)]"
-      }`}
-    >
-      <div className="flex items-center gap-3.5 pr-4 min-w-0">
-        <div
-          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
-            checked && !disabled
-              ? "bg-[var(--accent-dim)] border-[var(--line)] text-[var(--accent)]"
-              : "bg-[var(--chip-bg)] border-[var(--sub-border)] text-[var(--muted)]"
-          }`}
-        >
-          {icon}
-        </div>
-        <div className="min-w-0">
-          <h4 className="text-sm font-bold font-sans tracking-wide text-[var(--ink)] truncate">
-            {title}
-          </h4>
-          <p data-simple-text="secondary" className="text-xs text-[var(--muted)] leading-relaxed mt-0.5">
-            {description}
-          </p>
-        </div>
-      </div>
+const ICON = 22;
+const GROUPS: GroupDef[] = [
+  {
+    id: "progression",
+    label: "Progression",
+    short: "Progress",
+    icon: <Trophy size={16} aria-hidden="true" />,
+    tiles: [
+      { key: "levelRankPromotions", name: "Rank", meaning: "Level and rank promotions", icon: <Crown size={ICON} /> },
+      { key: "streakMilestones", name: "Streaks", meaning: "Daily and weekly streaks", icon: <Flame size={ICON} /> },
+      { key: "unlockedAchievements", name: "Trophies", meaning: "Unlocked achievements and titles", icon: <Trophy size={ICON} /> },
+    ],
+  },
+  {
+    id: "study",
+    label: "Study",
+    short: "Study",
+    icon: <BookOpen size={16} aria-hidden="true" />,
+    tiles: [
+      { key: "aiStudyPlans", name: "AI plans", meaning: "AI study plan generation", icon: <Sparkles size={ICON} /> },
+      { key: "questAssignments", name: "Quests", meaning: "Quest assignments and deadlines", icon: <Target size={ICON} /> },
+      { key: "scheduledFocusReminders", name: "Reminders", meaning: "Calendar and focus reminders", icon: <CalendarClock size={ICON} /> },
+    ],
+  },
+  {
+    id: "social",
+    label: "Social",
+    short: "Social",
+    icon: <Users size={16} aria-hidden="true" />,
+    tiles: [
+      { key: "incomingFriendRequests", name: "Friends", meaning: "Incoming friend requests", icon: <UserPlus size={ICON} /> },
+      { key: "directMessages", name: "Messages", meaning: "Private direct messages", icon: <MessageCircle size={ICON} /> },
+      { key: "groupActivity", name: "Groups", meaning: "Group chat activity and mentions", icon: <Users size={ICON} /> },
+    ],
+  },
+];
 
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        disabled={disabled}
-        onClick={() => !disabled && onChange(id, !checked)}
-        className={`${styles.configSwitch} ${
-          disabled
-            ? styles.configSwitchDisabled
-            : checked
-            ? styles.configSwitchActive
-            : styles.configSwitchInactive
-        }`}
-        aria-label={`Toggle ${title}`}
-      >
-        <span
-          className={`${styles.configSwitchThumb} ${
-            checked ? styles.configSwitchThumbActive : styles.configSwitchThumbInactive
-          }`}
-        />
-      </button>
-    </div>
-  );
+function flip(key: AlertKey, prefs: NotificationPreferences): Partial<NotificationPreferences> {
+  const patch: Partial<NotificationPreferences> = {};
+  patch[key] = !prefs[key];
+  return patch;
 }
+
+const NO_HIDDEN: ReadonlySet<AlertKey> = new Set();
+const SIMPLE_HIDDEN: ReadonlySet<AlertKey> = new Set(PROGRESSION_KEYS);
 
 export function NotificationsSettingsScreen() {
-  const [preferences, setPreferences] = useState<NotificationPreferences>(
-    DEFAULT_NOTIFICATION_PREFERENCES
-  );
+  const { simple } = useSuperSimple();
+  const [preferences, setPreferences] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const mountedRef = useRef(true);
   const requestGenRef = useRef(0);
+  const busyRef = useRef(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
     };
   }, []);
 
-  // Fetch current preferences on load
-  const fetchPreferences = useCallback(async () => {
+  const fetchPreferences = useCallback(async (quiet = false) => {
     const gen = ++requestGenRef.current;
-    setIsLoading(true);
+    if (!quiet) setIsLoading(true);
     try {
       const data = await fetchCachedJSON<{ preferences?: NotificationPreferences }>(
-        "/api/notifications/preferences",
+        ENDPOINT,
         { credentials: "include" },
         {
           ttlMs: 20_000,
@@ -135,24 +127,32 @@ export function NotificationsSettingsScreen() {
             if (!mountedRef.current || requestGenRef.current !== gen) return;
             if (updated?.preferences) {
               setPreferences(updated.preferences);
+              setLoaded(true);
             }
           },
         }
       );
-
       if (!mountedRef.current || requestGenRef.current !== gen) return;
       if (data?.preferences) {
         setPreferences(data.preferences);
+        setLoaded(true);
+      } else {
+        throw new Error("No preferences in response");
       }
     } catch (e) {
       if (mountedRef.current && requestGenRef.current === gen) {
         console.error("Failed to load notification preferences:", e);
-        setErrorMessage("Could not load preferences. Showing default settings.");
+        const cached = readCachedJSON<{ preferences?: NotificationPreferences }>(ENDPOINT, { staleMs: 120_000 });
+        if (cached?.preferences) {
+          setPreferences(cached.preferences);
+          setLoaded(true);
+          setErrorMessage("Showing saved alerts. Couldn't refresh.");
+        } else {
+          setErrorMessage(null);
+        }
       }
     } finally {
-      if (mountedRef.current && requestGenRef.current === gen) {
-        setIsLoading(false);
-      }
+      if (mountedRef.current && requestGenRef.current === gen) setIsLoading(false);
     }
   }, []);
 
@@ -161,336 +161,128 @@ export function NotificationsSettingsScreen() {
     return () => cancelAnimationFrame(frame);
   }, [fetchPreferences]);
 
-  // Show transient toast notification
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(null);
-    }, 3000);
-  };
-
-  // Update a preference toggle
-  const handleToggle = async (key: keyof NotificationPreferences, value: boolean) => {
-    const updated = { ...preferences, [key]: value };
-    setPreferences(updated);
-    setIsSaving(true);
+  /** One PATCH carrying every changed key. Optimistic; on failure only those keys roll back. One save at a time. */
+  const savePatch = async (patch: Partial<NotificationPreferences>) => {
+    const keys = Object.keys(patch) as (keyof NotificationPreferences)[];
+    if (keys.length === 0 || busyRef.current || isLoading) return;
+    busyRef.current = true;
+    const revert: Partial<NotificationPreferences> = {};
+    for (const key of keys) revert[key] = preferences[key];
+    setPreferences({ ...preferences, ...patch });
     setErrorMessage(null);
-
+    setSaved(false);
     try {
-      const res = await fetch("/api/notifications/preferences", {
+      const res = await fetch(ENDPOINT, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ [key]: value }),
+        body: JSON.stringify(patch),
       });
-
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.error || "Failed to save alert preference");
       }
-
-      invalidateClientCache("/api/notifications/preferences");
-      triggerToast("Alert preferences saved");
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("notification-preferences-updated"));
+      invalidateClientCache(ENDPOINT);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("notification-preferences-updated"));
+      if (mountedRef.current) {
+        setSaved(true);
+        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = setTimeout(() => setSaved(false), 2000);
       }
     } catch (e: unknown) {
       console.error(e);
-      setErrorMessage(e instanceof Error ? e.message : "Failed to save changes. Please try again.");
-      invalidateClientCache("/api/notifications/preferences");
-      fetchPreferences();
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  // Reset all preferences to default
-  const handleResetDefaults = async () => {
-    setPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
-    setIsSaving(true);
-    setErrorMessage(null);
-
-    try {
-      const res = await fetch("/api/notifications/preferences", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify(DEFAULT_NOTIFICATION_PREFERENCES),
-      });
-
-      if (!res.ok) throw new Error("Failed to reset preferences");
-      invalidateClientCache("/api/notifications/preferences");
-      triggerToast("Reset all preferences to system defaults");
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("notification-preferences-updated"));
+      if (mountedRef.current) {
+        setPreferences((current) => ({ ...current, ...revert }));
+        setErrorMessage(e instanceof Error ? e.message : "Failed to save changes. Please try again.");
       }
-    } catch (e) {
-      console.error(e);
-      setErrorMessage("Failed to reset defaults.");
-      invalidateClientCache("/api/notifications/preferences");
-      fetchPreferences();
+      invalidateClientCache(ENDPOINT);
+      void fetchPreferences(true);
     } finally {
-      setIsSaving(false);
+      busyRef.current = false;
     }
   };
 
-  const isMasterOn = preferences.masterEnabled;
+  const hidden = simple ? SIMPLE_HIDDEN : NO_HIDDEN;
+  const level = useMemo(() => detectLevel(preferences, hidden), [preferences, hidden]);
+  const [count, total] = alertShare(preferences, hidden);
+  const off = !preferences.masterEnabled;
+  const groups = simple ? GROUPS.filter((g) => g.id !== "progression") : GROUPS;
+
+  if (isLoading) {
+    return (
+      <HubPage title="Alerts">
+        <HubSkeleton variant="hero" />
+      </HubPage>
+    );
+  }
+
+  if (!loaded) {
+    return (
+      <HubPage title="Alerts">
+        <HubState title="Couldn't load alerts" onRetry={() => void fetchPreferences()} />
+      </HubPage>
+    );
+  }
 
   return (
-    <div className={styles.hubContainer}>
-      <div className={styles.topGlow} aria-hidden="true" />
+    <HubPage title="Alerts">
+      <div className={styles.body}>
+        {errorMessage && (
+          <div className={styles.msg} role="alert">
+            <AlertCircle size={18} aria-hidden="true" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
 
-      <div className={styles.contentWrapper}>
-        {/* Navigation & Header */}
-        <div>
-          <BackToSettings />
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mt-4 mb-6">
-            <div>
-              <span data-simple-hide className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
-                <Bell className="w-3.5 h-3.5" />
-                <span>Config → Alerts</span>
+        <section className={styles.hero} aria-label="Alert level">
+          <AlertDial count={count} total={total} off={off} saved={saved} />
+          <div className={styles.levels}>
+            <Segmented<AlertLevelState>
+              key={level === "custom" ? "custom" : "level"}
+              label="Alert level"
+              value={level}
+              options={LEVEL_OPTIONS}
+              onChange={(next) => {
+                if (next !== level && next !== "custom") void savePatch(levelToPatch(next, preferences, hidden));
+              }}
+            />
+          </div>
+          {level === "custom" && (
+            <span className={styles.custom}>
+              <SlidersHorizontal size={14} aria-hidden="true" />
+              Custom
+            </span>
+          )}
+          <span className={styles.sr} role="status" aria-live="polite">
+            {saved ? "Saved" : ""}
+          </span>
+        </section>
+
+        <div className={styles.groups}>
+          {groups.map((group) => (
+            <div key={group.id} className={styles.group} role="group" aria-label={group.label}>
+              <span className={styles.groupHead} aria-hidden="true">
+                {group.icon}
+                {group.short}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
-                Alerts & Notifications
-              </h1>
-              <p data-simple-text="secondary" className="text-sm text-[var(--muted)] mt-1 max-w-xl">
-                Fine-tune real-time system alerts, study reminders, progression achievements, and community messages.
-              </p>
-            </div>
-
-            <div data-simple-hide className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleResetDefaults}
-                disabled={isSaving || isLoading}
-                className={styles.btnSecondary}
-                style={{ padding: "8px 16px", fontSize: "0.8rem" }}
-                title="Reset to default alert configuration"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset Defaults</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Floating Save/Error Toast */}
-        <AnimatePresence>
-          {toastMessage && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="fixed top-6 right-6 z-[100] px-4 py-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] text-xs font-sans font-bold flex items-center gap-2 shadow-2xl backdrop-blur-md"
-            >
-              <Check className="w-4 h-4 text-emerald-500" />
-              <span>{toastMessage}</span>
-            </motion.div>
-          )}
-          {errorMessage && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="p-3.5 mb-6 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-500 text-xs font-sans font-bold flex items-center gap-2"
-            >
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* ─── 1. MASTER NOTIFICATION SWITCH CARD ───────────────── */}
-        <div className={`${styles.configSectionCard} mb-6`}>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div
-                className={`w-12 h-12 rounded-xl flex items-center justify-center border transition-all ${
-                  isMasterOn
-                    ? "bg-[var(--accent-dim)] border-[var(--line)] text-[var(--accent)] shadow-[0_0_20px_var(--accent-dim)]"
-                    : "bg-[var(--sub-surface)] border-[var(--sub-border)] text-[var(--muted)]"
-                }`}
-              >
-                {isMasterOn ? (
-                  <BellRing className="w-6 h-6 animate-pulse" />
-                ) : (
-                  <BellOff className="w-6 h-6" />
-                )}
-              </div>
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h3 className="text-base font-bold font-sans text-[var(--ink)] tracking-wide">
-                    Master System Alerts
-                  </h3>
-                  <span
-                    className={`text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      isMasterOn
-                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-500"
-                        : "bg-amber-500/15 border-amber-500/30 text-amber-500"
-                    }`}
-                  >
-                    {isMasterOn ? "Alerts Enabled" : "Silenced"}
-                  </span>
-                </div>
-                <p data-simple-text="secondary" className="text-xs text-[var(--muted)] mt-0.5">
-                  {isMasterOn
-                    ? "Application notifications and audio-visual cues are active."
-                    : "All in-app alerts and notifications are currently muted."}
-                </p>
+              <div className={styles.grid}>
+                {group.tiles.map((tile) => (
+                  <AlertTile
+                    key={tile.key}
+                    icon={tile.icon}
+                    name={tile.name}
+                    meaning={tile.meaning}
+                    checked={preferences[tile.key]}
+                    disabled={off}
+                    onToggle={() => void savePatch(flip(tile.key, preferences))}
+                  />
+                ))}
               </div>
             </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isMasterOn}
-              disabled={isLoading}
-              onClick={() => handleToggle("masterEnabled", !isMasterOn)}
-              className={`${styles.configSwitch} ${
-                isMasterOn ? styles.configSwitchActive : styles.configSwitchInactive
-              }`}
-              style={{ width: "54px", height: "30px" }}
-              aria-label="Toggle master alerts"
-            >
-              <span
-                className={`${styles.configSwitchThumb} ${
-                  isMasterOn ? styles.configSwitchThumbActive : styles.configSwitchThumbInactive
-                }`}
-                style={{
-                  width: "26px",
-                  height: "26px",
-                  transform: isMasterOn ? "translateX(24px)" : "translateX(0)",
-                }}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* ─── CATEGORY TOGGLE GROUPS ───────────────────────────── */}
-        <div className="space-y-6">
-          {/* SECTION 1: Progression & Milestones */}
-          <div data-simple-hide className={styles.configSectionCard}>
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
-              <Trophy className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
-                Progression & Hunter Milestones
-              </h3>
-            </div>
-            <div className="space-y-3">
-              <ToggleItem
-                id="levelRankPromotions"
-                title="Level & Rank Promotions"
-                description="Receive broadcast announcements when ranking up or reaching new level tiers."
-                icon={<LevelInsigniaIcon size={16} />}
-                checked={preferences.levelRankPromotions}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="streakMilestones"
-                title="Daily & Weekly Streaks"
-                description="Alerts for maintaining unbroken daily focus streaks and weekly consistency goals."
-                icon={<StreakFlameIcon size={16} />}
-                checked={preferences.streakMilestones}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="unlockedAchievements"
-                title="Unlocked Achievements & Titles"
-                description="Celebratory system banners when claiming achievements, badges, and hunter titles."
-                icon={<Trophy className="w-4 h-4" />}
-                checked={preferences.unlockedAchievements}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-            </div>
-          </div>
-
-          {/* SECTION 2: Study & Quest Management */}
-          <div className={styles.configSectionCard}>
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
-              <BookOpen className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
-                Study & Quest Management
-              </h3>
-            </div>
-            <div className="space-y-3">
-              <ToggleItem
-                id="aiStudyPlans"
-                title="AI Study Plan Generation"
-                description="Notifications when an adaptive study syllabus and quest roadmap are generated."
-                icon={<SylvieIcon size={16} />}
-                checked={preferences.aiStudyPlans}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="questAssignments"
-                title="Quest Assignments & Deadlines"
-                description="Alerts for newly assigned daily quests and upcoming objective deadline checkpoints."
-                icon={<QuestEmblemIcon size={16} />}
-                checked={preferences.questAssignments}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="scheduledFocusReminders"
-                title="Calendar & Focus Reminders"
-                description="Personal calendar reminders and planned focus intervals while Sylf is running."
-                icon={<Clock className="w-4 h-4" />}
-                checked={preferences.scheduledFocusReminders}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-            </div>
-          </div>
-
-          {/* SECTION 3: Social & Community */}
-          <div className={styles.configSectionCard}>
-            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[var(--subtle-line)]">
-              <Users2 className="w-4 h-4 text-[var(--accent)]" />
-              <h3 className="text-xs font-bold font-sans uppercase tracking-widest text-[var(--accent)]">
-                Social & Guild Community
-              </h3>
-            </div>
-            <div className="space-y-3">
-              <ToggleItem
-                id="incomingFriendRequests"
-                title="Incoming Friend Requests"
-                description="Alerts when another hunter sends a study buddy connection invitation."
-                icon={<UserPlus className="w-4 h-4" />}
-                checked={preferences.incomingFriendRequests}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="directMessages"
-                title="Private Direct Messages"
-                description="Real-time notifications for incoming 1-on-1 direct messages from study friends."
-                icon={<MessageCircle className="w-4 h-4" />}
-                checked={preferences.directMessages}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-              <ToggleItem
-                id="groupActivity"
-                title="Group Chat Activity & Mentions"
-                description="Updates for new study group discussions, replies, and @mentions."
-                icon={<Users2 className="w-4 h-4" />}
-                checked={preferences.groupActivity}
-                disabled={!isMasterOn || isLoading}
-                onChange={handleToggle}
-              />
-            </div>
-          </div>
+          ))}
         </div>
       </div>
-    </div>
+    </HubPage>
   );
 }
 

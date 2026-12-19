@@ -74,6 +74,12 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "13mb",
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },
+  async redirects() {
+    return [
+      { source: "/settings/archive", destination: "/dashboard", permanent: false },
+      { source: "/settings/calendar", destination: "/calendar", permanent: false },
+    ];
+  },
   async rewrites() {
     return { beforeFiles: [{ source: "/uploads/:filename", destination: "/api/system-messages/legacy-images/:filename" }] };
   },

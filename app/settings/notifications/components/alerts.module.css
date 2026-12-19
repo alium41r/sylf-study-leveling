@@ -1,0 +1,85 @@
+/* Alerts page. Mobile first; Aloft tokens only. */
+.body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.hero {
+  display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0;
+  padding: 18px 14px;
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  box-shadow: var(--aloft-shadow-plane);
+}
+.dial { position: relative; width: min(56vw, 220px); aspect-ratio: 1; flex-shrink: 0; color: var(--accent-text, var(--accent-primary)); }
+.dialSvg { width: 100%; height: 100%; display: block; overflow: visible; }
+.dialTrack, .dialArc { fill: none; stroke-width: 7; stroke-linecap: round; }
+.dialTrack { stroke: var(--aloft-sunken, var(--surface-2)); }
+.dialArc { stroke: var(--accent-primary); transition: stroke-dasharray var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.bell, .wave, .slash { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bell { transition: opacity var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.bellOff { opacity: 0.45; }
+.wave { opacity: 0; stroke-width: 2.2; transition: opacity var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.waveOn { opacity: 1; }
+.slash { stroke: var(--text-secondary); stroke-width: 3; }
+.dialCount {
+  position: absolute; left: 50%; bottom: 2%; transform: translateX(-50%);
+  display: inline-flex; align-items: baseline; gap: 1px; white-space: nowrap;
+  color: var(--text-primary);
+}
+.num { font-family: var(--aloft-font-instrument); font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums); font-size: 1.25rem; font-weight: 700; }
+.numOf { font-family: var(--aloft-font-instrument); font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums); font-size: 0.875rem; color: var(--text-secondary); }
+.saveCheck { align-self: center; margin-left: 4px; color: var(--status-success, var(--accent-text)); opacity: 0; transition: opacity var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.saveCheckOn { opacity: 1; }
+.levels { width: 100%; max-width: 26rem; min-width: 0; }
+.custom {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px;
+  font-family: var(--aloft-font-interface); font-size: 0.8125rem; color: var(--text-secondary);
+  border: var(--aloft-border-plane) dashed var(--aloft-border-color); border-radius: var(--aloft-radius-pill, 999px);
+}
+.groups { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.groupHead { display: flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--text-secondary); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; min-width: 0; }
+.grid > :last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: auto; min-height: 72px; }
+.tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  gap: 8px; min-width: 0; min-height: 44px; aspect-ratio: 1; padding: 12px; text-align: left; font: inherit; appearance: none;
+  color: var(--text-secondary); background: transparent;
+  border: var(--aloft-border-plane) solid var(--aloft-border-color); border-radius: var(--aloft-radius-lg);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle), background var(--aloft-duration-settle) var(--aloft-ease-settle), color var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.tile:active:not(:disabled) { transform: scale(0.97); }
+.tile:focus-visible { outline: 2px solid var(--aloft-focus, var(--accent-primary)); outline-offset: 2px; }
+.tile:disabled { cursor: default; opacity: 0.5; }
+.tile.tileOn { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--accent-contrast); box-shadow: var(--aloft-shadow-plane); }
+.tileIcon { display: inline-flex; }
+.tileOn .tileIcon svg { fill: currentColor; fill-opacity: 0.3; }
+.tileName { font-family: var(--aloft-font-interface); font-size: 0.9375rem; font-weight: 600; line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
+.knob {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 16px; padding: 2px; box-sizing: border-box;
+  display: flex; align-items: center; border: 1.5px solid currentColor; border-radius: var(--aloft-radius-pill, 999px);
+}
+.knobDot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle); }
+.tileOn .knobDot { transform: translateX(12px); }
+.msg {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px;
+  font-family: var(--aloft-font-interface); font-size: 0.875rem; color: var(--text-primary);
+  border: var(--aloft-border-plane) solid var(--status-danger, var(--aloft-border-color)); border-radius: var(--aloft-radius-md, var(--aloft-radius-lg));
+}
+.msg > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.retry {
+  min-height: 44px; padding: 0 14px; font: inherit; color: var(--accent-text, var(--accent-primary)); background: transparent;
+  border: var(--aloft-border-plane) solid var(--aloft-border-color); border-radius: var(--aloft-radius-md, var(--aloft-radius-lg)); cursor: pointer;
+}
+.retry:focus-visible { outline: 2px solid var(--aloft-focus, var(--accent-primary)); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (min-width: 640px) {
+  .hero { padding: 24px; }
+  .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .grid > :last-child:nth-child(odd) { grid-column: auto; aspect-ratio: auto; min-height: 0; }
+  .tile { aspect-ratio: auto; min-height: 76px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding-right: 52px; }
+  .knob { top: 50%; transform: translateY(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialArc, .bell, .wave, .tile, .knobDot, .saveCheck { transition: none; }
+}

@@ -1,0 +1,77 @@
+/* Logout: one calm centred card. Mobile first. */
+.wrap {
+  flex: 1 1 auto;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 8px 0 24px;
+}
+.card {
+  width: 100%;
+  max-width: 22rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 20px 20px;
+  text-align: center;
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-xl);
+  box-shadow: var(--aloft-shadow-plane);
+}
+.who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.name {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--aloft-font-voice);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.handle {
+  margin: 0;
+  max-width: 100%;
+  font-family: var(--aloft-font-instrument);
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.question {
+  margin: 4px 0 0;
+  font-family: var(--aloft-font-voice);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+.actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+.actions button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+}
+.danger.danger {
+  color: var(--status-red);
+  border-color: color-mix(in oklab, var(--status-red) 55%, transparent);
+  background: color-mix(in oklab, var(--status-red) 10%, transparent);
+}

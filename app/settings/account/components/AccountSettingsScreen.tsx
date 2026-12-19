@@ -1,147 +1,206 @@
 "use client";
 
-import BackToSettings from "@/app/components/BackToSettings";
-import SettingsSectionCard from "@/app/components/SettingsSectionCard";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link2, Lock, Monitor, Shield, TriangleAlert, User } from "lucide-react";
+import { useAuth } from "@/app/components/AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
+import { invalidateClientCache } from "@/lib/client-data-cache";
+import { HubCard, HubPage, HubSheet, HubSkeleton } from "../../components/hub";
 import AccountInformation from "../AccountInformation";
 import SecurityInformation from "../SecurityInformation";
 import PrivacyInformation from "../PrivacyInformation";
 import ConnectedAccounts from "../ConnectedAccounts";
 import SessionsInformation from "../SessionsInformation";
 import DangerZone from "../DangerZone";
-import { SimpleHide } from "@/app/components/super-simple";
-import styles from "../../components/SystemHubPage.module.css";
-import { User, Lock, Shield, Link2, Monitor, AlertTriangle } from "lucide-react";
+import { AccountHero } from "../AccountHero";
+import { PROVIDERS } from "../providers";
+import { useAccountData } from "../useAccountData";
+import { privacyLevelLabel, securityRing, sheetFromKey, type Notice, type SheetId } from "../account-model";
+import styles from "../account.module.css";
+
+const SHEET_TITLES: Record<SheetId, string> = {
+  profile: "Profile",
+  security: "Security",
+  privacy: "Privacy",
+  connected: "Connected",
+  devices: "Devices",
+  danger: "Danger",
+};
+/** Hidden in Super Simple, as the old Privacy / Connected / Sessions sections were. */
+const SIMPLE_HIDDEN: SheetId[] = ["privacy", "connected", "devices"];
+
+function Tile({
+  icon,
+  name,
+  status,
+  statusText,
+  tone,
+  onClick,
+}: {
+  icon: ReactNode;
+  name: string;
+  status?: ReactNode;
+  statusText?: string;
+  tone?: "danger" | "ok" | "warn";
+  onClick: () => void;
+}) {
+  return (
+    <HubCard as="div" label={statusText ? `${name}: ${statusText}` : name} className={`${styles.tile} ${tone === "danger" ? styles.tileDanger : ""}`} onClick={onClick}>
+      <span className={styles.tileIcon} aria-hidden="true">
+        {icon}
+      </span>
+      <span className={styles.tileName}>{name}</span>
+      {status ? (
+        <span className={styles.tileStatus}>
+          {tone === "ok" || tone === "warn" ? <span className={`${styles.dot} ${tone === "ok" ? styles.dotOk : styles.dotWarn}`} aria-hidden="true" /> : null}
+          {status}
+        </span>
+      ) : null}
+    </HubCard>
+  );
+}
 
 export function AccountSettingsScreen() {
+  const { user, isLoading, refreshStats } = useAuth();
+  const { simple } = useSuperSimple();
+  const data = useAccountData(user?.id);
+
+  const [sheet, setSheet] = useState<SheetId | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notices, setNotices] = useState<Partial<Record<SheetId, Notice>>>({});
+
+  const { reloadConnections } = data;
+
+  // Deep links: ?tab=, #security style anchors, OAuth return (?connected / ?error), email verification (?verified / ?verify_error).
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const url = new URL(window.location.href);
+      const params = url.searchParams;
+      const connected = params.get("connected");
+      const error = params.get("error");
+      const verified = params.get("verified");
+      const verifyError = params.get("verify_error");
+      let target: SheetId | null = sheetFromKey(params.get("tab")) ?? sheetFromKey(url.hash);
+      const next: Partial<Record<SheetId, Notice>> = {};
+
+      if (connected) {
+        invalidateClientCache("/api/user/connections");
+        void reloadConnections();
+        next.connected = { tone: "success", message: `${connected.toUpperCase()} linked.` };
+        target = "connected";
+      }
+      if (error) {
+        next.connected = { tone: "error", message: decodeURIComponent(error) };
+        target = "connected";
+      }
+      if (verified) {
+        void refreshStats();
+        next.profile = { tone: "success", message: "Email verified." };
+        target = "profile";
+      }
+      if (verifyError) {
+        next.profile = { tone: "error", message: verifyError };
+        target = "profile";
+      }
+      if (connected || error || verified || verifyError) {
+        for (const key of ["connected", "error", "verified", "verify_error"]) params.delete(key);
+        window.history.replaceState({}, "", url.toString());
+        setNotices(next);
+      }
+      if (target) setSheet(target);
+    });
+    return () => {
+      active = false;
+    };
+  }, [reloadConnections, refreshStats]);
+
+  const open = useCallback((id: SheetId) => setSheet(id), []);
+  const close = useCallback(() => {
+    if (busy) return;
+    setSheet(null);
+    setNotices({});
+  }, [busy]);
+
+  if (isLoading || !user) {
+    return (
+      <HubPage title="Account" width="narrow">
+        <HubSkeleton variant="hero" />
+      </HubPage>
+    );
+  }
+
+  const linked = data.connections ? PROVIDERS.filter((p) => data.connections?.[p.id]?.isLinked) : null;
+  const ring = securityRing({
+    emailVerified: user.verificationStatus ? user.verificationStatus === "VERIFIED" : null,
+    hasPassword: user.hasPassword ?? null,
+    providerLinked: simple || !linked ? null : linked.length > 0,
+    sessionCount: simple || !data.sessions ? null : data.sessions.length,
+  });
+  const visibleSheet = sheet && !(simple && SIMPLE_HIDDEN.includes(sheet)) ? sheet : null;
+  const verified = user.verificationStatus === "VERIFIED";
+  const profileLevel = data.privacyLoaded ? privacyLevelLabel(data.privacy.profileVisibility) : "";
+
   return (
-    <div className={styles.hubContainer}>
-      <div className={styles.topGlow} aria-hidden="true" />
+    <HubPage title="Account" width="narrow">
+      <AccountHero user={user} ring={ring} onOpen={open} />
 
-      <div className={styles.contentWrapper}>
-        {/* Navigation & Header */}
-        <div>
-          <BackToSettings />
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-4 mb-6">
-            <div>
-              <span data-simple-hide className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-bold tracking-widest text-[var(--accent)] uppercase mb-2 ${styles.chip}`}>
-                <Shield className="w-3.5 h-3.5" />
-                <span>Config → Account</span>
-              </span>
-              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif uppercase tracking-wider text-[var(--ink)]">
-                Account Settings
-              </h1>
-              <p data-simple-text="secondary" className="text-sm text-[var(--muted)] mt-1 max-w-xl">
-                Manage your scholar identity, security credentials, privacy permissions, and device sessions.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Quick-Jump Section Navigation */}
-        <div data-simple-hide className="flex flex-wrap items-center gap-2 pb-3 mb-6">
-          <a
-            href="#identity"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
-          >
-            Identity
-          </a>
-          <a
-            href="#security"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
-          >
-            Security
-          </a>
-          <a
-            href="#privacy"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
-          >
-            Privacy
-          </a>
-          <a
-            href="#connections"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
-          >
-            Connected
-          </a>
-          <a
-            href="#sessions"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-[var(--sub-surface)] border border-[var(--sub-border)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line)] shrink-0 whitespace-nowrap"
-          >
-            Sessions
-          </a>
-          <a
-            href="#danger"
-            className="px-3.5 py-1.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider transition-colors bg-red-500/10 border border-red-500/30 text-red-400 hover:border-red-500 shrink-0 whitespace-nowrap"
-          >
-            Danger Zone
-          </a>
-        </div>
-
-        {/* Section Cards */}
-        <div className="flex flex-col gap-6">
-          <SettingsSectionCard
-            id="identity"
-            title="Account Information"
-            description="Manage your basic profile details, email address, and personal information."
-            icon={<User className="w-5 h-5" />}
-          >
-            <AccountInformation />
-          </SettingsSectionCard>
-
-          <SettingsSectionCard
-            id="security"
-            title="Security"
-            description="Update your password, configure two-factor authentication, and secure your account."
-            icon={<Lock className="w-5 h-5" />}
-          >
-            <SecurityInformation />
-          </SettingsSectionCard>
-
-          <SimpleHide>
-          <SettingsSectionCard
-            id="privacy"
-            title="Privacy"
-            description="Control who can see your profile, stats, and achievements."
-            icon={<Shield className="w-5 h-5" />}
-          >
-            <PrivacyInformation />
-          </SettingsSectionCard>
-          </SimpleHide>
-
-          <SimpleHide>
-          <SettingsSectionCard
-            id="connections"
-            title="Connected Accounts"
-            description="Manage your linked social accounts and third-party integrations."
-            icon={<Link2 className="w-5 h-5" />}
-          >
-            <ConnectedAccounts />
-          </SettingsSectionCard>
-          </SimpleHide>
-
-          <SimpleHide>
-          <SettingsSectionCard
-            id="sessions"
-            title="Sessions"
-            description="Manage devices that are currently logged into your account."
-            icon={<Monitor className="w-5 h-5" />}
-          >
-            <SessionsInformation />
-          </SettingsSectionCard>
-          </SimpleHide>
-
-          <SettingsSectionCard
-            id="danger"
-            title="Danger Zone"
-            description="Irreversible actions regarding your account data and access."
-            icon={<AlertTriangle className="w-5 h-5" />}
-            danger={true}
-          >
-            <DangerZone />
-          </SettingsSectionCard>
-        </div>
+      <div className={styles.tiles}>
+        <Tile
+          icon={<User size={22} />}
+          name="Profile"
+          tone={user.verificationStatus ? (verified ? "ok" : "warn") : undefined}
+          status={user.verificationStatus ? (verified ? "Verified" : "Unverified") : undefined}
+          statusText={user.verificationStatus ? (verified ? "Verified" : "Unverified") : undefined}
+          onClick={() => open("profile")}
+        />
+        <Tile
+          icon={<Lock size={22} />}
+          name="Security"
+          status={ring.total > 0 ? <span data-instrument>{`${ring.passed}/${ring.total}`}</span> : undefined}
+          statusText={ring.total > 0 ? `${ring.passed} of ${ring.total}` : undefined}
+          onClick={() => open("security")}
+        />
+        {simple ? null : (
+          <>
+            <Tile icon={<Shield size={22} />} name="Privacy" status={profileLevel || undefined} statusText={profileLevel || undefined} onClick={() => open("privacy")} />
+            <Tile
+              icon={<Link2 size={22} />}
+              name="Connected"
+              status={
+                linked ? (
+                  linked.length > 0 ? (
+                    <span className={styles.logos}>{linked.map((p) => <span key={p.id}>{p.icon(16)}</span>)}</span>
+                  ) : (
+                    "None"
+                  )
+                ) : undefined
+              }
+              statusText={linked ? (linked.length > 0 ? linked.map((p) => p.name).join(", ") : "None") : undefined}
+              onClick={() => open("connected")}
+            />
+            <Tile
+              icon={<Monitor size={22} />}
+              name="Devices"
+              status={data.sessions ? <span data-instrument>{data.sessions.length}</span> : undefined}
+              statusText={data.sessions ? String(data.sessions.length) : undefined}
+              onClick={() => open("devices")}
+            />
+          </>
+        )}
+        <Tile icon={<TriangleAlert size={22} />} name="Danger" tone="danger" onClick={() => open("danger")} />
       </div>
-    </div>
+
+      <HubSheet open={visibleSheet !== null} onClose={close} title={visibleSheet ? SHEET_TITLES[visibleSheet] : ""}>
+        {visibleSheet === "profile" ? <AccountInformation notice={notices.profile} onBusyChange={setBusy} /> : null}
+        {visibleSheet === "security" ? <SecurityInformation onBusyChange={setBusy} onDone={() => setSheet(null)} /> : null}
+        {visibleSheet === "privacy" ? <PrivacyInformation data={data} onBusyChange={setBusy} /> : null}
+        {visibleSheet === "connected" ? <ConnectedAccounts data={data} notice={notices.connected} onBusyChange={setBusy} /> : null}
+        {visibleSheet === "devices" ? <SessionsInformation data={data} onBusyChange={setBusy} /> : null}
+        {visibleSheet === "danger" ? <DangerZone onBusyChange={setBusy} /> : null}
+      </HubSheet>
+    </HubPage>
   );
 }
 

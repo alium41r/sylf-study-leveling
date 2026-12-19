@@ -1,0 +1,524 @@
+/* Studio: image-first gallery and a scene editor in a sheet. Phone first; Aloft tokens only. */
+.rail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.rail > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.rail > :first-child::-webkit-scrollbar {
+  display: none;
+}
+.rail > :first-child > * {
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.gallery > li {
+  min-width: 0;
+}
+.scene,
+.uploadTile {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--aloft-sunken, var(--surface-2));
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  cursor: pointer;
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
+  -webkit-tap-highlight-color: transparent;
+}
+.scene:active,
+.uploadTile:active {
+  transform: scale(0.97);
+}
+.scene:focus-visible,
+.uploadTile:focus-visible,
+.placeCell:focus-visible,
+.liveSwitch:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+.scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scene[data-inactive="true"] img {
+  opacity: 0.45;
+}
+.sceneName {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 18px 10px 8px;
+  font-family: var(--aloft-font-voice);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: left;
+  color: #fff;
+  background: linear-gradient(transparent, color-mix(in oklab, black 70%, transparent));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.off {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: #fff;
+  background: color-mix(in oklab, black 60%, transparent);
+  border-radius: 50%;
+}
+.uploadTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--accent-text, var(--accent-primary));
+  background: var(--accent-primary-dim, var(--surface-1));
+  border-style: dashed;
+  border-color: var(--accent-primary-mid, var(--aloft-border-color));
+}
+.uploadTile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Editor and forms */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--aloft-sunken, var(--surface-2));
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+}
+.canvas > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.focalTarget {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+.focalDot {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  color: var(--accent-contrast, #fff);
+  background: var(--accent-primary);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in oklab, black 40%, transparent);
+  pointer-events: none;
+}
+.timerGhost {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  width: 30%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: color-mix(in oklab, black 45%, transparent);
+  border: 2px dashed #fff;
+  border-radius: var(--aloft-radius-md, var(--aloft-radius-lg));
+  pointer-events: none;
+  transition: left var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.timerGhost[data-side="left"] {
+  left: 6%;
+}
+.timerGhost[data-side="center"] {
+  left: 35%;
+}
+.timerGhost[data-side="right"] {
+  left: 64%;
+}
+.canvasClose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: #fff;
+  background: color-mix(in oklab, black 60%, transparent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.placement {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.placeCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+}
+.placeCell[aria-checked="true"] {
+  color: var(--text-primary);
+  background: var(--accent-primary-dim, var(--surface-2));
+  border-color: var(--accent-primary);
+}
+.miniScreen {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 56px;
+  aspect-ratio: 16 / 9;
+  background: var(--aloft-sunken, var(--surface-2));
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: 4px;
+}
+.miniScreen i {
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  width: 30%;
+  background: var(--accent-primary);
+  border-radius: 2px;
+}
+.miniScreen[data-side="left"] i {
+  left: 8%;
+}
+.miniScreen[data-side="center"] i,
+.miniScreen[data-side="auto"] i {
+  left: 35%;
+}
+.miniScreen[data-side="right"] i {
+  left: 62%;
+}
+.miniScreen[data-side="auto"] i {
+  opacity: 0.45;
+  outline: 1px dashed var(--accent-primary);
+  background: transparent;
+}
+
+.toolRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  font-weight: 600;
+}
+.liveSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-full);
+  cursor: pointer;
+}
+.liveSwitch[aria-checked="true"] {
+  color: var(--accent-text, var(--accent-primary));
+  border-color: var(--accent-primary);
+}
+.orderBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.orderNum {
+  min-width: 3ch;
+  text-align: center;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.select select {
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+}
+
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 140px;
+  padding: 16px;
+  text-align: center;
+  color: var(--accent-text, var(--accent-primary));
+  background: var(--accent-primary-dim, var(--surface-1));
+  border: 2px dashed var(--accent-primary-mid, var(--aloft-border-color));
+  border-radius: var(--aloft-radius-lg);
+  cursor: pointer;
+}
+.drop small {
+  color: var(--text-secondary);
+}
+.drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pair figure {
+  margin: 0;
+  min-width: 0;
+}
+.frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  color: var(--text-secondary);
+  background: var(--aloft-sunken, var(--surface-2));
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+}
+.frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-full);
+}
+.pill[data-ok="true"] {
+  color: var(--status-green);
+}
+.pill[data-ok="warn"] {
+  color: var(--status-gold);
+}
+.pill[data-ok="bad"] {
+  color: var(--status-red);
+}
+
+.notice,
+.warn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  color: var(--status-red);
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-control);
+}
+.warn {
+  color: var(--status-gold);
+  padding: 0;
+  background: none;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.footer > button {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+.footer > button[aria-label^="Delete "] {
+  flex: 0 0 44px;
+}
+.dangerBtn {
+  color: var(--status-red);
+}
+.dangerSolid.dangerSolid {
+  color: #fff;
+  background: var(--status-red);
+  border-color: var(--status-red);
+}
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--aloft-sunken, var(--surface-2));
+  border: var(--aloft-border-plane) solid var(--status-red);
+  border-radius: var(--aloft-radius-lg);
+}
+.confirm p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+  color: var(--status-red);
+}
+.spin {
+  animation: studioSpin 0.8s linear infinite;
+}
+@keyframes studioSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toast: sits above the mobile bottom nav */
+.toast {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--aloft-raised, var(--surface-1));
+  border: var(--aloft-border-raised) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  box-shadow: var(--aloft-shadow-float);
+}
+.toast svg {
+  flex: none;
+  color: var(--status-green);
+}
+
+@media (min-width: 640px) {
+  .gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .toast {
+    left: auto;
+    right: 24px;
+    bottom: 24px;
+    max-width: 24rem;
+  }
+}
+@media (min-width: 1024px) {
+  .gallery {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .uploadTile,
+  .timerGhost {
+    transition: none;
+  }
+  .spin {
+    animation: none;
+  }
+}

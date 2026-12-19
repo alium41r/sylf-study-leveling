@@ -159,8 +159,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Alerts & Notifications")).toBeDefined();
-      expect(screen.getByText("Master System Alerts")).toBeDefined();
+      expect(screen.getByRole("heading", { name: "Alerts" })).toBeDefined();
     }, { timeout: 3000 });
   });
 
@@ -210,7 +209,7 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { level: 1, name: /^Account( Settings)?$/i })).toBeDefined();
-      expect(screen.getByText("Account Information")).toBeDefined();
+      expect(screen.getByRole("button", { name: "Profile" })).toBeDefined();
     }, { timeout: 3000 });
   });
 

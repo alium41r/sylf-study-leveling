@@ -1,0 +1,723 @@
+/* Stats: study clock hero + calm bento. Aloft tokens only; mobile first. */
+
+.start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  background: var(--accent-primary);
+  color: var(--accent-contrast, var(--text-primary));
+  font-family: var(--aloft-font-interface);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.start:active {
+  transform: scale(0.96);
+}
+.start:focus-visible,
+.open:focus-visible,
+.legendDot:focus-visible,
+.barButton:focus-visible,
+.clock:focus-visible,
+.invest:focus-visible,
+.more button:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--accent-primary));
+  outline-offset: 2px;
+}
+
+/* ─── Hero ──────────────────────────────────────────────────────────────── */
+.hero.hero {
+  gap: 12px;
+}
+.heroBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-width: 0;
+}
+.clockWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.clock {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.clockSvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.clockTrack {
+  fill: none;
+  stroke: var(--aloft-border-color);
+  stroke-width: 1;
+}
+.wedge {
+  stroke: var(--accent-primary);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition:
+    opacity var(--aloft-duration-settle) var(--aloft-ease-settle),
+    stroke-width var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.wedgeEmpty {
+  stroke: var(--text-secondary);
+}
+.wedgePicked {
+  stroke-width: 10;
+  opacity: 1 !important;
+}
+.clockArc {
+  fill: none;
+  stroke: var(--accent-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.clockNow {
+  fill: var(--text-primary);
+}
+.mark {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.clockCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.clockCenter strong {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
+  font-size: clamp(1.25rem, 6.4vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+}
+.clockCenter span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--aloft-radius-full);
+  background: var(--accent-primary-dim, var(--aloft-sunken));
+  color: var(--accent-text, var(--accent-primary));
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Daily bars */
+.rhythm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.readout strong {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+.readout span {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bars {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 140px;
+  min-width: 0;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--aloft-border-color);
+}
+.barButton {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.bar {
+  display: block;
+  width: 100%;
+  border-radius: var(--aloft-radius-xs, 2px);
+  background: var(--accent-primary);
+  opacity: 0.45;
+  transition:
+    opacity var(--aloft-duration-settle) var(--aloft-ease-settle),
+    height var(--aloft-duration-glide, 240ms) var(--aloft-ease-glide, ease-out);
+}
+.todayBar {
+  opacity: 0.8;
+}
+.barButton[aria-pressed="true"] .bar {
+  opacity: 1;
+}
+
+/* ─── Bento ─────────────────────────────────────────────────────────────── */
+.level.level {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-block: 20px;
+}
+.rank {
+  font-family: var(--aloft-font-voice);
+  font-size: clamp(2rem, 11vw, 2.8rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+}
+.levelNo {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.xpLine {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.xpLine small {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -12px -10px -12px 0;
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  color: var(--accent-text, var(--accent-primary));
+}
+.questBody {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.ringNo {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.counts svg {
+  flex-shrink: 0;
+  color: var(--accent-text, var(--accent-primary));
+}
+.counts span:nth-child(3) svg {
+  color: var(--status-danger, var(--text-secondary));
+}
+
+/* Subjects */
+.subjectBody {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.donut {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(38vw, 140px);
+  aspect-ratio: 1;
+}
+.donutSvg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.segment {
+  fill: none;
+  cursor: pointer;
+  transition:
+    opacity var(--aloft-duration-settle) var(--aloft-ease-settle),
+    stroke-width var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.donutCenter {
+  position: absolute;
+  inset: 22%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  min-width: 0;
+}
+.donutCenter strong {
+  max-width: 100%;
+  font-family: var(--aloft-font-voice);
+  font-size: 0.85rem;
+  line-height: 1.15;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.donutCenter span {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0;
+  min-width: 0;
+}
+.legendDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.legendDot i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.legendDot[aria-pressed="true"] i {
+  transform: scale(1.4);
+}
+
+/* Sessions strip */
+.strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 64px;
+  min-width: 0;
+}
+.strip i {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: var(--aloft-radius-xs, 2px);
+  opacity: 0.9;
+}
+.stripMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.stripMeta strong {
+  font-size: 1.25rem;
+  color: var(--text-primary);
+}
+.stripMeta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Sessions sheet */
+.sheetList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.longest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.longest strong {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.sessionRow {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-md);
+}
+.sessionRow > i {
+  align-self: stretch;
+  border-radius: var(--aloft-radius-full);
+}
+.sessionMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sessionMain strong {
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sessionMain small {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sessionPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.sessionRow time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sessionRow time small {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.sessionDuration {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.more button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Attributes */
+.radarTile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.radar {
+  width: min(34vw, 120px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+}
+.radarIdle {
+  color: var(--text-secondary);
+}
+.radarGrid {
+  fill: none;
+  stroke: var(--aloft-border-color);
+  stroke-width: 0.8;
+}
+.radarShape {
+  fill: var(--accent-primary);
+  fill-opacity: 0.3;
+  stroke: var(--accent-primary);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.balances {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.balances span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.attributesBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.attributeToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.capChip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--aloft-radius-full);
+  background: var(--aloft-sunken, var(--surface-2));
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.feedback {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--aloft-radius-md);
+  background: var(--accent-primary-dim, var(--aloft-sunken));
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+.attributesList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.attribute {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--aloft-sunken, var(--surface-2));
+  border-radius: var(--aloft-radius-md);
+}
+.attributeTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.attributeTitle h3 {
+  margin: 0;
+  font-family: var(--aloft-font-voice);
+  font-size: 1.05rem;
+}
+.attributeTitle span {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.attributeTitle small {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.track {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--aloft-radius-full);
+  background: var(--aloft-border-color);
+}
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-primary);
+}
+.perk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+.perk > span {
+  display: inline-flex;
+  gap: 3px;
+}
+.perk i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aloft-border-color);
+}
+.perk i.pipOn {
+  background: var(--accent-primary);
+}
+.ladder {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+.invest {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  background: var(--accent-primary);
+  color: var(--accent-contrast, var(--text-primary));
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.invest:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (min-width: 640px) {
+  .level.level {
+    grid-row: span 3;
+  }
+  .attributesList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .donut {
+    width: 150px;
+  }
+  .radar {
+    width: 130px;
+  }
+}
+@media (min-width: 768px) {
+  .heroBody {
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+  }
+  .bars {
+    height: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start,
+  .wedge,
+  .bar,
+  .segment,
+  .legendDot i {
+    transition: none;
+  }
+}

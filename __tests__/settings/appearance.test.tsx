@@ -31,7 +31,15 @@ function renderStudio() {
   );
 }
 
-const tile = (name: string) => screen.getByRole("radio", { name: new RegExp(`^${name}\\.`) });
+const themes = () => within(screen.getByRole("radiogroup", { name: "Themes" }));
+const dot = (name: string) => themes().getByRole("radio", { name: new RegExp(`^${name}$`) });
+/** Swipe to a theme (previews it on the stage only), then press Use. */
+async function use(name: string) {
+  fireEvent.click(dot(name));
+  await waitFor(() => expect(dot(name).getAttribute("aria-checked")).toBe("true"));
+  const button = screen.queryByRole("button", { name: "Use" });
+  if (button) fireEvent.click(button);
+}
 
 describe("Appearance → Theme Studio", () => {
   beforeEach(() => {
@@ -47,36 +55,46 @@ describe("Appearance → Theme Studio", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the Appearance page with all seven Sylf Native presets", async () => {
+  it("shows the Appearance page with all seven Sylf Native presets as a carousel", async () => {
     renderStudio();
     await waitFor(() => expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined());
-    const gallery = screen.getByRole("radiogroup", { name: "Themes" });
-    for (const id of PRESET_ORDER) {
-      expect(within(gallery).getByRole("radio", { name: new RegExp(`^${THEME_PRESETS[id].name}\\.`) })).toBeDefined();
-    }
+    for (const id of PRESET_ORDER) expect(dot(THEME_PRESETS[id].name)).toBeDefined();
     expect(PRESET_ORDER).toHaveLength(7);
+    expect(screen.getByRole("group", { name: "Theme previews" })).toBeDefined();
     expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
-    expect(screen.getByText(/Back to System Hub/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
   });
 
-  it("wears Sylf Signature by default and recolors the whole document when a preset is chosen", async () => {
+  it("shows five visual groups that cover the axes", async () => {
     renderStudio();
-    await waitFor(() => expect(tile("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    const groups = await screen.findByRole("group", { name: "Customise" });
+    expect(within(groups).getAllByRole("button").map((button) => button.lastElementChild?.textContent)).toEqual(["Colour", "Shape", "Type", "Motion", "Comfort"]);
+  });
+
+  it("wears Sylf Signature by default; swiping previews a theme and only Use applies it", async () => {
+    renderStudio();
+    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("button", { name: "Active" })).toBeDefined();
     expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.signature.axes.shape);
 
-    fireEvent.click(tile("Voxel"));
-    await waitFor(() => expect(tile("Voxel").getAttribute("aria-checked")).toBe("true"));
-    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.voxel.axes.shape);
+    fireEvent.click(dot("Voxel"));
+    await waitFor(() => expect(dot("Voxel").getAttribute("aria-checked")).toBe("true"));
+    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.signature.axes.shape);
+    expect(getAloftStore().getSnapshot().preference.themeId).toBe("signature");
+
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    await waitFor(() => expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.voxel.axes.shape));
     expect(root().getAttribute("data-aloft-marker")).toBe(THEME_PRESETS.voxel.axes.marker);
     expect(root().style.getPropertyValue("--aloft-accent")).not.toBe("");
     expect(getAloftStore().getSnapshot().preference.themeId).toBe("voxel");
+    expect(screen.getByRole("button", { name: "Active" })).toBeDefined();
   });
 
   it("applies every preset through the same path, with no per-theme branching in the page", async () => {
     renderStudio();
     await waitFor(() => expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined());
     for (const id of PRESET_ORDER) {
-      fireEvent.click(tile(THEME_PRESETS[id].name));
+      await use(THEME_PRESETS[id].name);
       await waitFor(() => expect(root().getAttribute("data-aloft-material")).toBe(THEME_PRESETS[id].axes.material));
       expect(root().getAttribute("data-aloft-density")).toBe(THEME_PRESETS[id].axes.density);
     }
@@ -95,26 +113,48 @@ describe("Appearance → Theme Studio", () => {
 
   it("undoes and redoes a change", async () => {
     renderStudio();
-    await waitFor(() => expect(tile("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
-    fireEvent.click(tile("Cozy"));
-    await waitFor(() => expect(tile("Cozy").getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    await use("Cozy");
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy"));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(tile("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("signature"));
+    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
-    await waitFor(() => expect(tile("Cozy").getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy"));
+    await waitFor(() => expect(dot("Cozy").getAttribute("aria-checked")).toBe("true"));
   });
 
   it("starts a chosen preset from its own look, and undo brings the customization back", async () => {
     renderStudio();
     await screen.findByRole("radiogroup", { name: "Themes" });
-    fireEvent.click(tile("Studio"));
+    await use("Studio");
     act(() => getAloftStore().tweak({ accentHex: "#ff3366" }));
     await waitFor(() => expect(getAloftStore().getSnapshot().preference.overrides.accentHex).toBe("#ff3366"));
-    fireEvent.click(tile("Cozy"));
-    await waitFor(() => expect(tile("Cozy").getAttribute("aria-checked")).toBe("true"));
+    await use("Cozy");
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy"));
     expect(getAloftStore().getSnapshot().preference.overrides.accentHex).toBeUndefined();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(getAloftStore().getSnapshot().preference.overrides.accentHex).toBe("#ff3366"));
+  });
+
+  it("opens a group as visual choices and applies a choice", async () => {
+    renderStudio();
+    const groups = await screen.findByRole("group", { name: "Customise" });
+    fireEvent.click(within(groups).getByRole("button", { name: "Shape" }));
+    const corners = await screen.findByRole("radiogroup", { name: "Corners" });
+    fireEvent.click(within(corners).getByRole("radio", { name: "Block" }));
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.overrides.shape).toBe("block"));
+  });
+
+  it("saves the current look under a name and shows it as a new theme", async () => {
+    renderStudio();
+    fireEvent.click(await screen.findByRole("button", { name: "Save theme" }));
+    fireEvent.change(await screen.findByLabelText("Theme name"), { target: { value: "Midnight oil" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.saved.map((theme) => theme.name)).toEqual(["Midnight oil"]));
+    await waitFor(() => expect(dot("Midnight oil").getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("button", { name: "Rename Midnight oil" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Delete Midnight oil" })).toBeDefined();
   });
 
   it("migrates the legacy theme, background and mode keys once, then stops reading them", () => {

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
   FOCUS_TIMER_CUSTOMIZATION_EVENT,
@@ -20,7 +20,8 @@ import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerL
 import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundRenderer";
 import type { FocusTimerLayoutProps } from "@/app/focus/components/FocusTimerLayoutProps";
 import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
-import { TimerLayoutSettings } from "@/app/settings/focus-backgrounds/components/TimerLayoutSettings";
+import { TimerAdjust } from "@/app/settings/focus-backgrounds/components/TimerAdjust";
+import { PlacementGrid } from "@/app/settings/focus-backgrounds/components/PlacementGrid";
 import { PresetEditor } from "@/app/settings/focus-backgrounds/components/PresetEditor";
 import type { UseFocusBackgroundReturn } from "@/app/focus/hooks/useFocusBackground";
 import type { FocusBackgroundClient } from "@/lib/focus-background-client";
@@ -258,70 +259,56 @@ describe("Focus Room dock and backdrop", () => {
 });
 
 describe("System Hub → Backdrops controls", () => {
-  const backdrops = [
-    {
-      key: "classic",
-      name: "Classic Sylf",
-      source: "classic" as const,
-      category: "Sylf original",
-      url: null,
-      layout: "classic",
-      position: "center",
-      focalX: 0.5,
-      focalY: 0.5,
-    },
-    {
-      key: "official:9",
-      name: "Quiet forest",
-      source: "official" as const,
-      category: "Landscapes",
-      url: "/forest.webp",
-      layout: "classic",
-      position: "auto",
-      focalX: 0.7,
-      focalY: 0.4,
-    },
-  ];
-
   function Harness({ onChange }: { onChange: (value: FocusTimerCustomization) => void }) {
     const [customization, setCustomization] = useState(DEFAULT_FOCUS_TIMER_CUSTOMIZATION);
-    const environment = {
-      timerCustomization: customization,
-      updateTimerCustomization: (update: (current: FocusTimerCustomization) => FocusTimerCustomization) => {
-        const next = update(customization);
-        setCustomization(next);
-        onChange(next);
-      },
-    } as unknown as UseFocusBackgroundReturn;
-    return <TimerLayoutSettings environment={environment} backdrops={backdrops} activeKey="official:9" />;
+    const [surface, setSurface] = useState<"solo" | "room">("solo");
+    const settings = customization[surface];
+    const change = (next: FocusTimerCustomization) => {
+      setCustomization(next);
+      onChange(next);
+    };
+    const placement = resolveTimerPlacement(settings, { layoutKey: "classic", position: "left", focalX: 0.7 });
+    return (
+      <div>
+        <button onClick={() => setSurface("room")}>Room surface</button>
+        <output data-testid="placement" data-align={placement.align} data-height={placement.height} />
+        <PlacementGrid
+          align={placement.align}
+          height={placement.height}
+          onPlace={(align, height) => change(withSurfaceSettings(customization, surface, { align, height }))}
+        />
+        <TimerAdjust
+          surface={surface}
+          settings={settings}
+          roomOwnKey="official:9"
+          onChange={(patch) => change(withSurfaceSettings(customization, surface, patch))}
+          onReset={() => change({ ...customization, [surface]: surface === "room" ? DEFAULT_FOCUS_TIMER_CUSTOMIZATION.room : DEFAULT_FOCUS_TIMER_CUSTOMIZATION.solo })}
+        />
+      </div>
+    );
   }
 
   it("edits the Focus timer and the Focus Room separately and resets each", () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
-    const preview = screen.getByTestId("timer-layout-preview");
-    expect(preview).toHaveAttribute("data-surface", "solo");
-    expect(preview).toHaveAttribute("data-timer-align", "left");
+    const placement = screen.getByTestId("placement");
+    expect(placement).toHaveAttribute("data-align", "left");
 
-    fireEvent.click(within(screen.getByRole("group", { name: "Timer side" })).getByRole("button", { name: "Right" }));
-    fireEvent.change(screen.getByLabelText("Timer size"), { target: { value: "1.15" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Middle right" }));
+    fireEvent.change(screen.getByLabelText("Size"), { target: { value: "1.15" } });
     fireEvent.change(screen.getByLabelText("Dim"), { target: { value: "0.3" } });
     let latest = onChange.mock.lastCall![0] as FocusTimerCustomization;
-    expect(latest.solo).toMatchObject({ align: "right", size: 1.15, dim: 0.3 });
+    expect(latest.solo).toMatchObject({ align: "right", height: "middle", size: 1.15, dim: 0.3 });
     expect(latest.solo).not.toHaveProperty("style");
-    expect(screen.queryByText("Timer style")).toBeNull();
     expect(latest.room).toEqual(DEFAULT_FOCUS_TIMER_CUSTOMIZATION.room);
-    expect(preview).toHaveAttribute("data-timer-align", "right");
+    expect(placement).toHaveAttribute("data-align", "right");
 
-    fireEvent.click(screen.getByRole("button", { name: "Focus Room" }));
-    expect(preview).toHaveAttribute("data-surface", "room");
-    expect(preview).toHaveAttribute("data-timer-height", "bottom");
-    expect(screen.getByTestId("room-layout-preview")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Room backdrop"), { target: { value: "classic" } });
-    fireEvent.click(within(screen.getByRole("group", { name: "Timer height" })).getByRole("button", { name: "Top" }));
+    fireEvent.click(screen.getByRole("button", { name: "Room surface" }));
+    expect(placement).toHaveAttribute("data-height", "bottom");
+    fireEvent.click(screen.getByRole("radio", { name: "Own" }));
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Bottom centre" }), { key: "ArrowUp" });
     latest = onChange.mock.lastCall![0] as FocusTimerCustomization;
-    expect(latest.room).toMatchObject({ backdrop: "classic", height: "top" });
-    expect(screen.getByText("Dim and blur apply to image backdrops.")).toBeInTheDocument();
+    expect(latest.room).toMatchObject({ backdrop: "official:9", height: "middle" });
 
     fireEvent.click(screen.getByRole("button", { name: "Reset Focus Room" }));
     latest = onChange.mock.lastCall![0] as FocusTimerCustomization;
@@ -355,11 +342,10 @@ describe("System Hub → Backdrops controls", () => {
     // Framing is no longer a choice: only the timer position is offered.
     expect(screen.queryByText("Timer style")).toBeNull();
     for (const name of ["Classic", "Anime", "Landscape", "Fantasy"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
+      expect(screen.queryByRole("radio", { name })).toBeNull();
     }
-    expect(screen.getByText("Timer position")).toBeInTheDocument();
-    expect(screen.getByText(/Sylf.s original: automatic placement\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Right/ }));
+    expect(screen.getByRole("radiogroup", { name: "Timer position" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Right" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({ position: "right" });
     unmount();

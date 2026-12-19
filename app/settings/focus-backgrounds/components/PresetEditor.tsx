@@ -1,16 +1,12 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Official assets use the existing direct image delivery flow. */
-import { useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, Crosshair, RotateCcw } from "lucide-react";
-import { AppearanceDialog } from "../../components/AppearanceDialog";
-import { FocusTimerLayoutPreview } from "@/app/focus/components/FocusTimerLayoutPreview";
-import {
-  VALID_TIMER_POSITIONS,
-  type FocusTimerPosition,
-} from "@/lib/focus-background-types";
+import { useState } from "react";
+import { Check, RotateCcw } from "lucide-react";
+import { Button, Segmented } from "@/app/components/aloft/ui";
+import { HubSheet } from "../../components/hub";
+import type { FocusTimerPosition } from "@/lib/focus-background-types";
 import type { BackdropComposition, PresetOverride } from "@/lib/focus-timer-customization";
-import hub from "../../components/MainHub.module.css";
+import { FocalPicker } from "./FocalPicker";
 import styles from "./Backdrops.module.css";
 
 export interface PresetEditorTarget {
@@ -24,7 +20,13 @@ export interface PresetEditorTarget {
   customised: boolean;
 }
 
-const round = (value: number) => Number(Math.max(0, Math.min(1, value)).toFixed(2));
+const POSITIONS: FocusTimerPosition[] = ["auto", "left", "center", "right"];
+const POSITION_LABELS: Record<FocusTimerPosition, string> = {
+  auto: "Auto",
+  left: "Left",
+  center: "Centre",
+  right: "Right",
+};
 
 /** Customise a built-in backdrop's timer placement and focal point, on this device. */
 export function PresetEditor({
@@ -41,23 +43,7 @@ export function PresetEditor({
   const [focalY, setFocalY] = useState(preset.current.focalY);
   const hasImage = Boolean(preset.url);
 
-  const selectPoint = (event: MouseEvent<HTMLButtonElement>) => {
-    if (event.detail === 0 || !hasImage) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    setFocalX(round((event.clientX - rect.left) / rect.width));
-    setFocalY(round((event.clientY - rect.top) / rect.height));
-  };
-  const movePoint = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (!hasImage || !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    event.preventDefault();
-    const step = event.shiftKey ? 0.1 : 0.02;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight")
-      setFocalX((value) => round(value + (event.key === "ArrowLeft" ? -step : step)));
-    else setFocalY((value) => round(value + (event.key === "ArrowUp" ? -step : step)));
-  };
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  const save = () => {
     const { original } = preset;
     const override: PresetOverride = {};
     if (position !== original.position) override.position = position;
@@ -70,108 +56,67 @@ export function PresetEditor({
   };
 
   return (
-    <AppearanceDialog title={`Customise ${preset.name}`} onClose={onClose}>
-      <form onSubmit={submit} className={styles.editorForm} data-testid="preset-editor">
-        <div className={styles.editorBody}>
-          <div className={styles.editorCanvas}>
-            <div className={`${styles.focalPreview} ${hasImage ? "" : styles.classic}`}>
-              {hasImage ? (
-                <img
-                  src={preset.url!}
-                  alt=""
-                  style={{ objectPosition: `${focalX * 100}% ${focalY * 100}%` }}
-                />
-              ) : (
-                <span className={styles.classicAura} aria-hidden="true" />
-              )}
-              <FocusTimerLayoutPreview
-                layoutKey={preset.current.layoutKey}
-                timerPosition={position}
-                focalX={focalX}
-                focalY={focalY}
-                scenic={hasImage}
-                subjectName="Your study session"
-              />
-              {hasImage && (
-                <>
-                  <button
-                    type="button"
-                    className={styles.focalHit}
-                    onClick={selectPoint}
-                    onKeyDown={movePoint}
-                    aria-label="Artwork focal point. Click or use arrow keys to reposition."
-                    aria-describedby="preset-focal-coordinates"
-                  />
-                  <i className={styles.reticle} style={{ left: `${focalX * 100}%`, top: `${focalY * 100}%` }}>
-                    <Crosshair size={18} />
-                  </i>
-                </>
-              )}
-            </div>
-            <div className={styles.focalHelp}>
-              <p>
-                {hasImage ? "Keep the important part in view." : "Classic Sylf has no artwork to frame."}
-                <small>
-                  {hasImage
-                    ? "Click the image or use arrow keys to set its focal point."
-                    : "Choose where its timer sits."}
-                </small>
-              </p>
-            </div>
-            <p id="preset-focal-coordinates" className={styles.imageMeta}>
-              {hasImage
-                ? `Focal point ${Math.round(focalX * 100)}%, ${Math.round(focalY * 100)}% · saved on this device`
-                : "Saved on this device"}
-            </p>
-          </div>
-          <fieldset className={styles.editorFields}>
-            <div>
-              <span className={styles.fieldLabel} id="preset-position-label">
-                Timer position
-              </span>
-              <div className={styles.positionOptions} role="group" aria-labelledby="preset-position-label">
-                {VALID_TIMER_POSITIONS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={position === value}
-                    onClick={() => setPosition(value)}
-                  >
-                    <i data-position={value} />
-                    <span>{value === "auto" ? "Automatic" : value[0].toUpperCase() + value.slice(1)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            <p className={hub.caption}>
-              Sylf&rsquo;s original: {preset.original.position === "auto" ? "automatic" : preset.original.position}{" "}
-              placement.
-            </p>
-          </fieldset>
-        </div>
-        <div className={styles.editorActions}>
+    <HubSheet
+      open
+      onClose={onClose}
+      title={`Customise ${preset.name}`}
+      size="wide"
+      footer={
+        <>
           {preset.customised && (
-            <button
-              type="button"
-              className={`${hub.secondaryButton} ${styles.restoreButton}`}
+            <Button
+              icon={<RotateCcw />}
               onClick={() => {
                 onSave(null);
                 onClose();
               }}
             >
-              <RotateCcw size={13} />
               Restore original
-            </button>
+            </Button>
           )}
-          <button type="button" className={hub.secondaryButton} onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className={hub.primaryButton}>
-            <Check size={14} />
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="solid" icon={<Check />} onClick={save}>
             Save
-          </button>
-        </div>
+          </Button>
+        </>
+      }
+    >
+      <form
+        className={styles.editorForm}
+        data-testid="preset-editor"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <FocalPicker
+          url={preset.url}
+          focalX={focalX}
+          focalY={focalY}
+          position={position}
+          interactive={hasImage}
+          describedBy="preset-focal-coordinates"
+          onChange={(x, y) => {
+            setFocalX(x);
+            setFocalY(y);
+          }}
+        />
+        {hasImage && (
+          <p id="preset-focal-coordinates" className={styles.editorMeta}>
+            <span>
+              {Math.round(focalX * 100)}% · {Math.round(focalY * 100)}%
+            </span>
+          </p>
+        )}
+        <fieldset className={styles.editorFields}>
+          <Segmented
+            label="Timer position"
+            value={position}
+            options={POSITIONS.map((value) => ({ value, label: POSITION_LABELS[value] }))}
+            onChange={setPosition}
+          />
+        </fieldset>
       </form>
-    </AppearanceDialog>
+    </HubSheet>
   );
 }

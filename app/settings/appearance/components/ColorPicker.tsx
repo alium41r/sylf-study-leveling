@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { contrast, hexToOklch, oklchToHex } from "@/lib/aloft";
 import { isValidHex, normalizeHex } from "@/lib/color-utils";
 import { Disclosure, Slider, TextField } from "@/app/components/aloft/ui";
-import styles from "./ThemeStudio.module.css";
+import styles from "./controls.module.css";
 
 export interface ColorPickerProps {
   label: string;
@@ -61,7 +61,7 @@ export function ColorPicker({ label, value, onPreview, onCommit, swatches, recen
 
   return (
     <div className={styles.picker}>
-      <div className={styles.pickerHead}><h3>{label}</h3>{note ? <small>{note}</small> : null}</div>
+      <div className={styles.pickerHead}><h3 title={note}>{label}</h3></div>
       <div className={styles.swatches} role="group" aria-label={`${label} colors`}>
         {shown.map((swatch) => {
           const selected = swatch.hex.toLowerCase() === value.toLowerCase();

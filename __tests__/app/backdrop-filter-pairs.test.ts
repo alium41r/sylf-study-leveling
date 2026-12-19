@@ -7,12 +7,6 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 
-// Fixed on the `hub-redesign` branch. Empty this list once that branch is merged.
-const FIXED_ELSEWHERE = new Set([
-  "app/components/ConfirmationModal.module.css",
-  "app/components/SettingsPanel.module.css",
-]);
-
 function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -43,7 +37,6 @@ describe("backdrop-filter declarations", () => {
     expect(files.length).toBeGreaterThan(0);
     const offenders = files.flatMap((path) => {
       const file = relative(ROOT, path).split(sep).join("/");
-      if (FIXED_ELSEWHERE.has(file)) return [];
       return collapsedPairs(readFileSync(path, "utf8")).map((line) => `${file}:${line}`);
     });
     expect(offenders, "Write only `backdrop-filter`; the build adds the -webkit- copy").toEqual([]);

@@ -1,4 +1,4 @@
-/* System Hub overlay: three calm cards (You, Style, Config) that fit one phone screen. */
+/* System Hub overlay: four even cards (Main, System, Style, Config), two by two, and one phone screen. */
 
 .hubBackdrop {
   --page: var(--surface-2, var(--bg-shadow));
@@ -32,7 +32,7 @@
   position: relative;
   z-index: 10;
   width: 100%;
-  max-width: 72rem;
+  max-width: 880px;
   flex-shrink: 0;
   margin: auto;
 }
@@ -42,9 +42,9 @@
   inset: 0;
   pointer-events: none;
   z-index: -1;
-  background: var(--overlay-bg, var(--bg-overlay));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--overlay-bg, var(--bg-overlay)) 80%, transparent);
+  /* Standard property only: the build adds the prefix, and drops this line when the prefix is written by hand. */
+  backdrop-filter: blur(20px);
 }
 
 /* ─── Close button ─────────────────────────────────────────── */
@@ -139,12 +139,6 @@
 
 .cols2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .cols3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cols4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-/* "You" is a 2x2 card on phones so no label is cut. */
-.categoryCard[data-group="you"] .categoryTiles {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
 
 /* ─── Tiles ────────────────────────────────────────────────── */
 .tile {
@@ -239,7 +233,7 @@
   vertical-align: middle;
 }
 
-/* ─── Tablet: two columns, the last card spans ─────────────── */
+/* ─── From 640px: two by two, the third tile spans its card ── */
 @media (min-width: 640px) {
   .hubBackdrop {
     padding-block: calc(24px + env(safe-area-inset-top, 0px)) calc(24px + env(safe-area-inset-bottom, 0px));
@@ -253,72 +247,57 @@
   }
 
   .headerWrapper {
-    margin-bottom: 20px;
+    margin-bottom: 24px;
   }
 
   .title {
-    font-size: 2rem;
+    font-size: 2.25rem;
   }
 
   .panelGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 18px;
   }
 
   .categoryCard {
-    padding: 14px;
-  }
-
-  .categoryCard:last-child:nth-child(odd),
-  .categoryWide {
-    grid-column: 1 / -1;
-  }
-
-  .tile {
-    min-height: 84px;
-  }
-}
-
-/* ─── Desktop: three equal columns in one row ──────────────── */
-@media (min-width: 1024px) {
-  .panelGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .categoryCard:last-child:nth-child(odd) {
-    grid-column: auto;
+    padding: 18px;
   }
 
   .categoryWide {
     grid-column: 1 / -1;
   }
 
-  /* "You" stays a 2x2 grid; Style and Config become full-width rows. */
-  .categoryCard[data-group="you"] .categoryTiles {
+  .categoryLabel {
+    margin-bottom: 12px;
+  }
+
+  .categoryTiles {
+    gap: 10px;
+  }
+
+  .cols3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .categoryCard[data-group="style"] .categoryTiles,
-  .categoryCard[data-group="config"] .categoryTiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .categoryCard[data-group="style"] .tile,
-  .categoryCard[data-group="config"] .tile {
+  .cols3 .tile:nth-child(3) {
+    grid-column: 1 / -1;
     flex-direction: row;
-    justify-content: flex-start;
     gap: 12px;
-    min-height: 52px;
-    padding-inline: 16px;
+    min-height: 56px;
   }
 
-  .categoryCard[data-group="you"] .tile {
-    min-height: 88px;
+  .tile {
+    min-height: 92px;
+    gap: 10px;
+  }
+
+  .tileLabel {
+    font-size: 0.875rem;
   }
 }
 
 /* ─── Super Simple: one calm, large list ───────────────────── */
-.panelGridSimple {
+.panelGrid.panelGridSimple {
   grid-template-columns: minmax(0, 1fr);
   max-width: 440px;
   margin-inline: auto;
@@ -329,7 +308,7 @@
   gap: 12px;
 }
 
-.categoryTilesSimple .tile {
+.categoryTiles.categoryTilesSimple .tile {
   flex-direction: row;
   justify-content: flex-start;
   gap: 16px;

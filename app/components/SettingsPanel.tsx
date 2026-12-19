@@ -6,7 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { lockPageScroll } from "../../lib/scroll-lock";
 import { motion, AnimatePresence } from "framer-motion";
-import { backdropVariants, modalDialogVariants } from "@/lib/motion";
+import { MOTION_DURATION, modalDialogVariants } from "@/lib/motion";
 import { SIMPLE_SETTINGS_SECTIONS } from "@/lib/super-simple";
 import { useSuperSimple } from "./super-simple";
 import styles from "./SettingsPanel.module.css";
@@ -23,8 +23,8 @@ interface SettingsTile {
 
 interface SettingsCategory {
   label: string;
-  /** Tiles per row on a phone. */
-  columns: 2 | 3 | 4;
+  /** Tiles per row on a phone. From 640px every card is two across, and a third tile spans the row. */
+  columns: 2 | 3;
   tiles: SettingsTile[];
 }
 
@@ -32,8 +32,8 @@ const ICON_SIZE = "w-6 h-6";
 
 const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
-    label: "You",
-    columns: 4,
+    label: "Main",
+    columns: 2,
     tiles: [
       {
         key: "stats",
@@ -53,6 +53,12 @@ const SETTINGS_CATEGORIES: SettingsCategory[] = [
           </svg>
         ),
       },
+    ],
+  },
+  {
+    label: "System",
+    columns: 2,
+    tiles: [
       {
         key: "collection",
         label: "Collection",
@@ -171,6 +177,19 @@ const ADMIN_CATEGORY: SettingsCategory = {
   ],
 };
 
+/* The wrapper never fades itself: an ancestor below full opacity cuts the backdrop off, so the blur would pop in late.
+   The blur layer, close button and dialog each fade on their own instead. */
+const hubShellVariants = {
+  initial: { pointerEvents: "none" },
+  animate: { pointerEvents: "auto" },
+  exit: { pointerEvents: "none" },
+} as const;
+const layerVariants = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0, transition: { duration: MOTION_DURATION.micro, ease: "easeOut" } },
+} as const;
+
 /* ─── Component ────────────────────────────────────────────── */
 
 // All navigable tile routes (excludes the logout action tile).
@@ -267,7 +286,7 @@ export default function SettingsPanel() {
       {isOpen && (
         <motion.div
           key="settings-backdrop"
-          variants={backdropVariants}
+          variants={hubShellVariants}
           initial="initial"
           animate="animate"
           exit="exit"
@@ -276,12 +295,23 @@ export default function SettingsPanel() {
             if (e.target === e.currentTarget) handleClose();
           }}
         >
-          {/* Hardware-accelerated full-screen frosted glass blur layer */}
-          <div className={styles.backdropLayer} aria-hidden="true" />
+          {/* Blurs and dims the page so only the hub is in focus */}
+          <motion.div
+            variants={layerVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className={styles.backdropLayer}
+            aria-hidden="true"
+          />
 
           {/* Close button */}
-          <button
+          <motion.button
             type="button"
+            variants={layerVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             className={styles.closeBtn}
             onClick={handleClose}
             aria-label="Close settings"
@@ -289,7 +319,7 @@ export default function SettingsPanel() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+          </motion.button>
 
           {/* ─── Settings Dialog ──────────────────────────── */}
           <motion.div
@@ -311,7 +341,7 @@ export default function SettingsPanel() {
               </h2>
             </div>
 
-            {/* Responsive Category Grid (1-col mobile, 2-col sm+) */}
+            {/* Four even cards: stacked on phones, two by two from 640px */}
             <div className={`${styles.panelGrid} ${simple ? styles.panelGridSimple : ""}`}>
               {categories.map((category, catIdx) => (
                 <motion.div
@@ -320,7 +350,6 @@ export default function SettingsPanel() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: catIdx * 0.05, duration: 0.25 }}
                   className={`${styles.categoryCard} ${category === ADMIN_CATEGORY ? styles.categoryWide : ""}`}
-                  data-group={category.label.toLowerCase()}
                 >
                   {!simple && (
                     <p className={styles.categoryLabel}>

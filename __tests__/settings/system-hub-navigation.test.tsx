@@ -191,7 +191,8 @@ describe("System Hub Navigation & SettingsContext", () => {
     expect(dialog.getAttribute("style") ?? "").not.toContain("margin: 0px auto");
 
     // Verify the three groups exist
-    expect(screen.getByText("You")).toBeDefined();
+    expect(screen.getByText("Main")).toBeDefined();
+    expect(screen.getByText("System")).toBeDefined();
     expect(screen.getByText("Style")).toBeDefined();
     expect(screen.getByText("Config")).toBeDefined();
     expect(screen.getByText("Collection")).toBeDefined();

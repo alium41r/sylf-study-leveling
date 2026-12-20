@@ -22,6 +22,7 @@ import {
   allSelected as isAllSelected,
   canLink,
   countLabel,
+  dayLabel,
   effectiveDelete,
   emptySelection,
   isFinishedQuest,
@@ -33,7 +34,7 @@ import {
   selectionCounts,
   toggleId,
 } from "../board/model";
-import { quickQuestDraft, useObjectivesBoard } from "../board/useObjectivesBoard";
+import { useObjectivesBoard } from "../board/useObjectivesBoard";
 import type { BoardQuest, BulkResponse, GoalWithQuests, SelectScope, Selection, WriteResult } from "../board/types";
 import styles from "../board/Board.module.css";
 
@@ -85,9 +86,12 @@ function ObjectivesBoard() {
   const boardRef = useRef<HTMLDivElement>(null);
   const noticeKey = useRef(0);
   const scrolledToStandalone = useRef(false);
+  const refocusSelect = useRef(false);
 
   const selection = pruneSelection(rawSelection, board);
   const counts = selectionCounts(selection);
+  // Planner quests stay put when moving, so they are not part of the count the sheet shows.
+  const movableCount = board.quests.filter((q) => selection.questIds.has(q.id) && !q.isPlanned).length;
 
   const goalParam = searchParams.get("goal");
   const requested = goalParam !== null && /^\d+$/.test(goalParam) ? Number(goalParam) : null;
@@ -109,6 +113,7 @@ function ObjectivesBoard() {
   );
 
   const leaveSelect = useCallback(() => {
+    refocusSelect.current = true;
     setSelecting(false);
     setRawSelection(emptySelection());
   }, []);
@@ -137,7 +142,7 @@ function ObjectivesBoard() {
     const onKey = (event: KeyboardEvent) => {
       if (overlay !== null || event.defaultPrevented) return;
       if (event.key === "Escape") {
-        leaveSelect();
+        if (!isTypingTarget(event.target)) leaveSelect();
       } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a" && !isTypingTarget(event.target)) {
         event.preventDefault();
         setRawSelection(selectScope(board, "everything", openGoalId));
@@ -147,11 +152,21 @@ function ObjectivesBoard() {
     return () => window.removeEventListener("keydown", onKey);
   }, [selecting, overlay, board, openGoalId, leaveSelect]);
 
-  const openGoalById = useCallback(
-    (id: number) => {
+  // Back on the header's Select button once select mode and any sheet are gone, unless the user already put focus elsewhere.
+  useEffect(() => {
+    if (selecting || overlay !== null || !refocusSelect.current) return;
+    refocusSelect.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    boardRef.current?.querySelector<HTMLElement>("[data-select-toggle]")?.focus({ preventScroll: true });
+  }, [selecting, overlay]);
+
+  const setGoalParam = useCallback(
+    (id: number | null) => {
       const params = new URLSearchParams(searchParams.toString());
-      params.set("goal", String(id));
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      if (id === null) params.delete("goal");
+      else params.set("goal", String(id));
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
     [router, pathname, searchParams],
   );
@@ -175,14 +190,22 @@ function ObjectivesBoard() {
     if (!result.ok) return result;
     const target = board.goals.find((g) => g.id === goalId);
     const planned = result.value.skipped.questIds.length;
-    say(`Moved to ${target ? target.title : "standalone"}.${planned > 0 ? ` ${plannedNote(planned, "stayed")}` : ""}`);
+    const name = target ? target.title : "standalone";
+    const lead = result.value.quests > 0 ? `Moved to ${name}.` : planned === 0 ? `Already ${target ? "in " : ""}${name}.` : "";
+    say([lead, planned > 0 ? plannedNote(planned, "stayed") : ""].filter(Boolean).join(" "));
     return { ok: true, value: undefined };
   };
   const dropQuests = (questIds: number[], goalId: number | null) => {
     void moveTo(questIds, goalId).then(report);
   };
 
-  const quickAdd = (title: string, goalId: number | null) => board.createQuest(quickQuestDraft(title, goalId, board.today));
+  const quickAdd = async (title: string, goalId: number | null): Promise<WriteResult> => {
+    const result = await board.quickAddQuest(title, goalId);
+    if (!result.ok) return result;
+    const day = result.value.scheduledFor;
+    if (day && board.today && day !== board.today) say(`Today is a rest day. Added for ${dayLabel(day)}.`);
+    return { ok: true, value: undefined };
+  };
 
   // Snapshot at open, so the sheet does not empty out while the delete is still settling.
   const startDelete = (target: Selection) => setOverlay({ kind: "delete", ...effectiveDelete(board, target) });
@@ -197,6 +220,8 @@ function ObjectivesBoard() {
     const result = await board.remove({ goalIds, questIds }, mode);
     if (!result.ok) return result;
     say(describeRemoval(result.value, mode, kept));
+    // The open goal is gone, so a ?goal= naming it would linger in the address.
+    if (requested !== null && deleteTarget.goals.some((g) => g.id === requested)) setGoalParam(null);
     leaveSelect();
     return { ok: true, value: undefined };
   };
@@ -214,7 +239,7 @@ function ObjectivesBoard() {
     if (goal) return board.updateGoal(goal.id, args[0]);
     const result = await board.createGoal(...args);
     if (!result.ok) return result;
-    openGoalById(result.value.goalId);
+    setGoalParam(result.value.goalId);
     if (result.value.warning) say(result.value.warning);
     return { ok: true, value: undefined };
   };
@@ -303,7 +328,7 @@ function ObjectivesBoard() {
                   today={board.today}
                   goals={board.goals}
                   openGoalId={openGoalId}
-                  onOpenGoal={openGoalById}
+                  onOpenGoal={setGoalParam}
                   onNewGoal={newGoal}
                   onDropQuests={dropQuests}
                 />
@@ -379,7 +404,7 @@ function ObjectivesBoard() {
         onClose={closeOverlay}
         onConfirm={confirmDelete}
       />
-      <MoveSheet open={overlay?.kind === "move"} count={counts.quests} goals={board.goals} onClose={closeOverlay} onMove={confirmMove} />
+      <MoveSheet open={overlay?.kind === "move"} count={movableCount} goals={board.goals} onClose={closeOverlay} onMove={confirmMove} />
 
       <BoardNotice notice={notice} raised={selecting} onDismiss={dismissNotice} />
     </div>

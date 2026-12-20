@@ -329,6 +329,18 @@ export function todayIn(timezone: string | null | undefined, now: Date = new Dat
   }
 }
 
+/** Milliseconds until the next midnight in the given IANA timezone (at least 1s, so a timer never spins). */
+export function msUntilNextDay(timezone: string | null | undefined, now: Date = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timezone || "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(now);
+    const at = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    const elapsed = ((at("hour") * 60 + at("minute")) * 60 + at("second")) * 1000 + now.getMilliseconds();
+    return Math.max(1000, 86_400_000 - elapsed);
+  } catch {
+    return 60_000;
+  }
+}
+
 /** Accepts the raw text of a number field: blank means the default, not the minimum. */
 export function clampMinutes(value: number | string): number {
   const n = typeof value === "string" && value.trim() === "" ? NaN : Math.round(Number(value));
@@ -368,6 +380,15 @@ export function questDueLabel(scheduledFor: string, today: string): string {
   if (diff === -1) return "Yesterday";
   if (diff < 0) return `${-diff} days late`;
   return shortDate(scheduledFor);
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Tue 22 Dec". */
+export function dayLabel(ymd: string): string {
+  if (!YMD.test(ymd)) return ymd;
+  const [y, m, d] = ymd.split("-").map(Number);
+  return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${shortDate(ymd)}`;
 }
 
 function shortDate(ymd: string): string {

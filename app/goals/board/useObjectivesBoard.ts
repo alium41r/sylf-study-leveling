@@ -14,6 +14,7 @@ import {
   clampMinutes,
   DEFAULT_QUEST_MINUTES,
   isFinishedQuest,
+  msUntilNextDay,
   normaliseGoal,
   normaliseList,
   normaliseQuest,
@@ -43,6 +44,9 @@ const REST_DAY_MESSAGE = "That day is a rest day. Pick another date.";
 const OFFLINE_MESSAGE = "You look offline. Check your connection and try again.";
 const NOT_SIGNED_IN = "Sign in to make changes.";
 const GENERIC_MESSAGE = "Something went wrong. Try again.";
+const CHANGED_MESSAGE = "This quest changed somewhere else. Try again.";
+// The codes that mean the plan owns the item. Other PLANNER_* codes are version or protocol conflicts.
+const PLAN_OWNED_CODES = new Set(["PLANNER_REVIEW_REQUIRED", "PLANNER_V2_REVIEW_REQUIRED", "PLANNER_APPLY_REQUIRED"]);
 
 // ── Errors ─────────────────────────────────────────────────────────────────
 
@@ -61,7 +65,8 @@ const BARE_CODE = /^[A-Z][A-Z0-9_]+$/;
 /** Friendly text for a failed write. */
 function describeFailure(err: unknown): string {
   if (err instanceof ApiFailure) {
-    if (err.code.startsWith("PLANNER_")) return PLANNER_MESSAGE;
+    if (PLAN_OWNED_CODES.has(err.code)) return PLANNER_MESSAGE;
+    if (err.code.startsWith("PLANNER_")) return CHANGED_MESSAGE;
     if (err.code === "REST_DAY_ALLOCATION_PROHIBITED") return REST_DAY_MESSAGE;
     if (err.status === 401) return "Your session ended. Sign in again.";
     if (err.serverMessage && !BARE_CODE.test(err.serverMessage)) return err.serverMessage;
@@ -126,11 +131,6 @@ function parseBulk(data: unknown): BulkResponse {
   };
 }
 
-/** Quick add: one line becomes a normal 45 minute quest dated today. */
-export function quickQuestDraft(title: string, goalId: number | null, today: string): QuestDraft {
-  return { title: title.trim(), description: "", minutes: DEFAULT_QUEST_MINUTES, difficulty: "NORMAL", scheduledFor: today, goalId };
-}
-
 // ── State ──────────────────────────────────────────────────────────────────
 
 interface Data {
@@ -144,9 +144,7 @@ interface Data {
 const EMPTY: Data = { userId: null, goals: null, quests: null, weekly: null, failed: false, stale: false };
 const NO_IDS: ReadonlySet<number> = new Set<number>();
 
-const subscribeNothing = () => () => {};
-const clientHydrated = () => true;
-const serverHydrated = () => false;
+const serverToday = () => "";
 
 /** Refetches replace server rows but keep optimistic ones that are still being created. */
 function mergeQuests(prev: BoardQuest[] | null, raw: unknown): BoardQuest[] {
@@ -164,13 +162,45 @@ function upsert<T extends { id: number }>(list: readonly T[], items: readonly T[
   return [...next, ...items.filter((i) => !seen.has(i.id))];
 }
 
-export function useObjectivesBoard(): ObjectivesBoard {
+/** Quick add: the quest lands on the first free day from today, reported as `scheduledFor`. */
+export interface QuickAddBoard extends ObjectivesBoard {
+  quickAddQuest: (title: string, goalId: number | null) => Promise<WriteResult<{ scheduledFor: string }>>;
+}
+
+export function useObjectivesBoard(): QuickAddBoard {
   const { user, refreshStats } = useAuth();
   const userId = user?.id ?? null;
   const timezone = user?.timezone;
 
-  const hydrated = useSyncExternalStore(subscribeNothing, clientHydrated, serverHydrated);
-  const today = useMemo(() => (hydrated ? todayIn(timezone || "UTC") : ""), [hydrated, timezone]);
+  // A string snapshot keeps its identity while the date is unchanged, so only a new day re-renders.
+  const subscribeToday = useCallback(
+    (onChange: () => void) => {
+      let timer = 0;
+      const arm = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          onChange();
+          arm();
+        }, msUntilNextDay(timezone) + 50);
+      };
+      // Timers stall while a tab sleeps, so coming back to it rechecks and re-arms.
+      const recheck = () => {
+        if (document.visibilityState === "hidden") return;
+        onChange();
+        arm();
+      };
+      arm();
+      document.addEventListener("visibilitychange", recheck);
+      window.addEventListener("focus", recheck);
+      return () => {
+        window.clearTimeout(timer);
+        document.removeEventListener("visibilitychange", recheck);
+        window.removeEventListener("focus", recheck);
+      };
+    },
+    [timezone],
+  );
+  const today = useSyncExternalStore(subscribeToday, () => todayIn(timezone || "UTC"), serverToday);
 
   const [data, setData] = useState<Data>(EMPTY);
   const [busy, setBusy] = useState<ReadonlySet<number>>(NO_IDS);
@@ -307,8 +337,8 @@ export function useObjectivesBoard(): ObjectivesBoard {
 
   // ── Quest writes ─────────────────────────────────────────────────────────
 
-  const createQuest = useCallback(
-    async (draft: QuestDraft): Promise<WriteResult> => {
+  const writeQuest = useCallback(
+    async (draft: QuestDraft, post: () => Promise<unknown>): Promise<WriteResult<{ scheduledFor: string }>> => {
       const uid = userIdRef.current;
       if (uid === null) return fail(NOT_SIGNED_IN);
       const title = draft.title.trim();
@@ -340,15 +370,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
         ownerId: uid,
         cacheKey: QUESTS_KEY,
         patch: (current) => [...cachedQuests(current, dataRef.current.quests), optimistic],
-        execute: () =>
-          send("/api/quests", "POST", {
-            title,
-            description: draft.description.trim() || undefined,
-            targetMinutes: minutes,
-            difficulty: draft.difficulty,
-            scheduledFor: draft.scheduledFor || undefined,
-            goalId: draft.goalId ?? undefined,
-          }),
+        execute: post,
       });
       markBusy([id], false);
       if (!outcome.ok) {
@@ -362,9 +384,26 @@ export function useObjectivesBoard(): ObjectivesBoard {
         quests: (d.quests ?? []).flatMap((q) => (q.id !== id ? [q] : created ? [created] : [])),
       }));
       settle(uid);
-      return { ok: true, value: undefined };
+      return { ok: true, value: { scheduledFor: created?.scheduledFor ?? optimistic.scheduledFor } };
     },
     [begin, commit, markBusy, settle],
+  );
+
+  const createQuest = useCallback(
+    async (draft: QuestDraft): Promise<WriteResult> => {
+      const result = await writeQuest(draft, () => postQuest(draft));
+      return result.ok ? { ok: true, value: undefined } : result;
+    },
+    [writeQuest],
+  );
+
+  /** Shows the quest on today at once; the server's answer moves it when today is a rest day. */
+  const quickAddQuest = useCallback(
+    (title: string, goalId: number | null) => {
+      const draft = quickDraft(title, goalId, todayRef.current);
+      return writeQuest(draft, () => postQuestNearDate(draft));
+    },
+    [writeQuest],
   );
 
   const updateQuest = useCallback(
@@ -650,14 +689,17 @@ export function useObjectivesBoard(): ObjectivesBoard {
       const titles = (extras?.questTitles ?? []).map((t) => t.trim()).filter(Boolean);
       let added = 0;
       let firstError = "";
+      // Once a free day is found the next quests start there instead of probing the rest days again.
+      let from = todayRef.current;
       for (const questTitle of titles) {
-        const result = await addQuestNearToday(created.id, questTitle, todayRef.current);
-        if (result.quest) {
+        try {
+          const quest = normaliseQuest(await postQuestNearDate(quickDraft(questTitle, created.id, from)));
           added += 1;
-          const quest = result.quest;
+          if (!quest) continue;
+          from = quest.scheduledFor || from;
           commit(uid, (d) => ({ ...d, quests: upsert(d.quests ?? [], [quest]) }));
-        } else if (!firstError) {
-          firstError = result.error;
+        } catch (error) {
+          firstError ||= describeFailure(error);
         }
       }
       if (added < titles.length) {
@@ -758,34 +800,42 @@ export function useObjectivesBoard(): ObjectivesBoard {
     createQuest,
     updateQuest,
     completeQuest,
+    quickAddQuest,
     moveQuests,
     remove,
   };
 }
 
+const quickDraft = (title: string, goalId: number | null, scheduledFor: string): QuestDraft => ({
+  title,
+  description: "",
+  goalId,
+  minutes: DEFAULT_QUEST_MINUTES,
+  difficulty: "NORMAL",
+  scheduledFor,
+});
+
+const postQuest = (draft: QuestDraft) =>
+  send("/api/quests", "POST", {
+    title: draft.title.trim(),
+    description: draft.description.trim() || undefined,
+    targetMinutes: clampMinutes(draft.minutes),
+    difficulty: draft.difficulty,
+    scheduledFor: draft.scheduledFor || undefined,
+    goalId: draft.goalId ?? undefined,
+  });
+
 /**
- * Creates a goal's first quests dated today. A rest day is refused by the API,
- * so try the following days; a quest the student dated themselves never goes through here.
+ * Posts the quest on its date, or the first following day that is not a rest day (quick add and a goal's first quests).
+ * A quest the student dated themselves never goes through here.
  */
-async function addQuestNearToday(
-  goalId: number,
-  title: string,
-  today: string,
-): Promise<{ quest: BoardQuest | null; error: string }> {
-  const attempts = today ? REST_DAY_LOOKAHEAD + 1 : 1;
-  for (let offset = 0; offset < attempts; offset += 1) {
+async function postQuestNearDate(draft: QuestDraft): Promise<unknown> {
+  for (let offset = 0; offset <= REST_DAY_LOOKAHEAD; offset += 1) {
     try {
-      const raw = await send("/api/quests", "POST", {
-        title,
-        targetMinutes: DEFAULT_QUEST_MINUTES,
-        difficulty: "NORMAL",
-        scheduledFor: today ? addDays(today, offset) : undefined,
-        goalId,
-      });
-      return { quest: normaliseQuest(raw), error: "" };
+      return await postQuest({ ...draft, scheduledFor: draft.scheduledFor && addDays(draft.scheduledFor, offset) });
     } catch (error) {
-      if (!isRest(error) || !today) return { quest: null, error: describeFailure(error) };
+      if (!isRest(error) || !draft.scheduledFor) throw error;
     }
   }
-  return { quest: null, error: "No free study day in the next week." };
+  throw new ApiFailure(400, "NO_FREE_DAY", "No free study day in the next week.");
 }

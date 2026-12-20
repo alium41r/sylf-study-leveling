@@ -39,7 +39,7 @@ export function BoardHeader({ summary, minimal = false, selecting, simple, onNew
         // Narrow boards: Select shrinks to an icon, New quest is left to quick add, New goal keeps its label (CSS only).
         <div className={styles.actions}>
           {!simple ? (
-            <Button className={`${styles.action} ${selecting ? styles.selectOn : ""}`} icon={<CheckSquare size={16} aria-hidden="true" />} aria-pressed={selecting} onClick={onToggleSelect}>
+            <Button data-select-toggle className={`${styles.action} ${selecting ? styles.selectOn : ""}`} icon={<CheckSquare size={16} aria-hidden="true" />} aria-pressed={selecting} onClick={onToggleSelect}>
               Select
             </Button>
           ) : null}

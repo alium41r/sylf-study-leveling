@@ -146,6 +146,68 @@ describe("GoalSheet", () => {
   });
 });
 
+describe("closing while saving", () => {
+  const dialogOf = () => document.querySelector("dialog") as HTMLDialogElement;
+  const dismiss = (label: RegExp) => {
+    fireEvent(dialogOf(), new Event("cancel", { cancelable: true }));
+    fireEvent.click(screen.getByRole("button", { name: label }));
+  };
+
+  it("ignores Escape and the close button while a goal saves, then closes once on success", async () => {
+    let resolve: (value: typeof ok) => void = () => {};
+    const onClose = vi.fn();
+    const onSubmit = vi.fn().mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<GoalSheet open goal={null} standalone={[]} today={TODAY} onClose={onClose} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Slow" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create goal" }));
+    await screen.findByRole("button", { name: "Saving" });
+    dismiss(/^Close/);
+    expect(onClose).not.toHaveBeenCalled();
+    resolve(ok);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("ignores Escape while a quest saves", async () => {
+    let resolve: (value: typeof ok) => void = () => {};
+    const onClose = vi.fn();
+    const onSubmit = vi.fn().mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<QuestSheet open quest={null} goals={[]} initialGoalId={null} today={TODAY} onClose={onClose} onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Slow" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add quest" }));
+    await screen.findByRole("button", { name: "Saving" });
+    dismiss(/^Close/);
+    expect(onClose).not.toHaveBeenCalled();
+    resolve(ok);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("ignores Escape while a delete runs", async () => {
+    let resolve: (value: typeof ok) => void = () => {};
+    const onClose = vi.fn();
+    const onConfirm = vi.fn().mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<DeleteSheet open goals={[]} quests={[quest(1)]} onClose={onClose} onConfirm={onConfirm} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1 quest" }));
+    await screen.findByRole("button", { name: "Deleting" });
+    dismiss(/^Close/);
+    expect(onClose).not.toHaveBeenCalled();
+    resolve(ok);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it("ignores Escape while a move runs", async () => {
+    let resolve: (value: { ok: true; value: { goals: number; quests: number; skipped: { goalIds: number[]; questIds: number[] } } }) => void = () => {};
+    const onClose = vi.fn();
+    const onMove = vi.fn().mockReturnValue(new Promise((r) => { resolve = r; }));
+    render(<MoveSheet open count={1} goals={[goal(1)]} onClose={onClose} onMove={onMove} />);
+    fireEvent.click(screen.getByRole("button", { name: /Goal 1/ }));
+    await waitFor(() => expect(onMove).toHaveBeenCalled());
+    dismiss(/^Close/);
+    expect(onClose).not.toHaveBeenCalled();
+    resolve({ ok: true, value: { goals: 0, quests: 1, skipped: { goalIds: [], questIds: [] } } });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe("QuestSheet", () => {
   const goals = [goal(1), goal(2), goal(3, [], { status: "COMPLETED" }), goal(4, [], { isPlanned: true })];
 

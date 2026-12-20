@@ -35,7 +35,7 @@ function QuestSheetBody({ quest, goals, initialGoalId, today, onClose, onSubmit,
   const [minutesText, setMinutesText] = useState(String(quest?.requiredMinutes ?? DEFAULT_QUEST_MINUTES));
   const [date, setDate] = useState(quest ? quest.scheduledFor : today);
   const [difficulty, setDifficulty] = useState<QuestDifficulty>(quest?.difficulty ?? "NORMAL");
-  const { saving, error, setError, run } = useSubmit(onClose);
+  const { saving, error, setError, run, close } = useSubmit(onClose);
   const titleRef = useFineAutofocus<HTMLInputElement>();
   const id = useId();
 
@@ -59,7 +59,7 @@ function QuestSheetBody({ quest, goals, initialGoalId, today, onClose, onSubmit,
   return (
     <HubSheet
       open
-      onClose={onClose}
+      onClose={close}
       title={editing ? "Edit quest" : "New quest"}
       footer={
         <SheetFooter error={error}>

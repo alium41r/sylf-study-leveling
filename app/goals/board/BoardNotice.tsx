@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button, IconButton } from "@/app/components/aloft/ui";
 import { BodyPortal } from "./BodyPortal";
@@ -14,21 +14,43 @@ export interface BoardNoticeValue {
 }
 
 const HIDE_AFTER_MS = 5000;
+// Undo needs time to read and reach.
+const UNDO_HIDE_AFTER_MS = 10_000;
 
 export function BoardNotice({ notice, raised, onDismiss }: { notice: BoardNoticeValue | null; raised: boolean; onDismiss: () => void }) {
   const key = notice?.key;
+  const duration = notice?.undo ? UNDO_HIDE_AFTER_MS : HIDE_AFTER_MS;
+  // Hover and focus hold the notice; they are tied to its key so a new notice never starts held.
+  const [hoverKey, setHoverKey] = useState<number | null>(null);
+  const [focusKey, setFocusKey] = useState<number | null>(null);
+  const held = key !== undefined && (hoverKey === key || focusKey === key);
+  const remaining = useRef({ key: -1, ms: 0 });
   useEffect(() => {
-    if (key === undefined) return;
-    const timer = window.setTimeout(onDismiss, HIDE_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [key, onDismiss]);
+    if (key === undefined || held) return;
+    if (remaining.current.key !== key) remaining.current = { key, ms: duration };
+    const startedAt = Date.now();
+    const timer = window.setTimeout(onDismiss, remaining.current.ms);
+    return () => {
+      window.clearTimeout(timer);
+      remaining.current.ms = Math.max(0, remaining.current.ms - (Date.now() - startedAt));
+    };
+  }, [key, held, duration, onDismiss]);
 
   // The live region stays mounted so the first message is announced.
   return (
     <BodyPortal>
       <div role="status" aria-atomic="true">
         {notice ? (
-          <div className={styles.notice} data-raised={raised ? "true" : undefined}>
+          <div
+            className={styles.notice}
+            data-raised={raised ? "true" : undefined}
+            onPointerEnter={() => setHoverKey(notice.key)}
+            onPointerLeave={() => setHoverKey(null)}
+            onFocus={() => setFocusKey(notice.key)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setFocusKey(null);
+            }}
+          >
             <p className={styles.noticeText}>{notice.text}</p>
             {notice.undo ? (
               <Button

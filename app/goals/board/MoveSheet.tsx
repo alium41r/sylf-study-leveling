@@ -26,6 +26,10 @@ function MoveSheetBody({ count, goals, onClose, onMove }: MoveSheetProps) {
   const visible = filterGoals(options, filter);
   const filtering = filter.trim() !== "";
 
+  const close = () => {
+    if (busyKey === null) onClose();
+  };
+
   async function move(key: string, goalId: number | null) {
     if (busyKey) return;
     setBusyKey(key);
@@ -70,7 +74,7 @@ function MoveSheetBody({ count, goals, onClose, onMove }: MoveSheetProps) {
   };
 
   return (
-    <HubSheet open onClose={onClose} title={`Move ${plural(count, "quest", "quests")} to`}>
+    <HubSheet open onClose={close} title={`Move ${plural(count, "quest", "quests")} to`}>
       <div className={styles.form}>
         {options.length > FILTER_FROM && <GoalFilter value={filter} onChange={setFilter} />}
         <div className={`${styles.rows} ${styles.rowsTall}`}>

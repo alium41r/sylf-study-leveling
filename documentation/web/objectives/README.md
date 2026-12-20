@@ -29,7 +29,7 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 ## Linking
 
 - The header owns creating goals and quests with the full form. Panes have no plus buttons of their own; the quick-add line's "More options" button opens the same quest form, and the empty Goals pane keeps its "Create a goal" button.
-- Typing in a pane's quick-add line creates the quest there: inside the open goal, or standalone. Enter keeps the line focused for the next one.
+- Typing in a pane's quick-add line creates the quest there: inside the open goal, or standalone. Enter keeps the line focused for the next one. Quick add dates the quest today, or the next day that is not a rest day, and the notice names that day ("Today is a rest day. Added for Tue 22 Dec."). A date picked in the full form is never moved: a rest day is refused with an error.
 - The full form has a goal picker, and works for editing too, so any quest can be relinked or made standalone.
 - A new goal can start with a list of first quests and can adopt existing standalone quests.
 - On a mouse, quests drag onto a goal card, or onto the standalone pane to unlink. Selection plus "Move" does the same by touch or keyboard.
@@ -37,15 +37,17 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 
 ## Selecting and deleting
 
-Select mode covers goals and quests at once. Scopes: everything, all goals, this goal's quests, standalone, finished. Escape leaves select mode, and Cmd/Ctrl+A selects everything while it is on. The selection bar stays above the bottom navigation and the page leaves room for it. Deleting always confirms with exact counts, and deleting one goal or one quest from its own screen uses the same confirmation. When goals are included the student chooses between deleting their quests too and keeping them as standalone.
+Select mode covers goals and quests at once. Scopes: everything, all goals, this goal's quests, standalone, finished. Escape leaves select mode (not while typing in a field), and Cmd/Ctrl+A selects everything while it is on. The selection bar stays above the bottom navigation and the page leaves room for it. The selection is kept while switching goals. Entering select mode moves focus to the selection bar, and leaving it returns focus to the header Select button. Deleting always confirms with exact counts, and deleting one goal or one quest from its own screen uses the same confirmation. When goals are included the student chooses between deleting their quests too and keeping them as standalone.
 
 `POST /api/objectives/bulk` applies a delete or a move in one transaction. Planner-owned items are skipped and reported in `skipped`; the rest still goes through.
+
+Finishing a goal that belongs to a newer (v2) plan is refused by the server; the board shows the Planner message instead of a generic error. Other Planner conflicts (version or protocol) read "This quest changed somewhere else. Try again."
 
 ## Notices
 
 The selection bar and the notice render on `document.body` (`BodyPortal.tsx`), because the shell gives `<main>` its own stacking context and the floating companion would otherwise cover their buttons.
 
-Results of bulk deletes and moves, finishing a goal (with Undo), and failed writes appear in one small notice above the bottom navigation. It is announced to screen readers, hides after five seconds and can be dismissed. Completing a quest updates at once; a failure puts it back and says why.
+Results of bulk deletes and moves, finishing a goal (with Undo), and failed writes appear in one small notice above the bottom navigation. It is announced to screen readers, hides after five seconds (ten with Undo), pauses while hovered or focused, and can be dismissed. A move that changes nothing says "Already in X." Completing a quest updates at once; a failure puts it back and says why.
 
 ## Code
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FolderInput, Trash2 } from "lucide-react";
 import { BodyPortal } from "./BodyPortal";
 import { countLabel } from "./model";
@@ -17,6 +17,9 @@ export const SELECTION_BAR_CLEARANCE = { phone: "11.5rem", wide: "6rem" } as con
 
 export function SelectionBar({ goalCount, questCount, openGoalTitle, allSelected, onSelect, onClear, onMove, onDelete, onDone }: SelectionBarProps) {
   const reasonId = useId();
+  const countRef = useRef<HTMLParagraphElement>(null);
+  // Entering select mode moves focus into the bar, which is portaled to the end of the page.
+  useEffect(() => countRef.current?.focus({ preventScroll: true }), []);
   const total = goalCount + questCount;
   const moveReason = questCount === 0 ? "Select at least one quest to move." : goalCount > 0 ? "Goals cannot be moved. Deselect them to move quests." : null;
 
@@ -30,7 +33,7 @@ export function SelectionBar({ goalCount, questCount, openGoalTitle, allSelected
     <BodyPortal>
       <div role="toolbar" aria-label="Selection" className={`aloft-surface ${styles.bar}`} data-level="float" data-testid="objectives-selection-bar">
         <div className={styles.top}>
-          <p className={styles.count} aria-live="polite" aria-atomic="true" data-instrument="true">
+          <p ref={countRef} tabIndex={-1} className={styles.count} aria-live="polite" aria-atomic="true" data-instrument="true">
             {countLabel(goalCount, questCount, ", ") || "Nothing selected"}
           </p>
           <button type="button" className={styles.done} onClick={onDone}>

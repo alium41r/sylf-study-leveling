@@ -2,13 +2,13 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { QuickAddBoard } from "@/app/goals/board/useObjectivesBoard";
 import type {
   BoardQuest,
   DeleteSheetProps,
   GoalDetailPaneProps,
   GoalWithQuests,
   GoalsPaneProps,
-  ObjectivesBoard,
   SelectionBarProps,
   StandalonePaneProps,
 } from "@/app/goals/board/types";
@@ -23,7 +23,6 @@ vi.mock("next/navigation", () => ({
 const hook = vi.hoisted(() => ({ board: null as unknown }));
 vi.mock("@/app/goals/board/useObjectivesBoard", () => ({
   useObjectivesBoard: () => hook.board,
-  quickQuestDraft: (title: string, goalId: number | null) => ({ title, description: "", minutes: 45, difficulty: "NORMAL", scheduledFor: "2026-12-20", goalId }),
 }));
 vi.mock("@/app/components/super-simple/SuperSimple", () => ({ useSuperSimple: () => ({ simple: false }) }));
 vi.mock("@/app/hooks/useDeferredLoading", () => ({
@@ -52,7 +51,13 @@ vi.mock("@/app/goals/board/GoalDetailPane", () => ({
   ),
 }));
 vi.mock("@/app/goals/board/StandalonePane", () => ({
-  StandalonePane: ({ quests }: StandalonePaneProps) => <section id="standalone" data-testid="standalone-pane">{quests.length}</section>,
+  StandalonePane: ({ quests, onDropQuests, onQuickAdd }: StandalonePaneProps) => (
+    <section id="standalone" data-testid="standalone-pane">
+      {quests.length}
+      <button onClick={() => onDropQuests([21])}>drop to standalone</button>
+      <button onClick={() => void onQuickAdd("Fast")}>quick add</button>
+    </section>
+  ),
 }));
 vi.mock("@/app/goals/board/GoalSheet", () => ({ GoalSheet: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="goal sheet" /> : null) }));
 vi.mock("@/app/goals/board/QuestSheet", () => ({ QuestSheet: ({ open }: { open: boolean }) => (open ? <div role="dialog" aria-label="quest sheet" /> : null) }));
@@ -96,7 +101,7 @@ function goal(id: number, quests: BoardQuest[]): GoalWithQuests {
   };
 }
 
-function makeBoard(over: Partial<ObjectivesBoard> = {}): ObjectivesBoard {
+function makeBoard(over: Partial<QuickAddBoard> = {}): QuickAddBoard {
   const q1 = quest(11, 1);
   const q2 = quest(12, 1);
   const loose = quest(21, null);
@@ -116,6 +121,7 @@ function makeBoard(over: Partial<ObjectivesBoard> = {}): ObjectivesBoard {
     createQuest: vi.fn(ok),
     updateQuest: vi.fn(ok),
     completeQuest: vi.fn(ok),
+    quickAddQuest: vi.fn<QuickAddBoard["quickAddQuest"]>(async () => ({ ok: true as const, value: { scheduledFor: "2026-12-20" } })),
     moveQuests: vi.fn(async () => ({ ok: true as const, value: { goals: 0, quests: 0, skipped: { goalIds: [], questIds: [] } } })),
     remove: vi.fn(async () => ({ ok: true as const, value: { goals: 2, quests: 1, skipped: { goalIds: [], questIds: [] } } })),
     ...over,
@@ -154,7 +160,7 @@ describe("GoalsScreen", () => {
   });
 
   it("select all then delete sends every goal and quest id and leaves select mode", async () => {
-    const board = hook.board as ObjectivesBoard;
+    const board = hook.board as QuickAddBoard;
     render(<GoalsScreen />);
     fireEvent.click(screen.getAllByRole("button", { name: /select/i, pressed: false })[0]);
     fireEvent.click(screen.getByRole("button", { name: "all" }));
@@ -171,7 +177,7 @@ describe("GoalsScreen", () => {
   });
 
   it("deleting only a goal still reports its kept quests as standalone", async () => {
-    const board = hook.board as ObjectivesBoard;
+    const board = hook.board as QuickAddBoard;
     render(<GoalsScreen />);
     fireEvent.click(screen.getByRole("button", { name: "delete this goal" }));
     const sheet = screen.getByRole("dialog", { name: "delete sheet" });
@@ -184,7 +190,7 @@ describe("GoalsScreen", () => {
   });
 
   it("hides the header actions and summary on first run and on error", () => {
-    const board = hook.board as ObjectivesBoard;
+    const board = hook.board as QuickAddBoard;
     hook.board = { ...board, goals: [], standalone: [], quests: [] };
     const { unmount } = render(<GoalsScreen />);
     expect(screen.queryByRole("button", { name: "New goal" })).toBeNull();
@@ -207,8 +213,38 @@ describe("GoalsScreen", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
+  it("Escape inside a text field does not leave select mode", () => {
+    render(<GoalsScreen />);
+    fireEvent.click(screen.getAllByRole("button", { name: /select/i, pressed: false })[0]);
+    const field = document.body.appendChild(document.createElement("input"));
+    fireEvent.keyDown(field, { key: "Escape", bubbles: true });
+    expect(screen.getByRole("toolbar")).toBeTruthy();
+    field.remove();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("says Already standalone when a move changed nothing and skipped nothing", async () => {
+    render(<GoalsScreen />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "drop to standalone" }));
+    });
+    expect(screen.getByRole("status").textContent).toContain("Already standalone.");
+    expect(screen.getByRole("status").textContent).not.toContain("Moved");
+  });
+
+  it("names the day when quick add had to skip a rest day", async () => {
+    const board = hook.board as QuickAddBoard;
+    (board.quickAddQuest as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ ok: true, value: { scheduledFor: "2026-12-22" } });
+    render(<GoalsScreen />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "quick add" }));
+    });
+    expect(screen.getByRole("status").textContent).toContain("Today is a rest day. Added for Tue 22 Dec.");
+  });
+
   it("shows one inviting empty state on first run", () => {
-    const board = hook.board as ObjectivesBoard;
+    const board = hook.board as QuickAddBoard;
     hook.board = { ...board, goals: [], standalone: [], quests: [] };
     render(<GoalsScreen />);
     expect(screen.getByRole("button", { name: "Create a goal" })).toBeTruthy();

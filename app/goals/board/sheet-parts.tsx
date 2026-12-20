@@ -22,7 +22,10 @@ export function useFineAutofocus<T extends HTMLElement>() {
   return ref;
 }
 
-/** Saving and error state of a sheet: `run` closes the sheet on success and shows the message on failure. */
+/**
+ * Saving and error state of a sheet: `run` closes the sheet on success and shows the message on failure.
+ * Give the dialog `close` rather than `onClose`: a close request mid-save would leave the success to close a different sheet.
+ */
 export function useSubmit(onClose: () => void) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +41,10 @@ export function useSubmit(onClose: () => void) {
     setSaving(false);
     setError(result.message);
   }
-  return { saving, error, setError, run };
+  const close = () => {
+    if (!saving) onClose();
+  };
+  return { saving, error, setError, run, close };
 }
 
 /** The footer every sheet shares: the error line, then the actions (or one primary button). */

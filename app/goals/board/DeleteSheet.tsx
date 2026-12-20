@@ -18,7 +18,7 @@ export function DeleteSheet(props: DeleteSheetProps) {
 
 function DeleteSheetBody({ goals, quests, onClose, onConfirm }: DeleteSheetProps) {
   const [mode, setMode] = useState<"keep" | "delete">("keep");
-  const { saving, error, run } = useSubmit(onClose);
+  const { saving, error, run, close } = useSubmit(onClose);
   const groupId = useId();
 
   const goalsToDelete = goals.filter((goal) => !goal.isPlanned);
@@ -58,7 +58,7 @@ function DeleteSheetBody({ goals, quests, onClose, onConfirm }: DeleteSheetProps
   return (
     <HubSheet
       open
-      onClose={onClose}
+      onClose={close}
       title={title}
       footer={
         nothing ? (
@@ -70,7 +70,7 @@ function DeleteSheetBody({ goals, quests, onClose, onConfirm }: DeleteSheetProps
         ) : (
           <SheetFooter error={error}>
             <div className={styles.footerRow}>
-              <Button onClick={onClose} disabled={saving}>
+              <Button onClick={close} disabled={saving}>
                 Cancel
               </Button>
               <Button className={shared.critical} onClick={() => void confirm()} disabled={saving} aria-busy={saving}>

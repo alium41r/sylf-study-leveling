@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { clearClientCache } from "@/lib/client-data-cache";
-import { quickQuestDraft, useObjectivesBoard } from "@/app/goals/board/useObjectivesBoard";
+import { useObjectivesBoard } from "@/app/goals/board/useObjectivesBoard";
 
 const auth = vi.hoisted(() => ({ user: { id: 1, timezone: "UTC" }, refreshStats: vi.fn(async () => {}) }));
 vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => auth }));
@@ -51,7 +51,32 @@ async function ready() {
   await waitFor(() => expect(hook.result.current.status).toBe("ready"));
   return hook;
 }
+const draft = (title: string, goalId: number | null) => ({ title, description: "", minutes: 45, difficulty: "NORMAL" as const, scheduledFor: "2026-12-20", goalId });
 const posts = (path: string) => calls.filter((c) => c.method !== "GET" && c.url.includes(path));
+
+describe("today", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  it("moves to the next local day at midnight and keeps its identity while unchanged", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date("2026-12-20T23:59:30Z"));
+    const { result } = renderHook(() => useObjectivesBoard());
+    expect(result.current.today).toBe("2026-12-20");
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(result.current.today).toBe("2026-12-20");
+    await act(async () => { await vi.advanceTimersByTimeAsync(11_000); });
+    expect(result.current.today).toBe("2026-12-21");
+  });
+  it("rechecks when the tab becomes visible again", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    vi.setSystemTime(new Date("2026-12-20T10:00:00Z"));
+    const { result, unmount } = renderHook(() => useObjectivesBoard());
+    expect(result.current.today).toBe("2026-12-20");
+    vi.setSystemTime(new Date("2026-12-22T09:00:00Z"));
+    act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(result.current.today).toBe("2026-12-22");
+    unmount();
+  });
+});
 
 describe("loading", () => {
   it("loads goals, quests and tolerates weekly failing", async () => {
@@ -71,16 +96,13 @@ describe("loading", () => {
 });
 
 describe("quick create", () => {
-  it("builds a draft", () => {
-    expect(quickQuestDraft("  Read  ", 3, "2026-12-20")).toMatchObject({ title: "Read", minutes: 45, difficulty: "NORMAL", scheduledFor: "2026-12-20", goalId: 3 });
-  });
   it("adds optimistically, then settles", async () => {
     const { result } = await ready();
     handler = standardHandler(async (url, init) =>
       init.method === "POST" && url.includes("/api/quests") ? { status: 201, body: questRow(11, { goalId: 1, title: "New" }) } : PASS,
     );
     let promise!: Promise<unknown>;
-    act(() => { promise = result.current.createQuest(quickQuestDraft("New", 1, "2026-12-20")); });
+    act(() => { promise = result.current.createQuest(draft("New", 1)); });
     expect(result.current.goals[0].quests.some((q) => q.id < 0 && q.title === "New")).toBe(true);
     await act(async () => { await promise; });
     await waitFor(() => expect(result.current.goals[0].quests.every((q) => q.id > 0)).toBe(true));
@@ -92,15 +114,47 @@ describe("quick create", () => {
       init.method === "POST" ? { status: 400, body: { error: "REST_DAY_ALLOCATION_PROHIBITED", message: "Quests cannot be scheduled on designated rest days." } } : PASS,
     );
     let res: Awaited<ReturnType<typeof result.current.createQuest>> | undefined;
-    await act(async () => { res = await result.current.createQuest(quickQuestDraft("New", 1, "2026-12-20")); });
+    await act(async () => { res = await result.current.createQuest(draft("New", 1)); });
     expect(res).toEqual({ ok: false, message: "That day is a rest day. Pick another date." });
     expect(result.current.goals[0].total).toBe(1);
+  });
+  it("quick add walks past a rest day and reports the day it landed on", async () => {
+    const { result } = await ready();
+    const dates: string[] = [];
+    handler = standardHandler(async (url, init) => {
+      if (init.method !== "POST" || !url.endsWith("/api/quests")) return PASS;
+      dates.push((JSON.parse(String(init.body)) as { scheduledFor: string }).scheduledFor);
+      return dates.length === 1 ? { status: 400, body: { error: "REST_DAY_ALLOCATION_PROHIBITED" } } : { status: 201, body: questRow(40, { goalId: 1, title: "Fast", scheduledFor: dates.at(-1) }) };
+    });
+    let res: Awaited<ReturnType<typeof result.current.quickAddQuest>> | undefined;
+    let pending: ReturnType<typeof result.current.quickAddQuest> | undefined;
+    act(() => { pending = result.current.quickAddQuest("Fast", 1); });
+    expect(result.current.goals.find((g) => g.id === 1)?.quests.some((q) => q.title === "Fast")).toBe(true);
+    await act(async () => { res = await pending; });
+    expect(dates).toEqual([result.current.today, expect.any(String)]);
+    expect(res).toEqual({ ok: true, value: { scheduledFor: dates[1] } });
+    expect(dates[1] > dates[0]).toBe(true);
+  });
+  it("an explicit date on a rest day still fails with the rest day message", async () => {
+    const { result } = await ready();
+    handler = standardHandler(async (url, init) => (init.method === "POST" ? { status: 400, body: { error: "REST_DAY_ALLOCATION_PROHIBITED" } } : PASS));
+    let res: { ok: boolean; message?: string } | undefined;
+    await act(async () => { res = await result.current.createQuest(draft("Dated", null)); });
+    expect(res).toEqual({ ok: false, message: "That day is a rest day. Pick another date." });
+    expect(posts("/api/quests")).toHaveLength(1);
+  });
+  it("maps version and protocol planner codes to a retry message", async () => {
+    const { result } = await ready();
+    handler = standardHandler(async (url, init) => (init.method === "POST" ? { status: 409, body: { error: "PLANNER_EXECUTION_PROTECTED" } } : PASS));
+    let res: { ok: boolean; message?: string } | undefined;
+    await act(async () => { res = await result.current.createQuest(draft("X", null)); });
+    expect(res).toEqual({ ok: false, message: "This quest changed somewhere else. Try again." });
   });
   it("maps planner codes", async () => {
     const { result } = await ready();
     handler = standardHandler(async (url, init) => (init.method === "POST" ? { status: 409, body: { error: "PLANNER_REVIEW_REQUIRED", message: "Review plan changes in Planner." } } : PASS));
     let res: { ok: boolean; message?: string } | undefined;
-    await act(async () => { res = await result.current.createQuest(quickQuestDraft("X", null, "2026-12-20")); });
+    await act(async () => { res = await result.current.createQuest(draft("X", null)); });
     expect(res).toEqual({ ok: false, message: "This belongs to a study plan. Change it in the Planner." });
   });
 });

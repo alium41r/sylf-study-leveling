@@ -118,6 +118,7 @@ export function QuestRow({ quest, draggable, today, busyQuestIds, selecting, sel
         <button
           type="button"
           className={styles.ring}
+          data-quest-ring
           aria-label={ringLabel}
           disabled={!open || ringBusy}
           onClick={() => onComplete(quest.id)}

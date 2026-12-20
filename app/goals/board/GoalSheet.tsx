@@ -38,7 +38,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
   const [questTitles, setQuestTitles] = useState<string[]>([]);
   const [draftQuest, setDraftQuest] = useState("");
   const [adopt, setAdopt] = useState<ReadonlySet<number>>(new Set());
-  const { saving, error, setError, run } = useSubmit(onClose);
+  const { saving, error, setError, run, close } = useSubmit(onClose);
   const titleRef = useFineAutofocus<HTMLInputElement>();
   const quickId = useId();
 
@@ -81,7 +81,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
   return (
     <HubSheet
       open
-      onClose={onClose}
+      onClose={close}
       title={editing ? "Edit goal" : "New goal"}
       footer={
         <SheetFooter error={error}>

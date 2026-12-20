@@ -6,6 +6,8 @@ The site follows the Aloft design system, the same engine as Sylf Native: see [A
 
 The optional, per-device [Super Simple mode](super-simple-mode.md) (System Hub → Appearance) is the current contract for the web's simplified layout, its CSS hooks, and what each surface keeps or hides.
 
+The [level-up and rank-up celebrations](celebrations.md) describe the two selectable pairs, their Appearance picker, and who sees the still version instead.
+
 The `design-system/` reference set now lives beside this index. [Dashboard](design-system/pages/dashboard.md), [Goals/Quests](design-system/pages/goals.md), [Timer](design-system/pages/timer.md), and [Study Sanctuary](design-system/pages/study-sanctuary.md) provide scoped page/art directions. Treat them as design guidance and check current source for implementation details; housekeeping does not certify every design statement as current behavior.
 
 Two documents need qualification:

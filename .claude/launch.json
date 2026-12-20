@@ -33,6 +33,19 @@
         "--strictPort"
       ],
       "port": 4390
+    },
+    {
+      "name": "objectives-qa",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "scripts/qa/objectives/vite.config.mjs",
+        "--port",
+        "4391",
+        "--strictPort"
+      ],
+      "port": 4391
     }
   ]
 }

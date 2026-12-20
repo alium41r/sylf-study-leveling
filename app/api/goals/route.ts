@@ -12,9 +12,10 @@ import {
 } from "@/lib/goal-theme";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+const PLANNER_MESSAGE = "The Planner manages this plan. Review it in the Planner first.";
 
 const createGoalSchema = z.object({
-  title: z.string().min(1, "Goal title is required"),
+  title: z.string().trim().min(1, "Goal title is required").max(200),
   description: z.string().optional(),
   targetWeeks: z.number().int().min(1).max(52).optional(),
   effortLevel: z.enum(["RELAXED", "NORMAL", "INTENSE", "EXTREME"]).default("NORMAL"),
@@ -48,13 +49,27 @@ export async function GET(req: NextRequest) {
             xpReward: true,
             requiredMinutes: true,
             scheduledFor: true,
+            plannedMinutes: true,
+            plannerLink: { select: { id: true } },
           },
         },
+        plannerPlans: { select: { id: true }, take: 1 },
       },
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(goals, { status: 200, headers: NO_STORE_HEADERS });
+    // The planner relations only answer "is this goal planned?"; they are not part of the response.
+    const body = goals.map(({ plannerPlans, ...goal }) => ({
+      ...goal,
+      isPlanned: (plannerPlans?.length ?? 0) > 0 || goal.quests.some(quest => quest.plannerLink != null || quest.plannedMinutes != null),
+      quests: goal.quests.map(({ plannerLink, plannedMinutes, ...quest }) => {
+        void plannerLink;
+        void plannedMinutes;
+        return quest;
+      }),
+    }));
+
+    return NextResponse.json(body, { status: 200, headers: NO_STORE_HEADERS });
   } catch {
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
@@ -167,7 +182,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: result.count }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: PLANNER_MESSAGE }, { status: 409, headers: NO_STORE_HEADERS });
     console.error("Failed to bulk delete goals:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }

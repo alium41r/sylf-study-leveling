@@ -4,7 +4,7 @@
 import "fake-indexeddb/auto";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import {
   clearClientCache,
   getClientCacheOwner,
@@ -73,8 +73,7 @@ import { AuthProvider, useAuth, type UserStats } from "@/app/components/AuthProv
 import { useDashboardData } from "@/app/hooks/useDashboardData";
 import Sidebar from "@/app/components/Sidebar";
 import { SessionInviteToast } from "@/app/components/SessionInviteToast";
-import { GoalsTab } from "@/app/goals/components/GoalsTab";
-import { QuestsTab } from "@/app/goals/components/QuestsTab";
+import { useObjectivesBoard } from "@/app/goals/board/useObjectivesBoard";
 import QuestsPage from "@/app/quests/page";
 import { ShopScreen } from "@/app/shop/components/ShopScreen";
 import { RankingsSettingsScreen } from "@/app/settings/rankings/components/RankingsSettingsScreen";
@@ -301,10 +300,27 @@ describe("Phase 3 cache wiring", () => {
     ).toBeNull();
   });
 
-  it("invalidates goal/quest/bootstrap caches on GoalsTab create and rolls back QuestsTab on server refusal", async () => {
+  it("invalidates goal/quest/bootstrap caches on goal create and rolls back an optimistic quest on server refusal", async () => {
     authState.mode = "controlled";
     authState.user = SAMPLE_STATS;
 
+    const existingQuest = {
+      id: 10,
+      title: "Existing Quest",
+      status: "PENDING",
+      xpReward: 50,
+      sylphReward: 10,
+      requiredMinutes: 30,
+      scheduledFor: "2026-12-03",
+      difficulty: "NORMAL",
+      goal: null,
+    };
+    const seedAll = () => {
+      seedClientCache("/api/quests", [{ id: 10, title: "Existing Quest" }]);
+      seedClientCache("/api/quests?all=true", [existingQuest]);
+      seedClientCache("dashboard_bootstrap:42", { quests: [] }, { url: "/api/dashboard/bootstrap" });
+      seedClientCache("/api/dashboard/bootstrap", { quests: [] });
+    };
     seedClientCache("/api/goals", [
       {
         id: 1,
@@ -318,22 +334,7 @@ describe("Phase 3 cache wiring", () => {
         quests: [],
       },
     ]);
-    seedClientCache("/api/quests", [{ id: 10, title: "Existing Quest" }]);
-    seedClientCache("/api/quests?all=true", [
-      {
-        id: 10,
-        title: "Existing Quest",
-        status: "PENDING",
-        xpReward: 50,
-        sylphReward: 10,
-        requiredMinutes: 30,
-        scheduledFor: "2026-12-03",
-        difficulty: "NORMAL",
-        goal: null,
-      },
-    ]);
-    seedClientCache("dashboard_bootstrap:42", { quests: [] }, { url: "/api/dashboard/bootstrap" });
-    seedClientCache("/api/dashboard/bootstrap", { quests: [] });
+    seedAll();
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -343,6 +344,9 @@ describe("Phase 3 cache wiring", () => {
       }
       if (url === "/api/goals" && method === "GET") {
         return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url === "/api/quests?all=true" && method === "GET") {
+        return new Response(JSON.stringify([existingQuest]), { status: 200 });
       }
       if (url === "/api/quests" && method === "POST") {
         return new Response(
@@ -361,72 +365,103 @@ describe("Phase 3 cache wiring", () => {
       return new Response(JSON.stringify([]), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
+    const callIndex = (url: string, method: string) =>
+      fetchMock.mock.calls.findIndex(([u, o]) => String(u) === url && (o?.method || "GET") === method);
+    const lastCallIndex = (url: string, method: string) =>
+      fetchMock.mock.calls.reduce(
+        (found, [u, o], i) => (String(u) === url && (o?.method || "GET") === method ? i : found),
+        -1
+      );
 
-    // 1. GoalsTab invalidation on create
-    const { unmount } = render(React.createElement(GoalsTab));
-    await screen.findByText("Existing Goal");
-    fireEvent.click(screen.getByRole("button", { name: /NEW OBJECTIVE/i }));
-    fireEvent.change(
-      screen.getByPlaceholderText(/Master CAIE AS Pure Maths/i),
-      { target: { value: "Physics Mastery" } }
-    );
-    fireEvent.click(screen.getByRole("button", { name: /COMMIT OBJECTIVE/i }));
+    // Seeded caches are fresh, so the first load must not hit the network for goals or quests.
+    const { result, unmount } = renderHook(() => useObjectivesBoard());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.goals.some((g) => g.title === "Existing Goal")).toBe(true);
+    expect(callIndex("/api/goals", "GET")).toBe(-1);
+    expect(callIndex("/api/quests?all=true", "GET")).toBe(-1);
 
+    // 1. Goal create invalidates the goal/quest/bootstrap cache keys
+    let created: Awaited<ReturnType<typeof result.current.createGoal>> | undefined;
+    await act(async () => {
+      created = await result.current.createGoal({
+        title: "Physics Mastery",
+        description: "",
+        targetDate: null,
+        effortLevel: "NORMAL",
+        color: "EMERALD",
+      });
+    });
+    expect(created?.ok).toBe(true);
+    expect(callIndex("/api/goals", "POST")).toBeGreaterThan(-1);
+    // The last write to finish refetches fresh goals and quests, replacing the invalidated entries.
     await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(
-          ([u, opts]) => String(u) === "/api/goals" && opts?.method === "POST"
-        )
-      ).toBe(true);
+      expect(lastCallIndex("/api/quests?all=true", "GET")).toBeGreaterThan(callIndex("/api/goals", "POST"));
     });
     expect(readCachedJSON("/api/quests")).toBeNull();
-    expect(readCachedJSON("/api/quests?all=true")).toBeNull();
     expect(readCachedJSON("/api/dashboard/bootstrap")).toBeNull();
     expect(
       readCachedJSON("/api/dashboard/bootstrap", { storageKey: "dashboard_bootstrap:42" })
     ).toBeNull();
     unmount();
 
-    // Re-seed for QuestsTab tests
+    // Re-seed for the quest tests
     seedClientCache("/api/goals", []);
-    seedClientCache("/api/quests", [{ id: 10, title: "Existing Quest" }]);
-    seedClientCache("/api/quests?all=true", [
-      {
-        id: 10,
-        title: "Existing Quest",
-        status: "PENDING",
-        xpReward: 50,
-        sylphReward: 10,
-        requiredMinutes: 30,
-        scheduledFor: "2026-12-03",
-        difficulty: "NORMAL",
-        goal: null,
-      },
-    ]);
-    seedClientCache("/api/dashboard/bootstrap", { quests: [] });
+    seedAll();
+    fetchMock.mockClear();
 
-    // 2. QuestsTab optimistic create rollback on 400 refusal + complete_quest invalidation & refreshStats
-    render(React.createElement(QuestsTab));
-    await screen.findByText("Existing Quest");
+    // 2. Optimistic quest create rolls back on a 400 refusal
+    const second = renderHook(() => useObjectivesBoard());
+    await waitFor(() => expect(second.result.current.status).toBe("ready"));
+    expect(second.result.current.standalone.some((q) => q.title === "Existing Quest")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: /NEW QUEST/i }));
-    fireEvent.change(screen.getByPlaceholderText(/Physics P1 Past Paper/i), {
-      target: { value: "Rest Day Quest" },
+    let refusal: Awaited<ReturnType<typeof second.result.current.createQuest>> | undefined;
+    let pending!: Promise<unknown>;
+    act(() => {
+      pending = second.result.current
+        .createQuest({
+          title: "Rest Day Quest",
+          description: "",
+          minutes: 45,
+          difficulty: "NORMAL",
+          scheduledFor: "2026-12-06",
+          goalId: null,
+        })
+        .then((r) => {
+          refusal = r;
+        });
     });
-    fireEvent.click(screen.getByRole("button", { name: /DISPATCH QUEST/i }));
-
-    await screen.findByText(/Quests cannot be scheduled on designated rest days/i);
-    // Rolled back from both UI and cache (allow Framer Motion exit animation to settle)
+    // Visible optimistically before the server answers
+    expect(second.result.current.standalone.some((q) => q.title === "Rest Day Quest")).toBe(true);
+    await act(async () => {
+      await pending;
+    });
+    expect(refusal?.ok).toBe(false);
+    expect(refusal && !refusal.ok ? refusal.message : "").toMatch(/rest day/i);
+    // Rolled back from both state and cache
     await waitFor(() => {
-      expect(screen.queryByText("Rest Day Quest")).not.toBeInTheDocument();
+      expect(second.result.current.standalone.some((q) => q.title === "Rest Day Quest")).toBe(false);
     });
-    expect(readCachedJSON<Array<{ title: string }>>("/api/quests?all=true")).toHaveLength(1);
+    await waitFor(() => {
+      expect(readCachedJSON<Array<{ title: string }>>("/api/quests?all=true")).toHaveLength(1);
+    });
+    expect(
+      readCachedJSON<Array<{ title: string }>>("/api/quests?all=true")?.some(
+        (q) => q.title === "Rest Day Quest"
+      )
+    ).toBe(false);
 
-    // Close modal and complete quest -> invalidates + calls refreshStats (server-authoritative XP)
-    fireEvent.click(screen.getByRole("button", { name: "Complete Quest" }));
+    // 3. Completing a quest invalidates caches and calls refreshStats (server-authoritative XP)
+    seedClientCache("/api/quests", [{ id: 10, title: "Existing Quest" }]);
+    seedClientCache("/api/dashboard/bootstrap", { quests: [] });
+    let completion: Awaited<ReturnType<typeof second.result.current.completeQuest>> | undefined;
+    await act(async () => {
+      completion = await second.result.current.completeQuest(10);
+    });
+    expect(completion?.ok).toBe(true);
     await waitFor(() => {
       expect(authState.refreshStats).toHaveBeenCalled();
     });
+    expect(callIndex("/api/quests/10", "PATCH")).toBeGreaterThan(-1);
     expect(readCachedJSON("/api/quests")).toBeNull();
     expect(readCachedJSON("/api/dashboard/bootstrap")).toBeNull();
   });

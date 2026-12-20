@@ -1,0 +1,2 @@
+.body { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.empty { margin: 0; padding: 8px 0; color: var(--text-muted); font-family: var(--aloft-font-interface); font-size: var(--aloft-type-small-size); }

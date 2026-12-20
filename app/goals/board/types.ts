@@ -136,6 +136,7 @@ export interface SelectionProps {
   onToggleQuest: (id: number) => void;
 }
 export interface GoalsPaneProps extends SelectionProps {
+  today: string;
   goals: GoalWithQuests[];
   openGoalId: number | null;
   onOpenGoal: (id: number) => void;
@@ -173,6 +174,7 @@ export interface QuestRowProps extends SelectionProps, QuestActions {
 export interface QuestListProps extends SelectionProps, QuestActions {
   quests: BoardQuest[];
   accent?: string;
+  draggable?: boolean;
   /** Rows shown before "Show all N" (default 6). */
   initial?: number;
 }

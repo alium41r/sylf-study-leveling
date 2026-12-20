@@ -16,6 +16,16 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 - **Open goal.** Title, deadline, what is left, a quick-add line, and its quests. The first six show; "Show all N" reveals the rest.
 - **Standalone.** The weekly quest as a slim strip, a quick-add line, and quests without a goal.
 
+## Header and page
+
+- The header has the title, one summary line ("3 active goals, 12 open quests, 4 due"), and the actions New quest, New goal and Select. On phones it is one line: title, a Select icon, and one New button that asks Goal or Quest.
+- On wide screens the shell floats the immersive-mode button at the top right; the header keeps clear of it.
+- The page is at most 1600px wide and centred. The layout answers to the width of the board (a size container named `board`), not the viewport. From 1080px the board fills the viewport height with no page scroll, with a minimum of 520px so short windows scroll instead of crushing the panes.
+- With no goals and no quests the three panes give way to one welcome block with "Create a goal" and "Add a quest".
+- Loading shows a skeleton with the same grid, so nothing moves when data arrives (`app/goals/loading.tsx` uses the same component). A failed first load shows an error with Try again. If a refresh fails but older data is on screen, a quiet "Showing saved data" line offers Retry.
+- Links: `?goal=<id>` opens a goal, `?tab=quests` (from the Dashboard, Calendar and Planner) scrolls to the standalone pane once on a narrow board when no goal is named, and `?tab=skill-tree` goes to `/goals`.
+- Super Simple mode hides the summary and Select. Creating, completing and the three panes stay.
+
 ## Linking
 
 - Typing in a pane's quick-add line creates the quest there: inside the open goal, or standalone. Enter keeps the line focused for the next one.
@@ -26,6 +36,20 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 
 ## Selecting and deleting
 
-Select mode covers goals and quests at once. Scopes: everything, all goals, this goal's quests, standalone, finished. Deleting always confirms with exact counts. When goals are included the student chooses between deleting their quests too and keeping them as standalone.
+Select mode covers goals and quests at once. Scopes: everything, all goals, this goal's quests, standalone, finished. Escape leaves select mode, and Cmd/Ctrl+A selects everything while it is on. The selection bar stays above the bottom navigation and the page leaves room for it. Deleting always confirms with exact counts, and deleting one goal or one quest from its own screen uses the same confirmation. When goals are included the student chooses between deleting their quests too and keeping them as standalone.
 
 `POST /api/objectives/bulk` applies a delete or a move in one transaction. Planner-owned items are skipped and reported in `skipped`; the rest still goes through.
+
+## Notices
+
+Results of bulk deletes and moves, finishing a goal (with Undo), and failed writes appear in one small notice above the bottom navigation. It is announced to screen readers, hides after five seconds and can be dismissed. Completing a quest updates at once; a failure puts it back and says why.
+
+## Code
+
+| Part | Where |
+| --- | --- |
+| Screen: state, URL, select mode, notices | `app/goals/components/GoalsScreen.tsx` |
+| Header, notice, skeleton, layout CSS | `app/goals/board/BoardHeader.tsx`, `BoardNotice.tsx`, `BoardSkeleton.tsx`, `Board.module.css` |
+| Panes and sheets | `app/goals/board/` |
+| Data and writes | `app/goals/board/useObjectivesBoard.ts`; shared types in `types.ts` |
+| Bulk endpoint | `app/api/objectives/bulk`, `lib/objectives/bulk.ts` |

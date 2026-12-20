@@ -83,6 +83,7 @@ export async function GET(req: NextRequest) {
         remainingEstimateBasisActualSeconds: true,
         remainingDisposition: true,
         executionVersion: true,
+        plannerLink: { select: { id: true } },
         scopeWeight: true,
         scheduledFor: true,
         isGateKeyApplied: true,
@@ -121,7 +122,7 @@ export async function GET(req: NextRequest) {
     const paged = limit === null ? { page: quests, nextCursor: null } : nextPage(quests, limit);
     const now = new Date();
     const enriched = paged.page.map((q) => {
-      const { sessions, ...rest } = q;
+      const { sessions, plannerLink, ...rest } = q;
       const sessionSeconds = (sessions || []).reduce((acc, s) => {
         if (s.executionState != null) return acc + (s.durationSeconds || 0);
         if (!s.endedAt) {
@@ -135,6 +136,7 @@ export async function GET(req: NextRequest) {
       const todaySeconds = sessionSeconds;
       return {
         ...projectQuestDuration(rest),
+        isPlanned: plannerLink != null || rest.plannedMinutes != null,
         todaySeconds,
       };
     });
@@ -419,6 +421,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(quest, { status: 201, headers: NO_STORE_HEADERS });
   } catch (error) {
+    if (isPlannerConflict(error)) {
+      return NextResponse.json(
+        { error: "PLANNER_REVIEW_REQUIRED", message: "This goal is managed by the Planner. Review it in the Planner to add quests." },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
     console.error("POST /api/quests error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
@@ -461,7 +469,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: result.count }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: "The Planner manages one of these quests. Review it in the Planner first." }, { status: 409, headers: NO_STORE_HEADERS });
     console.error("Failed to bulk delete quests:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

@@ -18,7 +18,7 @@ import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 const updateQuestSchema = z.object({
-  title: z.string().min(1).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   description: z.string().nullable().optional(),
   requiredMinutes: z.number().int().min(1).optional(),
   scheduledFor: z.string().optional(),
@@ -327,7 +327,11 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     });
   } catch (error) {
     if (error instanceof DurablePlannerError) return NextResponse.json({ error: error.detail.code, detail: error.detail }, { status: 409, headers: NO_STORE_HEADERS });
-    if (isPlannerConflict(error)) return NextResponse.json({ error: error instanceof PlannerError ? error.code : "PLANNER_REVIEW_REQUIRED" }, { status: error instanceof PlannerError ? error.status : 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) {
+      const code = error instanceof PlannerError ? error.code : "PLANNER_REVIEW_REQUIRED";
+      const message = code === "PLANNER_REVIEW_REQUIRED" ? "The Planner manages this quest. Review it in the Planner first." : undefined;
+      return NextResponse.json({ error: code, ...(message ? { message } : {}) }, { status: error instanceof PlannerError ? error.status : 409, headers: NO_STORE_HEADERS });
+    }
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
@@ -359,7 +363,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     if (!linkedResult) await executionTransaction(session.userId, tx => tx.quest.delete({ where: { id: questId, userId: session.userId } }));
     return NextResponse.json({ message: "Quest deleted" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: "The Planner manages this quest. Review it in the Planner first." }, { status: 409, headers: NO_STORE_HEADERS });
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

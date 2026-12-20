@@ -1,0 +1,86 @@
+.pane { min-width: 0; }
+
+.newButton { min-height: 44px; }
+
+/* Phones: a sideways rail, edge to edge, with the next card peeking. */
+.list {
+  display: flex;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar { display: none; }
+
+.item {
+  flex: 0 0 76%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.list[data-single="true"] .item { flex-basis: 100%; }
+
+.finished { display: contents; }
+.finishedToggle { display: none; }
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0 4px;
+  color: var(--text-secondary);
+}
+
+.emptyText {
+  margin: 0;
+  max-width: 36ch;
+  font-size: var(--aloft-type-body-size);
+  line-height: 1.45;
+}
+
+@container board (min-width: 680px) {
+  .list {
+    flex-direction: column;
+    margin: 0;
+    padding: 2px 0 0;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .item,
+  .list[data-single="true"] .item { flex: none; }
+
+  .finishedToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 8px;
+    align-self: flex-start;
+    font: inherit;
+    font-size: var(--aloft-type-small-size);
+    color: var(--text-secondary);
+    background: none;
+    border: 0;
+    border-radius: var(--aloft-radius-sm);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .finishedToggle:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 2px; }
+  .finishedToggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+  .finished {
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .finished[data-open="true"] { display: flex; }
+}

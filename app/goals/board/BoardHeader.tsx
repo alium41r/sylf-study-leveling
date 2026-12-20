@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { CheckSquare, Flag, Plus, Swords } from "lucide-react";
-import { Button, IconButton } from "@/app/components/aloft/ui";
-import { HubSheet } from "@/app/settings/components/hub/HubSheet";
+import { CheckSquare, Flag, Swords } from "lucide-react";
+import { Button } from "@/app/components/aloft/ui";
 import styles from "./Board.module.css";
 
-export interface BoardHeaderProps {
-  summary: string | null;
+export interface BoardSummary {
+  /** Hidden on narrow boards so the line stays on one row. */
+  goals: string;
+  quests: string;
+}
+
+interface BoardHeaderProps {
+  summary: BoardSummary | null;
+  /** First run and error states: nothing to act on yet, so only the title shows. */
+  minimal?: boolean;
   selecting: boolean;
   /** Super Simple mode: no Select. */
   simple: boolean;
@@ -16,72 +22,35 @@ export interface BoardHeaderProps {
   onToggleSelect: () => void;
 }
 
-export function BoardHeader({ summary, selecting, simple, onNewGoal, onNewQuest, onToggleSelect }: BoardHeaderProps) {
-  const [choosing, setChoosing] = useState(false);
-  const choose = (action: () => void) => {
-    setChoosing(false);
-    action();
-  };
-
+export function BoardHeader({ summary, minimal = false, selecting, simple, onNewGoal, onNewQuest, onToggleSelect }: BoardHeaderProps) {
   return (
     <header className={styles.header}>
       <div className={styles.heading}>
         <h1 className={styles.title}>Objectives</h1>
         {summary ? (
           <p className={styles.summary} data-simple-hide>
-            {summary}
+            <span className={styles.summaryGoals}>{summary.goals}, </span>
+            <span>{summary.quests}</span>
           </p>
         ) : null}
       </div>
 
-      <div className={styles.actions}>
-        {!simple ? (
-          <>
-            <Button
-              className={`${styles.wideOnly} ${selecting ? styles.selectOn : ""}`}
-              icon={<CheckSquare size={16} aria-hidden="true" />}
-              aria-pressed={selecting}
-              onClick={onToggleSelect}
-            >
+      {minimal ? null : (
+        // Narrow boards: Select shrinks to an icon, New quest is left to quick add, New goal keeps its label (CSS only).
+        <div className={styles.actions}>
+          {!simple ? (
+            <Button className={`${styles.action} ${selecting ? styles.selectOn : ""}`} icon={<CheckSquare size={16} aria-hidden="true" />} aria-pressed={selecting} onClick={onToggleSelect}>
               Select
             </Button>
-            <IconButton
-              className={`${styles.phoneOnly} ${selecting ? styles.selectOn : ""}`}
-              label="Select items"
-              aria-pressed={selecting}
-              icon={<CheckSquare size={18} aria-hidden="true" />}
-              onClick={onToggleSelect}
-            />
-          </>
-        ) : null}
-
-        <Button className={styles.wideOnly} icon={<Plus size={16} aria-hidden="true" />} onClick={onNewQuest}>
-          New quest
-        </Button>
-        <Button className={styles.wideOnly} variant="emphasis" icon={<Plus size={16} aria-hidden="true" />} onClick={onNewGoal}>
-          New goal
-        </Button>
-        <Button
-          className={styles.phoneOnly}
-          variant="emphasis"
-          icon={<Plus size={16} aria-hidden="true" />}
-          aria-haspopup="dialog"
-          onClick={() => setChoosing(true)}
-        >
-          New
-        </Button>
-      </div>
-
-      <HubSheet open={choosing} onClose={() => setChoosing(false)} title="Create">
-        <div className={styles.choices}>
-          <Button className={styles.choice} icon={<Flag size={16} aria-hidden="true" />} onClick={() => choose(onNewGoal)}>
-            Goal
+          ) : null}
+          <Button className={`${styles.action} ${styles.newQuest}`} icon={<Swords size={16} aria-hidden="true" />} onClick={onNewQuest}>
+            New quest
           </Button>
-          <Button className={styles.choice} icon={<Swords size={16} aria-hidden="true" />} onClick={() => choose(onNewQuest)}>
-            Quest
+          <Button className={`${styles.action} ${styles.newGoal}`} variant="emphasis" icon={<Flag size={16} aria-hidden="true" />} onClick={onNewGoal}>
+            New goal
           </Button>
         </div>
-      </HubSheet>
+      )}
     </header>
   );
 }

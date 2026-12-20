@@ -12,10 +12,14 @@ import {
   addDays,
   buildBoard,
   clampMinutes,
+  DEFAULT_QUEST_MINUTES,
+  isFinishedQuest,
   normaliseGoal,
   normaliseList,
   normaliseQuest,
   normaliseWeekly,
+  PLANNER_MESSAGE,
+  plannedNote,
   todayIn,
 } from "./model";
 import type {
@@ -35,7 +39,6 @@ const QUESTS_KEY = "/api/quests?all=true";
 const BULK_CHUNK = 1000;
 const REST_DAY_LOOKAHEAD = 7;
 
-export const PLANNER_MESSAGE = "This belongs to a study plan. Change it in the Planner.";
 const REST_DAY_MESSAGE = "That day is a rest day. Pick another date.";
 const OFFLINE_MESSAGE = "You look offline. Check your connection and try again.";
 const NOT_SIGNED_IN = "Sign in to make changes.";
@@ -55,8 +58,8 @@ class ApiFailure extends Error {
 
 const BARE_CODE = /^[A-Z][A-Z0-9_]+$/;
 
-/** Friendly text for a failed write. Exported for tests. */
-export function describeFailure(err: unknown): string {
+/** Friendly text for a failed write. */
+function describeFailure(err: unknown): string {
   if (err instanceof ApiFailure) {
     if (err.code.startsWith("PLANNER_")) return PLANNER_MESSAGE;
     if (err.code === "REST_DAY_ALLOCATION_PROHIBITED") return REST_DAY_MESSAGE;
@@ -103,6 +106,15 @@ function chunk<T>(list: readonly T[], size: number): T[][] {
   return out;
 }
 
+const emptyBulk = (): BulkResponse => ({ goals: 0, quests: 0, skipped: { goalIds: [], questIds: [] } });
+
+const moveRequests = (questIds: readonly number[], goalId: number | null): BulkRequest[] =>
+  chunk(questIds, BULK_CHUNK).map((ids): BulkRequest => ({ action: "move", questIds: ids, goalId }));
+
+/** The cached list when the optimistic queue has one, else what the board holds. */
+const cachedQuests = (current: BoardQuest[] | undefined, fallback: BoardQuest[] | null): BoardQuest[] =>
+  Array.isArray(current) ? current : (fallback ?? []);
+
 function parseBulk(data: unknown): BulkResponse {
   const row = typeof data === "object" && data !== null ? (data as Record<string, unknown>) : {};
   const skipped = typeof row.skipped === "object" && row.skipped !== null ? (row.skipped as Record<string, unknown>) : {};
@@ -116,7 +128,7 @@ function parseBulk(data: unknown): BulkResponse {
 
 /** Quick add: one line becomes a normal 45 minute quest dated today. */
 export function quickQuestDraft(title: string, goalId: number | null, today: string): QuestDraft {
-  return { title: title.trim(), description: "", minutes: 45, difficulty: "NORMAL", scheduledFor: today, goalId };
+  return { title: title.trim(), description: "", minutes: DEFAULT_QUEST_MINUTES, difficulty: "NORMAL", scheduledFor: today, goalId };
 }
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -327,7 +339,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
         kind: "create_quest",
         ownerId: uid,
         cacheKey: QUESTS_KEY,
-        patch: (current) => [...(Array.isArray(current) ? current : (dataRef.current.quests ?? [])), optimistic],
+        patch: (current) => [...cachedQuests(current, dataRef.current.quests), optimistic],
         execute: () =>
           send("/api/quests", "POST", {
             title,
@@ -406,7 +418,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
         kind: "update_quest",
         ownerId: uid,
         cacheKey: QUESTS_KEY,
-        patch: (current) => (Array.isArray(current) ? current : (dataRef.current.quests ?? [])).map((q) => (q.id === id ? { ...q, ...fields } : q)),
+        patch: (current) => cachedQuests(current, dataRef.current.quests).map((q) => (q.id === id ? { ...q, ...fields } : q)),
         execute: () => send(`/api/quests/${id}`, "PATCH", body),
       });
       markBusy([id], false);
@@ -431,7 +443,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
       const original = (dataRef.current.quests ?? []).find((q) => q.id === id);
       if (!original) return fail("That quest is no longer here.");
       if (busyRef.current.has(id)) return fail("Still saving this quest. One moment.");
-      if (original.status === "COMPLETED" || original.status === "FAILED") return { ok: true, value: undefined };
+      if (isFinishedQuest(original)) return { ok: true, value: undefined };
 
       // Quests with planned minutes finish through the execution protocol. Older plan links have none,
       // and the API refuses the protocol fields for them.
@@ -446,8 +458,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
         kind: "complete_quest",
         ownerId: uid,
         cacheKey: QUESTS_KEY,
-        patch: (current) =>
-          (Array.isArray(current) ? current : (dataRef.current.quests ?? [])).map((q) => (q.id === id ? { ...q, status: "COMPLETED" } : q)),
+        patch: (current) => cachedQuests(current, dataRef.current.quests).map((q) => (q.id === id ? { ...q, status: "COMPLETED" } : q)),
         execute: () => send(`/api/quests/${id}`, "PATCH", body),
       });
       markBusy([id], false);
@@ -484,7 +495,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
   // ── Bulk writes ──────────────────────────────────────────────────────────
 
   const bulk = useCallback(async (requests: BulkRequest[]): Promise<{ total: BulkResponse; error: unknown; failedAt: number }> => {
-    const total: BulkResponse = { goals: 0, quests: 0, skipped: { goalIds: [], questIds: [] } };
+    const total = emptyBulk();
     for (let i = 0; i < requests.length; i += 1) {
       try {
         const res = parseBulk(await send("/api/objectives/bulk", "POST", requests[i]));
@@ -504,8 +515,7 @@ export function useObjectivesBoard(): ObjectivesBoard {
       const uid = userIdRef.current;
       if (uid === null) return fail(NOT_SIGNED_IN);
       const unique = [...new Set(ids)].filter((id) => id > 0);
-      const empty: BulkResponse = { goals: 0, quests: 0, skipped: { goalIds: [], questIds: [] } };
-      if (unique.length === 0) return { ok: true, value: empty };
+      if (unique.length === 0) return { ok: true, value: emptyBulk() };
 
       const rows = (dataRef.current.quests ?? []).filter((q) => unique.includes(q.id));
       const originals = new Map(rows.map((q) => [q.id, q.goalId]));
@@ -524,13 +534,10 @@ export function useObjectivesBoard(): ObjectivesBoard {
         ...d,
         quests: (d.quests ?? []).map((q) => (movable.includes(q.id) ? { ...q, goalId } : q)),
       }));
-      const chunks = chunk(unique, BULK_CHUNK);
-      const { total, error, failedAt } = await bulk(
-        chunks.map((questIds): BulkRequest => ({ action: "move", questIds, goalId })),
-      );
+      const { total, error, failedAt } = await bulk(moveRequests(unique, goalId));
       markBusy(unique, false);
       if (error) {
-        restoreGoal(chunks.slice(failedAt).flat());
+        restoreGoal(chunk(unique, BULK_CHUNK).slice(failedAt).flat());
         settle(uid);
         return fail(describeFailure(error));
       }
@@ -550,13 +557,12 @@ export function useObjectivesBoard(): ObjectivesBoard {
       if (uid === null) return fail(NOT_SIGNED_IN);
       const goalIds = [...new Set(target.goalIds)].filter((id) => id > 0);
       const questIds = [...new Set(target.questIds)].filter((id) => id > 0);
-      const empty: BulkResponse = { goals: 0, quests: 0, skipped: { goalIds: [], questIds: [] } };
-      if (goalIds.length === 0 && questIds.length === 0) return { ok: true, value: empty };
+      if (goalIds.length === 0 && questIds.length === 0) return { ok: true, value: emptyBulk() };
 
       const goalSet = new Set(goalIds);
       const questSet = new Set(questIds);
       const allGoals = dataRef.current.goals ?? [];
-      const allQuests = (dataRef.current.quests ?? []);
+      const allQuests = dataRef.current.quests ?? [];
       const goalOriginals = allGoals.filter((g) => goalSet.has(g.id));
       const questOriginals = allQuests.filter((q) => questSet.has(q.id) || (q.goalId !== null && goalSet.has(q.goalId)));
       const touched = questOriginals.map((q) => q.id);
@@ -660,13 +666,10 @@ export function useObjectivesBoard(): ObjectivesBoard {
 
       const adopt = [...new Set(extras?.adoptQuestIds ?? [])].filter((id) => id > 0);
       if (adopt.length > 0) {
-        const adoptChunks = chunk(adopt, BULK_CHUNK);
-        const { total, error } = await bulk(
-          adoptChunks.map((questIds): BulkRequest => ({ action: "move", questIds, goalId: created.id })),
-        );
+        const { total, error } = await bulk(moveRequests(adopt, created.id));
         if (error) problems.push(`Existing quests could not be moved in. ${describeFailure(error)}`);
         else if (total.skipped.questIds.length > 0) {
-          problems.push(`${total.skipped.questIds.length} quests belong to a study plan and stayed where they were.`);
+          problems.push(plannedNote(total.skipped.questIds.length, "stayed"));
         }
       }
 
@@ -774,7 +777,7 @@ async function addQuestNearToday(
     try {
       const raw = await send("/api/quests", "POST", {
         title,
-        targetMinutes: 45,
+        targetMinutes: DEFAULT_QUEST_MINUTES,
         difficulty: "NORMAL",
         scheduledFor: today ? addDays(today, offset) : undefined,
         goalId,

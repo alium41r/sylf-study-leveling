@@ -150,23 +150,50 @@ describe("GoalsScreen", () => {
   it("shows one summary line and the Objectives heading", () => {
     render(<GoalsScreen />);
     expect(screen.getByRole("heading", { level: 1, name: "Objectives" })).toBeTruthy();
-    expect(screen.getByText("2 active goals, 3 open quests, 3 due")).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "2 active goals, 3 open quests, 3 due")).toBeTruthy();
   });
 
-  it("select all then delete with keep reports the result and leaves select mode", async () => {
+  it("select all then delete sends every goal and quest id and leaves select mode", async () => {
     const board = hook.board as ObjectivesBoard;
     render(<GoalsScreen />);
     fireEvent.click(screen.getAllByRole("button", { name: /select/i, pressed: false })[0]);
     fireEvent.click(screen.getByRole("button", { name: "all" }));
     fireEvent.click(screen.getByRole("button", { name: "delete selected" }));
     const sheet = screen.getByRole("dialog", { name: "delete sheet" });
-    expect(within(sheet).getByText("2 goals, 1 quests")).toBeTruthy();
+    expect(within(sheet).getByText("2 goals, 3 quests")).toBeTruthy();
     await act(async () => {
       fireEvent.click(within(sheet).getByRole("button", { name: "confirm keep" }));
     });
-    expect(board.remove).toHaveBeenCalledWith({ goalIds: [1, 2], questIds: [21] }, "keep");
+    expect(board.remove).toHaveBeenCalledWith({ goalIds: [1, 2], questIds: [11, 12, 21] }, "keep");
     expect(screen.getByRole("status").textContent).toContain("Deleted 2 goals and 1 quest.");
+    expect(screen.getByRole("status").textContent).not.toContain("standalone");
     expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("deleting only a goal still reports its kept quests as standalone", async () => {
+    const board = hook.board as ObjectivesBoard;
+    render(<GoalsScreen />);
+    fireEvent.click(screen.getByRole("button", { name: "delete this goal" }));
+    const sheet = screen.getByRole("dialog", { name: "delete sheet" });
+    expect(within(sheet).getByText("1 goals, 0 quests")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(within(sheet).getByRole("button", { name: "confirm keep" }));
+    });
+    expect(board.remove).toHaveBeenCalledWith({ goalIds: [1], questIds: [] }, "keep");
+    expect(screen.getByRole("status").textContent).toContain("2 quests are now standalone.");
+  });
+
+  it("hides the header actions and summary on first run and on error", () => {
+    const board = hook.board as ObjectivesBoard;
+    hook.board = { ...board, goals: [], standalone: [], quests: [] };
+    const { unmount } = render(<GoalsScreen />);
+    expect(screen.queryByRole("button", { name: "New goal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^select/i })).toBeNull();
+    expect(screen.queryByText(/active goal/)).toBeNull();
+    unmount();
+    hook.board = makeBoard({ status: "error", goals: [], standalone: [], quests: [] });
+    render(<GoalsScreen />);
+    expect(screen.queryByRole("button", { name: "New quest" })).toBeNull();
   });
 
   it("Escape leaves select mode, and Ctrl+A selects everything only there", () => {
@@ -218,5 +245,12 @@ describe("GoalsScreen", () => {
     nav.params = new URLSearchParams("tab=skill-tree");
     render(<GoalsScreen />);
     expect(nav.replace).toHaveBeenCalledWith("/goals", { scroll: false });
+  });
+
+  it("has one set of header actions, whatever the width", () => {
+    render(<GoalsScreen />);
+    for (const name of ["Select", "New quest", "New goal"]) {
+      expect(screen.getAllByRole("button", { name })).toHaveLength(1);
+    }
   });
 });

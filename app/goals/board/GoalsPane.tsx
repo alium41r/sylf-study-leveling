@@ -6,6 +6,7 @@ import { Button } from "@/app/components/aloft/ui";
 import { GoalCard } from "./GoalCard";
 import { Pane } from "./Pane";
 import type { GoalsPaneProps } from "./types";
+import shared from "./shared.module.css";
 import styles from "./GoalsPane.module.css";
 
 export function GoalsPane({ goals, openGoalId, onOpenGoal, onNewGoal, onDropQuests, selecting, selection, onToggleGoal, today }: GoalsPaneProps) {
@@ -46,20 +47,11 @@ export function GoalsPane({ goals, openGoalId, onOpenGoal, onNewGoal, onDropQues
   );
 
   return (
-    <Pane
-      title="Goals"
-      count={goals.length}
-      className={styles.pane}
-      action={
-        <Button size="small" variant="emphasis" icon={<Plus size={16} aria-hidden="true" />} className={styles.newButton} onClick={onNewGoal}>
-          New goal
-        </Button>
-      }
-    >
+    <Pane title="Goals" count={goals.length} className={styles.pane} bare>
       {goals.length === 0 ? (
-        <div className={styles.empty}>
+        <div className={shared.emptyState}>
           <Target size={28} aria-hidden="true" />
-          <p className={styles.emptyText}>A goal groups the quests that lead to one result. Start with the thing you want to finish.</p>
+          <p className={shared.emptyText}>A goal groups the quests that lead to one result. Start with the thing you want to finish.</p>
           <Button variant="emphasis" icon={<Plus size={16} aria-hidden="true" />} onClick={onNewGoal}>Create a goal</Button>
         </div>
       ) : (

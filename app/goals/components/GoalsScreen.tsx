@@ -7,7 +7,7 @@ import { Button } from "@/app/components/aloft/ui";
 import { useSuperSimple } from "@/app/components/super-simple/SuperSimple";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
 import { HubState } from "@/app/settings/components/hub/HubStates";
-import { BoardHeader } from "../board/BoardHeader";
+import { BoardHeader, type BoardSummary } from "../board/BoardHeader";
 import { BoardNotice, type BoardNoticeValue } from "../board/BoardNotice";
 import { BoardSkeleton } from "../board/BoardSkeleton";
 import { DeleteSheet } from "../board/DeleteSheet";
@@ -20,9 +20,14 @@ import { SELECTION_BAR_CLEARANCE, SelectionBar } from "../board/SelectionBar";
 import { StandalonePane } from "../board/StandalonePane";
 import {
   allSelected as isAllSelected,
+  canLink,
+  countLabel,
   effectiveDelete,
   emptySelection,
+  isFinishedQuest,
   pickOpenGoal,
+  plannedNote,
+  plural,
   pruneSelection,
   selectScope,
   selectionCounts,
@@ -32,13 +37,6 @@ import { quickQuestDraft, useObjectivesBoard } from "../board/useObjectivesBoard
 import type { BoardQuest, BulkResponse, GoalWithQuests, SelectScope, Selection, WriteResult } from "../board/types";
 import styles from "../board/Board.module.css";
 
-type ActiveTab = "goals" | "quests";
-
-interface GoalsScreenProps {
-  /** Kept for callers that still pass it; the board shows goals and quests together. */
-  initialTab?: ActiveTab;
-}
-
 type Overlay =
   | { kind: "goal"; goal: GoalWithQuests | null }
   | { kind: "quest"; quest: BoardQuest | null; goalId: number | null }
@@ -47,28 +45,24 @@ type Overlay =
 
 const NARROW_BOARD_PX = 680;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-function summarise(goals: GoalWithQuests[], quests: BoardQuest[], today: string): string | null {
+function summarise(goals: GoalWithQuests[], quests: BoardQuest[], today: string): BoardSummary | null {
   if (!today) return null;
   const activeGoals = goals.filter((g) => g.status === "ACTIVE").length;
-  const open = quests.filter((q) => q.status !== "COMPLETED" && q.status !== "FAILED");
+  const open = quests.filter((q) => !isFinishedQuest(q));
   const due = open.filter((q) => q.scheduledFor !== "" && q.scheduledFor <= today).length;
-  const parts = [plural(activeGoals, "active goal", "active goals"), plural(open.length, "open quest", "open quests")];
+  const parts = [plural(open.length, "open quest", "open quests")];
   if (due > 0) parts.push(`${due} due`);
-  return parts.join(", ");
+  return { goals: plural(activeGoals, "active goal", "active goals"), quests: parts.join(", ") };
 }
 
 function describeRemoval(result: BulkResponse, mode: "delete" | "keep", keptQuests: number): string {
-  const parts: string[] = [];
-  if (result.goals > 0) parts.push(plural(result.goals, "goal", "goals"));
-  if (result.quests > 0) parts.push(plural(result.quests, "quest", "quests"));
-  let text = parts.length > 0 ? `Deleted ${parts.join(" and ")}.` : "Nothing was deleted.";
+  const deleted = countLabel(result.goals, result.quests);
+  let text = deleted ? `Deleted ${deleted}.` : "Nothing was deleted.";
   if (mode === "keep" && result.goals > 0 && keptQuests > 0) {
     text += ` ${plural(keptQuests, "quest is", "quests are")} now standalone.`;
   }
   const stayed = result.skipped.goalIds.length + result.skipped.questIds.length;
-  if (stayed > 0) text += ` ${stayed} belong${stayed === 1 ? "s" : ""} to a study plan and stayed.`;
+  if (stayed > 0) text += ` ${plannedNote(stayed, "stayed")}`;
   return text;
 }
 
@@ -176,14 +170,16 @@ function ObjectivesBoard() {
     });
   };
 
+  const moveTo = async (questIds: number[], goalId: number | null): Promise<WriteResult> => {
+    const result = await board.moveQuests(questIds, goalId);
+    if (!result.ok) return result;
+    const target = board.goals.find((g) => g.id === goalId);
+    const planned = result.value.skipped.questIds.length;
+    say(`Moved to ${target ? target.title : "standalone"}.${planned > 0 ? ` ${plannedNote(planned, "stayed")}` : ""}`);
+    return { ok: true, value: undefined };
+  };
   const dropQuests = (questIds: number[], goalId: number | null) => {
-    const target = goalId === null ? null : board.goals.find((g) => g.id === goalId) ?? null;
-    void board.moveQuests(questIds, goalId).then((result) => {
-      if (!result.ok) return say(result.message);
-      const planned = result.value.skipped.questIds.length;
-      const where = target ? target.title : "standalone";
-      say(`Moved to ${where}.${planned > 0 ? ` ${planned} belong${planned === 1 ? "s" : ""} to a study plan and stayed.` : ""}`);
-    });
+    void moveTo(questIds, goalId).then(report);
   };
 
   const quickAdd = (title: string, goalId: number | null) => board.createQuest(quickQuestDraft(title, goalId, board.today));
@@ -196,7 +192,8 @@ function ObjectivesBoard() {
     if (!deleteTarget) return { ok: true, value: undefined };
     const goalIds = deleteTarget.goals.map((g) => g.id);
     const questIds = deleteTarget.quests.map((q) => q.id);
-    const kept = deleteTarget.goals.reduce((sum, g) => sum + g.quests.filter((q) => !q.isPlanned).length, 0);
+    const explicit = new Set(questIds);
+    const kept = deleteTarget.goals.reduce((sum, g) => sum + g.quests.filter((q) => !q.isPlanned && !explicit.has(q.id)).length, 0);
     const result = await board.remove({ goalIds, questIds }, mode);
     if (!result.ok) return result;
     say(describeRemoval(result.value, mode, kept));
@@ -205,13 +202,9 @@ function ObjectivesBoard() {
   };
 
   const confirmMove = async (goalId: number | null): Promise<WriteResult> => {
-    const result = await board.moveQuests([...selection.questIds], goalId);
-    if (!result.ok) return result;
-    const target = goalId === null ? null : board.goals.find((g) => g.id === goalId) ?? null;
-    const planned = result.value.skipped.questIds.length;
-    say(`Moved to ${target ? target.title : "standalone"}.${planned > 0 ? ` ${planned} belong${planned === 1 ? "s" : ""} to a study plan and stayed.` : ""}`);
-    leaveSelect();
-    return { ok: true, value: undefined };
+    const result = await moveTo([...selection.questIds], goalId);
+    if (result.ok) leaveSelect();
+    return result;
   };
 
   const submitGoal = async (
@@ -262,11 +255,12 @@ function ObjectivesBoard() {
       <div ref={boardRef} className={styles.board}>
         <div className={styles.layout} style={clearance}>
           <BoardHeader
-            summary={simple || board.status === "error" ? null : summarise(board.goals, board.quests, board.today)}
+            summary={simple || board.status === "error" || firstRun ? null : summarise(board.goals, board.quests, board.today)}
+            minimal={firstRun || board.status === "error"}
             selecting={selecting}
             simple={simple}
             onNewGoal={newGoal}
-            onNewQuest={() => newQuest(openGoal && openGoal.status === "ACTIVE" && !openGoal.isPlanned ? openGoal.id : null)}
+            onNewQuest={() => newQuest(openGoal && canLink(openGoal) ? openGoal.id : null)}
             onToggleSelect={() => (selecting ? leaveSelect() : setSelecting(true))}
           />
 
@@ -311,7 +305,7 @@ function ObjectivesBoard() {
                   openGoalId={openGoalId}
                   onOpenGoal={openGoalById}
                   onNewGoal={newGoal}
-                  onDropQuests={(ids, goalId) => dropQuests(ids, goalId)}
+                  onDropQuests={dropQuests}
                 />
               </div>
               <div className={`${styles.cell} ${styles.detail}`}>
@@ -322,8 +316,8 @@ function ObjectivesBoard() {
                   onEditGoal={(goal) => setOverlay({ kind: "goal", goal })}
                   onDeleteGoal={(goal) => startDelete({ goalIds: new Set([goal.id]), questIds: new Set() })}
                   onFinishGoal={finishGoal}
-                  onQuickAdd={(title, goalId) => quickAdd(title, goalId)}
-                  onNewQuest={(goalId) => newQuest(goalId)}
+                  onQuickAdd={quickAdd}
+                  onNewQuest={newQuest}
                 />
               </div>
               <div className={`${styles.cell} ${styles.standalone}`}>
@@ -392,8 +386,7 @@ function ObjectivesBoard() {
   );
 }
 
-export default function GoalsScreen({ initialTab }: GoalsScreenProps) {
-  void initialTab;
+export default function GoalsScreen() {
   return (
     <Suspense fallback={<BoardSkeleton />}>
       <ObjectivesBoard />

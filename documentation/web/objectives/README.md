@@ -18,7 +18,7 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 
 ## Header and page
 
-- The header has the title, one summary line ("3 active goals, 12 open quests, 4 due"), and the actions New quest, New goal and Select. On phones it is one line: title, a Select icon, and one New button that asks Goal or Quest.
+- The header has the title, one summary line ("3 active goals, 12 open quests, 4 due"), and the actions New quest, New goal and Select. On phones it is one line: the title, a Select icon and a labelled New goal button; New quest is hidden there because quick add covers it.
 - On wide screens the shell floats the immersive-mode button at the top right; the header keeps clear of it.
 - The page is at most 1600px wide and centred. The layout answers to the width of the board (a size container named `board`), not the viewport. From 1080px the board fills the viewport height with no page scroll, with a minimum of 520px so short windows scroll instead of crushing the panes.
 - With no goals and no quests the three panes give way to one welcome block with "Create a goal" and "Add a quest".
@@ -28,11 +28,12 @@ Three panes of equal height on a four-column grid, so three quarters of the page
 
 ## Linking
 
+- The header owns creating goals and quests with the full form. Panes have no plus buttons of their own; the quick-add line's "More options" button opens the same quest form, and the empty Goals pane keeps its "Create a goal" button.
 - Typing in a pane's quick-add line creates the quest there: inside the open goal, or standalone. Enter keeps the line focused for the next one.
 - The full form has a goal picker, and works for editing too, so any quest can be relinked or made standalone.
 - A new goal can start with a list of first quests and can adopt existing standalone quests.
 - On a mouse, quests drag onto a goal card, or onto the standalone pane to unlink. Selection plus "Move" does the same by touch or keyboard.
-- Quests and goals the Planner owns (`isPlanned`) can be completed but not edited, moved or deleted here.
+- Quests and goals the Planner owns (`isPlanned`) can be completed but not edited, moved or deleted here. A planned goal's pane shows no Edit or Delete, and its quick add is replaced by one line saying to add quests in the Planner.
 
 ## Selecting and deleting
 
@@ -42,6 +43,8 @@ Select mode covers goals and quests at once. Scopes: everything, all goals, this
 
 ## Notices
 
+The selection bar and the notice render on `document.body` (`BodyPortal.tsx`), because the shell gives `<main>` its own stacking context and the floating companion would otherwise cover their buttons.
+
 Results of bulk deletes and moves, finishing a goal (with Undo), and failed writes appear in one small notice above the bottom navigation. It is announced to screen readers, hides after five seconds and can be dismissed. Completing a quest updates at once; a failure puts it back and says why.
 
 ## Code
@@ -50,6 +53,8 @@ Results of bulk deletes and moves, finishing a goal (with Undo), and failed writ
 | --- | --- |
 | Screen: state, URL, select mode, notices | `app/goals/components/GoalsScreen.tsx` |
 | Header, notice, skeleton, layout CSS | `app/goals/board/BoardHeader.tsx`, `BoardNotice.tsx`, `BoardSkeleton.tsx`, `Board.module.css` |
-| Panes and sheets | `app/goals/board/` |
+| Panes, rows, selection bar | `GoalsPane.tsx`, `GoalCard.tsx`, `GoalDetailPane.tsx`, `StandalonePane.tsx`, `QuestList.tsx`, `QuestRow.tsx`, `QuickAdd.tsx`, `SelectionBar.tsx`, `Pane.tsx`, `BodyPortal.tsx` |
+| Sheets | `GoalSheet.tsx`, `QuestSheet.tsx`, `DeleteSheet.tsx`, `MoveSheet.tsx`, with `GoalPicker.tsx` and `sheet-parts.tsx` |
+| Shared helpers | `model.ts` (pure logic), `goal-ui.tsx` (goal colour and deadline), `drag.ts` (quest drag and drop), `shared.module.css` |
 | Data and writes | `app/goals/board/useObjectivesBoard.ts`; shared types in `types.ts` |
 | Bulk endpoint | `app/api/objectives/bulk`, `lib/objectives/bulk.ts` |

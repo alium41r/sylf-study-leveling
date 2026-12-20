@@ -154,24 +154,45 @@ describe("QuestSheet", () => {
     const existing = quest(5, { goalId: 1, title: "Relink me", requiredMinutes: 60 });
     render(<QuestSheet open quest={existing} goals={goals} initialGoalId={null} today={TODAY} onClose={vi.fn()} onSubmit={onSubmit} onDelete={vi.fn()} />);
 
+    const trigger = screen.getByRole("button", { name: "Goal: Goal 1" });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("radiogroup", { name: "Goal" })).toBeNull();
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
     const picker = screen.getByRole("radiogroup", { name: "Goal" });
     expect(within(picker).getAllByRole("radio").map((r) => r.textContent)).toEqual(["StandaloneNot part of a goal", "Goal 1", "Goal 2"]);
     expect(within(picker).getByRole("radio", { name: /Goal 1/ }).getAttribute("aria-checked")).toBe("true");
 
     fireEvent.click(within(picker).getByRole("radio", { name: /Goal 2/ }));
+    expect(screen.queryByRole("radiogroup", { name: "Goal" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Goal: Goal 2" }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Save quest" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ title: "Relink me", goalId: 2, minutes: 60, scheduledFor: TODAY });
 
-    fireEvent.click(within(picker).getByRole("radio", { name: /Standalone/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Goal: Goal 2" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Goal" })).getByRole("radio", { name: /Standalone/ }));
     fireEvent.click(screen.getByRole("button", { name: "Save quest" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
     expect(onSubmit.mock.calls[1][0].goalId).toBeNull();
   });
 
+  it("offers the goal filter only above eight goals", () => {
+    const few = Array.from({ length: 8 }, (_, i) => goal(i + 1));
+    const many = Array.from({ length: 9 }, (_, i) => goal(i + 1));
+    const { unmount } = render(<QuestSheet open quest={null} goals={few} initialGoalId={null} today={TODAY} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Goal: Standalone" }));
+    expect(screen.queryByLabelText("Filter goals")).toBeNull();
+    unmount();
+    render(<QuestSheet open quest={null} goals={many} initialGoalId={null} today={TODAY} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Goal: Standalone" }));
+    expect(screen.getByLabelText("Filter goals")).toBeTruthy();
+  });
+
   it("keeps the quest's current goal listed even when it is finished", () => {
     const existing = quest(5, { goalId: 3 });
     render(<QuestSheet open quest={existing} goals={goals} initialGoalId={null} today={TODAY} onClose={vi.fn()} onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Goal: Goal 3" }));
     const picker = screen.getByRole("radiogroup", { name: "Goal" });
     const finished = within(picker).getByRole("radio", { name: /Goal 3/ });
     expect(finished.getAttribute("aria-checked")).toBe("true");
@@ -180,7 +201,7 @@ describe("QuestSheet", () => {
 
   it("starts in the open goal when creating, and offers Delete quest only when editing", () => {
     const { rerender } = render(<QuestSheet open quest={null} goals={goals} initialGoalId={2} today={TODAY} onClose={vi.fn()} onSubmit={vi.fn()} onDelete={vi.fn()} />);
-    expect(within(screen.getByRole("radiogroup", { name: "Goal" })).getByRole("radio", { name: /Goal 2/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: "Goal: Goal 2" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete quest" })).toBeNull();
     rerender(<QuestSheet open quest={quest(1)} goals={goals} initialGoalId={null} today={TODAY} onClose={vi.fn()} onSubmit={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Delete quest" })).toBeTruthy();
@@ -243,13 +264,23 @@ describe("DeleteSheet", () => {
     const keep = screen.getByRole("radio", { name: "Keep their 5 quests as standalone" }) as HTMLInputElement;
     const drop = screen.getByRole("radio", { name: "Delete their 5 quests too" }) as HTMLInputElement;
     expect(keep.checked).toBe(true);
-    expect(screen.getByRole("button", { name: "Delete 2 goals and 5 quests" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete 7 items" })).toBeTruthy();
 
     fireEvent.click(drop);
     expect(screen.getByRole("heading", { name: "Delete 2 goals and 10 quests?" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Delete 2 goals and 10 quests" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete 12 items" }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("delete"));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("asks nothing when every quest inside the goals is selected too", async () => {
+    const onConfirm = vi.fn().mockResolvedValue(ok);
+    const inside = [quest(1, { goalId: 1 }), quest(2, { goalId: 1 })];
+    render(<DeleteSheet open goals={[goal(1, inside)]} quests={inside} onClose={vi.fn()} onConfirm={onConfirm} />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Delete 1 goal and 2 quests?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete 3 items" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("keep"));
   });
 
   it("sends keep when the default is left alone", async () => {
@@ -347,6 +378,17 @@ describe("SelectionBar", () => {
     render(<SelectionBar {...props} />);
     return props;
   }
+
+  it("renders on document.body, outside the board's own stacking context", () => {
+    const { container } = render(
+      <div data-testid="board-root">
+        <SelectionBar goalCount={1} questCount={0} openGoalTitle={null} allSelected={false} onSelect={vi.fn()} onClear={vi.fn()} onMove={vi.fn()} onDelete={vi.fn()} onDone={vi.fn()} />
+      </div>,
+    );
+    const toolbar = screen.getByRole("toolbar");
+    expect(container.contains(toolbar)).toBe(false);
+    expect(toolbar.parentElement).toBe(document.body);
+  });
 
   it("is a toolbar with a live count", () => {
     bar({ goalCount: 2, questCount: 5 });

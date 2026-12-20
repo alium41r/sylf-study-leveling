@@ -5,7 +5,8 @@ import { GoalDetailPane } from "@/app/goals/board/GoalDetailPane";
 import { QuestTrack } from "@/app/goals/board/QuestTrack";
 import type { BoardQuest, GoalWithQuests, Selection } from "@/app/goals/board/types";
 
-vi.mock("@/app/goals/board/model", () => ({
+vi.mock("@/app/goals/board/model", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/goals/board/model")>()),
   formatMinutes: (m: number) => `${Math.floor(m / 60)}h ${m % 60}m`,
   questDueLabel: () => "",
 }));
@@ -74,7 +75,22 @@ describe("GoalsPane", () => {
   });
 });
 
+describe("GoalsPane creation", () => {
+  it("leaves creating a goal to the board header", () => {
+    render(<GoalsPane today="2026-12-20" {...paneProps()} />);
+    expect(screen.queryByRole("button", { name: "New goal" })).toBeNull();
+  });
+});
+
 describe("QuestTrack", () => {
+  it("orders segments completed, failed, then open", () => {
+    const { container } = render(<QuestTrack quests={[quest(1, "PENDING"), quest(2, "COMPLETED"), quest(3, "FAILED")]} />);
+    const classes = [...container.querySelectorAll("span")].map((s) => s.className);
+    expect(classes[0]).toMatch(/done/);
+    expect(classes[1]).toMatch(/failed/);
+    expect(classes[2]).not.toMatch(/done|failed/);
+  });
+
   it("labels the progress in words", () => {
     const quests = [quest(1, "COMPLETED"), quest(2, "COMPLETED"), quest(3, "COMPLETED"), ...[4, 5, 6, 7].map((i) => quest(i, "PENDING"))];
     render(<QuestTrack quests={quests} size="large" />);
@@ -92,13 +108,22 @@ describe("GoalDetailPane", () => {
   it("shows time left and quick add for an active goal", () => {
     render(<GoalDetailPane {...detail(goal(1))} />);
     expect(screen.getByRole("heading", { name: "Goal 1" })).toBeInTheDocument();
-    expect(screen.getByText("2h 15m left · 1 open")).toBeInTheDocument();
+    expect(screen.getByText("2h 15m left")).toBeInTheDocument();
+    expect(screen.getByText("1 open")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit goal" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete goal" })).toBeInTheDocument();
     expect(screen.getByLabelText("Add a quest to this goal")).toBeInTheDocument();
   });
 
   it("disables adding on a planned goal", () => {
     render(<GoalDetailPane {...detail(goal(1, { isPlanned: true }))} />);
-    expect(screen.getByText("This goal belongs to a study plan. Add quests in the Planner.")).toBeInTheDocument();
+    expect(screen.getAllByText("This goal belongs to a study plan. Add quests in the Planner.")).toHaveLength(1);
+  });
+
+  it("offers no edit or delete on a planned goal", () => {
+    render(<GoalDetailPane {...detail(goal(1, { isPlanned: true }))} />);
+    expect(screen.queryByRole("button", { name: "Edit goal" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete goal" })).toBeNull();
   });
 
   it("offers to finish a goal when every quest is done", () => {

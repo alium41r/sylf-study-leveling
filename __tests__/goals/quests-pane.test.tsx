@@ -6,7 +6,8 @@ import { QuestRow } from "@/app/goals/board/QuestRow";
 import { QuickAdd } from "@/app/goals/board/QuickAdd";
 import { QUEST_DRAG_TYPE, type BoardQuest, type Selection } from "@/app/goals/board/types";
 
-vi.mock("@/app/goals/board/model", () => ({
+vi.mock("@/app/goals/board/model", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/goals/board/model")>()),
   formatMinutes: (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`),
   questDueLabel: (d: string) => (d === "2026-12-20" ? "Today" : "3 days late"),
 }));

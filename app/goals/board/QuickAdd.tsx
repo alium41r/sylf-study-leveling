@@ -3,7 +3,9 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Plus, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "@/app/components/aloft/ui";
+import { TITLE_MAX } from "./model";
 import type { QuickAddProps } from "./types";
+import shared from "./shared.module.css";
 import styles from "./QuickAdd.module.css";
 
 export function QuickAdd({ placeholder, label, disabledReason, onAdd, onMore }: QuickAddProps) {
@@ -12,6 +14,8 @@ export function QuickAdd({ placeholder, label, disabledReason, onAdd, onMore }: 
   const inputRef = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
   const composing = useRef(false);
+
+  const hasText = text.trim() !== "";
 
   if (disabledReason) return <p className={styles.reason}>{disabledReason}</p>;
 
@@ -45,12 +49,12 @@ export function QuickAdd({ placeholder, label, disabledReason, onAdd, onMore }: 
       <form className={styles.form} onSubmit={submit}>
         <input
           ref={inputRef}
-          className={styles.input}
+          className={shared.input}
           type="text"
           value={text}
           placeholder={placeholder}
           aria-label={label}
-          maxLength={200}
+          maxLength={TITLE_MAX}
           enterKeyHint="done"
           autoComplete="off"
           aria-invalid={error ? true : undefined}
@@ -59,10 +63,13 @@ export function QuickAdd({ placeholder, label, disabledReason, onAdd, onMore }: 
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={() => { composing.current = false; }}
         />
-        <IconButton type="submit" label="Add" icon={<Plus size={18} aria-hidden="true" />} disabled={text.trim() === ""} className={styles.btn} />
-        <IconButton label="More options" icon={<SlidersHorizontal size={18} aria-hidden="true" />} onClick={onMore} className={styles.btn} />
+        {hasText ? (
+          <IconButton type="submit" label="Add" icon={<Plus size={18} aria-hidden="true" />} className={`${styles.btn} ${styles.submit}`} />
+        ) : (
+          <IconButton label="More options" icon={<SlidersHorizontal size={18} aria-hidden="true" />} onClick={onMore} className={styles.btn} />
+        )}
       </form>
-      <p className={styles.error} role="status" aria-live="polite">{error ?? ""}</p>
+      <p className={styles.error} role="status">{error ?? ""}</p>
     </div>
   );
 }

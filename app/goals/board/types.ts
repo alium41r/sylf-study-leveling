@@ -129,7 +129,7 @@ export interface ObjectivesBoard extends BoardData {
 }
 
 // ── Component props (all presentational; GoalsScreen owns state) ───────────
-export interface SelectionProps {
+interface SelectionProps {
   selecting: boolean;
   selection: Selection;
   onToggleGoal: (id: number) => void;
@@ -144,7 +144,7 @@ export interface GoalsPaneProps extends SelectionProps {
   /** Desktop drag and drop: quests dropped on a goal. */
   onDropQuests: (questIds: number[], goalId: number) => void;
 }
-export interface QuestActions {
+interface QuestActions {
   today: string;
   busyQuestIds: ReadonlySet<number>;
   onComplete: (id: number) => void;
@@ -167,13 +167,10 @@ export interface StandalonePaneProps extends SelectionProps, QuestActions {
 }
 export interface QuestRowProps extends SelectionProps, QuestActions {
   quest: BoardQuest;
-  /** The goal's accent, as a CSS colour; omitted for standalone quests. */
-  accent?: string;
   draggable?: boolean;
 }
 export interface QuestListProps extends SelectionProps, QuestActions {
   quests: BoardQuest[];
-  accent?: string;
   draggable?: boolean;
   /** Rows shown before "Show all N" (default 6). */
   initial?: number;

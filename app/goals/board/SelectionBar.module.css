@@ -16,8 +16,11 @@
   border-radius: var(--aloft-radius-lg) var(--aloft-radius-lg) 0 0;
   border-bottom-width: 0;
   color: var(--text-primary);
+  /* Opaque on phones: the floating companion sits at the bottom right and must not show through the Delete button. */
+  background: var(--surface-1);
+  background-image: none;
+  backdrop-filter: none;
   animation: barRise var(--aloft-duration-lift, 240ms) var(--aloft-ease-lift, ease-out);
-  touch-action: manipulation;
 }
 .top {
   display: flex;
@@ -33,8 +36,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-primary);
@@ -49,6 +50,9 @@
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  /* Fades the right edge; the end padding keeps the last chip clear of the fade once scrolled to the end. */
+  padding-inline-end: 20px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
 }
 .scopes::-webkit-scrollbar {
   display: none;
@@ -69,26 +73,12 @@
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
-  appearance: none;
   color: var(--text-secondary);
   background: var(--surface-2);
   border: 1px solid var(--aloft-border-color);
   border-radius: var(--aloft-radius-control);
   cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
   scroll-snap-align: start;
-}
-.chip:active,
-.done:active,
-.action:active:not(:disabled) {
-  transform: scale(0.97);
-}
-.chip:focus-visible,
-.done:focus-visible,
-.action:focus-visible {
-  outline: 2px solid var(--aloft-focus, var(--accent-primary));
-  outline-offset: 2px;
 }
 .done {
   color: var(--aloft-accent-ink, var(--accent-text, var(--accent-primary)));
@@ -111,19 +101,6 @@
   opacity: 0.45;
   cursor: default;
 }
-.bar .delete {
-  color: var(--aloft-critical, var(--status-red));
-  background: var(--aloft-critical-wash, var(--status-red-dim));
-  border-color: var(--aloft-critical-mark, var(--status-red));
-}
-.reason {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 
 @keyframes barRise {
   from {
@@ -142,14 +119,16 @@
     left: calc(50% + var(--bar-rail) / 2);
     right: auto;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-    width: min(860px, calc(100vw - var(--bar-rail) - 32px));
+    width: min(1040px, calc(100vw - var(--bar-rail) - 32px));
+    background: var(--aloft-glass-fill);
+    background-image: var(--aloft-glass-sheen);
+    backdrop-filter: var(--aloft-glass-filter);
     flex-direction: row;
     align-items: center;
     padding: 8px 10px;
     border-radius: var(--aloft-radius-lg);
     border-bottom-width: var(--aloft-border-float);
     translate: -50% 0;
-    animation-name: barRiseWide;
   }
   /* Count first, Done last, the scopes and actions between them, all in one row. */
   .top {
@@ -163,6 +142,10 @@
   .scopes {
     order: 1;
     flex: 1 1 auto;
+    gap: 6px;
+  }
+  .chip {
+    padding: 0 10px;
   }
   .actions {
     order: 2;
@@ -175,17 +158,6 @@
     order: 3;
   }
 }
-@keyframes barRiseWide {
-  from {
-    transform: translateY(12px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
 @media (hover: hover) and (pointer: fine) {
   .chip:hover,
   .action:hover:not(:disabled) {

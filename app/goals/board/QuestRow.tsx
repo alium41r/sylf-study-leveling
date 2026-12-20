@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore, type CSSProperties, type DragEvent } from "react";
+import { useSyncExternalStore, type DragEvent } from "react";
 import { AlertTriangle, Check, Loader2, X } from "lucide-react";
-import { formatMinutes, questDueLabel } from "./model";
-import { QUEST_DRAG_TYPE, type BoardQuest, type QuestRowProps } from "./types";
+import { writeDraggedIds } from "./drag";
+import { formatMinutes, isFinishedQuest, questDueLabel } from "./model";
+import type { QuestRowProps } from "./types";
 import styles from "./QuestRow.module.css";
 
 const FINE_POINTER = "(pointer: fine)";
@@ -19,21 +20,18 @@ function subscribeFine(onChange: () => void) {
 const fineSnapshot = () => (typeof window === "undefined" || !window.matchMedia ? true : window.matchMedia(FINE_POINTER).matches);
 const fineServerSnapshot = () => false;
 
-export const isFinished = (quest: BoardQuest) => quest.status === "COMPLETED" || quest.status === "FAILED";
-
 const DIFFICULTY_LABEL: Record<string, string> = { EASY: "Easy", HARD: "Hard", EXPERT: "Expert" };
 
-export function QuestRow({ quest, accent, draggable, today, busyQuestIds, selecting, selection, onComplete, onEditQuest, onToggleQuest }: QuestRowProps) {
+export function QuestRow({ quest, draggable, today, busyQuestIds, selecting, selection, onComplete, onEditQuest, onToggleQuest }: QuestRowProps) {
   const finePointer = useSyncExternalStore(subscribeFine, fineSnapshot, fineServerSnapshot);
   const optimistic = quest.id < 0;
   const busy = busyQuestIds.has(quest.id);
   const done = quest.status === "COMPLETED";
   const failed = quest.status === "FAILED";
-  const open = !done && !failed;
+  const open = !isFinishedQuest(quest);
   const late = open && quest.scheduledFor !== "" && today !== "" && quest.scheduledFor < today;
   const selected = selection.questIds.has(quest.id);
   const canDrag = Boolean(draggable) && finePointer && open && !quest.isPlanned && !optimistic && !selecting;
-  const style = { "--goal": accent ?? "var(--accent-primary)" } as CSSProperties;
 
   const meta: string[] = [];
   if (quest.scheduledFor && today) meta.push(questDueLabel(quest.scheduledFor, today));
@@ -45,6 +43,7 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
   if (quest.difficulty !== "NORMAL") meta.push(DIFFICULTY_LABEL[quest.difficulty] ?? quest.difficulty);
   if (quest.subject?.name) meta.push(quest.subject.name);
   if (quest.isPlanned) meta.push("In plan");
+  if (failed) meta.unshift("Failed");
 
   const body = (
     <>
@@ -52,7 +51,7 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
       <span className={styles.meta}>
         {late ? <AlertTriangle className={styles.lateIcon} size={14} aria-hidden="true" /> : null}
         {meta.map((part, index) => (
-          <span key={`${index}-${part}`} className={index === 0 && late ? styles.lateText : undefined}>{part}</span>
+          <span key={`${index}-${part}`} className={`${styles.part} ${index === 0 && late ? styles.lateText : ""}`}>{part}</span>
         ))}
       </span>
     </>
@@ -61,7 +60,7 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
   const xp = (
     <span className={styles.xp}>
       <span aria-hidden="true">+{quest.xpReward}</span>
-      <span className={styles.srOnly}>{quest.xpReward} XP</span>
+      <span className="sr-only">{quest.xpReward} XP</span>
     </span>
   );
 
@@ -71,7 +70,7 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
 
   if (selecting) {
     return (
-      <li className={classes} style={style} data-quest-id={quest.id}>
+      <li className={classes} data-quest-id={quest.id}>
         <button
           type="button"
           role="checkbox"
@@ -89,9 +88,7 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
   }
 
   const onDragStart = (event: DragEvent<HTMLLIElement>) => {
-    const ids = selection.questIds.has(quest.id) && selection.questIds.size > 0 ? [...selection.questIds] : [quest.id];
-    event.dataTransfer.setData(QUEST_DRAG_TYPE, JSON.stringify(ids));
-    event.dataTransfer.effectAllowed = "move";
+    writeDraggedIds(event, selection.questIds.has(quest.id) ? [...selection.questIds] : [quest.id]);
   };
 
   const ringBusy = busy || optimistic;
@@ -112,7 +109,6 @@ export function QuestRow({ quest, accent, draggable, today, busyQuestIds, select
   return (
     <li
       className={classes}
-      style={style}
       data-quest-id={quest.id}
       draggable={canDrag || undefined}
       onDragStart={canDrag ? onDragStart : undefined}

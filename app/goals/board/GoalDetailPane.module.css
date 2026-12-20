@@ -1,6 +1,14 @@
 .pane { min-width: 0; }
 
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; gap: 0; }
+
+.titleMark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: min(var(--aloft-radius-xs), 5px);
+  background: var(--goal);
+}
 
 .hero {
   display: flex;
@@ -9,24 +17,18 @@
   margin-bottom: 16px;
 }
 
-.band {
-  height: 4px;
-  border-radius: var(--aloft-radius-xs);
-  background: var(--goal);
-}
-
+/* One line, in the interface font like the goal card. */
 .facts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 8px;
   margin: 0;
-  font-family: var(--aloft-font-instrument);
-  font-size: var(--aloft-type-small-size);
+  font-size: var(--aloft-type-caption-size);
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
 }
-
-.fact { display: inline-flex; align-items: center; gap: 4px; }
-.overdue { color: var(--text-primary); font-weight: 600; }
+.facts:empty { display: none; }
+.facts > * + *::before { content: "\00b7"; margin-inline-end: 8px; }
 
 .description { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 
@@ -39,28 +41,17 @@
   white-space: pre-line;
 }
 
-.clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
+.clamped { composes: clamp2 from "./shared.module.css"; }
 
 .more {
   min-height: 44px;
   padding: 0 4px;
-  font: inherit;
   font-size: var(--aloft-type-small-size);
   color: var(--accent-primary);
   background: none;
-  border: 0;
   border-radius: var(--aloft-radius-sm);
   cursor: pointer;
-  touch-action: manipulation;
 }
-
-.more:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 2px; }
 
 .finishCall {
   display: flex;
@@ -80,17 +71,6 @@
   color: var(--text-secondary);
   font-size: var(--aloft-type-body-size);
 }
-
-.placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 8px 0;
-  color: var(--text-secondary);
-}
-
-.placeholderText { margin: 0; max-width: 36ch; line-height: 1.45; }
 
 @container board (min-width: 680px) {
   .finishCall { flex-direction: row; align-items: center; justify-content: space-between; }

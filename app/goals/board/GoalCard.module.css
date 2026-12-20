@@ -12,21 +12,12 @@
   padding: 12px 14px 12px 12px;
   text-align: left;
   color: var(--text-primary);
-  font: inherit;
   background: var(--surface-2);
   border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color);
   border-radius: var(--aloft-radius-md);
   cursor: pointer;
-  touch-action: manipulation;
-  transition: border-color var(--aloft-duration-lift) var(--aloft-ease-lift), background-color var(--aloft-duration-lift) var(--aloft-ease-lift), transform var(--aloft-duration-lift) var(--aloft-ease-lift);
+  transition: border-color var(--aloft-duration-lift) var(--aloft-ease-lift), background-color var(--aloft-duration-lift) var(--aloft-ease-lift);
 }
-
-.card:focus-visible {
-  outline: 2px solid var(--aloft-focus);
-  outline-offset: 2px;
-}
-
-.card:active { transform: scale(0.99); }
 
 @media (hover: hover) and (pointer: fine) {
   .card:hover { border-color: color-mix(in srgb, var(--goal) 55%, var(--aloft-border-color)); }
@@ -43,40 +34,30 @@
 .main {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
   flex: 1;
   min-width: 0;
 }
 
 .title {
+  composes: clamp2 from "./shared.module.css";
   font-family: var(--aloft-font-voice);
   font-size: var(--aloft-type-subheading-size);
   line-height: 1.25;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
-.meta { display: flex; }
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--aloft-type-caption-size);
-  color: var(--text-secondary);
-}
-
-.overdue {
-  color: var(--text-primary);
-  font-weight: 600;
+/* One slot for the count or the checkbox, so the title never reflows when select mode starts. */
+.trail {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -6px -10px 0;
 }
 
 .count {
-  flex: none;
   font-family: var(--aloft-font-instrument);
   font-size: var(--aloft-type-small-size);
   color: var(--text-secondary);
@@ -84,25 +65,32 @@
 }
 
 .box {
-  flex: none;
-  display: inline-grid;
+  display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -10px -6px -10px 0;
-  color: var(--text-secondary);
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--goal);
+  border-radius: var(--aloft-radius-xs);
+  color: var(--text-primary);
 }
-
-.selected .box { color: var(--accent-primary); }
-.selected { border-color: var(--accent-primary); }
 
 /* The open card shares the goal's colour with the detail pane next to it. */
 .open {
   border-color: var(--goal);
-  background: color-mix(in srgb, var(--goal) 14%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--goal);
+  background: color-mix(in srgb, var(--goal) 12%, var(--surface-2));
 }
 
 .finished { background: var(--surface-1); }
+
+/* The selected look replaces the open look: filled box and a tint in the goal's colour. */
+.selected {
+  border-color: var(--goal);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--goal) 14%, var(--surface-2));
+}
+.selected .box { background: var(--goal); }
+
 .finished .title { color: var(--text-secondary); }
 .finished .mark { opacity: 0.5; }
 

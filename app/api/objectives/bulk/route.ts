@@ -3,7 +3,8 @@ import { getSession } from "@/lib/auth-server";
 import { readJsonBody } from "@/lib/api-validation";
 import { executionTransaction } from "@/lib/execution-coordination";
 import { isPlannerConflict } from "@/lib/planner/server/mutation-guards";
-import { applyBulk, BulkError, bulkRequestSchema, plannerReviewMessage } from "@/lib/objectives/bulk";
+import { applyBulk, BulkError, bulkRequestSchema } from "@/lib/objectives/bulk";
+import { plannerConflictResponse } from "@/lib/objectives/planner-owned";
 import type { BulkRequest } from "@/app/goals/board/types";
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
@@ -34,9 +35,7 @@ export async function POST(req: NextRequest) {
     if (error instanceof BulkError) {
       return NextResponse.json({ error: error.code, message: error.message }, { status: error.status, headers: NO_STORE_HEADERS });
     }
-    if (isPlannerConflict(error)) {
-      return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: plannerReviewMessage }, { status: 409, headers: NO_STORE_HEADERS });
-    }
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     console.error("Failed to apply bulk objectives change:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }

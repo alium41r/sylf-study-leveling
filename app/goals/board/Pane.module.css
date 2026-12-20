@@ -53,10 +53,31 @@
   padding: 0 16px 16px;
 }
 
-.footer {
-  flex: none;
-  padding: 12px 16px;
-  border-top: 1px solid var(--aloft-border-color);
+@container board (max-width: 679.98px) {
+  .pane[data-bare="true"] {
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .pane[data-bare="true"] .header {
+    min-height: 44px;
+    padding: 4px 0;
+  }
+
+  .pane[data-bare="true"] .title {
+    font-size: var(--aloft-type-subheading-size);
+  }
+
+  .pane[data-bare="true"] .body {
+    padding: 0 0 4px;
+  }
+
+  .pane[data-dense="true"] .header {
+    min-height: 48px;
+    padding-block: 12px;
+    padding-inline: 14px 8px;
+  }
 }
 
 @container board (min-width: 680px) {

@@ -1,17 +1,18 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
-import { Button, Callout, ChipGroup, Disclosure, Segmented } from "@/app/components/aloft/ui";
+import { Button, ChipGroup, Disclosure, Segmented } from "@/app/components/aloft/ui";
 import { HubSheet } from "@/app/settings/components/hub/HubSheet";
 import { DEFAULT_GOAL_COLOR, GOAL_COLOR_PALETTE, GOAL_COLOR_TOKENS, isGoalColorToken, type GoalColorToken } from "@/lib/goal-theme";
+import { goalStyle } from "./goal-ui";
 import { rovingKeys } from "./GoalPicker";
-import { addDays, addMonths, OPEN_STATUSES, useFineAutofocus } from "./sheet-utils";
+import { addDays, addMonths, isFinishedQuest, toggleId } from "./model";
+import { DateInput, DescriptionField, PrimaryButton, SheetFooter, TextInput, TitleField, useFineAutofocus, useSubmit } from "./sheet-parts";
 import type { EffortLevel, GoalSheetProps } from "./types";
 import styles from "./sheets.module.css";
 
 const MAX_FIRST_QUESTS = 12;
-const TITLE_MAX = 200;
 
 const EFFORT_OPTIONS: { value: EffortLevel; label: string; detail: string }[] = [
   { value: "RELAXED", label: "Casual", detail: "About 1 hour a day" },
@@ -37,8 +38,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
   const [questTitles, setQuestTitles] = useState<string[]>([]);
   const [draftQuest, setDraftQuest] = useState("");
   const [adopt, setAdopt] = useState<ReadonlySet<number>>(new Set());
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { saving, error, setError, run } = useSubmit(onClose);
   const titleRef = useFineAutofocus<HTMLInputElement>();
   const quickId = useId();
 
@@ -48,7 +48,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
     "3m": addMonths(today, 3),
   };
   const chipValue: DeadlineChip | "" = targetDate === "" ? "none" : (Object.keys(chipDates) as Exclude<DeadlineChip, "none">[]).find((key) => chipDates[key] === targetDate) ?? "";
-  const candidates = standalone.filter((quest) => !quest.isPlanned && OPEN_STATUSES.has(quest.status));
+  const candidates = standalone.filter((quest) => !quest.isPlanned && !isFinishedQuest(quest));
 
   function addDraftQuest() {
     const next = draftQuest.trim();
@@ -57,7 +57,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
     setDraftQuest("");
   }
 
-  async function submit() {
+  function submit() {
     if (saving) return;
     const trimmed = title.trim();
     if (!trimmed) {
@@ -67,43 +67,16 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
     }
     const pending = draftQuest.trim();
     const titles = pending && questTitles.length < MAX_FIRST_QUESTS ? [...questTitles, pending] : questTitles;
-    setSaving(true);
-    setError(null);
-    const result = await onSubmit(
-      { title: trimmed, description: description.trim(), targetDate: targetDate || null, effortLevel: effort, color },
-      editing ? { questTitles: [], adoptQuestIds: [] } : { questTitles: titles, adoptQuestIds: [...adopt] },
+    void run(() =>
+      onSubmit(
+        { title: trimmed, description: description.trim(), targetDate: targetDate || null, effortLevel: effort, color },
+        editing ? { questTitles: [], adoptQuestIds: [] } : { questTitles: titles, adoptQuestIds: [...adopt] },
+      ),
     );
-    if (result.ok) {
-      onClose();
-      return;
-    }
-    setSaving(false);
-    setError(result.message);
-  }
-
-  function onTitleKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    void submit();
-  }
-
-  function onQuestKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    addDraftQuest();
-  }
-
-  function toggleAdopt(id: number) {
-    setAdopt((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
   }
 
   const selectedColorIndex = Math.max(0, GOAL_COLOR_TOKENS.indexOf(color));
   const effortDetail = EFFORT_OPTIONS.find((option) => option.value === effort)?.detail;
-  const submitLabel = editing ? "Save goal" : "Create goal";
 
   return (
     <HubSheet
@@ -111,39 +84,18 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
       onClose={onClose}
       title={editing ? "Edit goal" : "New goal"}
       footer={
-        <div className={styles.footer}>
-          {error && (
-            <div role="alert" className={styles.status}>
-              <Callout tone="critical" title={error} />
-            </div>
-          )}
-          <Button variant="emphasis" className={styles.primary} onClick={() => void submit()} disabled={saving} aria-busy={saving}>
-            {saving ? "Saving" : submitLabel}
-          </Button>
-        </div>
+        <SheetFooter error={error}>
+          <PrimaryButton saving={saving} label={editing ? "Save goal" : "Create goal"} onClick={submit} />
+        </SheetFooter>
       }
     >
       <div className={styles.form}>
-        <div className={styles.section}>
-          <label className={styles.label} htmlFor={`${quickId}-title`}>Title</label>
-          <input
-            id={`${quickId}-title`}
-            ref={titleRef}
-            className={styles.input}
-            value={title}
-            maxLength={TITLE_MAX}
-            placeholder="What do you want to achieve?"
-            autoComplete="off"
-            enterKeyHint="done"
-            onChange={(event) => setTitle(event.target.value)}
-            onKeyDown={onTitleKey}
-          />
-        </div>
+        <TitleField id={`${quickId}-title`} inputRef={titleRef} value={title} placeholder="What do you want to achieve?" onChange={setTitle} onEnter={submit} />
 
         <div className={styles.section}>
           <span className={styles.label}>Deadline</span>
           <ChipGroup<DeadlineChip>
-            className={styles.chips}
+            className={`${styles.chips} ${styles.deadline}`}
             label="Deadline shortcuts"
             value={chipValue as DeadlineChip}
             options={[
@@ -154,14 +106,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
             ]}
             onChange={(next) => setTargetDate(next === "none" ? "" : chipDates[next])}
           />
-          <input
-            type="date"
-            aria-label="Deadline date"
-            className={`${styles.input} ${styles.dateInput}`}
-            value={targetDate}
-            min={today || undefined}
-            onChange={(event) => setTargetDate(event.target.value)}
-          />
+          <DateInput label="Deadline date" value={targetDate} min={today} onChange={setTargetDate} />
         </div>
 
         <div className={styles.section}>
@@ -180,7 +125,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
                   title={theme.name}
                   tabIndex={i === selectedColorIndex ? 0 : -1}
                   className={styles.swatch}
-                  style={{ "--goal": theme.base } as React.CSSProperties}
+                  style={goalStyle(token)}
                   onClick={() => setColor(token)}
                   onKeyDown={(event) => rovingKeys(event, GOAL_COLOR_TOKENS.length, selectedColorIndex, (next) => setColor(GOAL_COLOR_TOKENS[next]))}
                 >
@@ -193,36 +138,24 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
 
         <div className={styles.section} data-simple-hide>
           <span className={styles.label}>Daily effort</span>
-          <Segmented<EffortLevel> label="Daily effort" value={effort} options={EFFORT_OPTIONS.map(({ value, label }) => ({ value, label }))} onChange={setEffort} />
+          <Segmented<EffortLevel> className={styles.effort} label="Daily effort" value={effort} options={EFFORT_OPTIONS.map(({ value, label }) => ({ value, label }))} onChange={setEffort} />
           {effortDetail && <p className={styles.hint}>{effortDetail}</p>}
         </div>
 
-        <div className={styles.section} data-simple-hide>
-          <label className={styles.label} htmlFor={`${quickId}-description`}>Description (optional)</label>
-          <textarea
-            id={`${quickId}-description`}
-            className={styles.textarea}
-            value={description}
-            placeholder="Chapters, topics, what done looks like"
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
+        <DescriptionField id={`${quickId}-description`} value={description} placeholder="Chapters, topics, what done looks like" onChange={setDescription} />
 
         {!editing && (
           <div className={styles.section}>
             <label className={styles.label} htmlFor={`${quickId}-quest`}>First quests (optional)</label>
             <div className={styles.addRow}>
-              <input
+              <TextInput
                 id={`${quickId}-quest`}
-                className={styles.input}
                 value={draftQuest}
-                maxLength={TITLE_MAX}
                 disabled={questTitles.length >= MAX_FIRST_QUESTS}
                 placeholder="Type a quest and press Enter"
-                autoComplete="off"
                 enterKeyHint="enter"
-                onChange={(event) => setDraftQuest(event.target.value)}
-                onKeyDown={onQuestKey}
+                onChange={setDraftQuest}
+                onEnter={addDraftQuest}
               />
               <Button
                 className={styles.addButton}
@@ -258,7 +191,7 @@ function GoalSheetBody({ goal, standalone, today, onClose, onSubmit }: GoalSheet
               <div className={styles.checks} role="group" aria-label="Standalone quests to bring in">
                 {candidates.map((quest) => (
                   <label key={quest.id} className={styles.check} data-checked={adopt.has(quest.id)}>
-                    <input type="checkbox" checked={adopt.has(quest.id)} onChange={() => toggleAdopt(quest.id)} />
+                    <input type="checkbox" checked={adopt.has(quest.id)} onChange={() => setAdopt((current) => toggleId(current, quest.id))} />
                     <span>{quest.title}</span>
                   </label>
                 ))}

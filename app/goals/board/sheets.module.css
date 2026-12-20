@@ -24,65 +24,21 @@
   font-size: var(--aloft-type-small-size);
   color: var(--text-muted);
 }
-.hint[data-instrument],
-.count {
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
-}
 
-/* Inputs: 16px stops iOS from zooming the page on focus. */
-.input,
-.textarea {
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 12px;
-  font-family: var(--aloft-font-interface);
-  font-size: 1rem;
-  color: var(--text-primary);
-  background: var(--input-bg, var(--surface-2));
-  border: 1px solid var(--aloft-line-strong, var(--aloft-border-color));
-  border-radius: var(--aloft-radius-control);
-  touch-action: manipulation;
-}
-.textarea {
-  min-height: 88px;
-  padding: 10px 12px;
-  resize: vertical;
-  line-height: 1.4;
-}
-.input:focus-visible,
-.textarea:focus-visible,
-.swatch:focus-visible,
-.row:focus-visible,
-.check:focus-within,
-.ghostDanger:focus-visible,
-.remove:focus-visible {
-  outline: 2px solid var(--aloft-focus, var(--accent-primary));
-  outline-offset: 2px;
-}
+/* Native date inputs: iOS Safari sizes them from their own intrinsic width unless told otherwise. */
 .dateInput {
   max-width: 100%;
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.2;
 }
-.minutesInput {
+.dateInput::-webkit-date-and-time-value { text-align: start; min-height: 1.2em; }
+.dateInput::-webkit-datetime-edit { padding: 0; }
+.minutesInput.minutesInput {
   max-width: 7rem;
   font-family: var(--aloft-font-instrument);
   font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
 }
-.inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.inline > :global(*) {
-  min-width: 0;
-}
-
 /* The shared chip, segment and button kit sets its own size; on coarse pointers it is already 44px. These make sure it
    is never smaller than a thumb on fine pointers either when a sheet is open on a tablet. */
 .chips :global([role="radio"]) {
@@ -90,6 +46,34 @@
 }
 .chips {
   min-width: 0;
+}
+/* Four equal columns on a phone; labels may wrap rather than clip in wide pixel fonts. */
+.chips.deadline,
+.effort.effort {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.deadline :global([role="radio"]),
+.effort :global([role="radio"]) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 4px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  font-size: max(12px, calc(var(--aloft-type-small-size) - 1px));
+}
+.effort :global([role="radio"]) {
+  --seg-pl: 4px;
+  --seg-pr: 4px;
+}
+.effort :global(.aloft-marker) {
+  display: none;
 }
 
 /* ─── Colour swatches ───────────────────────────────────────────────────── */
@@ -99,6 +83,7 @@
   gap: 8px;
 }
 .swatch {
+  composes: tile from "./shared.module.css";
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -106,13 +91,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  appearance: none;
-  background: var(--surface-2);
-  border: 1px solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
   cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 .swatchDot {
   display: inline-flex;
@@ -135,41 +114,30 @@
   gap: 8px;
   min-width: 0;
 }
-.addRow .input {
-  flex: 1 1 auto;
-}
 .addButton {
   flex: 0 0 44px;
   min-width: 44px;
   min-height: 44px;
 }
 .queued {
+  composes: listReset from "./shared.module.css";
   display: grid;
   gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   min-width: 0;
 }
 .queuedItem {
+  composes: tile from "./shared.module.css";
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
   min-height: 44px;
   padding: 0 4px 0 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
 }
 .queuedTitle {
+  composes: clamp2 from "./shared.module.css";
   flex: 1 1 auto;
   min-width: 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
   color: var(--text-primary);
 }
 .remove {
@@ -180,13 +148,11 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  appearance: none;
   background: transparent;
   border: 0;
   border-radius: var(--aloft-radius-control);
   color: var(--text-secondary);
   cursor: pointer;
-  touch-action: manipulation;
 }
 
 /* ─── Checkable list (adopt standalone quests, delete options) ─────────── */
@@ -199,17 +165,14 @@
   overscroll-behavior: contain;
 }
 .check {
+  composes: tile from "./shared.module.css";
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
   min-height: 44px;
   padding: 6px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
   cursor: pointer;
-  touch-action: manipulation;
 }
 .check input {
   flex: 0 0 22px;
@@ -241,6 +204,7 @@
   max-height: none;
 }
 .row {
+  composes: tile from "./shared.module.css";
   display: flex;
   align-items: center;
   gap: 12px;
@@ -249,15 +213,8 @@
   min-height: 52px;
   padding: 8px 12px;
   text-align: left;
-  font: inherit;
-  appearance: none;
   color: var(--text-primary);
-  background: var(--surface-2);
-  border: 1px solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
   cursor: pointer;
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 .row:disabled {
   opacity: 0.55;
@@ -283,11 +240,7 @@
   gap: 2px;
 }
 .rowTitle {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+  composes: clamp2 from "./shared.module.css";
   font-weight: 600;
 }
 .rowNote {
@@ -305,37 +258,81 @@
   font-size: var(--aloft-type-small-size);
   color: var(--aloft-critical, var(--status-red));
 }
+.picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.picker .pickerList[hidden] {
+  display: none;
+}
+.pickerList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.pickerTrigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  text-align: start;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--aloft-line-strong, var(--aloft-border-color));
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+}
+.pickerValue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.chevron {
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.pickerTrigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
 .rowWrap {
   min-width: 0;
 }
 .filter {
   margin-bottom: 8px;
 }
-.spin {
-  animation: sheetSpin 900ms linear infinite;
-}
-@keyframes sheetSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 /* ─── Delete sheet ──────────────────────────────────────────────────────── */
 .names {
-  margin: 0;
-  padding: 0 0 0 18px;
   display: grid;
   gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  min-width: 0;
   color: var(--text-primary);
+  background: var(--aloft-sunken, var(--surface-2));
+  border: 1px solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  text-align: start;
 }
 .names li {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .names .more {
-  list-style: none;
-  margin-left: -18px;
   color: var(--text-muted);
+  font-size: var(--aloft-type-small-size);
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: 8px;
 }
 .choice {
   display: grid;
@@ -369,15 +366,11 @@
   flex: 1 1 0;
   min-width: 0;
   min-height: 48px;
+  white-space: nowrap;
 }
 .footer .primary {
   width: 100%;
   min-height: 48px;
-}
-.footer .destructive {
-  color: var(--aloft-critical, var(--status-red));
-  background: var(--aloft-critical-wash, var(--status-red-dim));
-  border-color: var(--aloft-critical-mark, var(--status-red));
 }
 .ghostDanger {
   align-self: flex-start;
@@ -386,15 +379,12 @@
   gap: 8px;
   min-height: 44px;
   padding: 0 12px;
-  font: inherit;
   font-size: var(--aloft-type-small-size);
-  appearance: none;
   background: transparent;
   border: 0;
   border-radius: var(--aloft-radius-control);
   color: var(--aloft-critical, var(--status-red));
   cursor: pointer;
-  touch-action: manipulation;
 }
 .ghostDanger:disabled {
   opacity: 0.45;

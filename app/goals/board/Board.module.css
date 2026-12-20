@@ -30,6 +30,11 @@
   .layout {
     padding-bottom: var(--clear-wide, 0px);
   }
+
+  /* The shell's round fullscreen button (TopRightBar, 44px at right 1.25rem) sits over the page edge: keep the actions clear of it. */
+  .header {
+    padding-inline-end: 60px;
+  }
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -62,6 +67,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.summaryGoals {
+  display: none;
+}
+
 .actions {
   display: flex;
   align-items: center;
@@ -69,30 +78,34 @@
   flex: none;
 }
 
-.wideOnly {
-  display: none;
-}
-
-.phoneOnly {
-  display: inline-flex;
-}
-
 .selectOn {
   border-color: var(--accent-primary);
   background: var(--accent-primary-dim);
 }
 
-.choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 4px;
+/* Phones: Select is an icon square that keeps its accessible name, New quest is replaced by quick add, and New goal keeps
+   its visible label. */
+.action.action {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
 }
 
-.choice {
-  width: 100%;
-  justify-content: flex-start;
-  min-height: 48px;
+.newQuest.newQuest {
+  display: none;
+}
+
+.newGoal.newGoal {
+  padding: 0 12px;
+}
+
+.action:not(.newGoal) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ── Panes ──────────────────────────────────────────────────────────────── */
@@ -117,8 +130,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 40px 20px;
+  justify-content: center;
+  gap: 16px;
+  min-height: 50dvh;
+  padding: 48px 24px;
   text-align: center;
   background: var(--surface-1);
   border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color);
@@ -214,13 +229,9 @@
 
 /* ── Skeleton ───────────────────────────────────────────────────────────── */
 .skelPane {
+  composes: pane from "./Pane.module.css";
   min-height: 200px;
-  border-radius: var(--aloft-radius-lg);
-  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color);
-  background: var(--surface-1);
   padding: 16px;
-  display: flex;
-  flex-direction: column;
   gap: 12px;
 }
 
@@ -241,12 +252,25 @@
     gap: 16px;
   }
 
-  .wideOnly {
+  .action.action {
+    min-height: var(--aloft-control-size, 36px);
+    padding: 0 calc(var(--aloft-control-size, 36px) * 0.42);
+  }
+
+  .newQuest.newQuest {
     display: inline-flex;
   }
 
-  .phoneOnly {
-    display: none;
+  .action:not(.newGoal) > span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .summaryGoals {
+    display: inline;
   }
 
   .grid {
@@ -267,6 +291,8 @@
     /* The shell pads main by 5.5rem plus the safe area and the bottom nav; panes scroll inside, the page does not. */
     height: calc(100dvh - 5.5rem - var(--mobile-bottom-nav-height, 0px) - env(safe-area-inset-bottom, 0px) - 2 * 16px);
     min-height: 520px;
+    /* The floating selection bar fits in the shell's empty bottom padding here, so the panes keep their height. */
+    padding-bottom: 0;
   }
 
   .grid {

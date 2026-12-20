@@ -2,7 +2,10 @@
 
 import { useId } from "react";
 import { FolderInput, Trash2 } from "lucide-react";
+import { BodyPortal } from "./BodyPortal";
+import { countLabel } from "./model";
 import type { SelectScope, SelectionBarProps } from "./types";
+import shared from "./shared.module.css";
 import styles from "./SelectionBar.module.css";
 
 /**
@@ -10,16 +13,7 @@ import styles from "./SelectionBar.module.css";
  * behind the bar. Phones stack three lines of 44px targets; from 768px the bar is one row. The app shell already pads for
  * the bottom navigation, so these are the bar's own height plus a gap.
  */
-export const SELECTION_BAR_CLEARANCE = { phone: "11.5rem", wide: "6.5rem" } as const;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function selectionSummary(goalCount: number, questCount: number): string {
-  const parts: string[] = [];
-  if (goalCount > 0) parts.push(plural(goalCount, "goal", "goals"));
-  if (questCount > 0) parts.push(plural(questCount, "quest", "quests"));
-  return parts.length > 0 ? parts.join(", ") : "Nothing selected";
-}
+export const SELECTION_BAR_CLEARANCE = { phone: "11.5rem", wide: "6rem" } as const;
 
 export function SelectionBar({ goalCount, questCount, openGoalTitle, allSelected, onSelect, onClear, onMove, onDelete, onDone }: SelectionBarProps) {
   const reasonId = useId();
@@ -33,45 +27,47 @@ export function SelectionBar({ goalCount, questCount, openGoalTitle, allSelected
   );
 
   return (
-    <div role="toolbar" aria-label="Selection" className={`aloft-surface ${styles.bar}`} data-level="float" data-testid="objectives-selection-bar">
-      <div className={styles.top}>
-        <p className={styles.count} aria-live="polite" aria-atomic="true" data-instrument="true">
-          {selectionSummary(goalCount, questCount)}
-        </p>
-        <button type="button" className={styles.done} onClick={onDone}>
-          Done
-        </button>
-      </div>
-
-      <div className={styles.scopes} role="group" aria-label="Select">
-        {allSelected ? (
-          <button type="button" className={styles.chip} onClick={onClear}>
-            Clear
+    <BodyPortal>
+      <div role="toolbar" aria-label="Selection" className={`aloft-surface ${styles.bar}`} data-level="float" data-testid="objectives-selection-bar">
+        <div className={styles.top}>
+          <p className={styles.count} aria-live="polite" aria-atomic="true" data-instrument="true">
+            {countLabel(goalCount, questCount, ", ") || "Nothing selected"}
+          </p>
+          <button type="button" className={styles.done} onClick={onDone}>
+            Done
           </button>
-        ) : (
-          scope("everything", "Select all")
-        )}
-        {scope("goals", "All goals")}
-        {openGoalTitle && scope("goal", "This goal's quests", `Quests in ${openGoalTitle}`)}
-        {scope("standalone", "Standalone")}
-        {scope("finished", "Finished")}
-      </div>
+        </div>
 
-      <div className={styles.actions}>
-        <button type="button" className={styles.action} disabled={moveReason !== null} title={moveReason ?? undefined} aria-describedby={moveReason ? reasonId : undefined} onClick={onMove}>
-          <FolderInput size={18} aria-hidden="true" />
-          <span>Move</span>
-        </button>
-        {moveReason && (
-          <span id={reasonId} className={styles.reason}>
-            {moveReason}
-          </span>
-        )}
-        <button type="button" className={`${styles.action} ${styles.delete}`} disabled={total === 0} onClick={onDelete}>
-          <Trash2 size={18} aria-hidden="true" />
-          <span>{total > 0 ? `Delete ${total}` : "Delete"}</span>
-        </button>
+        <div className={styles.scopes} role="group" aria-label="Select">
+          {allSelected ? (
+            <button type="button" className={styles.chip} onClick={onClear}>
+              Clear
+            </button>
+          ) : (
+            scope("everything", "Select all")
+          )}
+          {scope("goals", "All goals")}
+          {openGoalTitle && scope("goal", "This goal's quests", `Quests in ${openGoalTitle}`)}
+          {scope("standalone", "Standalone")}
+          {scope("finished", "Finished")}
+        </div>
+
+        <div className={styles.actions}>
+          <button type="button" className={styles.action} disabled={moveReason !== null} title={moveReason ?? undefined} aria-describedby={moveReason ? reasonId : undefined} onClick={onMove}>
+            <FolderInput size={18} aria-hidden="true" />
+            <span>Move</span>
+          </button>
+          {moveReason && (
+            <span id={reasonId} className="sr-only">
+              {moveReason}
+            </span>
+          )}
+          <button type="button" className={`${styles.action} ${shared.critical}`} disabled={total === 0} onClick={onDelete}>
+            <Trash2 size={18} aria-hidden="true" />
+            <span>{total > 0 ? `Delete ${total}` : "Delete"}</span>
+          </button>
+        </div>
       </div>
-    </div>
+    </BodyPortal>
   );
 }

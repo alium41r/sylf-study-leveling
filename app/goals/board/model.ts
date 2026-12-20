@@ -22,6 +22,27 @@ const EFFORTS: readonly EffortLevel[] = ["RELAXED", "NORMAL", "INTENSE", "EXTREM
 export const MIN_QUEST_MINUTES = 15;
 export const MAX_QUEST_MINUTES = 240;
 export const DEFAULT_QUEST_MINUTES = 45;
+export const TITLE_MAX = 200;
+
+export const PLANNER_MESSAGE = "This belongs to a study plan. Change it in the Planner.";
+export const PLANNER_GOAL_MESSAGE = "This goal belongs to a study plan. Add quests in the Planner.";
+
+// ── Wording ────────────────────────────────────────────────────────────────
+
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "2 goals and 3 quests", leaving out a zero part; "" when both are zero. */
+export function countLabel(goals: number, quests: number, joiner = " and "): string {
+  const parts: string[] = [];
+  if (goals > 0) parts.push(plural(goals, "goal", "goals"));
+  if (quests > 0) parts.push(plural(quests, "quest", "quests"));
+  return parts.join(joiner);
+}
+
+/** The Planner owns these, so a write leaves them where they are. */
+export function plannedNote(count: number, tense: "stayed" | "will stay"): string {
+  return `${count} belong${count === 1 ? "s" : ""} to a study plan and ${tense}.`;
+}
 
 type Row = Record<string, unknown>;
 
@@ -126,6 +147,11 @@ export function isFinishedQuest(quest: Pick<BoardQuest, "status">): boolean {
   return quest.status === "COMPLETED" || quest.status === "FAILED";
 }
 
+/** Goals a quest can be filed under: active and not owned by the Planner. */
+export function canLink(goal: Pick<BoardGoal, "status" | "isPlanned">): boolean {
+  return goal.status === "ACTIVE" && !goal.isPlanned;
+}
+
 // Optimistic quests have negative ids: keep them after real ones so a new row lands at the end of its day.
 function idRank(id: number): number {
   return id < 0 ? Number.MAX_SAFE_INTEGER - id : id;
@@ -148,7 +174,7 @@ function compareFinished(a: BoardQuest, b: BoardQuest): number {
 }
 
 /** Open quests by date first, then finished ones, newest first. */
-export function sortQuests(quests: readonly BoardQuest[]): BoardQuest[] {
+function sortQuests(quests: readonly BoardQuest[]): BoardQuest[] {
   const open = quests.filter((q) => !isFinishedQuest(q)).sort(compareOpen);
   const finished = quests.filter(isFinishedQuest).sort(compareFinished);
   return [...open, ...finished];
@@ -277,15 +303,13 @@ export function selectionCounts(selection: Selection): { goals: number; quests: 
   };
 }
 
-/** What a delete would remove, without double counting quests that go with their selected goal. */
+/** What a delete would remove. Every selected quest stays listed, even inside a selected goal: the sheet only asks about the ones that were not selected. */
 export function effectiveDelete(
   board: BoardData,
   selection: Selection,
 ): { goals: GoalWithQuests[]; quests: BoardQuest[] } {
   const goals = board.goals.filter((g) => selection.goalIds.has(g.id));
-  const quests = board.quests.filter(
-    (q) => selection.questIds.has(q.id) && !(q.goalId !== null && selection.goalIds.has(q.goalId)),
-  );
+  const quests = board.quests.filter((q) => selection.questIds.has(q.id));
   return { goals, quests };
 }
 
@@ -305,8 +329,9 @@ export function todayIn(timezone: string | null | undefined, now: Date = new Dat
   }
 }
 
-export function clampMinutes(value: number): number {
-  const n = Math.round(Number(value));
+/** Accepts the raw text of a number field: blank means the default, not the minimum. */
+export function clampMinutes(value: number | string): number {
+  const n = typeof value === "string" && value.trim() === "" ? NaN : Math.round(Number(value));
   if (!Number.isFinite(n)) return DEFAULT_QUEST_MINUTES;
   return Math.min(MAX_QUEST_MINUTES, Math.max(MIN_QUEST_MINUTES, n));
 }
@@ -319,9 +344,19 @@ function dayNumber(ymd: string): number {
   return Math.round(Date.UTC(y, m - 1, d) / 86_400_000);
 }
 
+/** YYYY-MM-DD plus n days, computed in UTC so daylight saving never shifts the date. */
 export function addDays(ymd: string, days: number): string {
   const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ymd;
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Calendar months, clamped to the month's last day (31 Jan + 1 month = 28/29 Feb). */
+export function addMonths(ymd: string, months: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return ymd;
+  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10);
 }
 
 export function questDueLabel(scheduledFor: string, today: string): string {

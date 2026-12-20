@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
+  addMonths,
   allSelected,
   buildBoard,
+  canLink,
   clampMinutes,
+  countLabel,
   effectiveDelete,
   emptySelection,
   formatMinutes,
   normaliseGoal,
   normaliseQuest,
   pickOpenGoal,
+  plannedNote,
   pruneSelection,
   questDueLabel,
   selectScope,
@@ -126,11 +131,12 @@ describe("selection", () => {
     expect([...pruned.questIds]).toEqual([10]);
     expect(pruneSelection(pruned, board)).toBe(pruned);
   });
-  it("effectiveDelete does not double count quests of selected goals", () => {
+  it("effectiveDelete returns every selected quest, including those inside selected goals", () => {
     const sel = { goalIds: new Set([1]), questIds: new Set([10, 12]) };
     const out = effectiveDelete(board, sel);
     expect(out.goals.map((g) => g.id)).toEqual([1]);
-    expect(out.quests.map((q) => q.id)).toEqual([12]);
+    expect(out.quests.map((q) => q.id)).toEqual([10, 12]);
+    expect(effectiveDelete(board, { goalIds: new Set([1]), questIds: new Set() }).quests).toEqual([]);
   });
 });
 
@@ -165,5 +171,24 @@ describe("dates and minutes", () => {
   });
   it("formats minutes", () => {
     expect([formatMinutes(90), formatMinutes(60), formatMinutes(45), formatMinutes(0)]).toEqual(["1h 30m", "1h", "45m", "0m"]);
+  });
+  it("words counts once for every caller", () => {
+    expect(countLabel(2, 1)).toBe("2 goals and 1 quest");
+    expect(countLabel(0, 3, ", ")).toBe("3 quests");
+    expect(countLabel(0, 0)).toBe("");
+    expect(plannedNote(1, "stayed")).toBe("1 belongs to a study plan and stayed.");
+    expect(plannedNote(3, "will stay")).toBe("3 belong to a study plan and will stay.");
+  });
+  it("adds days and calendar months in UTC, clamping to the month end", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addMonths("2026-01-31", 1)).toBe("2026-02-28");
+    expect(addMonths("2026-11-30", 3)).toBe("2027-02-28");
+    expect(addDays("", 1)).toBe("");
+  });
+  it("clamps minutes from a number or the raw field text", () => {
+    expect([clampMinutes("  "), clampMinutes("500"), clampMinutes("5"), clampMinutes(60)]).toEqual([45, 240, 15, 60]);
+  });
+  it("links quests only to active goals the Planner does not own", () => {
+    expect([canLink(goal({ id: 1 })), canLink(goal({ id: 2, status: "COMPLETED" })), canLink(goal({ id: 3, isPlanned: true }))]).toEqual([true, false, false]);
   });
 });

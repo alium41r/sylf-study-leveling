@@ -1,21 +1,8 @@
-.wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* The one gap between quick add and the rows or note below it, in both panes. */
+.wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-block-end: 12px; }
 .form { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border: var(--aloft-border-plane) solid var(--aloft-border-color);
-  border-radius: var(--aloft-radius-control);
-  background: var(--surface-2);
-  color: var(--text-primary);
-  font-family: var(--aloft-font-interface);
-  font-size: 16px; /* 16px stops iOS from zooming on focus */
-  touch-action: manipulation;
-}
-.input::placeholder { color: var(--text-muted); }
-.input:focus-visible { outline: 2px solid var(--aloft-focus); outline-offset: 1px; }
-.btn { flex: none; min-width: 44px; min-height: 44px; touch-action: manipulation; }
+.btn { flex: none; min-width: 44px; min-height: 44px; }
+.submit { background: var(--aloft-emphasis, var(--accent-primary)); background-image: var(--aloft-glass-sheen-on-fill, none); border-color: transparent; color: var(--aloft-emphasis-on, var(--accent-contrast)); }
 .error { margin: 0; color: var(--text-primary); font-size: var(--aloft-type-small-size); }
 .error:empty { display: none; }
-.reason { margin: 0; color: var(--text-muted); font-size: var(--aloft-type-small-size); }
+.reason { margin: 0 0 12px; color: var(--text-muted); font-size: var(--aloft-type-small-size); }

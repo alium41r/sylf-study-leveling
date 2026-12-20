@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { HubSheet } from "@/app/settings/components/hub/HubSheet";
-import { goalStyle, linkableGoals } from "./GoalPicker";
+import { goalStyle } from "./goal-ui";
+import { FILTER_FROM, filterGoals, GoalFilter } from "./GoalPicker";
+import { canLink, plural } from "./model";
 import type { MoveSheetProps } from "./types";
+import shared from "./shared.module.css";
 import styles from "./sheets.module.css";
 
-const FILTER_FROM = 8;
 const STANDALONE = "standalone";
 
 export function MoveSheet(props: MoveSheetProps) {
@@ -20,9 +22,9 @@ function MoveSheetBody({ count, goals, onClose, onMove }: MoveSheetProps) {
   const [failed, setFailed] = useState<{ key: string; message: string } | null>(null);
   const [filter, setFilter] = useState("");
 
-  const options = linkableGoals(goals);
-  const needle = filter.trim().toLowerCase();
-  const visible = needle ? options.filter((goal) => goal.title.toLowerCase().includes(needle)) : options;
+  const options = goals.filter(canLink);
+  const visible = filterGoals(options, filter);
+  const filtering = filter.trim() !== "";
 
   async function move(key: string, goalId: number | null) {
     if (busyKey) return;
@@ -56,7 +58,7 @@ function MoveSheetBody({ count, goals, onClose, onMove }: MoveSheetProps) {
             <span className={styles.rowTitle}>{title}</span>
             {(busy || note) && <span className={styles.rowNote}>{busy ? "Moving" : note}</span>}
           </span>
-          {busy && <Loader2 size={18} className={`${styles.rowTail} ${styles.spin}`} aria-hidden="true" />}
+          {busy && <Loader2 size={18} className={`${styles.rowTail} ${shared.spin}`} aria-hidden="true" />}
         </button>
         {failed?.key === key && (
           <p id={`move-error-${key}`} role="alert" className={styles.rowError}>
@@ -68,22 +70,13 @@ function MoveSheetBody({ count, goals, onClose, onMove }: MoveSheetProps) {
   };
 
   return (
-    <HubSheet open onClose={onClose} title={`Move ${count} ${count === 1 ? "quest" : "quests"} to`}>
+    <HubSheet open onClose={onClose} title={`Move ${plural(count, "quest", "quests")} to`}>
       <div className={styles.form}>
-        {options.length > FILTER_FROM && (
-          <input
-            type="search"
-            className={`${styles.input} ${styles.filter}`}
-            aria-label="Filter goals"
-            placeholder="Filter goals"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-        )}
+        {options.length > FILTER_FROM && <GoalFilter value={filter} onChange={setFilter} />}
         <div className={`${styles.rows} ${styles.rowsTall}`}>
-          {!needle && row(STANDALONE, null, "Standalone", "Not part of a goal")}
+          {!filtering && row(STANDALONE, null, "Standalone", "Not part of a goal")}
           {visible.map((goal) => row(String(goal.id), goal.id, goal.title, `${goal.open} open`, goal.color))}
-          {needle && visible.length === 0 && <p className={styles.hint}>No goal matches.</p>}
+          {filtering && visible.length === 0 && <p className={styles.hint}>No goals match.</p>}
         </div>
       </div>
     </HubSheet>

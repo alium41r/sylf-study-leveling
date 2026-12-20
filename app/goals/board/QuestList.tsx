@@ -2,20 +2,21 @@
 
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { QuestRow, isFinished } from "./QuestRow";
+import { isFinishedQuest } from "./model";
+import { QuestRow } from "./QuestRow";
 import type { QuestListProps } from "./types";
 import styles from "./QuestList.module.css";
 
 const LARGE = 60;
 
-export function QuestList({ quests, accent, initial = 6, draggable, ...rowProps }: QuestListProps) {
+export function QuestList({ quests, initial = 6, draggable, ...rowProps }: QuestListProps) {
   const [showAll, setShowAll] = useState(false);
   const [doneOpen, setDoneOpen] = useState(false);
   const doneId = useId();
   const { selecting } = rowProps;
 
-  const open = quests.filter((quest) => !isFinished(quest));
-  const finished = quests.filter(isFinished);
+  const open = quests.filter((quest) => !isFinishedQuest(quest));
+  const finished = quests.filter(isFinishedQuest);
   const expanded = showAll || selecting;
   const visibleOpen = expanded ? open : open.slice(0, initial);
   const doneVisible = selecting || doneOpen;
@@ -25,7 +26,7 @@ export function QuestList({ quests, accent, initial = 6, draggable, ...rowProps 
   if (quests.length === 0) return null;
 
   const render = (list: typeof quests) =>
-    list.map((quest) => <QuestRow key={quest.id} quest={quest} accent={accent} draggable={draggable} {...rowProps} />);
+    list.map((quest) => <QuestRow key={quest.id} quest={quest} draggable={draggable} {...rowProps} />);
 
   return (
     <div className={styles.list}>

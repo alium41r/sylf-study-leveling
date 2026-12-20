@@ -2,6 +2,7 @@ import { executionTransaction } from "@/lib/execution-coordination";
 import { NextRequest, NextResponse } from "next/server";
 import { assertNoPlannerGoals, isPlannerConflict, manualPlannerGoal } from "@/lib/planner/server/mutation-guards";
 import { z } from "zod";
+import { plannerConflictResponse } from "@/lib/objectives/planner-owned";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import {
@@ -25,7 +26,6 @@ const updateGoalSchema = z.object({
 type RouteParams = { params: Promise<{ id: string }> };
 
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
-const PLANNER_MESSAGE = "The Planner manages this plan. Review it in the Planner first.";
 
 /**
  * GET /api/goals/[id]
@@ -134,7 +134,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json(updated, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: PLANNER_MESSAGE }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
@@ -169,7 +169,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({ message: "Goal abandoned" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: PLANNER_MESSAGE }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

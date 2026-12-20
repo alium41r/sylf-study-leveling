@@ -16,7 +16,7 @@ export function BoardSkeleton() {
           <div className={styles.grid}>
             {(["goals", "detail", "standalone"] as const).map((area) => (
               <div key={area} className={`${styles.cell} ${styles[area]}`}>
-                <div className={styles.skelPane} style={{ height: "100%" }}>
+                <div className={styles.skelPane}>
                   <div className={`sylf-shimmer ${styles.skelBar}`} style={{ width: "50%" }} />
                   <div className={`sylf-shimmer ${styles.skelRow}`} />
                   <div className={`sylf-shimmer ${styles.skelRow}`} />

@@ -5,17 +5,28 @@ import {
   useEffect,
   useId,
   useRef,
-  useSyncExternalStore,
+  useState,
   type CSSProperties,
   type MouseEvent,
 } from "react";
 import { RANK_LADDER } from "@/lib/game-engine";
 import styles from "./LevelUpOverlay.module.css";
 import { useSuperSimple } from "@/app/components/super-simple";
+import CelebrationStage from "./celebration/CelebrationStage";
+import { canUseWebGL } from "./celebration/gl/kit";
+import { useCelebrationStyle } from "./celebration/preference";
+import { useAloftReducedMotion } from "./celebration/reduced-motion";
+import type { CelebrationStyle } from "@/lib/celebration/styles";
 
 /* ============================================================================
-   LEVEL UP & RANK UP OVERLAY — "Meridian Step" & "Threshold Seal"
+   LEVEL UP & RANK UP OVERLAY
    ----------------------------------------------------------------------------
+   `LevelUpOverlay` plays the scholar's chosen celebration (see
+   documentation/design/celebrations.md): Starfall and The Gate, or The Inhale
+   and Skybreak. `StillCelebration` below is what reduced motion gets, and the
+   fallback for a browser that cannot draw the others.
+
+   STILL CELEBRATION — "Meridian Step" & "Threshold Seal"
    Pure Aloft motion-graphic celebration surface driven by `LevelUpProvider`.
    Read-only presentation: never mutates XP, levels, ranks, or stats.
 
@@ -71,6 +82,8 @@ export interface LevelUpOverlayProps {
   xpGained?: number;
   /** Replays the sequence from the top while the overlay is already open. */
   runId?: number;
+  /** Plays this style instead of the chosen one, for previews. */
+  celebration?: CelebrationStyle;
   onClose: () => void;
 }
 
@@ -173,56 +186,36 @@ function tierNumberForRank(rank?: string): number {
   return idx >= 0 ? idx + 1 : 0;
 }
 
-/* ─── Reduced-motion subscription (OS + Aloft `Still` intensity) ─────────── */
+/* ─── Component ──────────────────────────────────────────────────────────── */
 
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+export default function LevelUpOverlay(props: LevelUpOverlayProps) {
+  const { show, newLevel, newRank, previousLevel, previousRank, didRankUp, xpGained, runId = 0, celebration, onClose } = props;
+  const still = useAloftReducedMotion();
+  const { simple } = useSuperSimple();
+  const [chosen] = useCelebrationStyle();
+  const [unavailable, setUnavailable] = useState(() => !canUseWebGL());
+  const giveUp = useCallback(() => setUnavailable(true), []);
 
-function readReducedMotion(): boolean {
-  if (typeof window === "undefined") return false;
-  const osReduced =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia(REDUCED_MOTION_QUERY).matches;
-  const aloftReduced =
-    typeof document !== "undefined" &&
-    document.documentElement.getAttribute("data-aloft-motion-reduced") === "true";
-  return osReduced || aloftReduced;
-}
-
-function subscribeReducedMotion(onStoreChange: () => void): () => void {
-  if (typeof window === "undefined") return () => undefined;
-
-  const mq =
-    typeof window.matchMedia === "function"
-      ? window.matchMedia(REDUCED_MOTION_QUERY)
-      : null;
-  mq?.addEventListener("change", onStoreChange);
-
-  let observer: MutationObserver | null = null;
-  if (typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
-    observer = new MutationObserver(onStoreChange);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-aloft-motion-reduced"],
-    });
-  }
-
-  return () => {
-    mq?.removeEventListener("change", onStoreChange);
-    observer?.disconnect();
-  };
-}
-
-function useAloftReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReducedMotion,
-    readReducedMotion,
-    () => false
+  if (!show || simple || still || unavailable) return <StillCelebration {...props} />;
+  const before = previousRank ?? newRank ?? "E";
+  const rankUp = Boolean(newRank) && (didRankUp ?? before !== newRank);
+  return (
+    <CelebrationStage
+      key={runId}
+      style={celebration ?? chosen}
+      kind={rankUp ? "rank" : "level"}
+      newLevel={newLevel}
+      previousLevel={previousLevel ?? Math.max(1, newLevel - 1)}
+      newRank={newRank ?? "E"}
+      previousRank={before}
+      xpGained={xpGained}
+      onClose={onClose}
+      onUnavailable={giveUp}
+    />
   );
 }
 
-/* ─── Component ──────────────────────────────────────────────────────────── */
-
-export default function LevelUpOverlay({
+function StillCelebration({
   show,
   newLevel,
   newRank,

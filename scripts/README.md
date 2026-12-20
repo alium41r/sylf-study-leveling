@@ -19,6 +19,7 @@ expect `process.cwd()` to be the root.
 ## Notes
 
 - Notes interface checks: [creative-tools Phase 2](qa/notes-creative/README.md).
+- Level-up and rank-up animations: [celebrations](qa/celebrations/README.md).
 
 - Database harnesses create disposable loopback databases and never read a hosted
   database URL. They are intentionally outside the default `npm test` run.

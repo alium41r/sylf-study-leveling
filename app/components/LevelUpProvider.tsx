@@ -11,13 +11,14 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
-import { rankForLevel } from "@/lib/game-engine";
+import { getNextRank, rankForLevel } from "@/lib/game-engine";
 import { fetchCachedJSON, readCachedJSON } from "@/lib/client-data-cache";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   sanitizeNotificationPreferences,
   type NotificationPreferences,
 } from "@/lib/notification-preferences";
+import type { CelebrationKind, CelebrationStyle } from "@/lib/celebration/styles";
 import { useAuth } from "./AuthProvider";
 
 const LevelUpOverlay = dynamic(() => import("./LevelUpOverlay"), {
@@ -49,6 +50,7 @@ export interface LevelUpSignal {
 
 interface PendingLevelUp extends LevelUpSignal {
   runId: number;
+  celebration?: CelebrationStyle;
 }
 
 /**
@@ -67,6 +69,11 @@ export interface ObservedLevelUp extends LevelUpSignal {
 interface LevelUpContextValue {
   /** Play the sequence. Defaults are synthesized from the current scholar. */
   triggerLevelUp: (signal?: Partial<LevelUpSignal>) => void;
+  /**
+   * Show what a celebration looks like, from Appearance. Nothing happened, so
+   * unlike `triggerLevelUp` it is never reported through `lastLevelUp`.
+   */
+  previewCelebration: (style: CelebrationStyle, kind: CelebrationKind) => void;
   /** Close the sequence early. */
   dismissLevelUp: () => void;
   /** Whether the sequence is currently on screen. */
@@ -123,6 +130,27 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
       };
       setLastLevelUp(observed);
       setPending(observed);
+    },
+    [user?.level]
+  );
+
+  const previewCelebration = useCallback(
+    (celebration: CelebrationStyle, kind: CelebrationKind) => {
+      const level = user?.level ?? 1;
+      // The scholar's own next level, or the next rank they can reach.
+      const newLevel = kind === "level" ? level + 1 : (getNextRank(level)?.level ?? 150);
+      const previousLevel = newLevel - 1;
+      const newRank = rankForLevel(newLevel);
+      runIdRef.current += 1;
+      setPending({
+        runId: runIdRef.current,
+        celebration,
+        newLevel,
+        newRank,
+        previousLevel,
+        previousRank: rankForLevel(previousLevel),
+        didRankUp: kind === "rank",
+      });
     },
     [user?.level]
   );
@@ -225,6 +253,7 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
   const value = useMemo<LevelUpContextValue>(
     () => ({
       triggerLevelUp,
+      previewCelebration,
       dismissLevelUp,
       isLevelUpVisible: pending !== null,
       // Distinct from `pending`: closing the overlay clears `pending` but must
@@ -232,7 +261,7 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
       // react to the event rather than to the overlay's lifetime.
       lastLevelUp,
     }),
-    [triggerLevelUp, dismissLevelUp, pending, lastLevelUp]
+    [triggerLevelUp, previewCelebration, dismissLevelUp, pending, lastLevelUp]
   );
 
   return (
@@ -248,6 +277,7 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
           didRankUp={pending.didRankUp}
           xpGained={pending.xpGained}
           runId={pending.runId}
+          celebration={pending.celebration}
           onClose={closeLevelUp}
         />
       )}
@@ -257,6 +287,7 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
 
 const FALLBACK_LEVEL_UP_CONTEXT: LevelUpContextValue = {
   triggerLevelUp: () => {},
+  previewCelebration: () => {},
   dismissLevelUp: () => {},
   isLevelUpVisible: false,
   lastLevelUp: null,

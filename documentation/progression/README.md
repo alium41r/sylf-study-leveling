@@ -2,6 +2,10 @@
 
 Progression rewards, level-up contracts, and celebration verification reports.
 
+## Current contract
+
+- [Level-up and rank-up celebrations](../design/celebrations.md): what plays on the web, how it is chosen, and how to preview it.
+
 ## Reports
 
 - Level-up celebration report: current owner, detection contract, sequence timing, appearance behavior, and development-only replay control, with verification evidence beside it.

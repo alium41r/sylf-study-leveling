@@ -1,0 +1,58 @@
+/* The celebration picker. Layout only: colour, corners and depth come from the theme's tokens. */
+
+.card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--aloft-shadow-plane);
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+}
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.options {
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+.options > button {
+  grid-template-rows: auto auto 1fr;
+  gap: 4px;
+  justify-items: stretch;
+  padding: 8px 8px 12px;
+}
+.options > button > :not(svg) {
+  padding: 0 6px;
+}
+.art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240 / 96;
+  margin-bottom: 6px;
+  border-radius: calc(var(--aloft-radius-md) - 4px);
+}
+.name {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.note {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}

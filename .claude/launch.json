@@ -46,6 +46,19 @@
         "--strictPort"
       ],
       "port": 4391
+    },
+    {
+      "name": "celebrations-qa",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "--config",
+        "scripts/qa/celebrations/vite.config.mjs",
+        "--port",
+        "4392",
+        "--strictPort"
+      ],
+      "port": 4392
     }
   ]
 }

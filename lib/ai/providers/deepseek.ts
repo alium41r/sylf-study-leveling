@@ -13,6 +13,9 @@ import {
 } from "./types";
 import crypto from "crypto";
 
+/** Room for a long answer without thinking (`longOutput`). DeepSeek allows far more; only tokens actually written are billed. */
+export const DEEPSEEK_LONG_OUTPUT_TOKENS = 32_768;
+
 export interface DeepSeekAdapterOptions {
   preserveText?: boolean;
   onTextDelta?: (text: string) => void;
@@ -30,7 +33,10 @@ export interface DeepSeekAdapterOptions {
    */
   thinking?: "enabled" | "disabled";
   /** Omission preserves existing routing/provider defaults. */
-  reasoningEffort?: "low" | "high" | "max";
+  /** DeepSeek's own levels are low, high and max; it accepts "medium" and serves it as high. */
+  reasoningEffort?: "low" | "medium" | "high" | "max";
+  /** Without thinking, raises the ordinary 8,192-token ceiling to `DEEPSEEK_LONG_OUTPUT_TOKENS`. */
+  longOutput?: boolean;
   /** Aborts the upstream HTTP request immediately when signalled. */
   signal?: AbortSignal;
   /** Caller owns the bounded repair/fallback budget. */
@@ -239,7 +245,9 @@ export class DeepSeekAdapter implements LLMAdapter {
     const requestedMaxTokens = options?.maxTokens ?? 16384;
     payload.max_tokens =
       options?.thinking === "disabled"
-        ? Math.min(requestedMaxTokens, 8192)
+        ? options.longOutput
+          ? Math.max(requestedMaxTokens, DEEPSEEK_LONG_OUTPUT_TOKENS)
+          : Math.min(requestedMaxTokens, 8192)
         : requestedMaxTokens;
 
     if (options?.thinking) {

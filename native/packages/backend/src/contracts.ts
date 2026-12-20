@@ -236,7 +236,7 @@ export interface SylvieWorkspace { focused: string | null; windows: SylvieWorksp
  * The student's choices for a turn (Stage 6): how hard she thinks, and what she should make in the reply. The same allowlists as the server's
  * (`lib/ai/sylvie/turn-options.ts`), which checks them again; a choice it does not know is ignored there as if it were absent.
  */
-export const SYLVIE_THINKING_LEVELS = ["low", "medium", "high"] as const;
+export const SYLVIE_THINKING_LEVELS = ["instant", "low", "medium", "high"] as const;
 export type SylvieThinking = (typeof SYLVIE_THINKING_LEVELS)[number];
 export const SYLVIE_SKILLS = ["flashcards", "quiz", "diagram", "table", "chart", "checklist", "steps", "plot"] as const;
 export type SylvieSkill = (typeof SYLVIE_SKILLS)[number];

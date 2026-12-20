@@ -1,17 +1,17 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DEFAULT_THINKING, THINKING_STORAGE_KEY, readThinkingChoice, toggleSkill, type ThinkingChoice } from "@/lib/ai/sylvie/rich/choices";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { DEFAULT_THINKING, THINKING_STORAGE_KEY, readThinkingChoice, storedThinking, toggleSkill, type ThinkingChoice } from "@/lib/ai/sylvie/rich/choices";
 import type { SylvieSkill } from "@/lib/ai/sylvie/turn-options";
 
-// How hard she thinks is one browser preference, shared by every Sylvie surface on the page and kept in localStorage (Auto when it cannot
-// be read). What to include belongs to one conversation and is cleared when the conversation changes (`resetKey`).
+// How hard she thinks is one browser preference, shared by every Sylvie surface on the page and kept in localStorage (Instant when it
+// cannot be read). What to include belongs to one conversation and is cleared when the conversation changes (`resetKey`).
 const listeners = new Set<() => void>();
 let current: ThinkingChoice | null = null;
 
 function readStored(): ThinkingChoice {
   if (current) return current;
-  try { current = readThinkingChoice(globalThis.localStorage?.getItem(THINKING_STORAGE_KEY)); } catch { current = DEFAULT_THINKING; }
+  try { current = storedThinking((key) => globalThis.localStorage?.getItem(key)); } catch { current = DEFAULT_THINKING; }
   return current;
 }
 function writeThinking(next: ThinkingChoice) {
@@ -37,6 +37,6 @@ export function useSylvieChoices(resetKey: string | number) {
   useLayoutEffect(() => { if (previous.current !== resetKey) { previous.current = resetKey; setSkills([]); } }, [resetKey]);
   const toggle = useCallback((skill: SylvieSkill) => setSkills((now) => toggleSkill(now, skill)), []);
   const clear = useCallback(() => setSkills([]), []);
-  return { thinking, setThinking: writeThinking, skills, toggleSkill: toggle, clearSkills: clear };
+  return useMemo(() => ({ thinking, setThinking: writeThinking, skills, toggleSkill: toggle, clearSkills: clear }), [thinking, skills, toggle, clear]);
 }
 export type SylvieChoices = ReturnType<typeof useSylvieChoices>;

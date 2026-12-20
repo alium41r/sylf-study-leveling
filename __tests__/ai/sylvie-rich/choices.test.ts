@@ -1,19 +1,26 @@
 // The composer's choices on the website (`lib/ai/sylvie/rich/choices.ts`).
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THINKING, SKILL_CHOICES, SKILL_LIMIT, choicesSummary, readThinkingChoice, thinkingForRequest, toggleSkill } from "@/lib/ai/sylvie/rich/choices";
-import { parseSylvieSkills } from "@/lib/ai/sylvie/turn-options";
+import { DEFAULT_THINKING, SKILL_CHOICES, SKILL_LIMIT, THINKING_CHOICES, choicesSummary, readThinkingChoice, storedThinking, toggleSkill } from "@/lib/ai/sylvie/rich/choices";
+import { parseSylvieSkills, parseSylvieThinking } from "@/lib/ai/sylvie/turn-options";
 import type { SylvieSkill } from "@/lib/ai/sylvie/turn-options";
 
 describe("thinking", () => {
-  it("defaults to Auto, which sends nothing, so the server's router decides as before", () => {
-    expect(DEFAULT_THINKING).toBe("auto");
-    expect(thinkingForRequest("auto")).toBeNull();
-    for (const level of ["low", "medium", "high"] as const) expect(thinkingForRequest(level)).toBe(level);
+  it("defaults to Instant, listed first, and offers only levels the server reads", () => {
+    expect(DEFAULT_THINKING).toBe("instant");
+    expect(THINKING_CHOICES.map((choice) => choice.value)).toEqual(["instant", "auto", "low", "medium", "high"]);
+    for (const { value } of THINKING_CHOICES) expect(parseSylvieThinking(value)).toBe(value === "auto" ? null : value);
   });
 
-  it("reads a stored level, and Auto for anything else", () => {
+  it("reads a stored level, and Instant for anything else", () => {
     expect(readThinkingChoice("high")).toBe("high");
-    for (const raw of [null, undefined, "", "max", "High", 3]) expect(readThinkingChoice(raw)).toBe("auto");
+    for (const raw of [null, undefined, "", "max", "High", 3]) expect(readThinkingChoice(raw)).toBe("instant");
+  });
+
+  it("starts an old Low or Auto on Instant, and keeps an old Medium or High", () => {
+    const stored = (values: Record<string, string>) => storedThinking((key) => values[key]);
+    for (const old of ["low", "auto", "max"]) expect(stored({ "sylf.sylvie.thinking.v1": old })).toBe("instant");
+    for (const old of ["medium", "high"]) expect(stored({ "sylf.sylvie.thinking.v1": old })).toBe(old);
+    expect(stored({ "sylf.sylvie.thinking.v1": "high", "sylf.sylvie.thinking.v2": "low" })).toBe("low");
   });
 });
 
@@ -32,9 +39,9 @@ describe("what to include", () => {
   });
 
   it("summarises the choices for the button", () => {
-    expect(choicesSummary("auto", [])).toBeNull();
+    expect(choicesSummary("instant", [])).toBeNull();
     expect(choicesSummary("high", [])).toBe("High");
-    expect(choicesSummary("auto", ["plot"])).toBe("Graph");
+    expect(choicesSummary("instant", ["plot"])).toBe("Graph");
     expect(choicesSummary("low", ["plot", "quiz", "table"])).toBe("Graph +2 · Low");
   });
 });

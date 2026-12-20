@@ -28,7 +28,7 @@ describe("the student's choices sent with a turn", () => {
 
   it("send a chosen level and skills in JSON, and as form fields with a picture", async () => {
     expect(JSON.parse(String(await sent({ thinking: "medium", skills: ["diagram", "flashcards"] })))).toEqual({ message: "Hi", sessionId: 4, thinking: "medium", skills: ["diagram", "flashcards"] });
-    expect(JSON.parse(String(await sent({ surface: "canvas", thinking: "low" })))).toEqual({ message: "Hi", sessionId: 4, surface: "canvas", thinking: "low" });
+    expect(JSON.parse(String(await sent({ surface: "canvas", thinking: "instant" })))).toEqual({ message: "Hi", sessionId: 4, surface: "canvas", thinking: "instant" });
     const form = await sent({ thinking: "high", skills: ["plot", "steps"], images: [picture()] }) as FormData;
     expect(form).toBeInstanceOf(FormData);
     expect(form.get("thinking")).toBe("high");

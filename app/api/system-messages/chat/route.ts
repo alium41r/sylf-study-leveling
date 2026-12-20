@@ -18,7 +18,7 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions, chatInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
-import { canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
+import { INSTANT_INSTRUCTION, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
 import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, CHAT_TOOLS, SYLVIE_TURN_WEIGHT, usesCanvasRuntime, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { focusRecap, formatSylvieFocusContext, resolveFocusContext } from "@/lib/ai/sylvie/focus-context";
@@ -167,7 +167,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     let surfaceInput: unknown;
     let answeringInput: unknown;
     let workspaceInput: unknown;
-    // Sylf Native's choices for a turn (opt-in, Stage 6): how hard she thinks, and what to make in this reply. Absent, nothing changes.
+    // The student's choices for a turn: how hard she thinks (absent, Instant), and what to make in this reply (absent, nothing is added).
     let thinkingInput: unknown;
     let skillsInput: unknown;
     let focusContextInput: unknown;
@@ -225,8 +225,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // What the student's open windows show, sent only with their consent (its presence is the consent), on the canvas only. Checked and
     // bounded; it goes into this turn's prompt as untrusted reference data and is never stored. A window turn ignores the field.
     const workspace = canvas ? parseSylvieWorkspace(workspaceInput) : null;
-    // Checked against strict allowlists (`turn-options.ts`); anything else is ignored as if it were absent.
-    const thinkingChoice = parseSylvieThinking(thinkingInput);
+    // Checked against strict allowlists (`turn-options.ts`). No level, or an unknown one, is Instant; null is the website's Auto.
+    const thinkingLevel = parseSylvieThinking(thinkingInput);
     const skills = parseSylvieSkills(skillsInput);
     const hasFocusContext = focusContextInput !== undefined && focusContextInput !== null && focusContextInput !== "";
 
@@ -538,7 +538,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const knownPages = rich ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type === "USER").slice(-12).flatMap((turn) => linksIn(turn.content ?? "")), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
     const researchBudget: ResearchBudget = { searches: 0, pages: 0 };
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
-    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference) + `\n\n${verbosityDirective}` + (canvas ? `\n\n${canvasInstructions()}` : surface === "chat" ? `\n\n${chatInstructions()}` : "")
+    const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference, canvas ? canvasInstructions() : surface === "chat" ? chatInstructions() : "") + `\n\n${verbosityDirective}` + (thinkingLevel === "instant" ? `\n\n${INSTANT_INSTRUCTION}` : "")
       // What the student asked her to make in this reply: one fixed line, built only from allowlisted names.
       + (skills ? `\n\n${skillsInstruction(skills, surface)}` : "");
     const pendingOperations: SylvieOperation[] = [];
@@ -579,13 +579,11 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const baseOutputCap = rich ? Math.max(workloadResult.route.outputTokenCap, CANVAS_LIMITS.outputTokens) : workloadResult.route.outputTokenCap;
     const baseMaxTokens = /\b(?:in detail|detailed|thorough|in depth|comprehensive|full explanation)\b/i.test(messageText)
       ? Math.max(baseOutputCap, 16384) : baseOutputCap;
-    // The student's choice (Sylf Native sends one with every message, Low unless they pick more); without one, the route's own, as before.
-    const thinkingLevel = thinkingChoice;
     const genOptions = {
       singleAttempt: true, // The route owns provider fallbacks and the shared deadline.
       maxTokens: baseMaxTokens,
       thinking: workloadResult.route.thinking,
-      // How hard she thinks, when the student chose (Sylf Native, opt-in). Without a choice these three are exactly the route's own.
+      // How hard she thinks: Instant unless the student picked more. Only Auto keeps the route's own.
       ...(thinkingLevel ? thinkingOptions(thinkingLevel, baseMaxTokens) : {}),
     };
 
@@ -669,7 +667,7 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         telemetryStage: stage === "first" ? firstStage : followupStage,
         onTextDelta: canvasDelta,
         streamTools: true,
-        // A round with thinking on gets a little longer (`canvasRoundMs`); without the student's choice it is `CANVAS_LIMITS.roundMs`, as before.
+        // A round with thinking on gets a little longer (`canvasRoundMs`), and an Instant one the whole attempt; on Auto it is `CANVAS_LIMITS.roundMs`.
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(canvasRoundMs(thinkingLevel))]) : AbortSignal.timeout(canvasRoundMs(thinkingLevel)),
       } : null);
       const maxIterations = rich ? CANVAS_LIMITS.iterations : MAX_TOOL_ITERATIONS;
@@ -925,8 +923,8 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       }
       attemptRef.controller = new AbortController();
       // Long reasoning/image solutions need time to use their completion budget.
-      // All attempts still share the request deadline; ordinary turns stay bounded.
-      const attemptBudget = rich ? CANVAS_LIMITS.attemptMs : genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
+      // So does a long Instant answer, which must not stop partway. All attempts still share the request deadline.
+      const attemptBudget = rich ? CANVAS_LIMITS.attemptMs : thinkingLevel === "instant" || genOptions.thinking !== "disabled" ? SYLVIE_REASONING_TIMEOUT_MS : AI_LIMITS.chatTimeoutMs;
       attemptRef.timeout = setTimeout(
         () => attemptRef.controller?.abort(),
         attemptBudget

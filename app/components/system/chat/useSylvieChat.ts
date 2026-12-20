@@ -10,7 +10,6 @@ import { useComposerImages } from "./useComposerImages";
 import { currentCalendarPage } from "@/lib/ai/sylvie/calendar-page-context";
 import { boundQuestionEvent, boundSourceEvent, oneLine } from "@/lib/ai/sylvie/canvas-tools";
 import { mergeSource, mergeStep, readSylvieTrailers, type SylvieQuestion, type SylvieSource, type SylvieStep } from "@/lib/ai/sylvie/rich/trailers";
-import { thinkingForRequest } from "@/lib/ai/sylvie/rich/choices";
 import { useSylvieChoices } from "./useSylvieChoices";
 
 export interface ChatMessage {
@@ -26,7 +25,7 @@ export interface ChatMessage {
 interface Options {
   sessionId?: number | null; pageContext?: ChatRequest["pageContext"]; modelPreference?: string; multipart?: boolean;
   enabled?: boolean; onSession?: (value: ChatReply) => void; onQuotaRefresh?: () => void;
-  /** The website's Sylvie conversation: runs on the chat surface and sends the student's thinking and include choices. */
+  /** The website's Sylvie conversation runs on the chat surface. Every surface sends the student's thinking and include choices. */
   rich?: boolean;
   /** Which runtime a rich conversation runs on: the website's chat (default) or the Workspace canvas, which can be sent shared windows. */
   surface?: "chat" | "canvas";
@@ -176,7 +175,8 @@ export function useSylvieChat(options: Options) {
         pageContext: page?.path === "/calendar" ? { ...page, calendar: currentCalendarPage() } : page, modelPreference: latest.current.modelPreference, multipart: latest.current.multipart,
         signal: controller.signal,
         // A confirmation runs the signed change without a model call: it is sent exactly as before, with no surface or choices.
-        ...(rich && !confirmationToken ? { surface: latest.current.surface ?? ("chat" as const), ...(workspace && latest.current.surface === "canvas" ? { workspace } : {}), thinking: thinkingForRequest(picked.thinking), skills: picked.skills.length ? picked.skills : null } : {}),
+        ...(rich && !confirmationToken ? { surface: latest.current.surface ?? ("chat" as const), ...(workspace && latest.current.surface === "canvas" ? { workspace } : {}) } : {}),
+        ...(!confirmationToken ? { thinking: picked.thinking, skills: picked.skills.length ? picked.skills : null } : {}),
         ...(asked ? { answering: asked.question.id } : {}),
         onStep: event => { if (current()) updateReply(message => ({ ...message, steps: mergeStep(message.steps ?? [], event) })); },
         onQuestion: event => { const question = boundQuestionEvent(event); if (question && current()) updateReply(message => ({ ...message, question })); },

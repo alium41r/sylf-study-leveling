@@ -53,7 +53,7 @@ export interface SylvieSendOptions {
   images?: PickedFile[];
   /** Canvas turns only, and only with the student's consent: what their open windows show. Never sent on a window turn. */
   workspace?: SylvieWorkspace | null;
-  /** How hard she thinks, chosen by the student (Stage 6). Left out (or null) for the server's own choice, exactly as before. */
+  /** How hard she thinks, chosen by the student (Stage 6). Left out (or null), the server answers on Instant. */
   thinking?: SylvieThinking | null;
   /** What the student asked her to make in this reply (Stage 6), on either surface. Left out when none is chosen. */
   skills?: readonly SylvieSkill[] | null;
@@ -71,8 +71,8 @@ export function sylvieChoices(thinking: unknown, skills: readonly unknown[] | nu
   const chosen = [...new Set((skills ?? []).filter((skill): skill is SylvieSkill => (SYLVIE_SKILLS as readonly unknown[]).includes(skill)))].slice(0, SYLVIE_SKILL_LIMIT);
   return { ...(level ? { thinking: level } : {}), ...(chosen.length ? { skills: chosen } : {}) };
 }
-/** The server's own deadline is 240 s; a canvas turn may use most of it, so the app waits a little longer than that before giving up. */
-const CANVAS_TURN_TIMEOUT_MS = 245_000;
+/** The server's own deadline is 240 s; a long answer may use most of it on any surface, so the app waits a little longer than that before giving up. */
+const SYLVIE_TURN_TIMEOUT_MS = 245_000;
 
 /** `day` and `endDay` are local to `timezone`, which the server checks. An all-day event has no instants. */
 export interface NewCalendarEvent { id: string; title: string; day: string; endDay: string; startsAt: string | null; endsAt: string | null; timezone: string }
@@ -227,7 +227,7 @@ export function createReads(client: BackendClient) {
         images.forEach((image) => appendFile(form, "images", image));
         body = form;
       } else body = JSON.stringify({ message, ...(chatId ? { sessionId: chatId } : {}), ...extra, ...(shared ? { workspace: shared } : {}), ...choices, ...(focusContext ? { focusContext } : {}), ...(focus ? { focus } : {}) });
-      await client.stream("/api/system-messages/chat", { method: "POST", signal, ...(canvas ? { timeoutMs: CANVAS_TURN_TIMEOUT_MS } : {}), headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
+      await client.stream("/api/system-messages/chat", { method: "POST", signal, timeoutMs: SYLVIE_TURN_TIMEOUT_MS, headers: { ...(images.length ? {} : { "Content-Type": "application/json" }), Accept: "text/event-stream" }, body }, (chunk) => {
         buffer += chunk.replace(/\r\n/g, "\n");
         for (let end = buffer.indexOf("\n\n"); end !== -1; end = buffer.indexOf("\n\n")) { frame(buffer.slice(0, end)); buffer = buffer.slice(end + 2); }
       });

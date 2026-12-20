@@ -1,11 +1,11 @@
 // The student's choices for their messages to Sylvie (owner, 19 November 2026): how hard she thinks, and what she should make in her reply.
 //
 // How hard she thinks is a device preference, kept like the workspace consent (`spaces/workspace/sylvie/consent.ts`: SharedPreferences on
-// Android, localStorage on desktop). It is Low unless the student picks more (owner, 19 November 2026: "remove auto, the default should be
-// low"), and it is sent with every message; a store that cannot be read, or an old "auto", means Low. Medium and High are meant for the Pro
-// plans later (owner, same day); there is no lock on them yet. What to make belongs to one Sylvie window's conversation (the same in her window and on the canvas): it stays on for
+// Android, localStorage on desktop). It is Instant unless the student picks more (owner, 20 December 2026; there is no Auto, owner,
+// 19 November 2026), and it is sent with every message; a store that cannot be read means Instant. Medium and High are meant for the Pro
+// plans later; there is no lock on them yet. What to make belongs to one Sylvie window's conversation (the same in her window and on the canvas): it stays on for
 // every message until the student clears it or switches conversation, and is kept only while the app runs. Both are sent through
-// `useSylvieConversation`; the backend package and the server check them again against the same allowlists.
+// `useSylvieConversation` and the Focus tool; the backend package and the server check them again against the same allowlists.
 import { useSyncExternalStore } from "react";
 import { nativePreferences } from "@sylf/native-platform";
 import type { SylvieSkill, SylvieThinking } from "@sylf/backend";
@@ -13,10 +13,11 @@ import type { IconName } from "@sylf/design-system";
 
 export type ThinkingChoice = SylvieThinking;
 /** What a device starts on, and what anything unreadable means. */
-export const DEFAULT_THINKING: ThinkingChoice = "low";
+export const DEFAULT_THINKING: ThinkingChoice = "instant";
 export const THINKING_CHOICES: readonly { value: ThinkingChoice; label: string; detail: string }[] = [
-  { value: "low", label: "Low", detail: "Quick answers, without thinking first." },
-  { value: "medium", label: "Medium", detail: "Thinks a little before answering. A bit slower." },
+  { value: "instant", label: "Instant", detail: "Answers straight away, without thinking first. Uses the least AI credit." },
+  { value: "low", label: "Low", detail: "Thinks briefly before answering." },
+  { value: "medium", label: "Medium", detail: "Thinks before answering. A bit slower." },
   { value: "high", label: "High", detail: "Thinks hard before answering. Slowest, best for tricky problems." },
 ];
 /** What she can make, in the order the menu lists them. The same names as the server's allowlist. */
@@ -32,15 +33,21 @@ export const SKILL_CHOICES: readonly { value: SylvieSkill; label: string; icon: 
 ];
 /** The most she is asked to make at once (the server allows the same). */
 export const SKILL_LIMIT = 6;
-const THINKING_KEY = "sylf.sylvie.thinking.v1";
+const THINKING_KEY = "sylf.sylvie.thinking.v2";
+/** Before Instant: "low" here meant no thinking, which is Instant now. */
+const OLD_THINKING_KEY = "sylf.sylvie.thinking.v1";
 
 interface Preferences { getItem(key: string): string | null; setItem(key: string, value: string): void }
 const isThinking = (value: unknown): value is ThinkingChoice => THINKING_CHOICES.some((choice) => choice.value === value);
 
-/** The thinking preference over a store. Anything unreadable is Low. */
+/** The thinking preference over a store. Anything unreadable is Instant; a Medium or High picked before Instant existed is kept. */
 export function createThinkingPreference(storage: Preferences | null) {
   let current: ThinkingChoice = DEFAULT_THINKING;
-  try { const raw = storage?.getItem(THINKING_KEY); if (isThinking(raw)) current = raw; } catch { /* Low. */ }
+  try {
+    const raw = storage?.getItem(THINKING_KEY), old = storage?.getItem(OLD_THINKING_KEY);
+    if (isThinking(raw)) current = raw;
+    else if (old === "medium" || old === "high") current = old;
+  } catch { /* Instant. */ }
   const listeners = new Set<() => void>();
   return {
     get: (): ThinkingChoice => current,
@@ -84,7 +91,7 @@ const deviceStorage = (): Preferences | null => {
     const native = nativePreferences();
     if (native) return native;
     if (typeof localStorage !== "undefined") return { getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) };
-  } catch { /* No storage: Low, kept for this run. */ }
+  } catch { /* No storage: Instant, kept for this run. */ }
   return null;
 };
 

@@ -338,7 +338,7 @@ export async function PATCH(
             data: otherMemberIds.map((memberId) => ({
               userId: memberId,
               type: "INFO",
-              content: `[GROUP_ADDED] **${adderLabel}** added you to the group **"${conversation.name || "Study Group"}"**.`,
+              content: `[GROUP_ADDED] ${conversation.name || "Study Group"}\nAdded by ${adderLabel}`,
             })),
           });
         } catch {}

@@ -1,7 +1,8 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, act, within, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, act, within, cleanup, waitFor } from "@testing-library/react";
 import Sidebar from "@/app/components/Sidebar";
+import { clearClientCache } from "@/lib/client-data-cache";
 
 // The Spaces navigation: the corner switcher, the current Space's rail, its foot, and the mobile drawer.
 
@@ -9,6 +10,7 @@ const state = vi.hoisted(() => ({
   pathname: "/dashboard",
   push: vi.fn(),
   user: null as Record<string, unknown> | null,
+  socialUnread: { hasUnread: false, count: 0 },
   // Sylf World's switch (lib/sylf-world.ts). Most of these tests cover the navigation as it is with World on, which is
   // what switching it back on restores; "Sylf World switched off" covers the website as it ships now.
   world: true,
@@ -44,10 +46,9 @@ const baseUser = {
 const mockLogout = vi.fn();
 const mockOpenSettings = vi.fn();
 const mockOpenProfile = vi.fn();
-const mockToggleCompanion = vi.fn();
 
-vi.mock("@/app/components/system/SystemAIProvider", () => ({
-  useSystemAI: () => ({ companionVisible: true, toggleCompanion: mockToggleCompanion }),
+vi.mock("@/app/hooks/useSocialUnreadIndicator", () => ({
+  useSocialUnreadIndicator: () => state.socialUnread,
 }));
 
 vi.mock("@/app/components/AuthProvider", () => ({
@@ -82,9 +83,11 @@ const railLinks = () => within(rail()).getAllByRole("link");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearClientCache();
   localStorage.clear();
   state.pathname = "/dashboard";
   state.user = { ...baseUser };
+  state.socialUnread = { hasUnread: false, count: 0 };
   state.world = true;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => [] })));
 });
@@ -247,19 +250,115 @@ describe("Spaces switcher", () => {
 });
 
 describe("Rail foot", () => {
-  it("keeps the companion slide switch, notifications and the System Hub", async () => {
+  it("keeps notifications and the System Hub without the companion switch", async () => {
     await renderSidebar();
-    const companionSwitch = screen.getByRole("switch", { name: "Hide companion" });
-    expect(companionSwitch).toHaveAttribute("aria-checked", "true");
-    await act(async () => {
-      fireEvent.click(companionSwitch);
-    });
-    expect(mockToggleCompanion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Open System Hub" }));
     });
     expect(mockOpenSettings).toHaveBeenCalled();
+  });
+
+  it("shows a subtle unread dot on Social when unread messages or pings exist", async () => {
+    state.socialUnread = { hasUnread: true, count: 2 };
+    await renderSidebar();
+    const socialLink = within(rail()).getByRole("link", { name: /Social/ });
+    expect(within(socialLink).getByTestId("social-unread-dot")).toBeInTheDocument();
+    expect(socialLink).toHaveTextContent("Unread messages or pings");
+  });
+
+  it("shows numeric badge, preserves unread highlight while viewing, dismisses single item, navigates, and closes on Escape", async () => {
+    state.pathname = "/goals";
+    const sample = [
+      {
+        id: 101,
+        type: "QUEST",
+        content: "[QUEST_COMPLETE] Morning Math\n+50 XP",
+        read: false,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 102,
+        type: "INFO",
+        content: "Welcome to Sylf",
+        read: true,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return { ok: true, json: async () => ({ success: true }) };
+      if (init?.method === "DELETE") return { ok: true, json: async () => ({ success: true }) };
+      return { ok: true, json: async () => sample };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await renderSidebar();
+    await waitFor(() => expect(screen.getByTestId("notifications-unread-badge")).toHaveTextContent("1"));
+
+    const bell = screen.getByRole("button", { name: "Notifications (1 unread)" });
+    await act(async () => {
+      fireEvent.click(bell);
+    });
+
+    const dialog = screen.getByRole("dialog", { name: "Notifications" });
+    expect(dialog).toBeInTheDocument();
+    // Unread highlight stays preserved while popover is open even after PATCH marks it read
+    expect(dialog.querySelector('[data-notification-id="101"]')).toHaveAttribute("data-unread", "true");
+    expect(dialog.querySelector('[data-notification-id="102"]')).toHaveAttribute("data-unread", "false");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/notifications",
+      expect.objectContaining({ method: "PATCH" })
+    );
+
+    // Dismiss single item
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: /Dismiss Morning Math/i }));
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/notifications?id=101",
+      expect.objectContaining({ method: "DELETE" })
+    );
+    expect(dialog.querySelector('[data-notification-id="101"]')).toBeNull();
+
+    // Escape closes popover and restores focus to bell button
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull());
+    expect(document.activeElement).toBe(bell);
+  });
+
+  it("navigates and closes notifications popover when clicking a linked notification", async () => {
+    state.pathname = "/goals";
+    const sample = [
+      {
+        id: 201,
+        type: "QUEST",
+        content: "[QUEST_COMPLETE] Physics Review\n+40 XP",
+        read: false,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") return { ok: true, json: async () => ({ success: true }) };
+        return { ok: true, json: async () => sample };
+      })
+    );
+
+    await renderSidebar();
+    const bell = await screen.findByRole("button", { name: "Notifications (1 unread)" });
+    await act(async () => {
+      fireEvent.click(bell);
+    });
+    const dialog = screen.getByRole("dialog", { name: "Notifications" });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: /QUEST.*Physics Review/i }));
+    });
+    expect(state.push).toHaveBeenCalledWith("/objectives");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Notifications" })).toBeNull());
   });
 
   it("opens the account menu with the profile and logout", async () => {

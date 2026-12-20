@@ -53,9 +53,9 @@ export async function settleWeeklyMission(sql: Sql, ownerId: number, now: Date):
   if (streak.freezeUsed && freeze) {
     await sql.query('UPDATE "InventoryItem" SET quantity=quantity-1,"updatedAt"=$2 WHERE id=$1', [freeze.id, now.toISOString()]);
     await sql.query('INSERT INTO "SystemMessage" ("userId",content,type) VALUES ($1,$2,\'STREAK\')', [ownerId,
-      `**Weekly Streak Freeze Consumed**\n\nYour Streak Freeze protected your weekly streak after a missed cycle. Streak continues at **${streak.newStreak} weeks**!`]);
+      `[STREAK] Streak protected · ${streak.newStreak}w streak\nFreeze used`]);
   }
   await sql.query('INSERT INTO "SystemMessage" ("userId",content,type) VALUES ($1,$2,\'STREAK\')', [ownerId,
-    `**Weekly Mission Complete: ${Math.round(target / 60 * 10) / 10} Hours of Focus!**\n\nYou completed the weekly ${target}-minute study target (Tenacity reduces it below the standard 3h). Weekly streak is now **${streak.newStreak} week${streak.newStreak === 1 ? "" : "s"}**!\n\nRewards Claimed: +${reward.sylphReward} Sylph.`]);
+    `[STREAK] Weekly goal hit · ${streak.newStreak}w streak\n+${reward.sylphReward} Sylph`]);
   return true;
 }

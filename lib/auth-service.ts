@@ -166,8 +166,7 @@ export async function initializeUserProfile(params: RegisterParams) {
     await tx.systemMessage.create({
       data: {
         userId: user.id,
-        content:
-          "You have been granted the qualifications of a Player.\nWelcome, E-Rank Scholar. Your journey begins now.\n\nSet your first Goal and start tracking your Weekly Focus Quest.",
+        content: "Welcome to Sylf\nSet your first goal to get started.",
         type: "INFO",
       },
     });

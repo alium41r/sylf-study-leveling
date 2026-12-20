@@ -86,6 +86,18 @@ export function mapFocusPartyError(err: unknown): FocusPartyError {
   }
 
   if (
+    raw.includes("ONLY_PRIVATE_INVITES") ||
+    msg.includes("only private") ||
+    msg.includes("cannot invite to non-private")
+  ) {
+    return {
+      code: "INVALID_REQUEST",
+      message: "Direct invites are only available for private rooms.",
+      statusCode: 400,
+    };
+  }
+
+  if (
     raw.includes("INVITE_REQUIRED") ||
     raw.includes("FOCUS_PARTY_INVITE_REQUIRED") ||
     msg.includes("unauthorized: user has no pending invitation") ||
@@ -457,6 +469,121 @@ export async function leaveFocus(
 
 export const leaveFocusSession = leaveFocus;
 
+// ============================================================================
+// Heartbeat & Lazy Stale-Room Pruning (Voice-Call Auto-Delete Lifecycle)
+// ============================================================================
+
+const STALE_MEMBER_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes without heartbeat
+const PRUNE_INTERVAL_MS = 30 * 1000; // Run at most every 30s per process
+let lastPruneStartedAt = 0;
+let pruneInFlight: Promise<number> | null = null;
+
+/**
+ * Records a lightweight presence heartbeat for the caller inside a Focus Room.
+ * Updates FocusSessionMember.lastHeartbeatAt when the user has an active session row.
+ */
+export async function heartbeatFocusSession(
+  partyId: number,
+  userId: number
+): Promise<{ success: true; partyId: number; userId: number; lastHeartbeatAt: string; sessionUpdated: boolean }> {
+  const member = await prisma.focusPartyMember.findUnique({
+    where: { partyId_userId: { partyId, userId } },
+    select: { party: { select: { disbandedAt: true } } },
+  });
+  if (!member) {
+    throw new Error("User does not belong to party");
+  }
+  if (member.party.disbandedAt) {
+    throw new Error("Party is disbanded");
+  }
+
+  const now = new Date();
+  const updated = await prisma.focusSessionMember.updateMany({
+    where: {
+      userId,
+      timerState: { not: "LEFT" },
+      session: { partyId, endedAt: null },
+    },
+    data: { lastHeartbeatAt: now },
+  });
+
+  return {
+    success: true,
+    partyId,
+    userId,
+    lastHeartbeatAt: now.toISOString(),
+    sessionUpdated: updated.count > 0,
+  };
+}
+
+/**
+ * Lazily evicts FocusPartyMember rows whose session heartbeat (or joinedAt if
+ * they never entered a session) is older than 3 minutes, via leave_focus_party
+ * so FocusSession.endedAt and FocusParty.disbandedAt are set when 0 remain.
+ *
+ * Rate-limited to at most once every 30s per server process. Safe to invoke on
+ * read paths; swallows errors so reads never fail if pruning races or mocks omit models.
+ */
+export async function pruneStaleFocusRooms(options?: { force?: boolean }): Promise<number> {
+  if (!options?.force && pruneInFlight) return pruneInFlight;
+  const nowMs = Date.now();
+  if (!options?.force && nowMs - lastPruneStartedAt < PRUNE_INTERVAL_MS) return 0;
+  if (!prisma.focusPartyMember?.findMany) return 0;
+
+  lastPruneStartedAt = nowMs;
+  const task = (async () => {
+    try {
+      const cutoff = new Date(Date.now() - STALE_MEMBER_TIMEOUT_MS);
+      const activeMembers = await prisma.focusPartyMember.findMany({
+        where: { party: { disbandedAt: null } },
+        select: {
+          partyId: true,
+          userId: true,
+          joinedAt: true,
+          party: {
+            select: {
+              sessions: {
+                where: { endedAt: null },
+                take: 1,
+                select: {
+                  members: {
+                    where: { timerState: { not: "LEFT" } },
+                    select: { userId: true, lastHeartbeatAt: true, joinedAt: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+        take: 250,
+      });
+
+      let evicted = 0;
+      for (const row of activeMembers) {
+        const sessionMembers = row.party.sessions[0]?.members;
+        const sm = sessionMembers?.find((m) => m.userId === row.userId);
+        const lastAlive = sm ? (sm.lastHeartbeatAt ?? sm.joinedAt) : row.joinedAt;
+        if (lastAlive < cutoff) {
+          try {
+            await leaveParty(row.partyId, row.userId);
+            evicted++;
+          } catch {
+            // Member may have already left or been removed concurrently.
+          }
+        }
+      }
+      return evicted;
+    } catch {
+      return 0;
+    } finally {
+      pruneInFlight = null;
+    }
+  })();
+
+  pruneInFlight = task;
+  return task;
+}
+
 /**
  * Fetches the complete aggregated state of a party and its active session.
  */
@@ -464,6 +591,7 @@ export async function getPartyState(
   partyId: number,
   userId: number
 ): Promise<FocusPartyStateView> {
+  await pruneStaleFocusRooms();
   const rows = await prisma.$queryRaw<Array<{ result: FocusPartyStateView }>>`
     SELECT public.get_focus_party_state(${partyId}, ${userId}) AS result
   `;
@@ -498,6 +626,7 @@ export const getFocusPartyState = getPartyState;
 export async function getUserActiveParty(
   userId: number
 ): Promise<FocusPartySummaryView | null> {
+  await pruneStaleFocusRooms();
   const membership = await prisma.focusPartyMember.findFirst({
     where: {
       userId,
@@ -606,12 +735,26 @@ export async function inviteFriend(
   senderId: number,
   friendId: number
 ): Promise<{ success: boolean; inviteId: number }> {
-  // 1. Verify sender is a party member
+  // 1. Verify sender is a party member and party is private + active
   const member = await prisma.focusPartyMember.findUnique({
     where: { partyId_userId: { partyId, userId: senderId } },
+    include: {
+      party: {
+        select: {
+          kind: true,
+          disbandedAt: true,
+        },
+      },
+    },
   });
   if (!member) {
     throw new Error("Only party members can send party invites");
+  }
+  if (member.party?.disbandedAt) {
+    throw new Error("Party is disbanded");
+  }
+  if (member.party && member.party.kind !== "PRIVATE") {
+    throw new Error("ONLY_PRIVATE_INVITES: Only private parties support direct invites");
   }
 
   // 2. Verify receiver is a friend

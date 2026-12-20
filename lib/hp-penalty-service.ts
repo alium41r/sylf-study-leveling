@@ -48,7 +48,7 @@ export class HpPenaltyService {
           data: {
             userId,
             type: "INFO",
-            content: `**Streak Shield Activated**\n\nYour **Streak Shield** was automatically consumed to protect your daily study streak!`,
+            content: `[STREAK] Streak Shield used\nDaily streak protected`,
           },
         });
 
@@ -371,7 +371,7 @@ export class HpPenaltyService {
             data: {
               userId,
               type: "INFO",
-              content: `**HP Penalty Intercepted**\n\nYour **${recoveryItem.item.name}** was automatically consumed to mitigate penalty damage! Current HP: **${currentHp}/${user.maxHp}**.`,
+              content: `[HP_PENALTY] Penalty blocked by ${recoveryItem.item.name}\nHP: ${currentHp}/${user.maxHp}`,
             },
           });
         }
@@ -424,8 +424,8 @@ export class HpPenaltyService {
                 userId,
                 type: eventDamage === 0 ? "INFO" : "WARNING",
                 content: eventDamage === 0
-                  ? `**Missed Goal Shielded**\n\nYour **Monarch's Absolute Resilience** skill negated the HP penalty for **${event.day}**!`
-                  : `**Daily Focus Goal Missed**\n\nYou logged **${event.minutes}m** of study time on **${event.day}** (Daily Target: **${event.target}m**).\n\nPenalty Applied: **-${eventDamage} HP** (Current HP: ${currentHp}/${user.maxHp}).\n\n*Designate off-days as Rest Days in your Study Calendar to protect your HP and streaks.*`,
+                  ? `[HP_PENALTY] ${event.day} shielded\nMonarch's Absolute Resilience`
+                  : `[HP_PENALTY] Daily goal missed (${event.minutes}m/${event.target}m)\n-${eventDamage} HP`,
               },
             });
           }

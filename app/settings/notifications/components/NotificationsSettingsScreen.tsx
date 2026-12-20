@@ -7,9 +7,7 @@ import {
   CalendarClock,
   Crown,
   Flame,
-  MessageCircle,
   SlidersHorizontal,
-  Sparkles,
   Target,
   Trophy,
   UserPlus,
@@ -17,7 +15,11 @@ import {
 } from "lucide-react";
 import { Segmented } from "@/app/components/aloft/ui";
 import { useSuperSimple } from "@/app/components/super-simple/SuperSimple";
-import { NotificationPreferences, DEFAULT_NOTIFICATION_PREFERENCES } from "@/lib/notification-preferences";
+import {
+  NotificationPreferences,
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  sanitizeNotificationPreferences,
+} from "@/lib/notification-preferences";
 import { fetchCachedJSON, invalidateClientCache, readCachedJSON } from "@/lib/client-data-cache";
 import { HubPage, HubSkeleton, HubState } from "../../components/hub";
 import { AlertDial } from "./AlertDial";
@@ -56,8 +58,8 @@ const GROUPS: GroupDef[] = [
     icon: <Trophy size={16} aria-hidden="true" />,
     tiles: [
       { key: "levelRankPromotions", name: "Rank", meaning: "Level and rank promotions", icon: <Crown size={ICON} /> },
-      { key: "streakMilestones", name: "Streaks", meaning: "Daily and weekly streaks", icon: <Flame size={ICON} /> },
-      { key: "unlockedAchievements", name: "Trophies", meaning: "Unlocked achievements and titles", icon: <Trophy size={ICON} /> },
+      { key: "streakMilestones", name: "Streaks", meaning: "Daily goals, streaks, and shields", icon: <Flame size={ICON} /> },
+      { key: "unlockedAchievements", name: "Trophies", meaning: "Achievements, mastery, and apex nodes", icon: <Trophy size={ICON} /> },
     ],
   },
   {
@@ -66,8 +68,7 @@ const GROUPS: GroupDef[] = [
     short: "Study",
     icon: <BookOpen size={16} aria-hidden="true" />,
     tiles: [
-      { key: "aiStudyPlans", name: "AI plans", meaning: "AI study plan generation", icon: <Sparkles size={ICON} /> },
-      { key: "questAssignments", name: "Quests", meaning: "Quest assignments and deadlines", icon: <Target size={ICON} /> },
+      { key: "questAssignments", name: "Quests", meaning: "Quest results, goals, and timelines", icon: <Target size={ICON} /> },
       { key: "scheduledFocusReminders", name: "Reminders", meaning: "Calendar and focus reminders", icon: <CalendarClock size={ICON} /> },
     ],
   },
@@ -78,16 +79,25 @@ const GROUPS: GroupDef[] = [
     icon: <Users size={16} aria-hidden="true" />,
     tiles: [
       { key: "incomingFriendRequests", name: "Friends", meaning: "Incoming friend requests", icon: <UserPlus size={ICON} /> },
-      { key: "directMessages", name: "Messages", meaning: "Private direct messages", icon: <MessageCircle size={ICON} /> },
-      { key: "groupActivity", name: "Groups", meaning: "Group chat activity and mentions", icon: <Users size={ICON} /> },
+      { key: "groupActivity", name: "Groups", meaning: "Group invites and additions", icon: <Users size={ICON} /> },
     ],
   },
 ];
 
 function flip(key: AlertKey, prefs: NotificationPreferences): Partial<NotificationPreferences> {
-  const patch: Partial<NotificationPreferences> = {};
-  patch[key] = !prefs[key];
-  return patch;
+  return { [key]: !prefs[key] };
+}
+
+function invalidateAlertCaches() {
+  invalidateClientCache(ENDPOINT);
+  invalidateClientCache("/api/notifications");
+  invalidateClientCache("/api/dashboard/bootstrap");
+  const stats = readCachedJSON<{ id?: number }>("/api/user/stats", { staleMs: 86_400_000 });
+  if (stats?.id) {
+    invalidateClientCache(`dashboard_bootstrap:${stats.id}`);
+  } else {
+    invalidateClientCache("dashboard_bootstrap:");
+  }
 }
 
 const NO_HIDDEN: ReadonlySet<AlertKey> = new Set();
@@ -102,7 +112,10 @@ export function NotificationsSettingsScreen() {
   const [loaded, setLoaded] = useState(false);
   const mountedRef = useRef(true);
   const requestGenRef = useRef(0);
-  const busyRef = useRef(false);
+  const prefsRef = useRef<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const inFlightRef = useRef(false);
+  const pendingPatchRef = useRef<Partial<NotificationPreferences>>({});
+  const committedPrefsRef = useRef<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -111,6 +124,11 @@ export function NotificationsSettingsScreen() {
       mountedRef.current = false;
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
     };
+  }, []);
+
+  const applyPreferences = useCallback((next: NotificationPreferences) => {
+    prefsRef.current = next;
+    setPreferences(next);
   }, []);
 
   const fetchPreferences = useCallback(async (quiet = false) => {
@@ -125,8 +143,11 @@ export function NotificationsSettingsScreen() {
           staleMs: 120_000,
           onUpdate: (updated) => {
             if (!mountedRef.current || requestGenRef.current !== gen) return;
+            if (inFlightRef.current || Object.keys(pendingPatchRef.current).length > 0) return;
             if (updated?.preferences) {
-              setPreferences(updated.preferences);
+              const sanitized = sanitizeNotificationPreferences(updated.preferences);
+              committedPrefsRef.current = sanitized;
+              applyPreferences(sanitized);
               setLoaded(true);
             }
           },
@@ -134,7 +155,11 @@ export function NotificationsSettingsScreen() {
       );
       if (!mountedRef.current || requestGenRef.current !== gen) return;
       if (data?.preferences) {
-        setPreferences(data.preferences);
+        if (!inFlightRef.current && Object.keys(pendingPatchRef.current).length === 0) {
+          const sanitized = sanitizeNotificationPreferences(data.preferences);
+          committedPrefsRef.current = sanitized;
+          applyPreferences(sanitized);
+        }
         setLoaded(true);
       } else {
         throw new Error("No preferences in response");
@@ -144,7 +169,9 @@ export function NotificationsSettingsScreen() {
         console.error("Failed to load notification preferences:", e);
         const cached = readCachedJSON<{ preferences?: NotificationPreferences }>(ENDPOINT, { staleMs: 120_000 });
         if (cached?.preferences) {
-          setPreferences(cached.preferences);
+          const sanitized = sanitizeNotificationPreferences(cached.preferences);
+          committedPrefsRef.current = sanitized;
+          applyPreferences(sanitized);
           setLoaded(true);
           setErrorMessage("Showing saved alerts. Couldn't refresh.");
         } else {
@@ -154,53 +181,96 @@ export function NotificationsSettingsScreen() {
     } finally {
       if (mountedRef.current && requestGenRef.current === gen) setIsLoading(false);
     }
-  }, []);
+  }, [applyPreferences]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void fetchPreferences());
     return () => cancelAnimationFrame(frame);
   }, [fetchPreferences]);
 
-  /** One PATCH carrying every changed key. Optimistic; on failure only those keys roll back. One save at a time. */
-  const savePatch = async (patch: Partial<NotificationPreferences>) => {
-    const keys = Object.keys(patch) as (keyof NotificationPreferences)[];
-    if (keys.length === 0 || busyRef.current || isLoading) return;
-    busyRef.current = true;
-    const revert: Partial<NotificationPreferences> = {};
-    for (const key of keys) revert[key] = preferences[key];
-    setPreferences({ ...preferences, ...patch });
-    setErrorMessage(null);
-    setSaved(false);
+  const flushPendingPatches = useCallback(async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
-      const res = await fetch(ENDPOINT, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(patch),
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || "Failed to save alert preference");
+      while (Object.keys(pendingPatchRef.current).length > 0) {
+        const batch = pendingPatchRef.current;
+        pendingPatchRef.current = {};
+
+        try {
+          const res = await fetch(ENDPOINT, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(batch),
+          });
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || "Failed to save alert preference");
+          }
+          const json = (await res.json().catch(() => ({}))) as { preferences?: NotificationPreferences };
+          if (json.preferences) {
+            committedPrefsRef.current = sanitizeNotificationPreferences(json.preferences);
+          } else {
+            committedPrefsRef.current = sanitizeNotificationPreferences({ ...committedPrefsRef.current, ...batch });
+          }
+
+          // Reconcile optimistic view with server truth + any newer queued edits
+          if (mountedRef.current) {
+            applyPreferences(
+              sanitizeNotificationPreferences({
+                ...committedPrefsRef.current,
+                ...pendingPatchRef.current,
+              })
+            );
+          }
+
+          invalidateAlertCaches();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new Event("notification-preferences-updated"));
+          }
+
+          if (mountedRef.current && Object.keys(pendingPatchRef.current).length === 0) {
+            setSaved(true);
+            if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+            savedTimerRef.current = setTimeout(() => {
+              if (mountedRef.current) setSaved(false);
+            }, 2000);
+          }
+        } catch (e: unknown) {
+          console.error(e);
+          // Roll back only keys from the failed batch that were not overridden by a newer queued click
+          if (mountedRef.current) {
+            const reverted = { ...committedPrefsRef.current, ...pendingPatchRef.current };
+            applyPreferences(sanitizeNotificationPreferences(reverted));
+            setErrorMessage(e instanceof Error ? e.message : "Failed to save changes. Please try again.");
+          }
+          invalidateAlertCaches();
+          if (Object.keys(pendingPatchRef.current).length === 0) {
+            void fetchPreferences(true);
+          }
+        }
       }
-      invalidateClientCache(ENDPOINT);
-      if (typeof window !== "undefined") window.dispatchEvent(new Event("notification-preferences-updated"));
-      if (mountedRef.current) {
-        setSaved(true);
-        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
-        savedTimerRef.current = setTimeout(() => setSaved(false), 2000);
-      }
-    } catch (e: unknown) {
-      console.error(e);
-      if (mountedRef.current) {
-        setPreferences((current) => ({ ...current, ...revert }));
-        setErrorMessage(e instanceof Error ? e.message : "Failed to save changes. Please try again.");
-      }
-      invalidateClientCache(ENDPOINT);
-      void fetchPreferences(true);
     } finally {
-      busyRef.current = false;
+      inFlightRef.current = false;
     }
-  };
+  }, [applyPreferences, fetchPreferences]);
+
+  /** Queued latest-wins PATCH saving so rapid taps are never silently dropped. */
+  const savePatch = useCallback(
+    (patch: Partial<NotificationPreferences>) => {
+      const keys = Object.keys(patch) as (keyof NotificationPreferences)[];
+      if (keys.length === 0 || isLoading) return;
+
+      const optimistic = sanitizeNotificationPreferences({ ...prefsRef.current, ...patch });
+      applyPreferences(optimistic);
+      pendingPatchRef.current = { ...pendingPatchRef.current, ...patch };
+      setErrorMessage(null);
+      setSaved(false);
+
+      void flushPendingPatches();
+    },
+    [applyPreferences, flushPendingPatches, isLoading]
+  );
 
   const hidden = simple ? SIMPLE_HIDDEN : NO_HIDDEN;
   const level = useMemo(() => detectLevel(preferences, hidden), [preferences, hidden]);
@@ -243,7 +313,7 @@ export function NotificationsSettingsScreen() {
               value={level}
               options={LEVEL_OPTIONS}
               onChange={(next) => {
-                if (next !== level && next !== "custom") void savePatch(levelToPatch(next, preferences, hidden));
+                if (next !== level && next !== "custom") savePatch(levelToPatch(next, prefsRef.current, hidden));
               }}
             />
           </div>
@@ -265,7 +335,7 @@ export function NotificationsSettingsScreen() {
                 {group.icon}
                 {group.short}
               </span>
-              <div className={styles.grid}>
+              <div className={styles.grid} data-count={group.tiles.length}>
                 {group.tiles.map((tile) => (
                   <AlertTile
                     key={tile.key}
@@ -274,7 +344,7 @@ export function NotificationsSettingsScreen() {
                     meaning={tile.meaning}
                     checked={preferences[tile.key]}
                     disabled={off}
-                    onToggle={() => void savePatch(flip(tile.key, preferences))}
+                    onToggle={() => savePatch(flip(tile.key, prefsRef.current))}
                   />
                 ))}
               </div>

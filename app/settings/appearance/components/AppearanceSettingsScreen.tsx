@@ -2,6 +2,7 @@
 
 import { useHydrated } from "@/app/components/aloft/AloftProvider";
 import { HubPage, HubSkeleton } from "../../components/hub";
+import { CompanionCard } from "./CompanionCard";
 import { StudioActions } from "./StudioActions";
 import { SuperSimpleCard } from "./SuperSimpleCard";
 import { ThemeStudio } from "./ThemeStudio";
@@ -17,7 +18,10 @@ export function AppearanceSettingsScreen() {
       {ready ? (
         <>
           <ThemeStudio />
-          <SuperSimpleCard />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            <SuperSimpleCard />
+            <CompanionCard />
+          </div>
         </>
       ) : <HubSkeleton variant="hero" />}
     </HubPage>

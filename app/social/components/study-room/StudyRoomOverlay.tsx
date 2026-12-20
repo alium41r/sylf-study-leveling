@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { SimpleHide } from "@/app/components/super-simple";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { dropdownVariants, fadeVariants } from "@/lib/motion";
+import { deriveCollectiveSeconds } from "@/lib/focus-party-types";
 import { studyRoomHref } from "@/lib/study-rooms/contracts";
 import { useFocusParty } from "../focus-party/FocusPartyContext";
 import { FocusPartyInviteModal } from "../focus-party/FocusPartyInviteModal";
@@ -157,16 +158,53 @@ export function RoomMenuButton({ className }: { className?: string }) {
 
 export interface StudyRoomOverlayProps {
   onOpenPeople: () => void;
+  /** Adapt room bar, toasts, and overlay chat ink for scenic image backdrops. */
+  scenic?: boolean;
+}
+
+/**
+ * Computes collectiveSeconds for campfire toasts at a calm 15s cadence instead
+ * of subscribing the whole overlay to the 1 Hz context clock.
+ */
+function useSampledCollectiveSeconds(session: ReturnType<typeof useFocusParty>["session"]): number {
+  const members = session?.members;
+  const hasFocusing = Boolean(members?.some((m) => m.timerState === "FOCUSING"));
+  const [sampled, setSampled] = useState<number>(() => session?.collectiveSeconds ?? 0);
+
+  useEffect(() => {
+    if (!members || members.length === 0) {
+      queueMicrotask(() => setSampled(0));
+      return;
+    }
+    const update = () => {
+      setSampled(
+        deriveCollectiveSeconds(
+          members.map((m) => ({
+            accumulatedSeconds: m.accumulatedSeconds,
+            currentStartedAt: m.currentStartedAt,
+            timerState: m.timerState,
+          })),
+          Date.now()
+        )
+      );
+    };
+    queueMicrotask(update);
+    if (!hasFocusing) return;
+    const id = window.setInterval(update, 15_000);
+    return () => window.clearInterval(id);
+  }, [members, hasFocusing]);
+
+  return sampled;
 }
 
 /** Page-1 social layer: room bar, presence, join/leave toasts and the chat overlay. */
-export function StudyRoomOverlay({ onOpenPeople }: StudyRoomOverlayProps) {
+export function StudyRoomOverlay({ onOpenPeople, scenic = false }: StudyRoomOverlayProps) {
   const router = useRouter();
   const user = useSafeUser();
   const reduceMotion = useReducedMotion();
-  // subscribeClock:false keeps this layer from re-rendering every second; its timerViews are then empty by design, so member
-  // states come from the session snapshot.
-  const { party, session, collectiveSeconds } = useFocusParty({ subscribeClock: false });
+  // subscribeClock:false keeps this layer from re-rendering every second; campfire toasts sample every 15s.
+  const { party, session } = useFocusParty({ subscribeClock: false });
+  const collectiveSeconds = useSampledCollectiveSeconds(session);
   const timerViews = useMemo(() => sessionTimerViews(session), [session]);
   const members = useMemo(() => party?.members ?? [], [party]);
   const feed = usePartyFeed(party, session, collectiveSeconds, user?.id ?? null);
@@ -194,7 +232,7 @@ export function StudyRoomOverlay({ onOpenPeople }: StudyRoomOverlayProps) {
   const toasts = feed.filter((i) => !i.isSelf && i.at > toastFloor - TOAST_MS).slice(0, 2);
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-scenic={scenic ? "true" : undefined}>
       <header className={styles.bar} data-no-pager-swipe>
         <button
           type="button"
@@ -260,6 +298,7 @@ export function StudyRoomOverlay({ onOpenPeople }: StudyRoomOverlayProps) {
           members={members}
           currentUser={{ id: user.id, username: user.username, name: user.name ?? null, avatarUrl: user.avatarUrl ?? null }}
           variant="overlay"
+          scenic={scenic}
           collapsed={chatCollapsed}
           onCollapsedChange={setChatCollapsed}
         />

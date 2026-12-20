@@ -1474,7 +1474,6 @@ function PrivacyTab({
       .then((data: SocialPrivacySummary) => {
         if (!cancelled && data && data.allowDirectMessages) {
           setLocalPrivacy(data);
-          onPrivacyChange(data);
         }
       })
       .catch((err: unknown) => {
@@ -1485,7 +1484,7 @@ function PrivacyTab({
     return () => {
       cancelled = true;
     };
-  }, [onPrivacyChange]);
+  }, []);
 
   const effective = localPrivacy ?? privacy;
 
@@ -2208,11 +2207,9 @@ const NOTIFICATION_ITEMS: Array<{
 }> = [
   { key: "masterEnabled", label: "Enable notifications", desc: "Master switch for inbox alerts." },
   { key: "incomingFriendRequests", label: "Incoming friend requests", desc: "Alert when someone sends a request." },
-  { key: "directMessages", label: "Direct message alerts", desc: "Badge and notification preferences for DMs." },
   { key: "groupActivity", label: "Group activity", desc: "Updates from your study groups." },
   { key: "scheduledFocusReminders", label: "Scheduled focus reminders", desc: "Calendar and study block alerts." },
   { key: "questAssignments", label: "Quest assignments", desc: "Updates when quests are assigned or updated." },
-  { key: "aiStudyPlans", label: "AI study plans", desc: "Planner generation and schedule alerts." },
   { key: "levelRankPromotions", label: "Level & rank promotions", desc: "Celebrate rank-ups and level milestones." },
   { key: "streakMilestones", label: "Streak milestones", desc: "Daily study streak alerts." },
   { key: "unlockedAchievements", label: "Unlocked achievements", desc: "Show newly earned badges." },
@@ -2262,6 +2259,11 @@ function NotificationsTab() {
         if (!res.ok) throw new Error(json.error || "Failed to save preference");
         if (json.preferences) {
           setPrefs(json.preferences);
+        }
+        invalidateClientCache("/api/notifications/preferences");
+        invalidateClientCache("/api/dashboard/bootstrap");
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("notification-preferences-updated"));
         }
       } catch (err: unknown) {
         setPrefs(prev);

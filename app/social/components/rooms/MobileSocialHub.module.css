@@ -358,8 +358,8 @@
 
 .storyRing {
   position: relative;
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
   padding: 2px;
   display: flex;
@@ -369,6 +369,19 @@
   background: var(--sr-plane);
 }
 
+.storyRingInner {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sr-raised);
+}
+
 .storyRingViewed {
   border-color: var(--sr-line-strong);
 }
@@ -376,12 +389,14 @@
 .storyRingSelf {
   border-style: dashed;
   border-color: var(--sr-line-strong);
+  padding: 0;
 }
 
 .storyPlusBadge {
   position: absolute;
   bottom: -2px;
   right: -2px;
+  z-index: 5;
   width: 18px;
   height: 18px;
   border-radius: 999px;
@@ -397,6 +412,7 @@
   position: absolute;
   bottom: -3px;
   left: 50%;
+  z-index: 5;
   transform: translateX(-50%);
   padding: 1px 5px;
   border-radius: 999px;

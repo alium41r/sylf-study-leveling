@@ -6,7 +6,6 @@ import {
   Check,
   Copy,
   Crown,
-  Flame,
   Folder,
   LogOut,
   MessageSquare,
@@ -51,7 +50,6 @@ export interface SidePanelPartySummary {
 
 export interface ContextualSidePanelProps {
   activeView: SocialView;
-  isPartyView?: boolean;
   currentUser: {
     id: number;
     name?: string | null;
@@ -72,7 +70,6 @@ export interface ContextualSidePanelProps {
   onMessageFriend?: (friendId: number) => void;
   onAcceptRequest?: (requestId: number) => void;
   onDeclineRequest?: (requestId: number) => void;
-  onOpenFocusParty?: () => void;
   onInviteToParty?: (friendId: number) => void;
   onInviteServer?: (serverId: string) => void;
   onLeaveServer?: (serverId: string) => void;
@@ -149,7 +146,6 @@ function removePinnedMessage(scopeKey: string, id: string): void {
 
 export function ContextualSidePanel({
   activeView,
-  isPartyView = false,
   currentUser,
   friends,
   requests,
@@ -164,7 +160,6 @@ export function ContextualSidePanel({
   onMessageFriend,
   onAcceptRequest,
   onDeclineRequest,
-  onOpenFocusParty,
   onInviteToParty,
   onInviteServer,
   onLeaveServer,
@@ -176,13 +171,12 @@ export function ContextualSidePanel({
   const nowMs = nowMsProp ?? fallbackNowMs;
 
   const pinScopeKey = useMemo(() => {
-    if (isPartyView) return null;
     if (activeView.kind === "dm") return `dm:${activeView.conversationId}`;
     if (activeView.kind === "server") {
       return `srv:${activeView.serverId}:${activeView.channelId}`;
     }
     return null;
-  }, [activeView, isPartyView]);
+  }, [activeView]);
 
   const subscribePins = useCallback(
     (onStoreChange: () => void) => {
@@ -222,9 +216,8 @@ export function ContextualSidePanel({
     removePinnedMessage(pinScopeKey, id);
   };
 
-  const panelKind: "party" | "people" | "chat" | "server" = isPartyView
-    ? "party"
-    : activeView.kind === "dm"
+  const panelKind: "people" | "chat" | "server" =
+    activeView.kind === "dm"
       ? "chat"
       : activeView.kind === "server"
         ? "server"
@@ -251,15 +244,13 @@ export function ContextualSidePanel({
   const friendById = useMemo(() => new Map(friends.map((f) => [f.id, f])), [friends]);
 
   const panelTitle =
-    panelKind === "party"
-      ? "Focus Room"
-      : panelKind === "chat"
-        ? activeConversation?.isGroup
-          ? "Group details"
-          : "Chat details"
-        : panelKind === "server"
-          ? "Members"
-          : "Activity";
+    panelKind === "chat"
+      ? activeConversation?.isGroup
+        ? "Group details"
+        : "Chat details"
+      : panelKind === "server"
+        ? "Members"
+        : "Activity";
 
   const handleCopyInvite = async (code: string) => {
     try {
@@ -278,11 +269,7 @@ export function ContextualSidePanel({
     >
       <header className={styles.sidePanelHead}>
         <div className="flex items-center gap-2 min-w-0">
-          {panelKind === "party" ? (
-            <Flame size={16} />
-          ) : (
-            <Users size={16} />
-          )}
+          <Users size={16} />
           <h2 className={`${styles.voiceTitle} truncate`} style={{ fontSize: 15 }}>
             {panelTitle}
           </h2>
@@ -443,38 +430,25 @@ export function ContextualSidePanel({
               </div>
             )}
 
-            {(hasActiveParty || partySummary) && (
+            {(hasActiveParty || partySummary) && partySummary && (
               <div className={styles.sideCard}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-                    <Flame size={14} style={{ color: "var(--aloft-accent-ink, var(--accent-text-light))" }} />
-                    <span>{partySummary?.name || "Focus Room"}</span>
+                  <span className="text-[12.5px] font-semibold truncate">
+                    {partySummary.name}
                   </span>
-                  {partySummary?.isSessionLive && (
+                  {partySummary.isSessionLive && (
                     <span className={styles.liveDot} aria-label="Live session" />
                   )}
                 </div>
-                {partySummary && (
-                  <p
-                    className={`${styles.instrumentReadout} text-[11.5px]`}
-                    style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                  >
-                    {partySummary.memberCount} in the room
-                    {typeof partySummary.collectiveSeconds === "number"
-                      ? ` · ${formatStudyHHMMSS(partySummary.collectiveSeconds)}`
-                      : ""}
-                  </p>
-                )}
-                {onOpenFocusParty && (
-                  <button
-                    type="button"
-                    onClick={onOpenFocusParty}
-                    className={styles.btnSecondary}
-                    style={{ height: 30, fontSize: 12 }}
-                  >
-                    Open Focus Room
-                  </button>
-                )}
+                <p
+                  className={`${styles.instrumentReadout} text-[11.5px]`}
+                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
+                >
+                  {partySummary.memberCount} in the room
+                  {typeof partySummary.collectiveSeconds === "number"
+                    ? ` · ${formatStudyHHMMSS(partySummary.collectiveSeconds)}`
+                    : ""}
+                </p>
               </div>
             )}
           </>
@@ -1084,100 +1058,6 @@ export function ContextualSidePanel({
           </>
         )}
 
-        {/* ─── FOCUS PARTY VIEW ────────────────────────────────────── */}
-        {panelKind === "party" && (
-          <div className="flex flex-col gap-3">
-            <div className={styles.sideCard}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold truncate">
-                  {partySummary?.name || "Focus Room"}
-                </span>
-                {partySummary?.isSessionLive && (
-                  <span className={styles.studyingChip}>
-                    <span className={styles.liveDot} aria-hidden="true" />
-                    Live
-                  </span>
-                )}
-              </div>
-              {partySummary ? (
-                <div
-                  className={`${styles.instrumentReadout} flex items-center justify-between text-[12px]`}
-                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                >
-                  <span>{partySummary.memberCount} studying</span>
-                  {typeof partySummary.collectiveSeconds === "number" && (
-                    <span>{formatStudyHHMMSS(partySummary.collectiveSeconds)}</span>
-                  )}
-                </div>
-              ) : (
-                <p
-                  className="text-[12.5px]"
-                  style={{ color: "var(--aloft-ink-faint, var(--text-muted))" }}
-                >
-                  Open a room or join a friend&apos;s to study together in real time.
-                </p>
-              )}
-            </div>
-
-            {partySummary?.members && partySummary.members.length > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <span className={styles.sectionEyebrow}>Members</span>
-                {partySummary.members.map((member) => {
-                  const display = member.name || member.username;
-                  return (
-                    <div
-                      key={member.userId}
-                      className={styles.sideCard}
-                      style={{ padding: "8px 10px" }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onOpenProfile?.(member.username)}
-                        className="flex items-center justify-between gap-2 w-full min-h-[44px] md:min-h-0 bg-transparent border-0 p-0 text-left cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <DecoratedAvatar
-                            avatarUrl={member.avatarUrl}
-                            name={display}
-                            username={member.username}
-                            size={28}
-                            style={extractProfileStyle(
-                              friendById.get(member.userId)?.characterConfig ??
-                                member.characterConfig
-                            )}
-                            presence={
-                              member.timerState === "FOCUSING"
-                                ? "studying"
-                                : "online"
-                            }
-                            compact
-                            fallbackClassName={styles.avatarFallback}
-                          />
-                          <span className="text-[12.5px] font-semibold truncate">
-                            {display}
-                          </span>
-                        </span>
-                        {member.timerState && (
-                          <span
-                            className={`${styles.instrumentReadout} text-[10.5px]`}
-                            style={{
-                              color:
-                                member.timerState === "FOCUSING"
-                                  ? "var(--aloft-positive, var(--status-green))"
-                                  : "var(--aloft-ink-faint, var(--text-muted))",
-                            }}
-                          >
-                            {member.timerState}
-                          </span>
-                        )}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
       </div>
     </aside>
   );

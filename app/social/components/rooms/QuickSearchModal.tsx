@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  Flame,
   Folder,
   MessageSquare,
   Search,
@@ -45,7 +44,6 @@ export interface QuickSearchModalProps {
   onOpenChange?: (open: boolean) => void;
   onClose: () => void;
   onSelectView: (view: SocialView) => void;
-  onSelectFocusParty?: () => void;
   onSelectFriend?: (friend: SocialFriend) => void;
   onSelectFolder?: (folderId: string) => void;
   onOpenSettings: (tab: SocialSettingsTab) => void;
@@ -112,7 +110,6 @@ export function QuickSearchModal({
   onOpenChange,
   onClose,
   onSelectView,
-  onSelectFocusParty,
   onSelectFriend,
   onSelectFolder,
   onOpenSettings,
@@ -184,18 +181,6 @@ export function QuickSearchModal({
       icon: <Users size={15} />,
       onSelect: () => onSelectView({ kind: "friends" }),
     });
-
-    if (onSelectFocusParty) {
-      items.push({
-        id: "nav-party",
-        category: "Navigation",
-        label: "Focus Room",
-        subtitle: "Study together with friends",
-        keywords: "focus room party squad voice study together",
-        icon: <Flame size={15} />,
-        onSelect: () => onSelectFocusParty(),
-      });
-    }
 
     for (const conv of conversations) {
       if (conv.isGroup) {
@@ -337,7 +322,6 @@ export function QuickSearchModal({
     folders,
     friends,
     onOpenSettings,
-    onSelectFocusParty,
     onSelectFolder,
     onSelectFriend,
     onSelectView,

@@ -94,7 +94,8 @@ export async function deliverCalendarReminders(
         if (item === due[0]) claimed = !!claim.count;
       }
       if (!claimed) return null;
-      const content = `Calendar reminder · ${event.title} · ${event.startDate} · ${eventTime(event, zone)}`;
+      const timeLabel = event.allDay ? event.startDate : `${event.startDate} · ${eventTime(event, zone)}`;
+      const content = `[REMINDER] ${event.title}\n${timeLabel}`;
       await tx.systemMessage.create({
         data: { userId, type: "INFO", content },
       });

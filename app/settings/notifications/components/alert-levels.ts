@@ -1,27 +1,17 @@
-import type { NotificationPreferences } from "@/lib/notification-preferences";
+import { ACTIVE_NOTIFICATION_KEYS, type ActiveNotificationPreferenceKey, type NotificationPreferences } from "@/lib/notification-preferences";
 
-/** Every boolean alert key except the master switch. No key here is security-critical, so no level protects one. */
-export type AlertKey = Exclude<keyof NotificationPreferences, "masterEnabled">;
+/** Every active boolean alert key except the master switch (7 total). */
+export type AlertKey = ActiveNotificationPreferenceKey;
 export type AlertLevel = "off" | "calm" | "balanced" | "all";
 export type AlertLevelState = AlertLevel | "custom";
 
-export const ALERT_KEYS: readonly AlertKey[] = [
-  "levelRankPromotions",
-  "streakMilestones",
-  "unlockedAchievements",
-  "aiStudyPlans",
-  "questAssignments",
-  "scheduledFocusReminders",
-  "incomingFriendRequests",
-  "directMessages",
-  "groupActivity",
-];
+export const ALERT_KEYS: readonly AlertKey[] = ACTIVE_NOTIFICATION_KEYS;
 
 /** Keys hidden in Super Simple mode; levels never read or change them there. */
 export const PROGRESSION_KEYS: readonly AlertKey[] = ["levelRankPromotions", "streakMilestones", "unlockedAchievements"];
 
 const CALM: readonly AlertKey[] = ["questAssignments", "scheduledFocusReminders", "incomingFriendRequests"];
-const BALANCED: readonly AlertKey[] = [...CALM, "levelRankPromotions", "streakMilestones", "aiStudyPlans"];
+const BALANCED: readonly AlertKey[] = [...CALM, "levelRankPromotions", "streakMilestones"];
 
 /** Keys that are ON for each level that keeps the master switch on. Everything else is OFF. */
 export const LEVEL_ON_KEYS: Record<Exclude<AlertLevel, "off">, readonly AlertKey[]> = {

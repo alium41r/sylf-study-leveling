@@ -7,7 +7,7 @@
 // room chat/presence on top (page 1) and everyone in the room (page 2).
 // ============================================================================
 
-import React, { use, useEffect } from "react";
+import React, { use, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/components/AuthProvider";
 import {
@@ -23,43 +23,88 @@ interface FocusPartyFocusPageProps {
   params: Promise<{ id: string }>;
 }
 
-function FocusPartyRoomGate() {
+function FocusPartyRoomGate({ partyId }: { partyId: number }) {
   const router = useRouter();
+  const autoJoinAttemptedRef = useRef(false);
+  const [joinFailed, setJoinFailed] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   const { user, isLoading: isAuthLoading } = useAuth();
   const {
     party,
     isLoading: isPartyLoading,
     error,
+    joinParty,
+    refresh,
     enterFocus,
     myParticipant,
   } = useFocusParty({ subscribeClock: false });
 
-  // Validate authentication and party membership
+  // Validate authentication and party membership (auto-join via link if eligible)
   useEffect(() => {
     if (!isAuthLoading && !user) {
       router.replace("/login");
       return;
     }
 
-    if (!isPartyLoading && party && user) {
-      const isMember = (party.members || []).some((m) => m.userId === user.id);
-      if (!isMember) {
-        // Not a member of this room, send them back to Social
-        router.replace("/social?tab=party");
-        return;
-      }
+    if (!user || isPartyLoading) return;
 
-      // If user is a member of the party and party has an active session,
-      // but current user hasn't entered focus yet, enter them automatically.
+    const isMember = Boolean(party && (party.members || []).some((m) => m.userId === user.id));
+
+    if (party && isMember) {
       if (!myParticipant) {
         enterFocus().catch(() => {});
       }
+      return;
     }
-  }, [isAuthLoading, user, isPartyLoading, party, myParticipant, enterFocus, router]);
 
-  // Loading state while verifying auth or establishing party connection
-  if (isAuthLoading || (isPartyLoading && !party)) {
+    const needsJoin =
+      (party && !isMember) ||
+      (!party && Boolean(error) && /member|invite|forbidden/i.test(error ?? ""));
+
+    if (needsJoin && !autoJoinAttemptedRef.current) {
+      autoJoinAttemptedRef.current = true;
+      setIsJoining(true);
+      void joinParty(partyId)
+        .then(async (res) => {
+          if (res.success) {
+            await refresh();
+          } else {
+            setJoinFailed(true);
+            router.replace("/social");
+          }
+        })
+        .catch(() => {
+          setJoinFailed(true);
+          router.replace("/social");
+        })
+        .finally(() => {
+          setIsJoining(false);
+        });
+      return;
+    }
+
+    if (party && !isMember && autoJoinAttemptedRef.current && !isJoining && joinFailed) {
+      router.replace("/social");
+    }
+  }, [
+    isAuthLoading,
+    user,
+    isPartyLoading,
+    party,
+    error,
+    myParticipant,
+    partyId,
+    joinParty,
+    refresh,
+    enterFocus,
+    isJoining,
+    joinFailed,
+    router,
+  ]);
+
+  // Loading state while verifying auth, auto-joining, or establishing party connection
+  if (isAuthLoading || isJoining || (isPartyLoading && !party)) {
     return (
       <main data-testid="focus-room-loading-gate" className={`${styles.root} ${styles.gate}`}>
         <span className={styles.loaderBlocks} aria-hidden="true">
@@ -84,7 +129,7 @@ function FocusPartyRoomGate() {
         <p className={styles.muted} style={{ maxWidth: 420, fontWeight: 600 }}>
           {error}
         </p>
-        <button type="button" onClick={() => router.push("/social?tab=party")} className={styles.btnGhost}>
+        <button type="button" onClick={() => router.push("/social")} className={styles.btnGhost}>
           <ArrowLeft size={16} />
           <span>Back to Social</span>
         </button>
@@ -113,7 +158,7 @@ export default function FocusPartyFocusPage({ params }: FocusPartyFocusPageProps
 
   return (
     <FocusPartyProvider partyIdOverride={partyId}>
-      <FocusPartyRoomGate />
+      <FocusPartyRoomGate partyId={partyId} />
     </FocusPartyProvider>
   );
 }

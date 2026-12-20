@@ -205,3 +205,98 @@
 .bar button {
   border-left-color: transparent;
 }
+
+/* ─── Study Room top-right compact controls ─── */
+.roomBar {
+  position: fixed;
+  top: max(env(safe-area-inset-top, 0px), 8px);
+  right: 12px;
+  z-index: 35;
+  align-self: auto;
+  max-width: min(360px, calc(100% - 24px));
+  min-height: 44px;
+  padding: 2px 6px;
+  gap: 2px;
+  border-radius: var(--aloft-radius-full, 999px);
+  background: transparent;
+}
+
+.roomBar .status {
+  padding: 0 8px 0 6px;
+  max-width: 110px;
+}
+
+.roomBar .mode {
+  padding: 0 6px;
+  max-width: 96px;
+}
+
+.roomBar .subject {
+  padding: 0 8px;
+  max-width: 140px;
+}
+
+.roomBar .environment {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 10px;
+  max-width: 10.5rem;
+}
+
+.roomBar .size {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0 8px;
+}
+
+.roomBar[data-scenic="true"] {
+  color: rgba(255, 255, 255, 0.88);
+  --text-primary: rgba(255, 255, 255, 0.96);
+  --text-secondary: rgba(255, 255, 255, 0.8);
+  --surface-hover: rgba(255, 255, 255, 0.14);
+}
+
+.roomBar[data-scenic="true"] .environment:hover,
+.roomBar[data-scenic="true"] .size:hover,
+.roomBar[data-scenic="true"] .size[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+@media (max-width: 1023px) {
+  .roomBar {
+    /* On phones and narrow tablets, sit cleanly right-aligned directly below the room bar with zero overlap. */
+    top: calc(max(env(safe-area-inset-top, 0px), 8px) + 52px);
+    right: 8px;
+    padding: 0 4px;
+    min-height: 40px;
+    background: color-mix(in srgb, var(--aloft-float, var(--bg-panel)) 58%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 60%, transparent);
+  }
+
+  .roomBar[data-scenic="true"] {
+    background: rgba(8, 10, 16, 0.42);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .roomBar .environmentName,
+  .roomBar .mode,
+  .roomBar .subject {
+    display: none;
+  }
+
+  .roomBar .environment,
+  .roomBar .size {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .roomBar .environmentName {
+    display: none;
+  }
+}

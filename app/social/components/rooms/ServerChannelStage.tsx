@@ -49,6 +49,7 @@ import {
   RenameStudyRoomDialog,
 } from "@/app/social/components/study/StudyRoomManageDialogs";
 import { useSocialRooms } from "./SocialRoomsContext";
+import { markServerChannelRead } from "@/app/hooks/useSocialUnreadIndicator";
 import {
   type PinnedMessageRecord,
   PINS_UPDATED_EVENT,
@@ -222,6 +223,11 @@ function ServerChannelStageInner({
   const isNearBottomRef = useRef(true);
 
   const isPartyChannel = channel.kind === "voice" || channel.kind === "focus";
+
+  useEffect(() => {
+    if (currentUserId === null) return;
+    markServerChannelRead(currentUserId, server.id, channel.id);
+  }, [currentUserId, server.id, channel.id]);
 
   const roomsCtx = useSocialRooms();
   const canManageRoom = server.isOfficial
@@ -1184,7 +1190,16 @@ function ServerChannelStageInner({
               )}
             </AnimatePresence>
 
-            <form onSubmit={handleSubmit} className={styles.composerForm}>
+            <form
+              onSubmit={handleSubmit}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button, a, input, textarea")) {
+                  return;
+                }
+                textareaRef.current?.focus();
+              }}
+              className={styles.composerForm}
+            >
               <button
                 data-simple-hide
                 type="button"
@@ -1193,7 +1208,7 @@ function ServerChannelStageInner({
                   setQuickInsertOpen((p) => !p);
                   setComposerEmojiOpen(false);
                 }}
-                className={styles.sectionPlusBtn}
+                className={styles.composerIconBtn}
                 aria-label="Quick insert"
                 title="Quick insert"
               >
@@ -1227,7 +1242,7 @@ function ServerChannelStageInner({
                   setComposerEmojiOpen((p) => !p);
                   setQuickInsertOpen(false);
                 }}
-                className={styles.sectionPlusBtn}
+                className={styles.composerIconBtn}
                 aria-label="Insert emoji"
                 title="Insert emoji"
               >
@@ -1241,8 +1256,7 @@ function ServerChannelStageInner({
                 disabled={!draft.trim()}
                 whileTap={draft.trim() && !reducedMotion ? { scale: 0.92 } : undefined}
                 transition={MOTION_SPRING.snappy}
-                className={`${styles.btnAccent} transition-all duration-150`}
-                style={{ height: 32, padding: "0 12px" }}
+                className={`${styles.btnAccent} ${styles.composerSendBtn} transition-all duration-150`}
                 aria-label="Send message"
               >
                 <SendHorizontal size={14} />

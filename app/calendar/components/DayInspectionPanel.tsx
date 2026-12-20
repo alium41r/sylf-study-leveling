@@ -87,7 +87,7 @@ export default function DayInspectionPanel({
           background: dayData.goalMet
             ? "linear-gradient(90deg, var(--accent-gold), var(--accent-primary))"
             : dayData.isRestDay
-              ? "linear-gradient(90deg, var(--accent-green), var(--accent-primary-dim))"
+              ? "linear-gradient(90deg, var(--status-green), var(--accent-primary-dim))"
               : "linear-gradient(90deg, var(--accent-primary-dim), var(--accent-primary-mid))",
         }}
       />
@@ -102,7 +102,7 @@ export default function DayInspectionPanel({
 
             {/* Status Badges */}
             {dayData.isRestDay && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-accent-green-dim text-accent-green border border-accent-green/30">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-[var(--status-green-dim)] text-[var(--status-green)] border border-[color-mix(in_srgb,var(--status-green)_35%,transparent)]">
                 <svg
                   className="w-3.5 h-3.5"
                   fill="none"
@@ -143,7 +143,7 @@ export default function DayInspectionPanel({
             {dayData.goalMet && (
               <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-accent-primary-dim text-accent-text-light border border-accent-primary-mid/40">
                 <svg
-                  className="w-3.5 h-3.5 text-accent-light"
+                  className="w-3.5 h-3.5 text-[var(--accent-text)]"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -161,7 +161,7 @@ export default function DayInspectionPanel({
               dayData.totalMinutes > 0 && (
                 <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold font-sans uppercase tracking-wider bg-bg-shadow text-text-secondary border border-border-subtle">
                   <svg
-                    className="w-3.5 h-3.5 text-accent-light"
+                    className="w-3.5 h-3.5 text-[var(--accent-text)]"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -182,7 +182,7 @@ export default function DayInspectionPanel({
           hidden={embedded}
           aria-label="Close study details"
           onClick={onClose}
-          className="self-start sm:self-center w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
+          className="self-start sm:self-center w-9 h-9 rounded-xl bg-[var(--aloft-sunken,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--surface-raised))] border border-[var(--border-subtle)] flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
         >
           <X size={16} />
         </button>
@@ -271,7 +271,7 @@ export default function DayInspectionPanel({
           <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Study Time</span>
             <svg
-              className="w-4 h-4 text-accent-light"
+              className="w-4 h-4 text-[var(--accent-text)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -295,7 +295,7 @@ export default function DayInspectionPanel({
           <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Sessions</span>
             <svg
-              className="w-4 h-4 text-accent-light"
+              className="w-4 h-4 text-[var(--accent-text)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -348,7 +348,7 @@ export default function DayInspectionPanel({
           <div className="flex items-center justify-between text-text-muted text-xs uppercase font-bold tracking-wider font-sans">
             <span>Quests Cleared</span>
             <svg
-              className="w-4 h-4 text-accent-green"
+              className="w-4 h-4 text-[var(--status-green)]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -384,7 +384,7 @@ export default function DayInspectionPanel({
           <div className="flex items-center justify-between mb-3">
             <h4 className="text-sm font-bold uppercase tracking-wider text-text-primary font-sans flex items-center gap-2">
               <svg
-                className="w-4 h-4 text-accent-light"
+                className="w-4 h-4 text-[var(--accent-text)]"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -454,7 +454,7 @@ export default function DayInspectionPanel({
           <div className="p-6 rounded-xl bg-bg-abyss/50 border border-border-subtle/60 text-center">
             {dayData.isRestDay ? (
               <div className="flex flex-col items-center gap-2">
-                <div className="w-10 h-10 rounded-full bg-accent-green-dim flex items-center justify-center text-accent-green">
+                <div className="w-10 h-10 rounded-full bg-[var(--status-green-dim)] flex items-center justify-center text-[var(--status-green)]">
                   <svg
                     className="w-5 h-5"
                     fill="none"
@@ -497,7 +497,7 @@ export default function DayInspectionPanel({
                   key={q.id}
                   className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-3 transition-colors ${
                     isDone
-                      ? "bg-accent-green-dim/20 border-accent-green/30"
+                      ? "bg-[var(--status-green-dim)] border-[color-mix(in_srgb,var(--status-green)_35%,transparent)]"
                       : "bg-bg-abyss border-border-subtle"
                   }`}
                   style={{
@@ -510,7 +510,7 @@ export default function DayInspectionPanel({
                     <div
                       className={`w-7 h-7 rounded-lg shrink-0 flex items-center justify-center ${
                         isDone
-                          ? "bg-accent-green text-white"
+                          ? "bg-[var(--status-green)] text-white"
                           : goalTheme
                             ? "text-white"
                             : "bg-bg-shadow text-text-muted"
@@ -591,7 +591,7 @@ export default function DayInspectionPanel({
                     <span
                       className={`text-xs px-2.5 py-0.5 rounded-full font-sans font-bold uppercase ${
                         isDone
-                          ? "bg-accent-green text-white"
+                          ? "bg-[var(--status-green)] text-white"
                           : q.status === "IN_PROGRESS"
                             ? "bg-accent-primary text-[var(--accent-foreground)]"
                             : goalTheme

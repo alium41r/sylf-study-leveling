@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronRight,
   Code2,
-  Flame,
   FolderPlus,
   LogOut,
   MessageCircle,
@@ -56,6 +55,10 @@ import { useStudyTogether } from "@/app/hooks/useStudyTogether";
 import { useStudyWithFriend } from "../useStudyWithFriend";
 import { studyRoomScopeKey } from "@/lib/study-rooms/contracts";
 import { useSocialRooms, useSocialStudyNow } from "./SocialRoomsContext";
+import {
+  markServerChannelRead,
+  notifySocialUnreadUpdated,
+} from "@/app/hooks/useSocialUnreadIndicator";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
 import { SylfMark } from "./RoomsWidgets";
 import styles from "./MobileSocialHub.module.css";
@@ -125,14 +128,11 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
     servers,
     stories,
     folders,
-    hasActiveParty,
     activeView,
-    focusPartyView,
     browseSpace,
     setBrowseSpace,
     openDmView,
     openServerChannelView,
-    openFocusPartyView,
     setQuickSearchOpen,
     setActiveModal,
     openSettings,
@@ -315,11 +315,15 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
         role="button"
         tabIndex={0}
         className={`${styles.dmRow} ${convo.hasUnread ? styles.dmRowUnread : ""}`}
-        onClick={() => openDmView(convo.id)}
+        onClick={() => {
+          openDmView(convo.id);
+          notifySocialUnreadUpdated();
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             openDmView(convo.id);
+            notifySocialUnreadUpdated();
           }
         }}
       >
@@ -404,10 +408,10 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
       <nav aria-label="Servers and Direct Messages" className={styles.rail}>
         <div
           className={`${styles.railItemWrap} ${
-            browseSpace.kind === "dms" && !focusPartyView ? styles.railItemActive : ""
+            browseSpace.kind === "dms" ? styles.railItemActive : ""
           }`}
         >
-          {browseSpace.kind === "dms" && !focusPartyView && (
+          {browseSpace.kind === "dms" && (
             <motion.span
               layoutId="mobile-rail-active-pill"
               transition={MOTION_SPRING.pill}
@@ -432,38 +436,13 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
           </motion.button>
         </div>
 
-        <div
-          data-simple-hide
-          className={`${styles.railItemWrap} ${focusPartyView ? styles.railItemActive : ""}`}
-        >
-          {focusPartyView && (
-            <motion.span
-              layoutId="mobile-rail-active-pill"
-              transition={MOTION_SPRING.pill}
-              aria-hidden="true"
-              className={styles.railPill}
-            />
-          )}
-          <motion.button
-            type="button"
-            aria-label="Focus Room"
-            className={`${styles.railBtn} ${hasActiveParty ? styles.railBtnFocusActive : ""}`}
-            whileTap={{ scale: 0.92 }}
-            transition={MOTION_SPRING.snappy}
-            onClick={openFocusPartyView}
-          >
-            <Flame size={20} />
-          </motion.button>
-        </div>
-
         <div aria-hidden="true" className={styles.railDivider} />
 
         <div className={styles.railServersList}>
           {servers.map((srv) => {
             const isSelected =
               browseSpace.kind === "server" &&
-              browseSpace.serverId === srv.id &&
-              !focusPartyView;
+              browseSpace.serverId === srv.id;
             return (
               <div
                 key={srv.id}
@@ -674,14 +653,16 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                 onClick={() => setActiveModal({ kind: "new-story", initialTab: "picture" })}
               >
                 <div className={`${styles.storyRing} ${styles.storyRingSelf}`}>
-                  <DecoratedAvatar
-                    avatarUrl={user?.avatarUrl}
-                    name={user?.name}
-                    username={user?.username}
-                    size={42}
-                    style={extractProfileStyle(userCharConfig)}
-                    compact
-                  />
+                  <span className={styles.storyRingInner}>
+                    <DecoratedAvatar
+                      avatarUrl={user?.avatarUrl}
+                      name={user?.name}
+                      username={user?.username}
+                      size={44}
+                      style={extractProfileStyle(userCharConfig)}
+                      compact
+                    />
+                  </span>
                   <span className={styles.storyPlusBadge}>
                     <Plus size={11} />
                   </span>
@@ -701,14 +682,16 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                       story.viewedByMe ? styles.storyRingViewed : ""
                     }`}
                   >
-                    <DecoratedAvatar
-                      avatarUrl={story.authorAvatarUrl}
-                      name={story.authorName}
-                      username={story.authorUsername}
-                      size={42}
-                      style={extractProfileStyle(null)}
-                      compact
-                    />
+                    <span className={styles.storyRingInner}>
+                      <DecoratedAvatar
+                        avatarUrl={story.authorAvatarUrl}
+                        name={story.authorName}
+                        username={story.authorUsername}
+                        size={42}
+                        style={extractProfileStyle(null)}
+                        compact
+                      />
+                    </span>
                   </div>
                   <span className={styles.storyLabel}>{story.authorName}</span>
                 </button>
@@ -722,14 +705,16 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                   onClick={() => openProfile(friend.username)}
                 >
                   <div className={styles.storyRing}>
-                    <DecoratedAvatar
-                      avatarUrl={friend.avatarUrl}
-                      name={friend.name}
-                      username={friend.username}
-                      size={42}
-                      style={extractProfileStyle(friend.characterConfig)}
-                      compact
-                    />
+                    <span className={styles.storyRingInner}>
+                      <DecoratedAvatar
+                        avatarUrl={friend.avatarUrl}
+                        name={friend.name}
+                        username={friend.username}
+                        size={42}
+                        style={extractProfileStyle(friend.characterConfig)}
+                        compact
+                      />
+                    </span>
                     <span className={styles.storyStudyPill}>Live</span>
                   </div>
                   <span className={styles.storyLabel}>
@@ -1275,7 +1260,12 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                                     className={`${styles.channelRow} ${styles.studyRoomBtn} ${
                                       isChannelActive ? styles.channelRowActive : ""
                                     }`}
-                                    onClick={() => openServerChannelView(activeServer.id, ch.id)}
+                                    onClick={() => {
+                                      if (user?.id) {
+                                        markServerChannelRead(user.id, activeServer.id, ch.id);
+                                      }
+                                      openServerChannelView(activeServer.id, ch.id);
+                                    }}
                                   >
                                     <ChannelIcon channel={{ kind: "focus", icon: ch.icon ?? "focus" }} size={17} />
                                     <div className={styles.channelTextWrap}>
@@ -1309,9 +1299,12 @@ export function MobileSocialHub({ isLoading = false }: MobileSocialHubProps = {}
                               className={`${styles.channelRow} ${
                                 isChannelActive ? styles.channelRowActive : ""
                               }`}
-                              onClick={() =>
-                                openServerChannelView(activeServer.id, ch.id)
-                              }
+                              onClick={() => {
+                                if (user?.id) {
+                                  markServerChannelRead(user.id, activeServer.id, ch.id);
+                                }
+                                openServerChannelView(activeServer.id, ch.id);
+                              }}
                             >
                               <ChannelIcon channel={ch} size={17} />
                               <div className={styles.channelTextWrap}>

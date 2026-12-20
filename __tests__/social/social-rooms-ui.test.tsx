@@ -586,7 +586,7 @@ describe("Social Rooms UI & Interactions", () => {
     vi.restoreAllMocks();
   });
 
-  it("1. renders default Rooms view with Your people, Messages, Find a chat, Your story, dashed empty-server box, and privacy card copy", async () => {
+  it("1. renders default Rooms view with Your people, Messages, Find a chat, and Your story (without removed server strip or privacy card)", async () => {
     renderSocialWorkspace();
 
     expect(await screen.findByRole("heading", { name: "Your people" })).toBeInTheDocument();
@@ -594,19 +594,15 @@ describe("Social Rooms UI & Interactions", () => {
     expect(screen.getByPlaceholderText("Find a chat")).toBeInTheDocument();
     expect(screen.getByText("Your story")).toBeInTheDocument();
     expect(
-      screen.getByText("You're not in a server yet. Make one, or get someone to invite you.")
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Create a server/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Join with an invite/i })).toBeInTheDocument();
+      screen.queryByText("You're not in a server yet. Make one, or get someone to invite you.")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Friends and anyone you share a server with can message you.")
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Focus Room" })).not.toBeInTheDocument();
     expect(
       screen.getByText("No friends yet. Add someone by username, or accept a request below.")
     ).toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(
-        screen.getByText("Friends and anyone you share a server with can message you.")
-      ).toBeInTheDocument();
-    });
   });
 
   it("2. switches between Classic and Rooms layouts in Your settings -> Appearance", async () => {
@@ -816,8 +812,8 @@ describe("Social Rooms UI & Interactions", () => {
     expect(screen.getByText(/Prefilled Guild/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
-    // Start fresh
-    fireEvent.click(await screen.findByRole("button", { name: /Create a server/i }));
+    // Start fresh via the dock add button
+    fireEvent.click(await screen.findByRole("button", { name: /Create or join a server/i }));
     const nameInput = await screen.findByLabelText("Server name");
     fireEvent.change(nameInput, { target: { value: "Bio Lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Create server" }));
@@ -828,7 +824,7 @@ describe("Social Rooms UI & Interactions", () => {
 
     // Return to Your people and test From code (invalid DSL -> valid DSL)
     fireEvent.click(screen.getByRole("button", { name: "Your people and messages" }));
-    fireEvent.click(await screen.findByRole("button", { name: "New" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Create or join a server/i }));
 
     fireEvent.click(screen.getByRole("tab", { name: "From code" }));
     const dslEditor = screen.getByLabelText("Server DSL code");

@@ -35,7 +35,6 @@ const NOTIFICATION_TYPES = [
   "SYSTEM",
   "INFO",
   "QUEST",
-  "DAILY_BRIEFING",
 ] as const;
 
 const QUEST_SELECT = {
@@ -947,7 +946,7 @@ async function executeHomeBootstrap(userId: number, mode: BootstrapMode) {
         createdAt: true,
       },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 100,
     }),
     prisma.sessionInvite.findMany({
       where: {

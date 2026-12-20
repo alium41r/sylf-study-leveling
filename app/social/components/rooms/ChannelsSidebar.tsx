@@ -39,13 +39,16 @@ import type {
   ServerChannel,
   SocialConversation,
   SocialFriend,
-  SocialPrivacyLevelValue,
   SocialView,
   StudyServer,
 } from "@/lib/social-rooms";
 import { extractProfileStyle } from "@/lib/profile-style";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
+import {
+  markServerChannelRead,
+  notifySocialUnreadUpdated,
+} from "@/app/hooks/useSocialUnreadIndicator";
 import styles from "./ChannelsStage.module.css";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { StudyTogetherButton } from "@/app/social/components/study/StudyTogetherButton";
@@ -60,7 +63,6 @@ import { CreateStudyRoomModal, isStudyRoomChannel } from "./CreateStudyRoomModal
 export interface ChannelsSidebarProps {
   compact?: boolean;
   activeView: SocialView;
-  isPartyActive?: boolean;
   currentUserId: number | null;
   friends: SocialFriend[];
   pendingRequestCount?: number;
@@ -68,17 +70,11 @@ export interface ChannelsSidebarProps {
   folders: ChatFolder[];
   servers: StudyServer[];
   activeServer?: StudyServer | null;
-  hasActiveParty?: boolean;
-  isPartySessionLive?: boolean;
-  partyPendingInvitesCount?: number;
-  allowDirectMessages?: SocialPrivacyLevelValue | null;
   localePrefs?: LocalePrefs;
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
   onSelectView: (view: SocialView) => void;
-  onSelectFocusParty?: () => void;
   onOpenNewMessage: () => void;
-  onOpenPrivacySettings: () => void;
   onNewFolder: () => void;
   onRenameFolder?: (folderId: string, newName: string) => void;
   onDeleteFolder?: (folderId: string) => void;
@@ -191,20 +187,6 @@ export function formatConversationTimestamp(
   });
 }
 
-function getAllowDmCopy(level: SocialPrivacyLevelValue | null | undefined): string {
-  switch (level) {
-    case "FRIENDS":
-      return "Only friends can message you.";
-    case "PUBLIC":
-      return "Anyone on Sylf can message you.";
-    case "PRIVATE":
-      return "Nobody can message you.";
-    case "GROUPS":
-    default:
-      return "Friends and anyone you share a server with can message you.";
-  }
-}
-
 function getDmPartner(
   conv: SocialConversation,
   currentUserId: number | null
@@ -219,7 +201,6 @@ function getDmPartner(
 export function ChannelsSidebar({
   compact = false,
   activeView,
-  isPartyActive = false,
   currentUserId,
   friends,
   pendingRequestCount = 0,
@@ -227,16 +208,11 @@ export function ChannelsSidebar({
   folders,
   servers,
   activeServer: activeServerProp,
-  isPartySessionLive = false,
-  partyPendingInvitesCount = 0,
-  allowDirectMessages,
   localePrefs,
   searchQuery: searchQueryProp,
   onSearchChange,
   onSelectView,
-  onSelectFocusParty,
   onOpenNewMessage,
-  onOpenPrivacySettings,
   onNewFolder,
   onRenameFolder,
   onDeleteFolder,
@@ -372,7 +348,6 @@ export function ChannelsSidebar({
 
   const renderConversationRow = (conv: SocialConversation, inFolder = false) => {
     const isActive =
-      !isPartyActive &&
       activeView.kind === "dm" &&
       activeView.conversationId === conv.id;
     const partner = !conv.isGroup ? getDmPartner(conv, currentUserId) : null;
@@ -406,7 +381,10 @@ export function ChannelsSidebar({
       >
         <button
           type="button"
-          onClick={() => onSelectView({ kind: "dm", conversationId: conv.id })}
+          onClick={() => {
+            onSelectView({ kind: "dm", conversationId: conv.id });
+            notifySocialUnreadUpdated();
+          }}
           className={styles.dmRowBtn}
           aria-current={isActive ? "page" : undefined}
         >
@@ -596,13 +574,16 @@ export function ChannelsSidebar({
               <button
                 key={ch.id}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  if (currentUserId !== null) {
+                    markServerChannelRead(currentUserId, resolvedServer.id, ch.id);
+                  }
                   onSelectView({
                     kind: "server",
                     serverId: resolvedServer.id,
                     channelId: ch.id,
-                  })
-                }
+                  });
+                }}
                 className={`${styles.compactBtn} ${active ? styles.compactBtnActive : ""}`}
                 title={`#${ch.name}`}
                 aria-label={`#${ch.name}`}
@@ -651,7 +632,7 @@ export function ChannelsSidebar({
           type="button"
           onClick={() => onSelectView({ kind: "friends" })}
           className={`${styles.compactBtn} ${
-            !isPartyActive && activeView.kind === "friends" ? styles.compactBtnActive : ""
+            activeView.kind === "friends" ? styles.compactBtnActive : ""
           }`}
           title={
             pendingRequestCount > 0
@@ -659,9 +640,9 @@ export function ChannelsSidebar({
               : "Your people"
           }
           aria-label="Your people"
-          aria-current={!isPartyActive && activeView.kind === "friends" ? "page" : undefined}
+          aria-current={activeView.kind === "friends" ? "page" : undefined}
         >
-          {!isPartyActive && activeView.kind === "friends" && (
+          {activeView.kind === "friends" && (
             <span className={styles.aloftMarker} aria-hidden="true" />
           )}
           <Users size={17} />
@@ -671,26 +652,6 @@ export function ChannelsSidebar({
             </span>
           )}
         </button>
-
-        {onSelectFocusParty && (
-          <button
-            type="button"
-            onClick={onSelectFocusParty}
-            className={`${styles.compactBtn} ${isPartyActive ? styles.compactBtnActive : ""}`}
-            title="Focus Room"
-            aria-label="Focus Room"
-            aria-current={isPartyActive ? "page" : undefined}
-          >
-            {isPartyActive && <span className={styles.aloftMarker} aria-hidden="true" />}
-            <Flame size={17} />
-            {isPartySessionLive && (
-              <span
-                className={styles.compactDot}
-                style={{ background: "var(--aloft-positive-mark, var(--accent-green))" }}
-              />
-            )}
-          </button>
-        )}
 
         {folders.length > 0 && <span className={styles.compactDivider} aria-hidden="true" />}
 
@@ -723,7 +684,6 @@ export function ChannelsSidebar({
 
         {conversations.map((conv) => {
           const active =
-            !isPartyActive &&
             activeView.kind === "dm" &&
             activeView.conversationId === conv.id;
           const partner = !conv.isGroup ? getDmPartner(conv, currentUserId) : null;
@@ -737,7 +697,10 @@ export function ChannelsSidebar({
             <button
               key={conv.id}
               type="button"
-              onClick={() => onSelectView({ kind: "dm", conversationId: conv.id })}
+              onClick={() => {
+                onSelectView({ kind: "dm", conversationId: conv.id });
+                notifySocialUnreadUpdated();
+              }}
               className={`${styles.compactBtn} ${active ? styles.compactBtnActive : ""}`}
               title={displayName}
               aria-label={displayName}
@@ -1014,13 +977,16 @@ export function ChannelsSidebar({
                           <div className={`${styles.studyRoomHead} ${active ? styles.channelRowActive : ""}`}>
                             <button
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                if (currentUserId !== null) {
+                                  markServerChannelRead(currentUserId, resolvedServer.id, ch.id);
+                                }
                                 onSelectView({
                                   kind: "server",
                                   serverId: resolvedServer.id,
                                   channelId: ch.id,
-                                })
-                              }
+                                });
+                              }}
                               className={`${styles.channelRow} ${styles.studyRoomBtn}`}
                               aria-current={active ? "page" : undefined}
                             >
@@ -1058,13 +1024,16 @@ export function ChannelsSidebar({
                       <button
                         key={ch.id}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (currentUserId !== null) {
+                            markServerChannelRead(currentUserId, resolvedServer.id, ch.id);
+                          }
                           onSelectView({
                             kind: "server",
                             serverId: resolvedServer.id,
                             channelId: ch.id,
-                          })
-                        }
+                          });
+                        }}
                         className={`${styles.channelRow} ${
                           active ? styles.channelRowActive : ""
                         }`}
@@ -1109,7 +1078,7 @@ export function ChannelsSidebar({
   }
 
   // ─── Home Mode Sidebar ─────────────────────────────────────────────
-  const isPeopleActive = !isPartyActive && activeView.kind === "friends";
+  const isPeopleActive = activeView.kind === "friends";
 
   return (
     <aside
@@ -1168,26 +1137,6 @@ export function ChannelsSidebar({
             </span>
           )}
         </button>
-
-        {onSelectFocusParty && !simple && (
-          <button
-            type="button"
-            onClick={onSelectFocusParty}
-            className={`${styles.navRow} ${isPartyActive ? styles.navRowActive : ""}`}
-            aria-current={isPartyActive ? "page" : undefined}
-          >
-            {isPartyActive && <span className={styles.aloftMarker} aria-hidden="true" />}
-            <Flame size={16} aria-hidden="true" />
-            <span className="flex-1 truncate">Focus Room</span>
-            {partyPendingInvitesCount > 0 ? (
-              <span className={`${styles.unreadBadge} ${styles.instrumentReadout}`}>
-                {partyPendingInvitesCount}
-              </span>
-            ) : isPartySessionLive ? (
-              <span className={styles.liveDot} aria-label="People in the room now" />
-            ) : null}
-          </button>
-        )}
 
         {/* Folders */}
         <div className={styles.sectionHeader} data-simple-hide>
@@ -1378,18 +1327,6 @@ export function ChannelsSidebar({
             {studyError}
           </p>
         )}
-      </div>
-
-      {/* Bottom inset Privacy box */}
-      <div className={styles.privacyBox} data-simple-hide>
-        <span>{getAllowDmCopy(allowDirectMessages)}</span>
-        <button
-          type="button"
-          onClick={onOpenPrivacySettings}
-          className={styles.privacyChangeBtn}
-        >
-          Change
-        </button>
       </div>
 
       {groupModalOpen && (

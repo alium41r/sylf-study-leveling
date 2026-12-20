@@ -702,35 +702,6 @@
   margin: 3px 4px;
 }
 
-.privacyBox {
-  margin: auto 10px 10px;
-  padding: 10px 12px;
-  border-radius: var(--aloft-radius-md, 12px);
-  border: 1px solid var(--aloft-line, var(--sub-border));
-  background: var(--aloft-sunken, var(--sub-surface));
-  font-size: calc(11.5px * var(--social-text-scale, 1));
-  line-height: 1.45;
-  color: var(--aloft-ink-faint, var(--text-muted));
-  flex-shrink: 0;
-}
-
-.privacyChangeBtn {
-  display: inline;
-  border: none;
-  background: transparent;
-  padding: 0;
-  margin-left: 4px;
-  color: var(--aloft-accent-ink, var(--accent-text-light));
-  font-weight: 600;
-  font-size: inherit;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.privacyChangeBtn:hover {
-  text-decoration: underline;
-}
-
 /* ─── Server Mode Sidebar ───────────────────────────────────────── */
 
 .serverHeaderWrap {
@@ -874,7 +845,7 @@
   align-items: flex-start;
   gap: 14px;
   overflow-x: auto;
-  padding: 2px 2px 4px;
+  padding: 4px 4px 6px;
 }
 
 .storyBtn {
@@ -922,6 +893,8 @@
 }
 
 .storyRingInner {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   height: 100%;
   border-radius: var(--aloft-radius-full, 999px);
@@ -937,6 +910,7 @@
   position: absolute;
   right: -2px;
   bottom: -2px;
+  z-index: 5;
   width: 22px;
   height: 22px;
   border-radius: var(--aloft-radius-full, 999px);
@@ -956,44 +930,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* ─── Dashed Empty Server Box ───────────────────────────────────── */
-
-.emptyServerBox {
-  border: 1px dashed var(--aloft-line-strong, var(--border-strong));
-  border-radius: var(--aloft-radius-lg, 14px);
-  padding: 18px 20px;
-  background: var(--aloft-sunken, var(--sub-surface));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.emptyServerText {
-  font-size: calc(13.5px * var(--social-text-scale, 1));
-  color: var(--aloft-ink-soft, var(--text-secondary));
-  line-height: 1.45;
-}
-
-.emptyServerActions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.compactServerStrip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--aloft-radius-md, 12px);
-  border: 1px solid var(--aloft-line, var(--sub-border));
-  background: var(--aloft-sunken, var(--sub-surface));
-  flex-wrap: wrap;
 }
 
 /* ─── Friends Roster & Pending Requests ─────────────────────────── */
@@ -1569,10 +1505,11 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 8px 10px 8px 14px;
+  padding: 8px 10px 8px 10px;
   border-radius: var(--aloft-radius-md, 12px);
   border: 1px solid var(--aloft-line-strong, var(--input-border));
   background: var(--aloft-sunken, var(--input-bg, var(--surface-2)));
+  cursor: text;
 }
 
 .composerForm:focus-within {
@@ -1582,6 +1519,9 @@
 .composerInput {
   flex: 1;
   min-width: 0;
+  min-height: 36px;
+  padding: 8px 0;
+  display: block;
   border: none;
   background: transparent;
   color: var(--aloft-ink, var(--text-primary));
@@ -1595,6 +1535,38 @@
 
 .composerInput::placeholder {
   color: var(--aloft-ink-faint, var(--text-muted));
+}
+
+.composerIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--aloft-radius-control, 10px);
+  border: none;
+  background: transparent;
+  color: var(--aloft-ink-faint, var(--text-muted));
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--aloft-duration-settle, 150ms) ease, color var(--aloft-duration-settle, 150ms) ease;
+}
+
+.composerIconBtn:hover {
+  background: var(--aloft-hover, var(--chip-bg));
+  color: var(--aloft-ink, var(--text-primary));
+}
+
+.composerIconBtn:focus-visible {
+  outline: 2px solid var(--aloft-focus, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+.composerSendBtn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  flex-shrink: 0;
 }
 
 /* ─── ContextualSidePanel ───────────────────────────────────────── */
@@ -1793,51 +1765,35 @@
 
   .storiesStrip {
     gap: 10px;
-    padding: 1px 0 2px;
+    padding: 4px 4px 6px;
   }
 
   .storyBtn {
-    min-width: 52px;
-    max-width: 64px;
+    min-width: 58px;
+    max-width: 72px;
     gap: 4px;
   }
 
   .storyRing {
-    width: 48px;
-    height: 48px;
+    width: 54px;
+    height: 54px;
     padding: 2px;
   }
 
+  .storyRingSelf {
+    padding: 0;
+  }
+
   .storyPlusBadge {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     border-width: 2px;
+    z-index: 5;
   }
 
   .storyLabel {
     font-size: 10.5px;
-    max-width: 64px;
-  }
-
-  .emptyServerBox {
-    padding: 10px 12px;
-    gap: 8px;
-    border-radius: 10px;
-  }
-
-  .emptyServerText {
-    font-size: calc(12px * var(--social-text-scale, 1));
-    line-height: 1.35;
-  }
-
-  .emptyServerActions {
-    gap: 6px;
-  }
-
-  .compactServerStrip {
-    padding: 6px 10px;
-    gap: 6px;
-    border-radius: 10px;
+    max-width: 72px;
   }
 
   .requestsSection {
@@ -1965,12 +1921,12 @@
   }
 
   .composerWrap {
-    padding: 6px 10px max(8px, env(safe-area-inset-bottom, 0px));
+    padding: 6px 10px max(10px, env(safe-area-inset-bottom, 0px));
     transition: padding-bottom 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   :global(html[data-keyboard-open="true"]) .composerWrap {
-    padding-bottom: 6px;
+    padding-bottom: max(6px, env(safe-area-inset-bottom, 0px));
   }
 
   :global(html[data-keyboard-open="true"]) .stageHeader {
@@ -1981,14 +1937,30 @@
   }
 
   .composerForm {
-    padding: 6px 8px 6px 10px;
-    gap: 6px;
-    border-radius: 22px;
+    padding: 4px 6px;
+    gap: 4px;
+    border-radius: 24px;
   }
 
   .composerInput {
     font-size: max(16px, calc(14px * var(--social-text-scale, 1)));
+    min-height: 44px;
+    padding: 10px 0;
     max-height: 104px;
+  }
+
+  .composerIconBtn {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+  }
+
+  .composerSendBtn {
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
   }
 
   .messageActionsHover {

@@ -27,6 +27,10 @@ export interface StudyRoomPeopleGridProps {
   onOpenProfile?: (username: string) => void;
   /** Rendered in the empty state (e.g. an invite button). */
   emptyAction?: ReactNode;
+  /** Hide the internal title header when the enclosing top bar already displays room name and stats. */
+  hideHeader?: boolean;
+  /** Adapt card and empty-state colors for readability over scenic image backdrops. */
+  scenic?: boolean;
   className?: string;
 }
 
@@ -157,6 +161,8 @@ export function StudyRoomPeopleGrid({
   currentUserId,
   onOpenProfile,
   emptyAction,
+  hideHeader = false,
+  scenic = false,
   className,
 }: StudyRoomPeopleGridProps) {
   const reduceMotion = useReducedMotion();
@@ -177,21 +183,28 @@ export function StudyRoomPeopleGrid({
   const alone = ranked.length <= 1;
 
   return (
-    <section className={cx(styles.root, className)} aria-label="People in the room" data-testid="study-room-people">
-      <header className={styles.header}>
-        <div className={styles.headerText}>
-          <h2 className={styles.title}>{roomName}</h2>
-          <p className={styles.sub} data-simple-text="secondary">
-            {ranked.length} in the room · {focusingCount} focusing
-          </p>
-        </div>
-        <div className={styles.collective} data-simple-hide>
-          <span className={styles.collectiveValue}>{formatTotal(collective)}</span>
-          <span className={styles.collectiveLabel}>together</span>
-        </div>
-      </header>
+    <section
+      className={cx(styles.root, className)}
+      aria-label="People in the room"
+      data-testid="study-room-people"
+      data-scenic={scenic ? "true" : undefined}
+    >
+      {!hideHeader ? (
+        <header className={styles.header}>
+          <div className={styles.headerText}>
+            <h2 className={styles.title}>{roomName}</h2>
+            <p className={styles.sub} data-simple-text="secondary">
+              {ranked.length} in the room · {focusingCount} focusing
+            </p>
+          </div>
+          <div className={styles.collective} data-simple-hide>
+            <span className={styles.collectiveValue}>{formatTotal(collective)}</span>
+            <span className={styles.collectiveLabel}>together</span>
+          </div>
+        </header>
+      ) : null}
 
-      <div className={styles.scroll}>
+      <div className={cx(styles.scroll, hideHeader && styles.scrollFlush)}>
         <ul className={styles.grid} role="list">
           {ranked.map((entry) => (
             <PersonCard
@@ -218,7 +231,7 @@ export function StudyRoomPeopleGrid({
 
 /** Reads the room from FocusPartyContext. */
 export function ConnectedStudyRoomPeopleGrid(
-  props: Pick<StudyRoomPeopleGridProps, "currentUserId" | "onOpenProfile" | "emptyAction" | "className">
+  props: Pick<StudyRoomPeopleGridProps, "currentUserId" | "onOpenProfile" | "emptyAction" | "hideHeader" | "scenic" | "className">
 ) {
   // The grid ticks with its own shared clock; the session snapshot gives each member's state and base seconds.
   const { party, session } = useFocusParty({ subscribeClock: false });

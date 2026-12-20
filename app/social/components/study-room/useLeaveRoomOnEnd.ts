@@ -14,8 +14,9 @@ import { useFocusParty } from "../focus-party/FocusPartyContext";
 export function useLeaveRoomOnEnd(
   onTimerEvent: (event: FocusTimerBridgeEvent) => void
 ): (event: FocusTimerBridgeEvent) => void {
-  const { leaveParty } = useFocusParty({ subscribeClock: false });
+  const { party, partySummary, leaveParty } = useFocusParty({ subscribeClock: false });
   const leavingRef = useRef(false);
+  const partyId = party?.party?.id ?? partySummary?.id ?? null;
 
   return useCallback(
     (event: FocusTimerBridgeEvent) => {
@@ -23,12 +24,38 @@ export function useLeaveRoomOnEnd(
       if (event.type !== "end" || leavingRef.current) return;
       leavingRef.current = true;
       void (async () => {
-        const attempt = () => leaveParty().catch(() => ({ success: false as const }));
+        const attempt = async (): Promise<{ success: boolean }> => {
+          // Call keepalive leave directly when partyId is known so queued/debounced
+          // pauseTimer() requests never block leaving the room on session end.
+          if (partyId != null && typeof fetch === "function") {
+            try {
+              const res = await fetch(`/api/focus-party/${partyId}/leave`, {
+                method: "POST",
+                keepalive: true,
+                credentials: "include",
+              });
+              if (res.ok || res.status === 403 || res.status === 404) {
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new CustomEvent("focus-party-state-changed"));
+                }
+                return { success: true };
+              }
+              return { success: false };
+            } catch {
+              return { success: false };
+            }
+          }
+          const result = await leaveParty().catch(() => ({ success: false as const }));
+          if (result.success && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("focus-party-state-changed"));
+          }
+          return result;
+        };
         // One retry: a stale membership would keep showing this person in the room as idle.
         if ((await attempt()).success) return;
         if (!(await attempt()).success) console.warn("[study-room] could not leave the room after ending the session");
       })();
     },
-    [onTimerEvent, leaveParty]
+    [onTimerEvent, partyId, leaveParty]
   );
 }

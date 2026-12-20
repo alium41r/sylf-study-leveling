@@ -16,7 +16,7 @@
   height: 100%;
   min-height: 0;
   color: var(--text-primary);
-  font-family: var(--font-inter), Arial, sans-serif;
+  font-family: var(--aloft-font-interface);
   font-size: 13px;
 }
 .notebook button,

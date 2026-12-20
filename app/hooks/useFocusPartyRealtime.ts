@@ -86,6 +86,7 @@ export function useFocusPartyRealtime(
   const isMountedRef = useRef(true);
   const generationRef = useRef(0);
   const syncingGenerationRef = useRef<number | null>(null);
+  const lastSuccessfulRefreshAtRef = useRef(0);
   const onEventRef = useRef(onEvent);
   useEffect(() => { onEventRef.current = onEvent; }, [onEvent]);
 
@@ -127,6 +128,7 @@ export function useFocusPartyRealtime(
         setError("Couldn't refresh the focus room. Reconnecting automatically.");
       }
 
+      lastSuccessfulRefreshAtRef.current = Date.now();
       setLastSyncedAt(new Date());
     } catch (err) {
       if (isMountedRef.current && generation === generationRef.current) {
@@ -415,8 +417,10 @@ export function useFocusPartyRealtime(
           if (isDisposed || epoch !== connectEpoch || channelRef.current !== channel) return;
           if (status === "SUBSCRIBED") {
             setConnectionState("connected");
-            // Always re-sync on fresh subscription
-            refresh();
+            // Re-sync on reconnect, skipping the redundant immediate double fetch right after mount.
+            if (Date.now() - lastSuccessfulRefreshAtRef.current > 2_000) {
+              void refresh();
+            }
           } else if (status === "CLOSED" || status === "CHANNEL_ERROR") {
             setConnectionState("reconnecting");
           } else if (status === "TIMED_OUT") {
@@ -595,6 +599,9 @@ export function useFocusPartyRealtime(
       setSession(null);
       setTimerViews({});
       setCollectiveSeconds(0);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("focus-party-state-changed"));
+      }
       return { success: true };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : "Network error" };

@@ -13,8 +13,12 @@ import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { AddFriendModal } from "@/app/components/AddFriendModal";
 import { FriendRequestsModal } from "@/app/components/FriendRequestsModal";
 import { ChatThreadPanel } from "./ChatThreadPanel";
-import { FocusPartyProvider, FocusPartySection, useFocusParty } from "./focus-party";
+import { FocusPartyProvider, useFocusParty } from "./focus-party";
 import { useFocusPartyClock } from "./focus-party/FocusPartyContext";
+import {
+  markServerChannelRead,
+  notifySocialUnreadUpdated,
+} from "@/app/hooks/useSocialUnreadIndicator";
 import {
   SocialRoomsProvider,
   useSocialRooms,
@@ -119,10 +123,8 @@ function SocialRoomsWorkspace() {
     updateAppearance,
     setLayoutMode,
     activeView,
-    focusPartyView,
     setActiveView,
     openFriendsView,
-    openFocusPartyView,
     openDmView,
     openServerChannelView,
     returnToMobileBrowse,
@@ -199,7 +201,7 @@ function SocialRoomsWorkspace() {
     const chat = searchParams.get("chat");
     if (!tab || chat || handledTabParamRef.current === tab) return;
 
-    if (tab === "friends") {
+    if (tab === "friends" || tab === "party") {
       handledTabParamRef.current = tab;
       openFriendsView();
       return;
@@ -390,8 +392,14 @@ function SocialRoomsWorkspace() {
     return conversations.find((c) => c.id === activeView.conversationId) ?? null;
   }, [activeView, conversations]);
 
+  const handlePrivacyChange = useCallback(
+    (next: Parameters<typeof updatePrivacy>[0]) => {
+      void updatePrivacy(next);
+    },
+    [updatePrivacy]
+  );
+
   const stageTitle = useMemo(() => {
-    if (focusPartyView) return "Focus Room";
     if (activeView.kind === "dm") {
       return activeConversation?.name || "Messages";
     }
@@ -399,7 +407,7 @@ function SocialRoomsWorkspace() {
       return activeChannel ? `# ${activeChannel.name}` : activeServer.name;
     }
     return "Your people";
-  }, [focusPartyView, activeView, activeConversation, activeServer, activeChannel]);
+  }, [activeView, activeConversation, activeServer, activeChannel]);
 
   const partyMeta = useMemo<PartyMetaForSidePanel | null>(() => {
     if (!hasActiveParty) return null;
@@ -451,22 +459,6 @@ function SocialRoomsWorkspace() {
     return servers.find((s) => s.id === activeModal.serverId) ?? null;
   }, [activeModal, servers]);
 
-  const partyFriends = useMemo(
-    () =>
-      friends.map((f) => ({
-        id: f.id,
-        name: f.name,
-        username: f.username,
-        hunterRank: f.hunterRank ?? undefined,
-        level: f.level ?? undefined,
-        companion: f.companion,
-        avatarUrl: f.avatarUrl,
-        isOnline: f.isOnline,
-        isStudying: f.isStudying,
-      })),
-    [friends]
-  );
-
   const handleStageBack = useCallback(() => {
     if (
       typeof window !== "undefined" &&
@@ -480,17 +472,6 @@ function SocialRoomsWorkspace() {
   }, [returnToMobileBrowse, openFriendsView]);
 
   const stageNode = useMemo(() => {
-    if (focusPartyView) {
-      return (
-        <div
-          className="h-full min-h-0 overflow-y-auto"
-          style={{ background: "var(--aloft-plane, var(--surface-1))" }}
-        >
-          <FocusPartySection friends={partyFriends} />
-        </div>
-      );
-    }
-
     if (activeView.kind === "dm") {
       return (
         <ChatThreadPanel
@@ -498,7 +479,10 @@ function SocialRoomsWorkspace() {
           embedded
           onBack={handleStageBack}
           onToggleSidePanel={() => toggleWidget("sidePanel")}
-          onConversationRead={() => void refreshAll(true)}
+          onConversationRead={() => {
+            void refreshAll(true);
+            notifySocialUnreadUpdated();
+          }}
         />
       );
     }
@@ -534,7 +518,6 @@ function SocialRoomsWorkspace() {
         friends={friends}
         requests={requests}
         stories={stories}
-        servers={servers}
         hasActiveParty={hasActiveParty}
         actionLoadingRequestId={actionLoadingId}
         invitingFriendId={invitingFriendId}
@@ -542,11 +525,6 @@ function SocialRoomsWorkspace() {
         onAddFriend={() => setActiveModal({ kind: "add-friend" })}
         onNewStory={() => setActiveModal({ kind: "new-story", initialTab: "picture" })}
         onViewStory={(storyId) => setActiveModal({ kind: "view-story", storyId })}
-        onCreateServer={() => setActiveModal({ kind: "create-server", initialTab: "fresh" })}
-        onJoinServerWithInvite={() =>
-          setActiveModal({ kind: "create-server", initialTab: "join" })
-        }
-        onSelectServer={(serverId) => openServerChannelView(serverId)}
         onAcceptRequest={(requestId) => void handleRequestAction(requestId, "ACCEPT")}
         onDeclineRequest={(requestId) => void handleRequestAction(requestId, "REJECT")}
         onMessageFriend={(friendId) => void startDmWithFriend(friendId)}
@@ -555,8 +533,6 @@ function SocialRoomsWorkspace() {
       />
     );
   }, [
-    focusPartyView,
-    partyFriends,
     activeView,
     activeServer,
     activeChannel,
@@ -578,14 +554,12 @@ function SocialRoomsWorkspace() {
     currentUserSummary,
     requests,
     stories,
-    servers,
     hasActiveParty,
     needsStudyTicker,
     actionLoadingId,
     invitingFriendId,
     invitedFriendIds,
     setActiveModal,
-    openServerChannelView,
     handleRequestAction,
     startDmWithFriend,
     handleInviteToParty,
@@ -596,7 +570,6 @@ function SocialRoomsWorkspace() {
       <LiveContextualSidePanel
         needsStudyTicker={needsStudyTicker}
         activeView={activeView}
-        isPartyView={focusPartyView}
         currentUser={currentUserSummary}
         friends={friends}
         requests={requests}
@@ -610,7 +583,6 @@ function SocialRoomsWorkspace() {
         onMessageFriend={(friendId) => void startDmWithFriend(friendId)}
         onAcceptRequest={(requestId) => void handleRequestAction(requestId, "ACCEPT")}
         onDeclineRequest={(requestId) => void handleRequestAction(requestId, "REJECT")}
-        onOpenFocusParty={openFocusPartyView}
         onInviteToParty={(friendId) => void handleInviteToParty(friendId)}
         onInviteServer={(serverId) => setActiveModal({ kind: "invite", serverId })}
         onLeaveServer={leaveOrDeleteServer}
@@ -620,7 +592,6 @@ function SocialRoomsWorkspace() {
     [
       needsStudyTicker,
       activeView,
-      focusPartyView,
       currentUserSummary,
       friends,
       requests,
@@ -633,7 +604,6 @@ function SocialRoomsWorkspace() {
       openProfile,
       startDmWithFriend,
       handleRequestAction,
-      openFocusPartyView,
       handleInviteToParty,
       setActiveModal,
       leaveOrDeleteServer,
@@ -750,9 +720,7 @@ function SocialRoomsWorkspace() {
         localePrefs={localePrefs}
         onChangeLocalePrefs={(next) => updateLocalePrefs(next)}
         privacy={privacy}
-        onPrivacyChange={(next) => {
-          void updatePrivacy(next);
-        }}
+        onPrivacyChange={handlePrivacyChange}
         servers={servers}
         onUpdateServerNickname={updateServerNickname}
         folders={folders}
@@ -770,8 +738,14 @@ function SocialRoomsWorkspace() {
         enableShortcut={false}
         onOpenChange={setQuickSearchOpen}
         onClose={() => setQuickSearchOpen(false)}
-        onSelectView={(view) => setActiveView(view)}
-        onSelectFocusParty={openFocusPartyView}
+        onSelectView={(view) => {
+          if (view.kind === "server" && user?.id) {
+            markServerChannelRead(user.id, view.serverId, view.channelId);
+          } else if (view.kind === "dm") {
+            notifySocialUnreadUpdated();
+          }
+          setActiveView(view);
+        }}
         onSelectFriend={(friend) => void startDmWithFriend(friend.id)}
         onOpenSettings={(tab) => openSettings(tab)}
       />
@@ -801,7 +775,6 @@ function SocialRoomsWorkspace() {
         <ChannelsSidebar
           compact={compact}
           activeView={activeView}
-          isPartyActive={focusPartyView}
           currentUserId={user?.id ?? null}
           friends={friends}
           pendingRequestCount={requests.length}
@@ -809,15 +782,16 @@ function SocialRoomsWorkspace() {
           folders={folders}
           servers={servers}
           activeServer={activeServer}
-          hasActiveParty={hasActiveParty}
-          isPartySessionLive={isPartySessionLive}
-          partyPendingInvitesCount={focusParty.pendingInvites.length}
-          allowDirectMessages={privacy?.allowDirectMessages ?? null}
           localePrefs={localePrefs}
-          onSelectView={(view) => setActiveView(view)}
-          onSelectFocusParty={openFocusPartyView}
+          onSelectView={(view) => {
+            if (view.kind === "server" && user?.id) {
+              markServerChannelRead(user.id, view.serverId, view.channelId);
+            } else if (view.kind === "dm") {
+              notifySocialUnreadUpdated();
+            }
+            setActiveView(view);
+          }}
           onOpenNewMessage={() => setActiveModal({ kind: "new-dm" })}
-          onOpenPrivacySettings={() => openSettings("privacy")}
           onNewFolder={() => setActiveModal({ kind: "create-folder" })}
           onRenameFolder={renameFolder}
           onDeleteFolder={removeFolder}
@@ -827,7 +801,7 @@ function SocialRoomsWorkspace() {
           onExportServerCode={(serverId) => setActiveModal({ kind: "invite", serverId })}
           onCreateChannel={handleCreateChannel}
           onCreateCategory={handleCreateCategory}
-          onOpenServerSettings={() => openSettings("profile")}
+          onOpenServerSettings={(serverId) => setActiveModal({ kind: "invite", serverId })}
           onDeleteOrLeaveServer={leaveOrDeleteServer}
           onToggleCategoryCollapsed={toggleServerCategoryCollapsed}
           onBackToHome={openFriendsView}

@@ -249,7 +249,7 @@ export function FocusRoomEntry({ onOpenInvite }: FocusRoomEntryProps) {
 
         {hasActiveParty && (
           <div className={styles.secondary}>
-            {members.length < MAX_CAPACITY && (
+            {(party?.party?.kind ?? partySummary?.kind ?? "PRIVATE") === "PRIVATE" && members.length < MAX_CAPACITY && (
               <button type="button" data-testid="lobby-invite-btn" onClick={onOpenInvite} className={stage.btnGhost}>
                 <UserPlus size={14} aria-hidden="true" />
                 <span>Invite</span>

@@ -7,11 +7,13 @@ const SWEEP = CIRC * 0.75;
 
 /** Volume dial: 270 degree arc plus a bell that gains sound arcs with the share of alerts on. */
 export function AlertDial({ count, total, off, saved }: { count: number; total: number; off: boolean; saved: boolean }) {
-  const share = total > 0 ? count / total : 0;
-  const waves = off || count === 0 ? 0 : Math.max(1, Math.ceil(share * 2));
-  const label = off ? "Alerts off" : `${count} of ${total} alerts on`;
+  const safeTotal = Math.max(0, total);
+  const safeCount = off ? 0 : Math.min(safeTotal, Math.max(0, count));
+  const share = safeTotal > 0 ? safeCount / safeTotal : 0;
+  const waves = off || safeCount === 0 ? 0 : Math.max(1, Math.ceil(share * 2));
+  const label = off ? "Alerts off" : `${safeCount} of ${safeTotal} alerts on`;
   return (
-    <div className={styles.dial} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={off ? 0 : count}>
+    <div className={styles.dial} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={safeTotal} aria-valuenow={safeCount}>
       <svg viewBox="0 0 100 100" className={styles.dialSvg} aria-hidden="true" focusable="false">
         <circle className={styles.dialTrack} cx="50" cy="50" r={R} strokeDasharray={`${SWEEP} ${CIRC}`} transform="rotate(135 50 50)" />
         <circle

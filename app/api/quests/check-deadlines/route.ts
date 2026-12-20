@@ -129,14 +129,16 @@ export async function GET(req: NextRequest) {
                   data: { userId: user.id, amount: -penalty, source: "QUEST_FAILED_LATE" },
                 });
               }
-              const shieldText = quest.isKamishWardActive
-                ? `\n\nKamish's Ward intercepted all damage.`
-                : `\n\nPenalty: -${penalty} HP`;
+              const failureDetail = quest.isKamishWardActive
+                ? "Shielded by Kamish's Ward"
+                : penalty > 0
+                  ? `-${penalty} HP`
+                  : "Missed deadline";
               await tx.systemMessage.create({
                 data: {
                   userId: user.id,
-                  content: `**Quest Failed (Overdue)**\n\n"${quest.title}" was not completed by its deadline of ${quest.scheduledFor}.${shieldText}`,
-                  type: "WARNING",
+                  content: `[QUEST_FAILED] ${quest.title}\n${failureDetail}`,
+                  type: "QUEST",
                 },
               });
               userProcessed += 1;

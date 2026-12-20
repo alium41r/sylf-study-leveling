@@ -12,6 +12,12 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import { rankForLevel } from "@/lib/game-engine";
+import { fetchCachedJSON, readCachedJSON } from "@/lib/client-data-cache";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  sanitizeNotificationPreferences,
+  type NotificationPreferences,
+} from "@/lib/notification-preferences";
 import { useAuth } from "./AuthProvider";
 
 const LevelUpOverlay = dynamic(() => import("./LevelUpOverlay"), {
@@ -80,6 +86,11 @@ const LevelUpContext = createContext<LevelUpContextValue | undefined>(undefined)
 export function LevelUpProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [pending, setPending] = useState<PendingLevelUp | null>(null);
+  const [alertPrefs, setAlertPrefs] = useState<NotificationPreferences>(() => {
+    const cached = readCachedJSON<{ preferences?: NotificationPreferences }>("/api/notifications/preferences", { staleMs: 120_000 });
+    return cached?.preferences ? sanitizeNotificationPreferences(cached.preferences) : DEFAULT_NOTIFICATION_PREFERENCES;
+  });
+  const alertPrefsRef = useRef<NotificationPreferences>(alertPrefs);
   const runIdRef = useRef(0);
   /**
    * Durable record of the last observed level-up, for signal consumers.
@@ -120,11 +131,57 @@ export function LevelUpProvider({ children }: { children: ReactNode }) {
 
   const closeLevelUp = dismissLevelUp;
 
+  useEffect(() => {
+    alertPrefsRef.current = alertPrefs;
+  }, [alertPrefs]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const loadPrefs = (forceFresh = false) => {
+      void fetchCachedJSON<{ preferences?: NotificationPreferences }>(
+        "/api/notifications/preferences",
+        { credentials: "include" },
+        {
+          ttlMs: 30_000,
+          staleMs: 120_000,
+          forceFresh,
+          onUpdate: (data) => {
+            if (!cancelled && data?.preferences) {
+              const sanitized = sanitizeNotificationPreferences(data.preferences);
+              alertPrefsRef.current = sanitized;
+              setAlertPrefs(sanitized);
+            }
+          },
+        }
+      )
+        .then((data) => {
+          if (!cancelled && data?.preferences) {
+            const sanitized = sanitizeNotificationPreferences(data.preferences);
+            alertPrefsRef.current = sanitized;
+            setAlertPrefs(sanitized);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadPrefs(false);
+    const handlePrefsUpdate = () => loadPrefs(true);
+    window.addEventListener("notification-preferences-updated", handlePrefsUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("notification-preferences-updated", handlePrefsUpdate);
+    };
+  }, [user?.id]);
+
   const triggerRealLevelUp = useCallback((signal: LevelUpSignal) => {
     runIdRef.current += 1;
     const observed: ObservedLevelUp = { ...signal, runId: runIdRef.current };
     setLastLevelUp(observed);
-    setPending(observed);
+    const prefs = alertPrefsRef.current;
+    if (prefs.masterEnabled && prefs.levelRankPromotions) {
+      setPending(observed);
+    }
   }, []);
 
   /* ── Real level-up detection ─────────────────────────────────────────── */

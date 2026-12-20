@@ -173,6 +173,9 @@ export function FocusPartyProvider({
       if (event.type === "PARTY_DISBANDED" || (event.type === "MEMBER_REMOVED" && event.payload?.memberId === currentUserId)) {
         setPartySummary(null);
         setViewMode("lobby");
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("focus-party-state-changed"));
+        }
         fetchActivePartyOverview();
       }
     },
@@ -310,32 +313,44 @@ export function FocusPartyProvider({
   const combinedError = actionError || rtError;
   const isLoading = isInitialLoading || (Boolean(partyId) && rtIsLoading && !party);
 
-  // ─── 4. Safe Action Dispatchers (Concurrency & Double-Submit Guarded) ────
-  const isSubmittingRef = useRef(false);
+  // ─── 4. Safe Action Dispatchers (Serialized Queue to Prevent Races) ─────
+  const actionQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingActionCountRef = useRef(0);
 
-  const executeAction = useCallback(async <T,>(
+  const notifyPartyStateChanged = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("focus-party-state-changed"));
+    }
+  }, []);
+
+  const executeAction = useCallback(<T,>(
     actionFn: () => Promise<T>,
     onSuccess?: (res: T) => void
   ): Promise<{ success: boolean; error?: string; data?: T }> => {
-    if (isSubmittingRef.current) {
-      return { success: false, error: "Action already in progress" };
-    }
-    isSubmittingRef.current = true;
+    pendingActionCountRef.current += 1;
     setIsActionLoading(true);
     setActionError(null);
 
-    try {
-      const result = await actionFn();
-      onSuccess?.(result);
-      return { success: true, data: result };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "An error occurred";
-      setActionError(msg);
-      return { success: false, error: msg };
-    } finally {
-      isSubmittingRef.current = false;
-      setIsActionLoading(false);
-    }
+    const run = async (): Promise<{ success: boolean; error?: string; data?: T }> => {
+      try {
+        const result = await actionFn();
+        onSuccess?.(result);
+        return { success: true, data: result };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "An error occurred";
+        setActionError(msg);
+        return { success: false, error: msg };
+      } finally {
+        pendingActionCountRef.current = Math.max(0, pendingActionCountRef.current - 1);
+        if (pendingActionCountRef.current === 0) {
+          setIsActionLoading(false);
+        }
+      }
+    };
+
+    const next = actionQueueRef.current.then(run, run);
+    actionQueueRef.current = next.then(() => undefined, () => undefined);
+    return next;
   }, []);
 
   const createParty = useCallback(
@@ -356,12 +371,13 @@ export function FocusPartyProvider({
 
       if (res.success && res.data) {
         await fetchActivePartyOverview();
+        notifyPartyStateChanged();
         setViewMode("lobby");
         return { success: true, partyId: res.data.partyId };
       }
       return { success: false, error: res.error };
     },
-    [executeAction, fetchActivePartyOverview]
+    [executeAction, fetchActivePartyOverview, notifyPartyStateChanged]
   );
 
   const joinParty = useCallback(
@@ -380,12 +396,13 @@ export function FocusPartyProvider({
 
       if (res.success) {
         await fetchActivePartyOverview();
+        notifyPartyStateChanged();
         setViewMode("lobby");
         return { success: true };
       }
       return { success: false, error: res.error };
     },
-    [executeAction, fetchActivePartyOverview]
+    [executeAction, fetchActivePartyOverview, notifyPartyStateChanged]
   );
 
   const leaveParty = useCallback(async () => {
@@ -402,11 +419,12 @@ export function FocusPartyProvider({
     if (res.success) {
       setPartySummary(null);
       setViewMode("lobby");
+      notifyPartyStateChanged();
       await fetchActivePartyOverview();
       return { success: true };
     }
     return { success: false, error: res.error };
-  }, [executeAction, partyId, rtLeaveParty, fetchActivePartyOverview]);
+  }, [executeAction, partyId, rtLeaveParty, fetchActivePartyOverview, notifyPartyStateChanged]);
 
   const kickMember = useCallback(
     async (memberId: number) => {
@@ -455,13 +473,14 @@ export function FocusPartyProvider({
       if (res.success) {
         await fetchActivePartyOverview();
         if (action === "ACCEPTED") {
+          notifyPartyStateChanged();
           setViewMode("lobby");
         }
         return { success: true };
       }
       return { success: false, error: res.error };
     },
-    [executeAction, fetchActivePartyOverview]
+    [executeAction, fetchActivePartyOverview, notifyPartyStateChanged]
   );
 
   const enterFocus = useCallback(
@@ -476,12 +495,13 @@ export function FocusPartyProvider({
       });
 
       if (res.success) {
+        notifyPartyStateChanged();
         setViewMode("room");
         return { success: true };
       }
       return { success: false, error: res.error };
     },
-    [executeAction, rtEnterFocus, savedExit]
+    [executeAction, rtEnterFocus, savedExit, notifyPartyStateChanged]
   );
 
   const startTimer = useCallback(async () => {

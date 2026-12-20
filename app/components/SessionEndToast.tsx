@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { topToastVariants } from "@/lib/motion";
 import { useSuperSimple } from "@/app/components/super-simple";
+import { fetchCachedJSON, readCachedJSON } from "@/lib/client-data-cache";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  sanitizeNotificationPreferences,
+  type NotificationPreferences,
+} from "@/lib/notification-preferences";
 
 /** Custom event + storage key shared with the Focus Room. */
 export const SESSION_ENDED_EVENT = "sylf:session-ended";
@@ -47,13 +53,74 @@ function readStoredSessionSummary(): SessionEndSummary | null {
  */
 export default function SessionEndToast() {
   const { simple } = useSuperSimple();
-  const [summary, setSummary] = useState<SessionEndSummary | null>(() => readStoredSessionSummary());
+  const [masterEnabled, setMasterEnabled] = useState<boolean>(() => {
+    const cached = readCachedJSON<{ preferences?: NotificationPreferences }>("/api/notifications/preferences", { staleMs: 120_000 });
+    return cached?.preferences
+      ? sanitizeNotificationPreferences(cached.preferences).masterEnabled
+      : DEFAULT_NOTIFICATION_PREFERENCES.masterEnabled;
+  });
+  const masterEnabledRef = useRef<boolean>(masterEnabled);
+  const [summary, setSummary] = useState<SessionEndSummary | null>(() => {
+    const cached = readCachedJSON<{ preferences?: NotificationPreferences }>("/api/notifications/preferences", { staleMs: 120_000 });
+    const enabled = cached?.preferences
+      ? sanitizeNotificationPreferences(cached.preferences).masterEnabled
+      : DEFAULT_NOTIFICATION_PREFERENCES.masterEnabled;
+    return enabled ? readStoredSessionSummary() : null;
+  });
+
+  useEffect(() => {
+    masterEnabledRef.current = masterEnabled;
+  }, [masterEnabled]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPrefs = (forceFresh = false) => {
+      void fetchCachedJSON<{ preferences?: NotificationPreferences }>(
+        "/api/notifications/preferences",
+        { credentials: "include" },
+        {
+          ttlMs: 30_000,
+          staleMs: 120_000,
+          forceFresh,
+          onUpdate: (data) => {
+            if (!cancelled && data?.preferences) {
+              const enabled = sanitizeNotificationPreferences(data.preferences).masterEnabled;
+              masterEnabledRef.current = enabled;
+              setMasterEnabled(enabled);
+              if (!enabled) setSummary(null);
+            }
+          },
+        }
+      )
+        .then((data) => {
+          if (!cancelled && data?.preferences) {
+            const enabled = sanitizeNotificationPreferences(data.preferences).masterEnabled;
+            masterEnabledRef.current = enabled;
+            setMasterEnabled(enabled);
+            if (!enabled) setSummary(null);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadPrefs(false);
+    const handlePrefsUpdate = () => loadPrefs(true);
+    window.addEventListener("notification-preferences-updated", handlePrefsUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("notification-preferences-updated", handlePrefsUpdate);
+    };
+  }, []);
 
   useEffect(() => {
     const handle = (e: Event) => {
       const detail = (e as CustomEvent<SessionEndSummary>).detail;
+      // Always notify the bell immediately when a study session completes
+      window.dispatchEvent(new Event("notifications-updated"));
       if (detail && typeof detail.durationSeconds === "number") {
-        setSummary(detail);
+        if (masterEnabledRef.current) {
+          setSummary(detail);
+        }
         try {
           localStorage.removeItem(SESSION_SUMMARY_KEY);
         } catch {}

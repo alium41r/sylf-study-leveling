@@ -5,110 +5,40 @@
    ============================================================ */
 
 .calendarContainer {
-  --page: var(--app-canvas, #080d17);
-  --surface: var(--surface-1, #0e1522);
-  --surface-hover: var(--surface-raised, #121c2b);
-  --elevated: var(--surface-2, #121c2b);
-  --ink: var(--text-primary, #eef1f8);
-  --muted: var(--text-secondary, #a1adc1);
-  --quiet: var(--text-muted, #8291aa);
-  --accent: var(--accent-text, var(--accent-primary-light, #00f0ff));
-  --accent-strong: var(--accent-primary, #00c8e0);
-  --accent-dim: var(--accent-primary-dim, rgba(0, 240, 255, 0.12));
-  --accent-mid: var(--accent-primary-mid, rgba(0, 240, 255, 0.3));
-  --line: var(--border-strong, #263247);
-  --subtle-line: var(--border-subtle, #1a2435);
-  --card-shadow: var(--shadow-card, 0 0 24px -4px var(--accent-dim), 0 4px 18px rgba(0, 0, 0, 0.35));
-  --card-shadow-hover: 0 0 32px -2px var(--accent-dim), 0 8px 24px rgba(0, 0, 0, 0.45);
-  --top-highlight-opacity: 0.65;
-  --chip-bg: color-mix(in srgb, var(--text-primary, #eef1f8) 4%, transparent);
-  --chip-border: color-mix(in srgb, var(--text-primary, #eef1f8) 8%, transparent);
-  --btn-ghost-bg: color-mix(in srgb, var(--text-primary, #eef1f8) 4%, transparent);
-  --btn-ghost-border: color-mix(in srgb, var(--text-primary, #eef1f8) 10%, transparent);
-  --btn-ghost-hover: color-mix(in srgb, var(--text-primary, #eef1f8) 8%, transparent);
-  --track-bg: var(--surface-2, #080d17);
-  --track-border: var(--border-subtle, rgba(255, 255, 255, 0.1));
-  --input-bg: var(--bg-void, #080d17);
-  --input-border: var(--border-subtle, #1a2435);
-  --dialog-bg: var(--surface-1, #0e1522);
-  --dialog-border: var(--border-subtle, #1a2435);
-  --dialog-backdrop: var(--overlay-bg, rgba(0, 0, 0, 0.75));
+  --page: var(--app-canvas);
+  --surface: var(--surface-1);
+  --surface-hover: var(--aloft-hover, var(--surface-raised));
+  --elevated: var(--aloft-sunken, var(--surface-2));
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --quiet: var(--text-muted);
+  --accent: var(--accent-text);
+  --accent-strong: var(--accent-primary);
+  --accent-dim: var(--accent-primary-dim);
+  --accent-mid: var(--accent-primary-mid);
+  --line: var(--border-strong);
+  --subtle-line: var(--aloft-border-color, var(--border-subtle));
+  --card-shadow: var(--aloft-shadow-plane, var(--shadow-card));
+  --card-shadow-hover: var(--aloft-shadow-raised, var(--shadow-card));
+  --top-highlight-opacity: 0.45;
+  --chip-bg: var(--aloft-sunken, var(--surface-2));
+  --chip-border: var(--aloft-border-color, var(--border-subtle));
+  --btn-ghost-bg: transparent;
+  --btn-ghost-border: var(--aloft-border-color, var(--border-subtle));
+  --btn-ghost-hover: var(--aloft-hover, var(--surface-2));
+  --track-bg: var(--aloft-sunken, var(--surface-2));
+  --track-border: var(--aloft-border-color, var(--border-subtle));
+  --input-bg: var(--aloft-sunken, var(--surface-2));
+  --input-border: var(--aloft-border-color, var(--border-subtle));
+  --dialog-bg: var(--surface-1);
+  --dialog-border: var(--aloft-border-color, var(--border-subtle));
+  --dialog-backdrop: var(--aloft-scrim, var(--overlay-bg));
 
   position: relative;
   isolation: isolate;
   width: 100%;
-  min-height: 100vh;
+  min-height: 100dvh;
   color: var(--ink);
-  color-scheme: dark;
-}
-
-:global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .calendarContainer {
-  --page: var(--app-canvas, #f1f4fa);
-  --surface: var(--surface-1, #ffffff);
-  --surface-hover: var(--surface-raised, #f8fafc);
-  --elevated: var(--surface-2, #e5ebf5);
-  --ink: var(--text-primary, #18283e);
-  --muted: var(--text-secondary, #475c77);
-  --quiet: var(--text-muted, #52657f);
-  --accent: var(--accent-text, var(--accent-primary-dark, #0284c7));
-  --accent-strong: var(--accent-primary, #0369a1);
-  --accent-dim: var(--accent-primary-dim, rgba(2, 132, 199, 0.1));
-  --accent-mid: var(--accent-primary-mid, rgba(2, 132, 199, 0.28));
-  --line: var(--border-strong, #bdcbe0);
-  --subtle-line: var(--border-subtle, #d6dfed);
-  --card-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-  --card-shadow-hover: 0 8px 24px -4px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
-  --top-highlight-opacity: 0.35;
-  --chip-bg: color-mix(in srgb, var(--text-primary, #0f172a) 4%, transparent);
-  --chip-border: color-mix(in srgb, var(--text-primary, #0f172a) 8%, transparent);
-  --btn-ghost-bg: color-mix(in srgb, var(--text-primary, #0f172a) 4%, transparent);
-  --btn-ghost-border: color-mix(in srgb, var(--text-primary, #0f172a) 12%, transparent);
-  --btn-ghost-hover: color-mix(in srgb, var(--text-primary, #0f172a) 8%, transparent);
-  --track-bg: var(--surface-2, #e2e8f0);
-  --track-border: var(--border-default, #cbd5e1);
-  --input-bg: var(--surface-raised, #f8fafc);
-  --input-border: var(--border-default, #cbd5e1);
-  --dialog-bg: var(--surface-1, #ffffff);
-  --dialog-border: var(--border-subtle, #d6dfed);
-  --dialog-backdrop: var(--overlay-bg, rgba(15, 23, 42, 0.45));
-
-  color-scheme: light;
-}
-
-/* ─── Ambient Starlight Canvas Glow ────────────────────────── */
-.topGlow {
-  position: absolute;
-  pointer-events: none;
-  z-index: 0;
-  inset: 0 0 auto;
-  height: 520px;
-  background:
-    radial-gradient(ellipse 65% 40% at 50% -5%, rgba(0, 240, 255, 0.18), transparent 70%),
-    radial-gradient(ellipse 45% 30% at 85% 10%, rgba(34, 51, 80, 0.22), transparent 70%);
-  overflow: hidden;
-}
-
-.topGlow::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: 0.2;
-  background-image:
-    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px),
-    radial-gradient(circle, var(--text-muted) 1px, transparent 1.3px);
-  background-size: 277px 213px, 367px 301px;
-  background-position: 31px 37px, 147px 73px;
-  mask-image: linear-gradient(to bottom, black 0%, rgba(0, 0, 0, 0.5) 40%, transparent 95%);
-}
-
-:global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .topGlow {
-  background:
-    radial-gradient(ellipse 65% 40% at 50% -5%, rgba(180, 220, 245, 0.25), transparent 70%),
-    radial-gradient(ellipse 45% 30% at 85% 10%, rgba(195, 215, 245, 0.15), transparent 70%);
-}
-
-:global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .topGlow::before {
-  opacity: 0.08;
 }
 
 /* ─── Typography & Eyebrow ─────────────────────────────────── */
@@ -287,26 +217,24 @@
   color: var(--accent);
 }
 
-/* ─── Primary Action Gradient Button ───────────────────────── */
+/* ─── Primary Action Button ────────────────────────────────── */
 .btnPrimaryAction {
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light, #67e8f9) 100%);
-  color: #ffffff !important;
+  background: var(--accent-primary);
+  color: var(--accent-foreground);
   font-family: var(--aloft-font-interface);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  box-shadow: 0 4px 14px var(--accent-dim);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--aloft-radius-md);
+  letter-spacing: 0.01em;
+  box-shadow: var(--aloft-shadow-plane, 0 2px 8px var(--accent-primary-dim));
+  border: 1px solid transparent;
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
   padding: 8px 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  transition: box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 180ms ease, opacity 180ms ease;
+  transition: filter 160ms ease, opacity 160ms ease, box-shadow 160ms ease;
 }
 
 .btnPrimaryAction:hover {

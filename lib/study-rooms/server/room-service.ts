@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
 import { MESSAGES_PER_MINUTE } from "@/lib/message-limits";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
-import { mapFocusPartyError } from "@/lib/focus-party-service";
+import { mapFocusPartyError, pruneStaleFocusRooms } from "@/lib/focus-party-service";
 import { deriveMemberTimer } from "@/lib/focus-party-types";
 import type { FocusPartyError, FocusPartyResult, FocusTimerState } from "@/lib/focus-party-types";
 import { hasUserLeftSylfServer } from "@/lib/social-rooms/server/sylf-official-service";
@@ -72,6 +72,7 @@ export async function joinScopedStudyRoom(
   userId: number,
   scope: StudyRoomScope
 ): Promise<FocusPartyResult<JoinStudyRoomResponse>> {
+  await pruneStaleFocusRooms();
   const args = scopeToRpcArgs(scope);
   try {
     if (scope.kind === "server") {
@@ -135,6 +136,7 @@ export async function getStudyRoomOccupancy(
   userId: number,
   query: OccupancyQuery
 ): Promise<StudyRoomOccupancy[]> {
+  await pruneStaleFocusRooms();
   const visible = await resolveVisibleScopes(userId, query);
   if (visible.conversationIds.length === 0 && !visible.serverId) return [];
 

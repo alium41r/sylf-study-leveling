@@ -175,10 +175,13 @@ export function normalizeFocusTimestamp(value: string | Date | null | undefined)
   return Number.isFinite(date.getTime()) ? date.toISOString() : null;
 }
 
+/** Hard ceiling matching PostgreSQL's 12-hour timer clamp (43,200 seconds). */
+export const MAX_MEMBER_TIMER_SECONDS = 43_200;
+
 /**
  * Derives current live focus duration from authoritative timestamps.
  * Formula:
- *   accumulatedSeconds + (now - currentStartedAt) when FOCUSING
+ *   min(12h, accumulatedSeconds + (now - currentStartedAt)) when FOCUSING
  */
 export function deriveMemberTimer(
   accumulatedSeconds: number,
@@ -195,7 +198,7 @@ export function deriveMemberTimer(
   }
 
   return {
-    liveSeconds: Math.max(0, (accumulatedSeconds || 0) + elapsed),
+    liveSeconds: Math.min(MAX_MEMBER_TIMER_SECONDS, Math.max(0, (accumulatedSeconds || 0) + elapsed)),
     isFocusing,
   };
 }

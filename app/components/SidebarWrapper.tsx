@@ -1,16 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { usePathname } from "next/navigation";
+import { useState, useEffect, useRef } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Bell, LogOut, Sparkles, ChevronLeft } from "lucide-react";
-import Sidebar, { classifyNotification, type SystemMessage } from "./Sidebar";
+import { Bell, LogOut, X } from "lucide-react";
+import Sidebar, { NotificationCard, type SystemMessage } from "./Sidebar";
 import MobileBottomNav from "./MobileBottomNav";
 import UserAvatar from "./UserAvatar";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { useProfileModal } from "./ProfileModalContext";
-import { useSystemAI } from "./system/SystemAIProvider";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
 import { MOTION_SPRING } from "../../lib/motion";
 import { apiFetch } from "@/lib/api-transport";
@@ -34,8 +33,6 @@ import {
 import { useSuperSimple } from "@/app/components/super-simple";
 import { CORNER_GLYPH, SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
-const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
-
 /**
  * Conditionally renders the Sidebar only on authenticated (non-public) pages.
  *
@@ -48,6 +45,7 @@ const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
  */
 export default function SidebarWrapper() {
   const pathname = usePathname();
+  const router = useRouter();
   const isPublicPage = !showsSpacesNavigation(pathname);
   const isChatPage = pathname.startsWith("/social/chat");
   const isSocialRoute = pathname === "/social" || pathname.startsWith("/social/");
@@ -56,19 +54,144 @@ export default function SidebarWrapper() {
   const [selectedSpace, setSelectedSpace] = useState<SpaceId>(routeSpace);
   const [prevPathname, setPrevPathname] = useState(pathname);
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<SystemMessage[]>([]);
+  const [viewedUnreadIds, setViewedUnreadIds] = useState<Set<number>>(() => new Set());
+  const notifRequestSeqRef = useRef(0);
 
-  // Sync selectedSpace and close the switcher popover when the route changes
+  // Sync selectedSpace and close overlays when the route changes
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
     setSelectedSpace(routeSpace);
     setIsSwitcherOpen(false);
+    setIsNotificationsOpen(false);
   }
 
   const { user } = useAuth();
   const { isOpen: isSettingsOpen } = useSettings();
   const { isOpen: isProfileOpen } = useProfileModal();
+  const userId = user?.id;
 
-  const popoverOpen = isSwitcherOpen && !isSettingsOpen && !isProfileOpen;
+  // Sync notifications from shared client cache (Sidebar handles background polling)
+  useEffect(() => {
+    if (!userId) return;
+    const warm = readCachedJSON<SystemMessage[]>("/api/notifications", { staleMs: 60_000 });
+    if (Array.isArray(warm)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNotifications(warm);
+    }
+    return subscribeClientCache<SystemMessage[]>("/api/notifications", (data) => {
+      if (Array.isArray(data)) setNotifications(data);
+    });
+  }, [userId]);
+
+  const popoverOpen = isSwitcherOpen && !isSettingsOpen && !isProfileOpen && !isNotificationsOpen;
+  const notificationsSheetOpen = isNotificationsOpen && !isSettingsOpen && !isProfileOpen;
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  const handleOpenNotifications = async () => {
+    setIsSwitcherOpen(false);
+    const unreadSnapshot = new Set(notifications.filter((n) => !n.read).map((n) => n.id));
+    setViewedUnreadIds(unreadSnapshot);
+    setIsNotificationsOpen(true);
+
+    const seq = ++notifRequestSeqRef.current;
+    try {
+      if (unreadSnapshot.size > 0) {
+        const patchRes = await apiFetch("/api/notifications", {
+          method: "PATCH",
+          credentials: "include",
+        });
+        if (patchRes.ok && seq === notifRequestSeqRef.current) {
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+            Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
+          );
+          invalidateClientCache("/api/notifications");
+          invalidateClientKeys([
+            "/api/dashboard/bootstrap",
+            ...(userId ? [`dashboard_bootstrap:${userId}`] : []),
+          ]);
+        }
+      }
+      const fresh = await fetchCachedJSON<SystemMessage[]>(
+        "/api/notifications",
+        {},
+        { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
+      );
+      if (seq === notifRequestSeqRef.current && Array.isArray(fresh)) {
+        setNotifications(fresh);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleCloseNotifications = () => {
+    setIsNotificationsOpen(false);
+    setViewedUnreadIds(new Set());
+  };
+
+  const handleDismissNotification = async (id: number) => {
+    const previous = notifications;
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setViewedUnreadIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+      Array.isArray(prev) ? prev.filter((n) => n.id !== id) : []
+    );
+
+    try {
+      const res = await apiFetch(`/api/notifications?id=${encodeURIComponent(String(id))}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setNotifications(previous);
+        patchClientCache<SystemMessage[]>("/api/notifications", () => previous);
+        return;
+      }
+      invalidateClientCache("/api/notifications");
+      invalidateClientKeys([
+        "/api/dashboard/bootstrap",
+        ...(userId ? [`dashboard_bootstrap:${userId}`] : []),
+      ]);
+    } catch (e) {
+      console.error(e);
+      setNotifications(previous);
+      patchClientCache<SystemMessage[]>("/api/notifications", () => previous);
+    }
+  };
+
+  const handleClearNotifications = async () => {
+    const seq = ++notifRequestSeqRef.current;
+    try {
+      const res = await apiFetch("/api/notifications", {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok || seq !== notifRequestSeqRef.current) return;
+      setNotifications([]);
+      setViewedUnreadIds(new Set());
+      patchClientCache<SystemMessage[]>("/api/notifications", () => []);
+      invalidateClientCache("/api/notifications");
+      invalidateClientKeys([
+        "/api/dashboard/bootstrap",
+        ...(userId ? [`dashboard_bootstrap:${userId}`] : []),
+      ]);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleNavigateNotification = (href: string) => {
+    handleCloseNotifications();
+    router.push(href);
+  };
 
   if (isPublicPage) return null;
 
@@ -99,20 +222,35 @@ export default function SidebarWrapper() {
         }}
       />
 
-      {/* ─── Mobile Compact Top Bar & Space Switcher Popover (Hidden on Social routes) ─── */}
+      {/* ─── Mobile Compact Top Bar, Space Switcher Popover & Notifications Sheet (Hidden on Social routes) ─── */}
       {!isSocialRoute && (
         <>
           <MobileTopBar
             activeSpace={selectedSpace}
             switcherOpen={popoverOpen}
+            unreadCount={unreadCount}
+            notificationsOpen={notificationsSheetOpen}
             onToggleSwitcher={() => setIsSwitcherOpen((prev) => !prev)}
+            onOpenNotifications={handleOpenNotifications}
           />
 
           <MobileSpaceSwitcherPopover
             open={popoverOpen}
             activeSpace={selectedSpace}
+            unreadCount={unreadCount}
             onSelectSpace={handleSelectSpace}
+            onOpenNotifications={handleOpenNotifications}
             onClose={() => setIsSwitcherOpen(false)}
+          />
+
+          <MobileNotificationsSheet
+            open={notificationsSheetOpen}
+            notifications={notifications}
+            viewedUnreadIds={viewedUnreadIds}
+            onClose={handleCloseNotifications}
+            onClearAll={handleClearNotifications}
+            onDismiss={handleDismissNotification}
+            onNavigate={handleNavigateNotification}
           />
         </>
       )}
@@ -140,16 +278,23 @@ export default function SidebarWrapper() {
 function MobileTopBar({
   activeSpace,
   switcherOpen,
+  unreadCount,
+  notificationsOpen,
   onToggleSwitcher,
+  onOpenNotifications,
 }: {
   activeSpace: SpaceId;
   switcherOpen: boolean;
+  unreadCount: number;
+  notificationsOpen: boolean;
   onToggleSwitcher: () => void;
+  onOpenNotifications: () => void;
 }) {
   const { user } = useAuth();
   const { openProfile } = useProfileModal();
   const { simple } = useSuperSimple();
   const streak = Number(user?.streakDays ?? 0);
+  const unreadBadgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
 
   return (
     <header
@@ -212,8 +357,8 @@ function MobileTopBar({
         </button>
       </div>
 
-      {/* Right: Streak + Fullscreen/Immersive toggle */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      {/* Right: Streak + Notifications + Fullscreen/Immersive toggle */}
+      <div className="flex items-center gap-1 shrink-0">
         {!simple && (
           <span
             className="flex items-center gap-1 px-2 py-1 rounded-full border border-yellow-500/30 bg-yellow-500/10 text-yellow-500 text-[10px] font-sans font-bold"
@@ -226,6 +371,33 @@ function MobileTopBar({
           </span>
         )}
 
+        {!simple && (
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+            aria-expanded={notificationsOpen}
+            aria-haspopup="dialog"
+            data-testid="mobile-top-bar-notifications-btn"
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] ${
+              notificationsOpen
+                ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]"
+                : "border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--sidebar-fg,var(--text-secondary))] hover:border-[var(--border-active)] hover:text-[var(--accent-text,var(--accent-primary))]"
+            }`}
+          >
+            <Bell className="h-[17px] w-[17px]" strokeWidth={1.8} aria-hidden="true" />
+            {unreadCount > 0 ? (
+              <span
+                aria-hidden="true"
+                data-testid="mobile-notifications-unread-badge"
+                className="absolute -right-1 -top-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[var(--aloft-critical-mark,var(--status-red))] px-1 font-sans text-[10px] font-bold leading-none text-white ring-2 ring-[var(--surface-1)]"
+              >
+                {unreadBadgeLabel}
+              </span>
+            ) : null}
+          </button>
+        )}
+
         <ImmersiveModeButton variant="mobile-bar" />
       </div>
     </header>
@@ -235,36 +407,27 @@ function MobileTopBar({
 /**
  * Compact top-left Space Switcher popover for mobile: switches between Home,
  * Workspace, and Sylf World (updating MobileBottomNav) and exposes Settings,
- * Notifications, Companion toggle, and Logout in a compact utility row.
+ * Notifications, and Logout in a compact utility row.
  */
 function MobileSpaceSwitcherPopover({
   open,
   activeSpace,
+  unreadCount,
   onSelectSpace,
+  onOpenNotifications,
   onClose,
 }: {
   open: boolean;
   activeSpace: SpaceId;
+  unreadCount: number;
   onSelectSpace: (space: SpaceId) => void;
+  onOpenNotifications: () => void;
   onClose: () => void;
 }) {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const { openSettings } = useSettings();
-  const { companionVisible, toggleCompanion } = useSystemAI();
   const { simple } = useSuperSimple();
   const reduced = useReducedMotion() ?? false;
-
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState<SystemMessage[]>([]);
-  const notifRequestSeqRef = useRef(0);
-
-  // Reset to switcher view when popover closes
-  useEffect(() => {
-    if (!open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowNotifications(false);
-    }
-  }, [open]);
 
   // Close on Escape
   useEffect(() => {
@@ -278,76 +441,6 @@ function MobileSpaceSwitcherPopover({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
-
-  // Sync notifications from shared client cache (Sidebar handles background polling)
-  const userId = user?.id;
-  useEffect(() => {
-    if (!userId) return;
-    const warm = readCachedJSON<SystemMessage[]>("/api/notifications", { staleMs: 60_000 });
-    if (Array.isArray(warm)) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setNotifications(warm);
-    }
-    return subscribeClientCache<SystemMessage[]>("/api/notifications", (data) => {
-      if (Array.isArray(data)) setNotifications(data);
-    });
-  }, [userId]);
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleOpenNotifications = async () => {
-    setShowNotifications(true);
-    const seq = ++notifRequestSeqRef.current;
-    try {
-      if (unreadCount > 0) {
-        const patchRes = await apiFetch("/api/notifications", {
-          method: "PATCH",
-          credentials: "include",
-        });
-        if (patchRes.ok && seq === notifRequestSeqRef.current) {
-          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-          patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
-            Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
-          );
-          invalidateClientCache("/api/notifications");
-          invalidateClientKeys([
-            "/api/dashboard/bootstrap",
-            ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
-          ]);
-        }
-      }
-      const fresh = await fetchCachedJSON<SystemMessage[]>(
-        "/api/notifications",
-        {},
-        { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
-      );
-      if (seq === notifRequestSeqRef.current && Array.isArray(fresh)) {
-        setNotifications(fresh);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleClearNotifications = async () => {
-    const seq = ++notifRequestSeqRef.current;
-    try {
-      const res = await apiFetch("/api/notifications", {
-        method: "DELETE",
-        credentials: "include",
-      });
-      if (!res.ok || seq !== notifRequestSeqRef.current) return;
-      setNotifications([]);
-      patchClientCache<SystemMessage[]>("/api/notifications", () => []);
-      invalidateClientCache("/api/notifications");
-      invalidateClientKeys([
-        "/api/dashboard/bootstrap",
-        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
-      ]);
-    } catch (e) {
-      console.error(e);
-    }
-  };
 
   const handleLogout = () => {
     onClose();
@@ -383,180 +476,230 @@ function MobileSpaceSwitcherPopover({
               top: "calc(3.35rem + env(safe-area-inset-top, 0px))",
               left: "max(0.75rem, env(safe-area-inset-left, 0px))",
               transformOrigin: "top left",
+              backgroundColor: "var(--surface-1)",
+              border: "max(1px, var(--aloft-border-float)) solid var(--aloft-border-color)",
+              boxShadow: "var(--aloft-shadow-float)",
             }}
-            className="fixed z-50 w-72 max-w-[calc(100vw-1.5rem)] md:hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]/95 backdrop-blur-xl shadow-2xl p-3"
+            className="fixed z-50 w-72 max-w-[calc(100vw-1.5rem)] md:hidden rounded-[var(--aloft-radius-xl)] p-3"
           >
-            {showNotifications ? (
-              <div className="flex flex-col">
-                <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle">
-                  <button
-                    type="button"
-                    onClick={() => setShowNotifications(false)}
-                    className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-sans font-bold text-text-secondary hover:text-text-primary hover:bg-[var(--surface-2)] transition-colors"
-                  >
-                    <ChevronLeft size={14} aria-hidden="true" />
-                    <span>Back</span>
-                  </button>
-                  <span className="text-[11px] font-sans font-bold tracking-widest uppercase text-accent-light">
-                    Notifications
-                  </span>
-                  {notifications.length > 0 ? (
+            <div>
+              <p className="px-1 pb-2 font-sans text-[10px] font-bold uppercase tracking-widest text-text-muted">
+                Spaces
+              </p>
+
+              <div
+                role="radiogroup"
+                aria-label="Spaces"
+                className="grid grid-cols-3 gap-1.5"
+              >
+                {SPACE_ORDER.map((id) => {
+                  const selected = id === activeSpace;
+                  const soon = spaceInDevelopment(id);
+                  return (
                     <button
+                      key={id}
                       type="button"
-                      onClick={handleClearNotifications}
-                      className="text-[10px] font-sans font-bold uppercase tracking-wider text-text-muted hover:text-rose-400 transition-colors"
+                      role="radio"
+                      aria-checked={selected}
+                      data-space={id}
+                      onClick={() => onSelectSpace(id)}
+                      className={`relative flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
+                        selected
+                          ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--text-primary)]"
+                          : "border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
+                      }`}
                     >
-                      Clear
-                    </button>
-                  ) : (
-                    <span className="w-8" />
-                  )}
-                </div>
-
-                <div className="max-h-64 overflow-y-auto custom-scrollbar flex flex-col gap-1.5">
-                  {notifications.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-text-muted">No recent messages.</p>
-                  ) : (
-                    notifications.map((n) => {
-                      const { label, style, clean } = classifyNotification(n);
-                      return (
-                        <div
-                          key={n.id}
-                          className={`p-2 rounded-xl border text-xs ${
-                            !n.read
-                              ? "bg-accent-primary-dim/20 border-accent-primary-mid/40"
-                              : "bg-[var(--surface-2)]/60 border-border-subtle"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className={`text-[9px] font-bold tracking-wider px-1.5 py-0.5 rounded border ${style}`}>
-                              {label}
-                            </span>
-                            <span className="text-[10px] font-mono text-text-muted">
-                              {new Date(n.createdAt).toLocaleDateString()}
-                            </span>
-                          </div>
-                          <div className="text-text-primary text-xs leading-relaxed">
-                            <Suspense fallback={<span>{clean}</span>}>
-                              <MarkdownRenderer content={clean} compact />
-                            </Suspense>
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div>
-                <p className="px-1 pb-2 font-sans text-[10px] font-bold uppercase tracking-widest text-text-muted">
-                  Spaces
-                </p>
-
-                <div
-                  role="radiogroup"
-                  aria-label="Spaces"
-                  className="grid grid-cols-3 gap-1.5"
-                >
-                  {SPACE_ORDER.map((id) => {
-                    const selected = id === activeSpace;
-                    const soon = spaceInDevelopment(id);
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        data-space={id}
-                        onClick={() => onSelectSpace(id)}
-                        className={`relative flex flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
-                          selected
-                            ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--text-primary)]"
-                            : "border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <SpaceGlyph
-                          name={SPACE_GLYPH[id]}
-                          size={18}
-                          active={selected}
-                        />
-                        <span className="font-sans text-[11px] font-bold tracking-wide truncate max-w-full">
-                          {SPACE_LABELS[id]}
+                      <SpaceGlyph
+                        name={SPACE_GLYPH[id]}
+                        size={18}
+                        active={selected}
+                      />
+                      <span className="font-sans text-[11px] font-bold tracking-wide truncate max-w-full">
+                        {SPACE_LABELS[id]}
+                      </span>
+                      {soon ? (
+                        <span className="rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-none text-text-muted">
+                          Soon
                         </span>
-                        {soon ? (
-                          <span className="rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-none text-text-muted">
-                            Soon
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
 
-                {/* Compact utility row: Settings, Notifications, Companion toggle, Logout */}
-                <div className={`mt-3 pt-2.5 border-t border-[var(--border-subtle)] grid ${simple ? "grid-cols-2" : "grid-cols-4"} gap-1.5`}>
+              {/* Compact utility row: Settings, Notifications, Logout */}
+              <div className={`mt-3 pt-2.5 border-t border-[var(--border-subtle)] grid ${simple ? "grid-cols-2" : "grid-cols-3"} gap-1.5`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    openSettings();
+                  }}
+                  aria-label="Open System Hub"
+                  className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] transition-colors"
+                >
+                  <SpaceGlyph name="settings" size={17} />
+                  <span className="font-sans text-[10px] font-semibold">Settings</span>
+                </button>
+
+                {!simple && (
                   <button
                     type="button"
-                    onClick={() => {
-                      onClose();
-                      openSettings();
-                    }}
-                    aria-label="Open System Hub"
-                    className="flex flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] transition-colors"
-                  >
-                    <SpaceGlyph name="settings" size={17} />
-                    <span className="font-sans text-[10px] font-semibold">Settings</span>
-                  </button>
-
-                  {!simple && (
-                  <button
-                    type="button"
-                    onClick={handleOpenNotifications}
-                    aria-label="Notifications"
-                    className="relative flex flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] transition-colors"
+                    onClick={onOpenNotifications}
+                    aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+                    className="relative flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] transition-colors"
                   >
                     <span className="relative">
                       <Bell size={17} strokeWidth={1.8} aria-hidden="true" />
                       {unreadCount > 0 ? (
-                        <span className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1 -right-1.5 h-2 w-2 rounded-full bg-[var(--aloft-critical-mark,var(--status-red))] ring-2 ring-[var(--surface-1)]"
+                        />
                       ) : null}
                     </span>
                     <span className="font-sans text-[10px] font-semibold">Alerts</span>
                   </button>
-                  )}
+                )}
 
-                  {!simple && (
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={companionVisible}
-                    onClick={toggleCompanion}
-                    aria-label={companionVisible ? "Hide companion" : "Show companion"}
-                    className={`flex flex-col items-center justify-center gap-1 rounded-xl border py-2 transition-colors ${
-                      companionVisible
-                        ? "border-[var(--accent-primary-mid)] bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]"
-                        : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <Sparkles size={17} strokeWidth={1.8} aria-hidden="true" />
-                    <span className="font-sans text-[10px] font-semibold">
-                      {companionVisible ? "Sylf On" : "Sylf Off"}
-                    </span>
-                  </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    aria-label="Logout"
-                    className="flex flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-text-muted hover:bg-rose-500/15 hover:text-rose-500 transition-colors"
-                  >
-                    <LogOut size={17} strokeWidth={1.8} aria-hidden="true" />
-                    <span className="font-sans text-[10px] font-semibold">Logout</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Logout"
+                  className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-transparent py-2 text-text-muted hover:bg-rose-500/15 hover:text-rose-500 transition-colors"
+                >
+                  <LogOut size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <span className="font-sans text-[10px] font-semibold">Logout</span>
+                </button>
               </div>
-            )}
+            </div>
+          </motion.div>
+        </>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Mobile notifications sheet reusing NotificationCard with safe-area padding
+ * and 44px touch targets for close and per-item dismiss controls.
+ */
+function MobileNotificationsSheet({
+  open,
+  notifications,
+  viewedUnreadIds,
+  onClose,
+  onClearAll,
+  onDismiss,
+  onNavigate,
+}: {
+  open: boolean;
+  notifications: SystemMessage[];
+  viewedUnreadIds: Set<number>;
+  onClose: () => void;
+  onClearAll: () => void;
+  onDismiss: (id: number) => void;
+  onNavigate: (href: string) => void;
+}) {
+  const reduced = useReducedMotion() ?? false;
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open ? (
+        <>
+          <motion.div
+            key="mobile-notifications-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: "none" }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-40 bg-bg-overlay/60 backdrop-blur-[2px] md:hidden"
+            aria-hidden="true"
+            onClick={onClose}
+          />
+          <motion.div
+            key="mobile-notifications-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Notifications"
+            data-testid="mobile-notifications-sheet"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: 24, pointerEvents: "none" }}
+            transition={MOTION_SPRING.popover}
+            style={{
+              backgroundColor: "var(--surface-1)",
+              borderTop: "max(1px, var(--aloft-border-float)) solid var(--aloft-border-color)",
+              boxShadow: "var(--aloft-shadow-float)",
+              paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
+              paddingLeft: "max(0.75rem, env(safe-area-inset-left, 0px))",
+              paddingRight: "max(0.75rem, env(safe-area-inset-right, 0px))",
+            }}
+            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[min(80dvh,34rem)] flex-col overflow-hidden rounded-t-[var(--aloft-radius-xl)] md:hidden"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--aloft-line,var(--border-subtle))] px-1 py-1.5 shrink-0">
+              <div className="flex items-center gap-2 pl-2 min-w-0">
+                <h2 className="font-sans text-sm font-semibold text-[var(--text-primary)]">
+                  Notifications
+                </h2>
+                {viewedUnreadIds.size > 0 && (
+                  <span className="rounded-full bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] px-1.5 py-px font-sans text-[10px] font-semibold tabular-nums text-[var(--aloft-accent-ink,var(--accent-text,var(--accent-primary)))]">
+                    {viewedUnreadIds.size} new
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onClearAll}
+                    className="min-h-11 px-2.5 rounded-xl text-xs font-sans font-medium text-[var(--text-muted)] hover:text-[var(--aloft-critical,var(--status-red))] transition-colors"
+                  >
+                    Clear all
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close notifications"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))]"
+                >
+                  <X className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar py-2 flex flex-col gap-1.5">
+              {notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 px-4 text-center">
+                  <Bell className="h-6 w-6 text-[var(--text-muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  <p className="text-sm font-medium text-[var(--text-secondary)]">All caught up</p>
+                </div>
+              ) : (
+                notifications.map((n) => (
+                  <NotificationCard
+                    key={n.id}
+                    notification={n}
+                    unread={!n.read || viewedUnreadIds.has(n.id)}
+                    onNavigate={onNavigate}
+                    onDismiss={onDismiss}
+                    mobile
+                  />
+                ))
+              )}
+            </div>
           </motion.div>
         </>
       ) : null}

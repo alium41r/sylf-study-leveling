@@ -18,12 +18,20 @@ export interface StudyRoomChatProps {
   partyId: number;
   members: FocusPartyMemberView[];
   currentUser: StudyRoomChatUser;
-  /** "overlay": invisible floating chat; "panel": same look, fills its container. */
+  /** "overlay": invisible floating chat; "panel": translucent glass/Aloft docked container. */
   variant: "overlay" | "panel";
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   /** Max height of the message list (px). Overlay only. Default 280. */
   maxVisibleHeight?: number;
+  /** Adapt text/input ink for readability over scenic image backdrops. */
+  scenic?: boolean;
+  /** Optional minimal header title for docked panel mode. */
+  panelTitle?: string;
+  /** Optional empty-state prompt when no messages exist yet. */
+  emptyMessage?: string;
+  /** Optional control (e.g. switch between docked panel and floating overlay). */
+  headerAction?: React.ReactNode;
   className?: string;
 }
 
@@ -60,6 +68,10 @@ export function StudyRoomChat({
   collapsed: collapsedProp,
   onCollapsedChange,
   maxVisibleHeight = 280,
+  scenic = false,
+  panelTitle,
+  emptyMessage,
+  headerAction,
   className,
 }: StudyRoomChatProps) {
   const reduceMotion = useReducedMotion();
@@ -191,6 +203,9 @@ export function StudyRoomChat({
       aria-live="polite"
       aria-label="Room chat"
     >
+      {visibleRuns.length === 0 && !collapsed && emptyMessage ? (
+        <p className={styles.empty}>{emptyMessage}</p>
+      ) : null}
       {visibleRuns.map((run) => {
         const isYou = run.senderId === currentUser.id;
         const name = isYou ? "You" : displayName(run.sender);
@@ -228,10 +243,21 @@ export function StudyRoomChat({
       style={rootStyle}
       aria-label="Study room chat"
       data-room-chat={isOverlay ? (collapsed ? "collapsed" : "open") : "panel"}
+      data-scenic={scenic ? "true" : undefined}
     >
+      {isOverlay && !collapsed && headerAction ? (
+        <div className={styles.overlayControls}>{headerAction}</div>
+      ) : null}
+      {!isOverlay && (panelTitle || headerAction) ? (
+        <header className={styles.panelHeader}>
+          <span className={styles.panelTitle}>{panelTitle ?? "Room chat"}</span>
+          {headerAction}
+        </header>
+      ) : null}
       {collapsed ? (
         <div className={styles.collapsedRow}>
           {visibleRuns.length > 0 ? <div className={styles.peek}>{messageList}</div> : null}
+          {headerAction}
           {chatButton}
         </div>
       ) : (

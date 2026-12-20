@@ -1,15 +1,20 @@
 .quickAdd {
-  margin: 18px 0 6px;
+  margin: 10px 0 12px;
 }
 .quickAdd form {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px 6px 15px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--aloft-radius-md);
-  background: var(--surface-1);
+  padding: 4px 6px 4px 14px;
+  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, var(--aloft-radius-md));
+  background: var(--aloft-sunken, var(--surface-2));
   color: var(--text-secondary);
+  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+.quickAddIcon {
+  flex-shrink: 0;
+  color: var(--text-muted);
 }
 .quickAdd input {
   flex: 1;
@@ -17,27 +22,44 @@
   border: 0;
   background: transparent;
   color: var(--text-primary);
-  padding: 10px 0;
+  font-family: var(--aloft-font-interface);
+  padding: 9px 0;
   font-size: 13px;
   outline: none;
 }
+.quickAddTimezone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  padding-inline: 6px;
+  flex-shrink: 0;
+}
 .quickAdd form:focus-within {
-  border-color: var(--accent-text);
+  border-color: var(--accent-primary-mid, var(--accent-text));
+  background: var(--surface-1);
   box-shadow: 0 0 0 2px var(--accent-primary-dim);
 }
 .quickAdd button {
   display: grid;
   place-items: center;
-  width: 35px;
-  height: 35px;
-  border-radius: var(--aloft-radius-md);
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
   background: var(--accent-primary);
   color: var(--accent-foreground);
   cursor: pointer;
+  transition: opacity 150ms ease, filter 150ms ease;
 }
 .quickAdd button:disabled {
-  background: var(--surface-2);
+  background: var(--surface-1);
   color: var(--text-muted);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
   cursor: default;
 }
 .quickAdd p,
@@ -45,6 +67,10 @@
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.6;
+}
+.quickAdd p[role="alert"] {
+  margin-top: 6px;
+  color: var(--status-red, var(--accent-text));
 }
 .scope,
 .check {
@@ -243,7 +269,7 @@
   padding: 2px;
   border-radius: calc(var(--aloft-radius-xl) * 1.5);
   border: 1px solid var(--border-subtle);
-  background: var(--surface-3);
+  background: var(--aloft-sunken, var(--surface-2));
   cursor: pointer;
 }
 .settingRow input::after {
@@ -609,8 +635,15 @@
   .timeEventContent {
     padding-right: 26px;
   }
+  .quickAddTimezone {
+    display: none;
+  }
   .quickAdd input {
-    font-size: 12px;
+    font-size: 14px;
+  }
+  .quickAdd button {
+    width: 40px;
+    height: 40px;
   }
 }
 .studyRecord {

@@ -189,7 +189,7 @@ export async function POST(req: NextRequest) {
       data: {
         userId: targetUser.id,
         type: "INFO",
-        content: `[FRIEND_REQUEST] **${senderLabel}** sent you a friend request.`,
+        content: `[FRIEND_REQUEST] ${senderLabel}\nSent you a friend request`,
       },
     }).catch(() => null);
 

@@ -109,11 +109,15 @@ export async function POST(
     }
 
     // 5. Milestone announcement (created only after the atomic claim succeeded)
+    const actualXp = Number(forgeResult.xp_awarded ?? 0).toLocaleString("en-US");
+    const actualSylph = Number(forgeResult.sylph_awarded ?? 0).toLocaleString("en-US");
+    const actualSp = Number(forgeResult.sp_awarded ?? 0);
+
     await prisma.systemMessage.create({
       data: {
         userId,
         type: "REWARD",
-        content: `**👑 APEX KEYSTONE FORGED: ${subject.name} (${subject.code})**\n\nYou have achieved 100% mastery across all 48 syllabus constellation nodes and minted 115 Subject SP.\n\nRewards Awarded: +5,000 XP • +500 Sylph • +${forgeResult.sp_awarded} SP.`,
+        content: `[APEX] ${subject.name} (${subject.code})\n+${actualXp} XP · +${actualSylph} Sylph · +${actualSp} SP`,
       },
     });
 

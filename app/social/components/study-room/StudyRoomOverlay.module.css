@@ -7,23 +7,43 @@
   color: var(--aloft-ink, var(--text-primary));
 }
 
-/* One soft veil behind the room bar, page dots and session bar instead of three boxes. It is tinted from the theme's own void
-   colour, so it reads as a shade of the scene in dark and light modes alike, and fades to nothing before the timer. */
+.root[data-scenic="true"] {
+  color-scheme: dark;
+  --aloft-ink: rgba(255, 255, 255, 0.96);
+  --aloft-ink-soft: rgba(255, 255, 255, 0.8);
+  --aloft-hover: rgba(255, 255, 255, 0.14);
+  --aloft-accent-ink: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 45%, #fff);
+  --aloft-line: rgba(255, 255, 255, 0.18);
+  --aloft-glass-fill: rgba(10, 12, 18, 0.56);
+  --aloft-float: rgba(16, 18, 26, 0.94);
+  --aloft-raised: rgba(255, 255, 255, 0.14);
+  color: var(--aloft-ink);
+}
+
+/* One soft veil behind the room bar instead of stacked boxes. */
 .root::before {
   content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: calc(max(env(safe-area-inset-top, 0px), 8px) + 160px);
+  height: calc(max(env(safe-area-inset-top, 0px), 8px) + 120px);
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--bg-void) 64%, transparent) 0%,
-    color-mix(in srgb, var(--bg-void) 40%, transparent) 45%,
-    color-mix(in srgb, var(--bg-void) 14%, transparent) 75%,
+    color-mix(in srgb, var(--bg-void) 58%, transparent) 0%,
+    color-mix(in srgb, var(--bg-void) 32%, transparent) 48%,
     transparent 100%
   );
   pointer-events: none;
+}
+
+.root[data-scenic="true"]::before {
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 8, 14, 0.6) 0%,
+    rgba(6, 8, 14, 0.28) 52%,
+    transparent 100%
+  );
 }
 
 .bar {
@@ -31,11 +51,11 @@
   top: max(env(safe-area-inset-top, 0px), 8px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(calc(100% - 24px), 620px);
+  width: min(calc(100% - 16px), 540px);
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
+  padding: 2px 4px;
   /* No container: the room bar floats on the top veil (.root::before) as plain text and icons. */
   border-radius: var(--aloft-radius-full, 999px);
   background: transparent;
@@ -158,7 +178,7 @@
 
 .toasts {
   position: absolute;
-  top: calc(max(env(safe-area-inset-top, 0px), 8px) + 84px);
+  top: calc(max(env(safe-area-inset-top, 0px), 8px) + 104px);
   left: 50%;
   transform: translateX(-50%);
   width: min(calc(100% - 24px), 420px);
@@ -183,6 +203,15 @@
   .strip { display: inline-flex; }
   .peopleLabel { display: inline; }
   .name { font-size: 1rem; }
+}
+
+@media (min-width: 1024px) {
+  .bar {
+    width: min(calc(100% - 420px), 560px);
+  }
+  .toasts {
+    top: calc(max(env(safe-area-inset-top, 0px), 8px) + 60px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

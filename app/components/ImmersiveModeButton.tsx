@@ -68,10 +68,10 @@ export function ImmersiveModeButton({
 
       case "focus-bar":
         return [
-          "inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-150 shrink-0",
+          "inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-150 shrink-0 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0",
           isExit
-            ? "bg-white/15 text-white border border-white/25"
-            : "text-white/75 hover:text-white hover:bg-white/10 border border-transparent",
+            ? "bg-accent-primary/15 text-accent-text border border-accent-primary/35"
+            : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/70 border border-transparent",
         ].join(" ");
 
       case "focus-party":

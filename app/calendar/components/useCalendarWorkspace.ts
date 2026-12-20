@@ -59,7 +59,8 @@ export function resolveVisibleCalendarMonths(dates: string[]): string[] {
 
 export function useCalendarWorkspace(
   userId: number,
-  dates: string[]
+  dates: string[],
+  extraMonths?: string[]
 ): CalendarWorkspaceData {
   const start = dates[0],
     end = addDays(dates[dates.length - 1], 1);
@@ -75,6 +76,15 @@ export function useCalendarWorkspace(
     () => setPersonalRevision((value) => value + 1),
     []
   );
+  const baseMonths = resolveVisibleCalendarMonths(dates);
+  const uniqueMonths = new Set(baseMonths);
+  if (extraMonths?.length) {
+    for (const month of extraMonths) {
+      if (month) uniqueMonths.add(month);
+    }
+  }
+  const visibleMonthsKey = [...uniqueMonths].sort().join(",");
+  const studyKey = `${userId}:${visibleMonthsKey}`;
   const key = `${userId}:${start}:${end}`;
   const [studyState, setStudyState] = useState<{
     key: string;
@@ -88,7 +98,6 @@ export function useCalendarWorkspace(
     data: PersonalCalendarData;
     error: string;
   }>({ key: "", revision: -1, data: { events: [], notes: [] }, error: "" });
-  const visibleMonthsKey = resolveVisibleCalendarMonths(dates).join(",");
   useEffect(() => {
     const controller = new AbortController(),
       epoch = getClientSessionEpoch();
@@ -109,7 +118,7 @@ export function useCalendarWorkspace(
             onUpdate: (updated) => {
               if (!updated || controller.signal.aborted || epoch !== getClientSessionEpoch()) return;
               setStudyState((previous) => {
-                if (previous.key !== key || previous.revision !== revision || index >= previous.data.length) {
+                if (previous.key !== studyKey || previous.revision !== revision || index >= previous.data.length) {
                   return previous;
                 }
                 const nextData = [...previous.data];
@@ -127,19 +136,19 @@ export function useCalendarWorkspace(
     )
       .then((data) => {
         if (!controller.signal.aborted && epoch === getClientSessionEpoch())
-          setStudyState({ key, revision, data, error: "" });
+          setStudyState({ key: studyKey, revision, data, error: "" });
       })
       .catch(() => {
         if (!controller.signal.aborted && epoch === getClientSessionEpoch())
           setStudyState((previous) => ({
-            key,
+            key: studyKey,
             revision,
-            data: previous.key === key ? previous.data : [],
+            data: previous.key === studyKey ? previous.data : [],
             error: "Study schedule could not be refreshed.",
           }));
       });
     return () => controller.abort();
-  }, [key, userId, visibleMonthsKey, revision]);
+  }, [studyKey, userId, visibleMonthsKey, revision]);
   useEffect(() => {
     const controller = new AbortController(),
       epoch = getClientSessionEpoch();
@@ -219,13 +228,13 @@ export function useCalendarWorkspace(
     return () => clearInterval(timer);
   }, [hasConnections, reloadPersonal]);
   const current = {
-    study: studyState.key === key ? studyState.data : [],
+    study: studyState.key === studyKey ? studyState.data : [],
     personal:
       personalState.key === key
         ? personalState.data
         : { events: [], notes: [] },
     errors: [
-      studyState.key === key ? studyState.error : "",
+      studyState.key === studyKey ? studyState.error : "",
       personalState.key === key ? personalState.error : "",
     ].filter(Boolean),
   };
@@ -250,7 +259,7 @@ export function useCalendarWorkspace(
   return {
     ...current,
     loading:
-      studyState.key !== key ||
+      studyState.key !== studyKey ||
       studyState.revision !== revision ||
       personalState.key !== key ||
       personalState.revision !== personalRevision,

@@ -13,6 +13,10 @@ import { useOptionalAloft } from "./aloft/AloftProvider";
 
 const TopRightBar = dynamic(() => import("./TopRightBar"), { ssr: false });
 const TimerSyncWorker = dynamic(() => import("./TimerSyncWorker"), { ssr: false });
+const MinimizedFocusRoomCard = dynamic(
+  () => import("./MinimizedFocusRoomCard").then((m) => m.MinimizedFocusRoomCard),
+  { ssr: false }
+);
 
 const SessionInviteToast = dynamic(
   () => import("./SessionInviteToast").then((m) => m.SessionInviteToast),
@@ -70,6 +74,7 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const isPublicAuthRoute =
     pathname === "/" || pathname === "/login" || pathname === "/register";
+  const isFocusPartyRoute = pathname?.startsWith("/focus-party") ?? false;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -107,6 +112,7 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
               {user && !isPublicAuthRoute ? <AcousticsDynamicIsland /> : null}
               {user && !isPublicAuthRoute ? <SessionInviteToast /> : null}
               {user && !isPublicAuthRoute ? <SessionEndToast /> : null}
+              {user && !isPublicAuthRoute && !isFocusPartyRoute ? <MinimizedFocusRoomCard /> : null}
               {user && !isPublicAuthRoute ? <TopRightBar /> : null}
             </ProfileModalProvider>
           </SettingsProvider>

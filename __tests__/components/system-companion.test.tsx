@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemAIProvider } from "@/app/components/system/SystemAIProvider";
 import Sidebar from "@/app/components/Sidebar";
+import { CompanionCard } from "@/app/settings/appearance/components/CompanionCard";
 import type { UserStats } from "@/app/components/AuthProvider";
 
 const state = vi.hoisted(() => ({
@@ -9,6 +10,7 @@ const state = vi.hoisted(() => ({
   pathname: "/goals",
   searchParams: new URLSearchParams(),
   reducedMotion: false,
+  simple: false,
   push: vi.fn(),
 }));
 
@@ -37,6 +39,12 @@ vi.mock("@/lib/client-data-cache", async (importOriginal) => {
 vi.mock("@/lib/client-prefetch", () => ({
   prefetchRouteData: vi.fn(),
 }));
+vi.mock("@/app/components/super-simple", () => ({
+  useSuperSimple: () => ({ simple: state.simple, setSimple: vi.fn() }),
+}));
+vi.mock("@/app/hooks/useSocialUnreadIndicator", () => ({
+  useSocialUnreadIndicator: () => ({ hasUnread: false, count: 0 }),
+}));
 vi.mock("@/app/components/AiPlannerModal", () => ({ AiPlannerModal: () => null }));
 vi.mock("@/app/components/system/SystemOverlay", () => ({
   default: ({ open, onClose }: { open: boolean; onClose: () => void }) => open ? (
@@ -60,7 +68,12 @@ vi.mock("framer-motion", async () => {
 });
 
 function App({ mobile = false, onClose = vi.fn() } = {}) {
-  return <SystemAIProvider><Sidebar mobile={mobile} onCloseMobile={onClose} /></SystemAIProvider>;
+  return (
+    <SystemAIProvider>
+      <CompanionCard />
+      <Sidebar mobile={mobile} onCloseMobile={onClose} />
+    </SystemAIProvider>
+  );
 }
 const companion = () => document.querySelector("[data-sylf-companion]");
 const findLauncher = () => screen.findByRole("button", { name: /Ask Sylvie/ });
@@ -71,6 +84,7 @@ beforeEach(() => {
   state.pathname = "/goals";
   state.searchParams = new URLSearchParams();
   state.reducedMotion = false;
+  state.simple = false;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => [] })));
 });
 afterEach(() => {
@@ -84,7 +98,9 @@ describe("Floating System companion", () => {
     render(<App />);
     const fab = await findLauncher();
     expect(companion()).toHaveAttribute("data-expression", "NEUTRAL");
-    expect(screen.getByRole("switch", { name: "Hide companion" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Show companion" })).toHaveAttribute("aria-checked", "true");
+    // The toggle lives in Appearance (CompanionCard), not in the Sidebar rail.
+    expect(document.querySelector("[data-spaces-rail] [role='switch']")).toBeNull();
     fireEvent.click(fab);
     expect(await screen.findByRole("dialog", { name: "Sylvie" })).toBeInTheDocument();
     expect(companion()).not.toBeInTheDocument();
@@ -111,7 +127,7 @@ describe("Floating System companion", () => {
   it("remembers visibility across visits and keeps different accounts isolated", async () => {
     const view = render(<App />);
     await findLauncher();
-    fireEvent.click(screen.getByRole("switch", { name: "Hide companion" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show companion" }));
     expect(localStorage.getItem("sylf:companion-visible:1")).toBe("false");
     expect(companion()).not.toBeInTheDocument();
     view.unmount();
@@ -150,21 +166,30 @@ describe("Floating System companion", () => {
     expect(companion()).not.toBeInTheDocument();
   });
 
-  it("keeps the toggle usable without storage and closes the mobile drawer", async () => {
+  it("keeps the toggle usable without storage and hides the card in Super Simple or without provider", async () => {
     vi.spyOn(localStorage, "getItem").mockImplementation(() => { throw new Error("Storage blocked"); });
     vi.spyOn(localStorage, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
-    const onClose = vi.fn();
-    render(<App mobile onClose={onClose} />);
+    const view = render(<App mobile />);
     await findLauncher();
-    const mobileSwitch = screen.getByRole("switch", { name: "Hide companion" });
-    expect(mobileSwitch).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(mobileSwitch);
+    const companionSwitch = screen.getByRole("switch", { name: "Show companion" });
+    expect(companionSwitch).toHaveAttribute("aria-checked", "true");
+    // The toggle is no longer rendered inside the legacy mobile drawer.
+    expect(document.querySelector("[data-spaces-drawer] [role='switch']")).toBeNull();
+    fireEvent.click(companionSwitch);
     expect(companion()).not.toBeInTheDocument();
-    expect(onClose).toHaveBeenCalledOnce();
-    const hiddenSwitch = screen.getByRole("switch", { name: "Show companion" });
-    expect(hiddenSwitch).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(hiddenSwitch);
+    expect(companionSwitch).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(companionSwitch);
     await waitFor(() => expect(companion()).toBeInTheDocument());
+
+    state.simple = true;
+    view.rerender(<App mobile />);
+    expect(screen.queryByRole("switch", { name: "Show companion" })).toBeNull();
+    expect(companion()).not.toBeInTheDocument();
+
+    state.simple = false;
+    view.unmount();
+    const { container } = render(<CompanionCard />);
+    expect(container.firstChild).toBeNull();
   });
 
   it("respects reduced motion while retaining the expression change", async () => {

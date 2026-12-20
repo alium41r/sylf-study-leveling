@@ -27,9 +27,14 @@ export async function GET(req: NextRequest) {
       where: {
         userId,
         conversation: {
-          NOT: {
-            name: { startsWith: SYLF_CHANNEL_CONVO_PREFIX },
-          },
+          OR: [
+            { name: null },
+            {
+              NOT: {
+                name: { startsWith: SYLF_CHANNEL_CONVO_PREFIX },
+              },
+            },
+          ],
         },
       },
       include: {
@@ -47,6 +52,7 @@ export async function GET(req: NextRequest) {
                     avatarUrl: true,
                     activeAvatar: true,
                     activeFrame: true,
+                    characterConfig: true,
                     lastSeenAt: true,
                   },
                 },
@@ -95,6 +101,7 @@ export async function GET(req: NextRequest) {
           avatarUrl: toCompactUserMediaUrl(p.user.id, "avatar", p.user.avatarUrl),
           activeAvatar: p.user.activeAvatar || "class_scholar",
           activeFrame: p.user.activeFrame || "frame_default",
+          characterConfig: p.user.characterConfig ?? null,
           isOnline: p.user.lastSeenAt ? p.user.lastSeenAt >= twoMinAgo : false,
         })),
         lastMessage: lastMessage
@@ -199,11 +206,17 @@ export async function POST(req: NextRequest) {
       const existingDM = await prisma.conversation.findFirst({
         where: {
           isGroup: false,
-          participants: {
-            every: {
-              userId: { in: [userId, otherId] },
+          AND: [
+            { participants: { some: { userId } } },
+            { participants: { some: { userId: otherId } } },
+            {
+              participants: {
+                every: {
+                  userId: { in: [userId, otherId] },
+                },
+              },
             },
-          },
+          ],
         },
         include: {
           participants: true,

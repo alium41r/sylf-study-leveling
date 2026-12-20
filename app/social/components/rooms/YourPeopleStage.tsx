@@ -4,9 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
-  ChevronUp,
   Flame,
-  Link2,
   MessageSquare,
   Plus,
   Search,
@@ -18,7 +16,6 @@ import type {
   SocialFriend,
   SocialFriendRequest,
   StoryItem,
-  StudyServer,
 } from "@/lib/social-rooms";
 import { extractProfileStyle } from "@/lib/profile-style";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
@@ -40,7 +37,6 @@ export interface YourPeopleStageProps {
   friends: SocialFriend[];
   requests: SocialFriendRequest[];
   stories: StoryItem[];
-  servers: StudyServer[];
   hasActiveParty?: boolean;
   /** Optional shared 1 Hz timestamp from SocialRoomsContext (`useSocialStudyNow()`). */
   nowMs?: number;
@@ -50,9 +46,6 @@ export interface YourPeopleStageProps {
   onAddFriend: () => void;
   onNewStory: () => void;
   onViewStory: (storyId: string) => void;
-  onCreateServer: () => void;
-  onJoinServerWithInvite: () => void;
-  onSelectServer?: (serverId: string) => void;
   onAcceptRequest: (requestId: number) => void;
   onDeclineRequest: (requestId: number) => void;
   onMessageFriend: (friendId: number) => void;
@@ -88,7 +81,6 @@ export function YourPeopleStage({
   friends,
   requests,
   stories,
-  servers,
   hasActiveParty = false,
   nowMs: externalNowMs,
   actionLoadingRequestId = null,
@@ -97,9 +89,6 @@ export function YourPeopleStage({
   onAddFriend,
   onNewStory,
   onViewStory,
-  onCreateServer,
-  onJoinServerWithInvite,
-  onSelectServer,
   onAcceptRequest,
   onDeclineRequest,
   onMessageFriend,
@@ -109,8 +98,6 @@ export function YourPeopleStage({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [sortBy, setSortBy] = useState<SortBy>("ACTIVE");
   const [filterQuery, setFilterQuery] = useState("");
-  const [serversCollapsed, setServersCollapsed] = useState(false);
-  const [serversDismissed, setServersDismissed] = useState(false);
   const { studyWith, pendingFriendId, error: studyError, clearError } = useStudyWithFriend();
 
   const anyStudying = useMemo(() => friends.some((f) => f.isStudying), [friends]);
@@ -390,7 +377,7 @@ export function YourPeopleStage({
                       avatarUrl={currentUser?.avatarUrl}
                       name={selfDisplayName}
                       username={currentUser?.username}
-                      size={50}
+                      size={48}
                       style={extractProfileStyle(currentUser?.characterConfig)}
                       compact
                       fallbackClassName={styles.avatarFallback}
@@ -439,7 +426,7 @@ export function YourPeopleStage({
                             avatarUrl={story.authorAvatarUrl}
                             name={story.authorName}
                             username={story.authorUsername}
-                            size={46}
+                            size={44}
                             style={extractProfileStyle(
                               story.authorId === currentUser?.id
                                 ? currentUser?.characterConfig
@@ -462,92 +449,6 @@ export function YourPeopleStage({
             })}
           </div>
         </div>
-
-        {/* Empty-Server Box (or compact collapsible strip when servers exist) */}
-        {servers.length === 0 ? (
-          <div className={styles.emptyServerBox} data-simple-hide>
-            <p className={styles.emptyServerText}>
-              You&apos;re not in a server yet. Make one, or get someone to invite you.
-            </p>
-            <div className={styles.emptyServerActions}>
-              <button
-                type="button"
-                onClick={onCreateServer}
-                className={styles.btnAccent}
-              >
-                <Plus size={15} />
-                <span>Create a server</span>
-              </button>
-              <button
-                type="button"
-                onClick={onJoinServerWithInvite}
-                className={styles.btnSecondary}
-              >
-                <Link2 size={14} />
-                <span>Join with an invite</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          !serversDismissed && (
-            <div className={styles.compactServerStrip} data-simple-hide>
-              <div className="flex items-center gap-2 flex-wrap min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setServersCollapsed((prev) => !prev)}
-                  className={styles.btnGhost}
-                  aria-expanded={!serversCollapsed}
-                >
-                  {serversCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                  <span>
-                    Your servers ({servers.length})
-                  </span>
-                </button>
-
-                {!serversCollapsed &&
-                  servers.slice(0, 6).map((srv) => (
-                    <button
-                      key={srv.id}
-                      type="button"
-                      onClick={() => onSelectServer?.(srv.id)}
-                      className={styles.filterPill}
-                    >
-                      {srv.icon && <span aria-hidden="true">{srv.icon}</span>}
-                      <span>{srv.name}</span>
-                    </button>
-                  ))}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onCreateServer}
-                  className={styles.btnGhost}
-                >
-                  <Plus size={13} />
-                  <span>New</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onJoinServerWithInvite}
-                  className={styles.btnGhost}
-                >
-                  <Link2 size={13} />
-                  <span>Join</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setServersDismissed(true)}
-                  className={styles.sectionPlusBtn}
-                  aria-label="Dismiss servers strip"
-                  title="Dismiss"
-                >
-                  <X size={13} />
-                </button>
-              </div>
-            </div>
-          )
-        )}
 
         {/* Friends Roster or Empty State */}
         {friends.length === 0 ? (

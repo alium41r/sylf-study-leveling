@@ -14,6 +14,7 @@ import { prefetchRouteData } from "@/lib/client-prefetch";
 import { simpleDestinationsFor } from "@/lib/super-simple";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { useSettings } from "./SettingsContext";
+import { useSocialUnreadIndicator } from "@/app/hooks/useSocialUnreadIndicator";
 import { SpaceGlyph } from "./spaces/SpaceGlyph";
 import { DESTINATION_ICONS } from "./Sidebar";
 
@@ -45,6 +46,7 @@ export default function MobileBottomNav({
   const reduced = useReducedMotion() ?? false;
   const { simple } = useSuperSimple();
   const { openSettings } = useSettings();
+  const socialUnread = useSocialUnreadIndicator(userId);
   const destinations = simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources });
   const inDev = spaceInDevelopment(space);
 
@@ -132,6 +134,13 @@ export default function MobileBottomNav({
                       }`}
                     >
                       {DESTINATION_ICONS[destination.id]}
+                      {destination.id === "social" && socialUnread.hasUnread ? (
+                        <span
+                          aria-hidden="true"
+                          data-testid="social-unread-dot"
+                          className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] ring-2 ring-[var(--surface-1)]"
+                        />
+                      ) : null}
                       {destination.adminOnly ? (
                         <span
                           aria-hidden="true"
@@ -141,6 +150,9 @@ export default function MobileBottomNav({
                     </span>
                     <span className="max-w-full truncate font-sans text-[10px] font-bold leading-none tracking-tight">
                       {destination.label}
+                      {destination.id === "social" && socialUnread.hasUnread ? (
+                        <span className="sr-only"> Unread messages or pings</span>
+                      ) : null}
                     </span>
                   </Link>
                 );

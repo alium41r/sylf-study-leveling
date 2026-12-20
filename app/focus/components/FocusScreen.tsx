@@ -25,6 +25,11 @@ import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
 import {
+  FocusRoomShellContext,
+  useFocusRoomShell,
+  type SharedFocusBackgroundState,
+} from "./FocusSessionBar";
+import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
   resolveTimerPlacement,
 } from "@/lib/focus-timer-customization";
@@ -99,10 +104,14 @@ function FocusContent({
   onTimerEvent,
   endRedirect,
   onReset,
-}: FocusScreenProps & { onReset?: () => void }) {
+  focusBg,
+}: FocusScreenProps & { onReset?: () => void; focusBg: SharedFocusBackgroundState }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const roomShell = useFocusRoomShell();
+  const isRoomVariant = variant === "room" || roomShell.isRoom;
+  const suppressBackground = Boolean(roomShell.suppressBackground);
   // Embedded in a study room the page never leaves for /timer, so there is nothing to prefetch.
   useEffect(() => { if (!embedded) router.prefetch?.("/timer"); }, [router, embedded]);
 
@@ -118,8 +127,6 @@ function FocusContent({
   const lowPower = useFocusLowPower();
   useEffect(() => applyFocusLowPowerAttribute(lowPower), [lowPower]);
 
-  // Focus Background Atmosphere Engine (Phase 2)
-  const focusBg = useFocusBackground();
   // The person's Focus timer layout from System Hub → Backdrops.
   const soloSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).solo;
   const soloPlacement = useMemo(
@@ -145,9 +152,10 @@ function FocusContent({
   const subjectName = searchParams.get("subjectName") || "Focus Session";
   const questId = searchParams.get("questId");
 
-  const legacyCacheKey = `runningTimerState_${subjectId || "general"}_${questId || "none"}`;
+  const roomStoragePrefix = isRoomVariant ? `room_${roomShell.roomId ?? "active"}_` : "";
+  const legacyCacheKey = `runningTimerState_${roomStoragePrefix}${subjectId || "general"}_${questId || "none"}`;
   const cacheKey = `${legacyCacheKey}_${user?.id}`;
-  const timerKey = `runningTimerSeconds_${subjectId || "general"}_${questId || "none"}_${user?.id}`;
+  const timerKey = `runningTimerSeconds_${roomStoragePrefix}${subjectId || "general"}_${questId || "none"}_${user?.id}`;
 
   // Single-writer tab leadership: only the PRIMARY tab creates sessions and
   // flushes; mirror tabs display the synced epoch state read-only. Explicit
@@ -388,8 +396,11 @@ function FocusContent({
     });
 
     // Load persisted epoch snapshot (new format) or a legacy cache entry.
+    // Study rooms never fall back to the solo legacy cache key so solo timers cannot pollute room clocks.
     try {
-      const savedState = localStorage.getItem(cacheKey) ?? localStorage.getItem(legacyCacheKey);
+      const savedState = isRoomVariant
+        ? localStorage.getItem(cacheKey)
+        : (localStorage.getItem(cacheKey) ?? localStorage.getItem(legacyCacheKey));
       if (savedState) {
         const parsed = JSON.parse(savedState);
         if (parsed.ownerId && parsed.ownerId !== user?.id) return;
@@ -1466,6 +1477,14 @@ function FocusContent({
   // Navigation may need an uncached route while offline. The focus room still
   // closes immediately and gives the student a usable terminal screen.
   const { simple } = useSuperSimple();
+  const roomShellProviderValue = useMemo(
+    () => ({
+      ...roomShell,
+      isRoom: isRoomVariant,
+      isScenic: !focusBg.isClassic,
+    }),
+    [roomShell, isRoomVariant, focusBg.isClassic]
+  );
 
   if (isEnding && simple) return (
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
@@ -1483,11 +1502,12 @@ function FocusContent({
   );
 
   return (
+    <FocusRoomShellContext.Provider value={roomShellProviderValue}>
     <FocusToolsProvider subjectName={subjectName} questTitle={questData?.title}>
       <div
         data-focus-workspace="true"
         data-focus-variant={variant}
-        className="h-full w-full max-h-[100dvh] flex flex-col justify-between items-center pt-3 pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+3.5rem)] sm:py-8 px-3 sm:px-4 select-none relative overflow-hidden bg-bg-void text-text-primary transition-colors duration-500 touch-none overscroll-none"
+        className={`h-full w-full max-h-[100dvh] flex flex-col justify-between items-center pt-3 pb-[calc(var(--mobile-bottom-nav-height,0px)+env(safe-area-inset-bottom,0px)+3.5rem)] sm:py-8 px-3 sm:px-4 select-none relative overflow-hidden ${suppressBackground ? "bg-transparent" : "bg-bg-void"} text-text-primary transition-colors duration-500 touch-none overscroll-none`}
         style={{
           // Embedded: the parent (room pager) provides the size.
           height: embedded ? "100%" : "100dvh",
@@ -1498,17 +1518,19 @@ function FocusContent({
           overscrollBehavior: "none",
         }}
       >
-      {/* Background Atmosphere Engine (z-0) */}
-      <FocusBackgroundRenderer
-        activeBackground={focusBg.activeBackground}
-        isClassic={focusBg.isClassic}
-        phase={phase}
-        layoutKey={soloPlacement.layoutKey}
-        onImageError={focusBg.onImageDeliveryError}
-        dim={soloPlacement.dim}
-        blur={soloPlacement.blur}
-        timerAlign={soloPlacement.align}
-      />
+      {/* Background Atmosphere Engine (z-0); hoisted by StudyRoomScreen when suppressBackground is true */}
+      {!suppressBackground ? (
+        <FocusBackgroundRenderer
+          activeBackground={focusBg.activeBackground}
+          isClassic={focusBg.isClassic}
+          phase={phase}
+          layoutKey={soloPlacement.layoutKey}
+          onImageError={focusBg.onImageDeliveryError}
+          dim={soloPlacement.dim}
+          blur={soloPlacement.blur}
+          timerAlign={soloPlacement.align}
+        />
+      ) : null}
 
       {/* Mirror-tab notice: another tab is the single writer for this
           session. Display stays synced; the next explicit action here
@@ -1698,21 +1720,27 @@ function FocusContent({
         />
       </div>
     </FocusToolsProvider>
+    </FocusRoomShellContext.Provider>
   );
+}
+
+function SoloFocusBgContent(props: FocusScreenProps & { onReset?: () => void }) {
+  const focusBg = useFocusBackground();
+  return <FocusContent {...props} focusBg={focusBg} />;
 }
 
 function FocusRoute(props: FocusScreenProps) {
   const params = useSearchParams();
+  const roomShell = useFocusRoomShell();
   // Bumped when a session ends with endRedirect={null}: remounting FocusContent is the same
   // fresh start a new visit gets (finishSession already cleared the cache and journal).
   const [resetNonce, setResetNonce] = useState(0);
-  return (
-    <FocusContent
-      key={`${params.get("subjectId") ?? "general"}:${params.get("questId") ?? "none"}:${resetNonce}`}
-      {...props}
-      onReset={() => setResetNonce((n) => n + 1)}
-    />
-  );
+  const key = `${params.get("subjectId") ?? "general"}:${params.get("questId") ?? "none"}:${resetNonce}`;
+  const onReset = () => setResetNonce((n) => n + 1);
+  if (roomShell.sharedFocusBg) {
+    return <FocusContent key={key} {...props} onReset={onReset} focusBg={roomShell.sharedFocusBg} />;
+  }
+  return <SoloFocusBgContent key={key} {...props} onReset={onReset} />;
 }
 
 export function FocusScreen(props: FocusScreenProps = {}) {

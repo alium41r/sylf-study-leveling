@@ -107,7 +107,7 @@ export default function StudyScheduleModal({
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-border-subtle">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-accent-dim border border-accent-mid/30 flex items-center justify-center text-accent-light shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--accent-primary-dim)] border border-[var(--accent-primary-mid)] flex items-center justify-center text-[var(--accent-text)] shrink-0">
               <svg
                 className="w-5 h-5"
                 fill="none"
@@ -139,7 +139,7 @@ export default function StudyScheduleModal({
             onClick={onClose}
             disabled={isSaving}
             aria-label="Close study schedule"
-            className="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
+            className="w-9 h-9 rounded-xl bg-[var(--aloft-sunken,var(--surface-2))] hover:bg-[var(--aloft-hover,var(--surface-raised))] border border-[var(--border-subtle)] flex items-center justify-center transition-colors cursor-pointer text-text-muted hover:text-text-primary"
           >
             <X size={16} />
           </button>
@@ -173,7 +173,7 @@ export default function StudyScheduleModal({
             <div className="flex items-center justify-between">
               <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-sans flex items-center gap-2">
                 <svg
-                  className="w-4 h-4 text-accent-light"
+                  className="w-4 h-4 text-[var(--accent-text)]"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -183,7 +183,7 @@ export default function StudyScheduleModal({
                 </svg>
                 Daily Focus Target
               </label>
-              <span className="font-mono font-bold text-base sm:text-lg text-accent-text-light px-3 py-0.5 rounded-full bg-accent-dim border border-accent-mid/30">
+              <span className="font-mono tabular-nums font-bold text-base sm:text-lg text-[var(--accent-text)] px-3 py-0.5 rounded-full bg-[var(--accent-primary-dim)] border border-[var(--accent-primary-mid)]">
                 {goalHours > 0
                   ? `${goalHours}h ${goalMins > 0 ? `${goalMins}m` : ""}`
                   : `${goalMins}m`}{" "}
@@ -230,7 +230,7 @@ export default function StudyScheduleModal({
             <div className="flex items-center justify-between">
               <label className="text-sm font-bold text-text-primary uppercase tracking-wider font-sans flex items-center gap-2">
                 <svg
-                  className="w-4 h-4 text-accent-light"
+                  className="w-4 h-4 text-[var(--accent-text)]"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -266,9 +266,9 @@ export default function StudyScheduleModal({
                     aria-label={d.full + " rest day"}
                     aria-pressed={isSelected}
                     onClick={() => toggleRestDay(d.id)}
-                    className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl transition-all border ${
+                    className={`flex flex-col items-center justify-center min-h-[48px] py-2.5 px-1 rounded-xl transition-all border ${
                       isSelected
-                        ? "bg-accent-dim border-accent-primary text-accent-light font-bold shadow-sm"
+                        ? "bg-[var(--accent-primary-dim)] border-[var(--accent-primary)] text-[var(--accent-text)] font-bold shadow-sm"
                         : "bg-bg-shadow hover:bg-bg-abyss border-border-subtle text-text-muted hover:text-text-primary"
                     }`}
                   >
@@ -278,7 +278,7 @@ export default function StudyScheduleModal({
                     <div className="mt-1 flex items-center justify-center">
                       {isSelected ? (
                         <svg
-                          className="w-3 h-3 text-accent-light"
+                          className="w-3 h-3 text-[var(--accent-text)]"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"

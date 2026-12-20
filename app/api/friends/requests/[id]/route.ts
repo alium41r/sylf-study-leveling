@@ -68,7 +68,7 @@ export async function PATCH(
           data: {
             userId: friendRequest.senderId,
             type: "INFO",
-            content: `[FRIEND_REQUEST] **${receiverLabel}** accepted your friend request. You are now study friends!`,
+            content: `[FRIEND_REQUEST] ${receiverLabel}\nAccepted your request`,
           },
         }),
       ]);

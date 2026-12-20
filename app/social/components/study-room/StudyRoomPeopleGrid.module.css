@@ -61,6 +61,25 @@
 }
 .cell { display: block; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 210px; }
 
+.root[data-scenic="true"] {
+  color-scheme: dark;
+  --aloft-ink: rgba(255, 255, 255, 0.96);
+  --aloft-ink-soft: rgba(255, 255, 255, 0.78);
+  --aloft-ink-faint: rgba(255, 255, 255, 0.62);
+  --aloft-line: rgba(255, 255, 255, 0.16);
+  --aloft-line-strong: rgba(255, 255, 255, 0.28);
+  --aloft-raised: rgba(255, 255, 255, 0.12);
+  --aloft-hover: rgba(255, 255, 255, 0.14);
+  --aloft-accent-wash: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 22%, rgba(12, 16, 24, 0.45));
+  --aloft-accent-ink: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 45%, #fff);
+  --aloft-accent-line: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 55%, rgba(255, 255, 255, 0.25));
+  color: var(--aloft-ink);
+}
+
+.scrollFlush {
+  padding-top: 16px;
+}
+
 .card {
   position: relative;
   display: flex;
@@ -69,18 +88,34 @@
   gap: 6px;
   width: 100%;
   padding: 18px 12px 14px;
-  background: var(--aloft-plane, var(--surface-1));
-  border: 1px solid var(--aloft-line, var(--border-subtle));
+  background: color-mix(in srgb, var(--aloft-plane, var(--surface-1)) 72%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 80%, transparent);
   border-radius: var(--aloft-radius-lg, 16px);
   box-shadow: var(--aloft-shadow-plane, none);
   color: inherit;
   font: inherit;
   text-align: center;
+  transition: background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
+    border-color var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
+}
+.root[data-scenic="true"] .card {
+  background: rgba(12, 15, 22, 0.48);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 .cardButton { cursor: pointer; -webkit-tap-highlight-color: transparent; min-height: var(--aloft-control-touch, 44px); }
-.cardButton:hover { background: var(--aloft-hover, var(--surface-2)); }
+.cardButton:hover { background: color-mix(in srgb, var(--aloft-hover, var(--surface-2)) 82%, transparent); }
+.root[data-scenic="true"] .cardButton:hover { background: rgba(18, 22, 32, 0.62); }
 .cardButton:focus-visible { outline: 2px solid var(--aloft-accent, var(--accent-primary)); outline-offset: 2px; }
-.cardSelf { border-color: var(--aloft-accent-line, var(--aloft-line)); background: var(--aloft-accent-wash, var(--aloft-plane)); }
+.cardSelf {
+  border-color: var(--aloft-accent-line, var(--aloft-line));
+  background: color-mix(in srgb, var(--aloft-accent-wash, var(--aloft-plane)) 72%, transparent);
+}
+.root[data-scenic="true"] .cardSelf {
+  background: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 18%, rgba(12, 15, 22, 0.56));
+  border-color: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 55%, rgba(255, 255, 255, 0.25));
+}
 
 .rank {
   position: absolute;
@@ -164,8 +199,15 @@
   padding: 20px;
   text-align: center;
   color: var(--aloft-ink-soft, var(--text-secondary));
+  background: color-mix(in srgb, var(--aloft-plane, var(--surface-1)) 60%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px dashed var(--aloft-line, var(--border-subtle));
   border-radius: var(--aloft-radius-lg, 16px);
+}
+.root[data-scenic="true"] .empty {
+  background: rgba(12, 15, 22, 0.42);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 .emptyTitle { margin: 0; font-weight: 600; color: var(--aloft-ink, var(--text-primary)); }
 .emptyText { margin: 0 0 6px; font-size: 0.875rem; }

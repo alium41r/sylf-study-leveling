@@ -15,8 +15,6 @@ import {
   X,
   Users,
   UserPlus,
-  Bell,
-  BellOff,
   LogOut,
   ExternalLink,
   Check,
@@ -141,7 +139,6 @@ export function ChatDetailsDrawer({
     () => false
   );
   const { openProfile } = useProfileModal();
-  const [isMuted, setIsMuted] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [groupNameInput, setGroupNameInput] = useState(conversation.name || "");
   const [isEditingAvatar, setIsEditingAvatar] = useState(false);
@@ -460,29 +457,6 @@ export function ChatDetailsDrawer({
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>VIEW PUBLIC PROFILE</span>
                     </button>
-                  </div>
-
-                  {/* Settings & Options */}
-                  <div className="p-4 rounded-2xl bg-[var(--aloft-plane,var(--surface-1,var(--bg-abyss)))] border border-[var(--aloft-line,var(--border-subtle))] flex flex-col gap-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5 text-[var(--aloft-ink,var(--text-primary))] text-xs font-bold font-['Rajdhani']">
-                        {isMuted ? <BellOff className="w-4 h-4 text-[var(--aloft-critical,var(--status-red))]" /> : <Bell className="w-4 h-4 text-[color:var(--aloft-accent-ink,var(--accent-text-light))]" />}
-                        <span>Mute Notifications</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsMuted((prev) => !prev)}
-                        className={`w-10 h-6 rounded-full transition-colors relative p-0.5 ${
-                          isMuted ? "bg-[var(--aloft-accent,var(--accent-primary))]" : "bg-[var(--aloft-sunken,var(--surface-2))] border border-[var(--aloft-line,var(--border-subtle))]"
-                        }`}
-                      >
-                        <div
-                          className={`w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
-                            isMuted ? "translate-x-4" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
-                    </div>
                   </div>
                 </div>
               )}

@@ -9,7 +9,16 @@
   font-family: var(--aloft-font-interface, inherit);
 }
 
+.viewport[data-scenic="true"] {
+  color-scheme: dark;
+  --aloft-ink: rgba(255, 255, 255, 0.96);
+  --aloft-ink-soft: rgba(255, 255, 255, 0.78);
+  --aloft-ink-faint: rgba(255, 255, 255, 0.62);
+}
+
 .track {
+  position: relative;
+  z-index: 1;
   display: flex;
   width: 200%;
   height: 100%;
@@ -30,47 +39,19 @@
   transform: translateZ(0);
 }
 
-/* ─── Dots ─── */
-.dots {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-}
-.dotHit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-}
-.dotHit:focus-visible { outline: 2px solid var(--aloft-accent, var(--accent)); border-radius: 50%; }
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--aloft-ink, var(--text-primary)) 45%, transparent);
-  transition: width var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
-    background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
-}
-.dotActive { width: 18px; border-radius: var(--aloft-radius-full, 999px); background: var(--aloft-accent, var(--accent)); }
-.dotsFloating {
-  position: absolute;
-  z-index: 30;
-  top: calc(max(env(safe-area-inset-top, 0px), 8px) + 56px);
-  left: 50%;
-  transform: translateX(-50%);
-}
-.dotsHidden { display: none; }
 .srOnly {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-/* ─── Page 2 ─── */
+/* ─── Page 2 ("Your room" / People View over shared backdrop) ─── */
 .people {
   position: relative;
   display: flex;
@@ -78,17 +59,38 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: var(--aloft-ground, var(--bg-void));
+  background: transparent;
 }
+
+.people[data-scenic="true"] {
+  color-scheme: dark;
+  --aloft-ink: rgba(255, 255, 255, 0.96);
+  --aloft-ink-soft: rgba(255, 255, 255, 0.8);
+  --aloft-ink-faint: rgba(255, 255, 255, 0.62);
+  --aloft-line: rgba(255, 255, 255, 0.16);
+  --aloft-hover: rgba(255, 255, 255, 0.14);
+  --aloft-accent-ink: color-mix(in srgb, var(--aloft-accent, var(--accent-primary)) 45%, #fff);
+  --aloft-accent-wash: rgba(255, 255, 255, 0.12);
+  color: var(--aloft-ink);
+}
+
 .peopleBar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: max(env(safe-area-inset-top, 0px), 8px) 12px 8px;
-  border-bottom: 1px solid var(--aloft-line, var(--border-subtle));
-  background: var(--aloft-plane, var(--bg-panel));
+  gap: 10px;
+  padding: max(env(safe-area-inset-top, 0px), 8px) 12px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 60%, transparent);
+  background: color-mix(in srgb, var(--aloft-plane, var(--bg-panel)) 60%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
+
+.people[data-scenic="true"] .peopleBar {
+  background: rgba(8, 10, 16, 0.42);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
 .backBtn {
   flex: 0 0 auto;
   display: inline-flex;
@@ -96,9 +98,9 @@
   gap: 2px;
   min-height: 44px;
   padding: 0 12px 0 6px;
-  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 80%, transparent);
   border-radius: var(--aloft-radius-full, 999px);
-  background: var(--aloft-accent-wash, transparent);
+  background: color-mix(in srgb, var(--aloft-accent-wash, transparent) 80%, transparent);
   color: var(--aloft-accent-ink, var(--text-primary));
   font: inherit;
   font-size: 0.8125rem;
@@ -107,36 +109,121 @@
 }
 .backBtn:hover { background: var(--aloft-hover, var(--bg-hover)); }
 .backBtn:focus-visible { outline: 2px solid var(--aloft-accent, var(--accent)); outline-offset: 2px; }
-.peopleTitle {
+
+.peopleIdentity {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.peopleTitle {
   margin: 0;
   font-family: var(--aloft-font-voice, inherit);
   font-size: 1rem;
   font-weight: 600;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.peopleMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.peopleMetaDot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--aloft-positive, var(--status-green));
 }
 
 .peopleBody {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  position: relative;
 }
+
 .gridWrap {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.chatColumn { display: none; }
+
+.chatColumn {
+  display: none;
+}
+
+.chatModeBtn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 80%, transparent);
+  border-radius: var(--aloft-radius-full, 999px);
+  background: color-mix(in srgb, var(--aloft-raised, var(--bg-panel)) 55%, transparent);
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
+    color var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
+}
+.chatModeBtn:hover {
+  background: var(--aloft-hover, var(--bg-hover));
+  color: var(--aloft-ink, var(--text-primary));
+}
+.chatModeBtn:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent));
+  outline-offset: 2px;
+}
+
+.people[data-scenic="true"] .chatModeBtn {
+  background: rgba(12, 16, 24, 0.48);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.85);
+}
+.people[data-scenic="true"] .chatModeBtn:hover {
+  background: rgba(12, 16, 24, 0.72);
+  color: #fff;
+}
+
+.peopleOverlayChat {
+  --study-chat-bottom-offset: calc(12px + env(safe-area-inset-bottom, 0px));
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+}
 
 .emptyAction {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
-  border: 1px solid var(--aloft-line, var(--border-subtle)); border-radius: var(--aloft-radius-full, 999px);
-  background: var(--aloft-raised, var(--bg-panel)); color: var(--aloft-ink, var(--text-primary));
-  font: inherit; font-size: 0.875rem; cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-full, 999px);
+  background: var(--aloft-raised, var(--bg-panel));
+  color: var(--aloft-ink, var(--text-primary));
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.emptyAction:hover {
+  background: var(--aloft-hover, var(--bg-hover));
 }
 
 .chatFab {
@@ -168,16 +255,30 @@
   flex-direction: column;
   padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   border-radius: var(--aloft-radius-xl, 24px) var(--aloft-radius-xl, 24px) 0 0;
-  background: var(--aloft-float, var(--bg-panel));
+  background: color-mix(in srgb, var(--aloft-float, var(--bg-panel)) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--aloft-line, var(--border-subtle));
   box-shadow: var(--aloft-shadow-float, none);
   min-height: 0;
 }
+.people[data-scenic="true"] .sheet {
+  background: rgba(12, 15, 22, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.16);
+}
 .sheetClose {
   align-self: flex-end;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px; margin: -6px -6px 0 0;
-  border: 0; border-radius: 50%; background: transparent; color: var(--aloft-ink-soft, var(--text-secondary)); cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -6px -6px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--aloft-ink-soft, var(--text-secondary));
+  cursor: pointer;
 }
 .sheet > :last-child { flex: 1 1 auto; min-height: 0; }
 
@@ -190,28 +291,24 @@
   .chatColumn {
     display: flex;
     flex-direction: column;
-    flex: 0 0 340px;
+    flex: 0 0 348px;
     min-height: 0;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)) 8px;
-    border-left: 1px solid var(--aloft-line, var(--border-subtle));
   }
   .chatColumn > * { flex: 1 1 auto; min-height: 0; }
   .chatFab { display: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dot { transition: none; }
+/* ─── Page 1 stacking ───
+   With PagerDots removed, desktop only needs room for the single top bar.
+   On narrow screens (< 1024px) FocusSessionBar sits right-aligned directly below the room bar. */
+:global([data-focus-workspace][data-focus-variant="room"]) {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 64px);
 }
 
-/* ─── Page 1 stacking ───
-   The room bar (top) and the page dots under it are drawn over the embedded Focus page, so the page's own session bar starts below
-   both instead of covering them. Attribute pair beats the workspace's own padding utilities and the phone padding in classic-simple. */
-:global([data-focus-workspace][data-focus-variant="room"]) {
-  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 88px);
-}
-@media (max-height: 520px) and (orientation: landscape) {
+@media (max-width: 1023px) {
   :global([data-focus-workspace][data-focus-variant="room"]) {
-    padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 84px);
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 100px);
   }
 }
 
@@ -222,9 +319,4 @@
     visibility: hidden;
     pointer-events: none;
   }
-}
-
-/* Super Simple hides the page dots (the room bar's people button still opens page 2), so the session bar moves up into their space. */
-:global(html[data-simple="on"] [data-focus-workspace][data-focus-variant="room"]) {
-  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 64px);
 }

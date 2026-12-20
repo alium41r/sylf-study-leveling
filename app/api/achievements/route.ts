@@ -133,7 +133,7 @@ export async function POST(request: Request) {
           data: {
             userId,
             type: "REWARD",
-            content: `[ACHIEVEMENT] Unlocked: **${ach.title}**! Claimed +${ach.reward.amount} ${ach.reward.type}.`,
+            content: `[ACHIEVEMENT] ${ach.title}\n+${ach.reward.amount} ${ach.reward.type}`,
           },
         })
         .catch(() => null);

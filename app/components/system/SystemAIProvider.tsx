@@ -66,6 +66,10 @@ export function useSystemAI(): SystemAIContextValue {
   return ctx;
 }
 
+export function useOptionalSystemAI(): SystemAIContextValue | null {
+  return useContext(SystemAIContext) ?? null;
+}
+
 export function SystemAIProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user } = useAuth();

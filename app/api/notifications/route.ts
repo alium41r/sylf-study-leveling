@@ -16,7 +16,6 @@ const NOTIFICATION_TYPES = [
   "SYSTEM",
   "INFO",
   "QUEST",
-  "DAILY_BRIEFING",
 ] as const;
 
 /**
@@ -67,7 +66,7 @@ export async function GET(req: NextRequest) {
               createdAt: true,
             },
             orderBy: { createdAt: "desc" },
-            take: 50,
+            take: 100,
           })
           .then((rows) => ({ ok: true as const, rows }))
           .catch((error: unknown) => ({ ok: false as const, error })),
@@ -150,9 +149,31 @@ export async function DELETE(req: NextRequest) {
     }
 
     const userId = payload.userId as number;
+    const idParam = req.nextUrl.searchParams.get("id");
 
-    // Delete all notifications for the user (chat transcripts excluded —
-    // clearing notifications must never wipe AI chat history)
+    // Delete a single owned non-briefing notification when ?id=<number> is supplied
+    if (idParam !== null) {
+      const parsedId = Number(idParam);
+      if (!/^\d+$/.test(idParam) || !Number.isSafeInteger(parsedId) || parsedId <= 0) {
+        return NextResponse.json({ error: "Invalid notification id" }, { status: 400, headers: NO_STORE_HEADERS });
+      }
+
+      const deleted = await prisma.systemMessage.deleteMany({
+        where: {
+          ...notificationWhere(userId),
+          id: parsedId,
+        },
+      });
+
+      if (deleted.count === 0) {
+        return NextResponse.json({ error: "Notification not found" }, { status: 404, headers: NO_STORE_HEADERS });
+      }
+
+      return NextResponse.json({ success: true, deletedId: parsedId }, { status: 200, headers: NO_STORE_HEADERS });
+    }
+
+    // Delete all visible non-briefing notifications for the user (chat transcripts
+    // and DAILY_BRIEFING rows excluded).
     await prisma.systemMessage.deleteMany({
       where: notificationWhere(userId),
     });

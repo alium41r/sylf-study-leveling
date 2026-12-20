@@ -14,6 +14,11 @@ import {
   readCachedJSON,
   subscribeClientCache,
 } from "@/lib/client-data-cache";
+import {
+  DEFAULT_NOTIFICATION_PREFERENCES,
+  sanitizeNotificationPreferences,
+  type NotificationPreferences,
+} from "@/lib/notification-preferences";
 
 interface Invite {
   id: number;
@@ -40,6 +45,48 @@ export function SessionInviteToast() {
   const userId = user?.id;
   const { simple } = useSuperSimple();
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [groupAlertsAllowed, setGroupAlertsAllowed] = useState<boolean>(() => {
+    const cached = readCachedJSON<{ preferences?: NotificationPreferences }>("/api/notifications/preferences", { staleMs: 120_000 });
+    const prefs = cached?.preferences ? sanitizeNotificationPreferences(cached.preferences) : DEFAULT_NOTIFICATION_PREFERENCES;
+    return prefs.masterEnabled && prefs.groupActivity;
+  });
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const loadPrefs = (forceFresh = false) => {
+      void fetchCachedJSON<{ preferences?: NotificationPreferences }>(
+        "/api/notifications/preferences",
+        { credentials: "include" },
+        {
+          ttlMs: 30_000,
+          staleMs: 120_000,
+          forceFresh,
+          onUpdate: (data) => {
+            if (!cancelled && data?.preferences) {
+              const prefs = sanitizeNotificationPreferences(data.preferences);
+              setGroupAlertsAllowed(prefs.masterEnabled && prefs.groupActivity);
+            }
+          },
+        }
+      )
+        .then((data) => {
+          if (!cancelled && data?.preferences) {
+            const prefs = sanitizeNotificationPreferences(data.preferences);
+            setGroupAlertsAllowed(prefs.masterEnabled && prefs.groupActivity);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadPrefs(false);
+    const handlePrefsUpdate = () => loadPrefs(true);
+    window.addEventListener("notification-preferences-updated", handlePrefsUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("notification-preferences-updated", handlePrefsUpdate);
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) {
@@ -192,7 +239,7 @@ export function SessionInviteToast() {
     }
   };
 
-  const visibleInvites = userId ? invites : [];
+  const visibleInvites = userId && groupAlertsAllowed ? invites : [];
 
   return (
     <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3 pointer-events-none">

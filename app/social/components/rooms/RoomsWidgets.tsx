@@ -3,7 +3,6 @@
 import React, { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
-  Flame,
   HeadphoneOff,
   Headphones,
   LayoutGrid,
@@ -759,10 +758,6 @@ export function NowBoxWidget({
 }) {
   const {
     studyingFriendsCount,
-    hasActiveParty,
-    activePartyName,
-    activePartyMemberCount,
-    openFocusPartyView,
     openFriendsView,
     arrangeActive,
   } = useSocialRooms();
@@ -773,44 +768,20 @@ export function NowBoxWidget({
     <button
       type="button"
       className={`${styles.nowBoxWidget} ${isVertical ? styles.nowBoxVertical : ""}`}
-      title={
-        hasActiveParty
-          ? `Focus Room: ${activePartyName ?? "Your room"}`
-          : `${studyingFriendsCount} friends studying now`
-      }
+      title={`${studyingFriendsCount} friends studying now`}
       onClick={() => {
         if (arrangeActive) return;
-        if (hasActiveParty) {
-          openFocusPartyView();
-        } else {
-          openFriendsView();
-        }
+        openFriendsView();
       }}
     >
-      {hasActiveParty ? (
-        <>
-          <Flame size={14} style={{ color: "var(--sr-accent-ink)", flexShrink: 0 }} />
-          {!compact && (
-            <span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 140 }}>
-              {activePartyName || "Focus Room"}
-            </span>
-          )}
-          <span className={styles.tabular} style={{ fontSize: 11.5, color: "var(--sr-ink-soft)" }}>
-            {activePartyMemberCount} live
-          </span>
-        </>
-      ) : (
-        <>
-          <span className={styles.nowBoxPulse} aria-hidden="true" />
-          <span className={styles.tabular} style={{ fontWeight: 600 }}>
-            {studyingFriendsCount}
-          </span>
-          {!compact && !isVertical && (
-            <span style={{ color: "var(--sr-ink-soft)", whiteSpace: "nowrap" }}>
-              studying now
-            </span>
-          )}
-        </>
+      <span className={styles.nowBoxPulse} aria-hidden="true" />
+      <span className={styles.tabular} style={{ fontWeight: 600 }}>
+        {studyingFriendsCount}
+      </span>
+      {!compact && !isVertical && (
+        <span style={{ color: "var(--sr-ink-soft)", whiteSpace: "nowrap" }}>
+          studying now
+        </span>
       )}
     </button>
   );

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useEffect, useRef, lazy, Suspense, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useState, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Bell, NotebookPen, LibraryBig, LogOut, Sprout, UserRound } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Bell, NotebookPen, LibraryBig, LogOut, Sprout, UserRound, X } from "lucide-react";
 import { SylvieIcon, ObjectiveTargetIcon } from "@/app/components/icons";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
 import { useProfileModal } from "./ProfileModalContext";
+import { useSocialUnreadIndicator } from "@/app/hooks/useSocialUnreadIndicator";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { MOTION_SPRING } from "@/lib/motion";
-import { useSystemAI } from "./system/SystemAIProvider";
+import { formatSystemNotification, type NotificationTone } from "@/lib/notification-preferences";
 import { apiFetch } from "@/lib/api-transport";
 import {
   fetchCachedJSON,
@@ -39,14 +40,135 @@ import { useSpaces, useSpaceShortcuts } from "./spaces/useSpaces";
 import { SpacesSwitcher, SWITCHER_CONTROL, SWITCHER_TOP } from "./spaces/SpacesSwitcher";
 import { SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
-const MarkdownRenderer = lazy(() => import("./MarkdownRenderer"));
-
 export interface SystemMessage {
   id: number;
   content: string;
   type: string;
   read: boolean;
   createdAt: string;
+}
+
+export const NOTIFICATION_TONE_CLASSES: Record<NotificationTone, string> = {
+  accent:
+    "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] text-[var(--aloft-accent-ink,var(--accent-text,var(--accent-primary)))] border-[var(--aloft-accent-line,var(--accent-primary-mid))]",
+  success:
+    "bg-[var(--aloft-positive-wash,var(--status-green-dim))] text-[var(--aloft-positive,var(--status-green))] border-[color-mix(in_oklab,var(--aloft-positive,var(--status-green))_30%,transparent)]",
+  warning:
+    "bg-[var(--aloft-caution-wash,var(--status-gold-dim))] text-[var(--aloft-caution,var(--status-gold))] border-[color-mix(in_oklab,var(--aloft-caution,var(--status-gold))_30%,transparent)]",
+  danger:
+    "bg-[var(--aloft-critical-wash,var(--status-red-dim))] text-[var(--aloft-critical,var(--status-red))] border-[color-mix(in_oklab,var(--aloft-critical,var(--status-red))_30%,transparent)]",
+  neutral:
+    "bg-[var(--aloft-sunken,var(--surface-2))] text-[var(--aloft-ink-soft,var(--text-secondary))] border-[var(--aloft-line,var(--border-subtle))]",
+};
+
+export function formatNotificationTime(iso: string, nowMs = Date.now()): string {
+  const date = new Date(iso);
+  const time = date.getTime();
+  if (Number.isNaN(time)) return "";
+  const diffSec = Math.max(0, Math.floor((nowMs - time) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const now = new Date(nowMs);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const dayDiff = Math.round((startOfToday - startOfDate) / 86_400_000);
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24 && dayDiff === 0) return `${diffHr}h`;
+  if (dayDiff === 1) return "Yesterday";
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function NotificationCard({
+  notification,
+  unread,
+  onNavigate,
+  onDismiss,
+  mobile = false,
+}: {
+  notification: SystemMessage;
+  unread: boolean;
+  onNavigate: (href: string) => void;
+  onDismiss: (id: number) => void;
+  mobile?: boolean;
+}) {
+  const formatted = formatSystemNotification(notification);
+  const toneClass = NOTIFICATION_TONE_CLASSES[formatted.tone] ?? NOTIFICATION_TONE_CLASSES.neutral;
+  const timestamp = formatNotificationTime(notification.createdAt);
+
+  const body = (
+    <div className="min-w-0 flex-1 text-left">
+      <div className="flex items-center gap-1.5 mb-0.5">
+        {unread ? (
+          <span
+            aria-label="Unread"
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--aloft-accent,var(--accent-primary))]"
+          />
+        ) : null}
+        <span
+          className={`inline-flex items-center rounded-[var(--aloft-radius-sm,6px)] border px-1.5 py-px font-sans text-[10px] font-semibold uppercase tracking-wider leading-tight ${toneClass}`}
+        >
+          {formatted.label}
+        </span>
+        {timestamp ? (
+          <span className="ml-auto shrink-0 font-sans text-[10px] tabular-nums text-[var(--text-muted)]">
+            {timestamp}
+          </span>
+        ) : null}
+      </div>
+      <p className="truncate font-sans text-[13px] font-semibold leading-snug text-[var(--text-primary)]">
+        {formatted.title}
+      </p>
+      {formatted.detail ? (
+        <p className="truncate font-sans text-xs leading-snug text-[var(--text-secondary)] mt-0.5">
+          {formatted.detail}
+        </p>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div
+      data-notification-id={notification.id}
+      data-unread={unread ? "true" : "false"}
+      className={`group relative flex items-center gap-1 rounded-[var(--aloft-radius-md,10px)] border transition-colors ${
+        unread
+          ? "bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
+          : "bg-transparent border-transparent hover:bg-[var(--aloft-hover,var(--surface-2))]"
+      } ${mobile ? "min-h-11 pl-3 pr-0.5 py-2" : "pl-2.5 pr-1 py-2"}`}
+    >
+      {formatted.href ? (
+        <button
+          type="button"
+          onClick={() => onNavigate(formatted.href!)}
+          className="flex min-w-0 flex-1 items-center text-left cursor-pointer rounded-[var(--aloft-radius-sm,6px)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))]"
+        >
+          {body}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center">{body}</div>
+      )}
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDismiss(notification.id);
+        }}
+        aria-label={`Dismiss ${formatted.title}`}
+        title="Dismiss"
+        className={`flex shrink-0 items-center justify-center rounded-[var(--aloft-radius-sm,6px)] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-raised)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] ${
+          mobile
+            ? "h-11 w-11"
+            : "h-7 w-7 opacity-60 group-hover:opacity-100 focus-visible:opacity-100"
+        }`}
+      >
+        <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
 const svgIcon = (d: string) => (
@@ -76,41 +198,6 @@ export const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
   locker: svgIcon("M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"),
   shop: svgIcon("M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"),
 };
-
-export function classifyNotification(n: SystemMessage) {
-  const content = n.content || "";
-  let label = n.type || "SYSTEM";
-  let style = "bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30";
-  if (content.includes("[FRIEND_REQUEST]") || content.toLowerCase().includes("friend request")) {
-    label = "FRIEND REQUEST";
-    style = "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30";
-  } else if (content.includes("[GROUP_ADDED]") || content.toLowerCase().includes("added you to the group")) {
-    label = "GROUP";
-    style = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-  } else if (content.includes("[DIRECT_MESSAGE]") || content.toLowerCase().includes("direct message")) {
-    label = "DIRECT MESSAGE";
-    style = "bg-sky-500/15 text-sky-700 dark:text-sky-400 border-sky-500/30";
-  } else if (content.includes("[GROUP_CHAT]") || content.toLowerCase().includes("group chat")) {
-    label = "GROUP CHAT";
-    style = "bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/30";
-  } else if (content.includes("[ACHIEVEMENT]") || n.type === "REWARD") {
-    label = "ACHIEVEMENT";
-    style = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-  } else if (n.type === "LEVEL_UP" || content.toLowerCase().includes("level up")) {
-    label = "LEVEL UP";
-    style = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-  } else if (n.type === "STREAK" || content.toLowerCase().includes("streak")) {
-    label = "STREAK";
-    style = "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30";
-  } else if (n.type === "QUEST" || content.toLowerCase().includes("quest")) {
-    label = "QUEST";
-    style = "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400 border-cyan-500/30";
-  } else if (n.type === "WARNING") {
-    label = "ALERT";
-    style = "bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30";
-  }
-  return { label, style, clean: content.replace(/^\[[A-Z_]+\]\s*/, "") };
-}
 
 /** Hover and keyboard-focus label for the rail's icon-only controls. */
 function RailTooltip({ children, tone = "default" }: { children: ReactNode; tone?: "default" | "danger" }) {
@@ -149,12 +236,14 @@ function SpaceRail({
   destinations,
   active,
   userId,
+  socialHasUnread,
 }: {
   space: SpaceId;
   direction: number;
   destinations: SpaceDestination[];
   active: SpaceDestination | null;
   userId: number | undefined;
+  socialHasUnread: boolean;
 }) {
   const reduced = useReducedMotion() ?? false;
   const index = active ? destinations.findIndex((destination) => destination.id === active.id) : -1;
@@ -194,12 +283,22 @@ function SpaceRail({
               }`}
             >
               {DESTINATION_ICONS[destination.id]}
+              {destination.id === "social" && socialHasUnread ? (
+                <span
+                  aria-hidden="true"
+                  data-testid="social-unread-dot"
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] ring-2 ring-[var(--surface-1)]"
+                />
+              ) : null}
               {destination.adminOnly ? (
                 <span aria-hidden="true" className="absolute -right-1 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
               ) : null}
             </span>
             <span className="max-w-full truncate font-sans text-[11px] font-bold leading-none tracking-normal">
               {destination.label}
+              {destination.id === "social" && socialHasUnread ? (
+                <span className="sr-only"> Unread messages or pings</span>
+              ) : null}
               {destination.adminOnly ? <span className="sr-only"> (admin)</span> : null}
             </span>
           </Link>
@@ -231,10 +330,11 @@ interface SidebarProps {
 
 export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout, refreshStats } = useAuth();
   const { openSettings } = useSettings();
   const { openProfile } = useProfileModal();
-  const { companionVisible, toggleCompanion } = useSystemAI();
+  const socialUnread = useSocialUnreadIndicator(user?.id);
   const reduced = useReducedMotion() ?? false;
   const isAdmin = Boolean(user?.isAdmin);
   // Approved students open the library; others who may ask for it see the entry too, which leads to the request screen.
@@ -300,22 +400,41 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
 
   const [notifications, setNotifications] = useState<SystemMessage[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [viewedUnreadIds, setViewedUnreadIds] = useState<Set<number>>(() => new Set());
   const notifRef = useRef<HTMLDivElement>(null);
+  const notifButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Close notifications on click outside (Desktop dropdown only)
+  const closeNotifications = (restoreFocus = false) => {
+    setShowNotifications(false);
+    setViewedUnreadIds(new Set());
+    if (restoreFocus) {
+      notifButtonRef.current?.focus();
+    }
+  };
+
+  // Close notifications on click outside or Escape (Desktop dropdown only)
   useEffect(() => {
-    if (mobile) return; // On mobile, notification panel stays open until user presses BACK button
+    if (mobile || !showNotifications) return;
 
     function handleClickOutside(event: MouseEvent) {
       if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
         setShowNotifications(false);
+        setViewedUnreadIds(new Set());
       }
     }
-    if (showNotifications) {
-      document.addEventListener("mousedown", handleClickOutside);
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setShowNotifications(false);
+        setViewedUnreadIds(new Set());
+        notifButtonRef.current?.focus();
+      }
     }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [showNotifications, mobile]);
 
@@ -492,40 +611,87 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
 
   const handleOpenNotifications = async () => {
     const willOpen = !showNotifications;
-    setShowNotifications(willOpen);
-    if (willOpen) {
-      const seq = ++notifRequestSeqRef.current;
-      try {
-        if (unreadCount > 0) {
-          const patchRes = await apiFetch("/api/notifications", {
-            method: "PATCH",
-            credentials: "include",
-          });
-          if (patchRes.ok && seq === notifRequestSeqRef.current) {
-            setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-            patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
-              Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
-            );
-            invalidateClientCache("/api/notifications");
-            invalidateClientKeys([
-              "/api/dashboard/bootstrap",
-              ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
-            ]);
-          }
-        }
-
-        const fresh = await fetchCachedJSON<SystemMessage[]>(
-          "/api/notifications",
-          {},
-          { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
-        );
-        if (seq === notifRequestSeqRef.current && Array.isArray(fresh)) {
-          setNotifications(fresh);
-        }
-      } catch (e) {
-        console.error(e);
-      }
+    if (!willOpen) {
+      closeNotifications(false);
+      return;
     }
+
+    const unreadSnapshot = new Set(notifications.filter((n) => !n.read).map((n) => n.id));
+    setViewedUnreadIds(unreadSnapshot);
+    setShowNotifications(true);
+
+    const seq = ++notifRequestSeqRef.current;
+    try {
+      if (unreadSnapshot.size > 0) {
+        const patchRes = await apiFetch("/api/notifications", {
+          method: "PATCH",
+          credentials: "include",
+        });
+        if (patchRes.ok && seq === notifRequestSeqRef.current) {
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+            Array.isArray(prev) ? prev.map((n) => ({ ...n, read: true })) : []
+          );
+          invalidateClientCache("/api/notifications");
+          invalidateClientKeys([
+            "/api/dashboard/bootstrap",
+            ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+          ]);
+        }
+      }
+
+      const fresh = await fetchCachedJSON<SystemMessage[]>(
+        "/api/notifications",
+        {},
+        { ttlMs: 5_000, staleMs: 30_000, forceFresh: true }
+      );
+      if (seq === notifRequestSeqRef.current && Array.isArray(fresh)) {
+        setNotifications(fresh);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const handleDismissNotification = async (id: number) => {
+    const previous = notifications;
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+    setViewedUnreadIds((prev) => {
+      if (!prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    patchClientCache<SystemMessage[]>("/api/notifications", (prev) =>
+      Array.isArray(prev) ? prev.filter((n) => n.id !== id) : []
+    );
+
+    try {
+      const res = await apiFetch(`/api/notifications?id=${encodeURIComponent(String(id))}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        setNotifications(previous);
+        patchClientCache<SystemMessage[]>("/api/notifications", () => previous);
+        return;
+      }
+      invalidateClientCache("/api/notifications");
+      invalidateClientKeys([
+        "/api/dashboard/bootstrap",
+        ...(user?.id ? [`dashboard_bootstrap:${user.id}`] : []),
+      ]);
+    } catch (e) {
+      console.error(e);
+      setNotifications(previous);
+      patchClientCache<SystemMessage[]>("/api/notifications", () => previous);
+    }
+  };
+
+  const handleNavigateNotification = (href: string) => {
+    closeNotifications(false);
+    if (mobile && onCloseMobile) onCloseMobile();
+    router.push(href);
   };
 
   const handleClearNotifications = async () => {
@@ -537,6 +703,7 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
       });
       if (!res.ok || seq !== notifRequestSeqRef.current) return;
       setNotifications([]);
+      setViewedUnreadIds(new Set());
       patchClientCache<SystemMessage[]>("/api/notifications", () => []);
       invalidateClientCache("/api/notifications");
       invalidateClientKeys([
@@ -562,43 +729,17 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
     </span>
   );
 
-  const renderNotificationItems = (compact: boolean) =>
-    notifications.map((n, idx) => {
-      const { label, style, clean } = classifyNotification(n);
-      return compact ? (
-        <div key={n.id}>
-          <div className={`p-2.5 rounded-lg text-sm transition-colors ${!n.read ? "bg-accent-primary-dim" : "bg-transparent hover:bg-bg-shadow/50"}`}>
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${style}`}>{label}</span>
-              <span className="text-[10px] font-mono text-text-muted">{new Date(n.createdAt).toLocaleDateString()}</span>
-            </div>
-            <div className="text-text-primary text-xs leading-relaxed">
-              <Suspense fallback={<span>{clean}</span>}>
-                <MarkdownRenderer content={clean} compact />
-              </Suspense>
-            </div>
-          </div>
-          {idx < notifications.length - 1 && <hr className="border-border-subtle my-1 mx-1" />}
-        </div>
-      ) : (
-        <div
-          key={n.id}
-          className={`p-3 rounded-xl border transition-colors ${
-            !n.read ? "bg-accent-primary-dim/20 border-accent-primary-mid/40 shadow-sm" : "bg-bg-abyss/70 border-border-subtle"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className={`text-[9px] font-bold tracking-wider px-2 py-0.5 rounded border ${style}`}>{label}</span>
-            <span className="text-[10px] font-mono text-text-muted">{new Date(n.createdAt).toLocaleDateString()}</span>
-          </div>
-          <div className="text-text-primary text-xs leading-relaxed">
-            <Suspense fallback={<span>{clean}</span>}>
-              <MarkdownRenderer content={clean} compact />
-            </Suspense>
-          </div>
-        </div>
-      );
-    });
+  const renderNotificationItems = (isMobileView: boolean) =>
+    notifications.map((n) => (
+      <NotificationCard
+        key={n.id}
+        notification={n}
+        unread={!n.read || viewedUnreadIds.has(n.id)}
+        onNavigate={handleNavigateNotification}
+        onDismiss={handleDismissNotification}
+        mobile={isMobileView}
+      />
+    ));
 
   const footButton = (active: boolean) =>
     `w-11 h-11 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary ${
@@ -607,69 +748,96 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         : "border-transparent text-[var(--sidebar-fg,var(--text-secondary))] hover:bg-[var(--surface-raised)] hover:border-[var(--border-subtle)] hover:text-[var(--accent-text,var(--accent-primary))]"
     }`;
 
+  const unreadBadgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
+
   // Reusable notification button & dropdown renderer
   const renderNotificationButton = () => (
     <div className={`relative pointer-events-auto ${showNotifications ? "z-50" : "z-10"} group`} ref={notifRef}>
       <button
+        ref={notifButtonRef}
+        type="button"
         className={
           mobile
-            ? `w-10 h-10 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
+            ? `relative w-10 h-10 flex items-center justify-center rounded-2xl border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-primary shadow-sm ${
                 showNotifications
                   ? "border-2 border-accent-primary text-[var(--accent-text,var(--accent-primary))] bg-accent-primary/20"
                   : "border-[var(--border-subtle)] bg-[var(--surface-2)] hover:bg-[var(--surface-raised)] text-[var(--sidebar-fg,var(--text-secondary))] hover:text-[var(--accent-text,var(--accent-primary))] hover:border-accent-primary/50"
               }`
-            : footButton(showNotifications)
+            : `relative ${footButton(showNotifications)}`
         }
         onClick={handleOpenNotifications}
-        aria-label="Notifications"
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
         aria-expanded={showNotifications}
+        aria-haspopup="dialog"
       >
         <Bell className="w-5 h-5" strokeWidth={1.7} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
+          <span
+            aria-hidden="true"
+            data-testid="notifications-unread-badge"
+            className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--aloft-critical-mark,var(--status-red))] px-1 font-sans text-[10px] font-bold leading-none text-white ring-2 ring-[var(--surface-1)]"
+          >
+            {unreadBadgeLabel}
+          </span>
         )}
       </button>
 
-      {!mobile && !showNotifications && <RailTooltip>Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}</RailTooltip>}
+      {!mobile && !showNotifications && <RailTooltip>Notifications {unreadCount > 0 ? `(${unreadBadgeLabel})` : ""}</RailTooltip>}
 
       {/* ─── Notifications Dropdown (Desktop Only) ────────── */}
       <AnimatePresence>
         {!mobile && showNotifications && (
           <motion.div
+            role="dialog"
+            aria-label="Notifications"
             initial={{ opacity: 0, scale: 0.95, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 6, pointerEvents: "none" }}
             transition={MOTION_SPRING.popover}
-            className="absolute bottom-0 left-full ml-3 w-80 max-h-96 overflow-y-auto rounded-[var(--aloft-radius-xl)] p-4 custom-scrollbar z-[100] border border-[var(--border-subtle)]"
+            className="absolute bottom-0 left-full ml-3 flex w-[340px] max-w-[calc(100vw-6rem)] max-h-[min(28rem,calc(100dvh-2rem))] flex-col overflow-hidden rounded-[var(--aloft-radius-xl)] z-[100]"
             style={{
               transformOrigin: "bottom left",
               backgroundColor: "var(--surface-1)",
-              boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--border-subtle)",
+              border: "max(1px, var(--aloft-border-float)) solid var(--aloft-border-color)",
+              boxShadow: "var(--aloft-shadow-float)",
             }}
           >
-            <div className="flex items-center justify-between pb-2 mb-2 border-b border-border-subtle">
-              <h3 className="text-xs tracking-widest text-accent-light font-sans font-bold uppercase">SYSTEM NOTIFICATIONS</h3>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-[var(--aloft-line,var(--border-subtle))] bg-[var(--surface-1)]">
+              <div className="flex items-center gap-2 min-w-0">
+                <h3 className="text-xs font-sans font-semibold tracking-wide text-[var(--text-primary)]">
+                  Notifications
+                </h3>
+                {viewedUnreadIds.size > 0 && (
+                  <span className="rounded-full bg-[var(--aloft-accent-wash,var(--accent-primary-dim))] px-1.5 py-px font-sans text-[10px] font-semibold tabular-nums text-[var(--aloft-accent-ink,var(--accent-text,var(--accent-primary)))]">
+                    {viewedUnreadIds.size} new
+                  </span>
+                )}
+              </div>
               {notifications.length > 0 && (
                 <button
+                  type="button"
                   onClick={handleClearNotifications}
-                  className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-sans"
+                  className="text-[11px] font-sans font-medium text-[var(--text-muted)] hover:text-[var(--aloft-critical,var(--status-red))] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] rounded px-1.5 py-0.5"
                 >
-                  CLEAR ALL
+                  Clear all
                 </button>
               )}
             </div>
-            {notifications.length === 0 ? (
-              <p className="text-xs text-text-muted p-4 text-center">No recent messages.</p>
-            ) : (
-              <div className="flex flex-col gap-1.5">{renderNotificationItems(true)}</div>
-            )}
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2">
+              {notifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center gap-1.5 py-10 px-4 text-center">
+                  <Bell className="h-5 w-5 text-[var(--text-muted)]" strokeWidth={1.6} aria-hidden="true" />
+                  <p className="text-xs font-medium text-[var(--text-secondary)]">All caught up</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1">{renderNotificationItems(false)}</div>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
     </div>
   );
-
-  const companionLabel = companionVisible ? "Hide companion" : "Show companion";
 
   if (mobile) {
     const viewedDestinations = destinationsFor(viewed.space, { isAdmin, resources });
@@ -810,10 +978,22 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                   {selected ? (
                     <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full bg-[var(--accent-primary)] shadow-[0_0_8px_var(--accent-primary)]" />
                   ) : null}
-                  <span className={`flex h-6 w-6 items-center justify-center ${selected ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))]"}`}>
+                  <span className={`relative flex h-6 w-6 items-center justify-center ${selected ? "text-[var(--accent-text,var(--accent-primary))]" : "text-[var(--sidebar-fg,var(--text-secondary))]"}`}>
                     {DESTINATION_ICONS[destination.id]}
+                    {destination.id === "social" && socialUnread.hasUnread ? (
+                      <span
+                        aria-hidden="true"
+                        data-testid="social-unread-dot"
+                        className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[var(--aloft-accent,var(--accent-primary))] ring-2 ring-[var(--surface-1)]"
+                      />
+                    ) : null}
                   </span>
-                  <span className="flex-1 truncate font-sans text-sm font-semibold tracking-wide">{destination.label}</span>
+                  <span className="flex-1 truncate font-sans text-sm font-semibold tracking-wide">
+                    {destination.label}
+                    {destination.id === "social" && socialUnread.hasUnread ? (
+                      <span className="sr-only"> Unread messages or pings</span>
+                    ) : null}
+                  </span>
                   {destination.adminOnly ? (
                     <span className="text-[8px] font-bold tracking-widest px-1.5 py-0.5 rounded-full border border-amber-500/40 bg-amber-500/20 text-amber-600 dark:text-amber-300">ADMIN</span>
                   ) : null}
@@ -824,42 +1004,8 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
           </nav>
         </div>
 
-        {/* ─── Foot: companion and logout ─── */}
+        {/* ─── Foot: logout ─── */}
         <div className="relative z-10 mt-3 flex flex-col gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={companionVisible}
-            onClick={() => {
-              toggleCompanion();
-              onCloseMobile?.();
-            }}
-            aria-label={companionLabel}
-            title={companionLabel}
-            className="group flex h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-transparent px-3.5 text-[var(--sidebar-fg,var(--text-primary))] transition-colors duration-200 hover:border-[var(--border-subtle)] hover:bg-[var(--surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] motion-reduce:transition-none"
-          >
-            <span className="truncate font-sans text-sm font-semibold tracking-wide">{companionLabel}</span>
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full border p-[3px] ${
-                reduced ? "" : "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
-              } ${
-                companionVisible
-                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
-                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] group-hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
-              }`}
-            >
-              <span
-                className={`block h-4 w-4 rounded-full shadow-[0_1px_2px_rgba(0,0,0,0.3)] ${
-                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
-                } ${
-                  companionVisible
-                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
-                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))]"
-                }`}
-              />
-            </span>
-          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -877,47 +1023,51 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
         <AnimatePresence>
           {showNotifications && (
             <motion.div
+              role="dialog"
+              aria-label="Notifications"
               initial={{ opacity: 0, x: "100%" }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: "100%", pointerEvents: "none" }}
               transition={MOTION_SPRING.drawer}
-              className="absolute inset-0 z-50 bg-bg-panel p-4 flex flex-col h-full overflow-hidden shadow-2xl"
+              className="absolute inset-0 z-50 bg-[var(--surface-1)] p-4 flex flex-col h-full overflow-hidden shadow-2xl"
+              style={{
+                paddingTop: "max(1rem, env(safe-area-inset-top, 0px))",
+                paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))",
+              }}
             >
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-border-subtle shrink-0">
+              <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--aloft-line,var(--border-subtle))] shrink-0">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setShowNotifications(false)}
-                    className="p-1.5 rounded-lg bg-bg-abyss border border-border-subtle text-text-secondary hover:text-text-primary hover:border-border-active transition-colors flex items-center gap-1.5 text-xs font-bold font-sans"
+                    onClick={() => closeNotifications(false)}
+                    className="min-h-11 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--aloft-line,var(--border-subtle))] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors flex items-center gap-1 text-xs font-semibold font-sans"
                     title="Back to Menu"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
-                    <span>BACK</span>
+                    <span>Back</span>
                   </button>
-                  <h3 className="text-xs tracking-widest text-accent-light font-sans font-bold uppercase">NOTIFICATIONS</h3>
+                  <h3 className="text-sm font-sans font-semibold text-[var(--text-primary)]">Notifications</h3>
                 </div>
                 {notifications.length > 0 && (
                   <button
+                    type="button"
                     onClick={handleClearNotifications}
-                    className="text-[10px] text-text-muted hover:text-red-400 transition-colors font-bold tracking-wider uppercase font-sans"
+                    className="min-h-11 px-2 text-xs text-[var(--text-muted)] hover:text-[var(--aloft-critical,var(--status-red))] transition-colors font-medium font-sans"
                   >
-                    CLEAR ALL
+                    Clear all
                   </button>
                 )}
               </div>
-              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-2.5 pr-1">
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar flex flex-col gap-1.5">
                 {notifications.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-6">
-                    <div className="w-12 h-12 rounded-xl bg-bg-abyss border border-border-subtle flex items-center justify-center text-xl mb-2 text-text-muted">
-                      <Bell className="w-6 h-6 text-text-muted" />
-                    </div>
-                    <p className="text-sm font-sans font-bold text-text-muted uppercase tracking-wider">No Recent Messages</p>
-                    <p className="text-xs text-text-muted/70 mt-1">You&apos;re all caught up!</p>
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-6 gap-2">
+                    <Bell className="w-6 h-6 text-[var(--text-muted)]" strokeWidth={1.6} aria-hidden="true" />
+                    <p className="text-sm font-sans font-medium text-[var(--text-secondary)]">All caught up</p>
                   </div>
                 ) : (
-                  renderNotificationItems(false)
+                  renderNotificationItems(true)
                 )}
               </div>
             </motion.div>
@@ -950,42 +1100,12 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             destinations={simple ? simpleDestinationsFor(spaces.space, { isAdmin, resources }) : destinationsFor(spaces.space, { isAdmin, resources })}
             active={spaces.destination}
             userId={user?.id}
+            socialHasUnread={socialUnread.hasUnread}
           />
         </div>
 
-        {/* ─── Foot: companion, notifications, System Hub and the account ─── */}
+        {/* ─── Foot: notifications, System Hub and the account ─── */}
         <div className="relative z-10 mt-2 flex w-full shrink-0 flex-col items-center gap-1.5 border-t border-[var(--sidebar-border,var(--border-subtle))] pt-3">
-          {!simple && (
-          <div className="relative group flex h-10 w-full items-center justify-center">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={companionVisible}
-              aria-label={companionLabel}
-              onClick={toggleCompanion}
-              className={`relative inline-flex h-[26px] w-11 shrink-0 cursor-pointer items-center rounded-full border p-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aloft-focus,var(--accent-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface-1)] ${
-                reduced ? "" : "transition-[background-color,border-color,box-shadow] duration-200 motion-reduce:transition-none"
-              } ${
-                companionVisible
-                  ? "border-[var(--aloft-accent-line,var(--accent-primary-mid))] bg-[var(--aloft-accent,var(--accent-primary))] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_-2px_var(--accent-primary-dim)]"
-                  : "border-[var(--aloft-line-strong,var(--border-strong,var(--border-subtle)))] bg-[var(--aloft-sunken,var(--surface-2))] hover:border-[var(--aloft-accent-line,var(--accent-primary-mid))]"
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`pointer-events-none block h-[18px] w-[18px] rounded-full shadow-[0_1px_3px_rgba(0,0,0,0.32)] ${
-                  reduced ? "" : "transition-[transform,background-color] duration-200 ease-[var(--aloft-ease-settle,cubic-bezier(0.22,1,0.36,1))] motion-reduce:transition-none"
-                } ${
-                  companionVisible
-                    ? "translate-x-[18px] bg-[var(--aloft-accent-on,var(--accent-foreground,#ffffff))]"
-                    : "translate-x-0 bg-[var(--aloft-ink-soft,var(--text-secondary))] group-hover:bg-[var(--text-primary)]"
-                }`}
-              />
-            </button>
-            <RailTooltip>{companionLabel}</RailTooltip>
-          </div>
-          )}
-
           {!simple && renderNotificationButton()}
 
           <div className="relative group">

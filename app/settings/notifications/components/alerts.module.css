@@ -8,7 +8,7 @@
   border-radius: var(--aloft-radius-lg);
   box-shadow: var(--aloft-shadow-plane);
 }
-.dial { position: relative; width: min(56vw, 220px); aspect-ratio: 1; flex-shrink: 0; color: var(--accent-text, var(--accent-primary)); }
+.dial { position: relative; width: min(52vw, 210px); aspect-ratio: 1; flex-shrink: 0; color: var(--accent-text, var(--accent-primary)); }
 .dialSvg { width: 100%; height: 100%; display: block; overflow: visible; }
 .dialTrack, .dialArc { fill: none; stroke-width: 7; stroke-linecap: round; }
 .dialTrack { stroke: var(--aloft-sunken, var(--surface-2)); }
@@ -40,6 +40,8 @@
 .group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .groupHead { display: flex; align-items: center; gap: 6px; padding-left: 4px; color: var(--text-secondary); font-family: var(--aloft-font-interface); font-size: 0.8125rem; }
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 .tile {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
   gap: 6px; min-width: 0; height: 90px; box-sizing: border-box; padding: 10px; text-align: left; font: inherit; appearance: none;
@@ -74,7 +76,7 @@
 @media (min-width: 640px) {
   .hero { padding: 24px; }
   .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-  .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .grid, .grid[data-count="2"], .grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .tile { height: 76px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 56px 0 14px; }
   .tileName { font-size: 0.9375rem; }
   .knob { top: 50%; right: 14px; transform: translateY(-50%); }

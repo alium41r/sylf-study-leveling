@@ -1,19 +1,18 @@
 .workspaceRoot {
   container: calendar-workspace / inline-size;
   color: var(--text-primary);
-  font-family: var(--aloft-font-interface);
+  font-family: var(--font-inter), Arial, sans-serif;
   font-size: 13px;
   min-width: 0;
   --ws-surface: var(--surface-1);
-  --ws-soft: var(--aloft-sunken, var(--surface-2));
-  --ws-line: var(--aloft-border-color, var(--border-subtle));
+  --ws-soft: color-mix(in srgb, var(--text-primary) 3%, var(--surface-1));
+  --ws-line: var(--border-subtle);
   --ws-accent: var(--accent-text);
-  --ws-quiet: var(--text-muted);
+  --ws-quiet: color-mix(in srgb, var(--text-muted) 80%, var(--text-primary));
 }
 .toolbar,
 .periodNavigation,
 .toolbarActions,
-.toolbarMeta,
 .navigationButtons,
 .utilityBar,
 .utilityBar > div,
@@ -29,57 +28,28 @@
 }
 .toolbar {
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: 16px;
   flex-wrap: wrap;
-}
-@media (min-width: 768px) {
-  .toolbar {
-    padding-inline-end: 60px;
-  }
 }
 .periodNavigation {
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
-  flex-wrap: wrap;
-}
-.pageHeading {
-  font-family: var(--aloft-font-interface);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text-muted);
-  margin: 0;
-  white-space: nowrap;
-}
-.headingDivider {
-  width: 1px;
-  height: 16px;
-  background: var(--ws-line);
-  flex-shrink: 0;
 }
 .periodNavigation h2 {
   font-family: var(--aloft-font-voice);
-  font-size: clamp(20px, 2.2vw, 26px);
+  font-size: clamp(24px, 2.8vw, 32px);
   font-weight: 700;
   letter-spacing: -0.025em;
-  line-height: 1.15;
-  margin: 0;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 .toolbarActions {
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.toolbarMeta {
-  gap: 4px;
+  gap: 16px;
 }
 .navigationButtons {
-  gap: 2px;
-  align-items: center;
+  gap: 0;
 }
 .iconButton,
 .textButton,
-.toolButton,
 .primaryButton,
 .secondaryButton,
 .todayButton,
@@ -87,17 +57,15 @@
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 6px;
-  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  gap: 7px;
+  border-radius: var(--aloft-radius-md);
   cursor: pointer;
-  font-family: var(--aloft-font-interface);
-  font-size: 12.5px;
+  font: inherit;
   font-weight: 600;
   transition:
-    background 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease;
 }
 .iconButton {
   height: 36px;
@@ -108,99 +76,42 @@
   border: 1px solid transparent;
 }
 .iconButton:hover,
-.textButton:hover,
-.toolButton:hover {
-  background: var(--aloft-hover, var(--ws-soft));
-  color: var(--text-primary);
-}
-.toolButton {
-  height: 36px;
-  padding: 0 10px;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  white-space: nowrap;
-}
-.toolButton[aria-expanded="true"] {
+.textButton:hover {
   background: var(--ws-soft);
-  border-color: var(--ws-line);
   color: var(--text-primary);
-}
-.toolLabel {
-  font-size: 12px;
-}
-.toolsPopover {
-  position: relative;
-}
-.toolsMenu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 30;
-  min-width: 196px;
-  max-width: calc(100vw - 32px);
-  padding: 6px;
-  border-radius: var(--aloft-radius-lg, 12px);
-  background: var(--aloft-float, var(--surface-raised));
-  border: var(--aloft-border-float, 1px) solid var(--ws-line);
-  box-shadow: var(--aloft-shadow-float, 0 12px 32px rgba(0, 0, 0, 0.22));
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.toolsMenuItem {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--aloft-radius-sm, 8px);
-  background: transparent;
-  color: var(--text-primary);
-  font-family: var(--aloft-font-interface);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background 140ms ease;
-}
-.toolsMenuItem:hover {
-  background: var(--aloft-hover, var(--ws-soft));
-}
-.toolsMenuItem[aria-checked="true"] {
-  color: var(--accent-text);
-  background: var(--accent-primary-dim);
 }
 .primaryButton {
-  padding: 0 14px;
-  min-height: 36px;
+  padding: 10px 15px;
+  min-height: 40px;
   background: var(--accent-primary);
   color: var(--accent-foreground);
   border: 1px solid transparent;
-  box-shadow: var(--aloft-shadow-plane, 0 2px 8px var(--accent-primary-dim));
+  box-shadow: 0 3px 10px var(--accent-primary-dim);
   white-space: nowrap;
 }
 .primaryButton:hover {
-  filter: brightness(1.06);
+  background: color-mix(
+    in srgb,
+    var(--accent-primary) 90%,
+    var(--text-primary)
+  );
 }
 .secondaryButton,
 .todayButton {
   min-height: 36px;
-  padding: 0 12px;
+  padding: 7px 12px;
   background: var(--ws-surface);
   color: var(--text-secondary);
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
+  border: 1px solid var(--ws-line);
 }
 .secondaryButton:hover,
 .todayButton:hover {
-  background: var(--aloft-hover, var(--ws-soft));
+  background: var(--ws-soft);
   border-color: var(--border-strong);
-  color: var(--text-primary);
 }
 .textButton {
   min-height: 32px;
-  padding: 4px 8px;
+  padding: 5px 8px;
   background: transparent;
   color: var(--text-secondary);
   border: 0;
@@ -213,37 +124,31 @@
 }
 .workspaceRoot :is(button, a, input, textarea):focus-visible,
 .dialog :is(button, input, textarea):focus-visible {
-  outline: 2px solid var(--aloft-focus, var(--accent-text));
-  outline-offset: 2px;
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
 }
 .viewSwitch {
   display: flex;
-  padding: 3px;
+  padding: 4px;
   gap: 2px;
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
-  border-radius: var(--aloft-radius-control, var(--aloft-radius-md));
+  border: 1px solid var(--ws-line);
+  border-radius: var(--aloft-radius-md);
   background: var(--ws-soft);
 }
 .viewSwitch button {
   border: 0;
-  padding: 5px 12px;
-  min-height: 28px;
+  padding: 7px 16px;
   border-radius: var(--aloft-radius-sm);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--ws-quiet, var(--text-secondary));
   cursor: pointer;
-  font-family: var(--aloft-font-interface);
   font-size: 12px;
   font-weight: 600;
-  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
-}
-.viewSwitch button:hover {
-  color: var(--text-primary);
 }
 .viewSwitch button[aria-pressed="true"] {
-  background: var(--surface-1);
+  background: var(--surface-raised);
   color: var(--text-primary);
-  box-shadow: var(--aloft-shadow-plane, 0 1px 3px rgba(0, 0, 0, 0.12));
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--text-primary) 8%, transparent);
 }
 .utilityBar {
   justify-content: space-between;
@@ -263,30 +168,28 @@
 .monthStats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
+  border: 1px solid var(--ws-line);
   border-radius: var(--aloft-radius-lg);
-  margin-bottom: 14px;
+  margin-bottom: 20px;
   overflow: hidden;
   background: var(--ws-surface);
-  box-shadow: var(--aloft-shadow-plane, none);
 }
 .monthStats > div {
-  padding: 14px 20px;
+  padding: 16px 24px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 .monthStats > div + div {
   border-left: 1px solid var(--ws-line);
 }
 .monthStats strong {
-  font-size: 22px;
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
+  font-size: 24px;
+  font-family: var(--aloft-font-interface);
   line-height: 1.1;
 }
 .monthStats small {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ws-quiet, var(--text-secondary));
   font-weight: 500;
 }
@@ -296,18 +199,18 @@
 }
 .calendarLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 312px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 22px;
   align-items: start;
 }
 .calendarBoard,
 .weekBoard,
 .dailyWorkspace {
   min-width: 0;
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
-  border-radius: var(--aloft-radius-lg);
+  border: 1px solid var(--ws-line);
+  border-radius: var(--aloft-radius-xl);
   background: var(--ws-surface);
-  box-shadow: var(--aloft-shadow-plane, 0 2px 12px color-mix(in srgb, var(--text-primary) 3%, transparent));
+  box-shadow: 0 4px 24px color-mix(in srgb, var(--text-primary) 2%, transparent);
 }
 .calendarBoard {
   overflow: hidden;
@@ -319,26 +222,25 @@
   border-bottom: 1px solid var(--ws-line);
 }
 .weekdayRow span {
-  padding: 10px 10px;
+  padding: 14px 10px;
   font-size: 10px;
   font-weight: 600;
   color: var(--text-secondary);
   text-align: left;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.07em;
 }
 .monthGrid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-auto-rows: minmax(96px, 1fr);
 }
 .monthCell {
   min-width: 0;
-  min-height: 96px;
+  min-height: 136px;
   display: flex;
   flex-direction: column;
-  padding: 6px 5px 6px;
-  gap: 4px;
+  padding: 8px 5px 7px;
+  gap: 7px;
   border: 0;
   border-right: 1px solid var(--ws-line);
   border-bottom: 1px solid var(--ws-line);
@@ -348,30 +250,28 @@
   text-align: left;
   cursor: pointer;
   position: relative;
-  transition: background 140ms ease;
+  transition: background 160ms ease;
 }
 .monthCell:nth-child(7n) {
   border-right: 0;
 }
 .monthCell:hover {
-  background: var(--aloft-hover, var(--ws-soft));
+  background: var(--ws-soft);
 }
 .monthCell.selectedCell {
-  background: color-mix(in srgb, var(--accent-primary) 7%, var(--ws-surface));
+  background: color-mix(in srgb, var(--accent-primary) 6%, var(--ws-surface));
   box-shadow: inset 0 0 0 1.5px var(--accent-primary-mid);
 }
 .cellHeader {
   display: flex;
   align-items: center;
-  padding: 0 3px;
+  padding: 0 4px;
   gap: 5px;
 }
 .dateNumber {
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
   font-size: 12px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -457,11 +357,9 @@
   color: var(--ws-quiet, var(--text-secondary));
 }
 .cellStudy {
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
-  font-size: 9.5px;
+  font-size: 9px;
   margin-top: auto;
-  padding: 2px 4px 0;
+  padding: 0 5px;
   color: var(--text-secondary);
 }
 .mobileIndicators {
@@ -504,19 +402,13 @@
   margin-bottom: 6px;
 }
 .dailyHeader h3 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700;
-  font-family: var(--aloft-font-voice);
+  font-family: var(--aloft-font-interface);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
-.dailyHeader h3 b {
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
-}
 .dailyHeader h3 > span {
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
   font-size: 13px;
   font-weight: 500;
   color: var(--ws-quiet, var(--text-secondary));
@@ -578,35 +470,32 @@
   align-items: center;
   gap: 10px;
   text-align: left;
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
+  border: 1px dashed var(--ws-line);
   border-radius: var(--aloft-radius-md);
-  background: var(--ws-soft);
-  color: var(--text-secondary);
-  padding: 10px 12px;
+  background: transparent;
+  color: var(--ws-quiet, var(--text-secondary));
+  padding: 15px 11px;
   width: 100%;
   cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease;
 }
 .emptyPrompt > span {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-secondary);
   flex: 1;
 }
 .emptyPrompt small {
   display: block;
-  font-size: 11px;
-  margin-top: 2px;
+  font-size: 10px;
+  margin-top: 4px;
   color: var(--ws-quiet, var(--text-secondary));
 }
 .emptyPrompt > svg:first-child {
   color: var(--accent-text);
-  opacity: 0.8;
-  flex-shrink: 0;
+  opacity: 0.7;
 }
 .emptyPrompt:hover,
 .emptyNote:hover {
-  background: var(--aloft-hover, var(--surface-2));
-  border-color: var(--border-strong);
+  background: var(--ws-soft);
 }
 .eventList,
 .notesList {
@@ -775,17 +664,16 @@
   gap: 9px;
   width: 100%;
   text-align: left;
-  padding: 10px 12px;
+  padding: 15px 12px;
   border-radius: var(--aloft-radius-md);
-  border: var(--aloft-border-plane, 1px) solid var(--ws-line);
-  color: var(--text-secondary);
-  background: var(--ws-soft);
+  border: 1px dashed var(--ws-line);
+  color: var(--ws-quiet, var(--text-secondary));
+  background: transparent;
   cursor: pointer;
-  transition: background 140ms ease, border-color 140ms ease;
 }
 .emptyNote span {
   flex: 1;
-  font-size: 12px;
+  font-size: 11px;
 }
 .dailyFooter {
   flex-wrap: wrap;
@@ -866,9 +754,8 @@
   justify-content: center;
   width: 29px;
   height: 29px;
-  font-size: 15px;
-  font-family: var(--aloft-font-instrument);
-  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-family: var(--aloft-font-interface);
 }
 .weekDate[aria-pressed="true"] strong:not(.todayNumber) {
   color: var(--accent-text);
@@ -1000,22 +887,18 @@
 .dayLayout .loading {
   grid-column: 1 / -1;
 }
-.dayLayout .dailyEvents {
+.dayLayout .dailySection:first-of-type {
   grid-column: 1;
   grid-row: span 2;
 }
 .dayLayout .dailySection {
-  padding: 20px 0;
+  padding: 24px 0;
 }
-.dayLayout .dailyObjectives {
-  grid-column: 2;
+.dayLayout .dailySection:nth-of-type(2) {
   border-top: 0;
 }
-.dayLayout .dailyNotes {
+.dayLayout .dailySection:nth-of-type(3) {
   grid-column: 2;
-}
-.dayLayout .dailyStudy {
-  grid-column: 1 / -1;
 }
 .dayLayout .emptyPrompt {
   padding: 25px 18px;
@@ -1064,7 +947,7 @@
   color: var(--text-primary);
   box-shadow: 0 24px 80px #0004;
   overflow-y: auto;
-  font-family: var(--aloft-font-interface);
+  font-family: var(--font-inter), Arial, sans-serif;
   animation: dialogEnter 180ms ease-out;
 }
 .dialog::backdrop {
@@ -1084,7 +967,7 @@
   padding: 24px;
 }
 .editor {
-  padding: 24px 24px 0;
+  padding: 26px;
 }
 .dialogHeader {
   justify-content: space-between;
@@ -1250,14 +1133,11 @@
 }
 @media (min-width: 1500px) {
   .calendarLayout {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1fr) 350px;
+    gap: 28px;
   }
   .monthCell {
-    min-height: 108px;
-  }
-  .monthGrid {
-    grid-auto-rows: minmax(108px, 1fr);
+    min-height: 154px;
   }
 }
 @media (max-width: 1199px) {
@@ -1265,7 +1145,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .dailyWorkspace {
-    padding: 20px 20px 0;
+    padding: 22px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 24px;
@@ -1276,47 +1156,39 @@
   .loading {
     grid-column: 1 / -1;
   }
-  .dailyEvents {
-    grid-column: 1;
+  .dailySection:first-of-type {
     grid-row: span 2;
   }
-  .dailyObjectives {
-    grid-column: 2;
+  .dailySection:nth-of-type(2) {
     border-top: 0;
   }
-  .dailyNotes {
+  .dailySection:nth-of-type(3) {
     grid-column: 2;
   }
-  .dailyStudy {
-    grid-column: 1 / -1;
-  }
   .monthCell {
-    min-height: 92px;
-  }
-  .monthGrid {
-    grid-auto-rows: minmax(92px, 1fr);
+    min-height: 125px;
   }
 }
 @container calendar-workspace (max-width: 900px) {
   .workspaceRoot {
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .toolbar {
-    gap: 10px;
+    gap: 16px;
   }
   .periodNavigation {
     width: 100%;
     justify-content: space-between;
-    gap: 6px;
+    gap: 8px;
   }
   .periodNavigation h2 {
     margin-right: auto;
-    font-size: 22px;
+    font-size: 28px;
   }
   .toolbarActions {
     width: 100%;
     justify-content: space-between;
-    gap: 8px;
+    gap: 12px;
   }
   .viewSwitch {
     flex: 1;
@@ -1324,11 +1196,11 @@
   }
   .viewSwitch button {
     flex: 1;
-    padding: 6px 10px;
+    padding: 7px 11px;
   }
   .primaryButton {
-    padding: 0 12px;
-    min-height: 36px;
+    padding: 9px 12px;
+    min-height: 39px;
   }
   .utilityBar {
     padding: 12px 0;
@@ -1437,8 +1309,8 @@
 }
 @container calendar-workspace (max-width: 520px) {
   .monthCell {
-    min-height: 60px;
-    gap: 3px;
+    min-height: 73px;
+    gap: 4px;
     padding: 5px 2px;
     align-items: center;
   }
@@ -1450,8 +1322,8 @@
   }
   .dateNumber {
     font-size: 11px;
-    width: 24px;
-    height: 24px;
+    width: 25px;
+    height: 25px;
   }
   .restIcon {
     position: absolute;
@@ -1468,7 +1340,7 @@
     display: none;
   }
   .cellStudy {
-    font-size: 8px;
+    font-size: 7px;
     padding: 0;
   }
   .mobileIndicators {
@@ -1564,12 +1436,11 @@
 }
 .editorFooter {
   position: sticky;
-  bottom: 0;
-  margin-top: 16px;
-  padding: 14px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: -26px;
+  margin: 0 -26px -26px;
+  padding: 18px 26px;
   background: var(--surface-1);
-  border-top: 1px solid var(--border-subtle);
-  z-index: 2;
+  z-index: 1;
 }
 @media (min-width: 1200px) and (max-width: 1599px) {
   .weekLayout {
@@ -1593,17 +1464,15 @@
   }
 }
 @container calendar-workspace (max-width: 520px) {
-  .editor {
-    padding: 20px 16px 0;
-  }
   .editorFooter {
-    margin-top: 12px;
-    padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+    bottom: -21px;
+    margin: 0 -17px -21px;
+    padding: 14px 17px;
   }
   .iconButton,
   .sectionHeading .iconButton {
-    min-width: 44px;
-    height: 44px;
+    min-width: 40px;
+    height: 40px;
   }
 }
 
@@ -1639,6 +1508,13 @@
   border: 0;
 }
 
+.inkActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
 .calendarBoard,
 .weekBoard,
 .dailyWorkspace {
@@ -1729,6 +1605,21 @@
 .cellNote > span:last-of-type {
   max-width: 100%;
 }
+.inkActions {
+  display: block;
+  margin-top: 8px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.inkActions summary {
+  cursor: pointer;
+  display: inline-block;
+  padding: 6px 0 6px 12px;
+}
+.inkActions summary::after {
+  content: " ⌄";
+}
 .monthCell[data-drop-target="true"] {
   outline: 2px solid var(--accent-text);
   outline-offset: -2px;
@@ -1783,80 +1674,35 @@
   }
 }
 
-/* Mobile viewport (<= 767px): compact toolbar, >=44px touch targets, crisp month cells */
+/* Mobile viewport (<= 767px): compact toolbar, calendar cells, and agenda spacing */
 @media (max-width: 767px) {
   .toolbar {
-    gap: 8px;
-    padding-inline-end: 0;
-  }
-  .pageHeading {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  .headingDivider {
-    display: none;
-  }
-  .periodNavigation {
-    width: 100%;
-    gap: 6px;
-    justify-content: space-between;
+    gap: 10px;
   }
   .periodNavigation h2 {
     font-size: 1.25rem;
-    margin-right: auto;
-  }
-  .navigationButtons {
-    gap: 2px;
   }
   .toolbarActions {
-    width: 100%;
-    gap: 6px;
-    justify-content: space-between;
+    gap: 8px;
     flex-wrap: wrap;
-  }
-  .toolbarMeta {
-    gap: 2px;
-  }
-  .toolLabel {
-    display: none;
-  }
-  .iconButton,
-  .toolButton,
-  .dateJump {
-    min-width: 44px;
-    min-height: 44px;
-    height: 44px;
-    width: 44px;
-    padding: 0;
   }
   .viewSwitch {
     padding: 3px;
-    flex: 1;
-    min-width: 0;
   }
   .viewSwitch button {
-    flex: 1;
-    min-height: 44px;
-    padding: 6px 8px;
-    font-size: 12px;
+    padding: 5px 8px;
+    font-size: 11px;
   }
   .primaryButton {
-    padding: 0 12px;
-    min-height: 44px;
-    font-size: 12.5px;
+    padding: 7px 10px;
+    min-height: 34px;
+    font-size: 12px;
   }
   .secondaryButton,
   .todayButton {
-    min-height: 44px;
-    padding: 0 12px;
-    font-size: 12px;
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: 11.5px;
   }
   .utilityBar {
     padding: 8px 0;
@@ -1869,9 +1715,6 @@
   .monthStats strong {
     font-size: 18px;
   }
-  .monthGrid {
-    grid-auto-rows: minmax(54px, auto);
-  }
   .monthCell {
     min-height: 54px;
     padding: 4px 2px;
@@ -1879,28 +1722,24 @@
   }
   .weekdayRow span {
     padding: 8px 0;
-    font-size: 9.5px;
-    text-align: center;
+    font-size: 9px;
   }
   .dailyWorkspace,
   .dayLayout .dailyWorkspace {
-    padding: 14px 14px 0;
+    padding: 12px 12px 0;
   }
   .dailySection,
   .dayLayout .dailySection {
-    padding: 12px 0;
+    padding: 10px 0;
   }
   .dayLayout .dailyHeader h3 {
     font-size: 1.25rem;
   }
   .weekColumn {
-    padding: 10px 10px;
+    padding: 9px 10px;
     gap: 6px 10px;
   }
   .heatmapControls {
-    padding: 8px 10px;
-  }
-  .dialog {
-    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 6px 10px;
   }
 }

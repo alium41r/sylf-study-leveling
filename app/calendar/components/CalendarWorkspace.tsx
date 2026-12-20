@@ -184,26 +184,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
   }, []);
   const workspace = useRef<HTMLElement>(null);
   const drawingRoot = useRef<HTMLElement>(null);
-  const toolsRef = useRef<HTMLDivElement>(null);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [annotating, setAnnotating] = useState(false);
-  useEffect(() => {
-    if (!toolsOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (toolsRef.current && !toolsRef.current.contains(event.target as Node)) {
-        setToolsOpen(false);
-      }
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setToolsOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [toolsOpen]);
   const showAnnotations = settings.filters.annotations;
   const setShowAnnotations = (
     value: boolean | ((previous: boolean) => boolean)
@@ -233,21 +214,9 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
       : view === "week"
         ? Array.from({ length: 7 }, (_, i) => addDays(weekStart(selected), i))
         : [selected];
-  const extraWeekMonths =
-    view === "week"
-      ? [...new Set(dates.map((d) => d.slice(0, 7)))].filter(
-          (m) => m !== selected.slice(0, 7)
-        )
-      : [];
   // Keep one month projection for all views: switching views paints immediately
   // without refetching the same study history or briefly showing an empty day.
-  // When a Week view crosses a month boundary, pass the adjacent month so
-  // study/quest/rest history stays populated for all 7 visible days.
-  const data = useCalendarWorkspace(
-    userId,
-    monthDates(selected),
-    extraWeekMonths.length ? extraWeekMonths : undefined
-  );
+  const data = useCalendarWorkspace(userId, monthDates(selected));
   const visibleStart = dates[0],
     visibleEnd = addDays(dates[dates.length - 1], 1);
   useEffect(
@@ -690,31 +659,12 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
       )}
       <div className={styles.toolbar}>
         <div className={styles.periodNavigation}>
-          <h1 className={styles.pageHeading}>Calendar</h1>
-          <span className={styles.headingDivider} aria-hidden="true" />
           <h2 aria-live="polite">
             {view === "day"
               ? dateLabel(selected, { month: "long", day: "numeric" })
               : dateLabel(selected, { month: "long", year: "numeric" })}
           </h2>
           <div className={styles.navigationButtons}>
-            <button
-              className={styles.iconButton}
-              aria-label={`Previous ${view}`}
-              onClick={() => navigate(-1)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              className={styles.iconButton}
-              aria-label={`Next ${view}`}
-              onClick={() => navigate(1)}
-            >
-              <ChevronRight size={18} />
-            </button>
-            <button className={styles.todayButton} onClick={() => select(today)}>
-              Today
-            </button>
             <label
               className={styles.dateJump}
               title="Go to date"
@@ -733,7 +683,24 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
                 }}
               />
             </label>
+            <button
+              className={styles.iconButton}
+              aria-label={`Previous ${view}`}
+              onClick={() => navigate(-1)}
+            >
+              <ChevronLeft size={18} />
+            </button>
+            <button
+              className={styles.iconButton}
+              aria-label={`Next ${view}`}
+              onClick={() => navigate(1)}
+            >
+              <ChevronRight size={18} />
+            </button>
           </div>
+          <button className={styles.todayButton} onClick={() => select(today)}>
+            Today
+          </button>
         </div>
         <div className={styles.toolbarActions}>
           <div
@@ -756,84 +723,24 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             className={styles.primaryButton}
             onClick={() => newItem("event")}
           >
-            <Plus size={16} />
+            <Plus size={17} />
             <span data-simple-text="secondary">New event</span>
             <span data-simple-only>New</span>
           </button>
-          <div className={styles.toolbarMeta} data-simple-hide>
-            <div className={styles.toolsPopover} ref={toolsRef}>
-              <button
-                type="button"
-                className={styles.toolButton}
-                aria-expanded={toolsOpen}
-                aria-haspopup="true"
-                aria-label="Writing tools"
-                title="Writing tools"
-                onClick={() => setToolsOpen((value) => !value)}
-              >
-                <PenLine size={15} />
-                <span className={styles.toolLabel}>Tools</span>
-              </button>
-              {toolsOpen && (
-                <div className={styles.toolsMenu} role="menu" aria-label="Writing tools">
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={annotating}
-                    className={styles.toolsMenuItem}
-                    onClick={() => {
-                      setAnnotating((value) => !value);
-                      setShowAnnotations(true);
-                      setToolsOpen(false);
-                    }}
-                  >
-                    <PenLine size={14} />
-                    <span>{annotating ? "Finish annotating" : "Annotate calendar"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={showAnnotations}
-                    className={styles.toolsMenuItem}
-                    onClick={() => {
-                      setShowAnnotations((v) => !v);
-                      setAnnotating(false);
-                      setToolsOpen(false);
-                    }}
-                  >
-                    {showAnnotations ? <Eye size={14} /> : <EyeOff size={14} />}
-                    <span>{showAnnotations ? "Hide annotations" : "Show annotations"}</span>
-                  </button>
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              className={styles.toolButton}
-              aria-expanded={statsOpen}
-              aria-label="Study stats"
-              title="Study stats"
-              onClick={() => setStatsOpen((value) => !value)}
-            >
-              <BarChart3 size={15} />
-              <span className={styles.toolLabel}>Stats</span>
-            </button>
-            <button
-              className={styles.iconButton}
-              aria-label="Calendar settings"
-              title="Calendar settings"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <Settings2 size={17} />
-            </button>
-          </div>
+          <button
+            className={styles.iconButton}
+            data-simple-hide
+            aria-label="Calendar settings"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings2 size={18} />
+          </button>
         </div>
       </div>
       <QuickAdd
         today={today}
         selected={selected}
         timezone={timezone}
-        showTimezone
         onReview={(initial, hints) =>
           setEditor({ kind: "event", date: initial.startDate, initial, hints })
         }
@@ -901,6 +808,47 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
           </label>
         </div>
       )}
+      <details className={styles.inkActions} data-simple-hide>
+        <summary>Writing tools</summary>
+        <button
+          className={styles.textButton}
+          aria-pressed={annotating}
+          onClick={() => {
+            setAnnotating((value) => !value);
+            setShowAnnotations(true);
+          }}
+        >
+          <PenLine size={14} />
+          {annotating ? "Finish annotating" : "Annotate calendar"}
+        </button>
+        <button
+          className={styles.textButton}
+          aria-label={showAnnotations ? "Hide annotations" : "Show annotations"}
+          aria-pressed={showAnnotations}
+          onClick={() => {
+            setShowAnnotations((v) => !v);
+            setAnnotating(false);
+          }}
+        >
+          {showAnnotations ? <Eye size={14} /> : <EyeOff size={14} />}
+        </button>
+      </details>
+      <div className={styles.utilityBar} data-simple-hide>
+        <span className={styles.timezoneLabel}>
+          <Clock3 size={13} />
+          {timezone.replaceAll("_", " ")}
+        </span>
+        <div>
+          <button
+            className={styles.textButton}
+            aria-expanded={statsOpen}
+            onClick={() => setStatsOpen((value) => !value)}
+          >
+            <BarChart3 size={14} />
+            Study stats
+          </button>
+        </div>
+      </div>
       {statsOpen && month && (
         <section
           className={styles.monthStats}
@@ -951,20 +899,6 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </span>
           </footer>
         </section>
-      )}
-      {error && (
-        <div className={styles.error} role="alert">
-          <span>{error}</span>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label="Dismiss error"
-            onClick={() => setError("")}
-            style={{ marginLeft: "auto", width: 28, height: 28 }}
-          >
-            <X size={14} />
-          </button>
-        </div>
       )}
       {data.errors.length > 0 && (
         <div className={styles.error} role="alert">
@@ -1468,7 +1402,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </p>
           )}
           {view === "day" && settings.timePlanning && timeline([selected])}
-          <section className={`${styles.dailySection} ${styles.dailyEvents}`}>
+          <section className={styles.dailySection}>
             <div className={styles.sectionHeading}>
               <h4>
                 Events <span data-simple-hide>{events.length}</span>
@@ -1505,7 +1439,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             )}
           </section>
           {filters.objectives && (
-            <section className={`${styles.dailySection} ${styles.dailyObjectives}`} data-simple-hide>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Quests & goals{" "}
@@ -1576,7 +1510,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </section>
           )}
           {filters.notes && (
-            <section className={`${styles.dailySection} ${styles.dailyNotes}`} data-simple-hide>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Notes <span>{notes.length}</span>
@@ -1629,7 +1563,7 @@ function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
             </section>
           )}
           {filters.study && !!day?.sessions?.length && (
-            <section className={`${styles.dailySection} ${styles.dailyStudy}`} data-simple-hide>
+            <section className={styles.dailySection} data-simple-hide>
               <div className={styles.sectionHeading}>
                 <h4>
                   Study sessions <span>{day.sessions.length}</span>

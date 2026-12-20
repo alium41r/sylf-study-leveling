@@ -89,6 +89,23 @@ describe("QuestList", () => {
     expect(screen.getByRole("button", { name: "Show less" })).toBeTruthy();
   });
 
+  it("hands focus to the next open quest, then to Done, when a quest is completed", () => {
+    const [a, b] = [quest({ title: "First" }), quest({ title: "Second" })];
+    const props = base();
+    const { rerender } = render(<QuestList quests={[a, b]} {...props} />);
+    const complete = (title: string) => {
+      const ring = screen.getByRole("button", { name: `Complete "${title}"` });
+      ring.focus();
+      fireEvent.click(ring);
+    };
+    complete("First");
+    rerender(<QuestList quests={[{ ...a, status: "COMPLETED" }, b]} {...props} />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: 'Complete "Second"' }));
+    complete("Second");
+    rerender(<QuestList quests={[{ ...a, status: "COMPLETED" }, { ...b, status: "COMPLETED" }]} {...props} />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Done \(2\)/ }));
+  });
+
   it("collapses finished quests, and shows every row while selecting", () => {
     const quests = [...Array.from({ length: 8 }, () => quest()), quest({ status: "COMPLETED" })];
     const { rerender } = render(<QuestList quests={quests} {...base()} />);

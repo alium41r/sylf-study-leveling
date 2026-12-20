@@ -101,10 +101,10 @@ describe("a turn sent to Sylvie", () => {
     expect((broken as BackendError).message).toBe("Sylvie could not answer just now. Try again shortly.");
   });
 
-  it("sends what it always did for an ordinary turn", async () => {
+  it("sends what it always did for an ordinary turn, and waits as long as the server may take", async () => {
     const { body, timeoutMs } = await turn([result]);
     expect(body).toEqual({ message: "Hi", sessionId: 4 });
-    expect(timeoutMs).toBeUndefined();
+    expect(timeoutMs).toBe(245_000);
   });
 
   it("says it is on the canvas, and which question it answers, and waits as long as the server may take", async () => {

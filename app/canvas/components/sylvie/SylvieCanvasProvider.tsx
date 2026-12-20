@@ -206,11 +206,11 @@ export default function SylvieSessionHost({ window, obstacles, publish }: { wind
     reportHeight,
     move: (cardKey, x, y) => canvas.move(key, owner(cardKey), x, y),
     hide: (cardKey) => canvas.hide(key, owner(cardKey)),
-    draft: chat.draft, setDraft: setChatDraft, askAbout, askFocus, send, answer, retry, answering, answerInOwnWords,
+    draft: chat.draft, setDraft: setChatDraft, choices: chat.choices, askAbout, askFocus, send, answer, retry, answering, answerInOwnWords,
     stop: () => chat.stop(),
     backToWindow: () => workspace.patchTool(window.id, { presence: "window" }),
     share,
-  } : null), [window, key, rows, connections, writing, working, status, chat.historyError, chat.quotaReached, chat.draft, chat.stop, follow, canvas, reportHeight, owner, setChatDraft, askAbout, askFocus, send, answer, retry, answering, answerInOwnWords, workspace, share]);
+  } : null), [window, key, rows, connections, writing, working, status, chat.historyError, chat.quotaReached, chat.draft, chat.choices, chat.stop, follow, canvas, reportHeight, owner, setChatDraft, askAbout, askFocus, send, answer, retry, answering, answerInOwnWords, workspace, share]);
   useEffect(() => { publish(session); }, [publish, session]);
   useEffect(() => () => publish(null), [publish]);
   return null;

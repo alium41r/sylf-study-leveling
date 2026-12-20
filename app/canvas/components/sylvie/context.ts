@@ -2,6 +2,7 @@
 // dock and the layer can read it without loading the provider (her chat, layout engine and cards) until she is on the canvas.
 import { createContext, useContext } from "react";
 import type { SylvieQuestion, SylvieStep } from "@/lib/ai/sylvie/rich/trailers";
+import type { SylvieChoices } from "@/app/components/system/chat/useSylvieChoices";
 import type { Rect } from "@/lib/workspace/canvas";
 import type { WorkspaceWindow } from "@/lib/workspace/windows";
 import type { SylvieConsent } from "./consent";
@@ -43,6 +44,8 @@ export interface SylvieCanvasSession {
   hide(key: string): void;
   draft: string;
   setDraft(text: string): void;
+  /** How hard she thinks and what she includes, as in her window. */
+  choices: SylvieChoices;
   askAbout(title: string): void;
   askFocus: number;
   send(text: string): Promise<boolean>;

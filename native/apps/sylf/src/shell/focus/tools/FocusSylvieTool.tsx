@@ -6,6 +6,8 @@ import { Activity, Button, Chip, IconButton, Plane, Row, Stack, Text, TextField,
 import { useAuth, useLiveBackend, useOptionalResource } from "../../backend";
 import { usePlatformAdapters, useSessionState, useStudySession } from "../../context";
 import { RichText } from "../../rich-text/RichText";
+import { SylvieChoicesButton, SylvieChosen } from "../../sylvie/SylvieChoices";
+import { sylvieSkills, sylvieThinking } from "../../sylvie/choices";
 import { useSylvieTurn } from "../../sylvie/useSylvieTurn";
 import { useFocusPreferences } from "../preferences";
 import { useStudyReference } from "../study";
@@ -17,6 +19,9 @@ const QUICK_PROMPTS = [
   "Break down my next step",
   "Summarize my progress so far",
 ];
+
+/** The key her include choices are kept under here, as a Workspace window uses its id. */
+const CHOICES_KEY = "focus-sylvie";
 
 export function FocusSylvieTool() {
   const { color, shape, space } = useTheme();
@@ -97,6 +102,8 @@ export function FocusSylvieTool() {
     if (!message || !backend) return;
     if (!promptText) setDraft("");
     void sylvie.send(message, [], {
+      thinking: sylvieThinking.level(),
+      skills: sylvieSkills.get(CHOICES_KEY),
       focusContext: buildFocusContext(),
       focus: {
         ...(prefs.sylvieSharing.includeQuest && activeQuestId ? { questId: activeQuestId } : {}),
@@ -131,7 +138,7 @@ export function FocusSylvieTool() {
             onPress={() => setInspectOpen((v) => !v)}
           />
           {sylvie.asked ? (
-            <IconButton icon="reset" size="small" bare label="New Sylvie conversation" onPress={sylvie.reset} />
+            <IconButton icon="reset" size="small" bare label="New Sylvie conversation" onPress={() => { sylvieSkills.clear(CHOICES_KEY); sylvie.reset(); }} />
           ) : null}
         </Row>
       </Row>
@@ -197,6 +204,7 @@ export function FocusSylvieTool() {
         )}
       </ScrollView>
 
+      <SylvieChosen windowId={CHOICES_KEY} />
       <Row gap="xs" align="flex-end" style={{ borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.sm }}>
         <Stack flex={1}>
           <TextField
@@ -208,6 +216,7 @@ export function FocusSylvieTool() {
             onSubmitEditing={() => ask()}
           />
         </Stack>
+        <SylvieChoicesButton windowId={CHOICES_KEY} disabled={sylvie.working} />
         <Button
           title="Ask"
           size="small"

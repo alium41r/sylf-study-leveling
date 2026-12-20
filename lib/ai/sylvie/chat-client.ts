@@ -33,8 +33,8 @@ export interface ChatRequest {
   surface?: "chat" | "canvas";
   /** The student's shared open windows (canvas surface only; the server ignores it elsewhere). Sent only with their consent; checked and bounded server-side. */
   workspace?: object | null;
-  /** How hard she thinks, when the student chose a level. Left out, the server's router decides (today's behaviour). */
-  thinking?: SylvieThinking | null;
+  /** How hard she thinks. "auto" leaves it to the server's router; left out, the server answers on Instant. */
+  thinking?: SylvieThinking | "auto" | null;
   /** What the student asked her to include in this reply. */
   skills?: readonly SylvieSkill[] | null;
   /** The id of her question this message answers. The server honours it only for the newest reply's own unanswered question. */

@@ -43,10 +43,13 @@ export function buildSystemInstruction(
   agentType: AgentType,
   coreContext: string,
   localTodayStr: string,
-  relevantContext = ""
+  relevantContext = "",
+  surfaceInstructions = ""
 ): string {
+  // Fixed text first: DeepSeek bills a repeated prefix at a small fraction of the price, so nothing that changes by turn may come before it.
   return [
     sylvieInstructions(),
+    surfaceInstructions,
     `Today in the user's timezone: ${localTodayStr}. ${ROLE_HINTS[agentType]}`,
     coreContext,
     relevantContext,

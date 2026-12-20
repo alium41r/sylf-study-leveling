@@ -98,7 +98,9 @@ export interface LLMGenerateOptions {
    */
   thinking?: "enabled" | "disabled";
   /** Optional DeepSeek effort control; omission preserves the provider default. */
-  reasoningEffort?: "low" | "high" | "max";
+  reasoningEffort?: "low" | "medium" | "high" | "max";
+  /** DeepSeek only: lets a turn without thinking write past the ordinary 8,192-token ceiling, so a long answer is not cut off. */
+  longOutput?: boolean;
   /** Aborts the upstream HTTP request immediately when signalled. */
   signal?: AbortSignal;
   /** Caller owns the bounded repair/fallback budget. */

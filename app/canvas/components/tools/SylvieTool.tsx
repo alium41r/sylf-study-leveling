@@ -4,6 +4,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/ImageDrop";
+import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
 import { SylvieIcon } from "@/app/components/icons";
 import type { ChatReply, ChatSessionSummary } from "@/lib/ai/sylvie/chat-client";
@@ -81,7 +82,9 @@ export default function SylvieTool({ window: win, lifecycle, patch }: ToolProps)
         {chat.quotaReached && <p className={chatStyles.notice} role="status">Daily AI message limit reached. Planner requests and confirmations are still available.</p>}
         <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} images={chat.media.images} onFilesAdded={chat.media.addFiles} onImageRemove={chat.media.remove}
           imageError={chat.media.error} uploading={chat.uploading} value={draft} onChange={setDraft} busy={chat.busy} disabled={chat.loading} onStop={chat.stop}
-          placeholder="Ask Sylvie…" sendTitle="Send Message (Enter)" onSend={() => chat.submitDraft()} />
+          placeholder="Ask Sylvie…" sendTitle="Send Message (Enter)" onSend={() => chat.submitDraft()}
+          captureControls={<ChoicesMenu choices={chat.choices} disabled={chat.busy} />}
+          header={<ComposerStatus choices={chat.choices} answering={chat.answering} onAnswerFreely={chat.answerFreely} disabled={chat.busy} />} />
       </div>
     </div>
   </div>;

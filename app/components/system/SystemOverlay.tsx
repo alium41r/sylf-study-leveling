@@ -11,6 +11,7 @@ import ChatComposer from "./chat/ChatComposer";
 import { cancelActiveDictation } from "./chat/useSpeechDictation";
 import ChatConversation from "./chat/ChatConversation";
 import { useSylvieChat } from "./chat/useSylvieChat";
+import { ChoicesMenu, ComposerStatus } from "./chat/rich/ChoicesMenu";
 import chatStyles from "./chat/Chat.module.css";
 import styles from "./SystemOverlay.module.css";
 
@@ -115,6 +116,8 @@ export default function SystemOverlay({ open, presence, chatQuota, sessionId, on
         {!chat.messages.length && !chat.loading && <div className={styles.suggestions}>{presence.suggestions.map(suggestion => <button type="button" key={suggestion} onClick={() => send(suggestion)}>{suggestion}<ArrowUpRight size={12} /></button>)}</div>}
         {exhausted && <p className={chatStyles.notice} role="status">Daily AI message limit reached. Planner requests and confirmations are still available.</p>}
         <ChatComposer key={chat.viewKey} resetKey={chat.viewKey} speechEnabled={open} images={chat.media.images} onFilesAdded={chat.media.addFiles} onImageRemove={chat.media.remove} imageError={chat.media.error} uploading={chat.uploading} value={input} onChange={setInput} onSend={() => send()} onStop={chat.stop} busy={chat.busy} disabled={chat.loading}
+          captureControls={<ChoicesMenu choices={chat.choices} disabled={chat.busy} />}
+          header={<ComposerStatus choices={chat.choices} answering={null} onAnswerFreely={chat.answerFreely} disabled={chat.busy} />}
           footer={chatQuota && <span>{chatQuota.unlimited ? "Unlimited" : `${chatQuota.remaining ?? "–"} messages left`}</span>} />
       </motion.section>
     ) : null}

@@ -53,7 +53,7 @@ export const CANVAS_LIMITS = {
   toolMs: 20_000,
   /** The whole attempt on the canvas, inside the route's shared 240 s deadline (`SYLVIE_SERVER_TIMEOUT_MS`, route `maxDuration` 300 s). */
   attemptMs: 180_000,
-  /** Canvas replies hold cards, so they get at least this output budget (DeepSeek caps a turn without thinking at 8192). */
+  /** Canvas replies hold cards, so they get at least this output budget (Instant turns may write more on DeepSeek, `longOutput`). */
   outputTokens: 8192,
   /** Reference text one canvas turn may read from tools (the window keeps 24,000): web pages need the room. */
   toolContext: 40_000,

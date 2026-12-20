@@ -6,24 +6,28 @@ import { CANVAS_LIMITS } from "@/lib/ai/sylvie/canvas-tools";
 import { SKILL_LIMIT, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
 
 describe("how hard Sylvie thinks", () => {
-  it("accepts only low, medium and high", () => {
-    expect(["low", "medium", "high"].map(parseSylvieThinking)).toEqual(["low", "medium", "high"]);
-    for (const raw of [undefined, null, "", "High", "max", "auto", 1, ["high"], { level: "high" }]) expect(parseSylvieThinking(raw)).toBeNull();
+  it("is Instant for anything missing or unknown, and the router's choice only on Auto", () => {
+    expect(["instant", "low", "medium", "high"].map(parseSylvieThinking)).toEqual(["instant", "low", "medium", "high"]);
+    for (const raw of [undefined, null, "", "High", "max", 1, ["high"], { level: "high" }]) expect(parseSylvieThinking(raw)).toBe("instant");
+    expect(parseSylvieThinking("auto")).toBeNull();
   });
 
-  it("maps each level to DeepSeek's options, with room for her reasoning", () => {
-    expect(thinkingOptions("low", 8192)).toEqual({ maxTokens: 8192, thinking: "disabled" });
-    expect(thinkingOptions("medium", 8192)).toEqual({ maxTokens: 16_384, thinking: "enabled", reasoningEffort: "low" });
+  it("thinks only above Instant, each level with its own effort and room for her reasoning", () => {
+    expect(thinkingOptions("instant", 8192)).toEqual({ maxTokens: 8192, thinking: "disabled", longOutput: true });
+    expect(thinkingOptions("low", 8192)).toEqual({ maxTokens: 16_384, thinking: "enabled", reasoningEffort: "low" });
+    expect(thinkingOptions("medium", 8192)).toEqual({ maxTokens: 32_768, thinking: "enabled", reasoningEffort: "medium" });
     expect(thinkingOptions("high", 8192)).toEqual({ maxTokens: 32_768, thinking: "enabled", reasoningEffort: "high" });
     // A bigger budget the route already chose is kept.
-    expect(thinkingOptions("medium", 32_768).maxTokens).toBe(32_768);
+    expect(thinkingOptions("low", 32_768).maxTokens).toBe(32_768);
   });
 
-  it("gives a canvas round a little longer only when she thinks", () => {
+  it("never stops an Instant round before the attempt itself, and gives thinking rounds longer", () => {
     expect(canvasRoundMs(null)).toBe(CANVAS_LIMITS.roundMs);
-    expect(canvasRoundMs("low")).toBe(CANVAS_LIMITS.roundMs);
-    expect(canvasRoundMs("high")).toBeGreaterThan(CANVAS_LIMITS.roundMs);
-    expect(canvasRoundMs("high")).toBeLessThan(CANVAS_LIMITS.attemptMs);
+    expect(canvasRoundMs("instant")).toBe(CANVAS_LIMITS.attemptMs);
+    for (const level of ["low", "medium", "high"] as const) {
+      expect(canvasRoundMs(level)).toBeGreaterThan(CANVAS_LIMITS.roundMs);
+      expect(canvasRoundMs(level)).toBeLessThan(CANVAS_LIMITS.attemptMs);
+    }
   });
 });
 

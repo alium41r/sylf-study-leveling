@@ -9,11 +9,11 @@ const memory = (initial: Record<string, string> = {}) => {
 };
 
 describe("how hard Sylvie thinks, as a device preference", () => {
-  it("starts on Low, sends it with every message, and remembers a choice on the device", () => {
+  it("starts on Instant, sends it with every message, and remembers a choice on the device", () => {
     const storage = memory();
     const preference = createThinkingPreference(storage);
-    expect(preference.get()).toBe("low");
-    expect(preference.level()).toBe("low");
+    expect(preference.get()).toBe("instant");
+    expect(preference.level()).toBe("instant");
     const heard = vi.fn();
     preference.subscribe(heard);
     preference.set("high");
@@ -24,15 +24,20 @@ describe("how hard Sylvie thinks, as a device preference", () => {
     expect(createThinkingPreference(storage).level()).toBe("low");
   });
 
-  it("offers Low, Medium and High, with no Auto (owner, 19 November 2026)", () => {
-    expect(THINKING_CHOICES.map((choice) => choice.value)).toEqual(["low", "medium", "high"]);
+  it("starts an old Low, which did not think, on Instant, and keeps an old Medium or High", () => {
+    expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v1": "low" })).get()).toBe("instant");
+    for (const old of ["medium", "high"]) expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v1": old })).get()).toBe(old);
   });
 
-  it("reads anything unknown, an old Auto, or a store that fails, as Low", () => {
-    expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v1": "max" })).get()).toBe("low");
-    expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v1": "auto" })).get()).toBe("low");
-    expect(createThinkingPreference({ getItem: () => { throw new Error("locked"); }, setItem: () => { throw new Error("locked"); } }).get()).toBe("low");
-    expect(createThinkingPreference(null).get()).toBe("low");
+  it("offers Instant, Low, Medium and High, with no Auto", () => {
+    expect(THINKING_CHOICES.map((choice) => choice.value)).toEqual(["instant", "low", "medium", "high"]);
+  });
+
+  it("reads anything unknown, an old Auto, or a store that fails, as Instant", () => {
+    expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v2": "max" })).get()).toBe("instant");
+    expect(createThinkingPreference(memory({ "sylf.sylvie.thinking.v1": "auto" })).get()).toBe("instant");
+    expect(createThinkingPreference({ getItem: () => { throw new Error("locked"); }, setItem: () => { throw new Error("locked"); } }).get()).toBe("instant");
+    expect(createThinkingPreference(null).get()).toBe("instant");
     const preference = createThinkingPreference({ getItem: () => null, setItem: () => { throw new Error("full"); } });
     preference.set("medium");
     expect(preference.get()).toBe("medium");
@@ -63,9 +68,9 @@ describe("what she should make, per conversation window", () => {
   });
 
   it("are summed up in a few words for the button", () => {
-    expect(choicesSummary("low", [])).toBeNull();
+    expect(choicesSummary("instant", [])).toBeNull();
     expect(choicesSummary("high", [])).toBe("High");
-    expect(choicesSummary("low", ["diagram"])).toBe("Diagram");
+    expect(choicesSummary("instant", ["diagram"])).toBe("Diagram");
     expect(choicesSummary("medium", ["plot", "quiz", "table"])).toBe("Graph +2 · Medium");
   });
 });

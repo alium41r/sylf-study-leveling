@@ -47,7 +47,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.change(input(), { target: { value: "Move my appointment" } });
     fireEvent.keyDown(input(), { key: "Enter" });
     await waitFor(() => expect(screen.getByText("Updated the personal calendar event.")).toBeInTheDocument());
-    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ message: "Move my appointment", pageContext: { path: "/calendar", calendar: hint } }) }));
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ message: "Move my appointment", pageContext: { path: "/calendar", calendar: hint }, thinking: "instant" }) }));
     expect(updated).toHaveBeenCalledTimes(1);
     unpublish(); window.removeEventListener("calendar-content-updated", updated);
     expect(currentCalendarPage()).toBeUndefined();
@@ -58,7 +58,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.change(input(), { target: { value: "Help with my goal" } });
     fireEvent.keyDown(input(), { key: "Enter" });
     expect(fetch).toHaveBeenCalledWith("/api/system-messages/chat", expect.objectContaining({
-      method: "POST", body: JSON.stringify({ message: "Help with my goal", pageContext: { path: "/goals" } }),
+      method: "POST", body: JSON.stringify({ message: "Help with my goal", pageContext: { path: "/goals" }, thinking: "instant" }),
     }));
     expect(screen.getByText("Help with my goal")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText("A useful answer.")).toBeInTheDocument());
@@ -79,7 +79,7 @@ describe("Minimal floating conversation", () => {
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Goal progress" }));
     await waitFor(() => expect(screen.getByText("A useful answer.")).toBeInTheDocument());
-    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ message: "Goal progress", pageContext: { path: "/goals" } }) }));
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ message: "Goal progress", pageContext: { path: "/goals" }, thinking: "instant" }) }));
   });
 
   it("uses the current greeting before chatting and preserves a thread after a context change", async () => {
@@ -92,7 +92,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(screen.getByText("A useful answer.")).toBeInTheDocument());
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      body: JSON.stringify({ message: "My schedule", pageContext: { path: "/calendar" } }),
+      body: JSON.stringify({ message: "My schedule", pageContext: { path: "/calendar" }, thinking: "instant" }),
     }));
     view.rerender(<SystemOverlay {...callbacks} presence={goals} />);
     expect(screen.getByText("My schedule")).toBeInTheDocument();
@@ -106,7 +106,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.change(input(), { target: { value: "Help with this task" } });
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      body: JSON.stringify({ message: "Help with this task", sessionId: 42, pageContext: { path: "/goals?tab=quests" } }),
+      body: JSON.stringify({ message: "Help with this task", sessionId: 42, pageContext: { path: "/goals?tab=quests" }, thinking: "instant" }),
     }));
     await waitFor(() => expect(screen.getByText("A useful answer.")).toBeInTheDocument());
   });
@@ -131,7 +131,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.keyDown(window, { key: "Tab" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Conversation options" }));
     fireEvent.keyDown(window, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Attach file" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Options" }));
     fireEvent.click(screen.getByRole("button", { name: "Conversation options" }));
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("button", { name: "New conversation" })).not.toBeInTheDocument();
@@ -152,7 +152,7 @@ describe("Minimal floating conversation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() => expect(screen.getByText("A useful answer.")).toBeInTheDocument());
     expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
-      body: JSON.stringify({ message: "Help me plan my study week", pageContext: { path: "/goals" } }),
+      body: JSON.stringify({ message: "Help me plan my study week", pageContext: { path: "/goals" }, thinking: "instant" }),
     }));
 
     vi.stubGlobal("fetch", vi.fn(async () => ({

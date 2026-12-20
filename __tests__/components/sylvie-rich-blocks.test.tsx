@@ -193,7 +193,7 @@ describe("ChoicesMenu", () => {
     const clearSkills = vi.fn();
     const { container } = render(
       <div style={{ overflowX: "hidden" }} data-testid="clip">
-        <ChoicesMenu choices={{ thinking: "auto", setThinking, skills: ["plot"], toggleSkill, clearSkills }} />
+        <ChoicesMenu choices={{ thinking: "instant", setThinking, skills: ["plot"], toggleSkill, clearSkills }} />
       </div>
     );
     const clip = container.querySelector('[data-testid="clip"]') as HTMLElement;
@@ -208,7 +208,7 @@ describe("ChoicesMenu", () => {
     expect(dialog).toBeInTheDocument();
     // Panel right edge (484) exceeds clip right - 8 (412) by 72px, so it shifts left inside the window.
     expect(dialog.style.transform).toBe("translateX(-72px)");
-    expect(screen.getByRole("radio", { name: "Auto" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "Instant" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("radio", { name: "Medium" }));
     expect(setThinking).toHaveBeenCalledWith("medium");
     fireEvent.click(screen.getByRole("button", { name: "Flashcards" }));

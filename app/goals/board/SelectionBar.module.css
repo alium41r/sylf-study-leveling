@@ -1,0 +1,167 @@
+/* Selection bar. Rendered outside the board's size container, so these are viewport queries on purpose. Phones: a fixed
+   panel flush above the bottom navigation. From 768px: one floating row centred in the content area. */
+
+.bar {
+  position: fixed;
+  z-index: 45;
+  left: 0;
+  right: 0;
+  /* The bottom navigation's own box already includes the safe area, so sit on top of it with no gap. 0px from 768px. */
+  bottom: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 10px max(12px, env(safe-area-inset-right, 0px)) 10px max(12px, env(safe-area-inset-left, 0px));
+  border-radius: var(--aloft-radius-lg) var(--aloft-radius-lg) 0 0;
+  border-bottom-width: 0;
+  color: var(--text-primary);
+  /* Opaque on phones: the floating companion sits at the bottom right and must not show through the Delete button. */
+  background: var(--surface-1);
+  background-image: none;
+  backdrop-filter: none;
+  animation: barRise var(--aloft-duration-lift, 240ms) var(--aloft-ease-lift, ease-out);
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.count {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.scopes {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* Fades the right edge; the end padding keeps the last chip clear of the fade once scrolled to the end. */
+  padding-inline-end: 20px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent);
+}
+.scopes::-webkit-scrollbar {
+  display: none;
+}
+
+.chip,
+.done,
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.done {
+  color: var(--aloft-accent-ink, var(--accent-text, var(--accent-primary)));
+  background: var(--aloft-accent-wash, var(--accent-primary-dim));
+  border-color: var(--aloft-accent-line, var(--accent-primary));
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.action {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+@keyframes barRise {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (min-width: 768px) {
+  .bar {
+    --bar-rail: var(--spaces-rail-width, 0px);
+    left: calc(50% + var(--bar-rail) / 2);
+    right: auto;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(1040px, calc(100vw - var(--bar-rail) - 32px));
+    background: var(--aloft-glass-fill);
+    background-image: var(--aloft-glass-sheen);
+    backdrop-filter: var(--aloft-glass-filter);
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: var(--aloft-radius-lg);
+    border-bottom-width: var(--aloft-border-float);
+    translate: -50% 0;
+  }
+  /* Count first, Done last, the scopes and actions between them, all in one row. */
+  .top {
+    display: contents;
+  }
+  .count {
+    order: 0;
+    flex: 0 0 auto;
+    min-width: 7rem;
+  }
+  .scopes {
+    order: 1;
+    flex: 1 1 auto;
+    gap: 6px;
+  }
+  .chip {
+    padding: 0 10px;
+  }
+  .actions {
+    order: 2;
+    flex: 0 0 auto;
+  }
+  .action {
+    flex: 0 0 auto;
+  }
+  .done {
+    order: 3;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover,
+  .action:hover:not(:disabled) {
+    color: var(--text-primary);
+    border-color: var(--accent-primary-mid, var(--aloft-border-color));
+  }
+}

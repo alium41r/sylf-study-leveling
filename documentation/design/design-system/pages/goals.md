@@ -31,7 +31,7 @@ This page-specific design direction overrides `MASTER.md` for `/goals`. It harmo
 
 ## 3. Component Architecture
 
-### Objective / Goal Cards (`GoalsTab`)
+### Objective / Goal Cards (`app/goals/board/GoalCard.tsx`)
 - **Surface**: Translucent elevated `#0e1522` surface with signature specular top highlight line and container glow.
 - **Left Accent Indicator**: Sleek vertical indicator strip in the goal's selected color theme (`goal.color`), with soft ambient glow.
 - **Header Row**: High-contrast title with description markdown, active status badge, and micro-actions toolbar (Pencil edit, Trash2 abandon).
@@ -41,11 +41,11 @@ This page-specific design direction overrides `MASTER.md` for `/goals`. It harmo
   - `Quests`: Target icon with total and completed quests progress.
   - `Edit Deadline`: Sleek compact action button with CalendarClock icon and inline date picker.
 
-### Streak Quest Card (`QuestsTab`)
+### Streak Quest Card (`app/goals/board/WeeklyStrip.tsx`)
 - **Structure**: Modeled after Timer's `.heroTimerCard` with centered or balanced layout, specular highlight, and radial starlight glow.
 - **Telemetry**: Weekly focus minutes vs 3h milestone, level-scaled payout (+XP, +Sylph), and smooth gradient progress track.
 
-### Quest Log Cards (`QuestsTab`)
+### Quest Log Cards (`app/goals/board/QuestRow.tsx`)
 - **Structure**: Distinct, beautifully spaced item cards with left accent bar inheriting the parent goal's theme color.
 - **Play Action**: Circular play button with Lucide `Play` icon to immediately jump into a Focus Timer session for that quest.
 - **Title & Metadata**: Quest title, parent goal badge pill, scheduled date with `Calendar` icon.

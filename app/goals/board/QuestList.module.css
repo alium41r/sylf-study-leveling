@@ -1,0 +1,26 @@
+.list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rows { composes: listReset from "./shared.module.css"; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rows[hidden] { display: none; }
+/* Long lists skip layout and paint for rows that are off screen; cheaper than virtualizing. */
+.big > li { content-visibility: auto; contain-intrinsic-size: auto 56px; }
+
+.more, .doneHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  cursor: pointer;
+}
+.more { justify-content: center; width: 100%; }
+.done { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.doneHead { align-self: flex-start; padding-inline-start: 0; border-color: transparent; background: transparent; color: var(--text-secondary); }
+p.doneHead { cursor: default; margin: 0; }
+.chevron { transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle); transform: rotate(-90deg); }
+.doneHead[aria-expanded="true"] .chevron { transform: rotate(0deg); }

@@ -1,0 +1,420 @@
+/* Objectives board sheets. Mobile first (360-430px). They render inside HubSheet, a native dialog, so they sit outside the
+   board's size container: widths here follow the sheet, never viewport queries. Aloft tokens only. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.label {
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.hint {
+  margin: 0;
+  font-size: var(--aloft-type-small-size);
+  color: var(--text-muted);
+}
+
+/* Native date inputs: iOS Safari sizes them from their own intrinsic width unless told otherwise. */
+.dateInput {
+  max-width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.2;
+}
+.dateInput::-webkit-date-and-time-value { text-align: start; min-height: 1.2em; }
+.dateInput::-webkit-datetime-edit { padding: 0; }
+.minutesInput.minutesInput {
+  max-width: 7rem;
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: var(--aloft-instrument-numeric, tabular-nums);
+}
+/* The shared chip, segment and button kit sets its own size; on coarse pointers it is already 44px. These make sure it
+   is never smaller than a thumb on fine pointers either when a sheet is open on a tablet. */
+.chips :global([role="radio"]) {
+  min-height: 44px;
+}
+.chips {
+  min-width: 0;
+}
+/* Four equal columns on a phone; labels may wrap rather than clip in wide pixel fonts. */
+.chips.deadline,
+.effort.effort {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.deadline :global([role="radio"]),
+.effort :global([role="radio"]) {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 4px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  font-size: max(12px, calc(var(--aloft-type-small-size) - 1px));
+}
+.effort :global([role="radio"]) {
+  --seg-pl: 4px;
+  --seg-pr: 4px;
+}
+.effort :global(.aloft-marker) {
+  display: none;
+}
+
+/* ─── Colour swatches ───────────────────────────────────────────────────── */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.swatch {
+  composes: tile from "./shared.module.css";
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: pointer;
+}
+.swatchDot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--aloft-radius-full);
+  background: var(--goal);
+  color: var(--aloft-ground, var(--bg-void));
+}
+.swatch[aria-checked="true"] {
+  border-color: var(--goal);
+  box-shadow: 0 0 0 2px var(--goal);
+}
+
+/* ─── First quests ──────────────────────────────────────────────────────── */
+.addRow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.addButton {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.queued {
+  composes: listReset from "./shared.module.css";
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.queuedItem {
+  composes: tile from "./shared.module.css";
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+}
+.queuedTitle {
+  composes: clamp2 from "./shared.module.css";
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-primary);
+}
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--aloft-radius-control);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* ─── Checkable list (adopt standalone quests, delete options) ─────────── */
+.checks {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-height: 14rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.check {
+  composes: tile from "./shared.module.css";
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.check input {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--accent-primary);
+}
+.check span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+.check[data-checked="true"] {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-dim, var(--surface-2));
+}
+
+/* ─── Goal rows (GoalPicker, MoveSheet) ─────────────────────────────────── */
+.rows {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rowsTall {
+  max-height: none;
+}
+.row {
+  composes: tile from "./shared.module.css";
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 8px 12px;
+  text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.row:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.row[aria-checked="true"],
+.row[data-busy="true"] {
+  border-color: var(--goal, var(--accent-primary));
+  box-shadow: inset 3px 0 0 var(--goal, var(--accent-primary));
+}
+.mark {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--aloft-radius-xs);
+  background: var(--goal, transparent);
+  border: 2px solid var(--goal, var(--text-muted));
+}
+.rowText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.rowTitle {
+  composes: clamp2 from "./shared.module.css";
+  font-weight: 600;
+}
+.rowNote {
+  font-size: var(--aloft-type-small-size);
+  color: var(--text-muted);
+}
+.rowTail {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+}
+.rowError {
+  margin: 4px 0 0;
+  font-size: var(--aloft-type-small-size);
+  color: var(--aloft-critical, var(--status-red));
+}
+.picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.picker .pickerList[hidden] {
+  display: none;
+}
+.pickerList {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.pickerTrigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  text-align: start;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--aloft-line-strong, var(--aloft-border-color));
+  border-radius: var(--aloft-radius-control);
+  cursor: pointer;
+}
+.pickerValue {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.chevron {
+  transition: transform var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.pickerTrigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+.rowWrap {
+  min-width: 0;
+}
+.filter {
+  margin-bottom: 8px;
+}
+/* ─── Delete sheet ──────────────────────────────────────────────────────── */
+.names {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  min-width: 0;
+  color: var(--text-primary);
+  background: var(--aloft-sunken, var(--surface-2));
+  border: 1px solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+  text-align: start;
+}
+.names li {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.names .more {
+  color: var(--text-muted);
+  font-size: var(--aloft-type-small-size);
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+.choice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.choice .check {
+  align-items: flex-start;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+/* ─── Footer ────────────────────────────────────────────────────────────── */
+/* Doubled class names beat the button kit's own single-class rules whichever stylesheet loads last. */
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.footer .footerRow {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.footer .footerRow > :global(*) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  white-space: nowrap;
+}
+.footer .primary {
+  width: 100%;
+  min-height: 48px;
+}
+.ghostDanger {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: var(--aloft-type-small-size);
+  background: transparent;
+  border: 0;
+  border-radius: var(--aloft-radius-control);
+  color: var(--aloft-critical, var(--status-red));
+  cursor: pointer;
+}
+.ghostDanger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.status {
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .footer .primary {
+    align-self: flex-end;
+    width: auto;
+    min-width: 10rem;
+  }
+  .footer .footerRow {
+    justify-content: flex-end;
+  }
+  .footer .footerRow > :global(*) {
+    flex: 0 0 auto;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover:not(:disabled),
+  .check:hover {
+    border-color: var(--accent-primary-mid, var(--aloft-border-color));
+  }
+  .remove:hover {
+    background: var(--aloft-sunken, var(--surface-2));
+    color: var(--text-primary);
+  }
+}

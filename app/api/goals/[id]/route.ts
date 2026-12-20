@@ -2,6 +2,7 @@ import { executionTransaction } from "@/lib/execution-coordination";
 import { NextRequest, NextResponse } from "next/server";
 import { assertNoPlannerGoals, isPlannerConflict, manualPlannerGoal } from "@/lib/planner/server/mutation-guards";
 import { z } from "zod";
+import { plannerConflictResponse } from "@/lib/objectives/planner-owned";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import {
@@ -13,7 +14,7 @@ import {
 import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 
 const updateGoalSchema = z.object({
-  title: z.string().min(3, "Title must be at least 3 characters").optional(),
+  title: z.string().trim().min(1, "Goal title is required").max(200).optional(),
   description: z.string().optional(),
   targetWeeks: z.number().int().min(1).max(52).optional(),
   effortLevel: z.enum(["RELAXED", "NORMAL", "INTENSE", "EXTREME"]).optional(),
@@ -133,14 +134,15 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json(updated, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
 
 /**
  * DELETE /api/goals/[id]
- * Abandon/delete a goal and all its quests (cascade).
+ * Delete a goal. Its quests are kept and become standalone (the Goal relation
+ * is ON DELETE SET NULL); use POST /api/objectives/bulk to delete them as well.
  */
 export async function DELETE(req: NextRequest, { params }: RouteParams) {
   try {
@@ -167,7 +169,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({ message: "Goal abandoned" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

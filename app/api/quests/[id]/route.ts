@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
+import { plannerConflictResponse } from "@/lib/objectives/planner-owned";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { DIFFICULTY_CONFIG, calculateQuestRewards } from "@/lib/difficulty-engine";
@@ -18,7 +19,7 @@ import { parseStrictPositiveInt, readJsonBody } from "@/lib/api-validation";
 const NO_STORE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
 const updateQuestSchema = z.object({
-  title: z.string().min(1).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
   description: z.string().nullable().optional(),
   requiredMinutes: z.number().int().min(1).optional(),
   scheduledFor: z.string().optional(),
@@ -104,7 +105,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       if (owned.plannedMinutes !== null && owned.plannedMinutes !== undefined) {
         if (status !== "COMPLETED" || validation.data.expectedExecutionVersion === undefined ||
           [title, description, requiredMinutes, scheduledFor, elapsedSeconds, difficulty, goalId].some(value => value !== undefined))
-          return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED", message: "Review plan changes in Planner." }, { status: 409, headers: NO_STORE_HEADERS });
+          return plannerConflictResponse();
         const rewards = await durableSessions().complete(session.userId, owned.id, validation.data.expectedExecutionVersion);
         const quest = await prisma.quest.findFirst({ where: { id: owned.id, userId: session.userId } });
         invalidateRankingsCache();
@@ -327,7 +328,10 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
     });
   } catch (error) {
     if (error instanceof DurablePlannerError) return NextResponse.json({ error: error.detail.code, detail: error.detail }, { status: 409, headers: NO_STORE_HEADERS });
-    if (isPlannerConflict(error)) return NextResponse.json({ error: error instanceof PlannerError ? error.code : "PLANNER_REVIEW_REQUIRED" }, { status: error instanceof PlannerError ? error.status : 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) {
+      const planner = error instanceof PlannerError ? error : null;
+      return plannerConflictResponse(planner?.code, planner?.status);
+    }
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }
@@ -359,7 +363,7 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
     if (!linkedResult) await executionTransaction(session.userId, tx => tx.quest.delete({ where: { id: questId, userId: session.userId } }));
     return NextResponse.json({ message: "Quest deleted" }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409, headers: NO_STORE_HEADERS });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     return NextResponse.json({ error: "Internal server error" }, { status: 500, headers: NO_STORE_HEADERS });
   }
 }

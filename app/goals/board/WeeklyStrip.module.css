@@ -1,0 +1,32 @@
+.strip {
+  margin-block-end: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: var(--aloft-border-plane) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-md);
+  background: var(--surface-2);
+  font-size: var(--aloft-type-small-size);
+  color: var(--text-secondary);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reward {
+  font-family: var(--aloft-font-instrument);
+  font-variant-numeric: tabular-nums;
+}
+
+.part:not(:last-child)::after {
+  content: "\00b7";
+  margin-inline: 8px;
+  color: var(--text-muted);
+}

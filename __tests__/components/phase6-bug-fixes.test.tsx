@@ -27,6 +27,7 @@ vi.mock("next/navigation", () => ({
   redirect: navMocks.redirect,
   useRouter: () => ({ push: navMocks.push, replace: navMocks.replace }),
   usePathname: () => "/planner",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("next/link", () => ({
@@ -86,7 +87,7 @@ import StudentPlannerScreen from "@/app/components/planner/student/StudentPlanne
 import { ShopScreen } from "@/app/shop/components/ShopScreen";
 import { AiPlannerModal } from "@/app/components/AiPlannerModal";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
-import { GoalsTab } from "@/app/goals/components/GoalsTab";
+import GoalsScreen from "@/app/goals/components/GoalsScreen";
 import { clearClientCache } from "@/lib/client-data-cache";
 
 function deferred<T>() {
@@ -229,7 +230,7 @@ describe("Phase 6 Bug Fixes", () => {
       container.remove();
     });
 
-    it("useDashboardData and GoalsTab hydrate without Date mismatch", async () => {
+    it("useDashboardData and GoalsScreen hydrate without Date mismatch", async () => {
       function DashboardProbe() {
         const data = useDashboardData();
         return <span data-testid="days">{data.activeWeeklyQuest.daysRemaining}</span>;
@@ -253,14 +254,14 @@ describe("Phase 6 Bug Fixes", () => {
       });
       dashContainer.remove();
 
-      const goalsHtml = renderToString(<GoalsTab />);
+      const goalsHtml = renderToString(<GoalsScreen />);
       const goalsContainer = document.createElement("div");
       goalsContainer.innerHTML = goalsHtml;
       document.body.appendChild(goalsContainer);
       const onGoalsRecoverable = vi.fn();
       let goalsRoot: ReturnType<typeof hydrateRoot> | undefined;
       await act(async () => {
-        goalsRoot = hydrateRoot(goalsContainer, <GoalsTab />, {
+        goalsRoot = hydrateRoot(goalsContainer, <GoalsScreen />, {
           onRecoverableError: onGoalsRecoverable,
         });
         await new Promise((r) => setTimeout(r, 10));

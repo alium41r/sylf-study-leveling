@@ -1,0 +1,102 @@
+.wrap {
+  min-width: 0;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 14px 12px 12px;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-md);
+  cursor: pointer;
+  transition: border-color var(--aloft-duration-lift) var(--aloft-ease-lift), background-color var(--aloft-duration-lift) var(--aloft-ease-lift);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover { border-color: color-mix(in srgb, var(--goal) 55%, var(--aloft-border-color)); }
+}
+
+.mark {
+  flex: none;
+  align-self: stretch;
+  width: 6px;
+  border-radius: min(var(--aloft-radius-xs), 3px);
+  background: var(--goal);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  composes: clamp2 from "./shared.module.css";
+  font-family: var(--aloft-font-voice);
+  font-size: var(--aloft-type-subheading-size);
+  line-height: 1.25;
+}
+
+/* One slot for the count or the checkbox, so the title never reflows when select mode starts. */
+.trail {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -10px -6px -10px 0;
+}
+
+.count {
+  font-family: var(--aloft-font-instrument);
+  font-size: var(--aloft-type-small-size);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--goal);
+  border-radius: var(--aloft-radius-xs);
+  color: var(--text-primary);
+}
+
+/* The open card shares the goal's colour with the detail pane next to it. */
+.open {
+  border-color: var(--goal);
+  box-shadow: inset 0 0 0 1px var(--goal);
+  background: color-mix(in srgb, var(--goal) 12%, var(--surface-2));
+}
+
+.finished { background: var(--surface-1); }
+
+/* The selected look replaces the open look: filled box and a tint in the goal's colour. */
+.selected {
+  border-color: var(--goal);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--goal) 14%, var(--surface-2));
+}
+.selected .box { background: var(--goal); }
+
+.finished .title { color: var(--text-secondary); }
+.finished .mark { opacity: 0.5; }
+
+.dragOver {
+  border-color: var(--accent-primary);
+  background: color-mix(in srgb, var(--accent-primary) 12%, var(--surface-2));
+  outline: 2px dashed var(--accent-primary);
+  outline-offset: 2px;
+}

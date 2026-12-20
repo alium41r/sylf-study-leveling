@@ -1,0 +1,12 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--aloft-type-caption-size);
+  color: var(--text-secondary);
+}
+
+.overdue {
+  color: var(--text-primary);
+  font-weight: 600;
+}

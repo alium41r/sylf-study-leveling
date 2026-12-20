@@ -95,6 +95,7 @@ export interface MockGoalItem {
   color: string;
   createdAt: string;
   updatedAt: string;
+  isPlanned: boolean;
   quests: MockGoalSubQuest[];
 }
 
@@ -119,6 +120,7 @@ export interface MockQuestItem {
   isKamishWardActive: boolean;
   completedAt: string | null;
   createdAt: string;
+  isPlanned: boolean;
   todaySeconds: number;
   goal?: { id: number; title: string; color: string } | null;
   subject?: { id: number; name: string; code: string; color: string } | null;
@@ -137,6 +139,7 @@ export const MOCK_GOALS_LIST: Array<MockGoalItem> = [
     status: "ACTIVE",
     color: "EMERALD",
     createdAt: "2026-09-01T10:00:00.000Z",
+    isPlanned: false,
     updatedAt: "2026-09-10T12:00:00.000Z",
     quests: [
       {
@@ -160,6 +163,7 @@ export const MOCK_GOALS_LIST: Array<MockGoalItem> = [
     status: "ACTIVE",
     color: "VIOLET",
     createdAt: "2026-09-02T14:00:00.000Z",
+    isPlanned: false,
     updatedAt: "2026-09-08T09:30:00.000Z",
     quests: [
       {
@@ -183,6 +187,7 @@ export const MOCK_GOALS_LIST: Array<MockGoalItem> = [
     status: "ACTIVE",
     color: "CYAN",
     createdAt: "2026-09-03T11:00:00.000Z",
+    isPlanned: false,
     updatedAt: "2026-09-09T16:00:00.000Z",
     quests: [
       {
@@ -219,6 +224,7 @@ export const MOCK_QUESTS_LIST: Array<MockQuestItem> = [
     isKamishWardActive: false,
     completedAt: null,
     createdAt: "2026-09-01T10:00:00.000Z",
+    isPlanned: false,
     todaySeconds: 900,
     goal: { id: 1, title: "Calculus & Analysis", color: "EMERALD" },
     subject: { id: 1, name: "Mathematics", code: "MATH301", color: "#10b981" },
@@ -245,6 +251,7 @@ export const MOCK_QUESTS_LIST: Array<MockQuestItem> = [
     isKamishWardActive: false,
     completedAt: null,
     createdAt: "2026-09-02T14:00:00.000Z",
+    isPlanned: false,
     todaySeconds: 0,
     goal: { id: 2, title: "Modern Physics", color: "VIOLET" },
     subject: { id: 2, name: "Physics", code: "PHYS201", color: "#8b5cf6" },
@@ -271,6 +278,7 @@ export const MOCK_QUESTS_LIST: Array<MockQuestItem> = [
     isKamishWardActive: false,
     completedAt: null,
     createdAt: "2026-09-03T11:00:00.000Z",
+    isPlanned: false,
     todaySeconds: 0,
     goal: { id: 3, title: "Neuroscience", color: "CYAN" },
     subject: { id: 3, name: "Biology", code: "BIO101", color: "#06b6d4" },
@@ -2418,6 +2426,52 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
         });
       }
 
+      // ── Objectives board: POST /api/objectives/bulk (delete or move) ─────
+      if (urlStr.includes("/api/objectives/bulk") && init.method === "POST") {
+        let body: Record<string, unknown> = {};
+        try { body = typeof init.body === "string" ? JSON.parse(init.body) : {}; } catch {}
+        const ids = (value: unknown): number[] => (Array.isArray(value) ? value.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+        const questIds = new Set(ids(body.questIds));
+        const reply = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+        const skipped = { goalIds: [] as number[], questIds: [] as number[] };
+        if (body.action === "move") {
+          const target = body.goalId === null || body.goalId === undefined ? null : Number(body.goalId);
+          const goal = target === null ? null : MOCK_GOALS_LIST.find((g) => g.id === target);
+          if (target !== null && !goal) return reply({ error: "NOT_FOUND", message: "That goal no longer exists." }, 404);
+          let moved = 0;
+          for (const quest of MOCK_QUESTS_LIST) {
+            if (!questIds.has(quest.id) || quest.goalId === target) continue;
+            quest.goalId = target;
+            quest.goal = goal ? { id: goal.id, title: goal.title, color: goal.color } : null;
+            moved++;
+          }
+          return reply({ goals: 0, quests: moved, skipped });
+        }
+        if (body.action === "delete") {
+          const goalIds = new Set(ids(body.goalIds));
+          const keep = body.goalQuests === "keep";
+          let quests = 0;
+          for (let i = MOCK_QUESTS_LIST.length - 1; i >= 0; i--) {
+            const quest = MOCK_QUESTS_LIST[i];
+            if (questIds.has(quest.id) || (!keep && quest.goalId !== null && goalIds.has(quest.goalId))) {
+              MOCK_QUESTS_LIST.splice(i, 1);
+              quests++;
+            } else if (keep && quest.goalId !== null && goalIds.has(quest.goalId)) {
+              quest.goalId = null;
+              quest.goal = null;
+            }
+          }
+          let goals = 0;
+          for (let i = MOCK_GOALS_LIST.length - 1; i >= 0; i--) {
+            if (!goalIds.has(MOCK_GOALS_LIST[i].id)) continue;
+            MOCK_GOALS_LIST.splice(i, 1);
+            goals++;
+          }
+          return reply({ goals, quests, skipped });
+        }
+        return reply({ error: "Invalid data" }, 400);
+      }
+
       // ── Goals Management: POST /api/goals, PATCH/DELETE /api/goals/:id ───
       if (urlStr.endsWith("/api/goals") || urlStr.includes("/api/goals?")) {
         if (init.method === "POST") {
@@ -2435,6 +2489,7 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
             color: (body.color as string) || "EMERALD",
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
+            isPlanned: false,
             quests: [],
           };
           MOCK_GOALS_LIST.unshift(newGoal);
@@ -2497,6 +2552,7 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
             isKamishWardActive: false,
             completedAt: null,
             createdAt: new Date().toISOString(),
+            isPlanned: false,
             todaySeconds: 0,
             goal: parentGoal ? { id: parentGoal.id, title: parentGoal.title, color: parentGoal.color } : null,
             subject: null,
@@ -2518,6 +2574,11 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
           const idx = MOCK_QUESTS_LIST.findIndex((q) => q.id === questId);
           if (idx !== -1) {
             MOCK_QUESTS_LIST[idx] = { ...MOCK_QUESTS_LIST[idx], ...body };
+            if ("goalId" in body) {
+              const linked = body.goalId == null ? null : MOCK_GOALS_LIST.find((g) => g.id === Number(body.goalId));
+              MOCK_QUESTS_LIST[idx].goalId = linked ? linked.id : null;
+              MOCK_QUESTS_LIST[idx].goal = linked ? { id: linked.id, title: linked.title, color: linked.color } : null;
+            }
             return new Response(JSON.stringify({ quest: MOCK_QUESTS_LIST[idx] }), {
               status: 200,
               headers: { "Content-Type": "application/json" },

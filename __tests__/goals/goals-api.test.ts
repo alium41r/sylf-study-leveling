@@ -4,6 +4,7 @@ import { prisma } from "../../lib/prisma";
 import * as auth from "../../lib/auth";
 import { POST } from "../../app/api/goals/route";
 import { PATCH } from "../../app/api/goals/[id]/route";
+import { GET } from "../../app/api/goals/route";
 
 vi.mock("../../lib/auth", () => ({
   verifyToken: vi.fn(),
@@ -144,5 +145,36 @@ describe("Goals API — Objective Theming & Exact Deadlines", () => {
     );
 
     expect(res.status).toBe(400);
+  });
+  it("PATCH /api/goals/[id] trims the title and accepts a single character", async () => {
+    vi.spyOn(prisma.goal, "findFirst").mockImplementation((async (args: { where?: { OR?: unknown } }) =>
+      args?.where?.OR ? null : { id: 5, userId: 1, title: "Physics" }) as never);
+    const updateSpy = vi.spyOn(prisma.goal, "update").mockResolvedValue({ id: 5 } as any);
+    const res = await PATCH(authedJsonRequest("http://localhost/api/goals/5", "PATCH", { title: "  A  " }), { params: Promise.resolve({ id: "5" }) });
+    expect(res.status).toBe(200);
+    expect(updateSpy.mock.calls[0][0].data.title).toBe("A");
+    const blank = await PATCH(authedJsonRequest("http://localhost/api/goals/5", "PATCH", { title: "   " }), { params: Promise.resolve({ id: "5" }) });
+    expect(blank.status).toBe(400);
+  });
+
+  it("POST /api/goals trims the title", async () => {
+    const createSpy = vi.spyOn(prisma.goal, "create").mockResolvedValue({ id: 9 } as any);
+    vi.spyOn(prisma.systemMessage, "create").mockResolvedValue({} as any);
+    const res = await POST(authedJsonRequest("http://localhost/api/goals", "POST", { title: "  X  " }));
+    expect(res.status).toBe(201);
+    expect(createSpy.mock.calls[0][0].data.title).toBe("X");
+  });
+
+  it("GET /api/goals adds isPlanned without leaking planner relations", async () => {
+    vi.spyOn(prisma.goal, "findMany").mockResolvedValue([
+      { id: 1, title: "A", plannerPlans: [{ id: "p" }], quests: [{ id: 1, plannerLink: null }] },
+      { id: 2, title: "B", plannerPlans: [], quests: [{ id: 2, plannerLink: { id: "l" } }] },
+      { id: 3, title: "C", plannerPlans: [], quests: [{ id: 3, plannerLink: null }] },
+    ] as any);
+    const res = await GET(new NextRequest("http://localhost/api/goals", { headers: { Authorization: "Bearer test-token" } }));
+    const body = await res.json();
+    expect(body.map((g: { isPlanned: boolean }) => g.isPlanned)).toEqual([true, true, false]);
+    expect(JSON.stringify(body)).not.toContain("plannerPlans");
+    expect(JSON.stringify(body)).not.toContain("plannerLink");
   });
 });

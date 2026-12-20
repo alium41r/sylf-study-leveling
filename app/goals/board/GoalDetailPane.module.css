@@ -1,0 +1,77 @@
+.pane { min-width: 0; }
+
+.actions { display: flex; gap: 0; }
+
+.titleMark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: min(var(--aloft-radius-xs), 5px);
+  background: var(--goal);
+}
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* One line, in the interface font like the goal card. */
+.facts {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--aloft-type-caption-size);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.facts:empty { display: none; }
+.facts > * + *::before { content: "\00b7"; margin-inline-end: 8px; }
+
+.description { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+
+.descriptionText {
+  margin: 0;
+  font-size: var(--aloft-type-body-size);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.clamped { composes: clamp2 from "./shared.module.css"; }
+
+.more {
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: var(--aloft-type-small-size);
+  color: var(--accent-primary);
+  background: none;
+  border-radius: var(--aloft-radius-sm);
+  cursor: pointer;
+}
+
+.finishCall {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--aloft-radius-md);
+  background: color-mix(in srgb, var(--goal) 14%, var(--surface-2));
+  border: var(--aloft-border-plane, 1px) solid color-mix(in srgb, var(--goal) 50%, var(--aloft-border-color));
+}
+
+.finishText { margin: 0; color: var(--text-primary); font-size: var(--aloft-type-body-size); }
+
+.noQuests {
+  margin: 16px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--aloft-type-body-size);
+}
+
+@container board (min-width: 680px) {
+  .finishCall { flex-direction: row; align-items: center; justify-content: space-between; }
+}

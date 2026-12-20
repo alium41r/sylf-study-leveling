@@ -24,6 +24,21 @@ vi.mock("@/lib/client-data-cache", () => ({
   fetchCachedJSON: vi.fn().mockResolvedValue([]),
 }));
 
+// The board's data hook is covered by its own tests; here it supplies one standalone quest so the quests part renders.
+vi.mock("@/app/goals/board/useObjectivesBoard", () => {
+  const quest = {
+    id: 1, goalId: null, title: "Read chapter 3", description: null, status: "PENDING", difficulty: "NORMAL", requiredMinutes: 30,
+    elapsedSeconds: 0, scheduledFor: "2026-12-20", xpReward: 10, sylphReward: 1, createdAt: "", completedAt: null, isPlanned: false,
+  };
+  const noop = async () => ({ ok: true as const, value: undefined });
+  const board = {
+    goals: [], standalone: [quest], quests: [quest], weekly: null, status: "ready", stale: false, today: "2026-12-20",
+    busyQuestIds: new Set(), refresh: () => {}, createGoal: noop, updateGoal: noop, createQuest: noop, updateQuest: noop,
+    completeQuest: noop, moveQuests: noop, remove: noop,
+  };
+  return { useObjectivesBoard: () => board, quickQuestDraft: () => ({}) };
+});
+
 // Test helper component to inspect live navigation state
 function NavStateInspector() {
   const { pathname, searchParams } = useMobileNavigation();
@@ -84,7 +99,7 @@ describe("Mobile Quests Redirect & Query Parameter Preservation", () => {
     });
   });
 
-  it("renders GoalsScreen with Quests tab active when searchParams has tab=quests", async () => {
+  it("renders GoalsScreen with the quests part showing when searchParams has tab=quests", async () => {
     window.location.hash = "#/goals?tab=quests";
 
     render(
@@ -93,10 +108,9 @@ describe("Mobile Quests Redirect & Query Parameter Preservation", () => {
       </NavigationProvider>
     );
 
-    // The Quests tab button should be highlighted as active
+    // The merged board shows the standalone quests part, and the tab link stays intact
     await waitFor(() => {
-      const questsTabButton = screen.getByRole("button", { name: /quests/i });
-      expect(questsTabButton).toBeDefined();
+      expect(screen.getByRole("heading", { name: "Standalone quests" })).toBeDefined();
     });
   });
 

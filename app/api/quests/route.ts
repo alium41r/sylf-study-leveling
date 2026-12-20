@@ -1,6 +1,7 @@
 import { executionTransaction } from "@/lib/execution-coordination";
 import { NextRequest, NextResponse } from "next/server";
 import { assertNoLinkedQuests, assertNoPlannerGoals, isPlannerConflict } from "@/lib/planner/server/mutation-guards";
+import { isPlannerQuest, plannerConflictResponse } from "@/lib/objectives/planner-owned";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { TimezoneService } from "@/lib/timezone-service";
@@ -83,6 +84,7 @@ export async function GET(req: NextRequest) {
         remainingEstimateBasisActualSeconds: true,
         remainingDisposition: true,
         executionVersion: true,
+        plannerLink: { select: { id: true } },
         scopeWeight: true,
         scheduledFor: true,
         isGateKeyApplied: true,
@@ -121,7 +123,7 @@ export async function GET(req: NextRequest) {
     const paged = limit === null ? { page: quests, nextCursor: null } : nextPage(quests, limit);
     const now = new Date();
     const enriched = paged.page.map((q) => {
-      const { sessions, ...rest } = q;
+      const { sessions, plannerLink, ...rest } = q;
       const sessionSeconds = (sessions || []).reduce((acc, s) => {
         if (s.executionState != null) return acc + (s.durationSeconds || 0);
         if (!s.endedAt) {
@@ -135,6 +137,7 @@ export async function GET(req: NextRequest) {
       const todaySeconds = sessionSeconds;
       return {
         ...projectQuestDuration(rest),
+        isPlanned: isPlannerQuest({ plannerLink, plannedMinutes: rest.plannedMinutes }),
         todaySeconds,
       };
     });
@@ -419,6 +422,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(quest, { status: 201, headers: NO_STORE_HEADERS });
   } catch (error) {
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     console.error("POST /api/quests error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
@@ -461,7 +465,7 @@ export async function DELETE(req: NextRequest) {
 
     return NextResponse.json({ success: true, count: result.count }, { status: 200, headers: NO_STORE_HEADERS });
   } catch (error) {
-    if (isPlannerConflict(error)) return NextResponse.json({ error: "PLANNER_REVIEW_REQUIRED" }, { status: 409 });
+    if (isPlannerConflict(error)) return plannerConflictResponse();
     console.error("Failed to bulk delete quests:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

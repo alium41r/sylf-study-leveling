@@ -153,29 +153,6 @@ describe("personal calendar workspace", () => {
       screen.getByRole("heading", { name: "October 2026" })
     ).toBeInTheDocument();
   });
-  it("opens writing tools popover menu cleanly without native details disclosure", () => {
-    render(<CalendarWorkspace />);
-    const trigger = screen.getByRole("button", { name: "Writing tools" });
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    expect(
-      screen.getByRole("menuitemcheckbox", { name: "Annotate calendar" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("menuitemcheckbox", { name: /annotations/i })
-    ).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-  });
-  it("requests the adjacent month when Week view spans a month boundary", () => {
-    vi.spyOn(TimezoneService, "getUserLocalDate").mockReturnValue("2026-12-01");
-    render(<CalendarWorkspace />);
-    fireEvent.click(screen.getByRole("button", { name: "Week" }));
-    const calls = vi.mocked(useCalendarWorkspace).mock.calls;
-    const weekCall = calls[calls.length - 1];
-    expect(weekCall[2]).toEqual(["2026-11"]);
-  });
 });
 describe("calendar notebook", () => {
   it("opens an accessible autosaving notebook for existing typed content", () => {

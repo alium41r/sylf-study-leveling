@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Plus, ArrowRight, Clock3 } from "lucide-react";
+import { Plus, ArrowRight } from "lucide-react";
 import { parseQuickEvent } from "@/lib/calendar/quick-add";
 import type { EventInput } from "@/lib/calendar/contracts";
 import styles from "../Scheduling.module.css";
@@ -8,13 +8,11 @@ export default function QuickAdd({
   today,
   selected,
   timezone,
-  showTimezone = false,
   onReview,
 }: {
   today: string;
   selected: string;
   timezone: string;
-  showTimezone?: boolean;
   onReview: (initial: EventInput, hints: string[]) => void;
 }) {
   const [text, setText] = useState(""),
@@ -36,7 +34,7 @@ export default function QuickAdd({
   return (
     <div className={styles.quickAdd}>
       <form onSubmit={review}>
-        <Plus size={16} aria-hidden="true" className={styles.quickAddIcon} />
+        <Plus size={17} />
         <input
           aria-label="Quick add event"
           placeholder="Add a plan… “Physics exam tomorrow at 10 AM”"
@@ -44,14 +42,8 @@ export default function QuickAdd({
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        {showTimezone && (
-          <span className={styles.quickAddTimezone} data-simple-hide>
-            <Clock3 size={12} aria-hidden="true" />
-            <span>{timezone.replaceAll("_", " ")}</span>
-          </span>
-        )}
         <button aria-label="Review quick event" disabled={!text.trim()}>
-          <ArrowRight size={16} />
+          <ArrowRight size={18} />
         </button>
       </form>
       {error && <p role="alert">{error}</p>}

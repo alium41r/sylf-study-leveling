@@ -159,9 +159,11 @@ export interface BuildUi {
   /** What the hovered placement would do. */
   hover: { ok: boolean; reason: string | null; cost: Partial<Bag> } | null;
   selection: { label: string; cells: number; props: number; cost: Partial<Bag> } | null;
-  project: { id: string; name: string; step: number; steps: string[]; percent: number; needs: { resource: ResourceId; need: number; have: number }[]; canBuild: boolean } | null;
+  project: { id: string; blueprint: string; name: string; step: number; steps: string[]; percent: number; needs: { resource: ResourceId; need: number; have: number }[]; canBuild: boolean } | null;
   /** Draft changes nobody has decided on yet, and whether they can be paid for. */
   pending: { cells: number; affordable: boolean } | null;
+  /** An open draft found on this device from an earlier visit, waiting for "resume-draft" or "drop-draft". */
+  resumable: { cells: number; savedAt: number } | null;
 }
 
 export interface WorldDialog { kind: "echo" | "text" | "study" | "market" | "dragon"; title: string; text: string; echo?: string }
@@ -198,6 +200,9 @@ export interface WorldUiState {
   fps: number;
 }
 
+/** A thing's box on screen: its horizontal centre, top and bottom. */
+export interface ScreenAnchor { x: number; top: number; bottom: number }
+
 /** Everything the interface can ask of the running world. */
 export interface WorldEngine {
   getState(): WorldUiState;
@@ -220,11 +225,18 @@ export interface WorldEngine {
   setBuild(patch: Partial<Pick<BuildUi, "category" | "action" | "piece" | "block" | "terrain" | "terrainBlock" | "prop" | "blueprint" | "rot" | "size" | "snap" | "brush" | "brushShape" | "draft" | "camera">>): void;
   undo(): void;
   redo(): void;
-  buildOp(op: "delete" | "duplicate" | "rotate" | "move" | "focus" | "reset-view" | "keep-draft" | "discard-draft" | "next-step" | "build-all" | "cancel-project"): void;
+  buildOp(op: "delete" | "duplicate" | "rotate" | "move" | "focus" | "reset-view" | "keep-draft" | "discard-draft" | "resume-draft" | "drop-draft" | "next-step" | "build-all" | "cancel-project"): void;
   saveBlueprint(name: string): boolean;
   deleteBlueprint(id: string): void;
   saveNow(): Promise<void>;
   resolveConflict(choice: "mine" | "theirs"): Promise<void>;
+  /**
+   * Where something in Build Mode sits on screen, in CSS pixels from the canvas corner, so the interface can place controls
+   * beside it. Null when there is none or it is out of view. Cheap enough to read every frame; the returned object is reused.
+   */
+  anchor(what: "hover" | "selection" | "project"): ScreenAnchor | null;
+  /** The parts of the canvas the interface covers, in CSS pixels: the build camera centres its subject in what is left. */
+  setInsets(insets: { top: number; right: number; bottom: number; left: number }): void;
   /** Development only: a picture from a fixed viewpoint. */
   look?(from: Vec3, at: Vec3): void;
 }

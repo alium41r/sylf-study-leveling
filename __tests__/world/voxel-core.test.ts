@@ -132,7 +132,7 @@ describe("stamp and noise", () => {
       expect(at % turned.nx).toBe(Math.round(centre.x + turned.nx / 2 - 0.5));
       expect(Math.floor(at / turned.nx)).toBe(Math.round(centre.z + turned.nz / 2 - 0.5));
     }
-    let box = { nx: 3, nz: 2, data: data.slice() };
+    let box: { nx: number; nz: number; data: Uint8Array } = { nx: 3, nz: 2, data: data.slice() };
     for (let i = 0; i < 4; i++) box = rotateCells(box.nx, 2, box.nz, box.data, 1);
     expect(box).toEqual({ nx: 3, nz: 2, data });
   });

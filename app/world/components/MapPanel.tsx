@@ -16,6 +16,7 @@ const DRAWN: readonly IslandId[] = ["library", "market", "home", "dawnreach"];
 const LISTED: readonly IslandId[] = ["dawnreach", "home", "library", "market"];
 
 interface Box { x0: number; z0: number; x1: number; z1: number }
+interface View { x: number; z: number; zoom: number }
 const BOUNDS = Object.fromEntries(
   DRAWN.map((id) => {
     const xs = outline(id).map((p) => p[0]), zs = outline(id).map((p) => p[1]);
@@ -31,6 +32,8 @@ const WORLD: Box = {
 const CLOSEST = 24;
 const PAN = 48;
 const FADE = 320;
+/** Room left round an island brought into view, in CSS pixels. */
+const MARGIN = 16;
 /** From this zoom the places on an island are named, and from the second the island's own name steps aside. */
 const NAMED_FROM = 5.2;
 const INSIDE_FROM = 11;
@@ -107,6 +110,8 @@ export function TravelPanel({ engine, onClose }: Props) {
   // Coarse steps: a sky that drifts need not repaint the map every frame.
   const time = useWorld(engine, (s) => Math.round(s.time * 200) / 200);
   const [chosen, setChosen] = useState<IslandId | null>(null);
+  /** Where the view is easing to. */
+  const [glide, setGlide] = useState<View | null>(null);
   const [places, setPlaces] = useState<readonly MapPlace[]>([]);
   const nameOf = (id: IslandId) => (id === "home" ? name : ISLAND_NAMES[id]);
 
@@ -147,23 +152,42 @@ export function TravelPanel({ engine, onClose }: Props) {
   const paintLabels = () => {
     const { w, h } = size.current;
     const named = view.current.zoom >= NAMED_FROM;
-    overlay.current?.querySelectorAll<HTMLElement>("[data-x]").forEach((node) => {
+    /** The zoom buttons and the legend, and then each island's name as it is placed: nothing else is written there. */
+    const taken: Box[] = [...(host.current?.querySelectorAll<HTMLElement>("[data-fixed]") ?? [])].map((node) => ({
+      x0: node.offsetLeft, z0: node.offsetTop, x1: node.offsetLeft + node.offsetWidth, z1: node.offsetTop + node.offsetHeight,
+    }));
+    const fixed = taken.length;
+    const under = (box: Box) => taken.find((other) => box.x0 < other.x1 && box.x1 > other.x0 && box.z0 < other.z1 && box.z1 > other.z0);
+    overlay.current?.querySelectorAll<HTMLElement>("[data-isle]").forEach((node) => {
       let [x, y] = screen(Number(node.dataset.x), Number(node.dataset.z));
-      const isle = node.dataset.isle as IslandId | undefined;
       // An island's name slides along the edge of the view so long as some of the island is in it.
-      if (isle) {
-        const box = BOUNDS[isle];
-        const [left, top] = screen(box.x0, box.z0), [right, bottom] = screen(box.x1, box.z1);
-        node.hidden = view.current.zoom >= INSIDE_FROM || right < 0 || bottom < 0 || left > w || top > h;
-        const half = (node.firstElementChild as HTMLElement).offsetWidth / 2 + 8;
-        x = Math.max(half, Math.min(w - half, x));
-        y = Math.max(18, Math.min(h - 18, y));
-      } else {
-        node.hidden = (node.dataset.echo === undefined && !named) || x < 0 || y < 0 || x > w || y > h;
-        // A name that would run off the right edge sits to the left of its dot instead.
-        if (node.dataset.echo === undefined) node.toggleAttribute("data-flip", x + (node.firstElementChild as HTMLElement).offsetWidth > w);
-      }
+      const box = BOUNDS[node.dataset.isle as IslandId];
+      const [left, top] = screen(box.x0, box.z0), [right, bottom] = screen(box.x1, box.z1);
+      node.hidden = view.current.zoom >= INSIDE_FROM || right < 0 || bottom < 0 || left > w || top > h;
+      if (node.hidden) return;
+      const words = node.firstElementChild as HTMLElement;
+      const half = words.offsetWidth / 2, tall = words.offsetHeight / 2;
+      x = Math.max(half + 8, Math.min(w - half - 8, x));
+      y = Math.max(18, Math.min(h - 18, y));
+      const around = () => ({ x0: x - half, z0: y - tall, x1: x + half, z1: y + tall });
+      // Clear of the buttons and the legend: sideways, toward the middle of the view.
+      for (let n = 0, over = under(around()); over && n < fixed; n++, over = under(around())) x = x > w / 2 ? over.x0 - half - 6 : over.x1 + half + 6;
+      taken.push(around());
       node.style.transform = `translate(${x}px, ${y}px)`;
+    });
+    overlay.current?.querySelectorAll<HTMLElement>("[data-x]:not([data-isle])").forEach((node) => {
+      const [x, y] = screen(Number(node.dataset.x), Number(node.dataset.z));
+      const echo = node.dataset.echo !== undefined;
+      node.hidden = (!echo && !named) || x < 0 || y < 0 || x > w || y > h;
+      node.style.transform = `translate(${x}px, ${y}px)`;
+      if (node.hidden || echo) return;
+      const words = node.firstElementChild as HTMLElement;
+      const wide = words.offsetWidth, tall = words.offsetHeight / 2;
+      // A name that would run off the right edge sits to the left of its dot instead.
+      const flip = x + wide > w;
+      node.toggleAttribute("data-flip", flip);
+      const start = flip ? x + 8 - wide : x - 8;
+      node.hidden = !!under({ x0: start, z0: y - tall, x1: start + wide, z1: y + tall });
     });
   };
 
@@ -229,15 +253,27 @@ export function TravelPanel({ engine, onClose }: Props) {
     paintMarkers();
   };
 
-  /** Keeps the view over the archipelago, then paints it. Once everything fits across, that axis stays in the middle. */
-  const move = (x: number, z: number, zoom: number) => {
+  /** A view kept over the archipelago. Once everything fits across, that axis stays in the middle. */
+  const within = (x: number, z: number, zoom: number): View => {
     const scale = Math.max(Math.min(farthest(), CLOSEST), Math.min(CLOSEST, zoom));
     const hold = (at: number, from: number, to: number, pixels: number) => {
       const half = pixels / 2 / scale;
       return half * 2 >= to - from ? (from + to) / 2 : Math.max(from + half / 2, Math.min(to - half / 2, at));
     };
-    view.current = { x: hold(x, WORLD.x0, WORLD.x1, size.current.w), z: hold(z, WORLD.z0, WORLD.z1, size.current.h), zoom: scale };
+    return { x: hold(x, WORLD.x0, WORLD.x1, size.current.w), z: hold(z, WORLD.z0, WORLD.z1, size.current.h), zoom: scale };
+  };
+  const show = (next: View) => {
+    view.current = next;
     paint();
+  };
+  /** Puts the view there at once, ending any easing. */
+  const move = (x: number, z: number, zoom: number) => {
+    setGlide(null);
+    show(within(x, z, zoom));
+  };
+  const ease = (x: number, z: number, zoom: number) => {
+    if (reduced) move(x, z, zoom);
+    else setGlide(within(x, z, zoom));
   };
 
   /** Zooms while the world point under (px, py) stays where it is. */
@@ -256,6 +292,20 @@ export function TravelPanel({ engine, onClose }: Props) {
     const across = Math.max(x - box.x0, box.x1 - x) + 4, down = Math.max(z - box.z0, box.z1 - z) + 4;
     move(x, z, Math.min(size.current.w / (across * 2), size.current.h / (down * 2)));
   };
+
+  const glideTo = useEffectEvent((from: View, to: View, part: number) =>
+    // Zoom by ratio, so it feels even at every scale.
+    show({ x: from.x + (to.x - from.x) * part, z: from.z + (to.z - from.z) * part, zoom: from.zoom * (to.zoom / from.zoom) ** part }));
+  useEffect(() => {
+    if (!glide) return;
+    const from = view.current, start = performance.now();
+    let frame = requestAnimationFrame(function step() {
+      const t = Math.min(1, (performance.now() - start) / FADE);
+      glideTo(from, glide, 1 - (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [glide]);
 
   const repaint = useEffectEvent(paint);
   const measure = useEffectEvent(() => {
@@ -351,6 +401,7 @@ export function TravelPanel({ engine, onClose }: Props) {
   const press = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target as Element).closest("button")) return;
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    setGlide(null);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     event.currentTarget.focus({ preventScroll: true });
   };
@@ -369,7 +420,19 @@ export function TravelPanel({ engine, onClose }: Props) {
     if (!from || from.moved || event.type === "pointercancel") return;
     const box = host.current!.getBoundingClientRect();
     const id = islandAt(event.clientX - box.left, event.clientY - box.top);
-    if (id) setChosen(id);
+    if (id) reveal(id);
+  };
+
+  /** Chooses an island pressed on the map: the zoom stays, and the view moves only as far as it takes to show it all. */
+  const reveal = (id: IslandId) => {
+    setChosen(id);
+    const box = BOUNDS[id], { x, z, zoom } = view.current;
+    const nudge = (at: number, from: number, to: number, pixels: number) => {
+      const half = pixels / 2 / zoom, room = MARGIN / zoom;
+      return to - from + room * 2 > half * 2 ? (from + to) / 2 : Math.max(to + room - half, Math.min(from - room + half, at));
+    };
+    const nx = nudge(x, box.x0, box.x1, size.current.w), nz = nudge(z, box.z0, box.z1, size.current.h);
+    if (nx !== x || nz !== z) ease(nx, nz, zoom);
   };
 
   const keys = (event: KeyboardEvent) => {
@@ -388,10 +451,12 @@ export function TravelPanel({ engine, onClose }: Props) {
     run();
   };
 
+  /** Chooses an island from the list: the view goes to where all of it fits. */
   const choose = (id: IslandId) => {
     setChosen(id);
     const box = BOUNDS[id];
-    move((box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, view.current.zoom);
+    const zoom = Math.min(size.current.w / (box.x1 - box.x0 + 16), size.current.h / (box.z1 - box.z0 + 16));
+    ease((box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, zoom);
   };
   const go = () => {
     if (!chosen) return;
@@ -426,12 +491,12 @@ export function TravelPanel({ engine, onClose }: Props) {
             <div ref={dot} className={styles.anchor} hidden><span className={styles.dragon} /></div>
             <div ref={arrow} className={styles.anchor} hidden><svg className={styles.you} viewBox="-16 -16 32 32" width="38" height="38"><circle r="14" />{arrowShape}</svg></div>
           </div>
-          <Surface className={styles.zoom} data-solid>
+          <Surface className={styles.zoom} data-solid data-fixed>
             <Tool label="Zoom in" shortcut="+" side="left" icon={<Plus size={18} aria-hidden="true" />} onClick={() => zoomBy(1.4)} />
             <Tool label="Zoom out" shortcut="-" side="left" icon={<Minus size={18} aria-hidden="true" />} onClick={() => zoomBy(1 / 1.4)} />
             <Tool label="Centre on me" shortcut="C" side="left" icon={<LocateFixed size={18} aria-hidden="true" />} onClick={centre} />
           </Surface>
-          <ul className={styles.legend} aria-hidden="true">
+          <ul className={styles.legend} aria-hidden="true" data-fixed>
             <li><svg viewBox="-12 -12 24 24" width="14" height="14" className={styles.you}>{arrowShape}</svg>You</li>
             <li><span className={styles.dragon} />{dragon}</li>
             {found.some((place) => place.kind === "echo") ? <li><span className={styles.echo} />Echo found</li> : null}

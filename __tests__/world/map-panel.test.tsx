@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TravelPanel } from "@/app/world/components/MapPanel";
-import type { SkyState, WorldEngine, WorldUiState } from "@/lib/world/contracts";
+import type { IslandId, SkyState, WorldEngine, WorldUiState } from "@/lib/world/contracts";
 import { SKY_KEYS, createSkySample, sampleSky } from "@/lib/world/render/sky";
+import { outline } from "@/lib/world/ui/map";
 import { MAP_SKY_KEYS, mapSky } from "@/lib/world/ui/sky-colours";
 
 const WIDTH = 800, HEIGHT = 500;
@@ -23,9 +24,9 @@ beforeAll(() => {
 afterEach(cleanup);
 
 /** The map open on a person in the middle of Dawnreach, and where their arrow is drawn. */
-function open() {
-  const state = { island: "dawnreach", name: "Home", dragon: "Ember", echoes: [], time: 0.5, settings: { reducedMotion: true } } as unknown as WorldUiState;
-  const engine = { getState: () => state, subscribe: () => () => {}, mapOf: () => null, whereabouts: () => ({ x: 0, z: 4, yaw: 0, dragon: null }), travel: vi.fn(), unstick: vi.fn() } as unknown as WorldEngine;
+function open(reducedMotion = true, mapOf: WorldEngine["mapOf"] = () => null) {
+  const state = { island: "dawnreach", name: "Home", dragon: "Ember", echoes: [], time: 0.5, settings: { reducedMotion } } as unknown as WorldUiState;
+  const engine = { getState: () => state, subscribe: () => () => {}, mapOf, whereabouts: () => ({ x: 0, z: 4, yaw: 0, dragon: null }), travel: vi.fn(), unstick: vi.fn() } as unknown as WorldEngine;
   render(<TravelPanel engine={engine} onClose={() => {}} />);
   const map = screen.getByRole("application");
   const arrow = () => {
@@ -33,6 +34,17 @@ function open() {
     return node.style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number);
   };
   return { map, arrow };
+}
+/** Enough of a canvas for pictures to be taken up: every call does nothing. */
+function canvas() {
+  const nothing: object = new Proxy(() => nothing, { get: () => nothing });
+  vi.stubGlobal("ImageData", class {});
+  vi.stubGlobal("Path2D", class {});
+  const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(nothing as never);
+  return () => {
+    spy.mockReturnValue(null);
+    vi.unstubAllGlobals();
+  };
 }
 const pointer = (map: HTMLElement, from: [number, number], to: [number, number]) => {
   fireEvent.pointerDown(map, { button: 0, clientX: from[0], clientY: from[1] });
@@ -74,6 +86,117 @@ describe("using the map with a mouse", () => {
     expect(map).not.toHaveAttribute("data-ring");
     fireEvent.keyDown(map, { key: "ArrowLeft" });
     expect(map).toHaveAttribute("data-ring");
+  });
+});
+
+/** Where a label is drawn, and whether it is. */
+const spot = (map: HTMLElement, selector: string) => {
+  const node = map.querySelector<HTMLElement>(selector)!;
+  const [x, y] = node.style.transform.match(/-?[\d.]+(?=px)/g)!.map(Number);
+  return { x, y, hidden: node.hidden };
+};
+/** The outline of an island, as edges in the view: the arrow stands at (0, 4) in the world, which fixes the offset. */
+function edges(id: IslandId, arrow: number[], zoom: number) {
+  const xs = outline(id).map((p) => p[0]), zs = outline(id).map((p) => p[1]);
+  return [arrow[0] + Math.min(...xs) * zoom, arrow[1] + (Math.min(...zs) - 4) * zoom, arrow[0] + Math.max(...xs) * zoom, arrow[1] + (Math.max(...zs) - 4) * zoom];
+}
+/** Pixels to a metre, read off two island names that have not had to slide. */
+const scale = (map: HTMLElement) => {
+  const isle = (id: string) => map.querySelector<HTMLElement>(`[data-isle="${id}"]`)!;
+  return (spot(map, '[data-isle="market"]').x - spot(map, '[data-isle="library"]').x) / (Number(isle("market").dataset.x) - Number(isle("library").dataset.x));
+};
+const inView = ([left, top, right, bottom]: number[]) => left >= 0 && top >= 0 && right <= WIDTH && bottom <= HEIGHT;
+
+describe("bringing an island into view", () => {
+  const zoomed = (map: HTMLElement, key: string, times: number) => {
+    for (let n = 0; n < times; n++) fireEvent.keyDown(map, { key });
+  };
+
+  it("fits the whole of one chosen from the list", () => {
+    const { map, arrow } = open();
+    zoomed(map, "+", 3);
+    expect(inView(edges("dawnreach", arrow(), 24))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Dawnreach" }));
+    zoomed(map, "-", 0);
+    const box = outline("dawnreach");
+    const wide = Math.max(...box.map((p) => p[0])) - Math.min(...box.map((p) => p[0]));
+    const deep = Math.max(...box.map((p) => p[1])) - Math.min(...box.map((p) => p[1]));
+    expect(inView(edges("dawnreach", arrow(), Math.min(WIDTH / (wide + 16), HEIGHT / (deep + 16))))).toBe(true);
+  });
+
+  it("eases there when motion is welcome", async () => {
+    const { arrow } = open(false);
+    const start = arrow();
+    fireEvent.click(screen.getByRole("button", { name: "Market Isle" }));
+    expect(arrow()).toEqual(start);
+    await waitFor(() => expect(arrow()).not.toEqual(start));
+  });
+
+  it("keeps the zoom for a press on the map, and moves only when the island is partly outside", () => {
+    const { map, arrow } = open();
+    zoomed(map, "-", 8);
+    const whole = arrow();
+    const zoom = scale(map);
+    pointer(map, [whole[0], whole[1]], [whole[0], whole[1]]);
+    expect(arrow()).toEqual(whole);
+    zoomed(map, "+", 2);
+    pointer(map, [700, 250], [290, 250]);
+    const before = scale(map);
+    const at = arrow();
+    expect(before).toBeGreaterThan(zoom);
+    expect(inView(edges("dawnreach", at, before))).toBe(false);
+    const on: [number, number] = [Math.max(5, at[0]), at[1]];
+    pointer(map, on, on);
+    expect(scale(map)).toBeCloseTo(before);
+    expect(inView(edges("dawnreach", arrow(), before))).toBe(true);
+  });
+});
+
+describe("names on the map", () => {
+  /** Every label 100 by 20; the buttons in the top right corner and the legend in the bottom left. */
+  const lay = () => {
+    const box = (node: HTMLElement) => (node.className.includes("zoom") ? [750, 10, 40, 120] : node.className.includes("legend") ? [10, 466, 200, 24] : [0, 0, 100, 20]);
+    const spies = (["offsetLeft", "offsetTop", "offsetWidth", "offsetHeight"] as const).map((name, i) =>
+      vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) { return box(this)[i]; }));
+    return () => spies.forEach((spy) => spy.mockRestore());
+  };
+  const picture = (places: unknown[]) => ((id: IslandId) => (id === "dawnreach" ? { island: id, x: 0, z: 0, width: 1, height: 1, metres: 0.25, rgba: new Uint8ClampedArray(4), version: 1, places } : null)) as WorldEngine["mapOf"];
+
+  it("keeps them out of the buttons and the legend, and off each other", () => {
+    const restore = lay();
+    try {
+      const { map } = open(true, picture([]));
+      for (let n = 0; n < 40; n++) {
+        fireEvent.keyDown(map, { key: n < 20 ? "ArrowRight" : "ArrowDown" });
+        for (const node of map.querySelectorAll<HTMLElement>("[data-isle]:not([hidden])")) {
+          const { x, y } = spot(map, `[data-isle="${node.dataset.isle}"]`);
+          expect(x + 50 > 750 && y - 10 < 130).toBe(false);
+          expect(x - 50 < 210 && y + 10 > 466).toBe(false);
+        }
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it("hides a place label that an island's name covers", async () => {
+    const restore = lay(), uncanvas = canvas();
+    try {
+      const box = outline("dawnreach");
+      const middle = (Math.min(...box.map((p) => p[0])) + Math.max(...box.map((p) => p[0]))) / 2;
+      const north = Math.min(...box.map((p) => p[1])) - 10;
+      const { map } = open(true, picture([
+        { kind: "shrine", label: "Under the name", x: middle, z: north },
+        { kind: "tree", label: "In the open", x: 0, z: 4 },
+      ]));
+      await waitFor(() => expect(map.querySelectorAll("[data-x]:not([data-isle])")).toHaveLength(2));
+      await waitFor(() => expect(map.querySelector<HTMLElement>(`[data-x="${middle}"][data-z="${north}"]:not([data-isle])`)!.style.transform).not.toBe(""));
+      expect(map.querySelector<HTMLElement>(`[data-z="${north}"]:not([data-isle])`)!.hidden).toBe(true);
+      expect(map.querySelector<HTMLElement>('[data-x="0"][data-z="4"]')!.hidden).toBe(false);
+    } finally {
+      uncanvas();
+      restore();
+    }
   });
 });
 

@@ -1,0 +1,63 @@
+/** Study commitments with a small deposit. One at a time. Finishing returns the deposit and pays; missing it costs the deposit. */
+import type { Job } from "./types";
+
+export const JOBS: readonly Job[] = [
+  {
+    id: "lamplighter",
+    title: "Lamplighter's round",
+    about: "The lamps want lighting on three evenings. Any three.",
+    level: 1,
+    deposit: 10,
+    within: 5,
+    tasks: [{ id: "days", kind: "days", need: 3, label: "Study on 3 different days", hint: "At least ten minutes each day." }],
+    reward: { xp: 100, sylph: 25 },
+    done: "Three evenings, three lamps. The merchant counts out your pay and adds a box of matches.",
+  },
+  {
+    id: "library-assistant",
+    title: "Library assistant",
+    about: "Books to be put back where they live. It is slow, pleasant work.",
+    level: 3,
+    deposit: 20,
+    within: 7,
+    tasks: [{ id: "study", kind: "study", need: 300, label: "Study for 5 hours", hint: "Spread it over the week." }],
+    reward: { xp: 300, sylph: 75 },
+    done: "Every book is home. The librarian has left your pay in an envelope, between two pages she thought you would like.",
+  },
+  {
+    id: "gardener",
+    title: "The Library garden",
+    about: "A little every day. The garden dislikes heroics.",
+    level: 5,
+    deposit: 20,
+    within: 7,
+    tasks: [{ id: "days", kind: "days", need: 5, label: "Study on 5 different days", hint: "At least ten minutes each day." }],
+    reward: { xp: 300, sylph: 70, bag: { earth: 100 } },
+    done: "Nothing dramatic happened in the garden, which is the highest praise a gardener can be given.",
+  },
+  {
+    id: "ferry-keeper",
+    title: "Ferry keeper's relief",
+    about: "The ferry keeper wants a week off. She has not had one before.",
+    level: 12,
+    deposit: 40,
+    within: 7,
+    tasks: [{ id: "study", kind: "study", need: 600, label: "Study for 10 hours", hint: "About an hour and a half a day." }],
+    reward: { xp: 700, sylph: 170 },
+    done: "She comes back sunburnt and says she thought about the lamp the whole time. She checks it. She nods.",
+  },
+  {
+    id: "archivist",
+    title: "The archivist's backlog",
+    about: "Eight things that somebody has been meaning to finish.",
+    level: 16,
+    deposit: 40,
+    within: 7,
+    tasks: [
+      { id: "quests", kind: "quests", need: 8, label: "Complete 8 Sylf quests", hint: "Each with at least ten minutes of study." },
+      { id: "study", kind: "study", need: 360, label: "Study for 6 hours", hint: "Time on the quests counts here too." },
+    ],
+    reward: { xp: 600, sylph: 150 },
+    done: "The pile is gone. The archivist looks at the empty desk for some time and then, quite carefully, puts a flower on it.",
+  },
+];

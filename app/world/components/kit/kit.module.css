@@ -138,6 +138,11 @@
   animation: rise var(--aloft-duration-lift) var(--aloft-ease-lift) backwards;
 }
 
+/* A keyboard's focus ring takes the place of the edge, so there is never a second frame around the first. */
+.popover:focus-visible {
+  outline-offset: -2px;
+}
+
 /* ── Sheet ── */
 .layer {
   position: absolute;

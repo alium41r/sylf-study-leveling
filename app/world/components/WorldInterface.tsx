@@ -18,6 +18,7 @@ import { Picture } from "./Stage";
 import { SessionNote, Toast } from "./Toast";
 import { WorldDialog } from "./WorldDialog";
 import { BuildHud } from "./build/BuildHud";
+import { useRefusalEcho } from "./build/CursorChip";
 import { HistoryPanel } from "./HistoryPanel";
 import styles from "../world.module.css";
 
@@ -54,6 +55,7 @@ export function WorldInterface({ engine, userKey, session, history, onHome, onGa
   const mode = useWorld(engine, (s) => s.mode);
   const dialog = useWorld(engine, (s) => s.dialog);
   const toast = useWorld(engine, (s) => s.toast);
+  const refused = useRefusalEcho(engine);
   const save = useWorld(engine, (s) => s.save);
   const quality = useWorld(engine, (s) => s.settings.quality);
   const reduced = useWorld(engine, (s) => s.settings.reducedMotion);
@@ -168,7 +170,7 @@ export function WorldInterface({ engine, userKey, session, history, onHome, onGa
       {mode === "build" ? (
         <div className={styles.notes}>
           {session ? <SessionNote /> : null}
-          <div aria-live="polite">{toast ? <Toast key={toast.id} text={toast.text} tone={toast.tone} /> : null}</div>
+          <div aria-live="polite">{toast && toast.id !== refused ? <Toast key={toast.id} text={toast.text} tone={toast.tone} /> : null}</div>
         </div>
       ) : null}
       <div className={styles.conflictHost}><ConflictCard engine={engine} /></div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Key } from "./Key";
 import { layerFor, place, type Side } from "./place";
@@ -29,18 +29,32 @@ export function Tip({ label, shortcut, side = "top", children }: { label: string
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => host.current && setLayer(layerFor(host.current)), delay);
   };
-  const focus = (event: FocusEvent) => {
+  const focus = (target: Element) => {
     let keyboard = true;
     try {
-      keyboard = event.target.matches(":focus-visible");
+      keyboard = target.matches(":focus-visible");
     } catch {
       // Older engines do not know the selector; showing the tip is the kinder mistake.
     }
     if (keyboard) show(0);
   };
 
+  // A tip can sit inside the control it names, as in a segment of a choice. Focus lands on that control, not in here.
+  const focusOwner = useEffectEvent(focus);
+  useEffect(() => {
+    const owner = host.current?.parentElement?.closest("button");
+    if (!owner) return;
+    const on = () => focusOwner(owner);
+    owner.addEventListener("focus", on);
+    owner.addEventListener("blur", hide);
+    return () => {
+      owner.removeEventListener("focus", on);
+      owner.removeEventListener("blur", hide);
+    };
+  }, [hide]);
+
   return (
-    <span ref={host} className={styles.tipHost} onPointerEnter={() => show(performance.now() - lastClosed < WARM ? 0 : WAIT)} onPointerLeave={hide} onPointerDown={hide} onFocus={focus} onBlur={hide}>
+    <span ref={host} className={styles.tipHost} onPointerEnter={() => show(performance.now() - lastClosed < WARM ? 0 : WAIT)} onPointerLeave={hide} onPointerDown={hide} onFocus={(event) => focus(event.target)} onBlur={hide}>
       {children}
       {layer
         ? createPortal(

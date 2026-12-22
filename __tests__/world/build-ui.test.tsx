@@ -38,7 +38,11 @@ function show(build: Partial<BuildUi> = {}, extra: Partial<WorldUiState> = {}) {
     <WorldInterface engine={engine as unknown as WorldEngine} userKey="7" session={null} history={{ list: async () => [], restore: async () => true }}
       onHome={vi.fn()} onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
   );
-  return { ...engine, view };
+  const change = (next: Partial<WorldUiState>) => act(() => {
+    state = { ...state, ...next };
+    listeners.forEach((listener) => listener());
+  });
+  return { ...engine, view, change };
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -200,6 +204,71 @@ describe("the line over the dock", () => {
   it("says in words why a placement is not allowed", () => {
     show({ hover: { ok: false, reason: "Something is already there.", cost: {} } });
     expect(screen.getAllByText("Something is already there.").length).toBeGreaterThan(0);
+  });
+});
+
+describe("a refused click", () => {
+  const hover = { ok: false, reason: "Something is already here.", cost: {} };
+
+  it("does not say the same words twice", () => {
+    const engine = show({ hover });
+    engine.change({ toast: { id: 1, text: hover.reason, tone: "warn" } });
+    // The note by the pointer and its spoken copy, and no toast.
+    expect(screen.getAllByText(hover.reason)).toHaveLength(2);
+    expect(document.querySelector("[data-nudge]")).not.toBeNull();
+    engine.change({ build: { ...BUILD, hover: null } });
+    expect(screen.queryAllByText(hover.reason).filter((node) => node.closest("[data-tone]"))).toHaveLength(0);
+  });
+
+  it("leaves other toasts alone", () => {
+    const engine = show({ hover });
+    engine.change({ toast: { id: 2, text: "Your island is nearly full.", tone: "warn" } });
+    expect(screen.getByText("Your island is nearly full.")).toBeInTheDocument();
+    expect(document.querySelector("[data-nudge]")).toBeNull();
+  });
+});
+
+describe("hints", () => {
+  afterEach(() => vi.useRealTimers());
+  const hint = () => screen.queryByRole("note");
+
+  it("goes by itself after eight seconds, and the next waits for something else in hand", () => {
+    vi.useFakeTimers();
+    const engine = show();
+    expect(hint()).toHaveTextContent("Hold and drag to draw a wall");
+    act(() => void vi.advanceTimersByTime(8000));
+    expect(hint()).not.toBeInTheDocument();
+    engine.setBuild({ piece: "door" });
+    expect(hint()).toHaveTextContent("R rotates");
+  });
+
+  it("goes as soon as the person does what it says", () => {
+    const engine = show({ piece: "door" });
+    expect(hint()).toHaveTextContent("R rotates");
+    engine.setBuild({ rot: 1 });
+    expect(hint()).not.toBeInTheDocument();
+    cleanup();
+    window.localStorage.clear();
+    show();
+    const canvas = document.body.appendChild(document.createElement("canvas"));
+    fireEvent(canvas, new MouseEvent("pointerdown", { bubbles: true, clientX: 0, clientY: 0 }));
+    fireEvent(canvas, new MouseEvent("pointerup", { bubbles: true, clientX: 40, clientY: 0 }));
+    expect(hint()).not.toBeInTheDocument();
+    canvas.remove();
+  });
+});
+
+describe("category tips", () => {
+  it("shows on keyboard focus too", async () => {
+    show();
+    const terrain = screen.getByRole("radio", { name: "Terrain" });
+    const matches = terrain.matches.bind(terrain);
+    // jsdom has no notion of how focus arrived.
+    terrain.matches = (selector) => selector === ":focus-visible" || matches(selector);
+    act(() => terrain.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Terrain");
+    act(() => terrain.blur());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 });
 

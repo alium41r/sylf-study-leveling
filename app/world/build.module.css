@@ -728,6 +728,16 @@
 .chipBody svg {
   flex: none;
 }
+/* The click was refused again: a pulse of colour, nothing moves. */
+.chipBody[data-nudge] {
+  outline: 2px solid transparent;
+  animation: refuse 500ms 2;
+}
+@keyframes refuse {
+  50% {
+    outline-color: var(--aloft-critical-mark);
+  }
+}
 
 /* ── Passing words ── */
 .resume {

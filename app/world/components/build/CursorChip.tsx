@@ -9,10 +9,25 @@ import { ResourceIcon } from "../Materials";
 import { Surface } from "../kit";
 import styles from "../../build.module.css";
 
+/**
+ * A refused click says what the note by the pointer is already saying. This gives the id of such a toast, so it is not
+ * shown a second time and the note can answer the click instead. Screen readers have already had it from the note.
+ */
+export function useRefusalEcho(engine: WorldEngine): number | null {
+  const toast = useWorld(engine, (s) => s.toast);
+  const reason = useWorld(engine, (s) => (s.build.hover && !s.build.hover.ok ? (s.build.hover.reason ?? null) : null));
+  // Remembered, so the toast does not turn up once the pointer moves to better ground.
+  const [echo, setEcho] = useState<number | null>(null);
+  const saying = !!toast && toast.text === reason;
+  if (saying && echo !== toast.id) setEcho(toast.id);
+  return toast && (saying || toast.id === echo) ? toast.id : null;
+}
+
 /** A tiny note beside the pointer, only when there is something to say: why not, or a cost worth a thought. */
 export function CursorChip({ engine }: { engine: WorldEngine }) {
   const hover = useWorld(engine, (s) => s.build.hover);
   const bag = useWorld(engine, (s) => s.bag);
+  const refused = useRefusalEcho(engine);
   const box = useRef<HTMLDivElement>(null);
   const pointer = useRef({ x: -1, y: -1 });
   const reason = hover && !hover.ok ? (hover.reason ?? "That does not fit there.") : null;
@@ -37,8 +52,13 @@ export function CursorChip({ engine }: { engine: WorldEngine }) {
       pointer.current = event.target instanceof HTMLCanvasElement ? { x: event.clientX, y: event.clientY } : { x: -1, y: -1 };
       move();
     };
+    // A tap arrives without having moved there first.
     window.addEventListener("pointermove", follow);
-    return () => window.removeEventListener("pointermove", follow);
+    window.addEventListener("pointerdown", follow);
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      window.removeEventListener("pointerdown", follow);
+    };
   }, []);
   // New words can be a new size.
   useEffect(move);
@@ -48,7 +68,7 @@ export function CursorChip({ engine }: { engine: WorldEngine }) {
     <>
       {speaking ? (
         <div ref={box} className={styles.chip} data-gone="true" aria-hidden="true">
-          <Surface data-solid tone={reason ? "critical" : "plain"} className={styles.chipBody}>
+          <Surface key={refused ?? 0} data-solid data-nudge={(reason && refused !== null) || undefined} tone={reason ? "critical" : "plain"} className={styles.chipBody}>
             {reason ? <><AlertCircle size={14} aria-hidden="true" />{reason}</> : lines.map(({ resource, label, need, have }) => (
               <span key={resource}><ResourceIcon resource={resource} size={13} /><b data-instrument>{need}</b> {label.toLowerCase()}{need > have ? ", not enough" : ""}</span>
             ))}

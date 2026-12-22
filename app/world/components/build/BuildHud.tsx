@@ -147,7 +147,9 @@ export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHisto
               </span>
             </Callout>
           </Surface>
-        ) : hidden || shelf ? null : <Hint userKey={userKey} build={build} />}
+        ) : null}
+        {/* Stays mounted while out of sight, so it can tell when what it says has been done. */}
+        <Hint userKey={userKey} build={build} shelf={shelf} away={hidden || !!build.resumable} />
         {shelf ? (
           <Shelf engine={engine} items={list} pinned={pinned} keyboard={opened === "keyboard"} onPin={() => setPinned(!pinned)} onClose={closeShelf} onPick={pick} onAim={aim} />
         ) : build.resumable ? null : <Line engine={engine} onShelf={setOpened} />}

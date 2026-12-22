@@ -143,7 +143,7 @@ export function walls(s: Site, r: Rect, y0: number, y1: number, style: { fill?: 
 }
 
 /** A paper window with a proud frame and sill. */
-function windowAt(s: Site, r: Rect, face: Face, u: number, y: number, w = 4, h = 5): void {
+export function windowAt(s: Site, r: Rect, face: Face, u: number, y: number, w = 4, h = 5): void {
   s.phase("Windows");
   onFace(s, r, face, u - 1, u + w, y - 1, y + h, 0, 0, B.darkwood);
   onFace(s, r, face, u - 1, u + w, y + h, y + h, 1, 1, B.darkwood);

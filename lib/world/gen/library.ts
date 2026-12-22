@@ -50,7 +50,7 @@ export function buildLibrary(): IslandBuild {
   dress.add("tree-round", -50, 106);
   dress.add("tree-tall", -22, 106);
   dress.add("cherry-large", -36, 108, 1);
-  for (const [x, z] of [[-24.5, 58], [-24.5, 65], [-30.5, 69], [-37.5, 69], [-31, 62]] as const) dress.add("lantern-post", x, z, x < -30 ? 0 : 2);
+  for (const [x, z] of [[-24.5, 58], [-24.5, 65], [-29, 69], [-39, 69], [-31, 62]] as const) dress.add("lantern-post", x, z, x < -30 ? 0 : 2);
   dress.add("signpost", -19.8, 57.5, 2);
   interactables.push({ id: "library-sign", kind: "sign", x: -19.8, y: GROUND, z: 57.5, radius: 1.8, prompt: "Read the sign", title: "Library Isle", text: "Quiet reading inside. Seats for one, for two and for a whole table. The wind by the western edge will carry you home." });
   const clear = (x: number, z: number) => outline(x, z) > 1.2 && (x < -53 || x > -15.5 || z > 103);

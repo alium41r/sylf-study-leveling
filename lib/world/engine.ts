@@ -1,0 +1,971 @@
+/**
+ * The running world: one canvas, one loop, and the parts of Sylf World joined together. Everything here is about order:
+ * what loads first, what happens each frame, and what is written down when something changes.
+ */
+import * as THREE from "three";
+import { createAvatar, type AvatarActor } from "./actors/avatar";
+import { createDragon, type DragonActor, type DragonInput } from "./actors/dragon";
+import { parseLook } from "./actors/looks";
+import { createWorldAudio, type AmbienceFrame } from "./audio";
+import { defaultBuildUi } from "./build/session";
+import { clearBackup, loadWorld, readBackup, reconcile, saveWorld, writeBackup } from "./client";
+import { ISLAND_NAMES, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type Vec3, type VoxelGrid, type WorldDoc, type WorldEngine, type WorldLoad, type WorldSettings, type WorldUiState } from "./contracts";
+import { DOC_LIMITS, GUIDE_STEPS, defaultDoc, parseWorldDoc } from "./doc";
+import { allowance, balance, bill } from "./economy";
+import { createBuilder, type Builder } from "./engine/build";
+import { STATIC_CHUNK, createChunkRenderer } from "./engine/chunks";
+import { createColumnEffects } from "./engine/columns";
+import { clearDraft, readDraft, writeDraft } from "./engine/drafts";
+import { clearTheView, createArrivalFraming } from "./engine/framing";
+import { blockUnder, footfall, islandAt, seatFor, stepSound } from "./engine/explore";
+import { createPropRenderer, lampsOf, solidBoxes } from "./engine/props";
+import { PRESETS, createQualityGovernor } from "./engine/quality";
+import { createSaver } from "./engine/saver";
+import { createStore } from "./engine/store";
+import { BLUEPRINTS } from "./gen/blueprints";
+import { buildDawnreach } from "./gen/dawnreach";
+import { buildHome } from "./gen/home";
+import { buildLibrary } from "./gen/library";
+import { buildMarket } from "./gen/market";
+import { createFollowCamera } from "./play/camera";
+import { createController, type ControllerEnv, type MoveIntent } from "./play/controller";
+import { createInput, type Input, type KeyPress } from "./play/input";
+import { pickInteractable } from "./play/interact";
+import { createEnvironment, type Environment } from "./render/environment";
+import type { LampPoint } from "./render/lighting";
+import { CHUNK } from "./voxel/mesh";
+import { groundBelow, isClear, type SolidBox, type Solids } from "./voxel/physics";
+import { raycastGrids } from "./voxel/raycast";
+
+export interface WorldEngineOptions { load: WorldLoad; settings: WorldSettings; userKey: string }
+
+type LowerIsland = "library" | "market";
+const LOWER: Record<LowerIsland, () => IslandBuild> = { library: buildLibrary, market: buildMarket };
+/** Invisible walls across the stair heads until the island below is there to walk down to. */
+const BARRIERS: Record<LowerIsland, SolidBox> = {
+  library: { x0: -25, y0: -1, z0: 29, x1: -19, y1: 4, z1: 29.5 },
+  market: { x0: 19, y0: -1, z0: 28, x1: 25, y1: 4, z1: 28.5 },
+};
+const FADE = 0.25;
+/** Prop boxes narrower than this never push the camera in. */
+const THIN = 0.8;
+const TOAST_SECONDS = 3.5;
+const CHUNK_BUDGET_MS = 6;
+const COMPILE_LIMIT_MS = 4000;
+const DRAFT_WRITE_MS = 400;
+/** Keepalive requests are refused by browsers above 64 KiB. */
+const KEEPALIVE_LIMIT = 60_000;
+
+const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: given, userKey }: WorldEngineOptions): WorldEngine {
+  let settings: WorldSettings = { ...given };
+
+  /* ── The document ── */
+  const blank = (): WorldDoc => defaultDoc(`${load.player.name}'s island`);
+  const backup = readBackup(userKey);
+  const chosen = reconcile(load, backup);
+  if (chosen.use === "server" && chosen.drop) clearBackup(userKey);
+  let doc: WorldDoc = chosen.use === "device" ? chosen.doc : chosen.use === "choose" ? chosen.device : (load.doc ?? blank());
+
+  const earned = { studyMinutes: load.player.studyMinutes, level: load.player.level };
+  let serverAllowance: Bag = load.allowance;
+  let serverEchoes: readonly string[] = load.doc?.echoes ?? [];
+  /** What the server last granted, plus anything found since. */
+  const allowanceNow = (): Bag => {
+    const found = allowance({ ...earned, echoes: doc.echoes }).lumen - allowance({ ...earned, echoes: serverEchoes }).lumen;
+    return { ...serverAllowance, lumen: serverAllowance.lumen + Math.max(0, found) };
+  };
+  const guideState = (): GuideStep[] => GUIDE_STEPS.map((step) => ({ ...step, done: doc.guide.includes(step.id) }));
+
+  /* ── The interface's state ── */
+  const store = createStore<WorldUiState>({
+    phase: "loading",
+    progress: 0,
+    progressLabel: "Opening the gate",
+    error: null,
+    mode: "explore",
+    paused: false,
+    island: null,
+    prompt: null,
+    dialog: null,
+    toast: null,
+    save: chosen.use === "choose" ? "conflict" : "saved",
+    bag: balance(allowanceNow(), bill(doc)),
+    allowance: allowanceNow(),
+    echoes: [...doc.echoes],
+    guide: guideState(),
+    sky: "day",
+    weather: "clear",
+    time: 0.5,
+    gliding: false,
+    settings,
+    build: defaultBuildUi(),
+    name: doc.name,
+    avatar: doc.avatar,
+    dragon: doc.dragon,
+    savedBlueprints: doc.blueprints.map(({ id, name }) => ({ id, name })),
+    fps: 60,
+  });
+
+  let toastId = 0;
+  let toastLeft = 0;
+  const toast = (text: string, tone: "plain" | "good" | "warn" = "plain"): void => {
+    toastLeft = TOAST_SECONDS;
+    store.set({ toast: { id: ++toastId, text, tone } });
+  };
+
+  /* ── Renderer and scene ── */
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
+  const chunks = createChunkRenderer(scene);
+  const props = createPropRenderer(scene);
+  const columns = createColumnEffects(scene);
+  const governor = createQualityGovernor(settings.quality);
+  const audio = createWorldAudio();
+  audio.setVolume(settings.volume, settings.muted);
+
+  let env: Environment | null = null;
+  let avatar: AvatarActor | null = null;
+  let dragon: DragonActor | null = null;
+  /** The home island's live grid, and its cells as generated. */
+  let home: { grid: VoxelGrid; base: Uint8Array } | null = null;
+  let builder: Builder | null = null;
+  let input: Input | null = null;
+  let insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+  /* ── Islands ── */
+  const builds = new Map<IslandId, IslandBuild>();
+  const solids: Solids = { grids: [], boxes: [] };
+  /** The camera sees past posts and poles: pulling in for one would jolt the view. */
+  const cameraSolids: Solids = { grids: solids.grids, boxes: [] };
+  const interactables: Interactable[] = [];
+  const lamps: LampPoint[] = [];
+  const environment: ControllerEnv = {
+    water: [],
+    columns: [],
+    arrival: { x: 0, y: 0, z: 4, yaw: 0 },
+    reducedMotion: settings.reducedMotion,
+    isPlayerMade(x, y, z) {
+      if (!home) return false;
+      const { grid } = home;
+      const cx = Math.floor((x - grid.origin.x) / grid.cell);
+      const cy = Math.floor((y - grid.origin.y) / grid.cell);
+      const cz = Math.floor((z - grid.origin.z) / grid.cell);
+      if (cx < 0 || cy < 0 || cz < 0 || cx >= grid.nx || cy >= grid.ny || cz >= grid.nz) return false;
+      const i = cx + grid.nx * (cz + grid.nz * cy);
+      return grid.data[i] !== home.base[i];
+    },
+  };
+  const homeProps = (): PlacedProp[] => builder?.session.props() ?? [];
+  const controller = createController(solids, environment.arrival);
+  const follow = createFollowCamera(camera);
+  const framing = createArrivalFraming(camera, follow);
+
+  /** Everything that depends on where objects stand: collisions and lamps. */
+  /** One cell at a time to the chunk renderer, without an array for each. */
+  const cell = [0];
+  const refreshProps = (): void => {
+    solids.boxes.length = 0;
+    lamps.length = 0;
+    for (const [id, build] of builds) {
+      const standing = id === "home" ? homeProps() : build.props;
+      for (const prop of standing) solidBoxes(prop, solids.boxes);
+      lampsOf(standing, lamps);
+    }
+    for (const id of Object.keys(BARRIERS) as LowerIsland[]) if (!builds.has(id)) solids.boxes.push(BARRIERS[id]);
+    cameraSolids.boxes.length = 0;
+    for (const box of solids.boxes) if (Math.min(box.x1 - box.x0, box.z1 - box.z0) >= THIN) cameraSolids.boxes.push(box);
+    env?.setLamps(lamps);
+  };
+
+  const addIsland = (build: IslandBuild): void => {
+    builds.set(build.id, build);
+    for (const grid of build.grids) {
+      chunks.add(grid, build.id === "home" ? CHUNK : STATIC_CHUNK);
+      solids.grids.push(grid);
+    }
+    props.set(build.id, build.id === "home" ? homeProps() : build.props);
+    environment.water = [...environment.water, ...build.water];
+    environment.columns = [...environment.columns, ...build.columns];
+    for (const column of build.columns) columns.add(column);
+    interactables.push(...build.interactables);
+    refreshProps();
+  };
+
+  const loadLower = (id: LowerIsland): void => {
+    if (!builds.has(id)) addIsland(LOWER[id]());
+  };
+
+  /* ── Saving ── */
+  const snapshot = (): WorldDoc => (builder ? { ...doc, ...builder.session.toDoc() } : doc);
+
+  const saver = createSaver({
+    revision: chosen.use === "device" && backup ? backup.revision : load.revision,
+    theirs: chosen.use === "choose" ? { doc: load.doc, revision: load.revision } : null,
+    snapshot,
+    backup: (next, revision) => writeBackup(userKey, next, revision),
+    send(next, revision) {
+      // The server refuses anything that would lose content when read, so that never leaves the device.
+      const parsed = parseWorldDoc(next);
+      if (!parsed || parsed.problems.length) return Promise.resolve({ status: "unavailable" });
+      return saveWorld(userKey, next, revision);
+    },
+    onState(save) {
+      store.set({ save });
+      if (save === "failed") toast("Sylf could not save this. It is kept on this device.", "warn");
+    },
+    onOverBudget: () => toast("Sylf could not save this: not enough materials.", "warn"),
+  });
+  if (chosen.use === "device") saver.dirty();
+
+  const changed = (): void => saver.dirty();
+
+  const complete = (id: string): void => {
+    if (doc.guide.includes(id)) return;
+    doc = { ...doc, guide: [...doc.guide, id] };
+    store.set({ guide: guideState() });
+    changed();
+  };
+
+  /** What the interface shows of the island's materials and tools. */
+  const publishEconomy = (): void => {
+    if (!builder) return;
+    const allow = allowanceNow();
+    followDraft();
+    store.set({ allowance: allow, bag: balance(allow, builder.session.bill()), build: buildState() });
+    const { project } = builder.session.ui;
+    if (project?.percent === 100 && project.blueprint === BLUEPRINTS[0].id) complete("starter-cottage");
+  };
+  const publishDesigns = (): void => {
+    if (builder) store.set({ savedBlueprints: builder.session.toDoc().blueprints.map(({ id, name }) => ({ id, name })) });
+  };
+
+  const built = (): void => {
+    builder?.noteChange();
+    if (store.get().mode === "build") complete("place-something");
+    redraw();
+  };
+
+  /* ── Drafts ── */
+  /** A draft from an earlier visit that nobody has decided on. It is left alone until they do. */
+  let stored = readDraft(userKey);
+  let drafting = false;
+  let draftTimer: ReturnType<typeof setTimeout> | null = null;
+  const writeOpenDraft = (): void => {
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = null;
+    const island = builder?.session.draftDoc();
+    const cells = builder?.session.ui.pending?.cells;
+    if (island && cells && !stored) writeDraft(userKey, { island, cells, savedAt: Date.now() });
+  };
+  /** Follows the session: writes while a draft is open, forgets the copy once it is kept or discarded. */
+  const followDraft = (): void => {
+    if (!builder) return;
+    const open = builder.session.ui.draft;
+    if (open && builder.session.ui.pending) draftTimer ??= setTimeout(writeOpenDraft, DRAFT_WRITE_MS);
+    else if (drafting && !stored) clearDraft(userKey);
+    drafting = open;
+  };
+  const buildState = (): WorldUiState["build"] => ({ ...builder!.session.ui, resumable: stored && { cells: stored.cells, savedAt: stored.savedAt } });
+  const settleStored = (resume: boolean): void => {
+    if (!stored || !builder) return;
+    const { island } = stored;
+    stored = null;
+    clearDraft(userKey);
+    if (resume) {
+      const dropped = builder.session.resumeDraft(island);
+      if (dropped.length) toast(dropped.join(". "), "warn");
+    }
+    store.set({ build: buildState() });
+  };
+
+  /* ── Time ── */
+  const timers: { at: number; run: () => void }[] = [];
+  let elapsed = 0;
+  const after = (seconds: number, run: () => void): void => void timers.push({ at: elapsed + seconds, run });
+
+  let fading = false;
+  const fade = (midway: () => void): void => {
+    if (fading) return;
+    fading = true;
+    canvas.style.transition = `opacity ${FADE}s`;
+    canvas.style.opacity = "0";
+    after(FADE, () => {
+      midway();
+      canvas.style.opacity = "1";
+      fading = false;
+    });
+  };
+
+  const followTarget = { position: controller.position, yaw: 0, velocity: controller.velocity, grounded: true, gliding: false, turnRate: 0 };
+  const target = () => {
+    followTarget.yaw = controller.yaw;
+    followTarget.grounded = controller.grounded;
+    followTarget.gliding = controller.motion.gliding;
+    followTarget.turnRate = controller.motion.turnRate;
+    return followTarget;
+  };
+
+  /* ── Exploring ── */
+  const dragonSpot: Interactable = { id: "dragon", kind: "dragon", x: 0, y: -999, z: 0, radius: 2, prompt: "" };
+  let current: Interactable | null = null;
+  let seated: { x: number; y: number; z: number; yaw: number } | null = null;
+  let island: IslandId = "dawnreach";
+  let walked = 0;
+  let wasGliding = false;
+  let wasInColumn = false;
+  let wasInWater = false;
+
+  const sit = (item: Interactable): void => {
+    const at = islandAt(item);
+    seated = seatFor(item, at === "home" ? homeProps() : (builds.get(at)?.props ?? []));
+    controller.sit(seated);
+  };
+
+  const interact = (): void => {
+    const state = store.get();
+    if (state.mode !== "explore" || state.phase !== "ready" || state.dialog || !current) return;
+    const item = current;
+    const title = item.title ?? ISLAND_NAMES[island];
+    const text = item.text ?? "";
+    if (item.kind === "dragon") {
+      dragon?.react("greet");
+      controller.gesture("wave");
+      audio.play("dragon");
+      complete("greet-dragon");
+      toast(`${doc.dragon} is happy to see you.`);
+    } else if (item.kind === "bench") {
+      sit(item);
+    } else if (item.kind === "study-desk") {
+      sit(item);
+      // A moment to see yourself sit down before the dialog holds the world still.
+      after(0.6, () => store.set({ dialog: { kind: "study", title, text } }));
+    } else if (item.kind === "echo") {
+      if (!doc.echoes.includes(item.id)) {
+        const before = allowanceNow().lumen;
+        doc = { ...doc, echoes: [...doc.echoes, item.id] };
+        const gained = allowanceNow().lumen - before;
+        store.set({ echoes: [...doc.echoes] });
+        publishEconomy();
+        builder?.session.setAllowance(allowanceNow());
+        toast(gained > 0 ? `Echo found. ${gained} lumen added.` : "Echo found.", "good");
+        complete("find-echo");
+        changed();
+      }
+      audio.play("echo");
+      dragon?.react("curious");
+      store.set({ dialog: { kind: "echo", title, text, echo: item.id } });
+    } else {
+      audio.play("ui");
+      store.set({ dialog: { kind: item.kind === "market-board" ? "market" : "text", title, text } });
+    }
+  };
+
+  const arrive = (to: IslandId): void => {
+    const spot = builds.get(to)!.arrival;
+    controller.teleport(spot.x, spot.y, spot.z, spot.yaw);
+    seated = null;
+    framing.arrive(to, target(), cameraSolids);
+    // The companion waits ahead and to the right, out of the view.
+    const fx = -Math.sin(spot.yaw);
+    const fz = -Math.cos(spot.yaw);
+    dragonInput.target = controller.position;
+    dragon!.update(1 / 60, dragonInput);
+    dragon!.position.x = spot.x + fx * 0.8 - fz * 1.9;
+    dragon!.position.z = spot.z + fz * 0.8 + fx * 1.9;
+  };
+
+  const travel = (to: IslandId): void => {
+    if (store.get().phase !== "ready") return;
+    if (store.get().mode === "build" && !exitBuild()) return toast("Keep or discard your draft first.", "warn");
+    fade(() => {
+      if (to === "library" || to === "market") loadLower(to);
+      // The screen is dark, so the whole island can be built at once.
+      chunks.process(Infinity, camera.position);
+      if (builds.has(to)) arrive(to);
+    });
+  };
+
+  const intent: MoveIntent = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw: 0 };
+  const still: MoveIntent = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw: 0 };
+  const cameraOptions = { sensitivity: settings.sensitivity, invertY: settings.invertY, reducedMotion: settings.reducedMotion };
+
+  const explore = (dt: number): void => {
+    const state = input!.state;
+    intent.moveX = state.moveX;
+    intent.moveY = state.moveY;
+    intent.run = state.run;
+    intent.jumpHeld = state.jumpHeld;
+    intent.jumpPressed = state.jumpPressed;
+    intent.cameraYaw = follow.yaw;
+    const jumped = intent.jumpPressed && controller.grounded;
+    controller.update(dt, fading ? still : intent, environment);
+    const { motion, position } = controller;
+    if (seated && !motion.sitting) {
+      // Stand up in front of the seat, not inside it.
+      controller.teleport(seated.x - Math.sin(seated.yaw) * 0.75, seated.y + 0.05, seated.z - Math.cos(seated.yaw) * 0.75, seated.yaw);
+      seated = null;
+    }
+    if (controller.fell)
+      fade(() => {
+        controller.respawn(environment);
+        follow.snap(target(), cameraSolids);
+      });
+    follow.update(dt, target(), state, cameraSolids, cameraOptions);
+    builder?.blendOut(dt);
+    framing.update(dt, motion.speed > 0.3 || !motion.grounded || state.left.x !== 0 || state.right.x !== 0 || state.lock.x !== 0 || state.zoom !== 0);
+
+    if (jumped) audio.play("jump");
+    if (motion.landed > 5) audio.play("land");
+    if (motion.gliding && !wasGliding) {
+      audio.play("glide-open");
+      complete("glide");
+    }
+    wasGliding = motion.gliding;
+    if (controller.inColumn && !wasInColumn) audio.play("column");
+    wasInColumn = controller.inColumn;
+    if (controller.inWater && !wasInWater) audio.play("splash");
+    wasInWater = controller.inWater;
+    if (motion.grounded && motion.speed > 0.6 && !controller.inWater) {
+      walked += motion.speed * dt;
+      if (walked >= footfall(motion.speed)) {
+        walked = 0;
+        audio.play(stepSound(blockUnder(solids.grids, position)));
+      }
+    }
+
+    if (controller.grounded) {
+      const here = islandAt(position);
+      if (here !== island) {
+        island = here;
+        if (here === "home") complete("cross-home");
+        if (here === "library") complete("visit-library");
+      }
+      if (position.y > 5 && Math.hypot(position.x - 1, position.z + 23) < 9) complete("golden-tree");
+    }
+
+    const at = dragon!.position;
+    dragonSpot.x = at.x;
+    dragonSpot.y = Math.abs(at.y - position.y) < 2 ? position.y : at.y;
+    dragonSpot.z = at.z;
+    let best = pickInteractable(interactables, position, controller.yaw, current?.id ?? null);
+    // Things with something to say come before the companion who follows everywhere.
+    if (!best && Math.hypot(at.x - position.x, at.z - position.z) <= dragonSpot.radius && Math.abs(at.y - position.y) < 2) best = dragonSpot;
+    if (motion.sitting) best = null;
+    if (best === dragonSpot) dragonSpot.prompt = `Greet ${doc.dragon}`;
+    current = best;
+    const prompt = store.get().prompt;
+    if (!best) {
+      if (prompt) store.set({ prompt: null });
+    } else if (prompt?.id !== best.id || prompt.text !== best.prompt) store.set({ prompt: { id: best.id, text: best.prompt } });
+    store.set({ island, gliding: motion.gliding });
+  };
+
+  /* ── Build Mode ── */
+  const enterBuild = (): void => {
+    const state = store.get();
+    if (state.phase !== "ready" || state.mode === "build" || !builder) return;
+    if (island !== "home") return toast("Cross the west bridge to build on your island.");
+    store.set({ mode: "build", prompt: null, gliding: false });
+    current = null;
+    seated = null;
+    avatar!.group.visible = true;
+    framing.drop();
+    builder.enter(controller.position);
+    complete("open-build");
+  };
+
+  function exitBuild(draft?: "keep" | "discard"): boolean {
+    if (store.get().mode !== "build" || !builder) return true;
+    if (!builder.exit(draft)) return false;
+    store.set({ mode: "explore" });
+    void saver.flush();
+    return true;
+  }
+
+  /* ── The frame ── */
+  const focus: Vec3 = { x: 0, y: 0, z: 0 };
+  const forward = new THREE.Vector3();
+  let viewpoint: { from: Vec3; at: Vec3 } | null = null;
+  const ahead: Vec3 = { x: 0, y: 0, z: 0 };
+  const dragonInput: DragonInput = {
+    target: controller.position,
+    targetVel: controller.velocity,
+    targetGliding: false,
+    targetSitting: false,
+    ground: (x, z, fromY) => groundBelow(solids, x, fromY, z, 30),
+    reducedMotion: settings.reducedMotion,
+  };
+  const ambience: AmbienceFrame = { night: 0, rain: 0, wind: 0.4, waterDistance: 99, gliding: false, indoors: false, dt: 0 };
+  const UP: Vec3 = { x: 0, y: 1, z: 0 };
+  const head: Vec3 = { x: 0, y: 0, z: 0 };
+  let slow = 0;
+  let fps = 60;
+
+  /** Things that need checking a few times a second, not sixty. */
+  const survey = (): void => {
+    const { x, y, z } = controller.position;
+    let nearest = 99;
+    for (const water of environment.water) {
+      if (water.kind !== "fall") continue;
+      const dx = Math.max(water.x0 - x, 0, x - water.x1);
+      const dz = Math.max(water.z0 - z, 0, z - water.z1);
+      const dy = Math.max(water.bottom - y, 0, y - water.y);
+      nearest = Math.min(nearest, Math.hypot(dx, dy, dz));
+    }
+    ambience.waterDistance = nearest;
+    head.x = x;
+    head.y = y + 2;
+    head.z = z;
+    ambience.indoors = raycastGrids(solids.grids, head, UP, 6) !== null;
+    props.cull(camera.position, PRESETS[governor.level].propDistance);
+    const sky = env!.state();
+    ambience.night = sky.sky === "night" ? 1 : sky.sky === "dusk" ? 0.6 : 0;
+    ambience.rain = sky.weather === "rain" ? 1 : 0;
+    ambience.wind = sky.weather === "petals" || sky.weather === "rain" ? 0.8 : 0.4;
+    store.drift({ sky: sky.sky, weather: sky.weather, time: Math.round(sky.time * 1000) / 1000, fps: Math.round(fps) });
+  };
+
+  /** Actors, sky and the picture itself. */
+  const draw = (dt: number): void => {
+    const state = store.get();
+    const { position, motion } = controller;
+    avatar!.group.position.set(position.x, position.y, position.z);
+    avatar!.group.rotation.y = controller.yaw;
+    if (dt > 0) avatar!.update(dt, motion);
+    avatar!.group.visible = state.mode === "build" || follow.avatarFade < 0.7;
+    dragonInput.targetGliding = motion.gliding;
+    dragonInput.targetSitting = motion.sitting;
+    dragonInput.reducedMotion = settings.reducedMotion;
+    if (dt > 0) {
+      // Standing about, the companion is drawn to a spot ahead of the person, and never between them and the lens.
+      const idle = state.mode === "explore" && motion.speed < 0.4 && motion.grounded && !motion.sitting;
+      camera.getWorldDirection(forward);
+      const flat = Math.hypot(forward.x, forward.z) || 1;
+      ahead.x = position.x + (idle ? (forward.x / flat) * 1.3 : 0);
+      ahead.y = position.y;
+      ahead.z = position.z + (idle ? (forward.z / flat) * 1.3 : 0);
+      dragonInput.target = ahead;
+      dragon!.update(dt, dragonInput);
+      if (idle) clearTheView(dragon!.position, position, camera.position, dt * 3);
+    }
+
+    if (viewpoint) {
+      framing.drop();
+      camera.position.set(viewpoint.from.x, viewpoint.from.y, viewpoint.from.z);
+      camera.lookAt(viewpoint.at.x, viewpoint.at.y, viewpoint.at.z);
+      Object.assign(focus, viewpoint.at);
+    } else if (state.mode === "build") {
+      // Shadows follow what the builder is looking at.
+      camera.getWorldDirection(forward);
+      const reach = forward.y < -0.05 ? Math.min(60, Math.max(0, -camera.position.y / forward.y)) : 20;
+      focus.x = camera.position.x + forward.x * reach;
+      focus.y = camera.position.y + forward.y * reach;
+      focus.z = camera.position.z + forward.z * reach;
+    } else Object.assign(focus, position);
+    env!.update(dt, camera, focus);
+    builder?.draw();
+    columns.update(elapsed);
+    renderer.render(scene, camera);
+  };
+
+  const tick = (dt: number): void => {
+    elapsed += dt;
+    for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= elapsed) timers.splice(i, 1)[0].run();
+    if (toastLeft > 0 && (toastLeft -= dt) <= 0) store.set({ toast: null });
+    if (store.get().mode === "build") {
+      controller.update(dt, still, environment);
+      // Building over someone moves them out, never traps them.
+      const { x, y, z } = controller.position;
+      if (!isClear(solids, x, y + 0.05, z, 0.28, 1.8)) controller.unstick(environment);
+      builder!.update(dt);
+    } else explore(dt);
+    chunks.process(CHUNK_BUDGET_MS, builder?.cursor() ?? camera.position);
+    if ((slow -= dt) <= 0) {
+      slow = 0.25;
+      survey();
+    }
+    ambience.gliding = controller.motion.gliding;
+    ambience.dt = dt;
+    audio.update(ambience);
+    draw(dt);
+    input!.endFrame();
+    store.tick(performance.now());
+  };
+
+  /* ── The loop ── */
+  let raf = 0;
+  let single = 0;
+  let last = 0;
+  let running = false;
+  let paused = false;
+  let disposed = false;
+  let dead = false;
+
+  const stop = (): void => {
+    running = false;
+    cancelAnimationFrame(raf);
+    cancelAnimationFrame(single);
+    single = 0;
+  };
+
+  const fail = (error: unknown): void => {
+    console.error(error);
+    dead = true;
+    stop();
+    store.set({ phase: "error", error: "The world stopped unexpectedly. Your work is kept." });
+    void saver.flush();
+  };
+
+  const frame = (time: number): void => {
+    if (!running) return;
+    raf = requestAnimationFrame(frame);
+    const real = last ? (time - last) / 1000 : 1 / 60;
+    last = time;
+    try {
+      if (governor.frame(real) !== null) applyQuality();
+      if (real > 0) fps += (1 / real - fps) * 0.05;
+      tick(Math.min(0.05, Math.max(0, real)));
+    } catch (error) {
+      fail(error);
+    }
+  };
+
+  const run = (): void => {
+    if (running || paused || disposed || dead || store.get().phase !== "ready") return;
+    running = true;
+    last = 0;
+    raf = requestAnimationFrame(frame);
+  };
+
+  /** One picture while held still, after something visible changed. */
+  const redraw = (): void => {
+    if (running || single || disposed || dead || store.get().phase !== "ready") return;
+    single = requestAnimationFrame(() => {
+      single = 0;
+      try {
+        chunks.process(CHUNK_BUDGET_MS, camera.position);
+        draw(0);
+        if (chunks.pending) redraw();
+      } catch (error) {
+        fail(error);
+      }
+    });
+  };
+
+  /* ── Size and quality ── */
+  const resize = (): void => {
+    const host = canvas.parentElement ?? canvas;
+    const width = Math.max(1, host.clientWidth);
+    const height = Math.max(1, host.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PRESETS[governor.level].dpr));
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    builder?.resize(width, height);
+    redraw();
+  };
+
+  function applyQuality(): void {
+    env?.setQuality(PRESETS[governor.level].name);
+    resize();
+  }
+
+  /* ── Events ── */
+  const onKey = (press: KeyPress): boolean => {
+    if (store.get().phase !== "ready") return false;
+    if (store.get().mode === "build") return builder?.onKey(press) ?? false;
+    if (press.code !== "KeyE" || press.command || press.repeat) return false;
+    interact();
+    return true;
+  };
+
+  const unlock = (): void => audio.unlock();
+
+  const leaving = (): void => {
+    writeOpenDraft();
+    if (!saver.pending) return;
+    saver.keep();
+    // A second request while one is out would only conflict with it.
+    if (saver.busy || saver.theirs) return;
+    const body = JSON.stringify({ doc: snapshot(), revision: saver.revision });
+    if (body.length < KEEPALIVE_LIMIT) void fetch("/api/world", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => undefined);
+  };
+  const visibility = (): void => {
+    if (document.hidden) {
+      audio.suspend();
+      void saver.flush();
+    } else audio.resume();
+  };
+  const lost = (event: Event): void => {
+    event.preventDefault();
+    dead = true;
+    stop();
+    store.set({ phase: "lost" });
+    void saver.flush();
+  };
+
+  let observer: ResizeObserver | null = null;
+  let started: Promise<void> | null = null;
+
+  const begin = async (): Promise<void> => {
+    const stage = async (progress: number, progressLabel: string): Promise<boolean> => {
+      store.set({ progress, progressLabel });
+      await nextTask();
+      return !disposed && !dead;
+    };
+
+    if (!(await stage(0.05, "Raising Dawnreach"))) return;
+    const dawnreach = buildDawnreach();
+    if (!(await stage(0.2, "Shaping your island"))) return;
+    const homeBuild = buildHome();
+    const grid = homeBuild.grids[0];
+    home = { grid, base: grid.data.slice() };
+    // The session lays the saved work over the generated ground.
+    builder = createBuilder({
+      canvas,
+      scene,
+      camera,
+      grid,
+      base: home.base,
+      scenery: homeBuild.props,
+      doc,
+      allowance: allowanceNow(),
+      input: () => input?.state ?? null,
+      options: cameraOptions,
+      onCells(changes) {
+        for (const change of changes) {
+          cell[0] = change.i;
+          chunks.markCells(grid, cell);
+        }
+        built();
+      },
+      onProps() {
+        props.set("home", homeProps());
+        refreshProps();
+        built();
+      },
+      onDoc() {
+        publishDesigns();
+        changed();
+      },
+      onUi: publishEconomy,
+      onRefuse: (reason) => toast(reason, "warn"),
+      onWarn: (message) => toast(message, "warn"),
+      play: (sound) => audio.play(sound),
+      gesture: () => controller.gesture("place"),
+    });
+    if (!(await stage(0.3, "Growing the trees"))) return;
+    addIsland(dawnreach);
+    addIsland(homeBuild);
+    publishEconomy();
+    publishDesigns();
+    const total = Math.max(1, chunks.pending);
+    camera.position.set(0, 6, 12);
+    while (chunks.pending) {
+      chunks.process(24, camera.position);
+      if (!(await stage(0.35 + 0.45 * (1 - chunks.pending / total), "Laying the stones"))) return;
+    }
+
+    if (!(await stage(0.82, "Waking the dragon"))) return;
+    avatar = createAvatar(doc.avatar);
+    dragon = createDragon();
+    scene.add(avatar.group, dragon.group);
+    env = createEnvironment(scene, { quality: PRESETS[governor.level].name, water: dawnreach.water, reducedMotion: settings.reducedMotion });
+    env.setSky(settings.sky);
+    env.setWeather(settings.weather);
+    env.setLamps(lamps);
+    environment.arrival = dawnreach.arrival;
+    if (!(await stage(0.9, "Lighting the sky"))) return;
+    arrive("dawnreach");
+    builder.setInsets(insets);
+    observer = new ResizeObserver(resize);
+    observer.observe(canvas.parentElement ?? canvas);
+    resize();
+    env.update(1 / 60, camera, controller.position);
+    // Some drivers never report ready. Then the first frame compiles whatever is left.
+    await Promise.race([renderer.compileAsync(scene, camera), new Promise((resolve) => setTimeout(resolve, COMPILE_LIMIT_MS))]);
+    if (disposed || dead) return;
+
+    input = createInput(canvas, { onKey, onClick(click) {
+      if (store.get().mode === "build" && click.button === "right") builder?.back();
+    } });
+    store.set({ phase: "ready", progress: 1, progressLabel: "Ready", island: "dawnreach" });
+    if (paused) input.setPaused(true);
+    draw(0);
+    run();
+
+    for (const id of Object.keys(LOWER) as LowerIsland[]) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (disposed || dead) return;
+      loadLower(id);
+      redraw();
+    }
+  };
+
+  canvas.addEventListener("webglcontextlost", lost);
+  canvas.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+  window.addEventListener("pagehide", leaving);
+  document.addEventListener("visibilitychange", visibility);
+  canvas.style.display = "block";
+  canvas.style.width = "100%";
+  canvas.style.height = "100%";
+
+  return {
+    getState: store.get,
+    subscribe: store.subscribe,
+    start() {
+      return (started ??= begin().catch((error: unknown) => {
+        if (!disposed) fail(error);
+      }));
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      stop();
+      writeOpenDraft();
+      if (saver.pending) void saver.flush();
+      saver.dispose();
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+      window.removeEventListener("pagehide", leaving);
+      document.removeEventListener("visibilitychange", visibility);
+      observer?.disconnect();
+      input?.dispose();
+      builder?.dispose();
+      avatar?.dispose();
+      dragon?.dispose();
+      env?.dispose();
+      columns.dispose();
+      const materials = new Set<THREE.Material>();
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh) for (const material of [object.material].flat()) materials.add(material);
+      });
+      chunks.dispose();
+      props.dispose();
+      for (const material of materials) material.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      audio.dispose();
+      timers.length = 0;
+      store.clear();
+    },
+    setPaused(next) {
+      if (next === paused || disposed) return;
+      paused = next;
+      input?.setPaused(next);
+      store.set({ paused: next });
+      if (next) {
+        stop();
+        void saver.flush();
+        redraw();
+      } else run();
+    },
+    interact,
+    closeDialog() {
+      store.set({ dialog: null });
+    },
+    travel,
+    unstick() {
+      if (store.get().phase !== "ready") return;
+      controller.unstick(environment);
+      seated = null;
+      follow.snap(target(), cameraSolids);
+      redraw();
+    },
+    setSettings(patch) {
+      settings = { ...settings, ...patch };
+      cameraOptions.sensitivity = settings.sensitivity;
+      cameraOptions.invertY = settings.invertY;
+      cameraOptions.reducedMotion = settings.reducedMotion;
+      environment.reducedMotion = settings.reducedMotion;
+      env?.setSky(settings.sky);
+      env?.setWeather(settings.weather);
+      audio.setVolume(settings.volume, settings.muted);
+      store.set({ settings });
+      if (patch.quality) {
+        governor.choose(patch.quality);
+        applyQuality();
+      } else redraw();
+    },
+    setAvatar(look: AvatarLook) {
+      const next = parseLook(look);
+      doc = { ...doc, avatar: next };
+      avatar?.setLook(next);
+      store.set({ avatar: next });
+      changed();
+      redraw();
+    },
+    rename({ island: islandName, dragon: dragonName }) {
+      const clean = (value: string | undefined, max: number, old: string): string => value?.replace(/[<>\p{Cc}]/gu, "").trim().slice(0, max).trim() || old;
+      doc = { ...doc, name: clean(islandName, DOC_LIMITS.islandName, doc.name), dragon: clean(dragonName, DOC_LIMITS.dragonName, doc.dragon) };
+      store.set({ name: doc.name, dragon: doc.dragon });
+      changed();
+    },
+    enterBuild,
+    exitBuild,
+    setBuild(patch) {
+      builder?.setBuild(patch);
+      redraw();
+    },
+    undo() {
+      builder?.session.undo();
+      redraw();
+    },
+    redo() {
+      builder?.session.redo();
+      redraw();
+    },
+    buildOp(op) {
+      if (op === "resume-draft" || op === "drop-draft") settleStored(op === "resume-draft");
+      else builder?.op(op);
+      redraw();
+    },
+    saveBlueprint: (name) => builder?.session.saveBlueprint(name) ?? false,
+    deleteBlueprint(id) {
+      builder?.session.deleteBlueprint(id);
+    },
+    anchor: (what) => builder?.anchor(what) ?? null,
+    setInsets(next) {
+      insets = next;
+      builder?.setInsets(insets);
+    },
+    saveNow: () => saver.flush(),
+    async resolveConflict(choice) {
+      if (!saver.theirs) return;
+      if (choice === "mine") return saver.keepMine();
+      const fresh = await loadWorld();
+      if (disposed) return;
+      if (fresh.status !== "loaded") return toast("Sylf could not be reached. Both copies are still here.", "warn");
+      if (store.get().mode === "build") exitBuild("discard");
+      doc = fresh.load.doc ?? blank();
+      serverAllowance = fresh.load.allowance;
+      serverEchoes = fresh.load.doc?.echoes ?? [];
+      clearBackup(userKey);
+      saver.reset(fresh.load.revision);
+      if (home && builder) {
+        builder.reload(doc);
+        chunks.markAll(home.grid);
+        props.set("home", homeProps());
+        refreshProps();
+      }
+      avatar?.setLook(doc.avatar);
+      publishEconomy();
+      publishDesigns();
+      store.set({ name: doc.name, dragon: doc.dragon, avatar: doc.avatar, echoes: [...doc.echoes], guide: guideState() });
+      redraw();
+    },
+    look(from, at) {
+      viewpoint = { from, at };
+      redraw();
+    },
+  };
+}

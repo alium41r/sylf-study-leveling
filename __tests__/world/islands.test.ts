@@ -1,3 +1,4 @@
+import { standSpot } from "@/lib/world/engine/explore";
 import { describe, expect, it } from "vitest";
 import { HOME, type IslandBuild } from "@/lib/world/contracts";
 import { ECHOES } from "@/lib/world/gen/echoes";
@@ -150,6 +151,84 @@ describe("layout", () => {
     }
     expect((body.x - top) * side).toBeLessThanOrEqual(0);
     expect(body.y).toBeCloseTo(-8.75, 2);
+  });
+
+  describe("the library's seats", () => {
+    const solids = solidsOf(islands.library);
+    const seats = islands.library.interactables.flatMap((item) => (item.seat ? [{ id: item.id, item, seat: item.seat }] : []));
+    const door = { x: -34, y: -13.25, z: 74 };
+    const STEP = 0.25;
+
+    /** Every spot a body of this half width can walk to from the door, quarter metre by quarter metre. */
+    function walk(half: number): Map<string, { x: number; y: number; z: number }> {
+      const spots = new Map<string, { x: number; y: number; z: number }>();
+      const key = (x: number, y: number, z: number) => `${Math.round(x / STEP)},${Math.round(y / STEP)},${Math.round(z / STEP)}`;
+      spots.set(key(door.x, door.y, door.z), door);
+      const queue = [door];
+      while (queue.length) {
+        const from = queue.pop()!;
+        for (const [dx, dz] of [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]]) {
+          const x = from.x + dx, z = from.z + dz;
+          if (Math.abs(x + 34) > 24 || Math.abs(z - 85) > 28) continue;
+          // A body rests on the highest thing under any part of it, which is how it climbs a step.
+          const under = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+            .map(([cx, cz]) => groundBelow(solids, x + cx * (half - 0.01), from.y + 0.35, z + cz * (half - 0.01), 0.7))
+            .filter((y) => y !== null);
+          const ground = under.length ? Math.max(...under) : null;
+          if (ground === null || Math.abs(ground - from.y) > 0.3 || spots.has(key(x, ground, z))) continue;
+          if (!isClear(solids, x, ground + 0.01, z, half, 1.9)) continue;
+          spots.set(key(x, ground, z), { x, y: ground, z });
+          queue.push({ x, y: ground, z });
+        }
+      }
+      return spots;
+    }
+    const reached = [...walk(0.3).values()];
+    const beside = (seat: { x: number; y: number; z: number }, within: number) =>
+      reached
+        .filter((p) => Math.abs(p.y - seat.y) < 0.3 && Math.hypot(p.x - seat.x, p.z - seat.z) <= within)
+        .sort((a, b) => Math.hypot(a.x - seat.x, a.z - seat.z) - Math.hypot(b.x - seat.x, b.z - seat.z));
+
+    it("has between ninety and a hundred and forty of them, each with its own name and kind", () => {
+      expect(seats.length).toBeGreaterThanOrEqual(90);
+      expect(seats.length).toBeLessThanOrEqual(140);
+      expect(new Set(seats.map((s) => s.id)).size).toBe(seats.length);
+      for (const s of seats) expect(s.item.title, s.id).toBeTruthy();
+      expect(seats.some((s) => s.id.includes("garden"))).toBe(true);
+    });
+
+    it("can each be reached on foot from the door", () => {
+      expect(seats.filter((s) => beside(s.seat, s.item.radius).length === 0).map((s) => s.id)).toEqual([]);
+    });
+
+    it("sit no closer than 0.7 metres to one another", () => {
+      const close = seats.flatMap((a, i) => seats.slice(i + 1).filter((b) => Math.abs(a.seat.y - b.seat.y) < 1 && Math.hypot(a.seat.x - b.seat.x, a.seat.z - b.seat.z) < 0.7).map((b) => `${a.id} ${b.id}`));
+      expect(close).toEqual([]);
+    });
+
+    it("leave the sitter's body out of every solid", () => {
+      const stuck = seats.filter((s) => !isClear(solids, s.seat.x, s.seat.y + 0.56, s.seat.z, 0.14, 0.8));
+      expect(stuck.map((s) => s.id)).toEqual([]);
+    });
+
+    it("stand everyone up on free floor", () => {
+      const bad = seats.filter((s) => {
+        const from = beside(s.seat, s.item.radius)[0] ?? s.seat;
+        const spot = standSpot(solids, s.seat, from);
+        return !isClear(solids, spot.x, spot.y + 0.02, spot.z, 0.3, 1.9) || Math.abs(spot.y - s.seat.y) > 0.3 || Math.hypot(spot.x - s.seat.x, spot.z - s.seat.z) > 1.6;
+      });
+      expect(bad.map((s) => s.id)).toEqual([]);
+    });
+
+    it("keeps wide walks to the hearth, both stairs and every part of the house", () => {
+      const wide = [...walk(0.74).values()];
+      // Two metres to the hearth and to the foot of each stair, and a metre and a half on to the gallery.
+      const grand = [...walk(0.99).values()];
+      const near = (list: typeof wide, x: number, y: number, z: number) => list.some((p) => Math.hypot(p.x - x, p.z - z) < 1 && Math.abs(p.y - y) < 0.3);
+      expect(near(grand, -34, -13.25, 98), "hearth").toBe(true);
+      for (const side of [-1, 1]) expect(near(grand, -34 - side * 1.75, -13.25, 77.25), `stair ${side}`).toBe(true);
+      for (const x of [-48.25, -21.5]) expect(near(wide, x, -13.25 + 4.5, 86), `gallery ${x}`).toBe(true);
+    });
   });
 
   it("places the echoes each island owns", () => {

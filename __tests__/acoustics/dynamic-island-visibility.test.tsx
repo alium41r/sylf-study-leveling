@@ -4,9 +4,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import { AcousticsDynamicIsland } from "@/app/components/AcousticsDynamicIsland";
 
+const route = vi.hoisted(() => ({ pathname: "/locker" }));
+
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/locker",
+  usePathname: () => route.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -70,6 +72,14 @@ describe("AcousticsDynamicIsland Visibility and Functionality", () => {
     mockCustomAudioState.activeTrackId = null;
     mockCustomAudioState.activeEntry = null;
     mockCustomAudioState.isPlaying = false;
+    route.pathname = "/locker";
+  });
+
+  it("stays off the full-screen /world page while audio plays", () => {
+    route.pathname = "/world";
+    mockAcousticsState.isPlaying = true;
+    render(<AcousticsDynamicIsland />);
+    expect(screen.queryByText("Forest Wind & Leaves")).toBeNull();
   });
 
   it("is hidden when audio is not playing and no grace period is active", () => {

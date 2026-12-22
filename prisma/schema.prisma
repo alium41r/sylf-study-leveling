@@ -286,6 +286,8 @@ model User {
   @@index([focusBackgroundSource])
   @@index([isAdmin])
   @@index([resourcesAccess, resourcesRequestedAt])
+  /// Sylf World: the island this scholar has built (lib/world/server/service.ts).
+  worldIsland WorldIsland?
 }
 
 model UserStats {
@@ -2145,4 +2147,31 @@ model StudyServerMessage {
   sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   @@index([serverId, channelId, id])
+}
+
+/// Sylf World: one saved home island per scholar. `data` is a WorldDoc (lib/world/contracts.ts); materials are never stored.
+model WorldIsland {
+  id        String               @id @default(cuid())
+  userId    Int                  @unique
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revision  Int                  @default(1)
+  generator Int
+  data      Json
+  bytes     Int
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  versions  WorldIslandVersion[]
+}
+
+/// Earlier copies of an island, kept for recovery. The newest twelve are retained.
+model WorldIslandVersion {
+  id        String      @id @default(cuid())
+  islandId  String
+  island    WorldIsland @relation(fields: [islandId], references: [id], onDelete: Cascade)
+  revision  Int
+  data      Json
+  reason    String
+  createdAt DateTime    @default(now())
+
+  @@index([islandId, createdAt])
 }

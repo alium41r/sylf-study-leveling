@@ -7,7 +7,7 @@ import { useAcoustics } from "./AcousticsContext";
 import { useCustomAudio } from "./CustomAudioContext";
 import { useFocusLowPower } from "@/lib/focus-low-power";
 import { useSettings } from "./SettingsContext";
-import { hidesWorldLink } from "@/lib/sylf-world";
+import { hidesWorldLink, isWorldGamePath } from "@/lib/sylf-world";
 import { useSuperSimple } from "@/app/components/super-simple";
 
 const STORAGE_KEY = "scholar_audio_controller_pos";
@@ -374,7 +374,8 @@ export function AcousticsDynamicIsland() {
     return () => clearInterval(interval);
   }, [shouldShow, isDocHidden, currentIsPlaying, isCustomActive, lowPower]);
 
-  if (!position || !hasActiveTrack) {
+  // /world is a full-screen game with its own sound controls; the audio itself keeps playing.
+  if (!position || !hasActiveTrack || isWorldGamePath(pathname)) {
     return null;
   }
 

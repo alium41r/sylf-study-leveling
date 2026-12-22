@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import SidebarWrapper from "./SidebarWrapper";
 import { showsSpacesNavigation, spaceForPath, type SpaceId } from "@/lib/spaces-navigation";
+import { isWorldGamePath } from "@/lib/sylf-world";
 import { useVisualViewportKeyboard } from "@/app/hooks/useVisualViewportKeyboard";
 
 export interface SylfAppShellProps {
@@ -20,6 +21,7 @@ export function isStaticViewportRoute(pathname: string | null | undefined): bool
     pathname === "/focus" ||
     pathname.startsWith("/focus/") ||
     pathname.startsWith("/focus-party/") ||
+    isWorldGamePath(pathname) ||
     pathname === "/planner" ||
     pathname.startsWith("/planner/") ||
     pathname === "/system" ||
@@ -71,7 +73,8 @@ function useSpaceEntrance(pathname: string | null) {
 export function SylfAppShell({ children }: SylfAppShellProps) {
   const pathname = usePathname();
   const isStatic = isStaticViewportRoute(pathname);
-  const isFocusScreen = pathname === "/focus" || pathname?.startsWith("/focus/");
+  // Focus and /world fill the window and handle their own padding.
+  const isFullScreen = pathname === "/focus" || pathname?.startsWith("/focus/") || isWorldGamePath(pathname);
   const mainRef = useSpaceEntrance(pathname);
   useVisualViewportKeyboard(isStatic);
 
@@ -80,9 +83,9 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
   const isChatScreen = Boolean(pathname?.startsWith("/social/chat"));
   const hasSpacesNav = showsSpacesNavigation(pathname);
   const needsFloatingFabClearance =
-    !isStatic && !isFocusScreen && hasSpacesNav;
+    !isStatic && !isFullScreen && hasSpacesNav;
   const needsStaticBottomNavClearance =
-    isStatic && !isFocusScreen && hasSpacesNav && !isChatScreen;
+    isStatic && !isFullScreen && hasSpacesNav && !isChatScreen;
 
   // Lock <html> and <body> while on static viewport routes
   useEffect(() => {
@@ -115,17 +118,17 @@ export function SylfAppShell({ children }: SylfAppShellProps) {
             : "flex-1 w-full min-w-0 flex flex-col"
         }
         style={{
-          // Focus screen handles its own fullscreen padding; scrollable authenticated pages reserve clearance for the floating companion
+          // Full-screen pages handle their own padding; scrollable authenticated pages reserve clearance for the floating companion
           paddingTop: isSettingsScreen ? "env(safe-area-inset-top, 0px)" : "0px",
-          paddingBottom: isFocusScreen
+          paddingBottom: isFullScreen
             ? "0px"
             : needsFloatingFabClearance
               ? "calc(var(--mobile-bottom-nav-height, 0px) + 5.5rem + env(safe-area-inset-bottom, 0px))"
               : needsStaticBottomNavClearance
                 ? "calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px))"
                 : "env(safe-area-inset-bottom, 0px)",
-          paddingLeft: isFocusScreen ? "0px" : "env(safe-area-inset-left, 0px)",
-          paddingRight: isFocusScreen ? "0px" : "env(safe-area-inset-right, 0px)",
+          paddingLeft: isFullScreen ? "0px" : "env(safe-area-inset-left, 0px)",
+          paddingRight: isFullScreen ? "0px" : "env(safe-area-inset-right, 0px)",
         }}
       >
         {children}

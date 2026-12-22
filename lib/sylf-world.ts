@@ -12,6 +12,18 @@
 
 export const WORLD_ENABLED: boolean = false;
 
+/**
+ * The /world page, which opens on computers. It has its own switch so it can ship while the Locker and the Shop stay
+ * off; WORLD_ENABLED says nothing about it.
+ */
+export const WORLD_GAME_ENABLED: boolean = true;
+export const WORLD_GAME_PATH = "/world";
+
+/** Whether a path is the full-screen /world page, which draws no site chrome or floating overlays. */
+export function isWorldGamePath(pathname: string | null | undefined): boolean {
+  return pathname === WORLD_GAME_PATH || Boolean(pathname?.startsWith(`${WORLD_GAME_PATH}/`));
+}
+
 /** Every page that belongs to Sylf World. /inventory is the Shop under its older address. */
 export const WORLD_ROUTE_PREFIXES: readonly string[] = ["/locker", "/shop", "/inventory"];
 

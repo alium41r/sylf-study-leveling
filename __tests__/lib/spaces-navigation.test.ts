@@ -12,6 +12,7 @@ import {
   showsSpacesNavigation,
   spaceForPath,
   spaceInDevelopment,
+  spaceNeedsComputer,
   spaceForShortcut,
   spacesMemoryKey,
   transitionDirection,
@@ -38,6 +39,7 @@ describe("spaces navigation catalog", () => {
       "/notes": "workspace",
       "/system": "workspace",
       "/resources": "workspace",
+      "/world": "world",
       "/locker": "world",
       "/shop": "world",
       "/inventory": "world",
@@ -87,30 +89,45 @@ describe("spaces navigation catalog", () => {
     expect(destinationsFor("workspace", { resources: true }).map((d) => d.id)).toEqual(["canvas", "notes", "sylvie", "resources"]);
     expect(destinationsFor("workspace", { isAdmin: true, resources: true }).map((d) => d.id)).toEqual(["canvas", "notes", "sylvie", "resources"]);
     expect(destinationsFor("home").map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
-    expect(destinationsFor("world", { world: true }).map((d) => d.id)).toEqual(["locker", "shop"]);
+    expect(destinationsFor("world", { world: true }).map((d) => d.id)).toEqual(["explore", "locker", "shop"]);
+    expect(destinationsFor("world", { world: true, game: false }).map((d) => d.id)).toEqual(["locker", "shop"]);
   });
 
-  it("keeps Sylf World listed but empty while it is switched off", () => {
+  it("shows only /world in Sylf World while the Locker and Shop are off", () => {
     expect(WORLD_ENABLED).toBe(false);
-    expect(destinationsFor("world")).toEqual([]);
-    expect(destinationsFor("world", { world: false, isAdmin: true, resources: true })).toEqual([]);
-    expect(spaceInDevelopment("world")).toBe(true);
-    expect(spaceInDevelopment("world", true)).toBe(false);
-    expect(spaceInDevelopment("home")).toBe(false);
-    expect(spaceInDevelopment("workspace")).toBe(false);
+    expect(destinationsFor("world")).toEqual([expect.objectContaining({ id: "explore", label: "World", href: "/world" })]);
+    expect(destinationForPath("/world")?.id).toBe("explore");
+    expect(spaceInDevelopment("world")).toBe(false);
+    expect(spaceNeedsComputer("world")).toBe(true);
+    expect(spaceNeedsComputer("world", true)).toBe(false);
+    expect(spaceNeedsComputer("home")).toBe(false);
+    // Choosing it opens /world, also when a switched-off page is remembered.
+    expect(hrefForSpace("world", {})).toBe("/world");
+    expect(hrefForSpace("world", { world: "locker" })).toBe("/world");
+    expect(hrefForSpace("world", { world: "shop" })).toBe("/world");
+  });
+
+  it("keeps Sylf World listed but empty while all of it is switched off", () => {
+    const off = { world: false, game: false };
+    expect(destinationsFor("world", { ...off, isAdmin: true, resources: true })).toEqual([]);
+    expect(spaceInDevelopment("world", false, false)).toBe(true);
+    expect(spaceInDevelopment("world", true, false)).toBe(false);
+    expect(spaceInDevelopment("home", false, false)).toBe(false);
+    expect(spaceInDevelopment("workspace", false, false)).toBe(false);
+    expect(spaceNeedsComputer("world", false, false)).toBe(false);
     // The switcher still lists it, and its pages still belong to it, so their addresses show the in-development screen.
     expect(SPACE_ORDER).toContain("world");
     expect(spaceForPath("/locker")).toBe("world");
     expect(spaceForPath("/inventory")).toBe("world");
-    // Choosing it leads to its first page, whatever was remembered.
-    expect(hrefForSpace("world", {})).toBe("/locker");
-    expect(hrefForSpace("world", { world: "shop" })).toBe("/locker");
+    // Choosing it leads to the Locker's placeholder, whatever was remembered.
+    expect(hrefForSpace("world", {}, off)).toBe("/locker");
+    expect(hrefForSpace("world", { world: "shop" }, off)).toBe("/locker");
     // Other Spaces are untouched.
-    expect(destinationsFor("home", { world: false }).map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
+    expect(destinationsFor("home", off).map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
   });
 
   it("hides the navigation on the same routes the previous sidebar did", () => {
-    for (const path of ["/", "/login", "/register", "/focus", "/onboarding", "/companion-prototype", "/settings", "/settings/appearance", "/focus-party/1"]) {
+    for (const path of ["/", "/login", "/register", "/focus", "/onboarding", "/companion-prototype", "/settings", "/settings/appearance", "/focus-party/1", "/world"]) {
       expect([path, showsSpacesNavigation(path)]).toEqual([path, false]);
     }
     for (const path of ["/dashboard", "/notes", "/locker", "/focus/abc", "/social/chat/1"]) {
@@ -191,7 +208,7 @@ describe("restoration", () => {
   it("leads to the remembered page, or the first page the person may see", () => {
     expect(hrefForSpace("home", {})).toBe("/dashboard");
     expect(hrefForSpace("workspace", {})).toBe("/canvas");
-    expect(hrefForSpace("world", {})).toBe("/locker");
+    expect(hrefForSpace("world", {})).toBe("/world");
     expect(hrefForSpace("home", { home: "calendar" })).toBe("/calendar");
     expect(hrefForSpace("world", { world: "shop" }, { world: true })).toBe("/inventory");
     // A remembered Studio from before it moved is dropped, so the Space opens on its first page.

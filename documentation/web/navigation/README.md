@@ -12,13 +12,13 @@ The website follows Sylf Native's three Spaces — Home, Workspace and Sylf Worl
 | --- | --- | --- |
 | **Home** | Today (`/dashboard`), Objectives (`/goals`, `/quests`), Calendar (`/calendar`), Timer (`/timer`), Social (`/social`, chats included) | The Planner preview (`/planner`, gated by capability, sits with Native's Plan), focus sessions and parties, profiles (`/profile/*`, as Native shows people in Circle), `/dashboard-design` |
 | **Workspace** | Notes (`/notes`), Sylvie (`/system`), Resources (`/resources`; approved accounts only) | — |
-| **Sylf World** | Locker (`/locker`), Shop (`/inventory`, `/shop`) | — |
+| **Sylf World** | World (`/world`, computers only), then Locker (`/locker`) and Shop (`/inventory`, `/shop`) while they are switched on | — |
 
 **Studio** (the focus-background catalog) is an administrator tool and is not on any rail. It lives in the System Hub's ADMIN group beside Resources access, at `/settings/studio` ([`app/settings/studio/`](../../../app/settings/studio/)). `/admin/background-studio`, `/studio` and `/studio/backgrounds` redirect there. Access is enforced on the server by `requireAdmin` in `/api/admin/focus-backgrounds*`; the Hub tile only hides the link from non-administrators.
 
 Why: Native puts Planner and Calendar in Home's Plan ([ADR 0014](../../native/decisions/0014-home-hub-and-workspace-scope.md)), the session threshold in Home's Focus (the web's Timer page), friends in Home's Circle, Notes and Sylvie in Workspace, and the collection, Locker and Shop in World. The dashboard is labelled **Today**, as in Native, because the Space is now called Home.
 
-The navigation is hidden on the same routes as before: `/`, `/login`, `/register`, `/onboarding`, `/companion-prototype`, `/focus`, `/settings/*` and `/focus-party/*` (`showsSpacesNavigation`). Notes keeps the navigation like every other Workspace page, inside an open document too, so the Spaces icon and rail (or the mobile top bar) are always a way out of it; Notes' own header keeps its "Back to Sylf" in the library.
+The navigation is hidden on the same routes as before: `/`, `/login`, `/register`, `/onboarding`, `/companion-prototype`, `/focus`, `/world`, `/settings/*` and `/focus-party/*` (`showsSpacesNavigation`). Notes keeps the navigation like every other Workspace page, inside an open document too, so the Spaces icon and rail (or the mobile top bar) are always a way out of it; Notes' own header keeps its "Back to Sylf" in the library.
 
 ## 2. Desktop (768 px and wider)
 
@@ -48,13 +48,24 @@ Springs follow Native's Glide motion (lift for the plate, settle for the Marker,
 2. Keep one switcher, one rail and one persistence path. Do not add per-page navigation that duplicates them.
 3. Verify at desktop and mobile widths, in light and dark mode and with a custom accent.
 
-## 6. Sylf World in development (12 December 2026)
+## 6. Sylf World: the /world page, and the Locker and Shop
 
-Sylf World is unfinished, so the website ships with it switched off: `WORLD_ENABLED = false` in [`lib/sylf-world.ts`](../../../lib/sylf-world.ts). Nothing is deleted. Set it to `true` to bring every part back exactly as it was.
+Sylf World has two switches in [`lib/sylf-world.ts`](../../../lib/sylf-world.ts).
 
-While it is off:
+| Switch | Today | Controls |
+| --- | --- | --- |
+| `WORLD_GAME_ENABLED` | `true` | The **World** entry (`explore`, `/world`), first in the Space |
+| `WORLD_ENABLED` | `false` | The Locker and the Shop (`/locker`, `/shop`, `/inventory`) and the links into them. Nothing is deleted |
 
-- **Switcher.** Sylf World stays in the bar and in the mobile drawer, tagged **Soon** (announced as "Sylf World, in development"). Its rail is empty (`destinationsFor` returns nothing for `world`), and choosing it opens `/locker` whatever was remembered. The drawer's World tab shows a short "In development" note instead of pages.
+**`/world`** is full screen like Focus, with its own way back to Home: no switcher, rail or mobile bars, a static viewport with no shell padding, and no top-right bar, System Hub modal, audio island (audio keeps playing) or floating Sylvie. Level-up overlays and session toasts still show. `isWorldGamePath` is the one rule for this. It needs a signed-in account (`proxy.ts`).
+
+- **Choosing Sylf World** opens `/world`; a remembered Locker or Shop falls back to it while they are off.
+- **Small screens.** It needs a computer. Under 768 px the mobile popover and drawer tag Sylf World **On a computer**, and selecting it shows a short note where its pages would be, never a link into `/world`. Opening `/world` directly shows the page's own device gate. The mobile (Capacitor) client shows a notice for `/world` and imports none of the 3D code.
+- **Super Simple** does not list World among its destinations.
+- With both switches off, the Space is tagged **Soon**, its rail is empty and choosing it opens `/locker`.
+
+While `WORLD_ENABLED` is off:
+
 - **World pages.** `/locker`, `/shop` and `/inventory` (and anything under them) show one in-development screen ([`app/components/world/WorldInDevelopment.tsx`](../../../app/components/world/WorldInDevelopment.tsx)) through `WorldGate` in each route's `layout.tsx`, and through `MobileRouteOutlet` on the mobile client. The pages never render. Redirects into the Locker (`/settings/profile`, `/companion-prototype`, `/dev/pixel-display`) land on the same screen. Photo, banner and bio stay editable outside World: the profile popup (`PublicProfileModal`, opened from your avatar, for example in Social) carries the profile editor, and Social's settings edit the bio.
 
 **One profile.** Sylf has one profile view: the socials profile popup (`PublicProfileModal`, through `useProfileModal().openProfile`). The sidebar, Social, the Locker and the Dashboard all open it: the Dashboard's identity card ([ProfileIdentityCard](../../../app/dashboard/components/ProfileIdentityCard.tsx)) is drawn with the same Profile Studio engines as Social's card, and its View profile, pencil and Study Circle names open the popup. The old full-page profile is gone; `/profile/<username>` stays only so old links work, opening the popup over the Dashboard ([OpenProfile](../../../app/profile/[username]/OpenProfile.tsx)). The World APIs still answer.

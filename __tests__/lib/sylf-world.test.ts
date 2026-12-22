@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { WORLD_ENABLED, WORLD_ROUTE_PREFIXES, hidesWorldLink, isWorldPath } from "@/lib/sylf-world";
+import { WORLD_ENABLED, WORLD_GAME_ENABLED, WORLD_ROUTE_PREFIXES, hidesWorldLink, isWorldGamePath, isWorldPath } from "@/lib/sylf-world";
 
 describe("Sylf World switch", () => {
   it("is off on the website until Sylf World is finished", () => {
     expect(WORLD_ENABLED).toBe(false);
+  });
+
+  it("opens /world on its own switch, apart from the Locker and Shop pages", () => {
+    expect(WORLD_GAME_ENABLED).toBe(true);
+    expect(isWorldPath("/world")).toBe(false);
+    expect(hidesWorldLink("/world")).toBe(false);
+    for (const path of ["/world", "/world/x"]) expect([path, isWorldGamePath(path)]).toEqual([path, true]);
+    for (const path of ["/worlds", "/locker", "/", null, undefined]) expect([path, isWorldGamePath(path)]).toEqual([path, false]);
   });
 
   it("knows every Sylf World page, with queries, hashes and sub-paths", () => {

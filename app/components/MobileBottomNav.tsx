@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Sprout } from "lucide-react";
+import { Mountain } from "lucide-react";
 import {
   SPACE_LABELS,
   destinationsFor,
   spaceInDevelopment,
+  spaceNeedsComputer,
   type SpaceDestination,
   type SpaceId,
 } from "@/lib/spaces-navigation";
@@ -32,7 +33,7 @@ export interface MobileBottomNavProps {
 /**
  * Fixed horizontal bottom navigation bar for mobile (< 768px).
  * Dynamically displays the destinations of the currently selected Space
- * (Home, Workspace, or Sylf World's in-development state).
+ * (Home, Workspace, or a short note for Sylf World, which opens on a computer).
  */
 export default function MobileBottomNav({
   space,
@@ -47,8 +48,12 @@ export default function MobileBottomNav({
   const { simple } = useSuperSimple();
   const { openSettings } = useSettings();
   const socialUnread = useSocialUnreadIndicator(userId);
-  const destinations = simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources });
-  const inDev = spaceInDevelopment(space);
+  // /world needs a computer, so this bar explains it instead of linking to it.
+  const destinations = (simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources })).filter(
+    (destination) => destination.id !== "explore"
+  );
+  const needsComputer = spaceNeedsComputer(space);
+  const note = needsComputer ? "Sylf World is on a computer" : spaceInDevelopment(space) ? `${SPACE_LABELS[space]} — In development` : null;
 
   return (
     <nav
@@ -66,23 +71,24 @@ export default function MobileBottomNav({
       <div className="h-full w-full flex items-center px-1.5">
         {/* Keyed by mode: Super Simple resolves only after hydration, and a "wait" exit would otherwise strand the Space tabs. */}
         <AnimatePresence key={simple ? "simple" : "spaces"} mode="wait" initial={false}>
-          {inDev ? (
+          {note ? (
             <motion.div
-              key={`${space}-dev`}
+              key={`${space}-note`}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.14 }}
-              data-space-in-development
+              data-space-in-development={!needsComputer || undefined}
+              data-space-needs-computer={needsComputer || undefined}
               className="flex w-full items-center justify-between gap-2 px-2"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-primary-dim)] text-[var(--accent-text,var(--accent-primary))]">
-                  <Sprout size={15} aria-hidden="true" />
+                  <Mountain size={15} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate font-sans text-xs font-semibold text-[var(--text-primary)]">
-                    {SPACE_LABELS[space]} — In development
+                    {note}
                   </p>
                 </div>
               </div>

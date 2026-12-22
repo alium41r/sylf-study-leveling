@@ -4,6 +4,7 @@ import LockerLayout from "@/app/locker/layout";
 import ShopLayout from "@/app/shop/layout";
 import InventoryLayout from "@/app/inventory/layout";
 import { WorldGate } from "@/app/components/world/WorldGate";
+import { WorldInDevelopment } from "@/app/components/world/WorldInDevelopment";
 
 // Sylf World's pages while World is switched off (lib/sylf-world.ts): every World address shows the in-development screen,
 // and the page itself is never rendered. The pages, their components and the APIs stay in the code.
@@ -40,5 +41,12 @@ describe("Sylf World routes while World is switched off", () => {
     );
     expect(screen.getByText("The real page")).toBeInTheDocument();
     expect(document.querySelector("[data-world-in-development]")).toBeNull();
+  });
+
+  it("reuses the card with its own words", () => {
+    render(<WorldInDevelopment tag="On a computer" text="Open it there." />);
+    expect(screen.getByText("On a computer")).toBeInTheDocument();
+    expect(screen.getByText("Open it there.")).toBeInTheDocument();
+    expect(screen.queryByText("In development")).toBeNull();
   });
 });

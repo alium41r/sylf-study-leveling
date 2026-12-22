@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
 import { paperSlug, parseResourcesPath } from "@/lib/resources/catalog";
-import { WORLD_ENABLED, isWorldPath } from "@/lib/sylf-world";
+import { WORLD_ENABLED, isWorldGamePath, isWorldPath } from "@/lib/sylf-world";
 import { WorldInDevelopment } from "@/app/components/world/WorldInDevelopment";
 
 // ============================================================================
@@ -341,6 +341,11 @@ export function MobileRouteOutlet() {
 
   // 0. Sylf World (Locker, Shop) while it is switched off: the in-development screen, as the web's route layouts show.
   if (!WORLD_ENABLED && isWorldPath(pathname)) return <WorldInDevelopment />;
+
+  // /world needs a computer. This client only says so and never imports the 3D code.
+  if (isWorldGamePath(pathname)) {
+    return <WorldInDevelopment tag="On a computer" text="Open Sylf World on a computer to explore it." />;
+  }
 
   // 1. Exact-match migrated routes (canonical screens)
   const exactRenderer = MIGRATED_EXACT_ROUTES[pathname];

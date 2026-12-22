@@ -564,6 +564,7 @@ describe("ImmersiveModeProvider & ImmersiveModeButton integration", () => {
 
   it("classifies static viewport routes accurately in SylfAppShell", () => {
     expect(isStaticViewportRoute("/focus")).toBe(true);
+    expect(isStaticViewportRoute("/world")).toBe(true);
     expect(isStaticViewportRoute("/system")).toBe(true);
     expect(isStaticViewportRoute("/social/chat/12")).toBe(true);
     expect(isStaticViewportRoute("/dashboard")).toBe(false);

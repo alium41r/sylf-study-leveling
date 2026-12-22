@@ -33,6 +33,13 @@ describe("Phase 2: Next.js Edge Middleware Route Guards", () => {
     expect(res.headers.get("location")).toBe("http://localhost:3000/login?redirect=%2Fsettings%2Faccount");
   });
 
+  it("redirects unauthenticated request from /world to /login with redirect query param", async () => {
+    const res = await middleware(new NextRequest("http://localhost:3000/world"));
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login?redirect=%2Fworld");
+  });
+
   it("allows unauthenticated visitor on public route /login", async () => {
     const req = new NextRequest("http://localhost:3000/login");
     const res = await middleware(req);

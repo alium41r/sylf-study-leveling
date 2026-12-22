@@ -28,6 +28,7 @@ import {
   showsSpacesNavigation,
   spaceForPath,
   spaceInDevelopment,
+  spaceNeedsComputer,
   type SpaceId,
 } from "../../lib/spaces-navigation";
 import { useSuperSimple } from "@/app/components/super-simple";
@@ -520,6 +521,11 @@ function MobileSpaceSwitcherPopover({
                       {soon ? (
                         <span className="rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-none text-text-muted">
                           Soon
+                        </span>
+                      ) : null}
+                      {spaceNeedsComputer(id) ? (
+                        <span className="whitespace-nowrap font-sans text-[8px] font-semibold leading-none text-text-muted">
+                          On a computer
                         </span>
                       ) : null}
                     </button>

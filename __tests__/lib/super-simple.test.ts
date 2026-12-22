@@ -36,6 +36,7 @@ describe("destinations", () => {
   });
   it("leaves Sylf World empty while it is switched off, as in normal mode", () => {
     expect(simpleDestinationsFor("world", { world: false })).toEqual([]);
+    expect(simpleDestinationsFor("world", { world: true, game: true })).toEqual([]);
   });
   it("never includes resources, locker, shop or calendar", () => {
     const opts = { world: true, resources: true, isAdmin: true };

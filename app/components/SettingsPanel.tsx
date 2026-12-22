@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId } from "react";
+import { isWorldGamePath } from "@/lib/sylf-world";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { useSettings } from "./SettingsContext";
@@ -267,7 +268,7 @@ export default function SettingsPanel() {
 
   // Don't render on public pages or when user is not logged in
   const PUBLIC_PATHS = ["/", "/companion-prototype", "/login", "/register", "/focus"];
-  if (!user || PUBLIC_PATHS.includes(pathname)) return null;
+  if (!user || PUBLIC_PATHS.includes(pathname) || isWorldGamePath(pathname)) return null;
 
   const handleTileClick = (tile: SettingsTile) => {
     if (tile.action === "logout") {

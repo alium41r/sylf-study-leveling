@@ -341,3 +341,17 @@ describe("Mobile Sylf World routes while Sylf World is switched off", () => {
     }
   );
 });
+
+describe("Mobile /world", () => {
+  it("shows a plain notice instead of the 3D page", async () => {
+    window.location.hash = "#/world";
+    render(
+      <NavigationProvider initialPath="/world">
+        <MobileRouteOutlet />
+      </NavigationProvider>
+    );
+    expect(await screen.findByRole("heading", { name: "Sylf World", level: 1 })).toBeDefined();
+    expect(screen.getByText("On a computer")).toBeDefined();
+    expect(screen.queryByText("In development")).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@ import { useSettings } from "./SettingsContext";
 import { useReaderOpen } from "./reader-presence";
 import { ImmersiveModeButton } from "./ImmersiveModeButton";
 import { useSuperSimple } from "@/app/components/super-simple";
+import { isWorldGamePath } from "@/lib/sylf-world";
 
 import { StreakFlameIcon, SylphIcon } from "@/app/components/icons";
 
@@ -98,7 +99,7 @@ export default function TopRightBar() {
   const hasInlineHeaderControl = INLINE_HEADER_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
-  if (hasInlineHeaderControl || readerOpen) {
+  if (hasInlineHeaderControl || readerOpen || isWorldGamePath(pathname)) {
     return null;
   }
 

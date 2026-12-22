@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { AvatarLook } from "../contracts";
 import { createGlider } from "./glider";
 import { parseLook } from "./looks";
-import { Part, Spring, clamp, finite, lerp, partMesh, seeded, voxelMaterial } from "./rig";
+import { Part, Spring, clamp, finite, lerp, seeded, voxelMaterial } from "./rig";
 
 export interface AvatarMotion {
   /** Horizontal metres per second. */

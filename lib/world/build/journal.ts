@@ -52,7 +52,7 @@ interface Stroke {
 const JOURNAL_LIMITS = { entries: 200, changes: 4_000_000 } as const;
 
 export function createJournal(state: BuildState, notify: (applied: Applied) => void = () => {}, limits: { entries: number; changes: number } = JOURNAL_LIMITS) {
-  let entries: Entry[] = [];
+  const entries: Entry[] = [];
   let position = 0;
   let size = 0;
   let mark: number | null = null;

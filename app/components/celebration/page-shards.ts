@@ -98,7 +98,7 @@ function pageGround(): string {
     const { backgroundColor, backgroundImage } = getComputedStyle(element);
     if (backgroundImage !== "none" || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor)) return backgroundImage === "none" ? backgroundColor : `${backgroundImage}, ${backgroundColor}`;
   }
-  return getComputedStyle(document.documentElement).getPropertyValue("--aloft-ground") || "#100e17";
+  return getComputedStyle(document.documentElement).getPropertyValue("--aloft-ground") || "#12141d";
 }
 
 export interface PageShards { seek(t: number): void; dispose(): void }

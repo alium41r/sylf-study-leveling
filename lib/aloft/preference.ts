@@ -5,7 +5,7 @@ import { groundPolarity, type Polarity } from "./palette";
 import { hexToOklch, oklchToHex } from "./oklch";
 import { DENSITIES, ICON_STYLES, INTENSITIES, MARKERS, MATERIALS, MOTION_CHARACTERS, RAMPS, SHAPES, type ThemeAxes } from "./axes";
 import { FONT_FAMILIES, type FontId, type FontRole } from "./fonts";
-import { THEME_PRESETS, type PresetId } from "./presets";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, type PresetId } from "./presets";
 
 export type ModePreference = "system" | "light" | "dark";
 
@@ -39,7 +39,7 @@ export const MAX_RECENTS = 6;
 export const TEXT_SCALE_RANGE = { min: 0.85, max: 1.4 } as const;
 
 export const DEFAULT_PREFERENCE: AppearancePreference = {
-  version: 1, mode: "system", themeId: "signature", overrides: {}, saved: [], recents: { accents: [], grounds: [] },
+  version: 1, mode: "system", themeId: DEFAULT_PRESET_ID, overrides: {}, saved: [], recents: { accents: [], grounds: [] },
   access: { contrast: "system", motion: "system", transparency: "system", textScale: 1 },
 };
 
@@ -72,6 +72,13 @@ export function normalizeAxes(input: Partial<ThemeAxes> | undefined, base: Theme
   };
 }
 
+/**
+ * The colours of the retired Sylf Signature default. Accounts synced while wearing it, and tweaks saved on top of it,
+ * still hold them, yet nobody chose them: they count as unset, so the current default is not painted purple.
+ */
+export const RETIRED_DEFAULT_COLOURS: ReadonlySet<string> = new Set(["#6e5be6", "#f3f2f8", "#100e17"]);
+const chosen = (hex: string) => !RETIRED_DEFAULT_COLOURS.has(hex.toLowerCase());
+
 const presetOf = (id: unknown) => (typeof id === "string" && id in THEME_PRESETS ? THEME_PRESETS[id as PresetId] : undefined);
 
 export function normalizePreference(raw: unknown): AppearancePreference {
@@ -79,7 +86,7 @@ export function normalizePreference(raw: unknown): AppearancePreference {
   const base = DEFAULT_PREFERENCE;
   const saved = (Array.isArray(input.saved) ? input.saved : []).flatMap((theme): SavedTheme[] => {
     if (!theme || typeof theme.id !== "string" || typeof theme.name !== "string") return [];
-    const preset = presetOf(theme.baseId) ?? THEME_PRESETS.signature;
+    const preset = presetOf(theme.baseId) ?? THEME_PRESETS[DEFAULT_PRESET_ID];
     return [{ id: theme.id, name: theme.name.slice(0, 40), baseId: preset.id, axes: normalizeAxes(theme.axes, preset.axes) }];
   }).slice(0, MAX_SAVED_THEMES);
   const themeId = presetOf(input.themeId) || saved.some((t) => t.id === input.themeId) ? input.themeId! : base.themeId;
@@ -88,7 +95,8 @@ export function normalizePreference(raw: unknown): AppearancePreference {
   // Overrides keep only keys that were present and valid, so an override never silently pins a value to the base.
   const baseAxes = activeBase(themeId, saved);
   const cleaned = normalizeAxes(input.overrides, baseAxes);
-  const overrides = Object.fromEntries(Object.keys(input.overrides ?? {}).filter((k) => k in cleaned).map((k) => [k, cleaned[k as keyof ThemeAxes]])) as Partial<ThemeAxes>;
+  const retired = (input.themeId as string | undefined) === "signature";
+  const overrides = Object.fromEntries(Object.keys(input.overrides ?? {}).filter((k) => k in cleaned).map((k) => [k, cleaned[k as keyof ThemeAxes]]).filter(([, value]) => !retired || chosen(String(value)))) as Partial<ThemeAxes>;
   return {
     version: 1,
     mode: pick(input.mode, { system: 1, light: 1, dark: 1 }, base.mode),
@@ -106,7 +114,7 @@ export function normalizePreference(raw: unknown): AppearancePreference {
 }
 
 function activeBase(themeId: string, saved: SavedTheme[]): ThemeAxes {
-  return presetOf(themeId)?.axes ?? saved.find((t) => t.id === themeId)?.axes ?? THEME_PRESETS.signature.axes;
+  return presetOf(themeId)?.axes ?? saved.find((t) => t.id === themeId)?.axes ?? THEME_PRESETS[DEFAULT_PRESET_ID].axes;
 }
 
 export function resolveAxes(preference: AppearancePreference): ThemeAxes {
@@ -114,7 +122,7 @@ export function resolveAxes(preference: AppearancePreference): ThemeAxes {
 }
 
 export function themeName(preference: AppearancePreference): string {
-  return presetOf(preference.themeId)?.name ?? preference.saved.find((t) => t.id === preference.themeId)?.name ?? THEME_PRESETS.signature.name;
+  return presetOf(preference.themeId)?.name ?? preference.saved.find((t) => t.id === preference.themeId)?.name ?? THEME_PRESETS[DEFAULT_PRESET_ID].name;
 }
 
 /** The ground this mode uses. Each theme carries a day and a night ground, which is what makes "system" mode possible. */
@@ -135,15 +143,15 @@ const WEB_UNSET = new Set(["", "default", "none", "simple", "simple-black", "sim
 
 /**
  * Imports the web account. The schema defaults ("default", "none") and the server's normalized "simple" mean the user
- * never chose anything, so they keep Signature rather than freezing the account on the old defaults. Legacy preset ids
+ * never chose anything, so they keep the default theme rather than freezing the account on the old defaults. Legacy preset ids
  * resolve through the shared web tables, and legacy backgrounds use their authored day/night pair.
  */
 export function fromWebAccount({ activeTheme, activeBackground, appMode }: WebAccountAppearance): Pick<AppearancePreference, "mode" | "overrides"> {
   const overrides: Partial<ThemeAxes> = {};
   const theme = activeTheme?.trim() ?? "";
-  if (!WEB_UNSET.has(theme.toLowerCase())) overrides.accentHex = appearance.resolveLegacyTheme(theme).toLowerCase();
+  if (!WEB_UNSET.has(theme.toLowerCase()) && chosen(theme)) overrides.accentHex = appearance.resolveLegacyTheme(theme).toLowerCase();
   const background = activeBackground?.trim() ?? "";
-  const hasBackground = !WEB_UNSET.has(background.toLowerCase());
+  const hasBackground = !WEB_UNSET.has(background.toLowerCase()) && chosen(background);
   const mode: Polarity = appMode === "light" || appMode === "dark" ? appMode : appearance.getRecommendedModeForBackground(hasBackground ? background : null, "dark");
   if (hasBackground) {
     const legacy = appearance.LEGACY_BG_FALLBACKS[background.toLowerCase()];

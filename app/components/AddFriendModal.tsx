@@ -188,9 +188,9 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
                     onClick={() => handleSendRequest(user.username)}
                     className="btn-primary text-xs px-3 py-1 rounded-lg font-sans font-bold uppercase tracking-wider"
                     style={{
-                      background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
+                      background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%)",
                       border: "none",
-                      color: "var(--text-primary)",
+                      color: "var(--accent-foreground)",
                     }}
                   >
                     Add

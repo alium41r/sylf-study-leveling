@@ -304,7 +304,7 @@ export async function runFrontendCheck(window, fixture) {
     for (const { name, query, width, height, layout } of [
       { name: "cozy-light-1440", query: "theme=cozy&mode=light", width: 1440, height: 900, layout: "grid" },
       { name: "voxel-custom-1280", query: "theme=voxel&mode=dark&accent=edca64&night=1f2e28&textScale=1.25", width: 1280, height: 755, layout: "grid" },
-      { name: "signature-light-custom-1440", query: "theme=signature&mode=light&accent=0f766e&day=f4efe6&textScale=1.25", width: 1440, height: 900, layout: "grid" },
+      { name: "voxel-light-custom-1440", query: "theme=voxel&mode=light&accent=0f766e&day=f4efe6&textScale=1.25", width: 1440, height: 900, layout: "grid" },
       { name: "voxel-custom-744", query: "theme=voxel&mode=dark&accent=edca64&night=1f2e28&textScale=1.3", width: 744, height: 1133, layout: "paired" },
       { name: "cozy-light-390", query: "theme=cozy&mode=light&textScale=1.25", width: 390, height: 844, layout: "stack" },
     ]) {
@@ -324,7 +324,7 @@ export async function runFrontendCheck(window, fixture) {
     contents.debugger.detach();
 
     if (homeOnly) {
-      await contents.loadURL("sylf://app/?space=home&home=today&theme=signature&mode=dark&textScale=1");
+      await contents.loadURL("sylf://app/?space=home&home=today&theme=voxel&mode=dark&textScale=1");
       await until(id("home-account"));
       // The hub begins the next quest: the Focus environment opens on it with its title, and the dashboard then offers the way back.
       await until(id("today-begin"));
@@ -361,7 +361,7 @@ export async function runFrontendCheck(window, fixture) {
     }
 
     window.setContentSize(390, 720);
-    await contents.loadURL("sylf://app/?space=home&home=today&theme=signature&mode=dark&textScale=1");
+    await contents.loadURL("sylf://app/?space=home&home=today&theme=voxel&mode=dark&textScale=1");
     await until(id("today-momentum"));
     contents.debugger.attach("1.3");
     await contents.debugger.sendCommand("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });

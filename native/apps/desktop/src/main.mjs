@@ -94,8 +94,8 @@ function createWindow(query = "") {
     minHeight: 520,
     show: false,
     title: "Sylf",
-    // Matches Signature's grounds, so a cold launch never flashes the wrong polarity before the app paints.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#100e17" : "#f3f2f8",
+    // Matches the default theme's grounds, so a cold launch never flashes the wrong polarity before the app paints.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#12141d" : "#e4eaf1",
     webPreferences: { ...SECURE_WEB_PREFERENCES, preload: path.join(here, "preload.cjs") },
   });
   window.once("ready-to-show", () => window.show());

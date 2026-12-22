@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { fromWebAccount, type ThemeAxes } from "@/lib/aloft";
+import { DEFAULT_PRESET_ID, fromWebAccount, type ThemeAxes } from "@/lib/aloft";
 import { useAuth } from "@/app/components/AuthProvider";
 import { invalidateClientKeys } from "@/lib/client-data-cache";
 import { runOptimisticMutation } from "@/lib/client-optimistic-queue";
@@ -58,7 +58,7 @@ export function AloftAccountSync() {
   const userId = user?.id;
   const accent = axes.accentHex;
   const ground = groundFor(axes, mode);
-  const pristine = Object.keys(snapshot.preference.overrides).length === 0 && snapshot.preference.themeId === "signature" && snapshot.preference.saved.length === 0;
+  const pristine = Object.keys(snapshot.preference.overrides).length === 0 && snapshot.preference.themeId === DEFAULT_PRESET_ID && snapshot.preference.saved.length === 0;
   const latest = useRef({ accent, ground, pristine, mode });
   useEffect(() => { latest.current = { accent, ground, pristine, mode }; });
 

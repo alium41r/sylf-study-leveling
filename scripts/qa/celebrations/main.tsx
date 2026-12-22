@@ -10,7 +10,7 @@
 import { createRoot } from "react-dom/client";
 import { AloftProvider } from "@/app/components/aloft/AloftProvider";
 import { getAloftStore } from "@/app/components/aloft/runtime";
-import { THEME_PRESETS } from "@/lib/aloft";
+import { DEFAULT_PRESET_ID, THEME_PRESETS } from "@/lib/aloft";
 import { applyAppearance } from "@/scripts/qa/appearance";
 import { measure } from "./measure";
 import { Play } from "./play";
@@ -19,7 +19,7 @@ import { sheet } from "./sheet";
 const query = new URLSearchParams(location.search);
 const hex = (value: string | null) => (value && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined);
 const preset = query.get("preset");
-getAloftStore().selectTheme(preset && preset in THEME_PRESETS ? preset : "signature");
+getAloftStore().selectTheme(preset && preset in THEME_PRESETS ? preset : DEFAULT_PRESET_ID);
 applyAppearance({ mode: query.get("mode") === "light" ? "light" : "dark", accent: hex(query.get("accent")), background: hex(query.get("background")) });
 
 const root = document.getElementById("root")!;

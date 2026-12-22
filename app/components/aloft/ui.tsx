@@ -40,7 +40,13 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   const [mark, setMark] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const place = useCallback(() => {
     const selected = root.current?.querySelector<HTMLElement>('[aria-checked="true"]');
-    if (selected && root.current) setMark({ x: selected.offsetLeft, y: selected.offsetTop, w: selected.offsetWidth, h: selected.offsetHeight });
+    const group = root.current;
+    if (!selected || !group) return;
+    setMark({ x: selected.offsetLeft, y: selected.offsetTop, w: selected.offsetWidth, h: selected.offsetHeight });
+    // A long group scrolls sideways with no scrollbar, so the chosen segment is never left out of sight.
+    const past = selected.offsetLeft + selected.offsetWidth - group.clientWidth;
+    if (group.scrollLeft < past) group.scrollLeft = past;
+    else if (group.scrollLeft > selected.offsetLeft) group.scrollLeft = selected.offsetLeft;
   }, []);
   useLayoutEffect(place, [place, value, options.length]);
   useEffect(() => {

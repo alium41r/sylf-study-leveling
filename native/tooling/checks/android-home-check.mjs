@@ -10,7 +10,7 @@ const ADB = process.env.ADB ?? path.join(process.env.ANDROID_HOME ?? `${process.
 const PACKAGE = "app.sylf.client";
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? "android-home-check");
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "studio", "arcane", "cozy", "student"];
 const DESTINATIONS = ["today", "plan", "focus", "circle", "progress"];
 const LABELS = { today: "Today", plan: "Plan", focus: "Timer", circle: "Circle", progress: "Progress" };
 // A heading found on one destination only, so seeing it proves which page is in the accessibility tree.
@@ -154,11 +154,11 @@ if (!process.argv.includes("--skip-themes")) {
     await link(`space=home&home=${id}&theme=${theme}&mode=${mode}`, 1000);
     screenshot(`theme-${theme}-${mode}-${id}`);
   }
-  await link("space=home&home=today&theme=signature&mode=light&accent=e5ff00&day=7f8088");
+  await link("space=home&home=today&theme=voxel&mode=light&accent=e5ff00&day=7f8088");
   screenshot("custom-midtone-today");
   await link("space=home&home=progress");
   screenshot("custom-midtone-progress");
-  await link("space=home&home=today&theme=signature&mode=dark&homeData=empty");
+  await link("space=home&home=today&theme=voxel&mode=dark&homeData=empty");
   screenshot("empty-today");
   await link("space=home&home=circle&homeData=empty");
   screenshot("empty-circle");
@@ -166,7 +166,7 @@ if (!process.argv.includes("--skip-themes")) {
 }
 
 // 9. Frames. Rail changes and scrolling are measured with no accessibility dumps running, so these figures are clean.
-await link("space=home&home=today&theme=signature&mode=dark");
+await link("space=home&home=today&theme=voxel&mode=dark");
 const gfx = (label) => {
   const text = adb("shell", "dumpsys", "gfxinfo", PACKAGE);
   const stat = (name) => new RegExp(`${name}:\\s*([\\d.]+)`).exec(text)?.[1];

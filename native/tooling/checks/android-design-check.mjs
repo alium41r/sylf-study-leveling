@@ -9,7 +9,7 @@ const ADB = process.env.ADB ?? path.join(process.env.ANDROID_HOME ?? `${process.
 const PACKAGE = "app.sylf.client";
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? "android-design-check");
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const screenshot = (name) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
@@ -37,7 +37,7 @@ if (!process.argv.includes("--skip-themes")) {
 }
 
 // The accessibility tree is what TalkBack reads: every interactive node must have a name and a role.
-link("chapter=controls&theme=signature&mode=dark");
+link("chapter=controls&theme=voxel&mode=dark");
 await sleep(1200);
 adb("shell", "uiautomator", "dump", "/sdcard/sylf-a11y.xml");
 const xml = adb("exec-out", "cat", "/sdcard/sylf-a11y.xml");
@@ -53,7 +53,7 @@ const small = clickable.filter((n) => { const b = bounds(n); return b.w / scale 
 report.accessibility = { clickable: clickable.length, unnamed: unnamed.length, smallerThan44InBothAxes: small };
 
 // Frames while scrolling a heavy chapter (release build; adb swipes are real input events).
-link("chapter=icons&theme=signature&mode=dark");
+link("chapter=icons&theme=voxel&mode=dark");
 await sleep(1200);
 adb("shell", "dumpsys", "gfxinfo", PACKAGE, "reset");
 const [width, height] = [...report.wm.matchAll(/(\d+)x(\d+)/g)].pop().slice(1).map(Number);

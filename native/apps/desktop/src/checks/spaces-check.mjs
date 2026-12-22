@@ -7,7 +7,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const WINDOWS = [{ name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -123,7 +123,7 @@ async function runChecks(window) {
       const heap = await contents.debugger.sendCommand("Runtime.getHeapUsage");
       return { nodes: counters.nodes, listeners: counters.jsEventListeners, heapMb: +(heap.usedSize / 1048576).toFixed(2) };
     };
-    await open("space=home&theme=signature&mode=dark");
+    await open("space=home&theme=voxel&mode=dark");
     const round = async () => {
       for (const label of ["Workspace", "World", "Home", "World", "Workspace", "Home"]) {
         await js(`document.querySelector('${iconSelector}').click(); true`);
@@ -317,7 +317,7 @@ async function runChecks(window) {
   for (const size of WINDOWS) {
     window.setContentSize(size.width, size.height);
     await sleep(400);
-    await open("space=home&theme=signature&mode=dark");
+    await open("space=home&theme=voxel&mode=dark");
     await openBar();
     const bar = await js(`(() => { const all = [...document.querySelectorAll('${tabs}')]; const r = all.at(-1).getBoundingClientRect(); return { right: Math.round(r.right), width: innerWidth, labelled: all.every((t) => t.innerText.length > 0) }; })()`);
     results.windows[size.name] = { ...bar, overflow: await overflow() };
@@ -367,13 +367,13 @@ async function runChecks(window) {
   checks.noThemeOverflows = Object.values(looks).every((l) => !l.overflow);
 
   // A custom accent on a mid-tone ground is the hardest case for the plate and the Marker.
-  await open("space=home&theme=signature&mode=light&accent=e5ff00&day=7f8088");
+  await open("space=home&theme=voxel&mode=light&accent=e5ff00&day=7f8088");
   await openBar();
   await shot("custom-colors-home-expanded");
   await clickOn(tab("World"));
   await sleep(700);
   await shot("custom-colors-world");
-  await open("space=home&theme=signature&mode=dark");
+  await open("space=home&theme=voxel&mode=dark");
 
   // 11. Reduced motion: the bar and the Spaces still change, by short fades.
   contents.debugger.attach("1.3");
@@ -392,7 +392,7 @@ async function runChecks(window) {
   contents.debugger.detach();
 
   // 12. Motion cost: frames while Spaces change, and the time from choosing a Space to its first frame.
-  await open("space=home&theme=signature&mode=dark");
+  await open("space=home&theme=voxel&mode=dark");
   results.switchFrames = await js(`new Promise((resolve) => { const stamps = []; let last = performance.now(); const deadline = last + 10000; const finish = () => { const s = (stamps.length > 5 ? stamps.slice(5) : stamps).sort((a, b) => a - b); resolve({ frames: s.length, p50: +(s[s.length >> 1] ?? 0).toFixed(1), p95: +(s[Math.floor(s.length * 0.95)] ?? 0).toFixed(1), max: +(s[s.length - 1] ?? 0).toFixed(1) }); }; const tick = (t) => { stamps.push(t - last); last = t; if (stamps.length < 150 && t < deadline) requestAnimationFrame(tick); else finish(); }; requestAnimationFrame(tick); })`);
   /** @type {number[]} */
   const switchMs = [];

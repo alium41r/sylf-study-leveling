@@ -2,7 +2,7 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../lib/aloft";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../lib/aloft";
 import { ALOFT_BOOT_SCRIPT } from "../lib/aloft/boot";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -47,12 +47,12 @@ function serverGuardPlugin(): Plugin {
 }
 
 /**
- * The same first paint as the web layout: bundled Aloft fonts (no network), Sylf Signature as the default stylesheet, and
+ * The same first paint as the web layout: bundled Aloft fonts (no network), the default theme as the default stylesheet, and
  * the pre-paint script that puts the person's last theme on the document before React mounts.
  */
 function aloftShellPlugin(): Plugin {
   const declarations = (mode: "light" | "dark") =>
-    Object.entries(compileTheme(THEME_PRESETS.signature.axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
+    Object.entries(compileTheme(THEME_PRESETS[DEFAULT_PRESET_ID].axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
   return {
     name: "sylf-mobile-aloft-shell",
     transformIndexHtml() {

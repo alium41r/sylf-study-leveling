@@ -75,7 +75,7 @@ export function createShow(stage: ShowStage, input: ShowInput, voice: string): S
   const theme = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string) => channels(theme.getPropertyValue(name).trim() || fallback);
   const accent = read("--aloft-accent-mote", "#8f7df2");
-  const ground = read("--aloft-ground", "#100e17");
+  const ground = read("--aloft-ground", "#12141d");
   const inhale = input.style === "skybreak" && input.kind === "level";
   const skybreak = input.style === "skybreak" && input.kind === "rank";
 

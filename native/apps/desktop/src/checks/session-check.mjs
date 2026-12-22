@@ -9,7 +9,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const GROUPS = ["sync", "restart", "finish", "world", "keys", "a11y", "sizes", "themes", "motion", "renders", "frames", "retention"];
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "tablet-landscape", width: 1200, height: 740 }, { name: "tablet-portrait", width: 800, height: 740 }, { name: "medium", width: 700, height: 740 }, { name: "split", width: 600, height: 740 }, { name: "compact", width: 480, height: 740 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }, { name: "tiny", width: 340, height: 400 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -126,7 +126,7 @@ async function runChecks(window) {
 
   // 1. One session, three surfaces. Begin in Workspace's dock, follow it to Focus, and act from each surface in turn.
   if (runs("sync")) {
-    await open("space=workspace&wsClear=1&session=clear&sessionLength=25&theme=signature&mode=light");
+    await open("space=workspace&wsClear=1&session=clear&sessionLength=25&theme=voxel&mode=light");
     await shot("idle-workspace");
     checks.idleShowsLength = (await textOf("dock-clock")) === "25:00";
     await openPanel();
@@ -261,7 +261,7 @@ async function runChecks(window) {
 
   // 2. A restart in the middle of a session.
   if (runs("restart")) {
-    await open("space=home&home=focus&session=running&sessionLength=open&theme=signature&mode=dark");
+    await open("space=home&home=focus&session=running&sessionLength=open&theme=voxel&mode=dark");
     await until(tid("dock-clock"));
     const first = await record();
     await sleep(2300);
@@ -317,7 +317,7 @@ async function runChecks(window) {
 
   // 4. World: the dock is in the lobby and never in the game, and time in the game cannot count.
   if (runs("world")) {
-    await open("space=world&session=running&sessionLength=25&theme=signature&mode=light&worldSky=sunset&worldSection=gate");
+    await open("space=world&session=running&sessionLength=25&theme=voxel&mode=light&worldSky=sunset&worldSection=gate");
     await until(tid("world-block-session"));
     await sleep(500);
     checks.dockInLobby = await has(tid("dock"));
@@ -361,7 +361,7 @@ async function runChecks(window) {
 
   // 5. Keys.
   if (runs("keys")) {
-    await open("space=home&home=today&session=clear&sessionLength=25&theme=signature&mode=light");
+    await open("space=home&home=today&session=clear&sessionLength=25&theme=voxel&mode=light");
     const active = () => js(`JSON.parse(localStorage.getItem('sylf.native.spaces.v1')).activeSpace`);
     await key("2", ["meta"]);
     await sleep(700);
@@ -424,7 +424,7 @@ async function runChecks(window) {
 
   // 6. Screen readers and keyboard order.
   if (runs("a11y")) {
-    await open("space=home&home=today&session=clear&sessionLength=25&theme=signature&mode=light");
+    await open("space=home&home=today&session=clear&sessionLength=25&theme=voxel&mode=light");
     checks.dockHasName = String(await labelOf("dock")).startsWith("Timer. Ready");
     for (let i = 0; i < 8 && !String(await focused()).startsWith("Spaces."); i++) await key("Tab");
     results.tabOrder = [await focused()];
@@ -451,7 +451,7 @@ async function runChecks(window) {
       const real = await js(`({ width: innerWidth, height: innerHeight })`);
       const problems = [];
       for (const place of ["home", "workspace", "world"]) {
-        await open(`space=${place}&session=running&sessionLength=25&theme=signature&mode=light&wsClear=1&wsOpen=notes,timer&worldSection=gate&worldSky=day&home=focus`);
+        await open(`space=${place}&session=running&sessionLength=25&theme=voxel&mode=light&wsClear=1&wsOpen=notes,timer&worldSection=gate&worldSky=day&home=focus`);
         await sleep(300);
         if (place === "workspace" && size.width >= 600) { await key("s", ["alt"]); await sleep(700); }
         const dock = await rectOf(tid("dock"));
@@ -488,7 +488,7 @@ async function runChecks(window) {
     // Where the Spaces bar reaches the dock, the dock steps aside until it closes.
     window.setContentSize(700, 740);
     await sleep(250);
-    await open("space=home&home=today&session=clear&theme=signature&mode=light");
+    await open("space=home&home=today&session=clear&theme=voxel&mode=light");
     await clickOn(tid("spaces-icon"));
     await sleep(600);
     const bar = await rectOf(tid("spaces-tabs"));
@@ -503,7 +503,7 @@ async function runChecks(window) {
     // Large text: the dock grows with it and still clears everything, because its width comes from the type.
     window.setContentSize(800, 740);
     await sleep(250);
-    await open("space=home&home=focus&session=running&sessionLength=25&theme=signature&mode=light&textScale=1.3");
+    await open("space=home&home=focus&session=running&sessionLength=25&theme=voxel&mode=light&textScale=1.3");
     await sleep(300);
     const large = await rectOf(tid("dock"));
     const clock = await rectOf(tid("dock-clock"));
@@ -519,7 +519,7 @@ async function runChecks(window) {
     // Resizing with a session running changes nothing about it, and the panel stays open across a resize.
     window.setContentSize(1280, 820);
     await sleep(300);
-    await open("space=workspace&wsClear=1&wsOpen=timer&session=running&sessionLength=25&theme=signature&mode=light");
+    await open("space=workspace&wsClear=1&wsOpen=timer&session=running&sessionLength=25&theme=voxel&mode=light");
     const key_ = (await record()).active.clientKey;
     await openPanel();
     await js("window.__dockNode = document.querySelector('[data-testid=dock-panel]'); true");
@@ -535,7 +535,7 @@ async function runChecks(window) {
     const rgb = (/** @type {string} */ value) => (value.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
     /** @type {Record<string, number>} */
     const ratios = {};
-    const pairs = [...THEMES.flatMap((theme) => ["light", "dark"].map((mode) => `theme=${theme}&mode=${mode}`)), "theme=signature&mode=dark&accent=e5ff00&day=7f8088&night=101010", "theme=cozy&mode=light&accent=ff2d55&day=7f8088&night=101010"];
+    const pairs = [...THEMES.flatMap((theme) => ["light", "dark"].map((mode) => `theme=${theme}&mode=${mode}`)), "theme=voxel&mode=dark&accent=e5ff00&day=7f8088&night=101010", "theme=cozy&mode=light&accent=ff2d55&day=7f8088&night=101010"];
     for (const query of pairs) {
       await open(`space=home&home=focus&session=running&sessionLength=25&${query}`);
       const name = query.replace(/[=&]/g, "-");
@@ -548,14 +548,14 @@ async function runChecks(window) {
       await closePanel();
     }
     results.contrast = ratios;
-    await open("session=clear&theme=signature&mode=light");
+    await open("session=clear&theme=voxel&mode=light");
   }
 
   // 9. Reduced motion: a plain fade, with nothing scaling.
   if (runs("motion")) {
     contents.debugger.attach("1.3");
     await contents.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-    await open("space=home&home=today&session=clear&theme=signature&mode=light");
+    await open("space=home&home=today&session=clear&theme=voxel&mode=light");
     await clickOn(tid("dock"));
     await sleep(50);
     const during = await js(`getComputedStyle(document.querySelector('[data-testid=dock-panel]')).transform`);
@@ -569,7 +569,7 @@ async function runChecks(window) {
 
   // 10. What renders. Nothing but the dock's few characters changes while a session runs, and a hidden view adds nothing.
   if (runs("renders")) {
-    await open("space=home&home=focus&session=running&sessionLength=25&theme=signature&mode=light");
+    await open("space=home&home=focus&session=running&sessionLength=25&theme=voxel&mode=light");
     await clickOn(rail("today"));
     await sleep(500);
     results.hiddenFocusMutations = await mutations(tid("home-focus"));
@@ -601,7 +601,7 @@ async function runChecks(window) {
 
   // 11. Opening and closing, on a busy page.
   if (runs("frames")) {
-    await open("space=workspace&wsClear=1&wsOpen=notes,calculator,timer,audio&session=running&sessionLength=25&theme=signature&mode=dark");
+    await open("space=workspace&wsClear=1&wsOpen=notes,calculator,timer,audio&session=running&sessionLength=25&theme=voxel&mode=dark");
     await sleep(800);
     await js(frames(150));
     for (let i = 0; i < 4; i++) { await clickOn(tid("dock")); await sleep(420); await key("Escape"); await sleep(380); }
@@ -611,7 +611,7 @@ async function runChecks(window) {
 
   // 12. Retention: open and close, with a running clock, and see what stays.
   if (runs("retention")) {
-    await open("space=home&home=today&session=running&sessionLength=open&theme=signature&mode=light");
+    await open("space=home&home=today&session=running&sessionLength=open&theme=voxel&mode=light");
     contents.debugger.attach("1.3");
     const measure = async () => {
       await contents.debugger.sendCommand("HeapProfiler.collectGarbage");

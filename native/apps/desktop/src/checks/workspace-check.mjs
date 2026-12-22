@@ -8,7 +8,7 @@ import path from "node:path";
 import { app, BrowserWindow } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const TOOL_IDS = ["notes", "pdfs", "whiteboard", "sylvie", "timer", "calculator", "audio", "resources"];
 // Audio plays from the timer dock, so Workspace's shelf no longer offers it; a saved Audio window still opens.
 const SHELF_TOOLS = TOOL_IDS.filter((tool) => tool !== "audio");
@@ -206,7 +206,7 @@ async function sylvieBlocksGroup(t) {
   };
   const reveal = async (/** @type {string} */ selector) => { const found = await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return false; e.scrollIntoView({ block: "start" }); return true; })()`); await wake(); return found; };
   const CARDS = ["diagram", "practice", "facts", "quiz", "today"];
-  const looks = /** @type {[string, string][]} */ ([["dark", "theme=signature&mode=dark"], ["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]);
+  const looks = /** @type {[string, string][]} */ ([["dark", "theme=voxel&mode=dark"], ["light", "theme=cozy&mode=light"], ["custom", "theme=voxel&mode=dark&accent=edca64&night=1f2e28"]]);
   const title = await js("document.title");
   await t.resize(1280, 820);
   await t.fresh(`wsOpen=sylvie&wsLayout=focus&${looks[0][1]}`);
@@ -350,7 +350,7 @@ async function sylvieCanvasGroup(t) {
     await t.clickOn(id("sylvie-ask-send"));
   };
   const answered = async (/** @type {number} */ count) => until(async () => (await t.count(CARD)) >= count && !(await t.has(id("sylvie-canvas-marker"))) && !(await t.has(id("sylvie-pill-stop"))), 250);
-  const dark = "theme=signature&mode=dark";
+  const dark = "theme=voxel&mode=dark";
 
   await t.resize(1280, 820);
   await t.fresh(`wsOpen=sylvie&${dark}`);
@@ -931,7 +931,7 @@ async function dockPlacesGroup(t) {
   };
   const round = (/** @type {any} */ box) => box && Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(/** @type {number} */ (value))]));
   await t.resize(1280, 820);
-  await t.fresh("wsOpen=notes&theme=signature&mode=light");
+  await t.fresh("wsOpen=notes&theme=voxel&mode=light");
   const view = await js("({ width: innerWidth, height: innerHeight })");
   await away();
 
@@ -1009,7 +1009,7 @@ async function dockPlacesGroup(t) {
 
   // Remembered through a restart.
   await t.sleep(400);
-  await t.open("space=workspace&theme=signature&mode=dark");
+  await t.open("space=workspace&theme=voxel&mode=dark");
   await away();
   box = await t.rect(DOCK);
   checks.dockPlaceSurvivesRestart = (await t.workspace()).dock === "right" && view.width - (box.x + box.width) < 40 && box.height > box.width * 3;
@@ -1136,7 +1136,7 @@ async function themesGroup(t) {
     await t.shot(`theme-${theme}-${mode}`);
     checks[`renders_${theme}_${mode}`] = (await t.count("[data-testid^=workspace-window-]")) === 3;
   }
-  await t.fresh("wsOpen=notes,timer&theme=signature&mode=dark&accent=e5ff00&day=7f8088&night=101010");
+  await t.fresh("wsOpen=notes,timer&theme=voxel&mode=dark&accent=e5ff00&day=7f8088&night=101010");
   await t.sleep(600);
   await t.shot("theme-custom-colors-dark");
   await t.fresh("wsOpen=notes,timer&theme=cozy&mode=light&accent=ff2d55&day=7f8088&night=101010");
@@ -1592,7 +1592,7 @@ async function contrastGroup(t) {
   const visible = "(e) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && !e.closest('[aria-hidden=true]'); }";
   /** @type {Record<string, any>} */
   const lowest = {};
-  const CUSTOM = { "custom-dark": "theme=signature&mode=dark&accent=e5ff00&day=7f8088&night=101010", "custom-light": "theme=cozy&mode=light&accent=ff2d55&day=7f8088&night=101010" };
+  const CUSTOM = { "custom-dark": "theme=voxel&mode=dark&accent=e5ff00&day=7f8088&night=101010", "custom-light": "theme=cozy&mode=light&accent=ff2d55&day=7f8088&night=101010" };
   const pairs = [...THEMES.flatMap((theme) => ["light", "dark"].map((mode) => [`${theme}-${mode}`, `theme=${theme}&mode=${mode}`])), ...Object.entries(CUSTOM)];
   for (const [name, query] of pairs) {
     await t.fresh(`wsOpen=notes,calculator,timer,sylvie,audio,resources&wsZoom=0.5&${query}`);
@@ -1606,7 +1606,7 @@ async function contrastGroup(t) {
 /** @param {any} t */
 async function accessibilityGroup(t) {
   const { checks, results, js } = t;
-  await t.fresh("wsOpen=notes,calculator,timer,sylvie,audio,resources&wsZoom=0.5&theme=signature&mode=dark");
+  await t.fresh("wsOpen=notes,calculator,timer,sylvie,audio,resources&wsZoom=0.5&theme=voxel&mode=dark");
   await t.sleep(1400);
   const min = (await t.workspace()).windows[0];
   await t.clickOn(`[data-testid=window-minimize-${min.id}]`);
@@ -1687,7 +1687,7 @@ async function homeScrollGroup(t) {
   const measured = {};
   for (const [name, query, selector] of [["today", "space=home&home=today", "[data-testid=home-scroll-today]"], ["focus", "space=home&home=focus", "[data-testid=home-scroll-focus]"], ["circle", "space=home&home=circle", "[data-testid=home-scroll-circle]"], ["progress", "space=home&home=progress", "[data-testid=home-scroll-progress]"], ["showcase", "chapter=controls", "div"]]) {
     await t.resize(900, 420);
-    await t.open(`${query}&theme=signature&mode=dark`);
+    await t.open(`${query}&theme=voxel&mode=dark`);
     await sleep(1200);
     const found = await js(`!!${scroller(selector)}`);
     if (!found) { measured[name] = { valid: false }; continue; }
@@ -1774,7 +1774,7 @@ async function sylvieResearchGroup(t) {
   };
   /** Whether no source card holds an image or a background picture: initials only, nothing fetched. */
   const noPictures = () => js(`[...document.querySelectorAll('[data-testid^=sylvie-source-]')].every((list) => !list.querySelector('img, image, picture, svg image') && [...list.querySelectorAll('*')].every((e) => !/url\\(/.test(getComputedStyle(e).backgroundImage))) && document.querySelectorAll('[data-testid^=sylvie-source-]').length > 0`);
-  const dark = "theme=signature&mode=dark";
+  const dark = "theme=voxel&mode=dark";
 
   // Her research is checked on a conversation of its own, on a clear canvas, whichever groups ran before.
   t.fixture?.clearSylvie?.();
@@ -1955,7 +1955,7 @@ async function sylvieWorkspaceGroup(t) {
     return false;
   };
   const windowText = (/** @type {string} */ windowId) => js(`document.querySelector('[data-testid=workspace-window-${windowId}]')?.innerText ?? ''`);
-  const dark = "theme=signature&mode=dark";
+  const dark = "theme=voxel&mode=dark";
   if (!fixture) { checks.sylvieWorkspaceFixture = false; return; }
 
   await t.resize(1280, 820);
@@ -2151,7 +2151,7 @@ async function visualGroup(t, shortPanesOnly = false) {
     /** @type {Record<string, unknown>} */ (bounds)[name] = await t.js(`({ width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1 })`);
     await t.shot(name);
   };
-  const show = async (/** @type {string} */ name, /** @type {string} */ tools = "", layout = "free", theme = "theme=signature&mode=dark", /** @type {string | string[]} */ selector = root) => {
+  const show = async (/** @type {string} */ name, /** @type {string} */ tools = "", layout = "free", theme = "theme=voxel&mode=dark", /** @type {string | string[]} */ selector = root) => {
     const query = `space=workspace&wsClear=1&wsOpen=${tools}&wsLayout=${layout}&${theme}`;
     await t.open(query);
     await waitFor(selector, query);
@@ -2162,7 +2162,7 @@ async function visualGroup(t, shortPanesOnly = false) {
     sylvie: id("sylvie-input"), timer: id("timer-clock"), calculator: '[data-testid^="calculator-expression-"]',
     audio: '[aria-label="Forest Wind & Leaves"]', resources: '[aria-label="Boards"]',
   });
-  const signature = "theme=signature&mode=dark";
+  const base = "theme=voxel&mode=dark";
   const day = "theme=cozy&mode=light";
   const custom = "theme=voxel&mode=dark&accent=edca64&night=1f2e28&textScale=1.25";
 
@@ -2246,8 +2246,8 @@ async function visualGroup(t, shortPanesOnly = false) {
   }
 
   await t.resize(1280, 820);
-  await show("01-canvas", "", "free", signature, dock);
-  await show("02-free-windows", "notes,calculator", "free", signature, [paint.notes, paint.calculator]);
+  await show("01-canvas", "", "free", base, dock);
+  await show("02-free-windows", "notes,calculator", "free", base, [paint.notes, paint.calculator]);
   await t.clickOn(id("dock-layout"));
   await waitFor('[role="menu"] [aria-label="Tile windows"]');
   await capture("03-layout-menu");
@@ -2258,14 +2258,14 @@ async function visualGroup(t, shortPanesOnly = false) {
   t.checks.windowSheetDoesNotOverflowDuringEntrance = !(await t.overflow());
   await t.sleep(500);
   await capture("04-windows-sheet");
-  await show("05-single", "notes", "focus", signature, paint.notes);
-  await show("06-landscape-split", "notes,calculator", "split", signature, [paint.notes, paint.calculator]);
-  await show("07-assistant", "notes", "assistant", signature, [paint.notes, paint.sylvie]);
-  await t.open(`space=workspace&wsClear=1&wsOpen=notes,calculator,timer&wsLayout=fill&${signature}`);
+  await show("05-single", "notes", "focus", base, paint.notes);
+  await show("06-landscape-split", "notes,calculator", "split", base, [paint.notes, paint.calculator]);
+  await show("07-assistant", "notes", "assistant", base, [paint.notes, paint.sylvie]);
+  await t.open(`space=workspace&wsClear=1&wsOpen=notes,calculator,timer&wsLayout=fill&${base}`);
   for (const tool of ["notes", "calculator", "timer"]) await waitFor(paint[tool]);
   await capture("08-tiles");
   for (const tool of TOOL_IDS) {
-    await show(`wide-${tool}`, tool, "focus", signature, tool === "resources" ? '[data-testid^="tool-"]' : paint[tool]);
+    await show(`wide-${tool}`, tool, "focus", base, tool === "resources" ? '[data-testid^="tool-"]' : paint[tool]);
     if (tool === "sylvie") t.checks.toolsClearSylvieComposer = await clearOfTools(paint.sylvie);
     if (tool === "timer") t.checks.toolsClearTimerNote = await clearOfTools(id("session-note"));
     if (tool === "calculator") t.checks.toolsClearCalculatorKeys = await clearOfTools(id("calc-key-="));
@@ -2275,7 +2275,7 @@ async function visualGroup(t, shortPanesOnly = false) {
   await capture("09-sounds-dock");
   await t.clickOn(id("dock-outside"));
 
-  await show("10-before-pdf", "", "free", signature, root);
+  await show("10-before-pdf", "", "free", base, root);
   await dropStudyPdf(t.js);
   await waitFor(id("ink-page"));
   await t.sleep(500);
@@ -2382,7 +2382,7 @@ async function galleryGroup(t) {
   await resetNotesLibrary(t);
   await t.resize(1280, 820);
   const viewport = () => js(`({ width: innerWidth, height: innerHeight, pane: Math.round(document.querySelector('[data-testid=notes-library]').getBoundingClientRect().width) })`);
-  await t.open("space=workspace&wsClear=1&wsOpen=notes&wsLayout=focus&theme=signature&mode=dark");
+  await t.open("space=workspace&wsClear=1&wsOpen=notes&wsLayout=focus&theme=voxel&mode=dark");
   results.gallery = { wide: await viewport() };
   checks.galleryShowsWideRail = await visible(id("library-rail"));
   await style();

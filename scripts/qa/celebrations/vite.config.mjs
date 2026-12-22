@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../../../lib/aloft";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../../../lib/aloft";
 import { ALOFT_BOOT_SCRIPT } from "../../../lib/aloft/boot";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -11,7 +11,7 @@ const fonts = path.join(root, "public/fonts");
 /** The same first paint as the web layout, plus the /fonts files its @font-face rules point at. */
 function shell() {
   const declarations = (mode) =>
-    Object.entries(compileTheme(THEME_PRESETS.signature.axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
+    Object.entries(compileTheme(THEME_PRESETS[DEFAULT_PRESET_ID].axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
   return {
     name: "celebrations-qa-shell",
     transformIndexHtml: () => [

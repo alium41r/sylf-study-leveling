@@ -35,7 +35,7 @@ adb("shell", "am", "force-stop", PACKAGE);
 await sleep(600);
 
 // 1. Touch opens a dialog; hardware Back closes it and leaves the app running (the dismiss stack).
-await link("chapter=overlays&theme=signature&mode=dark");
+await link("chapter=overlays&theme=voxel&mode=dark");
 tap(find(dump(), (n) => n.desc === "Dialog"));
 await sleep(900);
 check("touchOpensDialog", has((n) => n.desc === "End this session?"));
@@ -55,7 +55,7 @@ if (header) {
 check("dragDismissesSheet", !has((n) => n.text === "Session details"));
 
 // 3. Long press opens the context menu.
-await link("chapter=overlays&theme=signature&mode=dark");
+await link("chapter=overlays&theme=voxel&mode=dark");
 const area = find(dump(), (n) => n.desc === "Example item");
 if (area) adb("shell", "input", "swipe", String(area.cx), String(area.cy), String(area.cx), String(area.cy), "700");
 await sleep(900);
@@ -63,7 +63,7 @@ check("longPressOpensMenu", has((n) => n.text === "Duplicate"));
 adb("shell", "input", "keyevent", "4");
 
 // 4. Dragging a slider by touch moves its value (gesture handler on the UI thread).
-await link("chapter=controls&theme=signature&mode=dark");
+await link("chapter=controls&theme=voxel&mode=dark");
 const percent = (nodes) => find(nodes, (n) => /^\d+%$/.test(n.text) && n.cy > 800)?.text;
 const before = dump();
 const slider = find(before, (n) => n.desc.startsWith("Volume") && n.w > 200);
@@ -77,7 +77,7 @@ const valueAfter = percent(dump());
 check("touchDragMovesSlider", Boolean(slider) && Number.parseInt(valueAfter) >= 70 && valueAfter !== valueBefore, { before: valueBefore, after: valueAfter });
 
 // 5. A chosen theme survives a process kill (SharedPreferences), restored before the first frame.
-await link("chapter=studio&theme=signature&mode=dark");
+await link("chapter=studio&theme=voxel&mode=dark");
 tap(find(dump(), (n) => n.desc.startsWith("Voxel.")));
 await sleep(900);
 adb("shell", "am", "force-stop", PACKAGE);
@@ -85,7 +85,7 @@ await sleep(800);
 await link("chapter=studio");
 const tile = find(dump(), (n) => n.desc.startsWith("Voxel."));
 check("themePersistsAcrossProcessKill", Boolean(tile?.checked));
-await link("chapter=studio&theme=signature");
+await link("chapter=studio&theme=voxel");
 
 check("noCrashes", !adb("logcat", "-d", "-b", "crash").includes(PACKAGE));
 adb("shell", "rm", "/sdcard/sylf-ui.xml");

@@ -32,7 +32,8 @@
   transition: background var(--aloft-duration-settle) var(--aloft-ease-settle), color var(--aloft-duration-settle) var(--aloft-ease-settle), border-color var(--aloft-duration-settle) var(--aloft-ease-settle), scale var(--aloft-duration-settle) var(--aloft-ease-settle);
 }
 .button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--aloft-hover) 100%, var(--surface-1));
+  /* The hover tint lies over the button's own surface, not in place of it. */
+  background: linear-gradient(var(--aloft-hover), var(--aloft-hover)), var(--surface-1);
 }
 .button:disabled {
   opacity: 0.45;
@@ -53,7 +54,7 @@
   border-color: transparent;
 }
 .solid:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--aloft-inverse) 88%, var(--aloft-ground));
+  background: var(--aloft-inverse-hover);
 }
 .emphasis {
   background: var(--aloft-emphasis);
@@ -62,7 +63,17 @@
   background-image: var(--aloft-glass-sheen-on-fill);
 }
 .emphasis:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--aloft-emphasis) 88%, var(--aloft-ground));
+  background-color: var(--aloft-emphasis-hover);
+  background-image: var(--aloft-glass-sheen-on-fill);
+}
+/* A destructive emphasis. The label is the ground, which the critical ink is solved against: white fails on a dark theme's pale red. */
+.button[data-danger="true"] {
+  background: var(--aloft-critical);
+  color: var(--aloft-ground);
+  border-color: transparent;
+}
+.button[data-danger="true"]:hover:not(:disabled) {
+  background: var(--aloft-critical-hover);
 }
 .ghost {
   background: transparent;
@@ -118,6 +129,10 @@
   cursor: pointer;
   white-space: nowrap;
   transition: color var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+/* The group clips what overflows it, so the ring is drawn inside the segment. */
+.segment:focus-visible {
+  outline-offset: -2px;
 }
 .segment:hover {
   color: var(--text-primary);
@@ -251,7 +266,13 @@
 }
 .toggle[aria-checked="true"] {
   background: var(--aloft-accent);
-  border-color: transparent;
+  border-color: var(--aloft-accent-mote);
+}
+/* A compact theme draws the switch shorter than the 24px a target needs. */
+.toggle::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .toggleKnob {
   position: absolute;
@@ -465,7 +486,8 @@
 }
 .meterCells i[data-on="true"] {
   background: var(--aloft-accent);
-  border-color: transparent;
+  /* The accent keeps the person's colour, so the mote, solved for every surface, is what guarantees the edge. */
+  border-color: var(--aloft-accent-mote);
 }
 .progress {
   display: grid;
@@ -548,4 +570,49 @@
   color: var(--text-secondary);
   font-size: var(--aloft-type-caption-size);
   font-weight: 400;
+}
+
+/* ── Disabled ── */
+.segment:disabled,
+.chip:disabled,
+.card:disabled,
+.toggle:disabled,
+.field input:disabled,
+.sliderBody input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ── Reduced motion: marks and fills arrive in place instead of travelling ── */
+:global(html[data-aloft-motion-reduced="true"]) :is(.segmentedMarkerTrack, .segmentedMarkerTrack :global(.aloft-marker), .toggleKnob, .progressFill, .progressMark) {
+  transition: none;
+}
+
+/* ── Forced colours: backgrounds are replaced, so every state they carried is drawn again in system colours ── */
+@media (forced-colors: active) {
+  .chip[aria-checked="true"],
+  .card[aria-checked="true"],
+  .segment[aria-checked="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  /* Selection follows focus in these groups, so a focused choice needs a heavier ring than a merely chosen one. */
+  .chip[aria-checked="true"]:focus-visible,
+  .card[aria-checked="true"]:focus-visible,
+  .segment[aria-checked="true"]:focus-visible {
+    outline-width: 4px;
+  }
+  .toggleKnob,
+  .segmentedMarkerTrack :global(.aloft-marker),
+  .progressMark :global(.aloft-marker) {
+    background: CanvasText;
+  }
+  .toggle[aria-checked="true"],
+  .meterCells i[data-on="true"],
+  .progressFill {
+    background: Highlight;
+  }
+  .toggle[aria-checked="true"] .toggleKnob {
+    background: HighlightText;
+  }
 }

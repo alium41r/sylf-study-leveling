@@ -11,7 +11,7 @@ const ADB = process.env.ADB ?? path.join(process.env.ANDROID_HOME ?? `${process.
 const PACKAGE = "app.sylf.client";
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? "android-workspace-check");
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "studio", "arcane", "cozy", "student"];
 const TOOLS = ["Notes", "PDFs", "Whiteboard", "Planner", "Calendar", "Sylvie", "Timer", "Calculator", "Audio", "Resources"];
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,7 +61,7 @@ adb("logcat", "-c", "-b", "crash");
 adb("shell", "pm", "clear", PACKAGE);
 await sleep(600);
 await launch();
-await link("space=workspace&theme=signature&mode=dark");
+await link("space=workspace&theme=voxel&mode=dark");
 
 // 1. An empty canvas and a full Command Center, with targets large enough for a finger.
 let nodes = dump();

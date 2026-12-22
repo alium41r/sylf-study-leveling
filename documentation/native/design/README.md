@@ -82,21 +82,20 @@ A theme is a point across these axes. Each is independent, so any combination is
 | Animation intensity | Still, Subtle, Standard, Expressive | How much of that motion plays |
 | Icon drawing | Square, Exact, Fine, Chunky, Round, Pen, Liquid | Stroke weight, caps and joins, glass bodies |
 
-## 4. The seven built-in themes
+## 4. The six built-in themes
 
-**Confirmed list (Liquid Glass added at the owner's request, December 2026); Proposed definitions.** Each differs on every structural axis, and a unit test enforces that. **Naming:** the sixth theme is `student` / "Student" in code and in the Phase 4 brief. The owner has also called it Scholar. Nothing was renamed, and the difference is recorded in [ADR 0004](../decisions/0004-global-spaces-shell.md#student-and-scholar).
+**Confirmed list (Liquid Glass added, and Sylf Signature removed with Voxel made the default, at the owner's request, December 2026); Proposed definitions.** Each differs on every structural axis, and a unit test enforces that. **Naming:** the sixth theme is `student` / "Student" in code and in the Phase 4 brief. The owner has also called it Scholar. Nothing was renamed, and the difference is recorded in [ADR 0004](../decisions/0004-global-spaces-shell.md#student-and-scholar).
 
 | Theme | Character | Voice / Interface / Instrument | Shape, material | Marker, motion | Density |
 | --- | --- | --- | --- | --- | --- |
-| **Sylf Signature** (default) | Quiet, held in air | Newsreader / Instrument Sans / Spline Sans Mono | Soft, Aloft | Mote with an arcing flight, Glide | Comfortable |
+| **Voxel** (default) | Everything is a block you can press | Pixelify Sans / Space Grotesk / Jersey 10 | Block, Extruded | Voxel, Snap (critically damped, no overshoot) | Comfortable |
 | **Liquid Glass** | Light, bent through water | Instrument Sans throughout | Liquid (capsules), Glass | Droplet that flows and keeps its volume, Fluid | Comfortable |
 | **Studio** | Exact, dense, nothing decorative | IBM Plex Sans / IBM Plex Sans / IBM Plex Mono | Precise, Hairline | Bar that snaps, Crisp | Compact |
 | **Arcane** | Inlaid gold and old light | Cinzel / Alegreya Sans / Alegreya Sans | Sigil, Inlay | Glowing rune that drifts, Mystic | Comfortable |
-| **Voxel** | Everything is a block you can press | Pixelify Sans / Space Grotesk / Jersey 10 | Block, Extruded | Voxel, Snap (critically damped, no overshoot) | Comfortable |
 | **Cozy** | Warm, soft, in no hurry | Fraunces / Nunito / Nunito | Pillow, Plush | Bead that hops, Bounce | Spacious |
 | **Student** | Set like a well-kept book | Literata / Literata / IBM Plex Mono | Folio, Paper | Pen rule, Page turn | Comfortable |
 
-Signature received the most refinement, as the brief asked. Its palette is **Pearl** (`#F3F2F8`) by day and **Night** (`#100E17`) after dark, with an iris accent (`#6E5BE6`), drawn from the companion's pearl-lilac tones instead of the warm cream common in AI-generated interfaces.
+The default is **Voxel**: a day ground of `#E4EAF1`, a night ground of `#12141D` and a lime accent (`#7CCF1F`). The Signature palette and its pairing of faces are gone; its axis values (Aloft material, Mote, Glide) stay as choices.
 
 ## 5. Color: solved, not picked
 
@@ -107,13 +106,14 @@ Signature received the most refinement, as the brief asked. Its palette is **Pea
 | Role | Minimum across all five surfaces |
 | --- | --- |
 | Ink, soft ink, accent text, signal text | 4.5:1 |
-| Faint ink, focus ring, accent mark, strong line, signal mark | 3:1 |
+| Faint ink | 4.5:1 (3:1 on floating glass) |
+| Focus ring, accent mark, strong line, signal mark | 3:1 |
 | Label on any filled control | 4.5:1 |
 
 - **The user's exact accent is kept** whenever it is visible on the ground. If it would disappear, only its lightness moves, and the report tells the Studio to say so.
 - **A custom ground decides polarity**, as on the web. A pale ground in the Night slot still gets dark ink.
 - **Mid-tone grounds** leave little contrast to spare, so surface steps compress (down to flat) and washes yield, rather than text losing contrast. The Studio explains this when it happens.
-- **More contrast** raises the targets (ink 15:1, soft 7:1, faint 4.5:1, hairlines 3:1).
+- **More contrast** raises the targets (ink 15:1, soft 7:1, hairlines 3:1).
 - **Glass** raises them too (soft 8:1, faint and strong lines 5.2:1, accent and signal text 7.8:1), then solves how clear floating glass can be over any backdrop. See [Liquid Glass](liquid-glass.md#the-legibility-solve).
 
 Other surfaces are never asked to contrast with a hairline: `line` is decorative. Control boundaries use `lineStrong`.
@@ -140,12 +140,12 @@ Each family carries optical metrics (`size`, `tracking`, `line`), so swapping a 
 | One background shared by both modes | Each theme has a **Day ground and a Night ground**, which is what makes System mode work |
 | Light or Dark | **System**, Day or Night |
 | Draft, preview tile, then Apply | **Changes apply immediately**, with Undo and Redo, and Revert to the theme as built |
-| Colors only | Fifteen axes, plus seven themes and **saved themes** |
+| Colors only | Fifteen axes, plus six themes and **saved themes** |
 | HSV board, hard to use with touch and screen readers | **Hue, Vibrance, Depth** perceptual sliders that work with every input |
 | Contrast handled silently | The Studio shows live ratios and explains any adjustment |
 | Separate draft and preview logic | `ThemeScope`: previews are real components in the real engine |
 
-**Account compatibility.** The account stores only `activeTheme` and `activeBackground`, and mode stays per device. `fromWebAccount()` and `toWebAccount()` convert losslessly, using the shared `lib/color-utils.ts` tables. Schema defaults (`default`, `none`) and the normalized `simple` mean the user never chose, so those accounts get Signature instead of being frozen on the old look. Nothing is connected yet: backend sync belongs to Phase 13. Theme details beyond those two fields stay local until then.
+**Account compatibility.** The account stores only `activeTheme` and `activeBackground`, and mode stays per device. `fromWebAccount()` and `toWebAccount()` convert losslessly, using the shared `lib/color-utils.ts` tables. Schema defaults (`default`, `none`) and the normalized `simple` mean the user never chose, so those accounts get the default theme instead of being frozen on the old look. Nothing is connected yet: backend sync belongs to Phase 13. Theme details beyond those two fields stay local until then.
 
 **Persistence.** The store is created outside React and reads synchronously before the first frame, through `adapters.preferences`: `SharedPreferences` on Android, `UserDefaults` on iOS, `localStorage` on desktop. A corrupt record falls back to defaults, and every value is validated on load.
 

@@ -14,12 +14,12 @@ npx vite preview --config scripts/qa/objectives/vite.config.mjs
 | --- | --- |
 | `data` | `full` (default), `empty`, `one`, `many` (30 goals, 300 quests), `error` (goal, quest and bulk calls answer 500) |
 | `mode` | `dark` (default), `light` |
-| `preset` | `signature` (default), `liquid`, `studio`, `arcane`, `voxel`, `cozy`, `student` |
+| `preset` | `voxel` (default), `liquid`, `studio`, `arcane`, `cozy`, `student` |
 | `accent`, `background` | `%23rrggbb`; the background applies to the chosen mode |
 | `simple` | `1` turns Super Simple on |
 | `latency` | Milliseconds added to every call (default 40) |
 
-Every load resets the look to dark Sylf Signature unless a parameter says otherwise. Example: `/?data=many&mode=light&preset=cozy&simple=1`.
+Every load resets the look to dark Voxel (the default) unless a parameter says otherwise. Example: `/?data=many&mode=light&preset=cozy&simple=1`.
 
 ## Fake API
 

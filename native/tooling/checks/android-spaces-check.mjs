@@ -10,7 +10,7 @@ const ADB = process.env.ADB ?? path.join(process.env.ANDROID_HOME ?? `${process.
 const PACKAGE = "app.sylf.client";
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const out = path.resolve(arg("out") ?? "android-spaces-check");
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "studio", "arcane", "cozy", "student"];
 const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const screenshot = (name) => fs.writeFileSync(path.join(out, `${name}.png`), execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 64 * 1024 * 1024 }));
@@ -180,7 +180,7 @@ if (!process.argv.includes("--skip-themes")) {
 }
 
 // 10. Frames while the bar opens and Spaces change.
-await link("space=home&theme=signature&mode=dark");
+await link("space=home&theme=voxel&mode=dark");
 adb("shell", "dumpsys", "gfxinfo", PACKAGE, "reset");
 const iconNode = find(dump(), isIcon);
 for (let i = 0; i < 6; i++) {
@@ -204,7 +204,7 @@ const memory = () => {
 };
 await kill();
 await launch();
-await link("space=home&theme=signature&mode=dark");
+await link("space=home&theme=voxel&mode=dark");
 const barIcon = find(dump(), isIcon);
 const barRuns = [memory()];
 for (let round = 0; round < 3; round++) {

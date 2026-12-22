@@ -108,7 +108,7 @@ async function runChecks(window) {
   // 1. The Timer page: Recent sessions sits beside the pickers when there is room, and right after them when there is not.
   window.setContentSize(1440, 900);
   await sleep(300);
-  await open("space=home&home=focus&session=clear&theme=signature&mode=dark");
+  await open("space=home&home=focus&session=clear&theme=voxel&mode=dark");
   await until(tid("focus-history"), 8000);
   await shot("01-timer-wide");
   const pickerWide = await rectOf(tid("focus-picker"));
@@ -218,17 +218,17 @@ async function runChecks(window) {
 
   // 9. Dimming in light mode, over a scene and over the plain Aloft ground.
   await patchPrefs({ comfort: { dimScreen: true, dimLevel: 0.5, warmth: 0.4 }, toolbar: { x: null, y: null } });
-  await open("space=home&home=focus&theme=signature&mode=light");
+  await open("space=home&home=focus&theme=voxel&mode=light");
   await enterFocus();
   checks.dimsInLight = await has(tid("focus-screen-dimmer"));
   await shot("15-dim-light-scene");
   await patchPrefs({ backdrop: { source: "classic", id: null }, vibe: { themeOverride: "app" } });
-  await open("space=home&home=focus&theme=signature&mode=light");
+  await open("space=home&home=focus&theme=voxel&mode=light");
   await enterFocus();
   checks.dimsOverClassic = await has(tid("focus-screen-dimmer"));
   await shot("16-dim-light-classic");
   await patchPrefs({ comfort: { dimScreen: false } });
-  await open("space=home&home=focus&theme=signature&mode=light");
+  await open("space=home&home=focus&theme=voxel&mode=light");
   await enterFocus();
   await clickOn(tid("environment-sound"));
   await until(tid("focus-window-audio"));
@@ -251,7 +251,7 @@ async function runChecks(window) {
   const shown = (/** @type {string} */ selector) => js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); return !!e && e.getClientRects().length > 0; })()`);
   const styleWrites = (ms = 2500) => js(`new Promise((resolve) => { let n = 0; const o = new MutationObserver((list) => { for (const m of list) if (m.attributeName === 'style') n += 1; }); o.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style'] }); setTimeout(() => { o.disconnect(); resolve(n); }, ${ms}); })`);
   await patchPrefs({ backdrop: { source: "scene", id: "aurora-drift" }, comfort: { dimScreen: false, lowPower: true }, vibe: { themeOverride: "app" } });
-  await open("space=home&home=focus&theme=signature&mode=dark");
+  await open("space=home&home=focus&theme=voxel&mode=dark");
   await until(tid("focus-picker"), 8000);
   checks.stageShownBeforeFocus = await shown(tid("focus-picker"));
   await enterFocus();
@@ -263,7 +263,7 @@ async function runChecks(window) {
   await clickOn(tid("environment-leave"));
   checks.stageReturnsAfterFocus = await until(tid("focus-picker"), 3000) && await shown(tid("focus-picker"));
   await patchPrefs({ comfort: { lowPower: false } });
-  await open("space=home&home=focus&theme=signature&mode=dark");
+  await open("space=home&home=focus&theme=voxel&mode=dark");
   await enterFocus();
   await sleep(600);
   results.driftStyleWrites = await styleWrites();

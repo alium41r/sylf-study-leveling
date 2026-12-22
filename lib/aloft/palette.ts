@@ -91,7 +91,7 @@ function roleTargets(moreContrast: boolean, glass: boolean) {
   // Glass shows what is behind it only as far as its inks allow: every role is checked over the brightest and darkest
   // backdrop the glass can show, so firmer inks buy clearer glass. These roughly double what shows through.
   if (glass) return { ink: 13, soft: 8, faint: 5.2, line: 1.32, strong: 5.2, accent: 7.8, mote: 5.8, focus: 5.8, tone: 7.8, mark: 5 };
-  return { ink: 13, soft: 5.6, faint: 3.6, line: 1.32, strong: 3, accent: 4.5, mote: 3.2, focus: 3.4, tone: 4.5, mark: 3 };
+  return { ink: 13, soft: 5.6, faint: 4.5, line: 1.32, strong: 3, accent: 4.5, mote: 3.2, focus: 3.4, tone: 4.5, mark: 3 };
 }
 
 /** The polarity whose ink reads best on a ground. Mirrors the web rule's intent with the true best-contrast ink. */
@@ -178,7 +178,8 @@ export function resolvePalette({ groundHex, accentHex, presence = "balanced", mo
   for (const strength of [1, 0.66, 0.33]) {
     const candidate = mixColors(plane, fill, washMix * strength);
     const candidateInk = solve(accentOk.h, accentOk.c, [...all, candidate], inkTarget, polarity);
-    if (worst(candidateInk, [...all, candidate]) >= Math.min(inkTarget, 4.5)) { wash = candidate; accentInk = candidateInk; break; }
+    // Secondary text sits on a selected card too, so a wash that costs it AA yields as well.
+    if (worst(candidateInk, [...all, candidate]) >= Math.min(inkTarget, 4.5) && contrast(inkSoft, candidate) >= 4.5) { wash = candidate; accentInk = candidateInk; break; }
   }
   const mote = solve(accentOk.h, Math.max(accentOk.c, 0.04), all, targets.mote, polarity);
   const accentLine = mixColors(plane, fill, 0.5);

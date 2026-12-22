@@ -111,7 +111,7 @@ const scenario = async (name, tool, at, { from, to, lift = false, still = false 
   if (!wanted(name)) return;
   // The window positions below are portrait ones.
   if (!PORTRAIT) { skipped.push(name); return; }
-  await link("space=workspace&wsClear=1&wsZoom=1&theme=signature&mode=dark");
+  await link("space=workspace&wsClear=1&wsZoom=1&theme=voxel&mode=dark");
   await link(`space=workspace&wsOpen=${tool}`);
   const before = read();
   const { cx, cy } = at(before);

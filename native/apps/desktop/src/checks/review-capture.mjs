@@ -8,7 +8,7 @@ import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
 const CHAPTERS = (process.env.SYLF_REVIEW_CHAPTERS ?? "color,type,icons,fields,feedback,layout,input").split(",");
-const THEMES = (process.env.SYLF_REVIEW_THEMES ?? "signature").split(",");
+const THEMES = (process.env.SYLF_REVIEW_THEMES ?? "voxel").split(",");
 const MODES = (process.env.SYLF_REVIEW_MODES ?? "light,dark").split(",");
 const LINK = process.env.SYLF_REVIEW_LINK ?? "";
 const OPEN = (process.env.SYLF_REVIEW_OPEN ?? "").split(",").filter(Boolean);

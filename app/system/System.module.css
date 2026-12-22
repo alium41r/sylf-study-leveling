@@ -460,8 +460,8 @@
 
 /* ─── Primary Action Gradient Button (Ensures High Contrast Text) ── */
 .btnPrimaryAction {
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%);
-  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%);
+  color: var(--accent-foreground) !important;
   font-family: var(--aloft-font-interface);
   font-weight: 700;
   letter-spacing: 0.05em;

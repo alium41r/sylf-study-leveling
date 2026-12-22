@@ -8,7 +8,7 @@ import { MATERIALS, SHAPES, DENSITIES, MARKERS, MOTION_CHARACTERS, INTENSITIES, 
 import { FONT_FAMILIES, type FontFamily, type FontId } from "./fonts";
 import { resolveGlass, type GlassBackdrop, type ResolvedGlass } from "./glass";
 import { mixColors, withAlpha } from "./oklch";
-import { groundPolarity, resolvePalette, type Palette, type Polarity } from "./palette";
+import { composite, contrast, groundPolarity, resolvePalette, type Palette, type Polarity } from "./palette";
 import { activeGround } from "./preference";
 
 export interface CompileContext {
@@ -66,6 +66,13 @@ const stack = (id: FontId) => `"${cssFamilyName(id)}", ${FALLBACK[id]}`;
 const WEIGHTS: [keyof FontFamily["faces"], number][] = [["light", 300], ["regular", 400], ["medium", 500], ["strong", 600]];
 
 /**
+ * A face drawn far smaller than its point size is corrected in the @font-face itself, so that text which only takes the family
+ * (font-mono, tabular numbers, a label's inherited size) reads at the same apparent size as the type ramp. Smaller
+ * differences stay in the ramp, where they cannot disturb a page's own sizes.
+ */
+const faceScale = (family: FontFamily) => (family.metrics.size >= 1.2 ? family.metrics.size : 1);
+
+/**
  * @font-face rules for the whole catalog. A browser downloads a face only when text uses it, so declaring all 13 families costs
  * nothing until a theme asks for one. One file serves every weight the catalog assigns it, so Tailwind's font-medium and
  * font-bold land on a real face instead of a synthesized one.
@@ -90,7 +97,7 @@ export function aloftFontFaceCss(baseUrl = "/fonts/aloft"): string {
     if (regular && family.faces.regular === strong) { regular.min = 400; regular.max = 900; }
     if (family.faces.italic) files.set(family.faces.italic, { min: 400, max: 900, italic: true });
     for (const [file, { min, max, italic }] of files) {
-      rules.push(`@font-face{font-family:"${cssFamilyName(family.id)}";src:url("${baseUrl}/${file}.ttf") format("truetype");font-weight:${min === max ? min : `${min} ${max}`};font-style:${italic ? "italic" : "normal"};font-display:swap}`);
+      rules.push(`@font-face{font-family:"${cssFamilyName(family.id)}";src:url("${baseUrl}/${file}.ttf") format("truetype");font-weight:${min === max ? min : `${min} ${max}`};font-style:${italic ? "italic" : "normal"};font-display:swap${faceScale(family) === 1 ? "" : `;size-adjust:${Math.round(faceScale(family) * 100)}%`}}`);
     }
   }
   return rules.join("\n");
@@ -132,8 +139,9 @@ function typeRamp(axes: ThemeAxes) {
   const ui = FONT_FAMILIES[axes.fontInterface];
   const mono = FONT_FAMILIES[axes.fontInstrument];
   const make = (family: FontFamily, size: number, lineRatio: number, tracking: number) => {
-    const fontSize = Math.round(size * family.metrics.size * 2) / 2;
-    return { size: fontSize, line: Math.round(fontSize * lineRatio * family.metrics.line), tracking: tracking + family.metrics.tracking };
+    const scale = faceScale(family);
+    const fontSize = Math.round((size * family.metrics.size) / scale * 2) / 2;
+    return { size: fontSize, line: Math.round(fontSize * scale * lineRatio * family.metrics.line), tracking: tracking + family.metrics.tracking };
   };
   return {
     hero: make(voice, ramp.hero, 1.08, ramp.voiceTracking - 0.015),
@@ -251,6 +259,10 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
     "--aloft-ease-lift": reduced ? "ease-out" : springEasing(character.lift),
     "--aloft-ease-glide": reduced ? "ease-out" : springEasing(character.glide),
 
+    // How much a pressed control dims. Pressing is state, not motion, so it survives reduced motion, and a theme that
+    // does not scale (Voxel) still answers. Water swells toward the finger and brightens instead.
+    "--aloft-press-dim": String(+(character.pressScale > 1 ? (1 - character.pressScale) * 1.6 : Math.max((1 - character.pressScale) * 1.6, material.pressDepth * 0.03, 0.04)).toFixed(3)),
+
     // ── Aloft: glass (only a glass material fills these) ──────
     "--aloft-glass-fill": glass ? glass.fill.float : c.float,
     "--aloft-glass-filter": glass?.backdropFilter ?? "none",
@@ -262,8 +274,9 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
   };
 
   for (const [name, t] of Object.entries(ramp)) {
-    vars[`--aloft-type-${name}-size`] = px(t.size);
-    vars[`--aloft-type-${name}-line`] = px(t.line);
+    // Pixel sizes do not follow the root's font size, so the text size preference is applied to them here.
+    vars[`--aloft-type-${name}-size`] = px(t.size * textScale);
+    vars[`--aloft-type-${name}-line`] = px(t.line * textScale);
     vars[`--aloft-type-${name}-tracking`] = em(t.tracking);
   }
 
@@ -284,8 +297,13 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
   vars["--shadow-lg"] = float; vars["--shadow-xl"] = float; vars["--shadow-2xl"] = float;
   vars["--shadow-card"] = raised;
 
+  // Hovered fills keep their usual shade while the label still reads on it, and otherwise move away from the label.
+  const hoverFor = (fill: string, on: string, usual: string) => (contrast(on, usual) >= 4.5 ? usual : mixColors(fill, contrast(on, "#000000") >= contrast(on, "#ffffff") ? "#000000" : "#ffffff", 0.12));
+  for (const [name, { fill, on }] of [["emphasis", c.emphasis], ["inverse", c.inverse], ["critical", { fill: c.critical.ink, on: c.ground }]] as const) vars[`--aloft-${name}-hover`] = hoverFor(fill, on, composite(fill, 0.88, c.ground));
+
   // ── Legacy bridge: the semantic tokens every stylesheet already reads ──
-  const lightFor = dark ? accent.ink : mixColors(accent.fill, "#ffffff", 0.4);
+  // The "light" accent is written as text across the app, so in both modes it is the accent solved for text.
+  const lightFor = accent.ink;
   const darkFor = dark ? mixColors(accent.fill, "#000000", 0.4) : accent.ink;
   Object.assign(vars, {
     "--surface-polarity": palette.polarity,
@@ -307,7 +325,7 @@ export function compileTheme(axes: ThemeAxes, context: CompileContext): Compiled
     "--glass-liquid-shadow": float, "--glass-liquid-specular": glass?.specular ?? withAlpha("#ffffff", dark ? 0.12 : 0.6),
     "--card-shadow": raised,
     "--accent-primary": accent.fill, "--accent": accent.fill, "--accent-purple": accent.fill, "--accent-blue": accent.fill,
-    "--accent-primary-light": lightFor, "--accent-cyan": lightFor, "--accent-hover": dark ? lightFor : darkFor,
+    "--accent-primary-light": lightFor, "--accent-cyan": lightFor, "--accent-hover": hoverFor(accent.fill, accent.on, dark ? lightFor : darkFor),
     "--accent-primary-dark": darkFor,
     "--accent-primary-dim": withAlpha(accent.fill, 0.15), "--accent-muted": withAlpha(accent.fill, 0.15), "--accent-primary-mid": withAlpha(accent.fill, 0.4),
     "--accent-foreground": accent.on, "--accent-contrast": accent.on,

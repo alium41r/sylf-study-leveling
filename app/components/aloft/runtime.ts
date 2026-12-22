@@ -34,7 +34,7 @@ function storage(): Storage | null {
 /**
  * First visit after Aloft: carry the accent, background and mode the person chose in the old Appearance screen into the new
  * preference. Values that only ever held the schema default ("default", "none", "simple") mean nothing was chosen, so
- * they keep Sylf Signature rather than freezing the account on the old look.
+ * they keep the default theme rather than freezing the account on the old look.
  */
 export function migrateLegacyPreference(read: (key: string) => string | null): AppearancePreference {
   const mode = read(LEGACY_KEYS.mode);

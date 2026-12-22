@@ -9,8 +9,8 @@ export const DAY_SECONDS = 24 * 60;
 /** The cycle opens on golden hour, the sky the world is at its best in. */
 const CYCLE_START = 0.715;
 
-const COLOR_KEYS = ["zenith", "middle", "horizon", "below", "glow", "sunColor", "skyAmbient", "groundAmbient", "fog", "cloudLight", "cloudShade"] as const;
-const NUMBER_KEYS = ["sunIntensity", "hemiIntensity", "glowAmount", "fogNear", "fogFar", "stars", "night", "sunElevation", "sunAzimuth"] as const;
+const COLOR_KEYS = ["zenith", "middle", "horizon", "below", "glow", "sunColor", "skyAmbient", "groundAmbient", "fog", "cloudLight", "cloudShade", "rimColor"] as const;
+const NUMBER_KEYS = ["sunIntensity", "hemiIntensity", "glowAmount", "fogNear", "fogFar", "stars", "night", "sunElevation", "sunAzimuth", "rimIntensity"] as const;
 type ColorKey = (typeof COLOR_KEYS)[number];
 type NumberKey = (typeof NUMBER_KEYS)[number];
 
@@ -25,24 +25,24 @@ function key(colors: Record<ColorKey, number>, numbers: Record<NumberKey, number
 
 export const SKY_KEYS: Record<SkyState, SkyKey> = {
   dawn: key(
-    { zenith: 0x9fb6e4, middle: 0xd9cbe4, horizon: 0xffdfc9, below: 0xbfc4e4, glow: 0xffe6bd, sunColor: 0xffd4b0, skyAmbient: 0xd0d4f6, groundAmbient: 0xd8b3a2, fog: 0xe8d5da, cloudLight: 0xfff0e6, cloudShade: 0xc3b5d6 },
-    { sunIntensity: 2.2, hemiIntensity: 1.85, glowAmount: 0.8, fogNear: 70, fogFar: 520, stars: 0, night: 0.15, sunElevation: 20, sunAzimuth: 68 },
+    { zenith: 0x9fb6e4, middle: 0xd9cbe4, horizon: 0xffdfc9, below: 0xbfc4e4, glow: 0xffe6bd, sunColor: 0xf7f9e8, skyAmbient: 0xc0c8e2, groundAmbient: 0xc6b2bc, fog: 0xe8d5da, cloudLight: 0xfff0e6, cloudShade: 0xc3b5d6, rimColor: 0xffb08a },
+    { sunIntensity: 3.3, hemiIntensity: 2.85, glowAmount: 0.8, fogNear: 70, fogFar: 520, stars: 0, night: 0.15, sunElevation: 20, sunAzimuth: 68, rimIntensity: 0.55 },
   ),
   day: key(
-    { zenith: 0x78acea, middle: 0x95c1f2, horizon: 0xc6e1f8, below: 0x9fc0ea, glow: 0xfff5d8, sunColor: 0xfff0d8, skyAmbient: 0xc6dcff, groundAmbient: 0xd6b6a0, fog: 0xb6d4f3, cloudLight: 0xffffff, cloudShade: 0xc3d3ee },
-    { sunIntensity: 2.6, hemiIntensity: 1.8, glowAmount: 0.35, fogNear: 110, fogFar: 640, stars: 0, night: 0, sunElevation: 54, sunAzimuth: 28 },
+    { zenith: 0x78acea, middle: 0x95c1f2, horizon: 0xc6e1f8, below: 0x9fc0ea, glow: 0xfff5d8, sunColor: 0xfbf8e6, skyAmbient: 0xc4daf8, groundAmbient: 0xc8bab4, fog: 0xb6d4f3, cloudLight: 0xffffff, cloudShade: 0xc3d3ee, rimColor: 0xfff0d0 },
+    { sunIntensity: 2.6, hemiIntensity: 1.8, glowAmount: 0.35, fogNear: 110, fogFar: 640, stars: 0, night: 0, sunElevation: 54, sunAzimuth: 28, rimIntensity: 0 },
   ),
   sunset: key(
-    { zenith: 0x9896d4, middle: 0xe3b3d8, horizon: 0xffd3b0, below: 0xc7a6c6, glow: 0xffeda6, sunColor: 0xffc27c, skyAmbient: 0xd6bcea, groundAmbient: 0xe2a290, fog: 0xeec0c2, cloudLight: 0xffd6d0, cloudShade: 0xc79ac6 },
-    { sunIntensity: 3.1, hemiIntensity: 1.85, glowAmount: 1, fogNear: 80, fogFar: 560, stars: 0, night: 0.12, sunElevation: 27, sunAzimuth: -58 },
+    { zenith: 0x9896d4, middle: 0xe3b3d8, horizon: 0xffd3b0, below: 0xc7a6c6, glow: 0xffeda6, sunColor: 0xf7fbe6, skyAmbient: 0xbcc4e6, groundAmbient: 0xc4aebc, fog: 0xeec0c2, cloudLight: 0xffd6d0, cloudShade: 0xc79ac6, rimColor: 0xff9a58 },
+    { sunIntensity: 3.4, hemiIntensity: 2.5, glowAmount: 1, fogNear: 80, fogFar: 560, stars: 0, night: 0.12, sunElevation: 27, sunAzimuth: -58, rimIntensity: 0.9 },
   ),
   dusk: key(
-    { zenith: 0x575894, middle: 0x9679ad, horizon: 0xeaa4a6, below: 0x72628e, glow: 0xffa882, sunColor: 0xe98f8c, skyAmbient: 0xbcaae8, groundAmbient: 0xa07890, fog: 0x9d7ea6, cloudLight: 0xe0a9bc, cloudShade: 0x76659c },
-    { sunIntensity: 1.3, hemiIntensity: 1.9, glowAmount: 0.65, fogNear: 65, fogFar: 480, stars: 0.3, night: 0.65, sunElevation: 17, sunAzimuth: -74 },
+    { zenith: 0x575894, middle: 0x9679ad, horizon: 0xeaa4a6, below: 0x72628e, glow: 0xffa882, sunColor: 0xd8b4c0, skyAmbient: 0xaeb0e4, groundAmbient: 0x8c7894, fog: 0x9d7ea6, cloudLight: 0xe0a9bc, cloudShade: 0x76659c, rimColor: 0xf08068 },
+    { sunIntensity: 1.5, hemiIntensity: 2.2, glowAmount: 0.65, fogNear: 65, fogFar: 480, stars: 0.3, night: 0.65, sunElevation: 17, sunAzimuth: -74, rimIntensity: 0.5 },
   ),
   night: key(
-    { zenith: 0x111a44, middle: 0x1d2b60, horizon: 0x374980, below: 0x1d2854, glow: 0x6c7fc4, sunColor: 0x9db6ff, skyAmbient: 0x91a4ee, groundAmbient: 0x6a5c88, fog: 0x283763, cloudLight: 0x8a97cc, cloudShade: 0x39467a },
-    { sunIntensity: 1.2, hemiIntensity: 1.65, glowAmount: 0.18, fogNear: 60, fogFar: 450, stars: 1, night: 1, sunElevation: 46, sunAzimuth: 34 },
+    { zenith: 0x111a44, middle: 0x1d2b60, horizon: 0x374980, below: 0x1d2854, glow: 0x6c7fc4, sunColor: 0x9db6ff, skyAmbient: 0x91a4ee, groundAmbient: 0x6a5c88, fog: 0x283763, cloudLight: 0x8a97cc, cloudShade: 0x39467a, rimColor: 0x8090d0 },
+    { sunIntensity: 1.2, hemiIntensity: 1.65, glowAmount: 0.18, fogNear: 60, fogFar: 450, stars: 1, night: 1, sunElevation: 46, sunAzimuth: 34, rimIntensity: 0 },
   ),
 };
 
@@ -85,13 +85,15 @@ export const MOODS: Record<Weather, Mood> = {
 export interface SkySample extends SkyKey {
   /** Toward the key light (sun by day, moon by night). */
   sunDir: THREE.Vector3;
+  /** Toward the low warm rim light. */
+  rimDir: THREE.Vector3;
   /** Toward the sun's disc, which sets far lower than the key light ever goes. */
   discDir: THREE.Vector3;
   moonDir: THREE.Vector3;
 }
 
 export function createSkySample(): SkySample {
-  const sample = { sunDir: new THREE.Vector3(0, 1, 0), discDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3() } as SkySample;
+  const sample = { rimDir: new THREE.Vector3(0, 0, 1), sunDir: new THREE.Vector3(0, 1, 0), discDir: new THREE.Vector3(0, 1, 0), moonDir: new THREE.Vector3() } as SkySample;
   for (const name of COLOR_KEYS) sample[name] = new THREE.Color();
   for (const name of NUMBER_KEYS) sample[name] = 0;
   return sample;
@@ -138,6 +140,7 @@ export function sampleSky(time01: number, weather: Weather | Mood, out: SkySampl
   out.horizon.lerp(out.fog, Math.min(1, mood.lift * 2));
   out.below.lerp(out.fog, Math.min(1, mood.lift * 2));
   out.sunIntensity *= mood.sun;
+  out.rimIntensity *= mood.sun * mood.sun * Math.max(0, 1 - mood.grey);
   out.hemiIntensity *= mood.hemi;
   out.glowAmount *= Math.max(0, 1 - mood.grey * 1.15);
   out.stars *= Math.max(0, 1 - mood.grey * 1.2);
@@ -147,6 +150,8 @@ export function sampleSky(time01: number, weather: Weather | Mood, out: SkySampl
   direction(out.sunDir, out.sunAzimuth, out.sunElevation);
   direction(out.discDir, (0.5 - t) * 360, Math.sin((t - 0.25) * Math.PI * 2) * 52 + 2.5);
   direction(out.moonDir, 148, 34);
+  // The rim comes level from wherever the sun's disc is, so it warms walls and leaves the ground's colour alone.
+  out.rimDir.set(out.discDir.x, 0, out.discDir.z).normalize().setY(0.1).normalize();
   return out;
 }
 
@@ -161,7 +166,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 uniform vec3 uZenith, uMiddle, uHorizon, uBelow, uGlow, uDisc, uCloud;
 uniform vec3 uSunDir, uMoonDir;
-uniform float uGlowAmount, uStars, uNight, uTime, uVeil;
+uniform float uGlowAmount, uStars, uNight, uTime, uVeil, uLayers;
 varying vec3 vDir;
 
 float hash(vec3 p) {
@@ -199,6 +204,15 @@ void main() {
     col = mix(col, uCloud, smoothstep(0.5, 0.82, n) * band * 0.42);
     float m = noise(d * vec3(4.5, 11.0, 4.5) + vec3(uTime * 0.003, 7.0, 0.0));
     col = mix(col, uCloud, smoothstep(0.45, 0.85, m) * deck * 0.22);
+  }
+
+  if (uLayers > 0.01) {
+    // Mist and overcast lie in banks: a heavy ceiling, a pale shelf at eye height and dimmer depths under it.
+    float h = y + (noise(vec3(d.x * 2.6, y * 7.0, d.z * 2.6) + vec3(uTime * 0.006, 0.0, 0.0)) - 0.5) * 0.16;
+    float shelf = exp(-pow((h - 0.03) / 0.07, 2.0)) + 0.7 * exp(-pow((h + 0.42) / 0.09, 2.0));
+    float dark = 0.75 * smoothstep(0.08, 0.5, h) + exp(-pow((h + 0.2) / 0.1, 2.0)) + smoothstep(0.55, 0.95, -h);
+    col *= 1.0 - 0.2 * uLayers * min(dark, 1.0);
+    col = mix(col, min(col * 1.22 + 0.03, vec3(1.0)), uLayers * min(shelf, 1.0));
   }
 
   float toSun = max(dot(d, uSunDir), 0.0);
@@ -250,8 +264,8 @@ void main() {
 
 export interface SkyDome {
   mesh: THREE.Mesh;
-  /** `veil` hides the sun and moon behind cloud, 0 to 1. */
-  update(sample: SkySample, time: number, veil: number): void;
+  /** `veil` hides the sun and moon behind cloud, `layers` banks the sky for mist and overcast; both 0 to 1. */
+  update(sample: SkySample, time: number, veil: number, layers: number): void;
   dispose(): void;
 }
 
@@ -260,7 +274,7 @@ export function createSkyDome(): SkyDome {
     uZenith: { value: new THREE.Color() }, uMiddle: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() },
     uBelow: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uDisc: { value: new THREE.Color() }, uCloud: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
-    uGlowAmount: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uVeil: { value: 0 },
+    uGlowAmount: { value: 0 }, uStars: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uVeil: { value: 0 }, uLayers: { value: 0 },
   };
   const geometry = new THREE.SphereGeometry(1, 32, 24);
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: THREE.BackSide, depthWrite: false, toneMapped: false });
@@ -271,7 +285,8 @@ export function createSkyDome(): SkyDome {
   mesh.renderOrder = 1000;
   return {
     mesh,
-    update(sample, time, veil) {
+    update(sample, time, veil, layers) {
+      uniforms.uLayers.value = layers;
       uniforms.uZenith.value.copy(sample.zenith);
       uniforms.uMiddle.value.copy(sample.middle);
       uniforms.uHorizon.value.copy(sample.horizon);

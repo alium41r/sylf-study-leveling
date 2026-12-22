@@ -108,7 +108,7 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
     fog.near = sample.fogNear;
     fog.far = sample.fogFar;
     background.copy(sample.horizon);
-    dome.update(sample, reducedMotion ? 0 : elapsed, mood.grey);
+    dome.update(sample, reducedMotion ? 0 : elapsed, mood.grey, Math.max(weights.mist, weights.overcast, weights.rain * 0.6));
     lighting.update(dt, sample, focus);
     clouds.update(sample, drift, cover);
     water.update(sample, elapsed);

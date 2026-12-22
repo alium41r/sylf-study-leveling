@@ -13,13 +13,13 @@ import type { SkySample } from "./sky";
 type Feature = "none" | "tree" | "blossom" | "ruin";
 interface Site { x: number; y: number; z: number; radius: number; cell: number; feature: Feature; haze: number }
 
-/** North, west and east clusters. Your island fills the other western place. */
+/** North, west and east clusters, kept far, small and pale so only real places look like places to go. */
 const NEIGHBOURS: readonly Site[] = [
-  { x: -46, y: 1, z: -102, radius: 14, cell: 2, feature: "none", haze: 0.18 },
-  { x: 16, y: 1, z: -112, radius: 13, cell: 2, feature: "none", haze: 0.22 },
-  { x: -94, y: -1, z: -70, radius: 13, cell: 2, feature: "none", haze: 0.16 },
-  { x: 98, y: 0, z: -40, radius: 14, cell: 2, feature: "none", haze: 0.16 },
-  { x: 96, y: -2, z: 38, radius: 12, cell: 2, feature: "none", haze: 0.16 },
+  { x: -69, y: 1, z: -153, radius: 10, cell: 2, feature: "none", haze: 0.42 },
+  { x: 24, y: 1, z: -168, radius: 9, cell: 2, feature: "none", haze: 0.45 },
+  { x: -141, y: -1, z: -105, radius: 9, cell: 2, feature: "none", haze: 0.42 },
+  { x: 147, y: 0, z: -60, radius: 10, cell: 2, feature: "none", haze: 0.42 },
+  { x: 144, y: -2, z: 57, radius: 9, cell: 2, feature: "none", haze: 0.42 },
 ];
 
 /** Bearing in degrees from north, distance, height, radius. */
@@ -33,7 +33,7 @@ const SITES: readonly Site[] = [
   ...NEIGHBOURS,
   ...FAR.map(([bearing, distance, y, radius, feature]): Site => {
     const angle = (bearing * Math.PI) / 180;
-    return { x: Math.sin(angle) * distance, y, z: -Math.cos(angle) * distance, radius, cell: radius / 6, feature, haze: 0.1 };
+    return { x: Math.sin(angle) * distance, y, z: -Math.cos(angle) * distance, radius, cell: radius / 6, feature, haze: 0.2 };
   }),
 ];
 
@@ -131,6 +131,8 @@ void main() {
   vec3 ray = vWorld - cameraPosition;
   float range = length(ray);
   vec3 air = mix(uHorizon, uBelow, smoothstep(0.0, 0.55, -ray.y / range));
+  // In thick weather the air is layered: heavier overhead, paler in the depths.
+  air *= 1.0 + uThick * (0.16 * smoothstep(0.0, -50.0, vWorld.y) - 0.18 * smoothstep(-5.0, 60.0, vWorld.y));
   float haze = clamp(vHaze + (1.0 - vHaze) * smoothstep(100.0, 600.0, range) * 0.75, 0.0, 0.93);
   haze = mix(haze, 0.97, uThick * smoothstep(40.0, 220.0, range));
   gl_FragColor = vec4(mix(col, air, haze), 1.0);

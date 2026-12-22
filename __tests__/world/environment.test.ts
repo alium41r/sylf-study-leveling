@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
+import { B, BLOCKS } from "@/lib/world/blocks";
 import type { SkyState, Weather } from "@/lib/world/contracts";
 import { autoWeather, createEnvironment } from "@/lib/world/render/environment";
 import { createSkySample, DAY_SECONDS, MOODS, sampleSky, stateAt, timeFor, type SkySample } from "@/lib/world/render/sky";
@@ -57,6 +58,35 @@ describe("sampleSky", () => {
     const mist = sampleSky(0.5, "mist", createSkySample());
     expect(rain.sunIntensity).toBeLessThan(clear.sunIntensity * 0.5);
     expect(mist.fogFar).toBeLessThan(clear.fogFar * 0.5);
+  });
+});
+
+/** What a flat, sunlit, upward face shows on screen: the same sum three.js does for a Lambert surface. */
+function sunlitTop(albedo: number, sample: SkySample): { hue: number; saturation: number } {
+  const light = sample.skyAmbient.clone().multiplyScalar(sample.hemiIntensity);
+  const key = sample.sunColor.clone().multiplyScalar(sample.sunIntensity * sample.sunDir.y);
+  const rim = sample.rimColor.clone().multiplyScalar(sample.rimIntensity * Math.max(0, sample.rimDir.y));
+  const shown = new THREE.Color(albedo).multiply(light.add(key).add(rim)).multiplyScalar(1 / Math.PI);
+  const hex = shown.getHex(THREE.SRGBColorSpace);
+  const [r, g, b] = [hex >> 16, (hex >> 8) & 255, hex & 255];
+  const max = Math.max(r, g, b);
+  const spread = max - Math.min(r, g, b);
+  const hue = spread === 0 ? 0 : 60 * (max === r ? ((g - b) / spread + 6) % 6 : max === g ? (b - r) / spread + 2 : (r - g) / spread + 4);
+  return { hue, saturation: spread / max };
+}
+
+describe("colour of things in daylight", () => {
+  const dragonBody = 0x9fc6b7;
+  it.each(["dawn", "day", "sunset"] as SkyState[])("keeps grass green and the dragon cyan at %s", (state) => {
+    const sample = sampleSky(timeFor(state, 0, new Date()), "clear", createSkySample());
+    const grass = sunlitTop(BLOCKS[B.grass]?.color ?? 0, sample);
+    expect(grass.hue).toBeGreaterThanOrEqual(80);
+    expect(grass.hue).toBeLessThanOrEqual(110);
+    expect(grass.saturation).toBeGreaterThanOrEqual(0.45);
+    const dragon = sunlitTop(dragonBody, sample);
+    expect(dragon.hue).toBeGreaterThanOrEqual(155);
+    expect(dragon.hue).toBeLessThanOrEqual(185);
+    expect(dragon.saturation).toBeGreaterThanOrEqual(0.2);
   });
 });
 

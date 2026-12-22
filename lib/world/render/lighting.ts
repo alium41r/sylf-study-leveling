@@ -1,5 +1,6 @@
 /**
- * One sun (or moon) with a soft shadow that travels with the person, a sky and ground fill, and a small pool of warm lamps.
+ * One sun (or moon) with a soft shadow that travels with the person, a sky and ground fill, a low warm rim from the
+ * sun's side, and a small pool of warm lamps.
  * Assumes renderer.shadowMap.enabled with PCFShadowMap, NoToneMapping and sRGB output.
  */
 import * as THREE from "three";
@@ -32,7 +33,8 @@ export function createLighting(scene: THREE.Scene, quality: Quality): Lighting {
   sun.shadow.bias = -0.0004;
   sun.shadow.radius = 3;
   const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
-  scene.add(sun, sun.target, hemi);
+  const rim = new THREE.DirectionalLight(0xffffff, 0);
+  scene.add(sun, sun.target, hemi, rim, rim.target);
 
   const slots: Slot[] = Array.from({ length: LAMPS }, () => {
     const light = new THREE.PointLight(0xffc070, 0, 8, 1.6);
@@ -112,6 +114,10 @@ export function createLighting(scene: THREE.Scene, quality: Quality): Lighting {
       hemi.color.copy(sample.skyAmbient);
       hemi.groundColor.copy(sample.groundAmbient);
       hemi.intensity = sample.hemiIntensity;
+      // Its target stays at the world's origin: only the direction matters without shadows.
+      rim.position.copy(sample.rimDir);
+      rim.color.copy(sample.rimColor);
+      rim.intensity = sample.rimIntensity;
 
       const dark = THREE.MathUtils.smoothstep(sample.night, 0.3, 0.8);
       if (dark > 0) choose(focus);
@@ -148,11 +154,12 @@ export function createLighting(scene: THREE.Scene, quality: Quality): Lighting {
       sun.shadow.map?.dispose();
       sun.dispose();
       hemi.dispose();
+      rim.dispose();
       for (const slot of slots) {
         slot.light.dispose();
         scene.remove(slot.light);
       }
-      scene.remove(sun, sun.target, hemi);
+      scene.remove(sun, sun.target, hemi, rim, rim.target);
     },
   };
 }

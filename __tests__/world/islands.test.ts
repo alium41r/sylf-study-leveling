@@ -130,25 +130,26 @@ describe("layout", () => {
   it("leaves the library and merchant doors open", () => {
     // Both houses face north.
     const library = solidsOf(islands.library);
-    for (let z = 71; z <= 74.5; z += 0.25) expect(isClear(library, -28, -13.25, z, 0.3, 1.9), `library z ${z}`).toBe(true);
+    for (let z = 72.5; z <= 78; z += 0.25) expect(isClear(library, -34, -13.25, z, 1.25, 1.9), `library z ${z}`).toBe(true);
     const house = islands.market.grids.find((g) => g.id === "market-house")!;
     const x = house.origin.x + (44 - 13) * 0.25;
     for (let z = 68.5; z <= 72; z += 0.25) expect(isClear(solidsOf(islands.market), x, -11.5, z, 0.3, 1.9), `market z ${z}`).toBe(true);
   });
 
-  it("walks a tall person up the library's indoor stair and off into the loft", () => {
+  it.each([["west", -1], ["east", 1]] as const)("walks a tall person up the library's %s stair onto the gallery", (_, side) => {
     const hall = islands.library.grids.find((g) => g.id === "library-hall")!;
-    // The stair runs along the hall's back wall, climbing westwards once the hall is turned to face north.
-    const z = hall.origin.z + (66 - 12) * 0.25;
-    const at = (cell: number) => hall.origin.x + (64 - cell) * 0.25;
-    const body = { x: at(12), y: -13.25, z, vx: 0, vy: 0, vz: 0, half: 0.3, height: 2.25, grounded: true };
-    for (let frame = 0; frame < 600 && body.x > at(51); frame++) {
-      body.vx = -3;
+    // The hall is turned to face north, so its cells count westwards and southwards.
+    const at = (x: number, z: number) => ({ x: hall.origin.x + (hall.nx - x) * 0.25, z: hall.origin.z + (hall.nz - z) * 0.25 });
+    const foot = at(76 + side * 3, 105);
+    const body = { x: foot.x, y: -13.25, z: foot.z, vx: 0, vy: 0, vz: 0, half: 0.3, height: 2.25, grounded: true };
+    const top = at(76 + side * 48, 105).x;
+    for (let frame = 0; frame < 900 && (body.x - top) * side > 0; frame++) {
+      body.vx = -side * 3;
       body.vy -= 20 / 60;
       moveBody(solidsOf(islands.library), body, 1 / 60, 0.3);
     }
-    expect(body.x).toBeLessThanOrEqual(at(51));
-    expect(body.y).toBeCloseTo(-9.5, 2);
+    expect((body.x - top) * side).toBeLessThanOrEqual(0);
+    expect(body.y).toBeCloseTo(-8.75, 2);
   });
 
   it("places the echoes each island owns", () => {

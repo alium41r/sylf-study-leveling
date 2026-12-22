@@ -1,0 +1,108 @@
+/* The map sheet: painted islands on a calm sky, with names laid over them. */
+.panel { display: grid; gap: 12px; }
+
+.sea {
+  position: relative;
+  overflow: hidden;
+  height: max(220px, min(560px, calc(100vh - 350px)));
+  border: 1px solid var(--aloft-line);
+  border-radius: var(--aloft-radius-lg);
+  background: var(--aloft-sunken);
+  /* Read by the canvas for the ring round the chosen island. */
+  color: var(--aloft-accent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sea:active { cursor: grabbing; }
+/* The ring is for keyboards, and sits inside the edge. */
+.sea:focus, .sea:focus-visible { outline: none; }
+.sea[data-ring]:focus { outline: 2px solid var(--aloft-focus); outline-offset: -3px; }
+.canvas { display: block; width: 100%; height: 100%; }
+.overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--text-primary); }
+
+/* A point on the map; what stands there centres itself on it. */
+.anchor { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.anchor[hidden] { display: none; }
+.anchor > * { position: absolute; translate: -50% -50%; white-space: nowrap; }
+
+.isle,
+.place {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--aloft-line);
+  border-radius: var(--aloft-radius-sm);
+  background: var(--aloft-raised);
+  box-shadow: var(--aloft-shadow-raised);
+}
+.isle {
+  padding: 3px 12px;
+  font-family: var(--aloft-font-voice);
+  font-size: var(--aloft-type-subheading-size);
+  line-height: 1.35;
+}
+.isle[data-chosen] { border-color: var(--aloft-accent); box-shadow: inset 0 0 0 1px var(--aloft-accent), var(--aloft-shadow-float); }
+/* A named place: the dot is on the spot and the words run to the right of it. */
+.anchor > .place {
+  translate: -8px -50%;
+  padding: 1px 8px 1px 4px;
+  font-size: var(--aloft-type-caption-size);
+  font-weight: 500;
+  line-height: var(--aloft-type-caption-line);
+}
+.anchor[data-flip] > .place { flex-direction: row-reverse; translate: calc(8px - 100%) -50%; padding: 1px 4px 1px 8px; }
+.place i { width: 6px; height: 6px; border-radius: var(--aloft-radius-full); background: var(--aloft-ink); }
+
+.you { overflow: visible; filter: drop-shadow(0 1px 2px var(--aloft-scrim)); }
+.you circle { fill: color-mix(in oklab, var(--aloft-raised) 55%, transparent); stroke: var(--aloft-ink); stroke-width: 1.500; }
+.you path { fill: var(--aloft-accent); stroke: var(--aloft-raised); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+.dragon {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--aloft-raised);
+  /* A dot in every theme, so it is never taken for an echo. */
+  border-radius: 50%;
+  background: var(--aloft-ink);
+}
+.echo {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--aloft-ink);
+  background: var(--aloft-raised);
+  rotate: 45deg;
+}
+
+.zoom { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 2px; padding: 2px; border-radius: var(--aloft-radius-control); cursor: default; }
+/* Doubled to win over the sheet's plain list reset. */
+.legend.legend {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 3px 12px;
+  border: 1px solid var(--aloft-line);
+  border-radius: var(--aloft-radius-sm);
+  background: var(--aloft-raised);
+  color: var(--text-secondary);
+  font-size: var(--aloft-type-caption-size);
+  pointer-events: none;
+}
+.legend li { display: flex; align-items: center; gap: 7px; }
+
+.choose { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.islands.islands { display: flex; flex-wrap: wrap; gap: 8px; }
+.islands li { display: grid; align-content: start; justify-items: center; gap: 2px; }
+.islands button > span { display: inline-flex; align-items: center; gap: 7px; }
+.islands small { color: var(--text-secondary); font-size: var(--aloft-type-caption-size); font-weight: 600; }
+.go { display: flex; justify-content: flex-end; flex: none; }
+.go p { color: var(--text-secondary); line-height: var(--aloft-control-size, 36px); }
+
+.foot { display: flex; align-items: center; gap: 12px; padding-top: 12px; border-top: 1px solid var(--aloft-line); }
+.foot p { color: var(--text-secondary); }

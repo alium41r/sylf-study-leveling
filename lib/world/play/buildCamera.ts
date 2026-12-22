@@ -5,14 +5,21 @@ import type { CameraOptions } from "./camera";
 import type { InputState } from "./input";
 
 export interface BuildBounds { min: Vec3; max: Vec3; home: Vec3 }
+/** Points on the outline of what should be in view. */
+export type Subject = readonly Vec3[];
+/** The share of each side of the screen the interface leaves uncovered. */
+export interface Open { x: number; y: number }
 export interface BuildCamera {
   setMode(mode: "orbit" | "fly"): void;
   update(dt: number, input: InputState, options: CameraOptions): void;
   /** Frames a point with everything within `radius` of it in view. */
   focus(point: Vec3, radius: number): void;
-  reset(): void;
-  /** Takes over from whatever the camera shows now, looking at `point`. */
-  enterFrom(camera: PerspectiveCamera, point: Vec3): void;
+  /** A three quarter view of the whole subject, from the side `from` is on. */
+  frame(subject: Subject, from: Vec3, open: Open): void;
+  /** Keeps the framed subject whole when the uncovered area changes, unless the person has moved the camera since. */
+  refit(open: Open): void;
+  /** Takes over from whatever the camera shows now, framing `subject`. */
+  enterFrom(camera: PerspectiveCamera, subject: Subject, from: Vec3, open: Open): void;
   /** Remembers this view so the next one can blend in from it through `blendOut`. */
   leaveTo(camera: PerspectiveCamera): void;
   /** Call after the next camera has placed itself. False once the blend is over. */
@@ -21,7 +28,12 @@ export interface BuildCamera {
 
 const BLEND = 0.6;
 const MIN_DISTANCE = 3;
-const MAX_DISTANCE = 60;
+const MAX_DISTANCE = 90;
+const FRAME_PITCH = 0.66;
+/** Turned this far from square on, so two sides of the subject show. */
+const QUARTER = 0.5;
+const FILL = 0.92;
+const NEAREST_FRAME = 9;
 const DRAG_RATE = 0.006;
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -44,6 +56,8 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
   let distanceGoal = 22;
   let distance = distanceGoal;
   let blend = BLEND;
+  /** Set while the view is still the one `frame` chose. */
+  let framed: Subject | null = null;
 
   const limit = (point: Vector3, margin: number): void => {
     point.x = clamp(point.x, bounds.min.x - margin, bounds.max.x + margin);
@@ -73,6 +87,52 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
     target.position.lerpVectors(fromPosition, toPosition, k);
     target.quaternion.slerpQuaternions(fromRotation, toRotation, k);
     return blend < BLEND;
+  };
+
+  /**
+   * Aims at the middle of the subject as it appears from these angles, and returns how far back all of it fits. Judged point
+   * by point, since a box round an island is much bigger than the island.
+   */
+  const fit = (subject: Subject, open: Open): number => {
+    axes();
+    const tanV = Math.tan((camera.fov * Math.PI) / 360) * open.y * FILL;
+    const tanH = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * open.x * FILL;
+    let needed = NEAREST_FRAME;
+    // Each pass backs off far enough, then slides the aim so both margins match.
+    for (let pass = 0; pass < 3; pass++) {
+      needed = NEAREST_FRAME;
+      for (const point of subject) {
+        cursor.set(point.x, point.y, point.z).sub(goal);
+        const depth = cursor.dot(forward);
+        needed = Math.max(needed, Math.abs(cursor.dot(right)) / tanH - depth, Math.abs(cursor.dot(up)) / tanV - depth);
+      }
+      let left = Infinity, rightmost = -Infinity, low = Infinity, high = -Infinity;
+      for (const point of subject) {
+        cursor.set(point.x, point.y, point.z).sub(goal);
+        const depth = needed + cursor.dot(forward);
+        const x = cursor.dot(right) / depth;
+        const y = cursor.dot(up) / depth;
+        left = Math.min(left, x);
+        rightmost = Math.max(rightmost, x);
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+      goal.addScaledVector(right, ((left + rightmost) / 2) * needed).addScaledVector(up, ((low + high) / 2) * needed);
+    }
+    return Math.min(MAX_DISTANCE, needed);
+  };
+  const frame = (subject: Subject, from: Vec3, open: Open): void => {
+    mode = "orbit";
+    framed = subject;
+    goal.set(0, 0, 0);
+    for (const point of subject) goal.add(cursor.set(point.x, point.y, point.z));
+    goal.divideScalar(subject.length || 1);
+    const x = from.x - goal.x;
+    const z = from.z - goal.z;
+    if (x || z) yaw = Math.atan2(x, z) + QUARTER;
+    pitch = FRAME_PITCH;
+    distanceGoal = fit(subject, open);
+    limit(goal, 0);
   };
 
   const orbit = (dt: number, input: InputState, options: CameraOptions): void => {
@@ -140,31 +200,25 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
       const step = clamp(Number.isFinite(dt) ? dt : 0, 0, 0.1);
       if (mode === "fly") fly(step, input, options);
       else orbit(step, input, options);
+      const steered = input.moveX || input.moveY || input.zoom || input.middle.x || input.middle.y || input.right.x || input.right.y;
+      if (steered) framed = null;
       camera.rotation.set(-pitch, yaw, 0, "YXZ");
       applyBlend(step, camera, options.reducedMotion);
     },
     focus(point, radius) {
       mode = "orbit";
+      framed = null;
       goal.set(point.x, point.y, point.z);
       limit(goal, 0);
       distanceGoal = clamp((radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.1, MIN_DISTANCE, MAX_DISTANCE);
     },
-    reset() {
-      mode = "orbit";
-      goal.set(bounds.home.x, bounds.home.y, bounds.home.z);
-      yaw = 0.6;
-      pitch = 0.7;
-      distanceGoal = 22;
+    frame,
+    refit(open) {
+      if (framed && mode === "orbit") distanceGoal = fit(framed, open);
     },
-    enterFrom(source, point) {
+    enterFrom(source, subject, from, open) {
       beginBlend(source);
-      mode = "orbit";
-      forward.set(0, 0, -1).applyQuaternion(source.quaternion);
-      yaw = Math.atan2(-forward.x, -forward.z);
-      pitch = 0.65;
-      distanceGoal = 14;
-      goal.set(point.x, point.y, point.z);
-      limit(goal, 0);
+      frame(subject, from, open);
       snapOrbit();
     },
     leaveTo: beginBlend,

@@ -1,0 +1,283 @@
+/* World's shared parts. Everything comes from the theme's tokens. */
+
+/* ── The floating surface ──
+   Glass themes blur what is behind it. A live scene can be far brighter or darker than any app ground, so a second wash of
+   the raised colour keeps the ink readable over cloud and night alike. */
+.surface,
+.popover {
+  box-sizing: border-box;
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  line-height: var(--aloft-type-small-line);
+  border: max(1px, var(--aloft-border-float)) solid var(--glass-liquid-border);
+  border-radius: var(--aloft-radius-lg);
+  box-shadow: var(--aloft-shadow-float);
+}
+.surface {
+  background-color: var(--aloft-glass-fill);
+  background-image: var(--aloft-glass-sheen), linear-gradient(color-mix(in oklab, var(--aloft-raised) 68%, transparent) 0 0);
+  backdrop-filter: var(--aloft-glass-filter);
+  animation: rise var(--aloft-duration-lift) var(--aloft-ease-lift) backwards;
+}
+.surface[data-solid],
+:global([data-quality="low"]) .surface,
+:global(html[data-aloft-glass="solid"]) .surface {
+  background-color: var(--aloft-raised);
+  background-image: none;
+  backdrop-filter: none;
+}
+.surface[data-tone="caution"] {
+  border-color: var(--aloft-caution-mark);
+  box-shadow: inset 3px 0 0 var(--aloft-caution-mark), var(--aloft-shadow-float);
+}
+.surface[data-tone="critical"] {
+  border-color: var(--aloft-critical-mark);
+  box-shadow: inset 3px 0 0 var(--aloft-critical-mark), var(--aloft-shadow-float);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .surface {
+    background-color: var(--aloft-raised);
+    background-image: none;
+    backdrop-filter: none;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; translate: 0 var(--aloft-enter-travel); }
+}
+@keyframes fade {
+  from { opacity: 0; }
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--aloft-line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--aloft-radius-xs);
+  background: var(--aloft-sunken);
+  color: var(--text-primary);
+  font-family: var(--aloft-font-instrument);
+  font-size: var(--aloft-type-micro-size);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  font-size-adjust: 0.52;
+}
+
+/* ── Tip ── */
+.tipHost {
+  display: inline-flex;
+}
+.tip {
+  position: fixed;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 5px 9px;
+  border: 1px solid var(--aloft-line-strong);
+  border-radius: var(--aloft-radius-sm);
+  background: var(--aloft-raised);
+  box-shadow: var(--aloft-shadow-float);
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-caption-size);
+  font-weight: 500;
+  line-height: var(--aloft-type-caption-line);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+
+/* ── Tool ── */
+.tool.tool {
+  position: relative;
+  flex: none;
+  width: max(36px, var(--aloft-control-size, 36px));
+  min-height: max(36px, var(--aloft-control-size, 36px));
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+.tool.tool:hover:not(:disabled) {
+  background: var(--aloft-hover);
+  color: var(--text-primary);
+}
+.tool.tool[aria-pressed="true"] {
+  border-color: var(--aloft-accent-line);
+  background: var(--aloft-accent-wash);
+  color: var(--text-primary);
+}
+.tool > span {
+  display: inline-flex;
+}
+.tool .toolMark {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* ── Popover: opaque, since a grid of choices has to stay crisp ── */
+.popover {
+  position: fixed;
+  z-index: 1100;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  padding: 12px;
+  background: var(--aloft-raised);
+  animation: rise var(--aloft-duration-lift) var(--aloft-ease-lift) backwards;
+}
+
+/* ── Sheet ── */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  box-sizing: border-box;
+  padding: 16px;
+  pointer-events: auto;
+  animation: fade var(--aloft-duration-settle) var(--aloft-ease-settle);
+}
+.layer[data-side="center"] {
+  align-items: center;
+  justify-content: center;
+  background: var(--aloft-scrim);
+}
+/* Panels and letterboxes only shade their own edge, so the world stays alive beside them. */
+.layer[data-side="right"] {
+  justify-content: flex-end;
+  background: linear-gradient(270deg, var(--aloft-scrim), transparent 520px);
+}
+.layer[data-side="bottom"] {
+  align-items: flex-end;
+  justify-content: center;
+  background: linear-gradient(0deg, var(--aloft-scrim), transparent 340px);
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: 100%;
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-xl);
+  background: var(--aloft-raised);
+  box-shadow: var(--aloft-shadow-float);
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+  font-size: var(--aloft-type-small-size);
+  line-height: var(--aloft-type-small-line);
+  animation: rise var(--aloft-duration-lift) var(--aloft-ease-lift) backwards;
+}
+.sheet:focus-visible {
+  outline: none;
+}
+.layer[data-side="center"] .sheet {
+  width: 400px;
+}
+.layer[data-side="center"][data-wide] .sheet {
+  width: 920px;
+}
+/* A panel is only as tall as what it holds, and gives the rest back to the world. */
+.layer[data-side="right"] .sheet {
+  align-self: flex-start;
+  width: 400px;
+  animation-name: slide;
+}
+.layer[data-side="bottom"] .sheet {
+  width: 640px;
+  max-height: 46%;
+}
+@keyframes slide {
+  from { opacity: 0; translate: var(--aloft-enter-travel) 0; }
+}
+.sheetHead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 6px 22px;
+}
+.sheetHead h2 {
+  margin: 0;
+  font-size: var(--aloft-type-title-size);
+  line-height: var(--aloft-type-title-line);
+  letter-spacing: var(--aloft-type-title-tracking);
+}
+.sheetBody {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 22px 22px;
+}
+.sheetBody :where(p, h3, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+.sheetBody :where(ul, ol) {
+  list-style: none;
+}
+.sheetBody :where(h3) {
+  font-size: var(--aloft-type-subheading-size);
+  font-weight: 600;
+}
+
+:global([data-still]) .surface,
+:global([data-still]) .sheet,
+:global([data-still]) .popover {
+  animation-name: fade;
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface,
+  .layer .sheet,
+  .popover {
+    animation-name: fade;
+  }
+}
+
+/* ── Swatch ── */
+.swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: var(--aloft-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.swatch > span {
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--aloft-line-strong);
+  border-radius: max(0px, calc(var(--aloft-radius-sm) - 2px));
+}
+.swatch[aria-pressed="true"] {
+  border-color: var(--aloft-ink);
+}
+.swatch svg {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  box-sizing: content-box;
+  padding: 1px;
+  border-radius: var(--aloft-radius-full);
+  background: var(--aloft-inverse);
+  color: var(--aloft-inverse-on);
+}

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import type { WorldAccess } from "@/lib/world/ui/device";
 import { MIN_HEIGHT, MIN_WIDTH } from "@/lib/world/ui/device";
+import { Surface } from "./kit";
+import { Stage } from "./Stage";
 import styles from "../world.module.css";
 
 const WHY: Record<Exclude<WorldAccess, "ok">, { title: string; text: string }> = {
@@ -13,15 +15,15 @@ const WHY: Record<Exclude<WorldAccess, "ok">, { title: string; text: string }> =
 
 export function Unsupported({ reason }: { reason: Exclude<WorldAccess, "ok"> }) {
   return (
-    <div className={styles.screen} data-scroll>
-      <div className={styles.sheet}>
+    <Stage>
+      <Surface as="main" className={styles.card}>
         <p className={styles.muted}>Sylf World is a quiet set of floating islands where your study time becomes things you can build.</p>
         <h1 className={styles.title}>{WHY[reason].title}</h1>
         <p>{WHY[reason].text}</p>
         <div className={styles.row}>
-          <Link href="/dashboard" className={styles.primary}>Back to Home</Link>
+          <Link href="/dashboard" className={styles.linkEmphasis}>Back to Home</Link>
         </div>
-      </div>
-    </div>
+      </Surface>
+    </Stage>
   );
 }

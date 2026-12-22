@@ -11,11 +11,13 @@ import { createBuildCamera } from "../play/buildCamera";
 import type { CameraOptions } from "../play/camera";
 import type { InputState, KeyPress } from "../play/input";
 import { raycastGrids } from "../voxel/raycast";
-import { createViewport, type Insets } from "./view";
+import { lookedAt, wholeIsland } from "./subject";
+import type { Viewport } from "./view";
 
 interface BuilderOptions {
   canvas: HTMLCanvasElement;
   scene: THREE.Scene;
+  viewport: Viewport;
   camera: THREE.PerspectiveCamera;
   grid: VoxelGrid;
   base: Uint8Array;
@@ -38,7 +40,7 @@ const REACH = 200;
 const CENTRE: Vec3 = { x: HOME.origin.x + (HOME.nx * HOME.cell) / 2, y: 2, z: 0 };
 
 export function createBuilder(options: BuilderOptions) {
-  const { canvas, camera, grid } = options;
+  const { canvas, camera, grid, viewport } = options;
   const grids = [grid];
   const view = createBuildCamera(camera, {
     min: HOME.origin,
@@ -75,7 +77,8 @@ export function createBuilder(options: BuilderOptions) {
       },
     });
   let session = create(options.doc);
-  const viewport = createViewport(camera);
+  /** Where the person stood on entering, which "reset view" looks from again. */
+  const stood = new THREE.Vector3();
   const preview = createBuildPreview(grid);
   preview.group.visible = false;
   options.scene.add(preview.group);
@@ -166,7 +169,8 @@ export function createBuilder(options: BuilderOptions) {
     enter(player: Vec3): void {
       active = true;
       stale = true;
-      view.enterFrom(camera, player);
+      stood.set(player.x, player.y, player.z);
+      view.enterFrom(camera, lookedAt(grid, options.base, camera) ?? wholeIsland(grid), stood, viewport.open);
       view.setMode(session.ui.camera);
       session.enter();
       preview.group.visible = true;
@@ -177,7 +181,6 @@ export function createBuilder(options: BuilderOptions) {
       pressing = false;
       hasCursor = false;
       preview.group.visible = false;
-      viewport.drop();
       view.leaveTo(camera);
       blending = true;
       return true;
@@ -186,10 +189,10 @@ export function createBuilder(options: BuilderOptions) {
     blendOut(dt: number): void {
       if (blending) blending = view.blendOut(dt, camera, options.options.reducedMotion);
     },
-    update(dt: number): void {
+    /** `shifted` says the lens moved this frame, so what is under the pointer may have too. */
+    update(dt: number, shifted: boolean): void {
       const input = options.input();
       if (!input) return;
-      const shifted = viewport.update(dt);
       const { pointer: at } = input;
       // Zooming towards the cursor works from the middle of the view, wherever the insets have put it.
       const { nx, ny } = at;
@@ -216,11 +219,9 @@ export function createBuilder(options: BuilderOptions) {
         session.hover(null);
       }
     },
-    resize(width: number, height: number): void {
-      viewport.resize(width, height);
-    },
-    setInsets(insets: Insets): void {
-      viewport.setInsets(insets);
+    /** The uncovered area changed. */
+    refit(): void {
+      if (active) view.refit(viewport.open);
     },
     /** Where the thing in question is on the canvas. */
     anchor(what: "hover" | "selection" | "project"): ScreenAnchor | null {
@@ -237,7 +238,7 @@ export function createBuilder(options: BuilderOptions) {
     cursor: (): THREE.Vector3 | null => (active && hasCursor ? near : null),
     op(name: Parameters<WorldEngine["buildOp"]>[0]): void {
       if (name === "focus") return focus();
-      if (name === "reset-view") return view.reset();
+      if (name === "reset-view") return view.frame(wholeIsland(grid), stood, viewport.open);
       feedback(() => session.op(name));
       if (name === "rotate") options.play("rotate");
       if (name === "next-step" || name === "build-all") options.play("step-complete");

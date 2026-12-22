@@ -1,27 +1,30 @@
 "use client";
 
-import { AlertTriangle, Check, CircleDot, HardDrive, Loader, RotateCw, Split } from "lucide-react";
+import { AlertTriangle, HardDrive, RotateCw, Split } from "lucide-react";
+import { Button } from "@/app/components/aloft/ui";
 import type { SaveState, WorldEngine } from "@/lib/world/contracts";
 import { useWorld } from "../useWorld";
+import { Surface } from "./kit";
 import styles from "../world.module.css";
 
-const WORDS: Record<SaveState, { label: string; Icon: typeof Check }> = {
-  saved: { label: "Saved", Icon: Check },
-  saving: { label: "Saving", Icon: Loader },
-  unsaved: { label: "Not saved yet", Icon: CircleDot },
-  device: { label: "Saved on this device", Icon: HardDrive },
-  failed: { label: "Could not save", Icon: AlertTriangle },
-  conflict: { label: "Changed in another tab", Icon: Split },
+// Ordinary saving is silent. Only these need a person to know.
+const WORDS: Partial<Record<SaveState, { label: string; Icon: typeof HardDrive; tone: "caution" | "critical" }>> = {
+  device: { label: "Saved on this device", Icon: HardDrive, tone: "caution" },
+  failed: { label: "Could not save", Icon: AlertTriangle, tone: "critical" },
+  conflict: { label: "Changed in another tab", Icon: Split, tone: "critical" },
 };
 
 export function SaveBadge({ engine, className }: { engine: WorldEngine; className?: string }) {
   const save = useWorld(engine, (s) => s.save);
-  const { label, Icon } = WORDS[save];
+  const words = WORDS[save];
   return (
-    <div className={`${styles.save} ${className ?? ""}`} data-state={save}>
-      <span role="status"><Icon size={14} aria-hidden="true" />{label}</span>
-      {save === "failed" ? (
-        <button type="button" onClick={() => void engine.saveNow()}><RotateCw size={13} aria-hidden="true" />Retry</button>
+    <div className={className} role="status">
+      {words ? (
+        <Surface tone={words.tone} className={styles.save} data-solid>
+          <words.Icon size={15} aria-hidden="true" />
+          <span>{words.label}</span>
+          {save === "failed" ? <Button size="small" icon={<RotateCw aria-hidden="true" />} onClick={() => void engine.saveNow()}>Retry</Button> : null}
+        </Surface>
       ) : null}
     </div>
   );
@@ -32,13 +35,13 @@ export function ConflictCard({ engine }: { engine: WorldEngine }) {
   const save = useWorld(engine, (s) => s.save);
   if (save !== "conflict") return null;
   return (
-    <div className={styles.conflict} role="alertdialog" aria-labelledby="world-conflict" aria-describedby="world-conflict-text">
+    <Surface tone="caution" className={styles.conflict} role="alertdialog" aria-labelledby="world-conflict" aria-describedby="world-conflict-text" data-solid>
       <h2 id="world-conflict">Your island changed somewhere else</h2>
       <p id="world-conflict-text">Another tab or device saved it. Choose which version to keep.</p>
       <div className={styles.row}>
-        <button type="button" className={styles.primary} onClick={() => void engine.resolveConflict("mine")}>Keep this version</button>
-        <button type="button" className={styles.button} onClick={() => void engine.resolveConflict("theirs")}>Use the other one</button>
+        <Button variant="emphasis" onClick={() => void engine.resolveConflict("mine")}>Keep this version</Button>
+        <Button onClick={() => void engine.resolveConflict("theirs")}>Use the other one</Button>
       </div>
-    </div>
+    </Surface>
   );
 }

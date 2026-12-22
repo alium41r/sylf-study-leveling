@@ -19,6 +19,7 @@ export interface FollowCamera {
   snap(target: FollowTarget, solids: Solids): void;
 }
 
+const PULL_SPEED = 12;
 const BASE_FOV = 55;
 const MIN_DISTANCE = 2.2;
 const MAX_DISTANCE = 12;
@@ -211,7 +212,9 @@ export function createFollowCamera(camera: PerspectiveCamera): FollowCamera {
       if (hit > 0) soft = Math.min(soft, Math.max(0, hit - RADIUS));
     }
     const best = Math.min(goal, soft);
-    distance += (best - distance) * ease(best < distance ? 18 : 3.5, dt);
+    const move = (best - distance) * ease(best < distance ? 18 : 3.5, dt);
+    // A whisker's warning is eased in; only the line of sight itself (the hard limit) may pull the camera in at once.
+    distance += Math.max(move, -PULL_SPEED * dt);
     distance = Math.min(distance, hard);
 
     camera.position.set(ax + dx * distance, ay + dy * distance, az + dz * distance);

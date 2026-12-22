@@ -16,6 +16,8 @@ export interface AvatarMotion {
   accel: number;
   gliding: boolean;
   sitting: boolean;
+  /** How they sit: on a seat unless told otherwise, or cross legged on the floor. */
+  pose?: "chair" | "floor";
   /** Impact speed on the frame of landing, otherwise 0. */
   landed: number;
   gesture: "place" | "wave" | null;
@@ -29,6 +31,8 @@ export interface AvatarActor {
 }
 
 const HIP = 0.76;
+/** Hip height when sitting on the floor itself. */
+const CROSSED_HIP = 0.2;
 const KNEE = 0.43;
 const ANKLE = 0.11;
 const THIGH = HIP - KNEE;
@@ -282,6 +286,7 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
   const air = new Spring();
   const glide = new Spring();
   const sit = new Spring();
+  const cross = new Spring();
   const crouch = new Spring();
   const bank = new Spring();
   const lean = new Spring();
@@ -326,6 +331,7 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     const a = air.to(motion.grounded ? 0 : 1, motion.grounded ? 22 : 16, dt);
     const g = glide.to(gliding ? 1 : 0, 11, dt);
     const s = sit.to(sitting ? 1 : 0, 8, dt);
+    const c = cross.to(sitting && motion.pose === "floor" ? 1 : 0, 8, dt);
     const squat = clamp(crouch.to(0, 15, dt), -0.04, 0.22);
     const fall = fallPose.to(clamp(-vy / 9, -0.7, 1), 9, dt);
     const still = clamp(1 - w - a - s - g, 0, 1);
@@ -355,7 +361,7 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     const glance = gazeSpring.to(lookTarget * still, 5, dt) * calm;
 
     const hipY = lerp(HIP - lerp(walkDrop, runDrop, r) * w - squat, 0.48, s);
-    hips.position.set(weight * 0.028, hipY, s * 0.04);
+    hips.position.set(weight * 0.028, lerp(hipY, CROSSED_HIP, c), s * 0.04);
 
     for (const leg of legs) {
       const p = (phase + leg.offset) % 1;
@@ -401,8 +407,9 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
       knee = lerp(knee, -1.42, s);
       foot = lerp(foot, 0, s);
 
-      leg.thigh.rotation.set(hip, 0, -weight * 0.045 + leg.side * 0.07 * s);
-      leg.shin.rotation.x = knee;
+      // Cross legged: knees out to the sides, shins folded back in across each other.
+      leg.thigh.rotation.set(lerp(hip, 1.45, c), 0, -weight * 0.045 + leg.side * lerp(0.07 * s, 1.2, c));
+      leg.shin.rotation.set(lerp(knee, -0.1, c), 0, -leg.side * 2.55 * c);
       leg.foot.rotation.set(foot, 0, weight * 0.045 * (1 - a));
     }
 

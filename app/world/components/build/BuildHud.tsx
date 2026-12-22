@@ -1,127 +1,201 @@
 "use client";
 
-import { useState } from "react";
-import {
-  Box, Copy, Focus, Hammer, History, LayoutTemplate, LogOut, Mountain, MousePointer2, Move, PanelLeft, Redo2, RotateCw, Settings,
-  SlidersHorizontal, SquareDashed, Trash2, Undo2,
-} from "lucide-react";
-import type { BuildCategory, BuildUi, WorldEngine } from "@/lib/world/contracts";
-import { CATEGORIES } from "@/lib/world/ui/build";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Button, Callout } from "@/app/components/aloft/ui";
+import type { BuildCategory, WorldEngine } from "@/lib/world/contracts";
+import { BLUEPRINTS } from "@/lib/world/gen/blueprints";
+import { CATEGORIES, createQuiet, LAYOUT } from "@/lib/world/ui/build";
+import { assign, choose, loadHotbar, NARROW_SLOTS, saveHotbar, SLOTS, touch, type Bar, type Hotbar } from "@/lib/world/ui/hotbar";
 import { useWorld } from "../../useWorld";
-import { SaveBadge } from "../SaveBadge";
-import { Inspector } from "./Inspector";
-import { Library } from "./Library";
+import { Surface } from "../kit";
+import { ProjectCard, SelectionBar } from "./Anchored";
+import { EndCorner, IslandCorner } from "./Corners";
+import { CursorChip } from "./CursorChip";
+import { Dock } from "./Dock";
+import { Help } from "./Help";
+import { Hint } from "./Hint";
+import { hold, itemsFor } from "./items";
+import { Line } from "./Line";
+import { Shelf } from "./Shelf";
 import styles from "../../build.module.css";
-
-const RAIL: Record<BuildCategory, typeof Box> = { build: Hammer, terrain: Mountain, objects: Box, blueprints: LayoutTemplate };
 
 interface BuildHudProps {
   engine: WorldEngine;
+  userKey: string;
   onExit: () => void;
   onDraft: () => void;
   onSettings: () => void;
   onHistory: () => void;
 }
 
-export function BuildHud({ engine, onExit, onDraft, onSettings, onHistory }: BuildHudProps) {
-  const name = useWorld(engine, (s) => s.name);
-  const category = useWorld(engine, (s) => s.build.category);
-  const draft = useWorld(engine, (s) => s.build.draft);
-  const canUndo = useWorld(engine, (s) => s.build.canUndo);
-  const canRedo = useWorld(engine, (s) => s.build.canRedo);
-  const [library, setLibrary] = useState(true);
-  const [inspector, setInspector] = useState(true);
-  const both = library || inspector;
+const store = () => window.localStorage;
+const WIDE = "(min-width: 1200px)";
 
-  // `tip` is what appears on hover and focus: the name, then its key.
-  const icon = (label: string, Icon: typeof Box, run: () => void, extra: { disabled?: boolean; keys?: string; key?: string } = {}) => (
-    <button type="button" className={styles.key} aria-label={label} data-tip={extra.key ? `${label} (${extra.key})` : label}
-      aria-keyshortcuts={extra.keys} disabled={extra.disabled} onClick={run}>
-      <Icon size={19} aria-hidden="true" />
-    </button>
+function useSlotCount() {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = window.matchMedia?.(WIDE);
+      media?.addEventListener("change", listener);
+      return () => media?.removeEventListener("change", listener);
+    },
+    () => (window.matchMedia?.(WIDE).matches === false ? NARROW_SLOTS : SLOTS),
+    () => SLOTS,
   );
+}
+
+export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHistory }: BuildHudProps) {
+  const build = useWorld(engine, (s) => s.build);
+  const saved = useWorld(engine, (s) => s.savedBlueprints);
+  const visible = useSlotCount();
+  // How the shelf was opened decides where focus goes.
+  const [opened, setOpened] = useState<"keyboard" | "pointer" | null>(null);
+  const shelf = opened !== null;
+  const [pinned, setPinned] = useState(false);
+  const [help, setHelp] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [hotbar, setHotbar] = useState<Hotbar>(() => loadHotbar(store, userKey, BLUEPRINTS.map((entry) => entry.id)));
+  const aimed = useRef<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const { category, piece, block, camera } = build;
+
+  const list = useMemo(() => itemsFor(category, { piece, block }, saved), [category, piece, block, saved]);
+  const items = useMemo(() => new Map(list.map((item) => [item.id, item])), [list]);
+  // A slot whose design has gone is free again.
+  const bar: Bar = useMemo(() => ({ ...hotbar[category], slots: hotbar[category].slots.map((id) => (id && items.has(id) ? id : null)) }), [hotbar, category, items]);
+
+  useEffect(() => saveHotbar(store, userKey, hotbar), [userKey, hotbar]);
+  const change = (next: Bar) => setHotbar((all) => ({ ...all, [category]: next }));
+
+  const slot = (index: number) => {
+    const id = bar.slots[index];
+    if (!id) return;
+    change(touch(bar, index));
+    hold(engine, id);
+  };
+  const pick = (id: string) => {
+    change(choose(bar, id, visible));
+    hold(engine, id);
+    if (!pinned) setOpened(null);
+  };
+  const pickCategory = (next: BuildCategory) => engine.setBuild({ category: next, action: "place" });
+  const aim = useCallback((id: string | null) => {
+    aimed.current = id;
+  }, []);
+  const closeShelf = useCallback(() => setOpened(null), []);
+  // A click with no pointer behind it came from a key.
+  const toggleShelf = (how: "keyboard" | "pointer") => setOpened((open) => (open ? null : how));
+
+  // The interface owns the digits, C, H and the help key.
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (document.querySelector('[aria-modal="true"]')) return;
+    const target = event.target as HTMLElement | null;
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+    // Over a card, a digit keeps it at hand, even with the search field focused.
+    if (digit && shelf && aimed.current && !event.shiftKey && Number(digit) <= visible) {
+      event.preventDefault();
+      change(assign(bar, aimed.current, Number(digit) - 1));
+      return;
+    }
+    if (target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
+    const key = event.key.toLowerCase();
+    if (digit) {
+      const n = Number(digit) - 1;
+      if (event.shiftKey) {
+        if (n >= CATEGORIES.length) return;
+        pickCategory(CATEGORIES[n].id);
+      } else if (n >= visible) return;
+      else slot(n);
+    } else if (key === "c") toggleShelf("keyboard");
+    else if (key === "h") {
+      setHidden((now) => !now);
+      setOpened(null);
+    } else if (key === "?") setHelp(true);
+    else return;
+    event.preventDefault();
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  useQuietHands(root, camera === "fly");
+
+  // The camera centres its subject in what the chrome leaves free.
+  useLayoutEffect(() => {
+    const bottom = LAYOUT.edge + LAYOUT.dock.height + LAYOUT.gap + LAYOUT.line.height + (shelf ? LAYOUT.shelf.height : 0);
+    engine.setInsets(hidden ? { top: 0, right: 0, bottom: 0, left: 0 } : { top: LAYOUT.edge + LAYOUT.cornerLeft.height, right: 0, bottom, left: 0 });
+  }, [engine, shelf, hidden]);
+  useEffect(() => () => engine.setInsets({ top: 0, right: 0, bottom: 0, left: 0 }), [engine]);
 
   return (
-    <div className={styles.build}>
-      <div className={styles.corner}>
-        <button type="button" className={styles.key} aria-label={both ? "Hide panels" : "Show panels"} data-tip={both ? "Hide panels" : "Show panels"}
-          aria-pressed={!both} onClick={() => { setLibrary(!both); setInspector(!both); }}>
-          <PanelLeft size={19} aria-hidden="true" />
-        </button>
+    <div ref={root} className={styles.build} data-hidden={hidden || undefined} style={LAYOUT_VARS}>
+      <IslandCorner engine={engine} onDraft={onDraft} />
+      <EndCorner engine={engine} onExit={onExit} onSettings={onSettings} onHistory={onHistory} onHelp={() => setHelp(true)} onHide={() => { setHidden(true); setOpened(null); }} />
+
+      <SelectionBar engine={engine} />
+      <ProjectCard engine={engine} />
+
+      <div className={styles.bottom}>
+        {build.resumable ? (
+          <Surface data-solid className={`${styles.chrome} ${styles.resume}`}>
+            <Callout title="You left a draft here">
+              <span className={styles.row}>
+                <Button size="small" variant="emphasis" onClick={() => engine.buildOp("resume-draft")}>Continue</Button>
+                <Button size="small" variant="ghost" onClick={() => engine.buildOp("drop-draft")}>Discard</Button>
+              </span>
+            </Callout>
+          </Surface>
+        ) : hidden || shelf ? null : <Hint userKey={userKey} build={build} />}
+        {shelf ? (
+          <Shelf engine={engine} items={list} pinned={pinned} keyboard={opened === "keyboard"} onPin={() => setPinned(!pinned)} onClose={closeShelf} onPick={pick} onAim={aim} />
+        ) : build.resumable ? null : <Line engine={engine} onShelf={setOpened} />}
+        <div className={styles.chrome}>
+          <Dock engine={engine} bar={bar} items={items} visible={visible} shelf={shelf} onShelf={toggleShelf}
+            onSlot={slot} onAssign={(id, index) => change(assign(bar, id, index))} onCategory={pickCategory} />
+        </div>
       </div>
-      <header className={styles.bar}>
-        <div className={styles.barSide}>
-          <h1>{name}</h1>
-          <button type="button" className={styles.pill} data-draft={draft || undefined} aria-pressed={draft} onClick={onDraft}
-            title={draft ? "Draft: try anything, then keep or discard it" : "Start a draft to try things for free"}>
-            {draft ? <SquareDashed size={13} aria-hidden="true" /> : <Hammer size={13} aria-hidden="true" />}
-            {draft ? "Draft" : "Building"}
-          </button>
-        </div>
-        <div className={styles.barMiddle}>
-          {icon("Undo", Undo2, () => engine.undo(), { disabled: !canUndo, keys: "Control+Z Meta+Z", key: "Ctrl/⌘ Z" })}
-          {icon("Redo", Redo2, () => engine.redo(), { disabled: !canRedo, keys: "Control+Shift+Z Meta+Shift+Z", key: "Shift Ctrl/⌘ Z" })}
-          <SaveBadge engine={engine} className={styles.barSave} />
-        </div>
-        <div className={styles.barEnd}>
-          {icon("History", History, onHistory)}
-          {icon("Leave Build Mode", LogOut, onExit, { keys: "B", key: "B" })}
-          {icon("Settings", Settings, onSettings)}
-        </div>
-      </header>
 
-      <nav className={styles.rail} aria-label="Build categories">
-        {CATEGORIES.map((entry) => {
-          const Icon = RAIL[entry.id];
-          return (
-            <button key={entry.id} type="button" aria-pressed={category === entry.id}
-              onClick={() => {
-                if (category === entry.id) setLibrary((open) => !open);
-                else {
-                  engine.setBuild({ category: entry.id, action: "place" });
-                  setLibrary(true);
-                  setInspector(true);
-                }
-              }}>
-              <Icon size={21} aria-hidden="true" />
-              <span>{entry.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      {library ? <Library engine={engine} /> : null}
-      {inspector ? (
-        <Inspector engine={engine} onHide={() => setInspector(false)} />
-      ) : (
-        <button type="button" className={`${styles.key} ${styles.reveal}`} aria-label="Show inspector" title="Show inspector" onClick={() => setInspector(true)}>
-          <SlidersHorizontal size={19} aria-hidden="true" />
-        </button>
-      )}
-      <Strip engine={engine} />
+      <CursorChip engine={engine} />
+      {hidden ? <Surface data-solid className={styles.hiddenNote} role="status">Press H to bring the tools back</Surface> : null}
+      {help ? <Help onClose={() => setHelp(false)} /> : null}
     </div>
   );
 }
 
-function Strip({ engine }: { engine: WorldEngine }) {
-  const action = useWorld(engine, (s) => s.build.action);
-  const rot = useWorld(engine, (s) => s.build.rot);
-  const selected = useWorld(engine, (s) => !!s.build.selection);
-  const tool = (label: string, Icon: typeof Box, run: () => void, extra: { pressed?: boolean; disabled?: boolean; danger?: boolean; key?: string; keys?: string } = {}) => (
-    <button type="button" className={styles.key} data-danger={extra.danger || undefined} aria-label={label} data-tip={extra.key ? `${label} (${extra.key})` : label}
-      aria-keyshortcuts={extra.keys} aria-pressed={extra.pressed} disabled={extra.disabled} onClick={run}>
-      <Icon size={21} aria-hidden="true" />
-      <span aria-hidden="true">{label}</span>
-    </button>
-  );
-  return (
-    <div className={styles.strip} role="toolbar" aria-label="Editing tools">
-      {tool("Select", MousePointer2, () => engine.setBuild({ action: "select" }), { pressed: action === "select", key: "V", keys: "V" })}
-      {tool("Move", Move, () => engine.buildOp("move"), { disabled: !selected })}
-      {tool("Rotate", RotateCw, () => (selected ? engine.buildOp("rotate") : engine.setBuild({ rot: ((rot + 1) % 4) as BuildUi["rot"] })), { key: "R", keys: "R" })}
-      {tool("Duplicate", Copy, () => engine.buildOp("duplicate"), { disabled: !selected })}
-      {tool("Remove", Trash2, () => (selected ? engine.buildOp("delete") : engine.setBuild({ action: "remove" })), { pressed: action === "remove", danger: true, key: "X", keys: "X" })}
-      {tool("Frame", Focus, () => engine.buildOp("focus"), { key: "F", keys: "F" })}
-    </div>
-  );
+const LAYOUT_VARS = {
+  "--edge": `${LAYOUT.edge}px`, "--gap": `${LAYOUT.gap}px`,
+  "--dock-w": `${LAYOUT.dock.width}px`, "--dock-h": `${LAYOUT.dock.height}px`,
+  "--line-w": `${LAYOUT.line.width}px`, "--line-h": `${LAYOUT.line.height}px`,
+  "--corner-h": `${LAYOUT.cornerLeft.height}px`, "--left-w": `${LAYOUT.cornerLeft.width}px`, "--right-w": `${LAYOUT.cornerRight.width}px`,
+  "--shelf-w": `${LAYOUT.shelf.width}px`, "--shelf-h": `${LAYOUT.shelf.height}px`,
+} as React.CSSProperties;
+
+/** While the hands are on the world, the chrome steps out of the way. Set straight on the node: no render. */
+function useQuietHands(root: React.RefObject<HTMLDivElement | null>, flying: boolean) {
+  useEffect(() => {
+    const quiet = createQuiet((now) => {
+      if (root.current) root.current.dataset.quiet = now ? "true" : "";
+    });
+    const down = (event: PointerEvent) => {
+      if (event.target instanceof HTMLCanvasElement) quiet.press(event.clientX, event.clientY);
+    };
+    const move = (event: PointerEvent) => quiet.move(event.clientX, event.clientY);
+    const up = () => quiet.release();
+    // Leaving the window lets go of everything. Focus moving between controls does not.
+    const away = (event: FocusEvent) => {
+      if (event.target === window) quiet.release();
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      if (flying && !event.ctrlKey && !event.metaKey && !(event.target as HTMLElement).closest?.("input, textarea, [role=toolbar]")) quiet.fly(event.code, true);
+    };
+    const keyUp = (event: KeyboardEvent) => quiet.fly(event.code, false);
+    const listeners = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["blur", away], ["keydown", keyDown], ["keyup", keyUp]] as const;
+    for (const [type, listener] of listeners) window.addEventListener(type, listener as EventListener, true);
+    return () => {
+      for (const [type, listener] of listeners) window.removeEventListener(type, listener as EventListener, true);
+      quiet.dispose();
+    };
+  }, [root, flying]);
 }

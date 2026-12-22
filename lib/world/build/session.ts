@@ -9,10 +9,13 @@ import { costOfCells, overBudget } from "../economy";
 import { PIECES } from "../gen/pieces";
 import { PROP_DEFS } from "../props";
 import { applyDiff, decodeCells, encodeDiff } from "../voxel/codec";
+import type { Command } from "../ui/shortcuts";
 import { createJournal, type BuildState } from "./journal";
 import { buildPlan, nextStep, percentBuilt, placedDesign, placeProject, projectBox, remaining, type Remaining } from "./projects";
 import { deletePlan, duplicatePlan, pickProp, selectArea, selectionBox, selectionFoot, selectStructure, toBlueprint, transformPlan, type Selection } from "./selection";
 import { aimedCell, anchorCells, blockPlan, brushFootprint, createLedger, finish, inCells, isTerrain, newStroke, isletOutline, objectPlan, piecePlan, propProblem, REASONS, RESOURCES, shortOf, terrainPlan, within, type Aim, type Box, type Footprint, type Plan, type TerrainStroke, type ToolContext } from "./tools";
+
+export { matchShortcut, SHORTCUTS, type Command, type Shortcut } from "../ui/shortcuts";
 
 export type BuildOp = Parameters<WorldEngine["buildOp"]>[0];
 export type BuildPatch = Parameters<WorldEngine["setBuild"]>[0];
@@ -28,34 +31,6 @@ const NEARLY = 0.9;
 const CHARS_PER_CHANGE = 16;
 /** Room in the saved document for the name, the look, echoes and guide steps, which the session does not hold. */
 const DOC_RESERVE = 4000;
-
-export type Command =
-  | { type: "category"; category: BuildUi["category"] }
-  | { type: "action"; action: BuildUi["action"] }
-  | { type: "brush"; by: number }
-  | { type: "undo" | "redo" | "rotate" | "pick" | "snap" | "delete" | "cancel" };
-export interface Shortcut { key: string; mod?: boolean; shift?: boolean; command: Command }
-
-export const SHORTCUTS: readonly Shortcut[] = [
-  { key: "r", command: { type: "rotate" } },
-  { key: "q", command: { type: "pick" } },
-  { key: "x", command: { type: "action", action: "remove" } },
-  { key: "v", command: { type: "action", action: "select" } },
-  { key: "g", command: { type: "snap" } },
-  { key: "[", command: { type: "brush", by: -0.5 } },
-  { key: "]", command: { type: "brush", by: 0.5 } },
-  { key: "z", mod: true, command: { type: "undo" } },
-  { key: "z", mod: true, shift: true, command: { type: "redo" } },
-  { key: "delete", command: { type: "delete" } },
-  { key: "backspace", command: { type: "delete" } },
-  { key: "escape", command: { type: "cancel" } },
-];
-
-export function matchShortcut(event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }): Command | null {
-  const key = event.key.toLowerCase();
-  const mod = event.ctrlKey || event.metaKey;
-  return SHORTCUTS.find((entry) => entry.key === key && !!entry.mod === mod && (!entry.mod || !!entry.shift === event.shiftKey))?.command ?? null;
-}
 
 /**
  * Walks saved runs as far as they can be read. Unlike the codec's strict reader it carries on past a block it does not

@@ -5,6 +5,7 @@ import { PROP_DEFS, propModel } from "@/lib/world/props";
 import { meshGrid } from "@/lib/world/voxel/mesh";
 
 const KINDS = Object.keys(PROP_DEFS) as PropKind[];
+const LIBRARY: PropKind[] = ["armchair", "sofa", "stool", "floor-cushion", "carrel", "table-small", "table-round", "table-long", "table-low", "bookcase-tall", "bookcase-tall-b", "bookcase-tall-c", "bookcase-low", "floor-lamp", "book-cart", "globe"];
 
 /** Every filled cell, as its minimum corner in metres from the foot. */
 function cells(grid: VoxelGrid): { x: number; y: number; z: number; block: number }[] {
@@ -51,12 +52,13 @@ describe("props", () => {
 
   it.each(KINDS)("%s glows only when it declares a light", (kind) => {
     const glows = cells(propModel(kind)).some((c) => BLOCKS[c.block]?.glow);
-    expect(glows).toBe(!!PROP_DEFS[kind].light);
+    // Carrels stand in rows, so their lamps glow without spending a real light each.
+    expect(glows).toBe(!!PROP_DEFS[kind].light || kind === "carrel");
   });
 
   it.each(KINDS)("%s stays within its triangle budget", (kind) => {
     const triangles = meshGrid(propModel(kind))!.index.length / 3;
-    const budget = kind === "golden-tree" ? 14000 : kind.startsWith("cherry") || kind.startsWith("tree") ? 6000 : kind === "flowers" || kind === "grass-tuft" ? 300 : kind === "fountain" ? 2000 : 1500;
+    const budget = LIBRARY.includes(kind) ? (kind.startsWith("bookcase-tall") || kind === "table-long" ? 1500 : kind === "globe" ? 900 : 700) : kind === "golden-tree" ? 14000 : kind.startsWith("cherry") || kind.startsWith("tree") ? 6000 : kind === "flowers" || kind === "grass-tuft" ? 300 : kind === "fountain" ? 2000 : 1500;
     expect(triangles).toBeLessThanOrEqual(budget);
   });
 
@@ -81,6 +83,41 @@ describe("props", () => {
     expect(size("fence").x).toBe(2);
   });
 
+  it("puts seats and table tops where the sitting pose expects them", () => {
+    const surface = (kind: PropKind, x: number, z: number) => {
+      const grid = propModel(kind);
+      const column = cells(grid).filter((c) => c.x <= x && x < c.x + grid.cell && c.z <= z && z < c.z + grid.cell);
+      return Math.max(...column.map((c) => c.y + grid.cell));
+    };
+    for (const kind of ["armchair", "stool"] as const) expect(surface(kind, 0, 0.05)).toBeCloseTo(0.45);
+    expect(surface("sofa", -0.42, 0.05)).toBeCloseTo(0.45);
+    expect(surface("sofa", 0.42, 0.05)).toBeCloseTo(0.45);
+    expect(surface("chair", 0, 0.05)).toBeCloseTo(0.5);
+    expect(surface("floor-cushion", 0, 0)).toBeCloseTo(0.125);
+    for (const kind of ["table-small", "carrel"] as const) expect(surface(kind, 0.2, 0.3)).toBeGreaterThanOrEqual(0.75);
+    expect(surface("table-long", 0.9, 0.5)).toBeCloseTo(0.75);
+    expect(surface("table-low", 0, 0)).toBeCloseTo(0.375);
+  });
+
+  it("makes bookcases exactly 1.5 metres wide with flat ends, so they tile", () => {
+    for (const kind of ["bookcase-tall", "bookcase-tall-b", "bookcase-tall-c", "bookcase-low"] as const) {
+      expect(size(kind).x).toBe(1.5);
+      const grid = propModel(kind);
+      const edge = (x: number) => cells(grid).filter((c) => Math.abs(c.x - x) < 0.01).map((c) => `${c.y},${c.z}`).sort();
+      expect(edge(-0.75).length).toBeGreaterThan(0);
+      expect(edge(-0.75)).toEqual(edge(0.625));
+    }
+    expect(size("bookcase-tall").top).toBeGreaterThanOrEqual(3.4);
+  });
+
+  it("gives the three tall cases one frame and three arrangements of books", () => {
+    const [a, b, c] = (["bookcase-tall", "bookcase-tall-b", "bookcase-tall-c"] as const).map((kind) => propModel(kind));
+    expect([b.nx, b.ny, b.nz, c.nx, c.ny, c.nz]).toEqual([a.nx, a.ny, a.nz, a.nx, a.ny, a.nz]);
+    expect(b.data).not.toEqual(a.data);
+    expect(c.data).not.toEqual(a.data);
+    expect(c.data).not.toEqual(b.data);
+  });
+
   it("gives the landmark tree its height and the lamps their light", () => {
     expect(size("golden-tree").top).toBeGreaterThanOrEqual(11);
     expect(size("golden-tree").x).toBeGreaterThanOrEqual(11);
@@ -90,6 +127,6 @@ describe("props", () => {
 
   it("keeps the authored landmarks out of the player's catalogue", () => {
     const authored = KINDS.filter((kind) => !PROP_DEFS[kind].cost);
-    expect(authored.sort()).toEqual(["arrival-anchor", "echo-stone", "golden-tree", "stall"]);
+    expect(authored.sort()).toEqual(["arrival-anchor", "bookcase-tall-b", "bookcase-tall-c", "echo-stone", "golden-tree", "stall"]);
   });
 });

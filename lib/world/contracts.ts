@@ -34,6 +34,8 @@ export type PropKind =
   | "golden-tree" | "cherry-large" | "cherry-small" | "tree-round" | "tree-tall" | "bush" | "bush-flower" | "flowers" | "grass-tuft" | "mossy-rock" | "boulder"
   // Furniture and decoration
   | "bench" | "lantern-post" | "fence" | "planter" | "pots" | "crate" | "barrel" | "signpost" | "pillar" | "fountain" | "stall" | "desk" | "bookshelf" | "chair" | "bed" | "rug"
+  // Library furniture
+  | "armchair" | "sofa" | "stool" | "floor-cushion" | "carrel" | "table-small" | "table-round" | "table-long" | "table-low" | "bookcase-tall" | "bookcase-tall-b" | "bookcase-tall-c" | "bookcase-low" | "floor-lamp" | "book-cart" | "globe"
   // World
   | "torii" | "well" | "echo-stone" | "arrival-anchor" | "lily";
 
@@ -60,7 +62,9 @@ export interface WaterBody { id: string; kind: "pool" | "fall" | "stream"; x0: n
 export interface AirColumn { id: string; x: number; z: number; radius: number; bottom: number; top: number; to: IslandId }
 
 export type InteractKind = "echo" | "study-desk" | "sign" | "bench" | "dragon" | "anchor" | "market-board" | "dock" | "shrine";
-export interface Interactable { id: string; kind: InteractKind; x: number; y: number; z: number; radius: number; prompt: string; title?: string; text?: string }
+/** Exactly where one person sits: x and z under them, y the floor under the seat, and the way they face. On "floor" they sit cross-legged. */
+export interface SeatSpot { x: number; y: number; z: number; yaw: number; pose?: "chair" | "floor" }
+export interface Interactable { id: string; kind: InteractKind; x: number; y: number; z: number; radius: number; prompt: string; title?: string; text?: string; seat?: SeatSpot }
 
 export interface IslandBuild {
   id: IslandId;
@@ -204,6 +208,11 @@ export interface WorldUiState {
 export interface ScreenAnchor { x: number; top: number; bottom: number }
 
 /** Everything the interface can ask of the running world. */
+/** A top-down picture. Its north-west corner is at (x, z) in metres, north is up, and each pixel covers `metres` square. */
+export interface MapPicture { island: IslandId; x: number; z: number; width: number; height: number; metres: number; rgba: Uint8ClampedArray<ArrayBuffer>; version: number }
+/** Yaw as elsewhere: radians about y, 0 faces -z (north). */
+export interface Whereabouts { x: number; z: number; yaw: number; dragon: { x: number; z: number } | null }
+
 export interface WorldEngine {
   getState(): WorldUiState;
   subscribe(listener: () => void): () => void;
@@ -237,6 +246,13 @@ export interface WorldEngine {
   anchor(what: "hover" | "selection" | "project"): ScreenAnchor | null;
   /** The parts of the canvas the interface covers, in CSS pixels: the build camera centres its subject in what is left. */
   setInsets(insets: { top: number; right: number; bottom: number; left: number }): void;
+  /**
+   * An island seen from straight above, drawn from its real blocks, props and water, with the person's own changes on
+   * home. Null until that island has been made. The same object comes back until something on the island changes.
+   */
+  mapOf(island: IslandId): MapPicture | null;
+  /** Where the person and the dragon are, for the map's markers. Cheap enough to read every frame; the object is reused. */
+  whereabouts(): Whereabouts | null;
   /** Development only: a picture from a fixed viewpoint. */
   look?(from: Vec3, at: Vec3): void;
 }

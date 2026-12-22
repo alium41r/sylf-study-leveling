@@ -29,6 +29,7 @@ function fake(patch: Partial<WorldUiState> = {}) {
     getState: () => state,
     subscribe: (listener: () => void) => (listeners.add(listener), () => listeners.delete(listener)),
     start: vi.fn(async () => {}), dispose: vi.fn(), setPaused: vi.fn(), interact: vi.fn(), closeDialog: vi.fn(), travel: vi.fn(),
+    setSettings: vi.fn(), setAvatar: vi.fn(), rename: vi.fn(), unstick: vi.fn(), setInsets: vi.fn(), anchor: vi.fn(() => null), mapOf: vi.fn(() => null), whereabouts: vi.fn(() => null), setBuild: vi.fn(),
     enterBuild: vi.fn(), saveNow: vi.fn(async () => {}), resolveConflict: vi.fn(async () => {}),
   };
   const set = (next: Partial<WorldUiState>) => act(() => {
@@ -51,27 +52,111 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const bag = { earth: 1200, timber: 30, stone: 20, lumen: 4 };
+const guide = [
+  { id: "a", label: "Walk to the golden tree", hint: "Take the stairs.", done: true },
+  { id: "b", label: "Greet your dragon", hint: "Stand close and interact.", done: false },
+];
+const after = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
 describe("the explore view", () => {
-  it("reflects the world's state", () => {
+  it("shows little until there is something to say", () => {
+    vi.useFakeTimers();
     const world = fake();
     show(world);
     expect(screen.getByText("Dawnreach")).toBeInTheDocument();
-    expect(screen.getByText("Saved")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Materials you have" })).toHaveTextContent("1,200");
+    after(3000);
+    expect(screen.queryByText("Dawnreach")).not.toBeInTheDocument();
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Materials you have" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Build" })).not.toBeInTheDocument();
-    world.set({ island: "home", prompt: { id: "a", text: "Sit on the bench" }, save: "device" });
+
+    world.set({ bag: { ...bag, earth: 1300 } });
+    expect(screen.getByRole("list", { name: "Materials you have" })).toHaveTextContent("1,300");
+    after(4000);
+    expect(screen.queryByRole("list", { name: "Materials you have" })).not.toBeInTheDocument();
+
+    world.set({ island: "home", prompt: { id: "a", text: "Sit on the bench" } });
     expect(screen.getByText("Aurelia")).toBeInTheDocument();
-    expect(screen.getByText("Saved on this device")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Sit on the bench/ }));
     expect(world.engine.interact).toHaveBeenCalled();
     press("b");
     expect(world.engine.enterBuild).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("lets at most two things speak at once, the save problem first", () => {
+    vi.useFakeTimers();
+    const world = fake({ island: "home", guide, save: "device", toast: { id: 1, text: "You found an echo", tone: "good" } });
+    show(world);
+    const steps = () => screen.queryByRole("region", { name: "First steps" });
+    expect(screen.getByText("Saved on this device")).toBeInTheDocument();
+    expect(screen.queryByText("You found an echo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Aurelia")).not.toBeInTheDocument();
+    expect(steps()).not.toBeInTheDocument();
+    after(4000);
+    expect(screen.getByText("You found an echo")).toBeInTheDocument();
+    expect(screen.queryByText("Aurelia")).not.toBeInTheDocument();
+    after(5000);
+    // The toast has had its time, so the island's name takes its turn, and the steps wait behind it.
+    expect(screen.getByText("Aurelia")).toBeInTheDocument();
+    world.set({ save: "saved" });
+    expect(steps()).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("keeps first steps to one line, opens them on demand and remembers when they are dismissed", () => {
+    vi.useFakeTimers();
+    show(fake({ guide }));
+    after(3000);
+    const line = screen.getByRole("button", { name: /Greet your dragon/ });
+    expect(line).toHaveTextContent("1/2");
+    expect(screen.queryByText("Stand close and interact.")).not.toBeInTheDocument();
+    fireEvent.click(line);
+    expect(screen.getByText("Stand close and interact.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hide first steps" }));
+    expect(screen.queryByRole("region", { name: "First steps" })).not.toBeInTheDocument();
+    expect(localStorage.getItem("sylf:world:7:steps-hidden")).toBe("1");
+    vi.useRealTimers();
+  });
+
+  it("opens the journal and the wardrobe, and asks the camera for room beside them", () => {
+    const world = fake({ echoes: ["echo-1"], guide });
+    show(world);
+    press("j");
+    expect(screen.getByRole("dialog", { name: "Journal" })).toHaveTextContent("1,200");
+    expect(world.engine.setInsets).toHaveBeenLastCalledWith(expect.objectContaining({ right: 432 }));
+    press("Escape");
+    expect(world.engine.setInsets).toHaveBeenLastCalledWith(expect.objectContaining({ right: 0 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Wardrobe" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Long/ }));
+    expect(world.engine.setAvatar).toHaveBeenLastCalledWith(expect.objectContaining({ hairStyle: 2 }));
+    fireEvent.click(screen.getByRole("radio", { name: "Clothes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tunic: Teal" }));
+    expect(world.engine.setAvatar).toHaveBeenLastCalledWith(expect.objectContaining({ tunic: 0x6f98a0 }));
+    fireEvent.click(screen.getByRole("radio", { name: "Names" }));
+    fireEvent.change(screen.getByLabelText("Your dragon's name"), { target: { value: "Moss" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Rename" })[0]);
+    expect(world.engine.rename).toHaveBeenCalledWith({ dragon: "Moss" });
+  });
+
+  it("travels from the map", () => {
+    const world = fake();
+    show(world);
+    press("m");
+    expect(screen.getByRole("button", { name: "Dawnreach" })).toHaveAttribute("aria-current", "location");
+    fireEvent.click(screen.getByRole("button", { name: "Market Isle" }));
+    expect(world.engine.travel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Go to Market Isle" }));
+    expect(world.engine.travel).toHaveBeenCalledWith("market");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("opens one thing per Escape, holds focus, gives it back and pauses the world", () => {
     const world = fake();
     show(world);
-    const menu = screen.getByRole("button", { name: "Leave or open the menu" });
+    const menu = screen.getByRole("button", { name: "Menu" });
     menu.focus();
     press("Escape");
     expect(screen.getByRole("dialog", { name: "Paused" })).toHaveAttribute("aria-modal", "true");
@@ -79,8 +164,7 @@ describe("the explore view", () => {
     expect(resume).toHaveFocus();
     expect(world.engine.setPaused).toHaveBeenLastCalledWith(true);
 
-    // The HUD has its own Settings button; the menu's comes after it.
-    fireEvent.click(screen.getAllByRole("button", { name: "Settings" }).at(-1)!);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
     press("Escape");
     expect(screen.queryByRole("dialog", { name: "Settings" })).not.toBeInTheDocument();
@@ -151,7 +235,7 @@ describe("the engine's life", () => {
     mocks.loadEngine.mockResolvedValue(() => (worlds.push(fake()), worlds.at(-1)!.typed));
     const load = { doc: null, revision: 0, player: { name: "M", level: 1, rank: "E", studyMinutes: 0 }, allowance: { earth: 1, timber: 1, stone: 1, lumen: 1 } };
     const view = render(<StrictMode><PlayView load={load} userKey="7" settings={{ ...DEFAULT_SETTINGS }} session={null} onGate={vi.fn()} /></StrictMode>);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Leave or open the menu" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument());
     expect(document.querySelectorAll("canvas")).toHaveLength(1);
     view.unmount();
     expect(worlds.length).toBeGreaterThan(0);

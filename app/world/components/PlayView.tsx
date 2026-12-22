@@ -100,13 +100,11 @@ export default function PlayView({ load: first, userKey, settings, session, onGa
     <>
       <div ref={host} className={styles.canvasHost} />
       {failed === run.attempt ? (
-        <div className={styles.cover}>
-          <Notice title="The world did not open" action={{ label: "Try again", run: () => { setFailed(null); void reload(); } }}>
-            The 3D part of Sylf World could not be started. Check your connection, then try again.
-          </Notice>
-        </div>
+        <Notice title="The world did not open" action={{ label: "Try again", run: () => { setFailed(null); void reload(); } }}>
+          The 3D part of Sylf World could not be started. Check your connection, then try again.
+        </Notice>
       ) : !engine ? (
-        <div className={styles.cover}><Waiting label="Getting ready" /></div>
+        <Waiting label="Getting ready" />
       ) : (
         <WorldInterface
           key={run.attempt}

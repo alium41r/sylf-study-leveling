@@ -9,38 +9,37 @@ import { parseLook } from "./actors/looks";
 import { createWorldAudio, type AmbienceFrame } from "./audio";
 import { defaultBuildUi } from "./build/session";
 import { clearBackup, loadWorld, readBackup, reconcile, saveWorld, writeBackup } from "./client";
-import { ISLAND_NAMES, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type Vec3, type VoxelGrid, type WorldDoc, type WorldEngine, type WorldLoad, type WorldSettings, type WorldUiState } from "./contracts";
+import { ISLAND_NAMES, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type SeatSpot, type Vec3, type VoxelGrid, type Whereabouts, type WorldDoc, type WorldEngine, type WorldLoad, type WorldSettings, type WorldUiState } from "./contracts";
 import { DOC_LIMITS, GUIDE_STEPS, defaultDoc, parseWorldDoc } from "./doc";
 import { allowance, balance, bill } from "./economy";
+import { chunkSize, type MadeIsland } from "./engine/islands";
+import { createIslandLoader } from "./engine/loader";
+import { createMaps } from "./engine/maps";
+import { createViewport } from "./engine/view";
 import { createBuilder, type Builder } from "./engine/build";
-import { STATIC_CHUNK, createChunkRenderer } from "./engine/chunks";
+import { createChunkRenderer } from "./engine/chunks";
 import { createColumnEffects } from "./engine/columns";
 import { clearDraft, readDraft, writeDraft } from "./engine/drafts";
 import { clearTheView, createArrivalFraming } from "./engine/framing";
-import { blockUnder, footfall, islandAt, seatFor, stepSound } from "./engine/explore";
+import { blockUnder, footfall, islandAt, seatFor, standSpot, stepSound } from "./engine/explore";
 import { createPropRenderer, lampsOf, solidBoxes } from "./engine/props";
 import { PRESETS, createQualityGovernor } from "./engine/quality";
 import { createSaver } from "./engine/saver";
 import { createStore } from "./engine/store";
 import { BLUEPRINTS } from "./gen/blueprints";
-import { buildDawnreach } from "./gen/dawnreach";
-import { buildHome } from "./gen/home";
-import { buildLibrary } from "./gen/library";
-import { buildMarket } from "./gen/market";
 import { createFollowCamera } from "./play/camera";
 import { createController, type ControllerEnv, type MoveIntent } from "./play/controller";
 import { createInput, type Input, type KeyPress } from "./play/input";
 import { pickInteractable } from "./play/interact";
 import { createEnvironment, type Environment } from "./render/environment";
 import type { LampPoint } from "./render/lighting";
-import { CHUNK } from "./voxel/mesh";
 import { groundBelow, isClear, type SolidBox, type Solids } from "./voxel/physics";
 import { raycastGrids } from "./voxel/raycast";
 
 export interface WorldEngineOptions { load: WorldLoad; settings: WorldSettings; userKey: string }
 
 type LowerIsland = "library" | "market";
-const LOWER: Record<LowerIsland, () => IslandBuild> = { library: buildLibrary, market: buildMarket };
+const LOWER: readonly LowerIsland[] = ["library", "market"];
 /** Invisible walls across the stair heads until the island below is there to walk down to. */
 const BARRIERS: Record<LowerIsland, SolidBox> = {
   library: { x0: -25, y0: -1, z0: 29, x1: -19, y1: 4, z1: 29.5 },
@@ -164,8 +163,18 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   };
   const homeProps = (): PlacedProp[] => builder?.session.props() ?? [];
   const controller = createController(solids, environment.arrival);
+  const maps = createMaps((id) => {
+    const build = builds.get(id);
+    // Home as it stands: the live ground, and the person's objects.
+    return build && id === "home" ? { ...build, props: homeProps() } : (build ?? null);
+  });
+  const where: Whereabouts = { x: 0, z: 0, yaw: 0, dragon: null };
+  const companion = { x: 0, z: 0 };
   const follow = createFollowCamera(camera);
-  const framing = createArrivalFraming(camera, follow);
+  const framing = createArrivalFraming(follow);
+  const viewport = createViewport(camera);
+  /** How far the person has turned to face whoever is looking, from 0 to 1. */
+  let facing = 0;
 
   /** Everything that depends on where objects stand: collisions and lamps. */
   /** One cell at a time to the chunk renderer, without an array for each. */
@@ -178,16 +187,18 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       for (const prop of standing) solidBoxes(prop, solids.boxes);
       lampsOf(standing, lamps);
     }
-    for (const id of Object.keys(BARRIERS) as LowerIsland[]) if (!builds.has(id)) solids.boxes.push(BARRIERS[id]);
+    for (const id of LOWER) if (!builds.has(id)) solids.boxes.push(BARRIERS[id]);
     cameraSolids.boxes.length = 0;
     for (const box of solids.boxes) if (Math.min(box.x1 - box.x0, box.z1 - box.z0) >= THIN) cameraSolids.boxes.push(box);
     env?.setLamps(lamps);
   };
 
-  const addIsland = (build: IslandBuild): void => {
+  const addIsland = ({ build, meshes, map }: MadeIsland): void => {
     builds.set(build.id, build);
-    for (const grid of build.grids) {
-      chunks.add(grid, build.id === "home" ? CHUNK : STATIC_CHUNK);
+    if (map) maps.keep(build.id, map);
+    if (build.id === "home") maps.props(homeProps());
+    for (const [i, grid] of build.grids.entries()) {
+      chunks.add(grid, chunkSize(build.id), meshes?.[i]);
       solids.grids.push(grid);
     }
     props.set(build.id, build.id === "home" ? homeProps() : build.props);
@@ -198,8 +209,12 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     refreshProps();
   };
 
-  const loadLower = (id: LowerIsland): void => {
-    if (!builds.has(id)) addIsland(LOWER[id]());
+  const islands = createIslandLoader();
+  const loadLower = async (id: LowerIsland): Promise<void> => {
+    const made = await islands.load(id);
+    if (disposed || dead || builds.has(id)) return;
+    addIsland(made);
+    redraw();
   };
 
   /* ── Saving ── */
@@ -315,7 +330,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   /* ── Exploring ── */
   const dragonSpot: Interactable = { id: "dragon", kind: "dragon", x: 0, y: -999, z: 0, radius: 2, prompt: "" };
   let current: Interactable | null = null;
-  let seated: { x: number; y: number; z: number; yaw: number } | null = null;
+  let seated: SeatSpot | null = null;
+  /** Where they were standing when they sat down. */
+  const satFrom: Vec3 = { x: 0, y: 0, z: 0 };
   let island: IslandId = "dawnreach";
   let walked = 0;
   let wasGliding = false;
@@ -325,6 +342,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const sit = (item: Interactable): void => {
     const at = islandAt(item);
     seated = seatFor(item, at === "home" ? homeProps() : (builds.get(at)?.props ?? []));
+    Object.assign(satFrom, controller.position);
+    controller.motion.pose = seated.pose;
     controller.sit(seated);
   };
 
@@ -372,6 +391,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     controller.teleport(spot.x, spot.y, spot.z, spot.yaw);
     seated = null;
     framing.arrive(to, target(), cameraSolids);
+    viewport.update(1, framing.lift);
     // The companion waits ahead and to the right, out of the view.
     const fx = -Math.sin(spot.yaw);
     const fz = -Math.cos(spot.yaw);
@@ -384,12 +404,20 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const travel = (to: IslandId): void => {
     if (store.get().phase !== "ready") return;
     if (store.get().mode === "build" && !exitBuild()) return toast("Keep or discard your draft first.", "warn");
-    fade(() => {
-      if (to === "library" || to === "market") loadLower(to);
-      // The screen is dark, so the whole island can be built at once.
-      chunks.process(Infinity, camera.position);
-      if (builds.has(to)) arrive(to);
-    });
+    const leave = (): void =>
+      fade(() => {
+        // The screen is dark, so anything still waiting to be meshed can be built at once.
+        chunks.process(Infinity, camera.position);
+        arrive(to);
+      });
+    if (builds.has(to)) leave();
+    else if (to === "library" || to === "market") {
+      void loadLower(to)
+        .then(() => {
+          if (builds.has(to)) leave();
+        })
+        .catch(() => toast(`${ISLAND_NAMES[to]} could not be raised. Try again.`, "warn"));
+    }
   };
 
   const intent: MoveIntent = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw: 0 };
@@ -408,8 +436,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     controller.update(dt, fading ? still : intent, environment);
     const { motion, position } = controller;
     if (seated && !motion.sitting) {
-      // Stand up in front of the seat, not inside it.
-      controller.teleport(seated.x - Math.sin(seated.yaw) * 0.75, seated.y + 0.05, seated.z - Math.cos(seated.yaw) * 0.75, seated.yaw);
+      // Stand up on free floor, not inside the furniture.
+      const spot = standSpot(solids, seated, satFrom);
+      controller.teleport(spot.x, spot.y + 0.02, spot.z, seated.yaw);
       seated = null;
     }
     if (controller.fell)
@@ -476,7 +505,6 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     current = null;
     seated = null;
     avatar!.group.visible = true;
-    framing.drop();
     builder.enter(controller.position);
     complete("open-build");
   };
@@ -537,7 +565,11 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     const state = store.get();
     const { position, motion } = controller;
     avatar!.group.position.set(position.x, position.y, position.z);
-    avatar!.group.rotation.y = controller.yaw;
+    // With a panel open at the side, someone standing still turns to whoever is dressing them.
+    const posing = state.mode === "explore" && (insets.right > 0 || insets.left > 0) && motion.speed < 0.1 && motion.grounded && !motion.sitting;
+    if (dt > 0) facing += ((posing ? 1 : 0) - facing) * (1 - Math.exp(-dt * (posing ? 6 : 12)));
+    const turn = Math.atan2(position.x - camera.position.x, position.z - camera.position.z) - controller.yaw;
+    avatar!.group.rotation.y = controller.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * facing;
     if (dt > 0) avatar!.update(dt, motion);
     avatar!.group.visible = state.mode === "build" || follow.avatarFade < 0.7;
     dragonInput.targetGliding = motion.gliding;
@@ -557,7 +589,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     }
 
     if (viewpoint) {
-      framing.drop();
+      viewport.drop();
       camera.position.set(viewpoint.from.x, viewpoint.from.y, viewpoint.from.z);
       camera.lookAt(viewpoint.at.x, viewpoint.at.y, viewpoint.at.z);
       Object.assign(focus, viewpoint.at);
@@ -584,8 +616,12 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       // Building over someone moves them out, never traps them.
       const { x, y, z } = controller.position;
       if (!isClear(solids, x, y + 0.05, z, 0.28, 1.8)) controller.unstick(environment);
-      builder!.update(dt);
-    } else explore(dt);
+      framing.update(dt, true);
+      builder!.update(dt, viewport.update(dt, framing.lift));
+    } else {
+      explore(dt);
+      viewport.update(dt, framing.lift);
+    }
     chunks.process(CHUNK_BUDGET_MS, builder?.cursor() ?? camera.position);
     if ((slow -= dt) <= 0) {
       slow = 0.25;
@@ -651,8 +687,10 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       single = 0;
       try {
         chunks.process(CHUNK_BUDGET_MS, camera.position);
+        // A panel that holds the world still also moves the view aside, which has to finish.
+        const moving = viewport.update(1 / 60, framing.lift);
         draw(0);
-        if (chunks.pending) redraw();
+        if (chunks.pending || moving) redraw();
       } catch (error) {
         fail(error);
       }
@@ -668,7 +706,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    builder?.resize(width, height);
+    viewport.resize(width, height);
+    builder?.refit();
     redraw();
   };
 
@@ -722,15 +761,21 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     };
 
     if (!(await stage(0.05, "Raising Dawnreach"))) return;
-    const dawnreach = buildDawnreach();
+    // Home is asked for at once, so both rise while the first is awaited.
+    const homeRising = islands.load("home");
+    const first = await islands.load("dawnreach");
+    const dawnreach = first.build;
     if (!(await stage(0.2, "Shaping your island"))) return;
-    const homeBuild = buildHome();
+    const second = await homeRising;
+    if (disposed || dead) return;
+    const homeBuild = second.build;
     const grid = homeBuild.grids[0];
     home = { grid, base: grid.data.slice() };
     // The session lays the saved work over the generated ground.
     builder = createBuilder({
       canvas,
       scene,
+      viewport,
       camera,
       grid,
       base: home.base,
@@ -743,11 +788,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
         for (const change of changes) {
           cell[0] = change.i;
           chunks.markCells(grid, cell);
+          maps.cell(grid, change.i);
         }
         built();
       },
       onProps() {
         props.set("home", homeProps());
+        maps.props(homeProps());
         refreshProps();
         built();
       },
@@ -762,8 +809,16 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       gesture: () => controller.gesture("place"),
     });
     if (!(await stage(0.3, "Growing the trees"))) return;
-    addIsland(dawnreach);
-    addIsland(homeBuild);
+    addIsland(first);
+    addIsland(second);
+    // Saved work was laid over the ground after the meshes were made.
+    if (second.meshes) {
+      for (let i = 0; i < grid.data.length; i++) {
+        if (grid.data[i] === home.base[i]) continue;
+        cell[0] = i;
+        chunks.markCells(grid, cell);
+      }
+    }
     publishEconomy();
     publishDesigns();
     const total = Math.max(1, chunks.pending);
@@ -784,7 +839,6 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     environment.arrival = dawnreach.arrival;
     if (!(await stage(0.9, "Lighting the sky"))) return;
     arrive("dawnreach");
-    builder.setInsets(insets);
     observer = new ResizeObserver(resize);
     observer.observe(canvas.parentElement ?? canvas);
     resize();
@@ -801,11 +855,12 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     draw(0);
     run();
 
-    for (const id of Object.keys(LOWER) as LowerIsland[]) {
+    for (const id of LOWER) {
+      // A breath between them, for when they have to be made on this thread.
       await new Promise((resolve) => setTimeout(resolve, 250));
       if (disposed || dead) return;
-      loadLower(id);
-      redraw();
+      // Its stairs stay closed if it cannot be made. Travelling there asks again.
+      await loadLower(id).catch((error: unknown) => console.error(error));
     }
   };
 
@@ -850,6 +905,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
         if (object instanceof THREE.Mesh) for (const material of [object.material].flat()) materials.add(material);
       });
       chunks.dispose();
+      islands.dispose();
+      maps.dispose();
       props.dispose();
       for (const material of materials) material.dispose();
       renderer.dispose();
@@ -936,7 +993,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     anchor: (what) => builder?.anchor(what) ?? null,
     setInsets(next) {
       insets = next;
-      builder?.setInsets(insets);
+      viewport.setInsets(next);
+      builder?.refit();
+      redraw();
     },
     saveNow: () => saver.flush(),
     async resolveConflict(choice) {
@@ -954,6 +1013,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       if (home && builder) {
         builder.reload(doc);
         chunks.markAll(home.grid);
+        maps.redraw();
         props.set("home", homeProps());
         refreshProps();
       }
@@ -962,6 +1022,17 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       publishDesigns();
       store.set({ name: doc.name, dragon: doc.dragon, avatar: doc.avatar, echoes: [...doc.echoes], guide: guideState() });
       redraw();
+    },
+    mapOf: (island) => (disposed ? null : maps.of(island)),
+    whereabouts() {
+      if (disposed || store.get().phase !== "ready") return null;
+      where.x = controller.position.x;
+      where.z = controller.position.z;
+      where.yaw = controller.yaw;
+      companion.x = dragon!.position.x;
+      companion.z = dragon!.position.z;
+      where.dragon = companion;
+      return where;
     },
     look(from, at) {
       viewpoint = { from, at };

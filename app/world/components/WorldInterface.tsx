@@ -1,20 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { Button, Callout, Disclosure, Segmented } from "@/app/components/aloft/ui";
 import type { WorldEngine } from "@/lib/world/contracts";
 import type { WorldVersionInfo } from "@/lib/world/doc";
 import { useWorld } from "../useWorld";
 import { AudioRow } from "./AudioRow";
 import { Controls } from "./Controls";
 import { ExploreHud, type Panel } from "./ExploreHud";
-import { Modal } from "./Modal";
-import { JournalPanel, TravelPanel, WardrobePanel } from "./Panels";
+import { Sheet } from "./kit";
+import { TravelPanel } from "./MapPanel";
+import { JournalPanel, WardrobePanel } from "./Panels";
 import { ConflictCard } from "./SaveBadge";
 import { Notice, Waiting } from "./Screens";
 import { SettingsForm } from "./SettingsForm";
+import { Picture } from "./Stage";
+import { SessionNote, Toast } from "./Toast";
 import { WorldDialog } from "./WorldDialog";
 import { BuildHud } from "./build/BuildHud";
-import { HistoryPanel } from "./build/HistoryPanel";
+import { HistoryPanel } from "./HistoryPanel";
 import styles from "../world.module.css";
 
 export interface WorldHistory {
@@ -33,6 +37,9 @@ interface WorldInterfaceProps {
   onStudy: () => void;
   onReload: () => void;
 }
+
+/** A right panel and its margins, in CSS pixels. */
+const PANEL_ROOM = 432;
 
 const subscribeVisibility = (listener: () => void) => {
   document.addEventListener("visibilitychange", listener);
@@ -55,12 +62,23 @@ export function WorldInterface({ engine, userKey, session, history, onHome, onGa
   const [draftAsk, setDraftAsk] = useState<"leave" | "off" | null>(null);
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const ready = phase === "ready";
+  // The gate's picture stays over the first frames and dissolves into them, so there is never a blank one.
+  const [veil, setVeil] = useState(!ready);
 
   // Settings and the wardrobe leave the world running, so their effect can be seen behind them.
   const paused = menu || !!dialog || !!draftAsk || hidden || panel === "travel" || panel === "journal" || panel === "history";
   useEffect(() => {
     if (ready) engine.setPaused(paused);
   }, [engine, paused, ready]);
+
+  // A panel on the right asks the camera to hold its subject in the room that is left. Build Mode sets its own room.
+  // The map is a wide sheet in the middle, so there is nothing to make room beside.
+  const beside = panel !== null && panel !== "travel" && mode === "explore";
+  useEffect(() => {
+    if (!ready || !beside) return;
+    engine.setInsets({ top: 0, right: PANEL_ROOM, bottom: 0, left: 0 });
+    return () => engine.setInsets({ top: 0, right: 0, bottom: 0, left: 0 });
+  }, [engine, ready, beside]);
 
   useEffect(() => {
     if (save !== "unsaved" && save !== "failed") return;
@@ -91,15 +109,13 @@ export function WorldInterface({ engine, userKey, session, history, onHome, onGa
     setDraftAsk(null);
   };
 
-  // One Escape closes one thing: the world's dialog, then a question, then a panel, then the menu.
+  // Sheets and popovers take Escape for themselves, newest first. With none open, it opens the menu.
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!ready || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape") {
+      if (event.defaultPrevented || dialog) return;
       event.preventDefault();
-      if (dialog) engine.closeDialog();
-      else if (draftAsk) setDraftAsk(null);
-      else if (panel) setPanel(null);
-      else setMenu((open) => !open);
+      setMenu(true);
       return;
     }
     const target = event.target as HTMLElement | null;
@@ -126,62 +142,59 @@ export function WorldInterface({ engine, userKey, session, history, onHome, onGa
     if (button && !button.closest('[role="dialog"]')) event.preventDefault();
   };
 
-  if (phase === "loading") return <div className={styles.cover}><Waiting label={progressLabel || "Loading"} progress={progress} /></div>;
+  if (phase === "loading") return <Waiting label={progressLabel || "Loading"} progress={progress} />;
   if (phase === "error") {
-    return (
-      <div className={styles.cover}>
-        <Notice title="The world did not open" action={{ label: "Try again", run: onReload }}>{error ?? "Something went wrong while loading."}</Notice>
-      </div>
-    );
+    return <Notice title="The world did not open" action={{ label: "Try again", run: onReload }}>{error ?? "Something went wrong while loading."}</Notice>;
   }
   if (phase === "lost") {
     return (
-      <div className={styles.cover}>
-        <Notice title="The picture was interrupted" action={{ label: "Reload world", run: onReload }}>
-          The browser took the graphics away for a moment. Your work is kept.
-        </Notice>
-      </div>
+      <Notice title="The picture was interrupted" action={{ label: "Reload world", run: onReload }}>
+        The browser took the graphics away for a moment. Your work is kept.
+      </Notice>
     );
   }
 
   const close = () => setPanel(null);
   return (
-    <div className={styles.hud} data-quality={quality} data-still={reduced || undefined} onMouseDown={keepFocus}>
+    <div className={styles.hud} data-world-root data-quality={quality} data-still={reduced || undefined} onMouseDown={keepFocus}>
+      {veil ? <div className={styles.veil} onAnimationEnd={() => setVeil(false)}><Picture /></div> : null}
       {mode === "build" ? (
-        <BuildHud engine={engine} onExit={leaveBuild} onDraft={toggleDraft} onSettings={() => setPanel("settings")} onHistory={() => setPanel("history")} />
+        <BuildHud engine={engine} userKey={userKey} onExit={leaveBuild} onDraft={toggleDraft} onSettings={() => setPanel("settings")} onHistory={() => setPanel("history")} />
       ) : (
-        <ExploreHud engine={engine} userKey={userKey} onPanel={setPanel} onMenu={() => setMenu(true)} onBuild={build} />
+        <ExploreHud engine={engine} userKey={userKey} session={session} onPanel={setPanel} onMenu={() => setMenu(true)} onBuild={build} covered={panel !== null || menu || !!dialog} />
       )}
 
-      <div className={styles.toasts} aria-live="polite">
-        {toast ? <p key={toast.id} data-tone={toast.tone}>{toast.text}</p> : null}
-      </div>
-      <ConflictCard engine={engine} />
-      {session ? (
-        <p className={styles.sessionNote} role="status">
-          A study session is running. Time here does not count as study.
-        </p>
+      {/* While exploring, the HUD ranks these against everything else it has to say. */}
+      {mode === "build" ? (
+        <div className={styles.notes}>
+          {session ? <SessionNote /> : null}
+          <div aria-live="polite">{toast ? <Toast key={toast.id} text={toast.text} tone={toast.tone} /> : null}</div>
+        </div>
       ) : null}
+      <div className={styles.conflictHost}><ConflictCard engine={engine} /></div>
 
+      {/* Kept mounted under Settings, so closing it comes back here and focus still has its way home. */}
       {menu ? (
-        <Modal title="Paused" onClose={() => setMenu(false)}>
-          <div className={styles.menu}>
-            <button type="button" className={styles.primary} data-autofocus onClick={() => setMenu(false)}>Resume</button>
-            <button type="button" className={styles.button} onClick={() => setPanel("settings")}>Settings</button>
-            <button type="button" className={styles.button} onClick={onGate}>Back to the gate</button>
-            <button type="button" className={styles.button} onClick={onHome}>Leave to Home</button>
-          </div>
-          <AudioRow />
-          <Controls />
-        </Modal>
+        <div hidden={panel !== null}>
+          <Sheet title="Paused" onClose={() => setMenu(false)}>
+            <div className={styles.stack}>
+              <Button variant="emphasis" data-autofocus onClick={() => setMenu(false)}>Resume</Button>
+              <Button onClick={() => setPanel("settings")}>Settings</Button>
+              <Button onClick={onGate}>Back to the gate</Button>
+              <Button onClick={onHome}>Leave to Home</Button>
+            </div>
+            <AudioRow />
+            <Disclosure title="Controls"><Controls /></Disclosure>
+          </Sheet>
+        </div>
       ) : null}
       {panel === "travel" ? <TravelPanel engine={engine} onClose={close} /> : null}
       {panel === "journal" ? <JournalPanel engine={engine} onClose={close} /> : null}
       {panel === "wardrobe" ? <WardrobePanel engine={engine} onClose={close} /> : null}
       {panel === "settings" ? (
-        <Modal title="Settings" onClose={close} side>
+        <Sheet title="Settings" side="right" onClose={close}>
           <SettingsPane engine={engine} />
-        </Modal>
+        </Sheet>
       ) : null}
       {panel === "history" ? <HistoryPanel history={history} onClose={close} /> : null}
       {draftAsk ? <DraftAsk engine={engine} leaving={draftAsk === "leave"} onDecide={decide} onClose={() => setDraftAsk(null)} /> : null}
@@ -198,12 +211,10 @@ function SettingsPane({ engine }: { engine: WorldEngine }) {
     <>
       <SettingsForm settings={settings} onChange={(patch) => engine.setSettings(patch)} />
       {building ? (
-        <fieldset className={styles.choices}>
-          <legend>Build camera</legend>
-          <button type="button" className={styles.button} aria-pressed={camera === "orbit"} onClick={() => engine.setBuild({ camera: "orbit" })}>Orbit</button>
-          <button type="button" className={styles.button} aria-pressed={camera === "fly"} onClick={() => engine.setBuild({ camera: "fly" })}>Fly</button>
-          <button type="button" className={styles.button} onClick={() => engine.buildOp("reset-view")}>Reset view</button>
-        </fieldset>
+        <div className={styles.form}>
+          <Segmented label="Build camera" value={camera} options={[{ value: "orbit", label: "Orbit" }, { value: "fly", label: "Fly" }]} onChange={(next) => engine.setBuild({ camera: next })} />
+          <Button onClick={() => engine.buildOp("reset-view")}>Reset view</Button>
+        </div>
       ) : null}
       <AudioRow />
     </>
@@ -214,14 +225,14 @@ function DraftAsk({ engine, leaving, onDecide, onClose }: { engine: WorldEngine;
   const pending = useWorld(engine, (s) => s.build.pending);
   const short = pending && !pending.affordable;
   return (
-    <Modal title={leaving ? "Keep your draft?" : "Keep these draft changes?"} onClose={onClose}>
+    <Sheet title={leaving ? "Keep your draft?" : "Keep these draft changes?"} onClose={onClose}>
       <p>Keeping them spends the materials. Discarding puts your island back as it was before the draft.</p>
-      {short ? <p className={styles.invalid}>You do not have enough materials to keep this draft yet. Remove some of it, or discard it.</p> : null}
-      <div className={styles.row}>
-        <button type="button" className={styles.primary} disabled={!!short} data-autofocus={!short || undefined} onClick={() => onDecide("keep")}>Keep draft</button>
-        <button type="button" className={styles.danger} onClick={() => onDecide("discard")}>Discard draft</button>
-        <button type="button" className={styles.button} data-autofocus={short || undefined} onClick={onClose}>Keep building</button>
+      {short ? <Callout tone="caution" title="Not enough materials yet">You do not have enough materials to keep this draft yet. Remove some of it, or discard it.</Callout> : null}
+      <div className={styles.stack}>
+        <Button variant="emphasis" disabled={!!short} data-autofocus={!short || undefined} onClick={() => onDecide("keep")}>Keep draft</Button>
+        <Button onClick={() => onDecide("discard")}>Discard draft</Button>
+        <Button variant="ghost" data-autofocus={short || undefined} onClick={onClose}>Keep building</Button>
       </div>
-    </Modal>
+    </Sheet>
   );
 }

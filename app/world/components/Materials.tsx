@@ -1,6 +1,7 @@
 "use client";
 
 import { Gem, Mountain, Shovel, Trees } from "lucide-react";
+import { Readout } from "@/app/components/aloft/ui";
 import type { ResourceId } from "@/lib/world/blocks";
 import type { Bag } from "@/lib/world/contracts";
 import { RESOURCES } from "@/lib/world/ui/build";
@@ -10,17 +11,15 @@ const ICONS = { earth: Shovel, timber: Trees, stone: Mountain, lumen: Gem };
 
 export function ResourceIcon({ resource, size = 16 }: { resource: ResourceId; size?: number }) {
   const Icon = ICONS[resource];
-  return <Icon size={size} aria-hidden="true" className={styles.resource} />;
+  return <Icon size={size} aria-hidden="true" />;
 }
 
 export function Materials({ bag, label }: { bag: Bag; label: string }) {
   return (
     <ul className={styles.materials} aria-label={label}>
       {RESOURCES.map(({ id, label: name }) => (
-        <li key={id} title={name}>
-          <ResourceIcon resource={id} />
-          <span className={styles.srOnly}>{name}: </span>
-          {bag[id].toLocaleString("en-GB")}
+        <li key={id}>
+          <Readout value={bag[id].toLocaleString("en-GB")} label={name} />
         </li>
       ))}
     </ul>

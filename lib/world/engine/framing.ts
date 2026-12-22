@@ -1,8 +1,7 @@
 /**
  * How a person first sees a place, and keeping their companion out of the way of that view. The follow camera is steered
- * through the same inputs a mouse would give it, then the lens is shifted so the person stands low in the frame.
+ * through the same inputs a mouse would give it, and a lift for the lens puts the person low in the frame.
  */
-import type { PerspectiveCamera } from "three";
 import type { IslandId, Vec3 } from "../contracts";
 import type { FollowCamera, FollowTarget } from "../play/camera";
 import type { InputState } from "../play/input";
@@ -21,7 +20,7 @@ const SETTLE_SECONDS = 1.2;
 /** The companion keeps this far, in metres, to one side of the line between the lens and the person. */
 const LANE = 1.8;
 
-export function createArrivalFraming(camera: PerspectiveCamera, follow: FollowCamera) {
+export function createArrivalFraming(follow: FollowCamera) {
   const nudge: InputState = {
     moveX: 0, moveY: 0, rise: 0, run: false, jumpHeld: false, jumpPressed: false,
     left: { x: 0, y: 0 }, middle: { x: 0, y: 0 }, right: { x: 0, y: 0 }, lock: { x: 0, y: 0 },
@@ -32,15 +31,11 @@ export function createArrivalFraming(camera: PerspectiveCamera, follow: FollowCa
   let lift = 0;
   let settling = false;
 
-  const shift = (): void => {
-    if (lift > 0.001) camera.setViewOffset(1000, 1000, 0, -lift * 1000, 1000, 1000);
-    else {
-      lift = 0;
-      camera.clearViewOffset();
-    }
-  };
-
   return {
+    /** How far the view is raised now, as a share of the screen's height. */
+    get lift(): number {
+      return lift;
+    },
     arrive(island: IslandId, target: FollowTarget, solids: Solids): void {
       const view = ARRIVALS[island];
       follow.snap(target, solids);
@@ -48,20 +43,11 @@ export function createArrivalFraming(camera: PerspectiveCamera, follow: FollowCa
       follow.update(0.001, target, nudge, solids, options);
       lift = view.lift;
       settling = false;
-      shift();
     },
-    /** Once the person moves or looks about, the view eases back to centre. */
+    /** Once the person moves, looks about or goes elsewhere, the view eases back to centre. */
     update(dt: number, active: boolean): void {
-      if (lift === 0) return;
       settling ||= active;
-      if (!settling) return;
-      lift -= dt * (0.14 / SETTLE_SECONDS);
-      shift();
-    },
-    /** Straight back to a centred lens, for other cameras. */
-    drop(): void {
-      lift = 0;
-      shift();
+      if (settling && lift > 0) lift = Math.max(0, lift - dt * (0.14 / SETTLE_SECONDS));
     },
   };
 }

@@ -139,12 +139,12 @@ export function signpost(): VoxelGrid {
 
 export function chair(): VoxelGrid {
   const s = sculpt("chair", E, 3, 10);
-  quad(s, 2, 0, 2, 3, 3, 3, B.darkwood);
-  box(s, -3, 3, -3, 3, 4, 3, B.timber);
-  box(s, -2, 4, -1, 2, 5, 3, B.clothMint);
-  for (const x of [-3, 2]) box(s, x, 4, -3, x + 1, 10, -2, B.darkwood);
-  box(s, -2, 6, -3, 2, 7, -2, B.timber);
-  box(s, -2, 8, -3, 2, 10, -2, B.timber);
+  quad(s, 2, 0, 2, 3, 2, 3, B.darkwood);
+  box(s, -3, 2, -3, 3, 3, 3, B.timber);
+  box(s, -2, 3, -1, 2, 4, 3, B.clothMint);
+  for (const x of [-3, 2]) box(s, x, 3, -3, x + 1, 9, -2, B.darkwood);
+  box(s, -2, 5, -3, 2, 6, -2, B.timber);
+  box(s, -2, 7, -3, 2, 9, -2, B.timber);
   return finish(s);
 }
 

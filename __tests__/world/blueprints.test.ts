@@ -3,6 +3,7 @@ import { B } from "@/lib/world/blocks";
 import { HOME } from "@/lib/world/contracts";
 import { costOfCells, STARTER } from "@/lib/world/economy";
 import { BLUEPRINTS, getBlueprint } from "@/lib/world/gen/blueprints";
+import { libraryHall } from "@/lib/world/gen/library-hall";
 import * as Buildings from "@/lib/world/gen/buildings";
 import { pieceCells, PIECES } from "@/lib/world/gen/pieces";
 import { PROP_DEFS } from "@/lib/world/props";
@@ -58,7 +59,7 @@ describe("blueprints", () => {
 const BUILDINGS = {
   cottage: Buildings.cottage,
   shrine: Buildings.shrine,
-  libraryHall: Buildings.libraryHall,
+  libraryHall,
   merchantHouse: Buildings.merchantHouse,
   lookoutTower: Buildings.lookoutTower,
   gazebo: Buildings.gazebo,

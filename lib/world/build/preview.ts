@@ -15,6 +15,9 @@ const AMBER = 0xffb648;
 const CORAL = 0xe2705c;
 const CYAN = 0x8fe3e0;
 const BLUE = 0x6f9cf0;
+/** Vertex tints for flat ghosts, in the working colour space. */
+const BLUEPRINT = [0.44, 0.61, 0.94] as const;
+const NEXT = [1, 0.47, 0.06] as const;
 const SELECT = 0xfff0c4;
 /** A six metre brush covers 24 by 24 squares. */
 const MAX_SQUARES = 700;
@@ -69,21 +72,29 @@ function createOutline(color: number, thickness: number) {
   };
 }
 
-/** Flat blueprint colour, a touch lighter on top so the shape still reads. */
-function shadeByFacing(geometry: THREE.BufferGeometry): void {
+/** One flat colour, a touch lighter on top so the shape still reads. */
+function shadeByFacing(geometry: THREE.BufferGeometry, [r, g, b]: readonly [number, number, number]): void {
   const normals = geometry.getAttribute("normal");
   const colors = geometry.getAttribute("color");
   for (let n = 0; n < normals.count; n++) {
     const light = 0.84 + 0.16 * normals.getY(n) + 0.08 * normals.getX(n);
-    colors.setXYZ(n, 0.44 * light, 0.61 * light, 0.94 * light);
+    colors.setXYZ(n, r * light, g * light, b * light);
   }
 }
 
+interface Calm {
+  material: THREE.Material;
+  depth: THREE.Material;
+  tint: readonly [number, number, number];
+  /** How many cells before it is worth it. */
+  over: number;
+}
+
 /**
- * A mesh of some cells, rebuilt in place. With `calm`, a large one is drawn in two passes, depth first, so only the faces
- * nearest the eye show and the layers behind do not pile up.
+ * A mesh of some cells, rebuilt in place. With `calm`, a large one is drawn flat in two passes, depth first, so only the
+ * faces nearest the eye show and the layers behind do not pile up.
  */
-function createCellMesh(grid: VoxelGrid, material: THREE.Material, calm?: { material: THREE.Material; depth: THREE.Material }) {
+function createCellMesh(grid: VoxelGrid, material: THREE.Material, calm?: Calm) {
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
   mesh.visible = false;
   mesh.renderOrder = 3;
@@ -134,8 +145,8 @@ function createCellMesh(grid: VoxelGrid, material: THREE.Material, calm?: { mate
       if (!data) return;
       mesh.geometry = toGeometry(data);
       mesh.position.set(origin.x, origin.y, origin.z);
-      const busy = !!calm && count > BUSY_CELLS;
-      if (busy) shadeByFacing(mesh.geometry);
+      const busy = !!calm && count > calm.over;
+      if (busy) shadeByFacing(mesh.geometry, calm.tint);
       mesh.material = busy ? calm.material : own;
       if (depth) {
         depth.geometry = mesh.geometry;
@@ -240,7 +251,6 @@ export function createBuildPreview(grid: VoxelGrid) {
   const ghostMaterial = createVoxelMaterial({ cell: grid.cell, ghost: true });
   const refusedMaterial = flat(CORAL, 0.45);
   const removeMaterial = flat(CORAL, 0.55);
-  const nextMaterial = flat(AMBER, 0.62);
   // A wash of blue under the ghost, so one piece in hand stands out from grass as well as sky.
   const washMaterial = flat(BLUE, 0.4);
 
@@ -248,22 +258,24 @@ export function createBuildPreview(grid: VoxelGrid) {
     new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, fog: false, toneMapped: false });
   const depthMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, polygonOffset: true, polygonOffsetFactor: -1 });
   const largePlan = plain(0.42);
-  const largeRest = plain(0.32);
-  const placing = createCellMesh(grid, ghostMaterial, { material: largePlan, depth: depthMaterial });
+  // The rest of a blueprint is only a hint of the shape to come; the step in hand is what should be read.
+  const shell = plain(0.24);
+  const step = plain(0.82);
+  const placing = createCellMesh(grid, ghostMaterial, { material: largePlan, depth: depthMaterial, tint: BLUEPRINT, over: BUSY_CELLS });
   const removing = createCellMesh(grid, removeMaterial);
-  const rest = createCellMesh(grid, ghostMaterial, { material: largeRest, depth: depthMaterial });
-  const next = createCellMesh(grid, nextMaterial);
-  // Over the small ghosts, so the step in hand is never washed out. Under a large one's depth pass, so it shows through.
-  next.mesh.renderOrder = 1;
+  const rest = createCellMesh(grid, ghostMaterial, { material: shell, depth: depthMaterial, tint: BLUEPRINT, over: 0 });
+  const next = createCellMesh(grid, ghostMaterial, { material: step, depth: depthMaterial, tint: NEXT, over: 0 });
+  // The step in hand goes down first, so the faint shell lies over it without washing it out.
+  next.mesh.renderOrder = 1.5;
+  next.mesh.children[0].renderOrder = 1;
   const planOutline = createOutline(AMBER, 0.045);
   const selectOutline = createOutline(SELECT, 0.06);
-  const nextOutline = createOutline(AMBER, 0.04);
   const brush = createBrush();
   const guides = createGuides();
   const wash = new THREE.Mesh(placing.mesh.geometry, washMaterial);
   wash.renderOrder = 1;
   placing.mesh.add(wash);
-  group.add(placing.mesh, removing.mesh, rest.mesh, next.mesh, planOutline.mesh, selectOutline.mesh, nextOutline.mesh, ...brush.objects, guides.lines);
+  group.add(placing.mesh, removing.mesh, rest.mesh, next.mesh, planOutline.mesh, selectOutline.mesh, ...brush.objects, guides.lines);
 
   let version = -1;
   let ghosts = -1;
@@ -296,24 +308,18 @@ export function createBuildPreview(grid: VoxelGrid) {
         ghosts = view.ghosts.version;
         rest.set(view.ghosts.rest, (change) => change.to);
         next.set(view.ghosts.next, (change) => change.to);
-        if (next.mesh.visible) {
-          const geometry = next.mesh.geometry;
-          const bounds = geometry.boundingBox as THREE.Box3;
-          const at = next.mesh.position;
-          nextOutline.set({ x0: at.x + bounds.min.x, y0: at.y + bounds.min.y, z0: at.z + bounds.min.z, x1: at.x + bounds.max.x, y1: at.y + bounds.max.y, z1: at.z + bounds.max.z });
-        } else nextOutline.set(null);
       }
     },
     dispose(): void {
-      for (const part of [placing, removing, rest, next, planOutline, selectOutline, nextOutline, brush, guides]) part.dispose();
+      for (const part of [placing, removing, rest, next, planOutline, selectOutline, brush, guides]) part.dispose();
       ghostMaterial.dispose();
       refusedMaterial.dispose();
       removeMaterial.dispose();
-      nextMaterial.dispose();
       washMaterial.dispose();
       depthMaterial.dispose();
       largePlan.dispose();
-      largeRest.dispose();
+      shell.dispose();
+      step.dispose();
       group.removeFromParent();
     },
   };

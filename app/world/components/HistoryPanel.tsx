@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button, Callout } from "@/app/components/aloft/ui";
 import type { WorldVersionInfo } from "@/lib/world/doc";
-import { Modal } from "../Modal";
-import type { WorldHistory } from "../WorldInterface";
-import styles from "../../world.module.css";
+import { Sheet } from "./kit";
+import type { WorldHistory } from "./WorldInterface";
+import styles from "../world.module.css";
 
 const REASONS: Record<WorldVersionInfo["reason"], string> = { auto: "Autosave", "before-removal": "Before a big removal", "before-restore": "Before a restore" };
 
@@ -35,29 +36,29 @@ export function HistoryPanel({ history, onClose }: { history: WorldHistory; onCl
   };
 
   return (
-    <Modal title="History" onClose={onClose}>
-      <p className={styles.muted}>Restoring an earlier version keeps your island as it is now first, so you can bring it back.</p>
+    <Sheet title="History" side="right" onClose={onClose}>
+      <p>Restoring an earlier version keeps your island as it is now first, so you can bring it back.</p>
       {versions === "loading" ? <p role="status">Reading your history</p> : null}
       {versions === null ? <p>History is not available right now.</p> : null}
       {Array.isArray(versions) && !versions.length ? <p>No earlier versions yet. They appear as you build.</p> : null}
-      {failed ? <p className={styles.invalid} role="alert">That version could not be restored. Nothing was changed.</p> : null}
+      {failed ? <div role="alert"><Callout tone="critical" title="That version could not be restored">Nothing was changed.</Callout></div> : null}
       {Array.isArray(versions) ? (
         <ul className={styles.versions}>
           {versions.map((version) => (
             <li key={version.id}>
               <span>
-                {new Date(version.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                <span data-instrument>{new Date(version.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</span>
                 <small>{REASONS[version.reason]}</small>
               </span>
               {asking === version.id ? (
-                <button type="button" className={styles.primary} disabled={busy} onClick={() => void restore(version.id)}>Confirm restore</button>
+                <Button size="small" variant="emphasis" disabled={busy} onClick={() => void restore(version.id)}>Confirm restore</Button>
               ) : (
-                <button type="button" className={styles.button} disabled={busy} onClick={() => setAsking(version.id)}>Restore</button>
+                <Button size="small" disabled={busy} onClick={() => setAsking(version.id)}>Restore</Button>
               )}
             </li>
           ))}
         </ul>
       ) : null}
-    </Modal>
+    </Sheet>
   );
 }

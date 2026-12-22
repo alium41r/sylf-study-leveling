@@ -82,7 +82,7 @@ export function anchorAt(model: Model, name: string, x: number, y: number, z: nu
 
 /* ── Parts ─────────────────────────────────────────────────────────────── */
 
-interface Rect { x0: number; z0: number; x1: number; z1: number }
+export interface Rect { x0: number; z0: number; x1: number; z1: number }
 
 /** A slab of cells laid against one face of a rectangle: u runs along the face, `out` grows away from the building. */
 function onFace(s: Site, r: Rect, face: Face, u0: number, u1: number, y0: number, y1: number, out0: number, out1: number, block: number): void {
@@ -99,7 +99,7 @@ function masonry(x: number, y: number, z: number): number {
   return roll < 0.5 ? B.stone : roll < 0.78 ? B.cobble : B.rock;
 }
 
-function stonework(s: Site, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
+export function stonework(s: Site, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void {
   for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) s.set(x, y, z, masonry(x, y, z));
 }
 
@@ -112,7 +112,7 @@ function footing(s: Site, r: Rect, height: number): void {
 }
 
 /** Plaster walls in a timber frame: posts standing proud, a sill, a top plate and a rail at waist height. */
-function walls(s: Site, r: Rect, y0: number, y1: number, style: { fill?: number; post?: number; rail?: number; braces?: boolean } = {}): void {
+export function walls(s: Site, r: Rect, y0: number, y1: number, style: { fill?: number; post?: number; rail?: number; braces?: boolean } = {}): void {
   const fill = style.fill ?? B.plaster;
   const post = style.post ?? B.timber;
   s.phase("Walls");
@@ -156,7 +156,7 @@ function windowAt(s: Site, r: Rect, face: Face, u: number, y: number, w = 4, h =
 }
 
 /** An open doorway `w` by `h` cells with posts and a lintel. */
-function doorAt(s: Site, r: Rect, face: Face, u: number, y: number, w: number, h: number, frame: number = B.darkwood): void {
+export function doorAt(s: Site, r: Rect, face: Face, u: number, y: number, w: number, h: number, frame: number = B.darkwood): void {
   s.phase("Frame");
   onFace(s, r, face, u - 2, u - 1, y, y + h - 1, 0, 1, frame);
   onFace(s, r, face, u + w, u + w + 1, y, y + h - 1, 0, 1, frame);
@@ -165,13 +165,13 @@ function doorAt(s: Site, r: Rect, face: Face, u: number, y: number, w: number, h
 }
 
 /** Stone steps of 0.25 m rising to a floor `height` cells up, running out from `z` towards `dir`. */
-function stoneSteps(s: Site, x0: number, x1: number, z: number, height: number, dir: 1 | -1 = 1): void {
+export function stoneSteps(s: Site, x0: number, x1: number, z: number, height: number, dir: 1 | -1 = 1): void {
   s.phase("Footing");
   for (let n = 0; n < (height - 1) * 2; n++) stonework(s, x0, 0, z + n * dir, x1, height - 2 - Math.floor(n / 2), z + n * dir);
 }
 
 /** A waist-high rail along one straight run, with posts every few cells. */
-function railing(s: Site, x0: number, z0: number, x1: number, z1: number, y: number, wood: number = B.timber): void {
+export function railing(s: Site, x0: number, z0: number, x1: number, z1: number, y: number, wood: number = B.timber): void {
   s.phase("Finishing");
   const run = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
   const posts = Math.max(1, Math.round(run / 5));
@@ -259,7 +259,7 @@ interface Hip {
 }
 
 /** A hipped roof in stepped rings, optionally crowned with a gable. Returns the height of its highest tile. */
-function hipRoof(s: Site, h: Hip): number {
+export function hipRoof(s: Site, h: Hip): number {
   const run = h.run ?? 1;
   const base = h.plate - Math.ceil(h.eave / run) + 1;
   const outer: Rect = { x0: h.r.x0 - h.eave, z0: h.r.z0 - h.eave, x1: h.r.x1 + h.eave, z1: h.r.z1 + h.eave };
@@ -326,7 +326,7 @@ function awning(s: Site, x0: number, x1: number, wall: number, depth: number, y:
 }
 
 /** A stone lantern, waist to shoulder high. */
-function stoneLantern(s: Site, x: number, y: number, z: number): void {
+export function stoneLantern(s: Site, x: number, y: number, z: number): void {
   s.phase("Finishing");
   s.box(x - 1, y, z - 1, x + 1, y, z + 1, B.stone);
   s.box(x, y + 1, z, x, y + 3, z, B.stone);
@@ -457,97 +457,6 @@ export function shrine(): Model {
   s.anchor("door", 22, 5, r.z1);
   s.anchor("inside", 22, 5, 20);
   s.anchor("front", 22, 0, deck.z1 + 11);
-  return s.model();
-}
-
-/** The library: two tall storeys, a veranda under a long balcony, and a hipped roof with a quiet gable. */
-export function libraryHall(): Model {
-  const s = new Site(64, 58, 66);
-  const r: Rect = { x0: 8, z0: 8, x1: 55, z1: 41 };
-  const porch = r.z1 + 9;
-  footing(s, r, 3);
-  s.phase("Footing");
-  stonework(s, r.x0 - 1, 0, r.z1 + 2, r.x1 + 1, 2, porch);
-  s.phase("Floor");
-  s.box(r.x0, 2, r.z1 + 1, r.x1, 2, porch - 1, B.plank);
-  walls(s, r, 3, 16, { rail: 3 });
-  // Upper floor and balcony, one deck.
-  s.phase("Floor");
-  s.box(r.x0 + 1, 17, r.z0 + 1, r.x1 - 1, 17, r.z1 - 1, B.plank);
-  s.box(r.x0 - 1, 17, r.z1 - 1, r.x1 + 1, 17, porch, B.plank);
-  s.phase("Frame");
-  s.box(r.x0 - 1, 16, porch, r.x1 + 1, 16, porch, B.timber);
-  for (const x of [8, 18, 26, 36, 44, 54]) {
-    s.box(x, 3, porch - 1, x + 1, 16, porch, B.timber);
-    s.box(x, 3, porch - 1, x + 1, 3, porch, B.stone);
-    s.box(x, 15, porch - 2, x + 1, 15, porch - 2, B.timber);
-    s.box(x === 8 ? x + 2 : x - 1, 15, porch - 1, x === 54 ? x - 1 : x + 2, 15, porch, B.timber);
-  }
-  walls(s, r, 18, 33, { rail: 3 });
-  doorAt(s, r, "front", 27, 3, 10, 11);
-  doorAt(s, r, "front", 29, 18, 6, 10);
-  for (const x of [12, 19, 41, 48]) windowAt(s, r, "front", x, 7, 4, 6);
-  for (const x of [12, 19, 41, 48]) windowAt(s, r, "front", x, 22, 4, 7);
-  for (const z of [13, 23, 33]) {
-    windowAt(s, r, "left", z, 7, 4, 6);
-    windowAt(s, r, "right", z, 7, 4, 6);
-    windowAt(s, r, "left", z, 22, 4, 6);
-    windowAt(s, r, "right", z, 22, 4, 6);
-  }
-  for (const x of [14, 30, 46]) windowAt(s, r, "back", x, 22, 4, 6);
-  // A skirt of tiles between the storeys, round the back and sides.
-  s.phase("Roof");
-  for (let n = 1; n <= 4; n++) {
-    const y = n <= 2 ? 17 : 16;
-    const tile = n === 4 ? B.timber : n % 2 ? B.tile : B.tileDark;
-    // The row where the skirt drops is two cells deep, so it stays joined to the row above.
-    const up = n === 3 ? y + 1 : y;
-    s.box(r.x0 - 1 - n, y, r.z0 - 1 - n, r.x1 + 1 + n, up, r.z0 - 1 - n, tile);
-    s.box(r.x0 - 1 - n, y, r.z0 - 1 - n, r.x0 - 1 - n, up, r.z1, tile);
-    s.box(r.x1 + 1 + n, y, r.z0 - 1 - n, r.x1 + 1 + n, up, r.z1, tile);
-  }
-  hipRoof(s, { r, plate: 33, eave: 5, upturn: true, gable: 26 });
-  railing(s, r.x0 - 1, porch, r.x1 + 1, porch, 18);
-  railing(s, r.x0 - 1, r.z1 + 2, r.x0 - 1, porch, 18);
-  railing(s, r.x1 + 1, r.z1 + 2, r.x1 + 1, porch, 18);
-  railing(s, r.x0, porch, 24, porch, 3);
-  railing(s, 39, porch, r.x1, porch, 3);
-  stoneSteps(s, 26, 37, porch + 1, 3);
-  stoneLantern(s, 23, 0, porch + 4);
-  stoneLantern(s, 40, 0, porch + 4);
-
-  // The indoor stair climbs the back wall: fifteen quarter metre steps to the reading loft.
-  s.phase("Floor");
-  const start = 16;
-  for (let k = 1; k <= 15; k++) {
-    const x = start + (k - 1) * 2;
-    s.box(x, 3, r.z0 + 1, x + 1, 2 + k, r.z0 + 6, B.darkwood);
-    s.box(x, 2 + k, r.z0 + 1, x + 1, 2 + k, r.z0 + 6, B.plank);
-  }
-  s.box(start + 8, 17, r.z0 + 1, start + 27, 17, r.z0 + 6, AIR);
-  railing(s, start + 8, r.z0 + 7, start + 29, r.z0 + 7, 18);
-  s.phase("Finishing");
-  for (const x of [18, 32, 46]) {
-    s.box(x, 15, 26, x, 16, 26, B.darkwood);
-    s.box(x - 1, 14, 25, x + 1, 14, 27, B.lantern);
-  }
-  s.anchor("door", 32, 3, r.z1);
-  s.anchor("inside", 32, 3, 34);
-  s.anchor("desk-a", 17, 3, 34);
-  s.anchor("desk-b", 47, 3, 34);
-  s.anchor("desk-c", 19, 3, 23);
-  s.anchor("desk-d", 45, 3, 23);
-  s.anchor("desk-loft", 22, 18, 34);
-  s.anchor("shelf-w1", 10, 3, 19);
-  s.anchor("shelf-w2", 10, 3, 30);
-  s.anchor("shelf-e1", 54, 3, 19);
-  s.anchor("shelf-e2", 54, 3, 30);
-  s.anchor("shelf-n1", 12, 3, 10);
-  s.anchor("shelf-n2", 51, 3, 10);
-  s.anchor("loft-shelf-a", 13, 18, 10);
-  s.anchor("loft-shelf-b", 54, 18, 24);
-  s.anchor("centre", 32, 3, 24);
-  s.anchor("porch", 14, 3, porch - 4);
   return s.model();
 }
 

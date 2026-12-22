@@ -1,9 +1,12 @@
-/** Where the construction view sits on screen, and where things in it are, for the interface drawn over the top. */
+/**
+ * The one lens shift: it keeps the subject in the middle of what the interface leaves uncovered, adds the lift a first view
+ * asks for, and says where things are on screen.
+ */
 import { Vector3, type PerspectiveCamera } from "three";
 import type { ScreenAnchor, WorldEngine } from "../contracts";
 import type { Box } from "../build/tools";
 
-export type Insets = Parameters<WorldEngine["setInsets"]>[0];
+type Insets = Parameters<WorldEngine["setInsets"]>[0];
 
 /** Seconds for the view to cover most of the way to new insets. */
 const EASE = 0.08;
@@ -12,31 +15,43 @@ export function createViewport(camera: PerspectiveCamera) {
   const size = { width: 1, height: 1 };
   const wanted = { x: 0, y: 0 };
   const shift = { x: 0, y: 0 };
+  /** The share of each side of the canvas that nothing covers. */
+  const open = { x: 1, y: 1 };
+  let insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+  let lifted = 0;
   const corner = new Vector3();
   const out: ScreenAnchor = { x: 0, top: 0, bottom: 0 };
 
   const apply = (): void => {
-    if (shift.x === 0 && shift.y === 0) camera.clearViewOffset();
-    else camera.setViewOffset(size.width, size.height, shift.x, shift.y, size.width, size.height);
+    const y = shift.y - lifted * size.height;
+    if (shift.x === 0 && y === 0) camera.clearViewOffset();
+    else camera.setViewOffset(size.width, size.height, shift.x, y, size.width, size.height);
+  };
+  const measure = (): void => {
+    open.x = Math.max(0.3, 1 - (insets.left + insets.right) / size.width);
+    open.y = Math.max(0.3, 1 - (insets.top + insets.bottom) / size.height);
   };
 
   return {
-    /** How far the view's centre has moved from the canvas's, in CSS pixels. */
+    /** How far the insets have moved the view's centre from the canvas's, in CSS pixels. */
     shift: shift as Readonly<typeof shift>,
     size: size as Readonly<typeof size>,
+    open: open as Readonly<typeof open>,
     resize(width: number, height: number): void {
       size.width = width;
       size.height = height;
-      if (shift.x || shift.y) apply();
+      measure();
+      apply();
     },
-    /** The subject belongs in the middle of what the interface leaves uncovered. */
-    setInsets({ top, right, bottom, left }: Insets): void {
-      wanted.x = (right - left) / 2;
-      wanted.y = (bottom - top) / 2;
+    setInsets(next: Insets): void {
+      insets = next;
+      wanted.x = (next.right - next.left) / 2;
+      wanted.y = (next.bottom - next.top) / 2;
+      measure();
     },
-    /** True while the view is still moving. */
-    update(dt: number): boolean {
-      if (shift.x === wanted.x && shift.y === wanted.y) return false;
+    /** True while the view is moving. `lift` raises it further, as a share of the height. */
+    update(dt: number, lift: number): boolean {
+      if (shift.x === wanted.x && shift.y === wanted.y && lift === lifted) return false;
       const k = 1 - Math.exp(-dt / EASE);
       shift.x += (wanted.x - shift.x) * k;
       shift.y += (wanted.y - shift.y) * k;
@@ -44,13 +59,13 @@ export function createViewport(camera: PerspectiveCamera) {
         shift.x = wanted.x;
         shift.y = wanted.y;
       }
+      lifted = lift;
       apply();
       return true;
     },
-    /** Back to a centred lens at once, for the other cameras. The insets are remembered. */
+    /** A centred lens at once, for a fixed picture. */
     drop(): void {
-      if (!shift.x && !shift.y) return;
-      shift.x = shift.y = 0;
+      shift.x = shift.y = lifted = 0;
       camera.clearViewOffset();
     },
     /** A box's middle, top and bottom on the canvas. The same object every time. */
@@ -79,3 +94,4 @@ export function createViewport(camera: PerspectiveCamera) {
     },
   };
 }
+export type Viewport = ReturnType<typeof createViewport>;

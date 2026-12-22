@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Music, Pause, Play } from "lucide-react";
+import { Button } from "@/app/components/aloft/ui";
 import { useAcoustics } from "@/app/components/AcousticsContext";
 import { useCustomAudio } from "@/app/components/CustomAudioContext";
 import styles from "../world.module.css";
@@ -18,14 +19,14 @@ export function AudioRow() {
   if (!source) return null;
   const player = source === "own" ? own : sylf;
   const title = (source === "own" ? own.activeEntry?.title : sylf.activeTrack?.title) ?? "Audio";
+  const Icon = player.isPlaying ? Pause : Play;
   return (
     <div className={styles.audio} role="group" aria-label="Sylf audio">
       <Music size={16} aria-hidden="true" />
       <span>Sylf audio<small>{title}</small></span>
-      <button type="button" className={styles.button} onClick={player.togglePlay} aria-label={player.isPlaying ? `Pause ${title}` : `Play ${title}`}>
-        {player.isPlaying ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+      <Button size="small" icon={<Icon aria-hidden="true" />} onClick={player.togglePlay} aria-label={player.isPlaying ? `Pause ${title}` : `Play ${title}`}>
         {player.isPlaying ? "Pause" : "Play"}
-      </button>
+      </Button>
     </div>
   );
 }

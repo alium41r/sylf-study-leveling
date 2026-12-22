@@ -2,13 +2,10 @@
 import * as THREE from "three";
 import type { VoxelGrid } from "../contracts";
 import { createVoxelMaterial, toGeometry } from "../render/material";
-import { meshRegion } from "../voxel/mesh";
+import type { MeshData } from "../voxel/mesh";
+import { chunkCounts, meshChunk, type ChunkMeshes } from "./islands";
 
-/** Larger pieces for islands that never change: fewer draw calls. */
-export const STATIC_CHUNK = 64;
-
-/** The number of chunks along each axis. */
-export const chunkCounts = (grid: VoxelGrid, size: number): [number, number, number] => [Math.ceil(grid.nx / size), Math.ceil(grid.ny / size), Math.ceil(grid.nz / size)];
+export { chunkCounts };
 
 /**
  * Adds to `into` every chunk whose mesh can change when this cell does. A cell on a border also shows in its neighbours,
@@ -29,8 +26,8 @@ export function dirtyChunks(grid: VoxelGrid, size: number, index: number, into: 
 interface Entry { grid: VoxelGrid; size: number; meshes: Map<number, THREE.Mesh>; dirty: Set<number> }
 
 interface ChunkRenderer {
-  /** Registers a grid with every chunk that holds something waiting to be built. */
-  add(grid: VoxelGrid, size: number): void;
+  /** Registers a grid. Without ready meshes, every chunk that holds something waits to be built. */
+  add(grid: VoxelGrid, size: number, ready?: ChunkMeshes): void;
   remove(grid: VoxelGrid): void;
   markCells(grid: VoxelGrid, indexes: Iterable<number>): void;
   markAll(grid: VoxelGrid): void;
@@ -66,14 +63,9 @@ export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
     entry.meshes.delete(key);
   };
 
-  const build = (entry: Entry, key: number): void => {
-    const { grid, size } = entry;
-    const [cx, , cz] = chunkCounts(grid, size);
-    const x = (key % cx) * size;
-    const z = (Math.floor(key / cx) % cz) * size;
-    const y = Math.floor(key / (cx * cz)) * size;
-    const data = meshRegion(grid, x, y, z, Math.min(grid.nx, x + size), Math.min(grid.ny, y + size), Math.min(grid.nz, z + size));
+  const place = (entry: Entry, key: number, data: MeshData | null): void => {
     if (!data) return drop(entry, key);
+    const { grid } = entry;
     const geometry = toGeometry(data);
     let mesh = entry.meshes.get(key);
     if (mesh) {
@@ -108,10 +100,11 @@ export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
   };
 
   return {
-    add(grid, size) {
+    add(grid, size, ready) {
       const entry: Entry = { grid, size, meshes: new Map(), dirty: new Set() };
       entries.set(grid, entry);
-      occupied(entry);
+      if (ready) for (const [key, data] of ready) place(entry, key, data);
+      else occupied(entry);
       count();
     },
     remove(grid) {
@@ -154,7 +147,7 @@ export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
         if (!best) break;
         best.dirty.delete(bestKey);
         pending--;
-        build(best, bestKey);
+        place(best, bestKey, meshChunk(best.grid, best.size, bestKey));
       } while (pending && performance.now() - start < budgetMs);
       return pending;
     },

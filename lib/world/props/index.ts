@@ -1,6 +1,7 @@
 /** Every prop's definition and model. Models are shared and cached, so treat a returned grid as read only. */
 import type { PropDef, PropKind, VoxelGrid } from "../contracts";
 import { barrel, bed, bench, bookshelf, chair, crate, desk, fence, lanternPost, planter, pots, rug, signpost } from "./furniture";
+import { armchair, bookCart, bookcaseLow, bookcaseTall, bookcaseTallB, bookcaseTallC, carrel, floorCushion, floorLamp, globe, sofa, stool, tableLong, tableLow, tableRound, tableSmall } from "./library";
 import { arrivalAnchor, echoStone, fountain, pillar, stall, torii, well } from "./landmarks";
 import { boulder, bush, bushFlower, flowers, grassTuft, lily, mossyRock } from "./plants";
 import { cherryLarge, cherrySmall, goldenTree, treeRound, treeTall } from "./trees";
@@ -46,6 +47,23 @@ const ENTRIES: Record<PropKind, Entry> = {
   chair: furniture("Chair", chair, { timber: 2 }, box(0.32, 0.5)),
   bed: furniture("Bed", bed, { timber: 8, earth: 2 }, box(0.7, 0.55, 1.05)),
   rug: furniture("Rug", rug, { timber: 2 }, null),
+  armchair: furniture("Armchair", armchair, { timber: 3, earth: 1 }, box(0.5, 0.45, 0.43)),
+  sofa: furniture("Sofa", sofa, { timber: 5, earth: 2 }, box(0.95, 0.45, 0.43)),
+  stool: furniture("Stool", stool, { timber: 1 }, box(0.17, 0.44)),
+  "floor-cushion": furniture("Floor cushion", floorCushion, { timber: 1 }, null),
+  carrel: furniture("Study carrel", carrel, { timber: 7, lumen: 1 }, box(0.6, 1.3, 0.36)),
+  "table-small": furniture("Table for two", tableSmall, { timber: 3 }, box(0.47, 0.72, 0.35)),
+  "table-round": furniture("Round table", tableRound, { timber: 5 }, box(0.65, 0.72)),
+  "table-long": furniture("Long table", tableLong, { timber: 14, lumen: 2 }, box(1.83, 0.72, 0.6), { light: { y: 1.1, color: LAMP, radius: 3.5 } }),
+  "table-low": furniture("Low table", tableLow, { timber: 3 }, box(0.6, 0.36, 0.47)),
+  "bookcase-tall": furniture("Tall bookcase", bookcaseTall, { timber: 16 }, box(0.75, 3.4, 0.24)),
+  // Only the world's authors use the other two arrangements, so Build Mode lists one tall case.
+  "bookcase-tall-b": furniture("Tall bookcase", bookcaseTallB, null, box(0.75, 3.4, 0.24)),
+  "bookcase-tall-c": furniture("Tall bookcase", bookcaseTallC, null, box(0.75, 3.4, 0.24)),
+  "bookcase-low": furniture("Low bookcase", bookcaseLow, { timber: 8 }, box(0.75, 1.1, 0.36)),
+  "floor-lamp": furniture("Floor lamp", floorLamp, { timber: 2, lumen: 1 }, box(0.15, 1.7), { light: { y: 1.45, color: LAMP, radius: 4 } }),
+  "book-cart": furniture("Book cart", bookCart, { timber: 5 }, box(0.48, 0.95, 0.23)),
+  globe: furniture("Globe", globe, { timber: 2, stone: 1 }, box(0.25, 1)),
   // One box would close the passage, so a torii has no solid part.
   torii: world("Torii gate", torii, { timber: 30, stone: 4 }, null),
   well: world("Well", well, { stone: 16, timber: 8, earth: 4 }, box(0.9, 0.85)),

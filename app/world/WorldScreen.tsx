@@ -65,11 +65,7 @@ export default function WorldScreen() {
     return (
       <div className={styles.screen}>
         <PlayView load={outcome.load} userKey={String(userId)} settings={settings} session={session} onGate={toGate} />
-        {access === "small" ? (
-          <div className={styles.cover}>
-            <Unsupported reason="small" />
-          </div>
-        ) : null}
+        {access === "small" ? <Unsupported reason="small" /> : null}
       </div>
     );
   }

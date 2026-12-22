@@ -175,8 +175,7 @@ describe("Dawnreach", () => {
   it("has nothing floating", () => {
     const deep = Math.round((-3.5 - terrain.origin.y) / terrain.cell);
     expect(loose(terrain, (x, y, z) => y === deep && !!terrain.data[indexOf(terrain, x, y, z)])).toBe(0);
-    // The shrine comes from the shared building kit, so only its footing is this island's business.
-    for (const grid of island.grids.slice(1).filter((entry) => entry.id !== "dawnreach-shrine")) {
+    for (const grid of island.grids.slice(1)) {
       const touches = (x: number, y: number, z: number) => {
         const wx = grid.origin.x + (x + 0.5) * grid.cell;
         const wy = grid.origin.y + (y + 0.5) * grid.cell;

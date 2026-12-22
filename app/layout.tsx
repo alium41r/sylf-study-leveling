@@ -3,15 +3,15 @@ import "./globals.css";
 import { AuthProvider } from "./components/AuthProvider";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { AloftProvider } from "./components/aloft/AloftProvider";
-import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "@/lib/aloft";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, aloftFontFaceCss, compileTheme } from "@/lib/aloft";
 import { ALOFT_BOOT_SCRIPT } from "@/lib/aloft/boot";
 import { SUPER_SIMPLE_BOOT_SCRIPT } from "@/lib/super-simple";
 import { SylfAppShell } from "./components/SylfAppShell";
 import { GlobalSystemWrapper } from "./components/GlobalSystemWrapper";
 
-// First paint, before any script: Sylf Signature in both polarities, keyed by the attribute the boot script sets from the
+// First paint, before any script: the default theme in both polarities, keyed by the attribute the boot script sets from the
 // person's last theme or the browser's color scheme. The boot script then overrides these with the person's own.
-const declarations = (mode: "light" | "dark") => Object.entries(compileTheme(THEME_PRESETS.signature.axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
+const declarations = (mode: "light" | "dark") => Object.entries(compileTheme(THEME_PRESETS[DEFAULT_PRESET_ID].axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
 const ALOFT_FONT_FACES = aloftFontFaceCss();
 const ALOFT_DEFAULT_STYLES = `html[data-surface-polarity="light"]{${declarations("light")}}html[data-surface-polarity="dark"]{${declarations("dark")}}`;
 
@@ -21,8 +21,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: THEME_PRESETS.signature.axes.groundDay },
-    { media: "(prefers-color-scheme: dark)", color: THEME_PRESETS.signature.axes.groundNight },
+    { media: "(prefers-color-scheme: light)", color: THEME_PRESETS[DEFAULT_PRESET_ID].axes.groundDay },
+    { media: "(prefers-color-scheme: dark)", color: THEME_PRESETS[DEFAULT_PRESET_ID].axes.groundNight },
   ],
 };
 

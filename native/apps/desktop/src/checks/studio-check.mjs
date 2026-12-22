@@ -400,7 +400,7 @@ async function run(window, out) {
   }
 
   // Appearance and size: dark, a custom accent and ground, and a phone.
-  for (const [name, query] of [["14-dark", "&theme=signature&mode=dark"], ["15-custom", "&theme=signature&mode=light&accent=e5ff00&day=7f8088"]]) {
+  for (const [name, query] of [["14-dark", "&theme=voxel&mode=dark"], ["15-custom", "&theme=voxel&mode=light&accent=e5ff00&day=7f8088"]]) {
     await toPlanner(query);
     await sleep(600);
     await shot(name);

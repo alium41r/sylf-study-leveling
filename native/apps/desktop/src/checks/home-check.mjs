@@ -7,7 +7,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const DESTINATIONS = ["today", "plan", "focus", "circle", "progress"];
 const LABELS = { today: "Today", plan: "Plan", focus: "Timer", circle: "Circle", progress: "Progress" };
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }];
@@ -109,7 +109,7 @@ async function runChecks(window) {
       const heap = await contents.debugger.sendCommand("Runtime.getHeapUsage");
       return { nodes: counters.nodes, listeners: counters.jsEventListeners, heapMb: +(heap.usedSize / 1048576).toFixed(2) };
     };
-    await open("space=home&home=today&theme=signature&mode=dark");
+    await open("space=home&home=today&theme=voxel&mode=dark");
     const round = async () => {
       for (const id of [...DESTINATIONS, ...DESTINATIONS]) { await js(`document.querySelector('${rail(id)}').click(); true`); await sleep(160); }
       return measure();
@@ -307,7 +307,7 @@ async function runChecks(window) {
   for (const size of WINDOWS) {
     window.setContentSize(size.width, size.height);
     await sleep(400);
-    await open("space=home&home=today&theme=signature&mode=dark");
+    await open("space=home&home=today&theme=voxel&mode=dark");
     /** @type {Record<string, any>} */
     const found = {};
     for (const id of DESTINATIONS) {
@@ -370,13 +370,13 @@ async function runChecks(window) {
   await captureDestinations();
 
   // Hardest colors: a neon accent on a mid-gray ground, and a pale ground in the night slot.
-  for (const [name, query] of [["custom-midtone", "theme=signature&mode=light&accent=e5ff00&day=7f8088"], ["custom-pale-night", "theme=voxel&mode=dark&accent=ff3d00&night=f4efe6"]]) {
+  for (const [name, query] of [["custom-midtone", "theme=voxel&mode=light&accent=e5ff00&day=7f8088"], ["custom-pale-night", "theme=voxel&mode=dark&accent=ff3d00&night=f4efe6"]]) {
     await open(`space=home&home=today&${query}`);
     for (const id of DESTINATIONS) { await clickOn(rail(id)); await sleep(620); await shot(`${name}-${id}`); }
   }
 
   // 10. Data states.
-  await open("space=home&home=today&theme=signature&mode=dark&homeData=empty");
+  await open("space=home&home=today&theme=voxel&mode=dark&homeData=empty");
   for (const id of DESTINATIONS) {
     await clickOn(rail(id));
     await sleep(520);
@@ -405,7 +405,7 @@ async function runChecks(window) {
   contents.debugger.detach();
 
   // 12. Accessibility audit of each destination: names, headings, contrast of real rendered text, and target sizes.
-  await open("space=home&home=today&theme=signature&mode=dark");
+  await open("space=home&home=today&theme=voxel&mode=dark");
   /** @type {Record<string, any>} */
   const audit = {};
   for (const id of DESTINATIONS) {
@@ -437,7 +437,7 @@ async function runChecks(window) {
   results.tabPanels = await js(`[...document.querySelectorAll('[role=tabpanel]')].map((e) => e.getAttribute('aria-label'))`);
 
   // 13. Motion cost: frames across rail changes, and how long a change takes.
-  await open("space=home&home=today&theme=signature&mode=dark");
+  await open("space=home&home=today&theme=voxel&mode=dark");
   for (const id of DESTINATIONS) { await clickOn(rail(id)); await sleep(300); }
   await js(`window.__frames = new Promise((resolve) => { const stamps = []; let last = performance.now(); const tick = (t) => { stamps.push(t - last); last = t; if (stamps.length < 170) requestAnimationFrame(tick); else { const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); }); true`);
   for (const id of ["today", "progress", "focus", "circle", "today", "focus"]) { await clickOn(rail(id)); await sleep(340); }

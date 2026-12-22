@@ -271,7 +271,7 @@ async function runStage(window, { stub }, stage, out) {
       window.setContentSize(width, height);
       await sleep(600);
       for (const destination of ["today", "plan", "progress", "circle"]) {
-        await open(`space=home&home=${destination}&theme=signature&mode=dark`);
+        await open(`space=home&home=${destination}&theme=voxel&mode=dark`);
         await sleep(1200);
         await shot(`part5-${name}-${destination}`);
       }
@@ -279,7 +279,7 @@ async function runStage(window, { stub }, stage, out) {
     window.setContentSize(1280, 740);
     await sleep(600);
     for (const destination of ["today", "progress"]) {
-      await open(`space=home&home=${destination}&theme=signature&mode=light`);
+      await open(`space=home&home=${destination}&theme=voxel&mode=light`);
       await sleep(1200);
       await shot(`part5-light-${destination}`);
     }
@@ -641,9 +641,9 @@ async function runStage(window, { stub }, stage, out) {
 
   // The shapes and appearances a person might have, for reading by eye. Not asserted: this is what the report's visual review looked at.
   const review = [
-    { name: "signature-light", query: "theme=signature&mode=light", size: [1280, 740] },
-    { name: "signature-dark", query: "theme=signature&mode=dark", size: [1200, 740] },
-    { name: "custom-colors", query: "theme=signature&mode=light&accent=c2410c&day=f6efe4&night=1a1410", size: [800, 740] },
+    { name: "voxel-light", query: "theme=voxel&mode=light", size: [1280, 740] },
+    { name: "voxel-dark", query: "theme=voxel&mode=dark", size: [1200, 740] },
+    { name: "custom-colors", query: "theme=voxel&mode=light&accent=c2410c&day=f6efe4&night=1a1410", size: [800, 740] },
     { name: "cozy-dark", query: "theme=cozy&mode=dark", size: [800, 740] },
     { name: "voxel-light", query: "theme=voxel&mode=light", size: [1200, 740] },
     { name: "arcane-dark", query: "theme=arcane&mode=dark", size: [480, 740] },

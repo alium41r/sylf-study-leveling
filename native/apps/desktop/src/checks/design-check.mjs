@@ -7,7 +7,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const CHAPTERS = ["studio", "controls", "overlays"];
 const WINDOWS = [{ name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }];
 const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -97,7 +97,7 @@ async function runChecks(window) {
   checks.fontsLoad = results.fonts.cinzel && results.fonts.alegreya;
 
   // 3. Keyboard: Tab reaches controls, the ring shows, Enter activates, Escape closes and restores focus.
-  await open("chapter=overlays&theme=signature&mode=dark");
+  await open("chapter=overlays&theme=voxel&mode=dark");
   const seen = new Set();
   for (let i = 0; i < 24; i++) {
     await key("Tab");
@@ -138,7 +138,7 @@ async function runChecks(window) {
   await sleep(300);
 
   // 5. Slider by pointer drag and by keyboard, on the real gesture path.
-  await open("chapter=controls&theme=signature&mode=dark");
+  await open("chapter=controls&theme=voxel&mode=dark");
   const slider = await js(`(() => { const e = document.querySelector('[role=slider][aria-label=Volume]'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, width: r.width, before: e.getAttribute('aria-valuenow') }; })()`);
   await sleep(200);
   contents.sendInputEvent({ type: "mouseDown", x: Math.round(slider.x + slider.width * 0.2), y: Math.round(slider.y), button: "left", clickCount: 1 });
@@ -157,13 +157,13 @@ async function runChecks(window) {
     window.setContentSize(size.width, size.height);
     await sleep(500);
     for (const chapter of ["studio", "layout"]) {
-      await open(`chapter=${chapter}&theme=signature&mode=dark`);
+      await open(`chapter=${chapter}&theme=voxel&mode=dark`);
       await shot(`window-${size.name}-${chapter}`);
       results.windows[`${size.name}-${chapter}`] = { overflow: await overflow(), width: await js("innerWidth") };
     }
   }
   checks.noOverflowAtAnyWindowSize = Object.values(results.windows).every((w) => !w.overflow);
-  await open("chapter=overlays&theme=signature&mode=dark");
+  await open("chapter=overlays&theme=voxel&mode=dark");
   await clickLabel("Sheet");
   await sleep(600);
   await shot("sheet-compact-bottom");
@@ -182,7 +182,7 @@ async function runChecks(window) {
   contents.debugger.detach();
 
   // 8. Frame pacing while the marker flies and while themes switch.
-  await open("chapter=motion&theme=signature&mode=dark");
+  await open("chapter=motion&theme=voxel&mode=dark");
   results.framesMarker = await js(`new Promise((resolve) => { const stamps = []; let last = performance.now(); const tabs = ['Solve','Read','Rest','Write','Review']; let i = 0; const timer = setInterval(() => { [...document.querySelectorAll('[role=tab]')].find((t) => t.getAttribute('aria-label') === tabs[i++ % 5])?.click(); }, 240); const tick = (t) => { stamps.push(t - last); last = t; if (stamps.length < 150) requestAnimationFrame(tick); else { clearInterval(timer); const s = stamps.slice(5).sort((a, b) => a - b); resolve({ frames: s.length, p50: +s[s.length >> 1].toFixed(1), p95: +s[Math.floor(s.length * 0.95)].toFixed(1), max: +s[s.length - 1].toFixed(1) }); } }; requestAnimationFrame(tick); })`);
   // 8b. Liquid Glass. The lens flows between tabs at full frame rate; floating glass is bent by the desktop lens filter;
   // the menu emerges whole (live glass is never faded: an ancestor below full opacity cuts Chromium's backdrop off).
@@ -215,8 +215,8 @@ async function runChecks(window) {
   await contents.debugger.sendCommand("Emulation.setEmulatedMedia", { features: [] });
   contents.debugger.detach();
 
-  await open("chapter=studio&theme=signature&mode=dark");
-  results.themeSwitchMs = await js(`(async () => { const times = []; for (const name of ['Studio.','Arcane.','Liquid Glass.','Voxel.','Cozy.','Student.','Sylf Signature.','Liquid Glass.']) { const target = [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label').startsWith(name)); const before = document.body.style.backgroundColor; const t0 = performance.now(); target.click(); while (document.body.style.backgroundColor === before && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r)); times.push(+(performance.now() - t0).toFixed(1)); await new Promise((r) => setTimeout(r, 350)); } return times; })()`);
+  await open("chapter=studio&theme=voxel&mode=dark");
+  results.themeSwitchMs = await js(`(async () => { const times = []; for (const name of ['Studio.','Arcane.','Liquid Glass.','Cozy.','Student.','Voxel.','Liquid Glass.']) { const target = [...document.querySelectorAll('[aria-label]')].find((e) => e.getAttribute('aria-label').startsWith(name)); const before = document.body.style.backgroundColor; const t0 = performance.now(); target.click(); while (document.body.style.backgroundColor === before && performance.now() - t0 < 2000) await new Promise((r) => requestAnimationFrame(r)); times.push(+(performance.now() - t0).toFixed(1)); await new Promise((r) => setTimeout(r, 350)); } return times; })()`);
   checks.themeSwitchUnder300ms = [...results.themeSwitchMs].sort((a, b) => a - b)[results.themeSwitchMs.length >> 1] < 300;
 
   // 9. A saved preference survives a full reload with no deep link.

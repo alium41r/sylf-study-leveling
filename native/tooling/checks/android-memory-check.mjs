@@ -20,29 +20,29 @@ const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const link = (query) => adb("shell", "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", `"sylf-native://${query.includes("space=") ? "spaces" : "showcase"}?${query}"`, PACKAGE);
 
-const THEMES = ["signature", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "studio", "arcane", "cozy", "student"];
 const LINKS = {
   full: THEMES.flatMap((theme) => ["light", "dark"].flatMap((mode) => ["studio", "controls"].map((chapter) => `chapter=${chapter}&theme=${theme}&mode=${mode}`))),
   // One heavy chapter's worth of theme changes, against chapter changes in one theme.
   themes: THEMES.flatMap((theme) => ["light", "dark"].map((mode) => `chapter=identity&theme=${theme}&mode=${mode}`)),
-  chapters: ["studio", "controls", "icons", "color", "type", "fields", "layout", "personalities", "motion", "overlays", "feedback", "identity"].map((chapter) => `chapter=${chapter}&theme=signature&mode=dark`),
+  chapters: ["studio", "controls", "icons", "color", "type", "fields", "layout", "personalities", "motion", "overlays", "feedback", "identity"].map((chapter) => `chapter=${chapter}&theme=voxel&mode=dark`),
   studio: THEMES.map((theme) => `chapter=studio&theme=${theme}&mode=dark`),
   // The shell alone: each Space in one theme, then one Space across every theme and mode.
-  spaces: ["home", "workspace", "world", "workspace", "home", "world"].map((space) => `space=${space}&theme=signature&mode=dark`),
-  workspace: ["home", "workspace", "home", "workspace", "home", "workspace"].map((space) => `space=${space}&theme=signature&mode=dark`),
-  world: ["home", "world", "home", "world", "home", "world"].map((space) => `space=${space}&theme=signature&mode=dark`),
+  spaces: ["home", "workspace", "world", "workspace", "home", "world"].map((space) => `space=${space}&theme=voxel&mode=dark`),
+  workspace: ["home", "workspace", "home", "workspace", "home", "workspace"].map((space) => `space=${space}&theme=voxel&mode=dark`),
+  world: ["home", "world", "home", "world", "home", "world"].map((space) => `space=${space}&theme=voxel&mode=dark`),
   spaceThemes: THEMES.flatMap((theme) => ["light", "dark"].map((mode) => `space=workspace&theme=${theme}&mode=${mode}`)),
   homeThemes: THEMES.flatMap((theme) => ["light", "dark"].map((mode) => `space=home&theme=${theme}&mode=${mode}`)),
   // Home alone: moving between destinations, then Home mounting and unmounting with every destination visited.
-  destinations: ["focus", "circle", "progress", "today"].map((home) => `space=home&home=${home}&theme=signature&mode=dark`),
-  homeEntry: ["workspace", "home"].flatMap((space) => (space === "home" ? ["today", "focus", "circle", "progress"].map((home) => `space=home&home=${home}&theme=signature&mode=dark`) : [`space=workspace&theme=signature&mode=dark`])),
+  destinations: ["focus", "circle", "progress", "today"].map((home) => `space=home&home=${home}&theme=voxel&mode=dark`),
+  homeEntry: ["workspace", "home"].flatMap((space) => (space === "home" ? ["today", "focus", "circle", "progress"].map((home) => `space=home&home=${home}&theme=voxel&mode=dark`) : [`space=workspace&theme=voxel&mode=dark`])),
   homeThemeDestinations: THEMES.flatMap((theme) => ["light", "dark"].flatMap((mode) => ["today", "focus", "circle", "progress"].map((home) => `space=home&home=${home}&theme=${theme}&mode=${mode}`))),
   // Workspace: entering with tools open, opening and closing tools, moving the camera through overview, and changing presets.
-  workspaceEntry: ["home", "workspace"].map((space) => `space=${space}&theme=signature&mode=dark`),
-  workspaceTools: ["notes,pdfs,calculator,whiteboard", "resources,sylvie,timer,audio"].flatMap((tools) => [`space=workspace&wsClear=1&wsOpen=${tools}&theme=signature&mode=dark`, "space=workspace&wsClear=1"]),
-  workspaceCamera: [1, 0.3, 1, 0.6, 1.5, 0.3].map((zoom) => `space=workspace&wsZoom=${zoom}&theme=signature&mode=dark`),
-  workspaceZoom: ["space=workspace&wsClear=1&wsOpen=notes,calculator,timer&theme=signature&mode=dark", ...[0.3, 1, 0.6, 1.5, 0.45, 1].map((zoom) => `space=workspace&wsZoom=${zoom}&theme=signature&mode=dark`)],
-  workspaceLayouts: ["focus", "split", "assistant", "free"].map((layout) => `space=workspace&wsLayout=${layout}&theme=signature&mode=dark`),
+  workspaceEntry: ["home", "workspace"].map((space) => `space=${space}&theme=voxel&mode=dark`),
+  workspaceTools: ["notes,pdfs,calculator,whiteboard", "resources,sylvie,timer,audio"].flatMap((tools) => [`space=workspace&wsClear=1&wsOpen=${tools}&theme=voxel&mode=dark`, "space=workspace&wsClear=1"]),
+  workspaceCamera: [1, 0.3, 1, 0.6, 1.5, 0.3].map((zoom) => `space=workspace&wsZoom=${zoom}&theme=voxel&mode=dark`),
+  workspaceZoom: ["space=workspace&wsClear=1&wsOpen=notes,calculator,timer&theme=voxel&mode=dark", ...[0.3, 1, 0.6, 1.5, 0.45, 1].map((zoom) => `space=workspace&wsZoom=${zoom}&theme=voxel&mode=dark`)],
+  workspaceLayouts: ["focus", "split", "assistant", "free"].map((layout) => `space=workspace&wsLayout=${layout}&theme=voxel&mode=dark`),
   everySpace: THEMES.flatMap((theme) => ["light", "dark"].flatMap((mode) => ["home", "workspace", "world"].map((space) => `space=${space}&theme=${theme}&mode=${mode}`))),
 }[sweep];
 

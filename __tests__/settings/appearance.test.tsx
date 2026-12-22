@@ -55,11 +55,11 @@ describe("Appearance → Theme Studio", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows the Appearance page with all seven Sylf Native presets as a carousel", async () => {
+  it("shows the Appearance page with all six Sylf Native presets as a carousel", async () => {
     renderStudio();
     await waitFor(() => expect(screen.getByRole("heading", { name: "Appearance", level: 1 })).toBeDefined());
     for (const id of PRESET_ORDER) expect(dot(THEME_PRESETS[id].name)).toBeDefined();
-    expect(PRESET_ORDER).toHaveLength(7);
+    expect(PRESET_ORDER).toHaveLength(6);
     expect(screen.getByRole("group", { name: "Theme previews" })).toBeDefined();
     expect(screen.getByRole("radiogroup", { name: "Mode" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Back to System Hub" })).toBeDefined();
@@ -71,22 +71,22 @@ describe("Appearance → Theme Studio", () => {
     expect(within(groups).getAllByRole("button").map((button) => button.lastElementChild?.textContent)).toEqual(["Colour", "Shape", "Type", "Motion", "Comfort"]);
   });
 
-  it("wears Sylf Signature by default; swiping previews a theme and only Use applies it", async () => {
+  it("wears Voxel by default; swiping previews a theme and only Use applies it", async () => {
     renderStudio();
-    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
-    expect(screen.getByRole("button", { name: "Active" })).toBeDefined();
-    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.signature.axes.shape);
-
-    fireEvent.click(dot("Voxel"));
     await waitFor(() => expect(dot("Voxel").getAttribute("aria-checked")).toBe("true"));
-    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.signature.axes.shape);
-    expect(getAloftStore().getSnapshot().preference.themeId).toBe("signature");
+    expect(screen.getByRole("button", { name: "Active" })).toBeDefined();
+    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.voxel.axes.shape);
+
+    fireEvent.click(dot("Cozy"));
+    await waitFor(() => expect(dot("Cozy").getAttribute("aria-checked")).toBe("true"));
+    expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.voxel.axes.shape);
+    expect(getAloftStore().getSnapshot().preference.themeId).toBe("voxel");
 
     fireEvent.click(screen.getByRole("button", { name: "Use" }));
-    await waitFor(() => expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.voxel.axes.shape));
-    expect(root().getAttribute("data-aloft-marker")).toBe(THEME_PRESETS.voxel.axes.marker);
+    await waitFor(() => expect(root().getAttribute("data-aloft-shape")).toBe(THEME_PRESETS.cozy.axes.shape));
+    expect(root().getAttribute("data-aloft-marker")).toBe(THEME_PRESETS.cozy.axes.marker);
     expect(root().style.getPropertyValue("--aloft-accent")).not.toBe("");
-    expect(getAloftStore().getSnapshot().preference.themeId).toBe("voxel");
+    expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy");
     expect(screen.getByRole("button", { name: "Active" })).toBeDefined();
   });
 
@@ -113,12 +113,12 @@ describe("Appearance → Theme Studio", () => {
 
   it("undoes and redoes a change", async () => {
     renderStudio();
-    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(dot("Voxel").getAttribute("aria-checked")).toBe("true"));
     await use("Cozy");
     await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy"));
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("signature"));
-    await waitFor(() => expect(dot("Sylf Signature").getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("voxel"));
+    await waitFor(() => expect(dot("Voxel").getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(screen.getByRole("button", { name: "Redo" }));
     await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("cozy"));
     await waitFor(() => expect(dot("Cozy").getAttribute("aria-checked")).toBe("true"));
@@ -164,7 +164,7 @@ describe("Appearance → Theme Studio", () => {
     const { preference } = getAloftStore().getSnapshot();
     expect(preference.mode).toBe("light");
     expect(preference.overrides.accentHex).toBe("#06b6d4");
-    expect(preference.themeId).toBe("signature");
+    expect(preference.themeId).toBe("voxel");
   });
 
   it("mirrors the accent and mode to the legacy keys other code still reads", async () => {

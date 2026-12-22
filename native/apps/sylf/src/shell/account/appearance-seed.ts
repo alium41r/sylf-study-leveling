@@ -2,6 +2,7 @@
 // stranger's app. Only a real custom colour counts, only an untouched appearance is changed, and nothing is ever written back: Native's six themes are not
 // web's, so a write would corrupt web's own preference.
 import type { AppearancePreference, ThemeAxes } from "@sylf/design-system";
+import { aloft } from "@sylf/shared";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 /** Web's default accent, which is not a choice anyone made. */
@@ -12,15 +13,16 @@ const luminance = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 
-export const untouched = (preference: Pick<AppearancePreference, "themeId" | "overrides" | "saved">) => preference.themeId === "signature" && Object.keys(preference.overrides).length === 0 && preference.saved.length === 0;
+export const untouched = (preference: Pick<AppearancePreference, "themeId" | "overrides" | "saved">) => preference.themeId === aloft.DEFAULT_PRESET_ID && Object.keys(preference.overrides).length === 0 && preference.saved.length === 0;
 
 export function seedPatch(account: { activeTheme?: string | null; activeBackground?: string | null }, preference: Pick<AppearancePreference, "themeId" | "overrides" | "saved">): Partial<ThemeAxes> | null {
   if (!untouched(preference)) return null;
   const patch: Partial<ThemeAxes> = {};
   const accent = account.activeTheme;
-  if (accent && HEX.test(accent) && accent.toLowerCase() !== DEFAULT_ACCENT) patch.accentHex = accent.toLowerCase();
+  const chosen = (hex: string) => !aloft.RETIRED_DEFAULT_COLOURS.has(hex.toLowerCase());
+  if (accent && HEX.test(accent) && accent.toLowerCase() !== DEFAULT_ACCENT && chosen(accent)) patch.accentHex = accent.toLowerCase();
   const ground = account.activeBackground;
-  if (ground && HEX.test(ground)) patch[luminance(ground) < 0.5 ? "groundNight" : "groundDay"] = ground.toLowerCase();
+  if (ground && HEX.test(ground) && chosen(ground)) patch[luminance(ground) < 0.5 ? "groundNight" : "groundDay"] = ground.toLowerCase();
   return Object.keys(patch).length ? patch : null;
 }
 

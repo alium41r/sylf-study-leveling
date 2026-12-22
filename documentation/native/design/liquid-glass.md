@@ -1,6 +1,6 @@
 # Liquid Glass
 
-**4 December 2026, branch `native/liquid-glass`. Proposed until the owner reviews it.** This is the current contract for Liquid Glass, the seventh built-in theme of Sylf Native's [Aloft design system](README.md). Source wins if anything here disagrees: [`theme/glass.ts`](../../../native/packages/design-system/src/theme/glass.ts) and the axis tables in [`theme/axes.ts`](../../../native/packages/design-system/src/theme/axes.ts). Decisions and their reasons are in [ADR 0020](../decisions/0020-liquid-glass.md). Verification is in the Liquid Glass report.
+**4 December 2026, branch `native/liquid-glass`. Proposed until the owner reviews it.** This is the current contract for Liquid Glass, a built-in theme of Sylf Native's [Aloft design system](README.md). Source wins if anything here disagrees: [`theme/glass.ts`](../../../native/packages/design-system/src/theme/glass.ts) and the axis tables in [`theme/axes.ts`](../../../native/packages/design-system/src/theme/axes.ts). Decisions and their reasons are in [ADR 0020](../decisions/0020-liquid-glass.md). Verification is in the Liquid Glass report.
 
 Sylf Native only. The website's appearance settings are unchanged.
 

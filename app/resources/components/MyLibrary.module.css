@@ -410,11 +410,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.dialogButtons button[data-danger="true"] {
-  background: var(--status-error, var(--aloft-critical, #c0392b));
-  color: #fff;
-}
-
 @media (max-width: 768px) {
   .root {
     padding: 10px 10px 12px;

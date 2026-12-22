@@ -478,7 +478,7 @@
   gap: 0.5rem;
   padding: 0.75rem 1.15rem;
   border-radius: var(--aloft-radius-full);
-  background: linear-gradient(135deg, var(--accent-primary, #7c3aed), var(--accent-primary-light, #6366f1));
+  background: linear-gradient(135deg, var(--accent-primary, #7c3aed), var(--accent-hover));
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.2));
   color: var(--accent-foreground, #ffffff);
   font-family: var(--aloft-font-interface);

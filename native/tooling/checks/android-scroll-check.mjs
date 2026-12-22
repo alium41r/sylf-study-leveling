@@ -17,11 +17,11 @@ const adb = (...args) => execFileSync(ADB, args, { encoding: "utf8", maxBuffer: 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MIN_FRAMES = 200;
 const PAGES = [
-  { name: "showcase-control", link: "sylf-native://showcase?chapter=controls&theme=signature&mode=dark" },
-  { name: "home-today", link: "sylf-native://spaces?space=home&home=today&theme=signature&mode=dark" },
-  { name: "home-focus", link: "sylf-native://spaces?space=home&home=focus&theme=signature&mode=dark" },
-  { name: "home-circle", link: "sylf-native://spaces?space=home&home=circle&theme=signature&mode=dark" },
-  { name: "home-progress", link: "sylf-native://spaces?space=home&home=progress&theme=signature&mode=dark" },
+  { name: "showcase-control", link: "sylf-native://showcase?chapter=controls&theme=voxel&mode=dark" },
+  { name: "home-today", link: "sylf-native://spaces?space=home&home=today&theme=voxel&mode=dark" },
+  { name: "home-focus", link: "sylf-native://spaces?space=home&home=focus&theme=voxel&mode=dark" },
+  { name: "home-circle", link: "sylf-native://spaces?space=home&home=circle&theme=voxel&mode=dark" },
+  { name: "home-progress", link: "sylf-native://spaces?space=home&home=progress&theme=voxel&mode=dark" },
 ];
 
 const size = /cur=(\d+)x(\d+)/.exec(adb("shell", "dumpsys", "window", "displays"));

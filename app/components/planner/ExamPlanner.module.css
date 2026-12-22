@@ -136,7 +136,7 @@
 }
 
 .primary {
-  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%) !important;
+  background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%) !important;
   border-color: var(--border-subtle, rgba(255, 255, 255, 0.2)) !important;
   color: var(--accent-foreground, #ffffff) !important;
   font-family: var(--aloft-font-interface) !important;

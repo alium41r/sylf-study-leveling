@@ -47,7 +47,7 @@ describe("Aloft CSS compiler", () => {
   });
 
   it("only paints glass for the glass material, and makes it solid when transparency is reduced", () => {
-    expect(compileTheme(THEME_PRESETS.signature.axes, { mode: "dark" }).vars["--aloft-glass-filter"]).toBe("none");
+    expect(compileTheme(THEME_PRESETS.voxel.axes, { mode: "dark" }).vars["--aloft-glass-filter"]).toBe("none");
     expect(compileTheme(THEME_PRESETS.liquid.axes, { mode: "dark" }).vars["--aloft-glass-filter"]).toContain("blur(");
     const solid = compileTheme(THEME_PRESETS.liquid.axes, { mode: "dark", reducedTransparency: true });
     expect(solid.vars["--aloft-glass-filter"]).toBe("none");
@@ -63,8 +63,8 @@ describe("Aloft CSS compiler", () => {
   });
 
   it("raises contrast targets for More contrast", () => {
-    const base = compileTheme(THEME_PRESETS.signature.axes, { mode: "light" }).vars;
-    const more = compileTheme(THEME_PRESETS.signature.axes, { mode: "light", moreContrast: true }).vars;
+    const base = compileTheme(THEME_PRESETS.voxel.axes, { mode: "light" }).vars;
+    const more = compileTheme(THEME_PRESETS.voxel.axes, { mode: "light", moreContrast: true }).vars;
     expect(contrast(more["--text-secondary"], more["--surface-1"])).toBeGreaterThan(contrast(base["--text-secondary"], base["--surface-1"]));
   });
 

@@ -1,9 +1,12 @@
-// The seven built-in personalities, plus every swatch the web Appearance Settings offers, so nothing a user could pick
-// there is lost. Signature is the default and the purest expression of the design language. Liquid Glass is the one
+// The six built-in personalities, plus every swatch the web Appearance Settings offers, so nothing a user could pick
+// there is lost. Voxel is the default. Liquid Glass is the one
 // personality built around a transparent material; its design language is documentation/native/design/liquid-glass.md.
 import type { ThemeAxes } from "./axes";
 
-export type PresetId = "signature" | "liquid" | "studio" | "arcane" | "voxel" | "cozy" | "student";
+export type PresetId = "voxel" | "liquid" | "studio" | "arcane" | "cozy" | "student";
+
+/** What everyone wears until they choose. */
+export const DEFAULT_PRESET_ID: PresetId = "voxel";
 
 export interface ThemePreset {
   id: PresetId;
@@ -13,9 +16,9 @@ export interface ThemePreset {
 }
 
 export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
-  signature: {
-    id: "signature", name: "Sylf Signature", tagline: "Quiet, held in air. One point of light.",
-    axes: { accentHex: "#6e5be6", groundDay: "#f3f2f8", groundNight: "#100e17", presence: "balanced", fontVoice: "newsreader", fontInterface: "instrument-sans", fontInstrument: "spline-mono", ramp: "editorial", shape: "soft", material: "aloft", marker: "mote", density: "comfortable", motion: "glide", intensity: "standard", icons: "square" },
+  voxel: {
+    id: "voxel", name: "Voxel", tagline: "Everything is a block you can press.",
+    axes: { accentHex: "#7ccf1f", groundDay: "#e4eaf1", groundNight: "#12141d", presence: "vivid", fontVoice: "pixelify", fontInterface: "space-grotesk", fontInstrument: "jersey", ramp: "arcade", shape: "block", material: "extruded", marker: "voxel", density: "comfortable", motion: "stepped", intensity: "standard", icons: "chunky" },
   },
   liquid: {
     id: "liquid", name: "Liquid Glass", tagline: "Light, bent through water.",
@@ -30,10 +33,6 @@ export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
     id: "arcane", name: "Arcane", tagline: "Inlaid gold and old light.",
     axes: { accentHex: "#d4a843", groundDay: "#ece7f2", groundNight: "#0f0b22", presence: "vivid", fontVoice: "cinzel", fontInterface: "alegreya-sans", fontInstrument: "alegreya-sans", ramp: "ceremonial", shape: "sigil", material: "inlay", marker: "rune", density: "comfortable", motion: "mystic", intensity: "standard", icons: "fine" },
   },
-  voxel: {
-    id: "voxel", name: "Voxel", tagline: "Everything is a block you can press.",
-    axes: { accentHex: "#7ccf1f", groundDay: "#e4eaf1", groundNight: "#12141d", presence: "vivid", fontVoice: "pixelify", fontInterface: "space-grotesk", fontInstrument: "jersey", ramp: "arcade", shape: "block", material: "extruded", marker: "voxel", density: "comfortable", motion: "stepped", intensity: "standard", icons: "chunky" },
-  },
   cozy: {
     id: "cozy", name: "Cozy", tagline: "Warm, soft, in no hurry.",
     axes: { accentHex: "#d8704a", groundDay: "#faf2e7", groundNight: "#1f1714", presence: "balanced", fontVoice: "fraunces", fontInterface: "nunito", fontInstrument: "nunito", ramp: "friendly", shape: "pillow", material: "plush", marker: "bead", density: "spacious", motion: "bounce", intensity: "standard", icons: "round" },
@@ -44,7 +43,7 @@ export const THEME_PRESETS: Record<PresetId, ThemePreset> = {
   },
 };
 
-export const PRESET_ORDER: PresetId[] = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+export const PRESET_ORDER: PresetId[] = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 
 /** Web accent presets, kept verbatim: they are user-facing choices, not web styling. */
 export const ACCENT_SWATCHES = [

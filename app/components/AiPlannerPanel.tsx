@@ -316,9 +316,8 @@ export default function AiPlannerPanel({
               style={{
                 fontFamily: "var(--aloft-font-interface)",
                 fontWeight: 700,
-                background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
-                color: "#ffffff",
-                textShadow: "0 1px 2px rgba(0, 0, 0, 0.35)",
+                background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%)",
+                color: "var(--accent-foreground)",
                 boxShadow: "0 4px 14px var(--accent-primary-dim, rgba(134, 170, 244, 0.25))",
                 border: "1px solid rgba(255, 255, 255, 0.2)",
               }}
@@ -529,9 +528,8 @@ export default function AiPlannerPanel({
         onClick={handleGenerate}
         className="w-full py-2.5 sm:py-3.5 rounded-xl text-xs font-sans font-bold uppercase tracking-wider mt-1 sm:mt-2 flex items-center justify-center gap-2 shadow-md transition-opacity cursor-pointer hover:brightness-105"
         style={{
-          background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-primary-light) 100%)",
-          color: "#ffffff",
-          textShadow: "0 1px 2px rgba(0, 0, 0, 0.35)",
+          background: "linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-hover) 100%)",
+          color: "var(--accent-foreground)",
           boxShadow: "0 4px 16px var(--accent-primary-dim, rgba(134, 170, 244, 0.25))",
           border: "1px solid rgba(255, 255, 255, 0.2)",
         }}

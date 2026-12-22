@@ -18,6 +18,7 @@ import {
   RAMPS,
   SHAPES,
   TEXT_SCALE_RANGE,
+  DEFAULT_PRESET_ID,
   THEME_PRESETS,
   INTENSITIES,
   cssFamilyName,
@@ -46,7 +47,7 @@ function ColourGroup({ axes }: { axes: ThemeAxes }) {
   const { store, snapshot, access } = useAloft();
   const { preference } = snapshot;
   const report = useMemo(() => compileCached(axes, compileContext(preference, access)).palette.report, [axes, preference, access]);
-  const base = THEME_PRESETS[(preference.saved.find((theme) => theme.id === preference.themeId)?.baseId ?? preference.themeId) as PresetId] ?? THEME_PRESETS.signature;
+  const base = THEME_PRESETS[(preference.saved.find((theme) => theme.id === preference.themeId)?.baseId ?? preference.themeId) as PresetId] ?? THEME_PRESETS[DEFAULT_PRESET_ID];
   return (
     <div className={styles.stack}>
       <ColorPicker label="Accent" note="Your signature colour" value={axes.accentHex} swatches={ACCENT_SWATCHES} recents={preference.recents.accents} onPreview={(accentHex) => store.preview({ accentHex })} onCommit={(accentHex) => { store.cancelPreview(); store.tweak({ accentHex }); }} />

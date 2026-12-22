@@ -115,7 +115,7 @@ describe("the Liquid Glass preset", () => {
 
   it("is the only glass material, and other themes carry no lens", () => {
     expect(MATERIALS.glass.glass).not.toBeNull();
-    expect(compileTheme(THEME_PRESETS.signature.axes, { mode: "dark", backdrop: "live" }).glass).toBeNull();
+    expect(compileTheme(THEME_PRESETS.voxel.axes, { mode: "dark", backdrop: "live" }).glass).toBeNull();
   });
 
   it("falls back to opaque, lens-free glass when transparency is reduced", () => {

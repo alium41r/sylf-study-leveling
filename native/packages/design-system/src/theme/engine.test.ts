@@ -103,14 +103,14 @@ describe("presets are distinct personalities", () => {
 
 describe("preference normalization", () => {
   it("rejects invalid colors, unknown axes and role-illegal fonts", () => {
-    const base = THEME_PRESETS.signature.axes;
+    const base = THEME_PRESETS.voxel.axes;
     const axes = normalizeAxes({ accentHex: "nope", shape: "circle" as never, fontInterface: "jersey", fontInstrument: "cinzel" }, base);
     expect(axes).toEqual(base);
   });
   it("survives corrupt input", () => {
     expect(normalizePreference(null)).toEqual(DEFAULT_PREFERENCE);
     expect(normalizePreference({ themeId: "ghost", saved: "x", access: { textScale: 99 } }).access.textScale).toBe(1.4);
-    expect(normalizePreference({ themeId: "ghost" }).themeId).toBe("signature");
+    expect(normalizePreference({ themeId: "ghost" }).themeId).toBe("voxel");
   });
   it("never pins untouched axes when normalizing overrides", () => {
     expect(normalizePreference({ themeId: "voxel", overrides: { accentHex: "#ff0000" } }).overrides).toEqual({ accentHex: "#ff0000" });
@@ -143,8 +143,8 @@ describe("web account bridge", () => {
     expect(groundPolarity(companionGround("#ffffff"))).toBe("dark");
   });
   it("follows the system when mode is system", () => {
-    expect(toWebAccount(DEFAULT_PREFERENCE, "light").activeBackground).toBe(THEME_PRESETS.signature.axes.groundDay);
-    expect(toWebAccount(DEFAULT_PREFERENCE, "dark").activeBackground).toBe(THEME_PRESETS.signature.axes.groundNight);
+    expect(toWebAccount(DEFAULT_PREFERENCE, "light").activeBackground).toBe(THEME_PRESETS.voxel.axes.groundDay);
+    expect(toWebAccount(DEFAULT_PREFERENCE, "dark").activeBackground).toBe(THEME_PRESETS.voxel.axes.groundNight);
   });
 });
 
@@ -164,29 +164,29 @@ describe("appearance store", () => {
   it("starts safely from corrupt storage", () => {
     const s = memory();
     s.setItem(APPEARANCE_STORAGE_KEY, "{broken");
-    expect(createAppearanceStore(s).getSnapshot().preference.themeId).toBe("signature");
+    expect(createAppearanceStore(s).getSnapshot().preference.themeId).toBe("voxel");
   });
   it("undoes and redoes", () => {
     const a = createAppearanceStore();
-    a.selectTheme("voxel");
+    a.selectTheme("studio");
     a.tweak({ shape: "pillow" });
     a.undo();
-    expect(resolveAxes(a.getSnapshot().preference).shape).toBe("block");
+    expect(resolveAxes(a.getSnapshot().preference).shape).toBe("precise");
     a.undo();
-    expect(a.getSnapshot().preference.themeId).toBe("signature");
-    a.redo();
     expect(a.getSnapshot().preference.themeId).toBe("voxel");
+    a.redo();
+    expect(a.getSnapshot().preference.themeId).toBe("studio");
     expect(a.getSnapshot().canRedo).toBe(true);
   });
   it("keeps previews out of the applied preference until committed, as one undo step", () => {
     const a = createAppearanceStore();
     a.preview({ accentHex: "#111111" });
     a.preview({ accentHex: "#222222" });
-    expect(resolveAxes(a.getSnapshot().preference).accentHex).toBe(THEME_PRESETS.signature.axes.accentHex);
+    expect(resolveAxes(a.getSnapshot().preference).accentHex).toBe(THEME_PRESETS.voxel.axes.accentHex);
     a.commitPreview();
     expect(resolveAxes(a.getSnapshot().preference).accentHex).toBe("#222222");
     a.undo();
-    expect(resolveAxes(a.getSnapshot().preference).accentHex).toBe(THEME_PRESETS.signature.axes.accentHex);
+    expect(resolveAxes(a.getSnapshot().preference).accentHex).toBe(THEME_PRESETS.voxel.axes.accentHex);
   });
   it("records recents on commit, newest first, capped at six", () => {
     const a = createAppearanceStore();
@@ -217,10 +217,10 @@ describe("appearance store", () => {
     a.saveAs("Mine");
     a.resetAll();
     expect(a.getSnapshot().preference.saved).toHaveLength(1);
-    expect(a.getSnapshot().preference.themeId).toBe("signature");
+    expect(a.getSnapshot().preference.themeId).toBe("voxel");
   });
   it("gives each mode its own ground so system mode works", () => {
-    const axes = THEME_PRESETS.signature.axes;
+    const axes = THEME_PRESETS.voxel.axes;
     expect(activeGround(axes, "light")).not.toBe(activeGround(axes, "dark"));
   });
 });

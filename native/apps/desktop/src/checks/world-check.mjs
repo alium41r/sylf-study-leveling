@@ -8,7 +8,7 @@ import path from "node:path";
 import { app } from "electron";
 import { APP_ORIGIN } from "../security.mjs";
 
-const THEMES = ["signature", "liquid", "studio", "arcane", "voxel", "cozy", "student"];
+const THEMES = ["voxel", "liquid", "studio", "arcane", "cozy", "student"];
 const SKIES = ["dawn", "day", "sunset", "dusk", "night", "mist"];
 const GROUPS = ["look", "nav", "sky", "flow", "faults", "blocks", "motion", "isolation", "a11y", "contrast", "sizes", "themes", "frames", "retention"];
 const WINDOWS = [{ name: "wide", width: 1680, height: 1000 }, { name: "expanded", width: 1280, height: 820 }, { name: "medium", width: 820, height: 900 }, { name: "compact", width: 480, height: 800 }, { name: "narrow", width: 340, height: 640 }, { name: "short", width: 900, height: 420 }];
@@ -75,7 +75,7 @@ async function runChecks(window) {
     await sleep(800);
     await js("document.fonts.ready.then(() => true)");
   };
-  const world = (/** @type {string} */ extra = "") => open(`space=world&theme=signature&mode=light&worldSky=sunset&${extra.includes("worldSection") ? "" : "worldSection=gate&"}${extra}`);
+  const world = (/** @type {string} */ extra = "") => open(`space=world&theme=voxel&mode=light&worldSky=sunset&${extra.includes("worldSection") ? "" : "worldSection=gate&"}${extra}`);
   const click = async (/** @type {{ x: number, y: number }} */ point) => {
     contents.sendInputEvent({ type: "mouseMove", x: point.x, y: point.y });
     contents.sendInputEvent({ type: "mouseDown", x: point.x, y: point.y, button: "left", clickCount: 1 });
@@ -210,7 +210,7 @@ async function runChecks(window) {
     const expected = hour >= 5 && hour < 10 ? "dawn" : hour >= 10 && hour < 16 ? "day" : hour >= 16 && hour < 19 ? "sunset" : hour >= 19 && hour < 21 ? "dusk" : "night";
     results.skyInLightMode = await skyPlate();
     checks.followTheDayFollowsTheClock = results.skyInLightMode === expected;
-    await open("space=world&theme=signature&mode=dark&worldSky=auto&worldSection=gate");
+    await open("space=world&theme=voxel&mode=dark&worldSky=auto&worldSection=gate");
     results.skyInDarkMode = await skyPlate();
     checks.appearanceModeDoesNotChangeTheSky = results.skyInDarkMode === results.skyInLightMode;
     await shot("lobby-auto-dark");
@@ -232,7 +232,7 @@ async function runChecks(window) {
 
   // 4. The host's whole life, from Workspace and back.
   if (runs("flow")) {
-    await open("space=workspace&theme=signature&mode=light&worldSky=sunset&worldSection=gate");
+    await open("space=workspace&theme=voxel&mode=light&worldSky=sunset&worldSection=gate");
     await openBar();
     await clickOn(tab("World"));
     await sleep(800);
@@ -341,7 +341,7 @@ async function runChecks(window) {
     await sleep(900);
     checks.sessionLeadsToFocus = (await has(tid("space-home"))) && (await has("[role=tab][aria-label=Focus][aria-selected=true]"));
 
-    await open("space=world&theme=signature&mode=light&worldSky=sunset&worldSection=gate&worldData=empty&session=clear");
+    await open("space=world&theme=voxel&mode=light&worldSky=sunset&worldSection=gate&worldData=empty&session=clear");
     await sleep(200);
     checks.emptyHasNoGlance = !(await has(tid("world-glance")));
     checks.emptyHasNoSampleNotice = !(await text()).includes("Sample data");
@@ -352,7 +352,7 @@ async function runChecks(window) {
     await shot("empty-traveller");
     await clickOn(tid("world-section-gate"));
 
-    await open("space=world&theme=signature&mode=light&worldSky=sunset&worldSection=gate&worldData=slow");
+    await open("space=world&theme=voxel&mode=light&worldSky=sunset&worldSection=gate&worldData=slow");
     checks.slowDataKeepsTheLobby = await has(tid("world-enter"));
     await sleep(2000);
 
@@ -401,7 +401,7 @@ async function runChecks(window) {
   // 8. Nothing of World before it is needed, and nothing after it is left.
   if (runs("isolation")) {
     // Twice, because the first load starts in whichever Space the last group left. Only the second proves a start in Home.
-    await open("space=home&theme=signature&mode=light&worldSky=sunset&worldSection=gate");
+    await open("space=home&theme=voxel&mode=light&worldSky=sunset&worldSection=gate");
     await sleep(400);
     // Counted from the network and not from resource timing, which this protocol does not report for files fetched after startup.
     contents.debugger.attach("1.3");
@@ -513,14 +513,14 @@ async function runChecks(window) {
       }
     };
     for (const sky of SKIES) {
-      for (const theme of ["signature", "voxel"]) {
+      for (const theme of ["voxel", "cozy"]) {
         await open(`space=world&theme=${theme}&mode=light&worldSky=${sky}&worldSection=gate`);
         await measure(`${sky}_${theme}`);
       }
     }
-    await open("space=world&theme=signature&mode=dark&worldSky=sunset&worldSection=gate&accent=e5ff00");
+    await open("space=world&theme=voxel&mode=dark&worldSky=sunset&worldSection=gate&accent=e5ff00");
     await measure("custom_accent");
-    await open("space=world&theme=signature&mode=dark&worldSky=sunset&worldSection=gate&accent=ff0055&day=7f8088&night=101010");
+    await open("space=world&theme=voxel&mode=dark&worldSky=sunset&worldSection=gate&accent=ff0055&day=7f8088&night=101010");
     await measure("custom_ground");
     results.contrast = lowest;
     for (const [name, value] of Object.entries(lowest)) checks[`contrast_${name}`] = value.lowest >= (value.large ? 3 : 4.5);
@@ -570,10 +570,10 @@ async function runChecks(window) {
       await sleep(500);
       await shot(`theme-${theme}-panel`);
     }
-    await open("space=world&theme=signature&mode=dark&worldSky=auto&worldSection=gate&accent=e5ff00&night=101010");
+    await open("space=world&theme=voxel&mode=dark&worldSky=auto&worldSection=gate&accent=e5ff00&night=101010");
     await sleep(400);
     await shot("custom-colors-dark");
-    await open("space=world&theme=signature&mode=light&worldSky=sunset&worldSection=preparations&accent=ff0055&day=7f8088");
+    await open("space=world&theme=voxel&mode=light&worldSky=sunset&worldSection=preparations&accent=ff0055&day=7f8088");
     await sleep(500);
     await shot("custom-colors-light");
   }
@@ -608,7 +608,7 @@ async function runChecks(window) {
       const heap = await contents.debugger.sendCommand("Runtime.getHeapUsage");
       return { nodes: counters.nodes, listeners: counters.jsEventListeners, heapMb: +(heap.usedSize / 1048576).toFixed(2) };
     };
-    await open("space=home&theme=signature&mode=dark&worldSky=sunset&worldSection=gate");
+    await open("space=home&theme=voxel&mode=dark&worldSky=sunset&worldSection=gate");
     /** The whole app's working set, every process. It includes Chromium's own image and GPU caches, which do not empty on demand. */
     const workingSet = async () => { await sleep(1500); return Math.round(app.getAppMetrics().reduce((sum, process) => sum + process.memory.workingSetSize, 0) / 1024); };
     const atHome = await workingSet();

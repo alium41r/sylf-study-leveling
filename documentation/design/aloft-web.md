@@ -13,13 +13,13 @@ The Aloft design system is shared by Sylf Native and the website. The engine is 
 
 Runtime pieces live in [`app/components/aloft/`](../../app/components/aloft): `AloftProvider` (store, browser access preferences, applies the compiled theme), `ThemeScope` (a subtree that wears other axes: used for real previews), `AloftAccountSync`, and the component kit in `ui.tsx` (Segmented, ChipGroup, CardGroup, Slider, Toggle, Marker and others).
 
-First paint: `app/layout.tsx` ships Sylf Signature as a server stylesheet keyed by polarity, the bundled font faces, and `ALOFT_BOOT_SCRIPT`, which puts the last compiled theme (a snapshot in `localStorage`) on the document before React mounts. The Vite/Capacitor client gets the same three pieces from `aloftShellPlugin` in [`mobile/vite.config.ts`](../../mobile/vite.config.ts), and mounts `AloftProvider` in `MobileApp`.
+First paint: `app/layout.tsx` ships the default theme (Voxel, `DEFAULT_PRESET_ID`) as a server stylesheet keyed by polarity, the bundled font faces, and `ALOFT_BOOT_SCRIPT`, which puts the last compiled theme (a snapshot in `localStorage`) on the document before React mounts. The Vite/Capacitor client gets the same three pieces from `aloftShellPlugin` in [`mobile/vite.config.ts`](../../mobile/vite.config.ts), and mounts `AloftProvider` in `MobileApp`.
 
 Fonts are the OFL families from Native, served from `public/fonts/aloft/` (licenses beside them). No request goes to a font CDN. Pages use `var(--aloft-font-voice|interface|instrument)`; `font-serif` and `font-mono` map to voice and instrument.
 
 ## Appearance (System Hub)
 
-[Appearance](../../app/settings/appearance/components/AppearanceSettingsScreen.tsx) is the Theme Studio, laid out as a theme carousel stage plus grouped axis tiles that open in sheets (shared [hub kit](../../app/settings/components/hub/index.ts)): the seven themes of Sylf Native (Sylf Signature, Liquid Glass, Studio, Arcane, Voxel, Cozy, Student), all fifteen axes, saved themes, recents, undo/redo and the access preferences (contrast, motion, transparency, text size). Gestures preview live and commit on release, so one drag is one undo step.
+[Appearance](../../app/settings/appearance/components/AppearanceSettingsScreen.tsx) is the Theme Studio, laid out as a theme carousel stage plus grouped axis tiles that open in sheets (shared [hub kit](../../app/settings/components/hub/index.ts)): the six themes of Sylf Native (Voxel, Liquid Glass, Studio, Arcane, Cozy, Student), all fifteen axes, saved themes, recents, undo/redo and the access preferences (contrast, motion, transparency, text size). Gestures preview live and commit on release, so one drag is one undo step.
 
 Persistence:
 
@@ -30,6 +30,10 @@ Persistence:
 | Legacy `app_theme`, `app_background`, `app_mode` | Imported once on first run, then mirrored for older readers |
 
 A failed account save is reported as "applied here, not yet saved to your account" and can be retried. Everything else in a theme stays on the device, as in Native.
+
+## Contrast
+
+Text reaches 4.5:1 and marks, rings and control edges 3:1 in every preset, mode and contrast setting, including awkward custom colours: `__tests__/lib/aloft/contrast.test.ts` checks each pairing the kit draws. Disabled controls are exempt. On floating Liquid Glass the faintest ink is only guaranteed 3:1, because more would cost the glass its clarity.
 
 ## Liquid Glass
 

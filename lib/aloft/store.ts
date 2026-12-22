@@ -5,7 +5,7 @@
 // scoped preview tile; the whole app re-themes on commit, so a slider never re-renders every screen per frame.
 import type { ThemeAxes } from "./axes";
 import { DEFAULT_PREFERENCE, MAX_RECENTS, MAX_SAVED_THEMES, normalizePreference, resolveAxes, type AccessPreference, type AppearancePreference, type ModePreference, type SavedTheme } from "./preference";
-import { THEME_PRESETS, type PresetId } from "./presets";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, type PresetId } from "./presets";
 
 export interface PreferenceStorage { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
@@ -137,7 +137,7 @@ export function createAppearanceStore(storage?: PreferenceStorage, storageKey: s
     deleteSaved(id) {
       const removingActive = preference.themeId === id;
       const removed = preference.saved.find((t) => t.id === id);
-      commit({ ...preference, saved: preference.saved.filter((t) => t.id !== id), themeId: removingActive ? (removed?.baseId ?? "signature") : preference.themeId, overrides: removingActive ? {} : preference.overrides });
+      commit({ ...preference, saved: preference.saved.filter((t) => t.id !== id), themeId: removingActive ? (removed?.baseId ?? DEFAULT_PRESET_ID) : preference.themeId, overrides: removingActive ? {} : preference.overrides });
     },
     undo() { const last = past.pop(); if (last) { future.push(preference); commit(last, false); } },
     redo() { const next = future.pop(); if (next) { past.push(preference); commit(next, false); } },

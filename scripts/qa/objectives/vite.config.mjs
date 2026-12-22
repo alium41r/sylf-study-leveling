@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/postcss";
 import path from "node:path";
 import { cpSync, existsSync, readFileSync, statSync } from "node:fs";
-import { THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../../../lib/aloft";
+import { DEFAULT_PRESET_ID, THEME_PRESETS, aloftFontFaceCss, compileTheme } from "../../../lib/aloft";
 import { ALOFT_BOOT_SCRIPT } from "../../../lib/aloft/boot";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -13,7 +13,7 @@ const outDir = "/private/tmp/claude-501/s/708880048251/scratchpad/objectives-qa"
 /** The same first paint as the web layout (see aloftShellPlugin in mobile/vite.config.ts), plus the /fonts files the @font-face rules point at. */
 function objectivesQaShell() {
   const declarations = (mode) =>
-    Object.entries(compileTheme(THEME_PRESETS.signature.axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
+    Object.entries(compileTheme(THEME_PRESETS[DEFAULT_PRESET_ID].axes, { mode }).vars).map(([name, value]) => `${name}:${value}`).join(";");
   const serveFonts = (server) => {
     server.middlewares.use("/fonts", (req, res, next) => {
       const file = path.join(fonts, decodeURIComponent((req.url || "").split("?")[0]));

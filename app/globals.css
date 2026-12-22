@@ -1378,7 +1378,7 @@ q {
    pointer mid-press drops clicks near its edges. Layered, so a component's own press styling still wins. */
 @layer base {
   :where(button, [role="button"], [role="tab"]):not(:disabled):not([aria-disabled="true"]):active {
-    filter: brightness(calc(1 - (1 - var(--aloft-press-scale, 1)) * 1.6));
+    filter: brightness(calc(1 - var(--aloft-press-dim, 0.04)));
   }
 }
 
@@ -1400,13 +1400,16 @@ html[data-aloft-motion-reduced="true"] *:not(.animate-spin):not([role="progressb
   scroll-behavior: auto !important;
 }
 
-/* Touch-sized controls follow the device's main input, never the window width. */
-html {
+/* Touch-sized controls follow the device's main input, never the window width. A scope resolves them again from its own
+   density; inherited from <html> they would arrive already computed from the app's. */
+html,
+.aloft-scope {
   --aloft-control-size: var(--aloft-control, 36px);
   --aloft-row-size: var(--aloft-row, 40px);
 }
 @media (pointer: coarse) {
-  html {
+  html,
+  .aloft-scope {
     --aloft-control-size: var(--aloft-control-touch, 44px);
     --aloft-row-size: var(--aloft-row-touch, 52px);
   }
@@ -1453,6 +1456,14 @@ html {
   box-shadow: var(--aloft-shadow-float);
   background-image: var(--aloft-glass-sheen);
   backdrop-filter: var(--aloft-glass-filter);
+}
+
+/* Older screens write white on the accent. Only the theme knows what reads on its accent: on a bright one it is dark. */
+:is(.bg-accent, .bg-accent-primary, .bg-accent-purple, .bg-accent-blue, .from-accent-primary).text-white {
+  color: var(--accent-foreground);
+}
+.bg-accent-primary.hover\:bg-accent-primary-light:hover {
+  background-color: var(--accent-hover);
 }
 
 /* ─── Liquid Glass: water behind the glass, light in the glass ──────────────────────────────────────────────────────

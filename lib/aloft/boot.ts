@@ -2,7 +2,7 @@
 // returning visitor never sees the default flash before React mounts. The provider writes the snapshot it reads
 // (app/components/aloft/runtime.ts). With no snapshot the server's default stylesheet and the system color scheme decide.
 export const ALOFT_STORAGE_KEY = "sylf.aloft.web.v1";
-export const ALOFT_SNAPSHOT_KEY = "sylf.aloft.snapshot.v1";
+export const ALOFT_SNAPSHOT_KEY = "sylf.aloft.snapshot.v2";
 
 export interface AloftSnapshot {
   version: 1;

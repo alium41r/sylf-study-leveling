@@ -18,6 +18,8 @@ export interface BuildCamera {
   frame(subject: Subject, from: Vec3, open: Open): void;
   /** Keeps the framed subject whole when the uncovered area changes, unless the person has moved the camera since. */
   refit(open: Open): void;
+  /** Eases back until all of the subject and a card above it are in view, unless the person has just moved the camera. */
+  reveal(subject: Subject, open: Open): void;
   /** Takes over from whatever the camera shows now, framing `subject`. */
   enterFrom(camera: PerspectiveCamera, subject: Subject, from: Vec3, open: Open): void;
   /** Remembers this view so the next one can blend in from it through `blendOut`. */
@@ -33,7 +35,12 @@ const FRAME_PITCH = 0.66;
 /** Turned this far from square on, so two sides of the subject show. */
 const QUARTER = 0.5;
 const FILL = 0.92;
-const NEAREST_FRAME = 9;
+/** A framed view never shows less than this across, in metres, so there is room to set something down. */
+const NARROWEST = 22;
+/** How much of the uncovered height, as a share of its half, is kept free above a revealed plan for its card. */
+const CARD = 0.18;
+/** A person who moved the camera this recently, in seconds, is left where they are. */
+const HANDS_OFF = 1;
 const DRAG_RATE = 0.006;
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -58,6 +65,9 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
   let blend = BLEND;
   /** Set while the view is still the one `frame` chose. */
   let framed: Subject | null = null;
+  let untouched = HANDS_OFF;
+  /** True while the camera is drawing back of its own accord, which it does gently. */
+  let gently = false;
 
   const limit = (point: Vector3, margin: number): void => {
     point.x = clamp(point.x, bounds.min.x - margin, bounds.max.x + margin);
@@ -91,20 +101,24 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
 
   /**
    * Aims at the middle of the subject as it appears from these angles, and returns how far back all of it fits. Judged point
-   * by point, since a box round an island is much bigger than the island.
+   * by point, since a box round an island is much bigger than the island. `head` is the share of the uncovered height, of
+   * its half, left empty above the subject, and `floor` a distance not to come closer than.
    */
-  const fit = (subject: Subject, open: Open): number => {
+  const fit = (subject: Subject, open: Open, head = 0, floor = 0): number => {
     axes();
     const tanV = Math.tan((camera.fov * Math.PI) / 360) * open.y * FILL;
     const tanH = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * open.x * FILL;
-    let needed = NEAREST_FRAME;
+    const nearest = Math.max(floor, NARROWEST / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * open.x));
+    const above = tanV * (1 - 2 * head);
+    let needed = nearest;
     // Each pass backs off far enough, then slides the aim so both margins match.
     for (let pass = 0; pass < 3; pass++) {
-      needed = NEAREST_FRAME;
+      needed = nearest;
       for (const point of subject) {
         cursor.set(point.x, point.y, point.z).sub(goal);
         const depth = cursor.dot(forward);
-        needed = Math.max(needed, Math.abs(cursor.dot(right)) / tanH - depth, Math.abs(cursor.dot(up)) / tanV - depth);
+        const y = cursor.dot(up);
+        needed = Math.max(needed, Math.abs(cursor.dot(right)) / tanH - depth, y / above - depth, -y / tanV - depth);
       }
       let left = Infinity, rightmost = -Infinity, low = Infinity, high = -Infinity;
       for (const point of subject) {
@@ -117,7 +131,7 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
         low = Math.min(low, y);
         high = Math.max(high, y);
       }
-      goal.addScaledVector(right, ((left + rightmost) / 2) * needed).addScaledVector(up, ((low + high) / 2) * needed);
+      goal.addScaledVector(right, ((left + rightmost) / 2) * needed).addScaledVector(up, ((low + high) / 2 + head * tanV) * needed);
     }
     return Math.min(MAX_DISTANCE, needed);
   };
@@ -133,6 +147,20 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
     pitch = FRAME_PITCH;
     distanceGoal = fit(subject, open);
     limit(goal, 0);
+  };
+
+  /** Whether the subject already sits inside the view, with room above it for its card. */
+  const shows = (subject: Subject, open: Open): boolean => {
+    axes();
+    const tanV = Math.tan((camera.fov * Math.PI) / 360);
+    const wide = tanV * camera.aspect * open.x;
+    const tall = tanV * open.y;
+    return subject.every((point) => {
+      cursor.set(point.x, point.y, point.z).sub(goal);
+      const depth = distanceGoal + cursor.dot(forward);
+      const y = cursor.dot(up) / depth;
+      return depth > 0 && Math.abs(cursor.dot(right) / depth) <= wide && y >= -tall && y <= tall * (1 - 2 * CARD);
+    });
   };
 
   const orbit = (dt: number, input: InputState, options: CameraOptions): void => {
@@ -161,7 +189,7 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
       distanceGoal = next;
     }
     limit(goal, 0);
-    const k = options.reducedMotion ? 1 : ease(18, dt);
+    const k = options.reducedMotion ? 1 : ease(gently ? 4 : 18, dt);
     at.lerp(goal, k);
     distance += (distanceGoal - distance) * k;
     camera.position.copy(at).addScaledVector(forward, -distance);
@@ -201,11 +229,16 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
       if (mode === "fly") fly(step, input, options);
       else orbit(step, input, options);
       const steered = input.moveX || input.moveY || input.zoom || input.middle.x || input.middle.y || input.right.x || input.right.y;
-      if (steered) framed = null;
+      untouched = steered ? 0 : untouched + step;
+      if (steered) {
+        framed = null;
+        gently = false;
+      }
       camera.rotation.set(-pitch, yaw, 0, "YXZ");
       applyBlend(step, camera, options.reducedMotion);
     },
     focus(point, radius) {
+      gently = false;
       mode = "orbit";
       framed = null;
       goal.set(point.x, point.y, point.z);
@@ -216,7 +249,16 @@ export function createBuildCamera(camera: PerspectiveCamera, bounds: BuildBounds
     refit(open) {
       if (framed && mode === "orbit") distanceGoal = fit(framed, open);
     },
+    reveal(subject, open) {
+      if (mode !== "orbit" || untouched < HANDS_OFF || shows(subject, open)) return;
+      distanceGoal = fit(subject, open, CARD, distanceGoal);
+      limit(goal, 0);
+      framed = null;
+      gently = true;
+    },
     enterFrom(source, subject, from, open) {
+      untouched = HANDS_OFF;
+      gently = false;
       beginBlend(source);
       frame(subject, from, open);
       snapOrbit();

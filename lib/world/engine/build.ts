@@ -79,6 +79,17 @@ export function createBuilder(options: BuilderOptions) {
   let session = create(options.doc);
   /** Where the person stood on entering, which "reset view" looks from again. */
   const stood = new THREE.Vector3();
+  /** The project last seen, so a newly set out one can be brought into view. */
+  let project: string | undefined;
+
+  const revealProject = (): void => {
+    const id = session.ui.project?.id;
+    if (id === project) return;
+    project = id;
+    const box = session.view().projectBox;
+    if (!id || !box) return;
+    view.reveal(Array.from({ length: 8 }, (_, n) => ({ x: n & 1 ? box.x1 : box.x0, y: n & 2 ? box.y1 : box.y0, z: n & 4 ? box.z1 : box.z0 })), viewport.open);
+  };
   const preview = createBuildPreview(grid);
   preview.group.visible = false;
   options.scene.add(preview.group);
@@ -170,6 +181,7 @@ export function createBuilder(options: BuilderOptions) {
       active = true;
       stale = true;
       stood.set(player.x, player.y, player.z);
+      project = session.ui.project?.id;
       view.enterFrom(camera, lookedAt(grid, options.base, camera) ?? wholeIsland(grid), stood, viewport.open);
       view.setMode(session.ui.camera);
       session.enter();
@@ -194,6 +206,7 @@ export function createBuilder(options: BuilderOptions) {
       const input = options.input();
       if (!input) return;
       const { pointer: at } = input;
+      revealProject();
       // Zooming towards the cursor works from the middle of the view, wherever the insets have put it.
       const { nx, ny } = at;
       at.nx += (2 * viewport.shift.x) / viewport.size.width;

@@ -1,6 +1,7 @@
 /** What the construction camera should open on: the thing being looked at if the person built it, else the whole island. */
 import { Vector3, type PerspectiveCamera } from "three";
 import { AIR } from "../blocks";
+import { getBlueprint } from "../gen/blueprints";
 import type { Vec3, VoxelGrid } from "../contracts";
 import type { Subject } from "../play/buildCamera";
 import { raycastGrids } from "../voxel/raycast";
@@ -69,5 +70,10 @@ export function lookedAt(grid: VoxelGrid, base: Uint8Array, camera: PerspectiveC
       queue.push(next);
     }
   }
-  return found.size < SMALL ? null : around(grid, found, MARGIN);
+  if (found.size < SMALL) return null;
+  // Smaller than a cottage, it is not worth closing in on: the whole island says more, and leaves room to build.
+  const [low, , , , , , , high] = around(grid, found, 0);
+  const cottage = getBlueprint("cozy-cottage")!;
+  if ((high.x - low.x) * (high.z - low.z) < cottage.nx * cottage.nz * grid.cell * grid.cell) return null;
+  return around(grid, found, MARGIN);
 }

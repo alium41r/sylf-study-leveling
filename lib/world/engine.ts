@@ -16,6 +16,7 @@ import { chunkSize, type MadeIsland } from "./engine/islands";
 import { createIslandLoader } from "./engine/loader";
 import { createMaps } from "./engine/maps";
 import { createViewport } from "./engine/view";
+import { createUploader, warmUp } from "./engine/warmup";
 import { createBuilder, type Builder } from "./engine/build";
 import { createChunkRenderer } from "./engine/chunks";
 import { createColumnEffects } from "./engine/columns";
@@ -210,10 +211,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   };
 
   const islands = createIslandLoader();
+  const uploader = createUploader();
   const loadLower = async (id: LowerIsland): Promise<void> => {
     const made = await islands.load(id);
     if (disposed || dead || builds.has(id)) return;
+    const already = scene.children.length;
     addIsland(made);
+    uploader.add(scene.children.slice(already));
     redraw();
   };
 
@@ -604,6 +608,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     env!.update(dt, camera, focus);
     builder?.draw();
     columns.update(elapsed);
+    uploader.step();
     renderer.render(scene, camera);
   };
 
@@ -846,6 +851,18 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     // Some drivers never report ready. Then the first frame compiles whatever is left.
     await Promise.race([renderer.compileAsync(scene, camera), new Promise((resolve) => setTimeout(resolve, COMPILE_LIMIT_MS))]);
     if (disposed || dead) return;
+    // Nothing shows until the whole picture is in.
+    canvas.style.opacity = "0";
+    await warmUp(renderer, scene, camera, async () => {
+      // A frame for the driver to catch up, or a moment if the tab is in the background and draws none.
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+        setTimeout(resolve, 50);
+      });
+      return !disposed && !dead;
+    });
+    if (disposed || dead) return;
+    canvas.style.opacity = "1";
 
     input = createInput(canvas, { onKey, onClick(click) {
       if (store.get().mode === "build" && click.button === "right") builder?.back();

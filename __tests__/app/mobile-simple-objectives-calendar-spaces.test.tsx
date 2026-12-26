@@ -10,6 +10,9 @@ import { ProfileModalProvider } from "@/app/components/ProfileModalContext";
 import SidebarWrapper from "@/app/components/SidebarWrapper";
 import SimpleCalendar from "@/app/calendar/components/SimpleCalendar";
 import GoalsScreen from "@/app/goals/components/GoalsScreen";
+import { AloftProvider } from "@/app/components/aloft/AloftProvider";
+import { ThemeStudio } from "@/app/settings/appearance/components/ThemeStudio";
+import { StudioActions } from "@/app/settings/appearance/components/StudioActions";
 import type { BoardQuest, GoalWithQuests } from "@/app/goals/board/types";
 
 const navMocks = vi.hoisted(() => ({
@@ -212,6 +215,33 @@ describe("Mobile forced Simple Mode", () => {
     mockMatchMedia(false);
     render(<SuperSimpleCard />);
     expect(screen.getByRole("switch", { name: "Super Simple" })).toBeInTheDocument();
+  });
+
+  it("provides full streamlined Appearance customisation (all 5 groups, Save theme, Undo/Redo, sheet tabs) on mobile Simple Mode", () => {
+    mockMatchMedia(true);
+    render(
+      <AloftProvider>
+        <StudioActions />
+        <ThemeStudio />
+      </AloftProvider>
+    );
+
+    // Header actions remain available on mobile so customisations are undoable/resettable.
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save theme" })).toBeInTheDocument();
+
+    // All 5 customisation groups are shown cleanly.
+    const groups = screen.getByRole("group", { name: "Customise" });
+    for (const label of ["Colour", "Shape", "Type", "Motion", "Comfort"]) {
+      expect(within(groups).getByText(label)).toBeInTheDocument();
+    }
+
+    // Opening any group shows 1-tap section tabs at the top of the sheet.
+    fireEvent.click(within(groups).getByText("Colour"));
+    const tabs = screen.getByRole("tablist", { name: "Customise sections" });
+    expect(within(tabs).getByRole("tab", { name: "Shape" })).toBeInTheDocument();
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Shape" }));
+    expect(within(tabs).getByRole("tab", { name: "Shape" })).toHaveAttribute("aria-selected", "true");
   });
 });
 

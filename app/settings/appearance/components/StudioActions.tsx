@@ -8,12 +8,12 @@ import { Button, IconButton } from "@/app/components/aloft/ui";
 import { HubSheet } from "../../components/hub";
 import styles from "./ThemeStudio.module.css";
 
-/** Header action: undo, redo and an overflow for the rarely wanted reset. Absent in Super Simple. */
+/** Header action: undo, redo and an overflow for the rarely wanted reset. Kept on mobile Simple Mode so full customisation stays reversible. */
 export function StudioActions() {
   const { store, snapshot } = useAloft();
-  const { simple } = useSuperSimple();
+  const { simple, isMobileForced } = useSuperSimple();
   const [more, setMore] = useState(false);
-  if (simple) return null;
+  if (simple && !isMobileForced) return null;
   return (
     <>
       <IconButton label="Undo" icon={<Undo2 size={18} aria-hidden="true" />} className={styles.big} disabled={!snapshot.canUndo} onClick={() => store.undo()} />

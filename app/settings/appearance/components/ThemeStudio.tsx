@@ -9,7 +9,7 @@ import { Button, IconButton, Segmented, TextField } from "@/app/components/aloft
 import { ACCENT_SWATCHES, PRESET_ORDER, contrast, THEME_PRESETS, themeName, type PresetId } from "@/lib/aloft";
 import { HubSheet } from "../../components/hub";
 import { GroupTiles } from "./GroupTiles";
-import { GROUP_LABELS, GroupControls, type GroupId } from "./StudioGroups";
+import { GROUP_LABELS, GROUP_ORDER, GroupControls, type GroupId } from "./StudioGroups";
 import { ThemeCarousel, type Slide } from "./ThemeCarousel";
 import styles from "./ThemeStudio.module.css";
 
@@ -35,8 +35,10 @@ export function ThemeStudio() {
   const { preference } = snapshot;
   const axes = useLiveAxes();
   const sync = useAloftSync();
-  const { simple } = useSuperSimple();
+  const { simple, isMobileForced } = useSuperSimple();
   const wide = useWide();
+  // Mobile runs in Simple Mode exclusively, so keep full customisation available with a streamlined mobile layout.
+  const hideCustomise = simple && !isMobileForced;
 
   const slides: Slide[] = [
     ...PRESET_ORDER.map((id: PresetId) => ({ id, name: THEME_PRESETS[id].name, axes: THEME_PRESETS[id].axes })),
@@ -93,9 +95,9 @@ export function ThemeStudio() {
   const sheet = wide ? null : group;
 
   return (
-    <div className={styles.studio} data-simple={simple ? "true" : undefined}>
+    <div className={styles.studio} data-simple={hideCustomise ? "true" : undefined}>
       <section className={styles.stage} aria-label="Preview">
-        <ThemeCarousel slides={slides} index={at} onIndex={setIndex} activeId={preference.themeId} liveAxes={axes} trailing={simple ? undefined : (
+        <ThemeCarousel slides={slides} index={at} onIndex={setIndex} activeId={preference.themeId} liveAxes={axes} trailing={hideCustomise ? undefined : (
           <button type="button" className={styles.disc} aria-label="Save theme" title="Save theme" onClick={openSave}>
             <i className={styles.addDisc}><Plus size={16} aria-hidden="true" /></i>
           </button>
@@ -109,9 +111,9 @@ export function ThemeStudio() {
           ) : (
             <Button variant="emphasis" className={styles.use} onClick={() => store.selectTheme(current.id)}>Use</Button>
           )}
-          {!simple && isActive && dirty ? <IconButton label="Revert" icon={<RotateCcw size={16} aria-hidden="true" />} className={styles.big} onClick={() => store.revert()} /> : null}
-          {!simple && isActive && dirty && onSaved ? <Button size="small" onClick={() => { store.updateSaved(); setNotice({ message: "Theme updated" }); }}>Update</Button> : null}
-          {!simple && savedCurrent ? (
+          {!hideCustomise && isActive && dirty ? <IconButton label="Revert" icon={<RotateCcw size={16} aria-hidden="true" />} className={styles.big} onClick={() => store.revert()} /> : null}
+          {!hideCustomise && isActive && dirty && onSaved ? <Button size="small" onClick={() => { store.updateSaved(); setNotice({ message: "Theme updated" }); }}>Update</Button> : null}
+          {!hideCustomise && savedCurrent ? (
             <>
               <IconButton label={`Rename ${savedCurrent.name}`} icon={<Pencil size={16} aria-hidden="true" />} className={styles.big} onClick={() => { setName(savedCurrent.name); setNaming({ kind: "rename", id: savedCurrent.id }); }} />
               <IconButton label={`Delete ${savedCurrent.name}`} icon={<Trash2 size={16} aria-hidden="true" />} className={styles.big} onClick={() => { store.deleteSaved(savedCurrent.id); setNotice({ message: `${savedCurrent.name} deleted`, undo: () => store.undo() }); }} />
@@ -121,7 +123,7 @@ export function ThemeStudio() {
       </section>
 
       <div className={styles.controls}>
-        {simple ? null : (
+        {hideCustomise ? null : (
           <p className={styles.status} role="status" aria-live="polite">
             {notice ? (
               <span data-tone={notice.tone}>{notice.message}{notice.undo ? <button type="button" onClick={() => { notice.undo?.(); setNotice(null); }}>Undo</button> : null}</span>
@@ -143,7 +145,7 @@ export function ThemeStudio() {
           ]}
         />
 
-        {simple ? null : (
+        {hideCustomise ? null : (
           <>
             {shown === "colour" ? null : (
             <div className={styles.swatchRail} role="group" aria-label="Accent">
@@ -161,7 +163,7 @@ export function ThemeStudio() {
             </div>
             )}
 
-            <GroupTiles axes={axes} active={shown ?? group} onPick={setGroup} />
+            <GroupTiles axes={axes} active={shown ?? group} onPick={setGroup} mobileSimple={isMobileForced} />
 
             {shown ? (
               <section className={styles.panel} aria-label={GROUP_LABELS[shown]}>
@@ -173,7 +175,25 @@ export function ThemeStudio() {
       </div>
 
       <HubSheet open={sheet !== null} onClose={() => setGroup(null)} title={sheet ? GROUP_LABELS[sheet] : ""}>
-        {sheet ? <GroupControls id={sheet} axes={axes} /> : null}
+        {sheet ? (
+          <div className={styles.sheetBody}>
+            <div className={styles.sheetTabs} role="tablist" aria-label="Customise sections">
+              {GROUP_ORDER.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={sheet === id}
+                  className={styles.sheetTab}
+                  onClick={() => setGroup(id)}
+                >
+                  {GROUP_LABELS[id]}
+                </button>
+              ))}
+            </div>
+            <GroupControls id={sheet} axes={axes} />
+          </div>
+        ) : null}
       </HubSheet>
       <HubSheet open={naming !== null} onClose={() => setNaming(null)} title={naming?.kind === "rename" ? "Rename" : "Save theme"}>
         <form className={styles.nameForm} onSubmit={(event) => { event.preventDefault(); submitName(); }}>

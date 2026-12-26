@@ -24,7 +24,7 @@ import {
   LibraryBig,
 } from "lucide-react";
 import FocusToolsLauncher from "./FocusToolsLauncher";
-import styles from "./FocusToolsMobile.module.css";
+import { MobileToolsTrigger } from "./MobileToolsTrigger";
 import { setFocusLowPower, useFocusLowPowerPreference } from "@/lib/focus-low-power";
 
 interface DockItem {
@@ -459,28 +459,15 @@ export default function FocusToolsDock({
   }
 
   if (isMobile) {
-    const anchor = dockAnchor.endsWith("left") ? "left" : dockAnchor.endsWith("center") ? "center" : "right";
-    const toolCount = openTools.length;
     return (
       <>
-        <button
-          type="button"
-          className={styles.trigger}
-          data-focus-tools-trigger=""
-          data-timer-obstacle="tools-dock"
-          data-anchor={anchor}
-          data-busy={showMobileSheet || toolCount > 0 || undefined}
-          onClick={() => setShowMobileSheet((prev) => !prev)}
-          aria-expanded={showMobileSheet}
-          aria-haspopup="dialog"
-          aria-label="Toggle Study Utilities Dock"
-          title="Toggle Study Utilities Dock"
-        >
-          <Wrench size={18} aria-hidden="true" />
-          <span className={styles.triggerLabel}>Tools</span>
-          {toolCount > 0 && <span className={styles.triggerCount}>{toolCount}</span>}
-          {(isAudioPlaying || keepAwakeControl?.isActive) && <span className={styles.triggerDot} aria-hidden="true" />}
-        </button>
+        <MobileToolsTrigger
+          anchor={dockAnchor}
+          toolCount={openTools.length}
+          isSheetOpen={showMobileSheet}
+          hasActiveSignal={Boolean(isAudioPlaying || keepAwakeControl?.isActive)}
+          onToggleSheet={() => setShowMobileSheet((prev) => !prev)}
+        />
         {launcherSheet}
       </>
     );

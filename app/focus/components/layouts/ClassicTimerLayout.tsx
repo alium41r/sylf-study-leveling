@@ -26,6 +26,7 @@ import {
 import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
 import { DraggableTimerFrame } from "../DraggableTimerFrame";
+import { useFocusRoomShell } from "../FocusSessionBar";
 import { useSuperSimple } from "@/app/components/super-simple";
 import "./classic-simple.css";
 
@@ -35,6 +36,10 @@ interface ClassicClockExtras {
   initialTotalSeconds?: number;
   isBreak?: boolean;
   formatTime?: (seconds: number) => string;
+  /** Hides the subject/phase label inside the dock when FocusSessionBar already displays it (or when generic). */
+  hideContextLabel?: boolean;
+  /** In Study Room mode, show a real subject label only on compact viewports where roomBar hides .subject. */
+  contextLabelMobileOnly?: boolean;
 }
 
 const ClassicClockDigits = memo(function ClassicClockDigits({
@@ -264,6 +269,8 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
   initialTotalSeconds,
   isBreak = false,
   formatTime,
+  hideContextLabel = false,
+  contextLabelMobileOnly = false,
 }: FocusTimerDockProps & ClassicClockExtras) {
   const fallbackClock: FocusClockSnapshot = clockFallback ?? {
     elapsedSeconds: 0,
@@ -273,6 +280,9 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
   };
   const liveFormatTime = clockFallback ? formatTime : undefined;
   const { simple } = useSuperSimple();
+  const hasSessionDots = Boolean(sessionDots && sessionDots.total > 1);
+  const showContextLabel = !hideContextLabel;
+  const showHeaderRow = showContextLabel || hasSessionDots;
 
   return (
     <div
@@ -306,75 +316,83 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         aria-hidden="true"
       />
 
-      {/* Subject / Context & Session Dots */}
-      <div className="flex items-center justify-between w-full px-1 mb-0.5">
-        <div className="flex items-center gap-1.5 truncate">
-          {context === "party" ? (
-            <span
-              data-testid="my-timer-badge"
-              className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md border border-white/10 bg-black/30 shadow-sm"
-              style={{
-                fontFamily: "var(--aloft-font-interface)",
-                color: phaseColor,
-              }}
-            >
-              {phaseLabel}
-            </span>
-          ) : (title || subtitle) ? (
-            <div className="flex items-center gap-1.5 text-center truncate">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
-              />
-              <span
-                className={`text-xs font-medium ${
-                  hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
-                } truncate max-w-[min(240px,60vw)] tracking-wide`}
-              >
-                {title || subtitle}
-              </span>
+      {/* Subject / Context & Session Dots (omitted when FocusSessionBar already renders it) */}
+      {showHeaderRow && (
+        <div
+          className={`flex items-center ${
+            showContextLabel ? "justify-between" : "justify-end"
+          } w-full px-1 mb-0.5 ${!hasSessionDots && contextLabelMobileOnly ? "lg:hidden" : ""}`}
+        >
+          {showContextLabel && (
+            <div className={`flex items-center gap-1.5 truncate ${contextLabelMobileOnly ? "lg:hidden" : ""}`}>
+              {context === "party" ? (
+                <span
+                  data-testid="my-timer-badge"
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md border border-white/10 bg-black/30 shadow-sm"
+                  style={{
+                    fontFamily: "var(--aloft-font-interface)",
+                    color: phaseColor,
+                  }}
+                >
+                  {phaseLabel}
+                </span>
+              ) : (title || subtitle) ? (
+                <div className="flex items-center gap-1.5 text-center truncate">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
+                  />
+                  <span
+                    className={`text-xs font-medium ${
+                      hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
+                    } truncate max-w-[min(240px,60vw)] tracking-wide`}
+                  >
+                    {title || subtitle}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-center">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
+                  />
+                  <span
+                    className={`text-xs font-medium ${
+                      hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
+                    } tracking-wide uppercase font-sans`}
+                  >
+                    {phaseLabel}
+                  </span>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-center">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
-              />
-              <span
-                className={`text-xs font-medium ${
-                  hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
-                } tracking-wide uppercase font-sans`}
-              >
-                {phaseLabel}
-              </span>
+          )}
+
+          {/* Session Dots on Top Right if Pomodoro */}
+          {hasSessionDots && sessionDots && (
+            <div
+              className="flex items-center gap-1 ml-2 shrink-0"
+              title={`Session ${sessionDots.current} of ${sessionDots.total}`}
+            >
+              {Array.from({ length: sessionDots.total }).map((_, i) => (
+                <span
+                  key={i}
+                  className="w-1.5 h-1.5 rounded-full transition-all"
+                  style={{
+                    backgroundColor:
+                      i + 1 <= sessionDots.current
+                        ? phaseColor
+                        : hasScenicBackdrop
+                        ? "rgba(255, 255, 255, 0.25)"
+                        : "var(--border-subtle)",
+                    boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
+                  }}
+                />
+              ))}
             </div>
           )}
         </div>
-
-        {/* Session Dots on Top Right if Pomodoro */}
-        {sessionDots && sessionDots.total > 1 && (
-          <div
-            className="flex items-center gap-1 ml-2 shrink-0"
-            title={`Session ${sessionDots.current} of ${sessionDots.total}`}
-          >
-            {Array.from({ length: sessionDots.total }).map((_, i) => (
-              <span
-                key={i}
-                className="w-1.5 h-1.5 rounded-full transition-all"
-                style={{
-                  backgroundColor:
-                    i + 1 <= sessionDots.current
-                      ? phaseColor
-                      : hasScenicBackdrop
-                      ? "rgba(255, 255, 255, 0.25)"
-                      : "var(--border-subtle)",
-                  boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Large Cinematic Digits (1 Hz isolated leaf) */}
       <ClassicClockDigits
@@ -544,6 +562,15 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   drag,
   isPreview = false,
 }: FocusTimerLayoutProps) {
+  const roomShell = useFocusRoomShell();
+  const isRoom = roomShell.isRoom;
+  const dockTitle = questData ? questData.title : subjectName;
+  const isGenericTitle = !dockTitle || dockTitle === "Focus Session";
+  // Solo Focus already displays subject/quest & phase in FocusSessionBar; Study Room hides generic "Focus Session"
+  // and only displays a real subject/quest inside the dock below desktop (where roomBar hides .subject).
+  const hideContextLabel = !isRoom || isGenericTitle;
+  const contextLabelMobileOnly = isRoom && !isGenericTitle;
+
   // 1. Resolve Effective Docking Position (explicit admin setting wins over focalX heuristic)
   const effectivePosition =
     placement?.align ??
@@ -633,7 +660,9 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
             pauseReason={pauseReason}
             isFocusing={phase === "focus"}
             isNotStarted={false}
-            title={questData ? questData.title : subjectName}
+            title={dockTitle}
+            hideContextLabel={hideContextLabel}
+            contextLabelMobileOnly={contextLabelMobileOnly}
             elapsedFormatted={safeFormatTime(elapsedSeconds)}
             dailyTotalFormatted={safeFormatTime(initialTotalSeconds + todayElapsedSeconds)}
             breakFormatted={breakSeconds > 0 && isBreak ? safeFormatTime(breakSeconds) : null}

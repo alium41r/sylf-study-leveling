@@ -11,6 +11,8 @@ import {
 import { ClassicTimerLayout } from "@/app/focus/components/layouts/ClassicTimerLayout";
 import { FocusSessionBar, FocusRoomShellContext } from "@/app/focus/components/FocusSessionBar";
 import { FocusPartyTimerLayoutRouter } from "@/app/social/components/focus-party/FocusPartyTimerLayoutRouter";
+import { FocusToolsProvider } from "@/app/focus/components/FocusToolsContext";
+import FocusToolsDock from "@/app/focus/components/FocusToolsDock";
 import type { FocusTimerLayoutProps } from "@/app/focus/components/FocusTimerLayoutProps";
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
@@ -20,6 +22,10 @@ import {
 
 vi.mock("@/app/components/ImmersiveModeButton", () => ({
   ImmersiveModeButton: () => <button type="button">Immersive</button>,
+}));
+
+vi.mock("@/app/components/AcousticsContext", () => ({
+  useAcoustics: () => ({ isPlaying: false }),
 }));
 
 function makeSoloProps(overrides: Partial<FocusTimerLayoutProps> = {}): FocusTimerLayoutProps {
@@ -292,5 +298,83 @@ describe("Focus Room timer page decluttering & visual polish", () => {
       />
     );
     expect(screen.getByText(/Elapsed/i)).toBeInTheDocument();
+  });
+
+  it("does not repeat subject name inside ClassicTimerDock on Solo Focus, and hides generic Focus Session in Study Room", () => {
+    const { rerender } = render(
+      <>
+        <FocusSessionBar
+          phaseLabel="FREE FLOW"
+          modeDisplayName="Free Flow"
+          subjectName="Mathematics"
+          questData={null}
+          isPaused={false}
+          background={null}
+          onOpenBackgroundPicker={vi.fn()}
+        />
+        <ClassicTimerLayout {...makeSoloProps({ subjectName: "Mathematics" })} />
+      </>
+    );
+
+    // Subject name appears ONCE (in FocusSessionBar), never duplicated inside the timer card.
+    expect(screen.getAllByText("Mathematics")).toHaveLength(1);
+
+    // Study Room hides generic "Focus Session" inside the timer card as well.
+    rerender(
+      <FocusRoomShellContext.Provider value={{ isRoom: true, isScenic: true }}>
+        <ClassicTimerLayout {...makeSoloProps({ subjectName: "Focus Session" })} />
+      </FocusRoomShellContext.Provider>
+    );
+    expect(screen.queryByText("Focus Session")).toBeNull();
+  });
+
+  it("renders a single small icon-only draggable Tools trigger on mobile viewport without altering desktop", () => {
+    const origWidth = window.innerWidth;
+    const origHeight = window.innerHeight;
+    window.localStorage.removeItem("focus_mobile_tools_pos_v1");
+
+    try {
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
+      window.dispatchEvent(new Event("resize"));
+
+      render(
+        <FocusToolsProvider>
+          <FocusToolsDock />
+        </FocusToolsProvider>
+      );
+
+      const trigger = screen.getByRole("button", { name: "Toggle Study Utilities Dock" });
+      expect(trigger).toHaveAttribute("data-timer-obstacle", "tools-dock");
+      expect(trigger).toHaveAttribute("data-no-pager-swipe", "");
+      // No bulky "Tools" label on mobile — icon only.
+      expect(trigger.textContent?.trim()).toBe("");
+
+      trigger.getBoundingClientRect = () =>
+        ({
+          left: 338,
+          top: 730,
+          right: 378,
+          bottom: 770,
+          width: 40,
+          height: 40,
+          x: 338,
+          y: 730,
+          toJSON: () => {},
+        }) as DOMRect;
+
+      // Drag and drop the mobile icon to a new location.
+      fireEvent.pointerDown(trigger, { pointerId: 3, button: 0, clientX: 358, clientY: 750, pointerType: "touch" });
+      fireEvent.pointerMove(window, { pointerId: 3, clientX: 60, clientY: 200 });
+      fireEvent.pointerUp(window, { pointerId: 3, clientX: 60, clientY: 200 });
+
+      expect(trigger).toHaveAttribute("data-positioned", "true");
+      expect(window.localStorage.getItem("focus_mobile_tools_pos_v1")).toBeTruthy();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: origWidth });
+      Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: origHeight });
+      window.dispatchEvent(new Event("resize"));
+      window.localStorage.removeItem("focus_mobile_tools_pos_v1");
+    }
   });
 });

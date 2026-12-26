@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LampDesk, Pause, Play } from "lucide-react";
-import Companion from "../landing/companion/Companion";
 import type { CompanionReaction } from "../landing/companion/model";
 import {
   IslandScenery,
   VoxelAtmosphere,
   VoxelPetals,
 } from "./IslandScenery";
+import VoxelCompanion from "./VoxelCompanion";
 import { VOXEL_ISLAND_ANCHORS } from "./voxelIslandAnchors.generated";
 import styles from "./StudyIsland.module.css";
 
@@ -16,9 +16,11 @@ export type IslandGreeting = string;
 
 export type IslandAttention = "reading" | "curious" | "private";
 
+// Centered cleanly on the circular sandstone sanctuary plaza, leaving room
+// for the wooden book table on the left and stone lanterns on the right/back.
 const companionAnchorStyle = {
-  left: `${(VOXEL_ISLAND_ANCHORS.companion.x * 100).toFixed(2)}%`,
-  top: `${((VOXEL_ISLAND_ANCHORS.companion.y + 0.018) * 100).toFixed(2)}%`,
+  left: `${((VOXEL_ISLAND_ANCHORS.companion.x - 0.008) * 100).toFixed(2)}%`,
+  top: `${((VOXEL_ISLAND_ANCHORS.companion.y + 0.026) * 100).toFixed(2)}%`,
 } as CSSProperties;
 
 /** The scene owns ambience only; credentials never enter the illustration. */
@@ -100,23 +102,12 @@ export default function StudyIslandScene({
             }
           >
             <span className={styles.companionShadow} aria-hidden="true" />
-            <Companion
+            <VoxelCompanion
               state="READING"
-              size="HERO"
+              attention={attention}
               motion={paused ? "none" : "quiet"}
               reaction={reaction}
               className={styles.companion}
-              preview={
-                attention === "reading"
-                  ? undefined
-                  : {
-                      expression:
-                        attention === "private" ? "SLEEPY" : "CURIOUS",
-                      action: "READING",
-                      eyeExpression:
-                        attention === "private" ? "SLEEPY" : "CURIOUS",
-                    }
-              }
             />
             <span className={styles.greetingHint}>
               Say hello <span aria-hidden="true">✦</span>

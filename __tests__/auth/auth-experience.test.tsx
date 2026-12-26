@@ -295,13 +295,20 @@ describe("Authentication experience", () => {
       container.querySelector("[data-island-scenery] image, svg foreignObject")
     ).toBeNull();
     expect(
-      container.querySelectorAll('[data-sylf-companion="original"]')
+      container.querySelectorAll('[data-sylf-companion="voxel"]')
     ).toHaveLength(2);
-    // The canonical painted rig is intentionally reused; surrounding island art uses baked voxel plates.
+    // Auth sanctuary uses pre-baked Sylf World voxel plates for both the island and Sylvie.
+    expect(container.querySelectorAll("svg image")).toHaveLength(0);
+    const sylvieSprites = [
+      ...container.querySelectorAll('[data-sylf-companion="voxel"] img'),
+    ];
+    expect(sylvieSprites).toHaveLength(2);
     expect(
-      [...container.querySelectorAll("svg image")].every(
-        (image) =>
-          image.getAttribute("href") === "/landing/companion/original-rig.webp"
+      sylvieSprites.every(
+        (img) =>
+          img.getAttribute("src") === "/auth/voxel-sylvie-reading.webp" &&
+          img.hasAttribute("width") &&
+          img.hasAttribute("height")
       )
     ).toBe(true);
     const voxelPlates = [

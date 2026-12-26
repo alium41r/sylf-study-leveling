@@ -14,9 +14,10 @@ import { requireAdmin } from "@/lib/auth-admin";
 import { detectImageType } from "@/lib/upload-security";
 import {
   extractImageDimensions,
-  validateDesktopBackgroundDimensions,
+  validateBackgroundDimensions,
   MAX_BACKGROUND_BYTES,
 } from "@/lib/image-dimensions";
+import { normalizeBackdropViewport } from "@/lib/focus-background-types";
 import {
   uploadBackgroundFile,
   deleteBackgroundFile,
@@ -87,9 +88,12 @@ export async function POST(
       );
     }
 
-    // 3. Extract dimensions & validate resolution
+    // 3. Extract dimensions & validate resolution for this backdrop's viewport
     const parsedDims = extractImageDimensions(buffer);
-    const dimValidation = validateDesktopBackgroundDimensions(parsedDims);
+    const dimValidation = validateBackgroundDimensions(
+      parsedDims,
+      normalizeBackdropViewport(existing.viewport)
+    );
     if (!dimValidation.ok) {
       return NextResponse.json({ error: dimValidation.error }, { status: dimValidation.status });
     }

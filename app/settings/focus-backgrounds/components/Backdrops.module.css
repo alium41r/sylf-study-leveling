@@ -254,19 +254,32 @@
   top: 8px;
   right: 8px;
 }
-.cornerBottomStart {
-  bottom: 8px;
+/* Single flex row along the bottom edge so the title pill and action button can never overlap. */
+.bottomBar {
+  position: absolute;
   left: 8px;
-  right: 6.75rem;
-}
-.cornerBottomEnd {
-  bottom: 8px;
   right: 8px;
+  bottom: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.bottomBar > * {
+  pointer-events: auto;
+}
+.bottomAction {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
 }
 .name {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
@@ -319,6 +332,20 @@
 .use.use {
   min-height: 44px;
   min-width: 5.5rem;
+}
+.viewportLock.viewportLock {
+  min-height: 44px;
+  padding-inline: 12px;
+  background: var(--surface-1);
+  border-color: var(--aloft-border-color);
+  color: var(--text-secondary);
+  opacity: 0.92;
+}
+.stageMobile {
+  aspect-ratio: 9 / 14;
+  max-height: 58dvh;
+  margin-inline: auto;
+  width: min(100%, 20rem);
 }
 
 /* Fine-tuning: inline panel on desktop, a sheet below 1024px. */
@@ -389,10 +416,28 @@
 }
 .railHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+}
+.railControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.viewportNote {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--aloft-radius-md);
+  border: 1px solid var(--aloft-border-color);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.4;
 }
 .railTools {
   display: flex;
@@ -480,6 +525,9 @@
   color: var(--text-secondary);
   transition: border-color var(--aloft-duration-settle) var(--aloft-ease-settle);
 }
+.railMobile .thumbArt {
+  aspect-ratio: 9 / 14;
+}
 .thumbArt > img {
   position: absolute;
   inset: 0;
@@ -538,6 +586,17 @@
   gap: 12px;
   min-width: 0;
 }
+.editorViewportRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.editorViewportHint {
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+}
 .hiddenFile {
   display: none;
 }
@@ -574,6 +633,11 @@
   background: var(--surface-2);
   border: var(--aloft-border-plane) solid var(--aloft-border-color);
   border-radius: var(--aloft-radius-lg);
+}
+.focalMobile {
+  width: min(100%, 16rem);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
 }
 .focal > img {
   position: absolute;
@@ -647,6 +711,11 @@
     max-height: none;
     aspect-ratio: 16 / 9;
     margin-inline: auto;
+  }
+  .stage.stageMobile {
+    width: min(100%, calc(62dvh * 9 / 16));
+    max-width: 22rem;
+    aspect-ratio: 9 / 16;
   }
   .chipScroll {
     margin-inline: 0;

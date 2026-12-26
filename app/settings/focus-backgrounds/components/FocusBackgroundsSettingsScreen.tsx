@@ -4,12 +4,19 @@ import { useState, useSyncExternalStore } from "react";
 import { Pencil, RotateCcw, SlidersHorizontal, Trash2, Wand2, X } from "lucide-react";
 import { Button, IconButton } from "@/app/components/aloft/ui";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
 import { CANONICAL_CLASSIC_SLUG } from "@/lib/focus-background-client";
-import type { UserFocusBackgroundClient } from "@/lib/focus-background-types";
+import {
+  detectBackdropViewport,
+  type FocusBackgroundViewport,
+  type UserFocusBackgroundClient,
+} from "@/lib/focus-background-types";
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  clearSurfaceFreePositions,
   defaultSurfaceSettings,
+  getRoomBackdropForViewport,
   resolveTimerPlacement,
   withPresetOverride,
   withSurfaceSettings,
@@ -42,11 +49,13 @@ const desktopSnapshot = () => typeof window.matchMedia === "function" && window.
 
 export function FocusBackgroundsSettingsScreen() {
   const { user } = useAuth();
+  const { simple } = useSuperSimple();
   const environment = useFocusBackground();
   // The Focus Room's backdrop button links here with #timer-layout-room.
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
   const desktop = useSyncExternalStore(subscribeDesktop, desktopSnapshot, () => false);
   const [chosenSurface, setChosenSurface] = useState<TimerSurface | null>(null);
+  const [chosenRailViewport, setChosenRailViewport] = useState<FocusBackgroundViewport | null>(null);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [tab, setTab] = useState<RailTab>("discover");
   const [category, setCategory] = useState("all");
@@ -63,15 +72,29 @@ export function FocusBackgroundsSettingsScreen() {
   const [notice, setNotice] = useState("");
   const [presetEditing, setPresetEditing] = useState<PresetEditorTarget | null>(null);
 
+  const currentViewport: FocusBackgroundViewport =
+    environment.currentViewport ?? detectBackdropViewport();
+  const railViewport: FocusBackgroundViewport = chosenRailViewport ?? currentViewport;
   const surface: TimerSurface = chosenSurface ?? (hash === "#timer-layout-room" ? "room" : "solo");
   const customization = environment.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION;
   const settings = customization[surface];
   const { classic, official, personal, choices, activeKey } = buildBackdropLists(environment, customization);
   const active = choices.find((item) => item.key === activeKey) ?? classic;
+  const roomBackdropChoice = getRoomBackdropForViewport(settings, currentViewport);
+  const roomOwnCandidate =
+    surface === "room" && roomBackdropChoice !== "same"
+      ? choices.find((item) => item.key === roomBackdropChoice)
+      : undefined;
   const roomOwn =
-    surface === "room" && settings.backdrop !== "same" ? choices.find((item) => item.key === settings.backdrop) : undefined;
+    roomOwnCandidate &&
+    (roomOwnCandidate.source === "classic" || roomOwnCandidate.viewport === currentViewport)
+      ? roomOwnCandidate
+      : undefined;
   const surfaceKey = (roomOwn ?? active).key;
   const preview = choices.find((item) => item.key === previewKey) ?? roomOwn ?? active;
+  const canEquip = preview.source === "classic" || preview.viewport === currentViewport;
+  const stageViewport: FocusBackgroundViewport =
+    preview.viewport === "any" ? railViewport : preview.viewport;
   const placement = resolveTimerPlacement(settings, {
     layoutKey: preview.layout,
     position: preview.position,
@@ -82,16 +105,31 @@ export function FocusBackgroundsSettingsScreen() {
   const update = (patch: Partial<TimerSurfaceSettings>) =>
     environment.updateTimerCustomization?.((current) => withSurfaceSettings(current, surface, patch));
   const reset = () =>
-    environment.updateTimerCustomization?.((current) => ({ ...current, [surface]: defaultSurfaceSettings(surface) }));
-  const place = (align: TimerAlign, height: TimerHeight) => update({ align, height });
+    environment.updateTimerCustomization?.((current) =>
+      clearSurfaceFreePositions(
+        { ...current, [surface]: defaultSurfaceSettings(surface) },
+        surface,
+        currentViewport
+      )
+    );
+  const place = (align: TimerAlign, height: TimerHeight) =>
+    environment.updateTimerCustomization?.((current) =>
+      clearSurfaceFreePositions(withSurfaceSettings(current, surface, { align, height }), surface, currentViewport)
+    );
   const savePreset = (key: string, name: string, override: Parameters<typeof withPresetOverride>[2]) => {
     environment.updateTimerCustomization?.((current) => withPresetOverride(current, key, override));
     setNotice(override ? `${name} customised` : `${name} restored`);
   };
 
-  const groups = environment.catalog.categories.filter((group) => group.backgrounds.length > 0);
+  const groups = environment.catalog.categories.filter((group) =>
+    group.backgrounds.some((bg) => (bg.viewport ?? "desktop") === railViewport)
+  );
   const needle = query.trim().toLowerCase();
-  const items = (tab === "library" ? personal : [classic, ...official]).filter(
+  const items = (
+    tab === "library"
+      ? personal.filter((item) => item.viewport === railViewport)
+      : [classic, ...official.filter((item) => item.viewport === railViewport)]
+  ).filter(
     (item) =>
       (tab !== "discover" || category === "all" || item.categorySlug === category) &&
       `${item.name} ${item.category}`.toLowerCase().includes(needle)
@@ -99,13 +137,17 @@ export function FocusBackgroundsSettingsScreen() {
   const quota = environment.customBackgroundQuota;
   const pending = environment.isPreloadingImage || isDeleting;
   const imageFailed = Boolean(preview.url && brokenUrl === preview.url);
-  const isCurrent = preview.key === surfaceKey;
+  const isCurrent = canEquip && preview.key === surfaceKey;
 
   const apply = async () => {
-    if (pending) return;
+    if (pending || !canEquip) return;
     setNotice("");
     if (surface === "room") {
-      update({ backdrop: preview.key });
+      update(
+        currentViewport === "mobile"
+          ? { mobileBackdrop: preview.key }
+          : { backdrop: preview.key }
+      );
       setNotice(`${preview.name} active`);
       return;
     }
@@ -158,6 +200,7 @@ export function FocusBackgroundsSettingsScreen() {
       key: preview.key,
       name: preview.name,
       url: imageFailed ? null : preview.url,
+      viewport: preview.viewport === "mobile" ? "mobile" : "desktop",
       original: preview.original,
       current: { layoutKey: preview.layout, position: preview.position, focalX: preview.focalX, focalY: preview.focalY },
       customised: Boolean(preview.customised),
@@ -165,7 +208,14 @@ export function FocusBackgroundsSettingsScreen() {
   };
 
   const adjust = (
-    <TimerAdjust surface={surface} settings={settings} roomOwnKey={preview.key} onChange={update} onReset={reset} />
+    <TimerAdjust
+      surface={surface}
+      settings={settings}
+      viewport={currentViewport}
+      roomOwnKey={canEquip ? preview.key : "classic"}
+      onChange={update}
+      onReset={reset}
+    />
   );
   const error = environment.loadError || environment.syncError;
 
@@ -181,7 +231,7 @@ export function FocusBackgroundsSettingsScreen() {
       ) : (
         <div id="timer-layout" className={styles.root}>
           <span id="timer-layout-room" className={styles.anchor} aria-hidden="true" />
-          <div className={`${styles.workbench} ${desktop && adjustOpen ? styles.withPanel : ""}`}>
+          <div className={`${styles.workbench} ${!simple && desktop && adjustOpen ? styles.withPanel : ""}`}>
             <BackdropStage
               preview={preview}
               surface={surface}
@@ -192,14 +242,17 @@ export function FocusBackgroundsSettingsScreen() {
               placement={placement}
               imageFailed={imageFailed}
               onImageError={() => setBrokenUrl(preview.url)}
-              placing={placing}
+              placing={!simple && placing}
               onPlacing={setPlacing}
               onPlace={place}
               auto={follows}
-              adjustOpen={adjustOpen}
+              adjustOpen={!simple && adjustOpen}
               onAdjust={() => setAdjustOpen((open) => !open)}
               onMore={() => setMoreOpen(true)}
+              simple={simple}
               isCurrent={isCurrent}
+              canEquip={canEquip}
+              stageViewport={stageViewport}
               pending={pending}
               loading={environment.isPreloadingImage}
               onUse={() => {
@@ -210,7 +263,7 @@ export function FocusBackgroundsSettingsScreen() {
               }}
               reloading={environment.isLoadingCustomBackgrounds}
             />
-            {desktop && adjustOpen && (
+            {!simple && desktop && adjustOpen && (
               <aside className={styles.panel} aria-label="Adjust">
                 <div className={styles.panelHead}>
                   <h2>Adjust</h2>
@@ -223,6 +276,16 @@ export function FocusBackgroundsSettingsScreen() {
           <BackdropRail
             tab={tab}
             onTab={changeTab}
+            railViewport={railViewport}
+            currentViewport={currentViewport}
+            simple={simple}
+            onRailViewport={(next) => {
+              setChosenRailViewport(next);
+              setCategory("all");
+              if (next === currentViewport) {
+                setPreviewKey(null);
+              }
+            }}
             items={items}
             previewKey={preview.key}
             activeKey={activeKey}
@@ -254,7 +317,7 @@ export function FocusBackgroundsSettingsScreen() {
         {notice}
       </p>
 
-      <HubSheet open={!desktop && adjustOpen} onClose={() => setAdjustOpen(false)} title="Adjust">
+      <HubSheet open={!simple && !desktop && adjustOpen} onClose={() => setAdjustOpen(false)} title="Adjust">
         {adjust}
       </HubSheet>
 
@@ -287,18 +350,20 @@ export function FocusBackgroundsSettingsScreen() {
               </Button>
             </>
           )}
-          <Button
-            icon={<Wand2 />}
-            aria-label="Follow backdrop placement"
-            aria-pressed={follows}
-            onClick={() => {
-              update({ align: "backdrop", height: "backdrop" });
-              setMoreOpen(false);
-            }}
-          >
-            Auto
-          </Button>
-          {preview.original && (
+          {!simple && (
+            <Button
+              icon={<Wand2 />}
+              aria-label="Follow backdrop placement"
+              aria-pressed={follows}
+              onClick={() => {
+                update({ align: "backdrop", height: "backdrop" });
+                setMoreOpen(false);
+              }}
+            >
+              Auto
+            </Button>
+          )}
+          {!simple && preview.original && (
             <>
               <Button icon={<SlidersHorizontal />} disabled={pending} data-testid="customise-preset-btn" onClick={customise}>
                 Customise
@@ -321,9 +386,11 @@ export function FocusBackgroundsSettingsScreen() {
 
       {editor && (
         <BackdropEditor
-          key={editor === "upload" ? "upload" : editor.id}
+          key={editor === "upload" ? `upload-${railViewport}` : editor.id}
           background={editor === "upload" ? undefined : editor}
+          initialViewport={railViewport}
           onClose={() => setEditor(null)}
+          onViewportSaved={(savedViewport) => setChosenRailViewport(savedViewport)}
           onSaved={async (id) => {
             await environment.refreshCustomBackgrounds();
             changeTab("library");

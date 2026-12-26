@@ -748,10 +748,10 @@
   }
 
   .toasts {
-    position: absolute;
-    top: 0;
-    right: max(16px, env(safe-area-inset-right, 0px));
-    max-width: 70%;
+    position: static;
+    align-items: center;
+    max-width: 100%;
+    padding-bottom: 4px;
     pointer-events: none;
   }
 }

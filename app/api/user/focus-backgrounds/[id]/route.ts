@@ -12,10 +12,13 @@ import {
   getUserBackgroundSignedUrl,
 } from "@/lib/supabase-storage";
 import {
+  isValidBackdropViewport,
+  normalizeBackdropViewport,
   normalizeTimerPosition,
   isValidTimerPosition,
   normalizeLayoutKey,
 } from "@/lib/focus-background-types";
+import { validateBackgroundDimensions } from "@/lib/image-dimensions";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +63,7 @@ export async function PATCH(
     }
 
     const body = await req.json().catch(() => ({}));
-    const { name, focalX, focalY, timerPosition, layoutKey } = body;
+    const { name, focalX, focalY, timerPosition, layoutKey, viewport } = body;
 
     const dataToUpdate: {
       name?: string;
@@ -68,6 +71,7 @@ export async function PATCH(
       focalY?: number;
       timerPosition?: string;
       layoutKey?: string;
+      viewport?: string;
       updatedAt?: Date;
     } = {};
 
@@ -123,6 +127,31 @@ export async function PATCH(
       dataToUpdate.layoutKey = normalizeLayoutKey(layoutKey);
     }
 
+    if (viewport !== undefined) {
+      if (!isValidBackdropViewport(viewport)) {
+        return NextResponse.json(
+          { error: "viewport must be 'desktop' or 'mobile'." },
+          { status: 400 }
+        );
+      }
+      if (viewport !== normalizeBackdropViewport(existing.viewport)) {
+        const dimCheck = validateBackgroundDimensions(
+          {
+            width: existing.width,
+            height: existing.height,
+            aspectRatio: existing.aspectRatio,
+            isRecommended16x9: existing.aspectRatio >= 1.65 && existing.aspectRatio <= 1.85,
+            isRecommended9x16: existing.aspectRatio >= 0.45 && existing.aspectRatio <= 0.65,
+          },
+          viewport
+        );
+        if (!dimCheck.ok) {
+          return NextResponse.json({ error: dimCheck.error }, { status: dimCheck.status });
+        }
+        dataToUpdate.viewport = viewport;
+      }
+    }
+
     if (Object.keys(dataToUpdate).length === 0) {
       return NextResponse.json(
         { error: "No valid fields provided to update." },
@@ -137,12 +166,38 @@ export async function PATCH(
       data: dataToUpdate,
     });
 
-    // If the user currently has this background selected, bump their preference version
-    // so connected tabs / devices immediately invalidate cached preferences and re-render.
+    // If the user currently has this background selected on either viewport, bump their
+    // preference version so connected tabs / devices immediately invalidate cached preferences.
+    // Also clear any mismatched viewport slot if the backdrop's viewport changed.
+    if (dataToUpdate.viewport === "mobile") {
+      await prisma.user.updateMany({
+        where: { id: session.userId, selectedCustomBackgroundId: existing.id },
+        data: {
+          focusBackgroundSource: "classic",
+          selectedFocusBackgroundId: null,
+          selectedCustomBackgroundId: null,
+          focusBackgroundPreferenceVersion: { increment: 1 },
+        },
+      });
+    } else if (dataToUpdate.viewport === "desktop") {
+      await prisma.user.updateMany({
+        where: { id: session.userId, selectedMobileCustomBackgroundId: existing.id },
+        data: {
+          mobileFocusBackgroundSource: "classic",
+          selectedMobileFocusBackgroundId: null,
+          selectedMobileCustomBackgroundId: null,
+          focusBackgroundPreferenceVersion: { increment: 1 },
+        },
+      });
+    }
+
     await prisma.user.updateMany({
       where: {
         id: session.userId,
-        selectedCustomBackgroundId: existing.id,
+        OR: [
+          { selectedCustomBackgroundId: existing.id },
+          { selectedMobileCustomBackgroundId: existing.id },
+        ],
       },
       data: {
         focusBackgroundPreferenceVersion: { increment: 1 },
@@ -161,6 +216,7 @@ export async function PATCH(
         userId: updated.userId,
         name: updated.name,
         storagePath: updated.storagePath,
+        viewport: normalizeBackdropViewport(updated.viewport),
         width: updated.width,
         height: updated.height,
         aspectRatio: updated.aspectRatio,

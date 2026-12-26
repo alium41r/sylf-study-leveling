@@ -15,6 +15,7 @@ import { useStudioCatalog } from "./useStudioCatalog";
 import styles from "./studio.module.css";
 
 type StatusFilter = "all" | "active" | "inactive";
+type ViewportFilter = "all" | "desktop" | "mobile";
 
 export default function StudioScreen() {
   const catalog = useStudioCatalog();
@@ -23,6 +24,7 @@ export default function StudioScreen() {
   const [selected, setSelected] = useState("all");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
+  const [viewportFilter, setViewportFilter] = useState<ViewportFilter>("all");
   const [filterOpen, setFilterOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [category, setCategory] = useState<CategoryItem | "new" | null>(null);
@@ -44,11 +46,12 @@ export default function StudioScreen() {
     .filter((c) => !currentCategory || c.id === currentCategory.id)
     .flatMap((c) => c.backgrounds.map((bg) => ({ bg, categoryName: c.name })))
     .filter(({ bg, categoryName }) => !q || bg.name.toLowerCase().includes(q) || categoryName.toLowerCase().includes(q))
-    .filter(({ bg }) => (status === "active" ? bg.isActive : status === "inactive" ? !bg.isActive : true));
+    .filter(({ bg }) => (status === "active" ? bg.isActive : status === "inactive" ? !bg.isActive : true))
+    .filter(({ bg }) => (viewportFilter === "all" ? true : (bg.viewport ?? "desktop") === viewportFilter));
 
   const editingBg: BackgroundItem | null = editingId === null ? null : categories.flatMap((c) => c.backgrounds).find((b) => b.id === editingId) ?? null;
   const editingList = editingBg ? categories.find((c) => c.id === editingBg.categoryId)?.backgrounds ?? [] : [];
-  const filtered = Boolean(q) || status !== "all";
+  const filtered = Boolean(q) || status !== "all" || viewportFilter !== "all";
   const defaultCategoryId = currentCategory?.id ?? categories[0]?.id ?? 0;
 
   const chips = [
@@ -136,6 +139,16 @@ export default function StudioScreen() {
               { value: "inactive", label: "Disabled" },
             ]}
             onChange={setStatus}
+          />
+          <Segmented
+            label="Viewport"
+            value={viewportFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "desktop", label: "Desktop" },
+              { value: "mobile", label: "Mobile" },
+            ]}
+            onChange={setViewportFilter}
           />
         </div>
       </HubSheet>

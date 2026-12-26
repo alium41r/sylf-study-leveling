@@ -2,9 +2,13 @@
 // One scene: focal point, timer placement, name, live switch, order, replace and delete. Delete is confirmed inline,
 // because a portal to <body> would sit behind the native <dialog> this lives in.
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, ImageIcon, RefreshCw, Trash2 } from "lucide-react";
-import { Button, IconButton, TextField } from "@/app/components/aloft/ui";
-import type { FocusTimerPosition } from "@/lib/focus-background-types";
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, ImageIcon, Monitor, RefreshCw, Smartphone, Trash2 } from "lucide-react";
+import { Button, IconButton, Segmented, TextField } from "@/app/components/aloft/ui";
+import {
+  normalizeBackdropViewport,
+  type FocusBackgroundViewport,
+  type FocusTimerPosition,
+} from "@/lib/focus-background-types";
 import { HubSheet } from "../../components/hub";
 import { FocalCanvas } from "./FocalCanvas";
 import { PlacementPicker } from "./PlacementPicker";
@@ -43,6 +47,7 @@ export function SceneEditor({
 function EditorBody({ bg, index, total, ops, onClose }: { bg: BackgroundItem; index: number; total: number; ops: SceneOps; onClose: () => void }) {
   const [mode, setMode] = useState<"edit" | "replace">("edit");
   const [name, setName] = useState(bg.name);
+  const [viewport, setViewport] = useState<FocusBackgroundViewport>(normalizeBackdropViewport(bg.viewport));
   const [position, setPosition] = useState<FocusTimerPosition>(bg.timerPosition || "auto");
   const [focalX, setFocalX] = useState(typeof bg.focalX === "number" ? bg.focalX : 0.5);
   const [focalY, setFocalY] = useState(typeof bg.focalY === "number" ? bg.focalY : 0.5);
@@ -60,7 +65,7 @@ function EditorBody({ bg, index, total, ops, onClose }: { bg: BackgroundItem; in
       const res = await fetch(`/api/admin/focus-backgrounds/${bg.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), timerPosition: position, focalX, focalY }),
+        body: JSON.stringify({ name: name.trim(), timerPosition: position, focalX, focalY, viewport }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update background.");
@@ -113,6 +118,15 @@ function EditorBody({ bg, index, total, ops, onClose }: { bg: BackgroundItem; in
         </span>
       </div>
       <TextField label="Name" value={name} onChange={setName} required />
+      <Segmented<FocusBackgroundViewport>
+        label="Viewport"
+        value={viewport}
+        options={[
+          { value: "desktop", label: "Desktop", icon: <Monitor size={14} aria-hidden="true" /> },
+          { value: "mobile", label: "Mobile", icon: <Smartphone size={14} aria-hidden="true" /> },
+        ]}
+        onChange={setViewport}
+      />
       <PlacementPicker value={position} onChange={setPosition} />
       <div className={styles.footer}>
         <Button type="submit" variant="solid" disabled={saving} icon={saving ? <RefreshCw size={16} className={styles.spin} aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}>
@@ -162,7 +176,7 @@ function ReplaceBody({ bg, ops, onBack, onDone }: { bg: BackgroundItem; ops: Sce
     setError(null);
     setPreviewUrl(URL.createObjectURL(picked));
     try {
-      setTelemetry(await analyzeImageFile(picked));
+      setTelemetry(await analyzeImageFile(picked, normalizeBackdropViewport(bg.viewport)));
     } catch (err) {
       setError(errorMessage(err, "Failed to analyze replacement image."));
     }

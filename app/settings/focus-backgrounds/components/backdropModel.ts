@@ -1,6 +1,8 @@
 import { CANONICAL_CLASSIC_SLUG, type FocusBackgroundClient } from "@/lib/focus-background-client";
 import {
+  normalizeBackdropViewport,
   normalizeLayoutKey,
+  type FocusBackgroundViewport,
   type FocusTimerLayoutKey,
   type FocusTimerPosition,
   type UserFocusBackgroundClient,
@@ -19,6 +21,7 @@ export interface BackdropChoice {
   key: string;
   name: string;
   source: "classic" | "official" | "custom";
+  viewport: FocusBackgroundViewport | "any";
   category: string;
   categorySlug: string;
   url: string | null;
@@ -71,6 +74,7 @@ export function buildBackdropLists(
     key: "classic",
     name: "Classic Sylf",
     source: "classic",
+    viewport: "any",
     category: "Sylf original",
     categorySlug: CANONICAL_CLASSIC_SLUG,
     url: null,
@@ -81,6 +85,7 @@ export function buildBackdropLists(
       key: `official:${background.id}`,
       name: background.name,
       source: "official" as const,
+      viewport: normalizeBackdropViewport(background.viewport),
       category: group.name,
       categorySlug: group.slug,
       url: background.publicUrl,
@@ -99,6 +104,7 @@ export function buildBackdropLists(
     key: `custom:${background.id}`,
     name: background.name,
     source: "custom" as const,
+    viewport: normalizeBackdropViewport(background.viewport),
     category: "Your library",
     categorySlug: "custom",
     url: background.signedUrl,

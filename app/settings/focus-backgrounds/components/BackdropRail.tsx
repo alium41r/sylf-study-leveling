@@ -2,9 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element -- Official assets and expiring signed URLs use the existing direct image delivery flow. */
 import { useEffect, useRef } from "react";
-import { Check, Image as ImageIcon, Plus, Search, Shuffle, Timer } from "lucide-react";
+import { Check, Image as ImageIcon, Monitor, Plus, Search, Shuffle, Smartphone, Timer } from "lucide-react";
 import Link from "next/link";
 import { ChipGroup, IconButton, Segmented } from "@/app/components/aloft/ui";
+import type { FocusBackgroundViewport } from "@/lib/focus-background-types";
 import { HubEmpty, HubSkeleton, HubState, Ring } from "../../components/hub";
 import type { BackdropChoice } from "./backdropModel";
 import styles from "./Backdrops.module.css";
@@ -20,6 +21,10 @@ interface Quota {
 export function BackdropRail({
   tab,
   onTab,
+  railViewport,
+  currentViewport,
+  simple = false,
+  onRailViewport,
   items,
   previewKey,
   activeKey,
@@ -42,6 +47,10 @@ export function BackdropRail({
 }: {
   tab: RailTab;
   onTab: (tab: RailTab) => void;
+  railViewport: FocusBackgroundViewport;
+  currentViewport: FocusBackgroundViewport;
+  simple?: boolean;
+  onRailViewport: (viewport: FocusBackgroundViewport) => void;
   items: BackdropChoice[];
   previewKey: string;
   activeKey: string;
@@ -107,7 +116,13 @@ export function BackdropRail({
         />
       );
     return (
-      <div ref={strip} className={styles.rail} role="group" aria-label="Backdrops">
+      <div
+        ref={strip}
+        className={`${styles.rail} ${railViewport === "mobile" ? styles.railMobile : ""}`}
+        data-rail-viewport={railViewport}
+        role="group"
+        aria-label="Backdrops"
+      >
         {tab === "library" && (
           <button
             type="button"
@@ -132,48 +147,57 @@ export function BackdropRail({
                 </small>
               )}
             </span>
-            <span className={styles.caption}>Add</span>
+            <span className={styles.caption}>
+              {railViewport === "mobile" ? "Add mobile" : "Add"}
+            </span>
           </button>
         )}
-        {items.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            className={styles.thumb}
-            aria-label={`Preview ${item.name}`}
-            aria-pressed={item.key === previewKey}
-            title={item.name}
-            onClick={() => onPick(item.key)}
-          >
-            <span className={`${styles.thumbArt} ${item.url ? "" : styles.classic}`}>
-              {item.url ? (
-                <img
-                  src={item.url}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  style={{ objectPosition: `${item.focalX * 100}% ${item.focalY * 100}%` }}
-                  onError={(event) => {
-                    event.currentTarget.style.visibility = "hidden";
-                  }}
-                />
-              ) : item.source === "classic" ? (
-                <>
-                  <span className={styles.aura} aria-hidden="true" />
-                  <Timer size={22} aria-hidden="true" />
-                </>
-              ) : (
-                <ImageIcon size={22} aria-hidden="true" />
-              )}
-              {item.key === activeKey && (
-                <i className={styles.check}>
-                  <Check size={12} aria-hidden="true" />
-                </i>
-              )}
-            </span>
-            <span className={styles.caption}>{item.name}</span>
-          </button>
-        ))}
+        {items.map((item) => {
+          const isEquippedHere =
+            item.key === activeKey &&
+            (item.source === "classic"
+              ? railViewport === currentViewport
+              : item.viewport === currentViewport);
+          return (
+            <button
+              key={item.key}
+              type="button"
+              className={styles.thumb}
+              aria-label={`Preview ${item.name}`}
+              aria-pressed={item.key === previewKey}
+              title={item.name}
+              onClick={() => onPick(item.key)}
+            >
+              <span className={`${styles.thumbArt} ${item.url ? "" : styles.classic}`}>
+                {item.url ? (
+                  <img
+                    src={item.url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    style={{ objectPosition: `${item.focalX * 100}% ${item.focalY * 100}%` }}
+                    onError={(event) => {
+                      event.currentTarget.style.visibility = "hidden";
+                    }}
+                  />
+                ) : item.source === "classic" ? (
+                  <>
+                    <span className={styles.aura} aria-hidden="true" />
+                    <Timer size={22} aria-hidden="true" />
+                  </>
+                ) : (
+                  <ImageIcon size={22} aria-hidden="true" />
+                )}
+                {isEquippedHere && (
+                  <i className={styles.check}>
+                    <Check size={12} aria-hidden="true" />
+                  </i>
+                )}
+              </span>
+              <span className={styles.caption}>{item.name}</span>
+            </button>
+          );
+        })}
       </div>
     );
   })();
@@ -181,20 +205,38 @@ export function BackdropRail({
   return (
     <section className={styles.railSection} aria-label="Gallery">
       <div className={styles.railHead}>
-        <Segmented<RailTab>
-          label="Source"
-          value={tab}
-          options={[
-            { value: "discover", label: "Discover" },
-            { value: "library", label: "Yours" },
-          ]}
-          onChange={onTab}
-        />
+        <div className={styles.railControls}>
+          <Segmented<RailTab>
+            label="Source"
+            value={tab}
+            options={[
+              { value: "discover", label: "Discover" },
+              { value: "library", label: "Yours" },
+            ]}
+            onChange={onTab}
+          />
+          <Segmented<FocusBackgroundViewport>
+            label="Viewport"
+            value={railViewport}
+            options={[
+              { value: "desktop", label: "Desktop", icon: <Monitor size={14} aria-hidden="true" /> },
+              { value: "mobile", label: "Mobile", icon: <Smartphone size={14} aria-hidden="true" /> },
+            ]}
+            onChange={onRailViewport}
+          />
+        </div>
         <div className={styles.railTools}>
           <IconButton className={styles.tap} label="Search" icon={<Search />} aria-pressed={searching} onClick={() => onSearching(!searching)} />
-          <IconButton className={styles.tap} label="Shuffle" icon={<Shuffle />} onClick={onShuffle} />
+          {!simple && <IconButton className={styles.tap} label="Shuffle" icon={<Shuffle />} onClick={onShuffle} />}
         </div>
       </div>
+      {railViewport !== currentViewport && (
+        <p className={styles.viewportNote} role="note">
+          {railViewport === "mobile"
+            ? "Viewing mobile backdrops — you can add or edit them here, and equip them on a mobile viewport."
+            : "Viewing desktop backdrops — you can add or edit them here, and equip them on a desktop viewport."}
+        </p>
+      )}
       {searching && (
         <input
           className={styles.search}

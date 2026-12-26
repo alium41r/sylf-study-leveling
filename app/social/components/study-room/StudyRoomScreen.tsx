@@ -8,7 +8,12 @@ import FocusScreen from "@/app/focus/components/FocusScreen";
 import { FocusBackgroundRenderer } from "@/app/focus/components/FocusBackgroundRenderer";
 import { FocusRoomShellContext, type FocusRoomShellValue } from "@/app/focus/components/FocusSessionBar";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
-import { DEFAULT_FOCUS_TIMER_CUSTOMIZATION, resolveTimerPlacement } from "@/lib/focus-timer-customization";
+import {
+  DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  getRoomBackdropForViewport,
+  resolveTimerPlacement,
+} from "@/lib/focus-timer-customization";
+import { detectBackdropViewport } from "@/lib/focus-background-types";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { backdropVariants, bottomSheetVariants } from "@/lib/motion";
@@ -348,16 +353,27 @@ export function StudyRoomScreen() {
 
   // Hoist Focus background so BOTH Page 1 (Timer) and Page 2 (Your room) render seamlessly over the exact same backdrop.
   const focusBg = useFocusBackground();
-  const isScenic = !focusBg.isClassic;
-  const soloSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).solo;
+  const currentViewport = focusBg.currentViewport ?? detectBackdropViewport();
+  const roomSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).room;
+  const roomBackdropKey = getRoomBackdropForViewport(roomSettings, currentViewport);
+  const rawOwnBackdrop =
+    roomBackdropKey !== "same" ? focusBg.resolveBackdrop?.(roomBackdropKey) ?? null : null;
+  const ownBackdrop =
+    rawOwnBackdrop &&
+    (rawOwnBackdrop.viewport === "any" || rawOwnBackdrop.viewport === currentViewport)
+      ? rawOwnBackdrop
+      : null;
+  const roomBackground = ownBackdrop ? ownBackdrop.background : focusBg.activeBackground;
+  const roomIsClassic = ownBackdrop ? ownBackdrop.isClassic : focusBg.isClassic;
+  const isScenic = !roomIsClassic;
   const placement = useMemo(
     () =>
-      resolveTimerPlacement(soloSettings, {
-        layoutKey: focusBg.layoutKey,
-        position: focusBg.activeBackground?.timerPosition,
-        focalX: focusBg.activeBackground?.focalX,
+      resolveTimerPlacement(roomSettings, {
+        layoutKey: ownBackdrop ? ownBackdrop.layoutKey : focusBg.layoutKey,
+        position: roomBackground?.timerPosition,
+        focalX: roomBackground?.focalX,
       }),
-    [soloSettings, focusBg.layoutKey, focusBg.activeBackground]
+    [roomSettings, ownBackdrop, focusBg.layoutKey, roomBackground]
   );
 
   useRoomPresenceLifecycle(partyId);
@@ -383,8 +399,8 @@ export function StudyRoomScreen() {
         >
           {/* Single shared Focus backdrop behind both horizontal pages */}
           <FocusBackgroundRenderer
-            activeBackground={focusBg.activeBackground}
-            isClassic={focusBg.isClassic}
+            activeBackground={roomBackground}
+            isClassic={roomIsClassic}
             phase="focus"
             layoutKey={placement.layoutKey}
             onImageError={focusBg.onImageDeliveryError}

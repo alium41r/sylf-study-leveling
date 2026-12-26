@@ -8,7 +8,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-admin";
-import { normalizeLayoutKey, normalizeTimerPosition } from "@/lib/focus-background-types";
+import {
+  normalizeBackdropViewport,
+  normalizeLayoutKey,
+  normalizeTimerPosition,
+} from "@/lib/focus-background-types";
 import { getBackgroundPublicUrl } from "@/lib/supabase-storage";
 
 export async function GET(req: NextRequest) {
@@ -46,6 +50,7 @@ export async function GET(req: NextRequest) {
         categoryId: bg.categoryId,
         name: bg.name,
         storagePath: bg.storagePath,
+        viewport: normalizeBackdropViewport(bg.viewport),
         width: bg.width,
         height: bg.height,
         aspectRatio: bg.aspectRatio,

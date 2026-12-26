@@ -13,6 +13,7 @@ import { destinationsFor, type DestinationId, type DestinationOptions, type Spac
 
 export const SUPER_SIMPLE_STORAGE_KEY = "sylf.web.superSimple.v1";
 export const SUPER_SIMPLE_ATTRIBUTE = "data-simple";
+export const MOBILE_SIMPLE_MEDIA_QUERY = "(max-width: 767px)";
 
 /** True only for a stored "1", "true" or "on". Anything else, including null, is off. Never throws. */
 export function parseSuperSimple(raw: string | null | undefined): boolean {
@@ -25,14 +26,14 @@ export function serializeSuperSimple(on: boolean): string {
   return on ? "1" : "0";
 }
 
-/** Runs in <head> before first paint: sets the attribute from storage so Super Simple never flashes the full layout. */
-export const SUPER_SIMPLE_BOOT_SCRIPT = `(function(){try{var v=localStorage.getItem(${JSON.stringify(SUPER_SIMPLE_STORAGE_KEY)});if(v==="1"||v==="true"||v==="on"){document.documentElement.setAttribute(${JSON.stringify(SUPER_SIMPLE_ATTRIBUTE)},"on")}}catch(e){}})();`;
+/** Runs in <head> before first paint: sets the attribute on mobile viewports or from storage so Super Simple never flashes the full layout. */
+export const SUPER_SIMPLE_BOOT_SCRIPT = `(function(){try{var m=typeof window!=="undefined"&&typeof window.matchMedia==="function"&&window.matchMedia(${JSON.stringify(MOBILE_SIMPLE_MEDIA_QUERY)}).matches;var v=localStorage.getItem(${JSON.stringify(SUPER_SIMPLE_STORAGE_KEY)});if(m||v==="1"||v==="true"||v==="on"){document.documentElement.setAttribute(${JSON.stringify(SUPER_SIMPLE_ATTRIBUTE)},"on")}}catch(e){}})();`;
 
 /**
- * The only destinations Super Simple shows in a Space's navigation. The three Spaces stay; Calendar, Resources, Locker
- * and Shop are hidden from navigation (their pages still work by URL).
+ * The only destinations Super Simple shows in a Space's navigation. The three Spaces stay; Calendar is included with its
+ * simplified view, while Resources, Locker and Shop remain hidden from navigation (their pages still work by URL).
  */
-export const SIMPLE_DESTINATION_IDS: readonly DestinationId[] = ["today", "objectives", "timer", "social", "notes", "sylvie"];
+export const SIMPLE_DESTINATION_IDS: readonly DestinationId[] = ["today", "objectives", "calendar", "timer", "social", "notes", "sylvie"];
 
 export function isSimpleDestination(id: DestinationId): boolean {
   return SIMPLE_DESTINATION_IDS.includes(id);
@@ -45,6 +46,15 @@ export function simpleDestinationsFor(space: SpaceId, options?: DestinationOptio
 
 /**
  * The System Hub tiles Super Simple keeps, by tile key (the `/settings/<key>` route; "logout" is the logout action).
- * Appearance must always stay: it is where Super Simple is turned off. Admin tiles are role-gated and always kept.
+ * Admin tiles are role-gated and always kept.
  */
-export const SIMPLE_SETTINGS_SECTIONS: readonly string[] = ["account", "appearance", "notifications", "logout"];
+export const SIMPLE_SETTINGS_SECTIONS: readonly string[] = [
+  "stats",
+  "rankings",
+  "appearance",
+  "focus-backgrounds",
+  "modes",
+  "account",
+  "notifications",
+  "logout",
+];

@@ -233,7 +233,7 @@ export function StudyRoomOverlay({ onOpenPeople, scenic = false }: StudyRoomOver
 
   return (
     <div className={styles.root} data-scenic={scenic ? "true" : undefined}>
-      <header className={styles.bar} data-no-pager-swipe>
+      <header className={styles.bar} data-no-pager-swipe data-timer-obstacle="room-header">
         <button
           type="button"
           className={styles.iconBtn}

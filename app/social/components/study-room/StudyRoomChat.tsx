@@ -179,6 +179,7 @@ export function StudyRoomChat({
     <button
       type="button"
       className={styles.chatButton}
+      data-timer-obstacle={isOverlay && collapsed ? "room-chat-btn" : undefined}
       onClick={() => setCollapsed(!collapsed)}
       aria-label={collapsed ? "Open chat" : "Collapse chat"}
       aria-expanded={!collapsed}
@@ -243,6 +244,7 @@ export function StudyRoomChat({
       style={rootStyle}
       aria-label="Study room chat"
       data-room-chat={isOverlay ? (collapsed ? "collapsed" : "open") : "panel"}
+      data-timer-obstacle={isOverlay && !collapsed ? "room-chat" : undefined}
       data-scenic={scenic ? "true" : undefined}
     >
       {isOverlay && !collapsed && headerAction ? (
@@ -256,7 +258,11 @@ export function StudyRoomChat({
       ) : null}
       {collapsed ? (
         <div className={styles.collapsedRow}>
-          {visibleRuns.length > 0 ? <div className={styles.peek}>{messageList}</div> : null}
+          {visibleRuns.length > 0 ? (
+            <div className={styles.peek} data-timer-obstacle={isOverlay ? "room-chat-peek" : undefined}>
+              {messageList}
+            </div>
+          ) : null}
           {headerAction}
           {chatButton}
         </div>

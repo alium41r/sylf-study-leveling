@@ -1,5 +1,6 @@
 .root {
-  --study-chat-bottom-offset: 96px;
+  /* Align collapsed chat cleanly with the bottom Tools rail so it never overlaps the timer card. */
+  --study-chat-bottom-offset: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 4px);
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -199,7 +200,7 @@
 .toast b { color: var(--aloft-ink, var(--text-primary)); font-weight: 600; }
 
 @media (min-width: 768px) {
-  .root { --study-chat-bottom-offset: 88px; }
+  .root { --study-chat-bottom-offset: 24px; }
   .strip { display: inline-flex; }
   .peopleLabel { display: inline; }
   .name { font-size: 1rem; }

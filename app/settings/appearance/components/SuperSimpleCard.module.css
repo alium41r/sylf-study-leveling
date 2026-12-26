@@ -32,3 +32,8 @@
   min-width: 0;
   font-weight: 600;
 }
+@media (max-width: 767px) {
+  .desktopOnly {
+    display: none;
+  }
+}

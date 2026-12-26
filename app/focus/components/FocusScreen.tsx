@@ -32,7 +32,12 @@ import {
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
   resolveTimerPlacement,
+  withFreePosition,
+  type TimerDragPoint,
+  type TimerDragSlot,
+  type TimerDragSurface,
 } from "@/lib/focus-timer-customization";
+import { detectBackdropViewport } from "@/lib/focus-background-types";
 import {
   FocusClockProvider,
   createFocusClockStore,
@@ -128,15 +133,37 @@ function FocusContent({
   useEffect(() => applyFocusLowPowerAttribute(lowPower), [lowPower]);
 
   // The person's Focus timer layout from System Hub → Backdrops.
-  const soloSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).solo;
+  const customization = focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION;
+  const surfaceSettings = isRoomVariant ? customization.room : customization.solo;
+  const currentViewport = focusBg.currentViewport ?? detectBackdropViewport();
+  const dragSurface: TimerDragSurface = isRoomVariant ? "study-room" : "solo";
+  const dragSlot: TimerDragSlot = `${dragSurface}:${currentViewport}`;
+  const savedDragPosition = customization.freePositions?.[dragSlot] ?? null;
+  const updateFocusTimerCustomization = focusBg.updateTimerCustomization;
+  const handleSaveDragPosition = useCallback(
+    (point: TimerDragPoint | null) => {
+      updateFocusTimerCustomization?.((current) => withFreePosition(current, dragSlot, point));
+    },
+    [updateFocusTimerCustomization, dragSlot]
+  );
+  const timerDragConfig = useMemo(
+    () => ({
+      surface: dragSurface,
+      viewport: currentViewport,
+      savedPosition: savedDragPosition,
+      onSavePosition: handleSaveDragPosition,
+    }),
+    [dragSurface, currentViewport, savedDragPosition, handleSaveDragPosition]
+  );
+
   const soloPlacement = useMemo(
     () =>
-      resolveTimerPlacement(soloSettings, {
+      resolveTimerPlacement(surfaceSettings, {
         layoutKey: focusBg.layoutKey,
         position: focusBg.activeBackground?.timerPosition,
         focalX: focusBg.activeBackground?.focalX,
       }),
-    [soloSettings, focusBg.layoutKey, focusBg.activeBackground]
+    [surfaceSettings, focusBg.layoutKey, focusBg.activeBackground]
   );
   const soloTimerPlacement = useMemo(
     () => ({
@@ -1536,7 +1563,10 @@ function FocusContent({
           session. Display stays synced; the next explicit action here
           takes over leadership. */}
       {!isPrimary && (
-        <div className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider">
+        <div
+          data-timer-obstacle="mirror-banner"
+          className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider"
+        >
           {simple ? "Viewing only" : "Timer is running in another tab of this browser — your next action will take over"}
         </div>
       )}
@@ -1593,6 +1623,7 @@ function FocusContent({
           category={focusBg.activeCategory}
           layoutKey={soloPlacement.layoutKey}
           placement={soloTimerPlacement}
+          drag={timerDragConfig}
           formatTime={formatTime}
         />
       </FocusClockProvider>
@@ -1602,6 +1633,7 @@ function FocusContent({
         {endError && (
           <motion.div
             role="alert"
+            data-timer-obstacle="end-error"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -1717,6 +1749,7 @@ function FocusContent({
           activeSource={focusBg.activeSource}
           activeCustomBackground={focusBg.activeCustomBackground}
           onSelectCustomBackground={focusBg.selectCustomBackground}
+          currentViewport={currentViewport}
         />
       </div>
     </FocusToolsProvider>

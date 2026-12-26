@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Target } from "lucide-react";
 import { Button } from "@/app/components/aloft/ui";
@@ -14,6 +14,7 @@ import { DeleteSheet } from "../board/DeleteSheet";
 import { GoalDetailPane } from "../board/GoalDetailPane";
 import { GoalSheet } from "../board/GoalSheet";
 import { GoalsPane } from "../board/GoalsPane";
+import { MobileObjectivesSplit } from "../board/MobileObjectivesSplit";
 import { MoveSheet } from "../board/MoveSheet";
 import { QuestSheet } from "../board/QuestSheet";
 import { SELECTION_BAR_CLEARANCE, SelectionBar } from "../board/SelectionBar";
@@ -45,6 +46,20 @@ type Overlay =
   | { kind: "move" };
 
 const NARROW_BOARD_PX = 680;
+const MOBILE_MEDIA = "(max-width: 767px)";
+
+function subscribeMobile(onChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const mq = window.matchMedia(MOBILE_MEDIA);
+  if (typeof mq.addEventListener !== "function") return () => {};
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getMobileSnapshot() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia(MOBILE_MEDIA).matches;
+}
 
 function summarise(goals: GoalWithQuests[], quests: BoardQuest[], today: string): BoardSummary | null {
   if (!today) return null;
@@ -78,6 +93,7 @@ function ObjectivesBoard() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { simple } = useSuperSimple();
+  const isMobile = useSyncExternalStore(subscribeMobile, getMobileSnapshot, () => false);
 
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -97,6 +113,10 @@ function ObjectivesBoard() {
   const requested = goalParam !== null && /^\d+$/.test(goalParam) ? Number(goalParam) : null;
   const openGoalId = pickOpenGoal(board.goals, requested);
   const openGoal = board.goals.find((g) => g.id === openGoalId) ?? null;
+
+  // Mobile drill-in state: tapping a goal opens it full-page; Back returns to the 2-section split view.
+  const [mobileGoalOpen, setMobileGoalOpen] = useState<boolean>(() => requested !== null);
+  const effectiveMobileGoalOpen = isMobile && mobileGoalOpen && openGoal !== null;
 
   const say = useCallback((text: string, undo?: () => void) => {
     noticeKey.current += 1;
@@ -171,6 +191,19 @@ function ObjectivesBoard() {
     [router, pathname, searchParams],
   );
 
+  const handleOpenGoal = useCallback(
+    (id: number) => {
+      setGoalParam(id);
+      if (isMobile) setMobileGoalOpen(true);
+    },
+    [setGoalParam, isMobile],
+  );
+
+  const handleBackToGoals = useCallback(() => {
+    setMobileGoalOpen(false);
+    setGoalParam(null);
+  }, [setGoalParam]);
+
   // ── Writes ───────────────────────────────────────────────────────────────
   const complete = (id: number) => {
     void board.completeQuest(id).then(report);
@@ -221,7 +254,10 @@ function ObjectivesBoard() {
     if (!result.ok) return result;
     say(describeRemoval(result.value, mode, kept));
     // The open goal is gone, so a ?goal= naming it would linger in the address.
-    if (requested !== null && deleteTarget.goals.some((g) => g.id === requested)) setGoalParam(null);
+    if (requested !== null && deleteTarget.goals.some((g) => g.id === requested)) {
+      setGoalParam(null);
+      setMobileGoalOpen(false);
+    }
     leaveSelect();
     return { ok: true, value: undefined };
   };
@@ -240,6 +276,7 @@ function ObjectivesBoard() {
     const result = await board.createGoal(...args);
     if (!result.ok) return result;
     setGoalParam(result.value.goalId);
+    if (isMobile) setMobileGoalOpen(true);
     if (result.value.warning) say(result.value.warning);
     return { ok: true, value: undefined };
   };
@@ -320,6 +357,26 @@ function ObjectivesBoard() {
                 <Button onClick={() => newQuest(null)}>Add a quest</Button>
               </div>
             </section>
+          ) : isMobile ? (
+            <MobileObjectivesSplit
+              {...selectionProps}
+              {...questActions}
+              goals={board.goals}
+              standalone={board.standalone}
+              weekly={board.weekly}
+              openGoal={openGoal}
+              goalDetailOpen={effectiveMobileGoalOpen}
+              initialStandaloneFocus={wantsQuests}
+              onOpenGoal={handleOpenGoal}
+              onBackToGoals={handleBackToGoals}
+              onNewGoal={newGoal}
+              onNewQuest={newQuest}
+              onEditGoal={(goal) => setOverlay({ kind: "goal", goal })}
+              onDeleteGoal={(goal) => startDelete({ goalIds: new Set([goal.id]), questIds: new Set() })}
+              onFinishGoal={finishGoal}
+              onQuickAdd={quickAdd}
+              onDropQuests={dropQuests}
+            />
           ) : (
             <div className={styles.grid}>
               <div className={`${styles.cell} ${styles.goals}`}>
@@ -328,7 +385,7 @@ function ObjectivesBoard() {
                   today={board.today}
                   goals={board.goals}
                   openGoalId={openGoalId}
-                  onOpenGoal={setGoalParam}
+                  onOpenGoal={handleOpenGoal}
                   onNewGoal={newGoal}
                   onDropQuests={dropQuests}
                 />

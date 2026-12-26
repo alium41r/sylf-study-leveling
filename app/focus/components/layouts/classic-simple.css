@@ -1,4 +1,7 @@
 /* Super Simple: the purest focus screen. Huge digits, thin bar, only the core buttons. */
+html[data-simple="on"] [data-timer-draggable] {
+  max-width: min(92vw, 720px);
+}
 html[data-simple="on"] [data-simple-dock] {
   max-width: min(92vw, 720px);
   padding: 2rem 1.5rem;
@@ -35,6 +38,17 @@ html[data-simple="on"] [data-simple-dock] .simple-quiet-complete svg { display: 
   max-width: 100%;
   white-space: nowrap;
   letter-spacing: 0;
+}
+/* Study Room variant: keep the timer clear of both the top room header and the aligned bottom Chat/Tools rail. */
+[data-focus-workspace][data-focus-variant="room"] {
+  padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 5.25rem);
+  padding-bottom: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 4.75rem);
+}
+@media (min-width: 768px) {
+  [data-focus-workspace][data-focus-variant="room"] {
+    padding-top: calc(max(env(safe-area-inset-top, 0px), 8px) + 4rem);
+    padding-bottom: 5.5rem;
+  }
 }
 @media (max-width: 639px) {
   [data-focus-workspace] {

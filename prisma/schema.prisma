@@ -170,12 +170,17 @@ model User {
   resourcesRequestedAt    DateTime?
   notificationPreferences Json?
 
-  // Focus Timer Background Preference (Phase 4 & 5B)
-  focusBackgroundSource            String               @default("classic") // 'classic' | 'official' | 'custom'
+  // Focus Timer Background Preference (Phase 4 & 5B + Mobile Viewport)
+  focusBackgroundSource            String               @default("classic") // 'classic' | 'official' | 'custom' (desktop viewport)
   selectedFocusBackgroundId        Int?
   selectedFocusBackground          FocusBackground?     @relation(fields: [selectedFocusBackgroundId], references: [id], onDelete: SetNull)
   selectedCustomBackgroundId       Int?
   selectedCustomBackground         UserFocusBackground? @relation("SelectedCustomBackground", fields: [selectedCustomBackgroundId], references: [id], onDelete: SetNull)
+  mobileFocusBackgroundSource      String               @default("classic") // 'classic' | 'official' | 'custom' (mobile viewport)
+  selectedMobileFocusBackgroundId  Int?
+  selectedMobileFocusBackground    FocusBackground?     @relation("SelectedMobileFocusBackground", fields: [selectedMobileFocusBackgroundId], references: [id], onDelete: SetNull)
+  selectedMobileCustomBackgroundId Int?
+  selectedMobileCustomBackground   UserFocusBackground? @relation("SelectedMobileCustomBackground", fields: [selectedMobileCustomBackgroundId], references: [id], onDelete: SetNull)
   focusBackgroundPreferenceVersion Int                  @default(0)
 
   // Academic Cognitive Stats Matrix (Attributes 0-100+)
@@ -1488,50 +1493,56 @@ model FocusBackgroundCategory {
 }
 
 model FocusBackground {
-  id                Int                     @id @default(autoincrement())
-  categoryId        Int
-  category          FocusBackgroundCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  name              String
-  storagePath       String
-  width             Int
-  height            Int
-  aspectRatio       Float
-  focalX            Float?                  @default(0.5)
-  focalY            Float?                  @default(0.5)
-  timerPosition     String                  @default("auto")
-  sortOrder         Int                     @default(0)
-  isActive          Boolean                 @default(true)
-  createdAt         DateTime                @default(now())
-  updatedAt         DateTime                @default(now()) @updatedAt
-  usersWithSelected User[]
+  id                      Int                     @id @default(autoincrement())
+  categoryId              Int
+  category                FocusBackgroundCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name                    String
+  storagePath             String
+  viewport                String                  @default("desktop") // 'desktop' | 'mobile'
+  width                   Int
+  height                  Int
+  aspectRatio             Float
+  focalX                  Float?                  @default(0.5)
+  focalY                  Float?                  @default(0.5)
+  timerPosition           String                  @default("auto")
+  sortOrder               Int                     @default(0)
+  isActive                Boolean                 @default(true)
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime                @default(now()) @updatedAt
+  usersWithSelected       User[]
+  usersWithMobileSelected User[]                  @relation("SelectedMobileFocusBackground")
 
   @@index([categoryId])
   @@index([categoryId, sortOrder])
+  @@index([categoryId, viewport, sortOrder])
 }
 
 // ─── Custom User Focus Backgrounds (Phase 5A) ─────────────────
 
 model UserFocusBackground {
-  id              Int      @id @default(autoincrement())
-  userId          Int
-  user            User     @relation("UserOwnedCustomBackgrounds", fields: [userId], references: [id], onDelete: Cascade)
-  name            String
-  storagePath     String
-  width           Int
-  height          Int
-  aspectRatio     Float
-  focalX          Float?   @default(0.5)
-  focalY          Float?   @default(0.5)
-  timerPosition   String?  @default("auto")
-  layoutKey       String?  @default("classic") // one framing, 'classic'; legacy 'anime' | 'landscape' | 'fantasy' rows are read as 'classic'
-  fileSize        Int?
-  mimeType        String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  selectedByUsers User[]   @relation("SelectedCustomBackground")
+  id                    Int      @id @default(autoincrement())
+  userId                Int
+  user                  User     @relation("UserOwnedCustomBackgrounds", fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  storagePath           String
+  viewport              String   @default("desktop") // 'desktop' | 'mobile'
+  width                 Int
+  height                Int
+  aspectRatio           Float
+  focalX                Float?   @default(0.5)
+  focalY                Float?   @default(0.5)
+  timerPosition         String?  @default("auto")
+  layoutKey             String?  @default("classic") // one framing, 'classic'; legacy 'anime' | 'landscape' | 'fantasy' rows are read as 'classic'
+  fileSize              Int?
+  mimeType              String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  selectedByUsers       User[]   @relation("SelectedCustomBackground")
+  selectedMobileByUsers User[]   @relation("SelectedMobileCustomBackground")
 
   @@index([userId])
   @@index([userId, createdAt])
+  @@index([userId, viewport, createdAt])
 }
 
 // V2 adds only immutable intent versions and the durable Attempt/queue.

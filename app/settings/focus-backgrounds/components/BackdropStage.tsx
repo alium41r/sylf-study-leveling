@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, Image as ImageIcon, LayoutGrid, MoreHorizontal, SlidersHorizontal, Timer, Users } from "lucide-react";
+import { Check, Image as ImageIcon, LayoutGrid, Monitor, MoreHorizontal, SlidersHorizontal, Smartphone, Timer, Users } from "lucide-react";
 import { Button, IconButton, Segmented } from "@/app/components/aloft/ui";
+import type { FocusBackgroundViewport } from "@/lib/focus-background-types";
 import type { ResolvedTimerPlacement, TimerAlign, TimerHeight, TimerSurface } from "@/lib/focus-timer-customization";
 import { BackdropScene, TimerMock } from "./BackdropArt";
 import { PlacementGrid } from "./PlacementGrid";
@@ -23,7 +24,10 @@ export function BackdropStage({
   adjustOpen,
   onAdjust,
   onMore,
+  simple = false,
   isCurrent,
+  canEquip = true,
+  stageViewport = "desktop",
   pending,
   loading,
   onUse,
@@ -43,8 +47,13 @@ export function BackdropStage({
   adjustOpen: boolean;
   onAdjust: () => void;
   onMore: () => void;
+  simple?: boolean;
   /** The browsed backdrop is already the one this surface uses. */
   isCurrent: boolean;
+  /** False when the previewed backdrop targets the opposite viewport (desktop vs mobile). */
+  canEquip?: boolean;
+  /** Frame proportions for the preview stage ("desktop" 16:9 or "mobile" portrait). */
+  stageViewport?: FocusBackgroundViewport;
   pending: boolean;
   loading: boolean;
   onUse: () => void;
@@ -53,12 +62,15 @@ export function BackdropStage({
 }) {
   const broken = preview.source !== "classic" && (!preview.url || imageFailed);
   const url = preview.url && !imageFailed ? preview.url : null;
+  const isMobileFrame = stageViewport === "mobile";
+  const requiredViewport = preview.viewport === "mobile" ? "mobile" : "desktop";
   return (
     <section
-      className={styles.stage}
+      className={`${styles.stage} ${isMobileFrame ? styles.stageMobile : ""}`}
       aria-label="Backdrop preview"
       data-testid="timer-layout-preview"
       data-surface={surface}
+      data-backdrop-viewport={stageViewport}
       data-timer-align={placement.align}
       data-timer-height={placement.height}
     >
@@ -112,26 +124,32 @@ export function BackdropStage({
       </div>
 
       <div className={`${styles.corner} ${styles.cornerEnd}`}>
-        <IconButton
-          className={styles.tap}
-          label="Place timer"
-          icon={<LayoutGrid />}
-          aria-pressed={placing}
-          data-on={placing ? "true" : undefined}
-          onClick={() => onPlacing(!placing)}
-        />
-        <IconButton
-          className={styles.tap}
-          label="Adjust"
-          icon={<SlidersHorizontal />}
-          aria-pressed={adjustOpen}
-          data-on={adjustOpen ? "true" : undefined}
-          onClick={onAdjust}
-        />
-        <IconButton className={styles.tap} label="Options" icon={<MoreHorizontal />} onClick={onMore} />
+        {!simple && (
+          <>
+            <IconButton
+              className={styles.tap}
+              label="Place timer"
+              icon={<LayoutGrid />}
+              aria-pressed={placing}
+              data-on={placing ? "true" : undefined}
+              onClick={() => onPlacing(!placing)}
+            />
+            <IconButton
+              className={styles.tap}
+              label="Adjust"
+              icon={<SlidersHorizontal />}
+              aria-pressed={adjustOpen}
+              data-on={adjustOpen ? "true" : undefined}
+              onClick={onAdjust}
+            />
+          </>
+        )}
+        {(!simple || Boolean(preview.custom)) && (
+          <IconButton className={styles.tap} label="Options" icon={<MoreHorizontal />} onClick={onMore} />
+        )}
       </div>
 
-      <div className={`${styles.corner} ${styles.cornerBottomStart}`}>
+      <div className={styles.bottomBar}>
         <h2 className={styles.name}>
           <span>{preview.name}</span>
           {preview.customised && (
@@ -140,19 +158,32 @@ export function BackdropStage({
             </span>
           )}
         </h2>
-      </div>
 
-      <div className={`${styles.corner} ${styles.cornerBottomEnd}`}>
-        {isCurrent ? (
-          <span className={styles.activeChip}>
-            <Check size={16} aria-hidden="true" />
-            Active
-          </span>
-        ) : (
-          <Button variant="solid" className={styles.use} disabled={pending || broken} onClick={onUse}>
-            {loading ? "Loading" : "Use"}
-          </Button>
-        )}
+        <div className={styles.bottomAction}>
+          {!canEquip ? (
+            <Button
+              className={styles.viewportLock}
+              disabled
+              icon={requiredViewport === "mobile" ? <Smartphone size={15} /> : <Monitor size={15} />}
+              title={
+                requiredViewport === "mobile"
+                  ? "Switch to a mobile viewport to equip mobile backdrops"
+                  : "Switch to a desktop viewport to equip desktop backdrops"
+              }
+            >
+              {requiredViewport === "mobile" ? "Mobile only" : "Desktop only"}
+            </Button>
+          ) : isCurrent ? (
+            <span className={styles.activeChip}>
+              <Check size={16} aria-hidden="true" />
+              Active
+            </span>
+          ) : (
+            <Button variant="solid" className={styles.use} disabled={pending || broken} onClick={onUse}>
+              {loading ? "Loading" : "Use"}
+            </Button>
+          )}
+        </div>
       </div>
     </section>
   );

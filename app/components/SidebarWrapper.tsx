@@ -31,6 +31,7 @@ import {
   type SpaceId,
 } from "../../lib/spaces-navigation";
 import { useSuperSimple } from "@/app/components/super-simple";
+import { useSpaces } from "./spaces/useSpaces";
 import { CORNER_GLYPH, SPACE_GLYPH, SpaceGlyph } from "./spaces/SpaceGlyph";
 
 /**
@@ -71,6 +72,12 @@ export default function SidebarWrapper() {
   const { isOpen: isSettingsOpen } = useSettings();
   const { isOpen: isProfileOpen } = useProfileModal();
   const userId = user?.id;
+  const isAdmin = Boolean(user?.isAdmin);
+  const resources =
+    user?.resources === "approved" ||
+    user?.resources === "pending" ||
+    user?.resources === "requested";
+  const spaces = useSpaces({ userId, isAdmin, resources });
 
   // Sync notifications from shared client cache (Sidebar handles background polling)
   useEffect(() => {
@@ -195,15 +202,15 @@ export default function SidebarWrapper() {
 
   if (isPublicPage) return null;
 
-  const isAdmin = Boolean(user?.isAdmin);
-  const resources =
-    user?.resources === "approved" ||
-    user?.resources === "pending" ||
-    user?.resources === "requested";
-
   const handleSelectSpace = (space: SpaceId) => {
     setSelectedSpace(space);
     setIsSwitcherOpen(false);
+    if (space !== routeSpace) {
+      const targetHref = spaces.hrefFor(space);
+      if (targetHref && targetHref !== pathname) {
+        router.push(targetHref);
+      }
+    }
   };
 
   return (
@@ -264,7 +271,6 @@ export default function SidebarWrapper() {
           resources={resources}
           userId={user?.id}
           onSelectSpace={handleSelectSpace}
-          showSettingsTab={isSocialRoute}
         />
       )}
     </>
@@ -299,6 +305,7 @@ function MobileTopBar({
   return (
     <header
       data-testid="mobile-top-bar"
+      data-timer-obstacle="mobile-top-bar"
       className="w-full flex items-center justify-between gap-2 px-3 md:hidden border-b border-border-subtle bg-background/85 backdrop-blur-md sticky top-0 z-30 shrink-0"
       style={{
         paddingTop: "env(safe-area-inset-top, 0px)",

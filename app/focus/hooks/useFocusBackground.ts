@@ -36,8 +36,12 @@ import {
 } from "@/lib/focus-background-preference";
 import {
   FocusBackgroundSource,
+  FocusBackgroundViewport,
   UserFocusBackgroundClient,
+  detectBackdropViewport,
+  normalizeBackdropViewport,
   normalizeLayoutKey,
+  subscribeBackdropViewport,
 } from "@/lib/focus-background-types";
 import {
   FocusTimerCustomization,
@@ -52,6 +56,7 @@ import {
 export interface ResolvedBackdrop {
   key: string;
   source: FocusBackgroundSource;
+  viewport: FocusBackgroundViewport | "any";
   background: FocusBackgroundClient | null;
   category: FocusBackgroundCategoryClient;
   isClassic: boolean;
@@ -60,6 +65,7 @@ export interface ResolvedBackdrop {
 
 export interface UseFocusBackgroundReturn {
   catalog: FocusBackgroundCatalog;
+  currentViewport: FocusBackgroundViewport;
   isLoadingCatalog: boolean;
   isPreloadingImage: boolean;
   loadError: string | null;
@@ -112,6 +118,17 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
   } catch {
     user = null;
   }
+
+  // Reactive browser viewport ("desktop" at 768px+, "mobile" under 768px)
+  const currentViewport = useSyncExternalStore(
+    subscribeBackdropViewport,
+    detectBackdropViewport,
+    () => "desktop" as FocusBackgroundViewport
+  );
+  const currentViewportRef = useRef<FocusBackgroundViewport>(currentViewport);
+  useEffect(() => {
+    currentViewportRef.current = currentViewport;
+  }, [currentViewport]);
 
   const [catalog, setCatalog] = useState<FocusBackgroundCatalog>({
     categories: [SYNTHETIC_CLASSIC_CATEGORY],
@@ -198,14 +215,15 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
   // Refresh scheduled timer execution
   const performSignedUrlRefresh = useCallback(async () => {
     if (activeSourceRef.current !== "custom" || !activeCustomBackgroundRef.current) return;
-    const currentId = activeCustomBackgroundRef.current.id;
+    const viewportAtStart = currentViewportRef.current;
 
-    const res = await fetchSignedUrlRefresh();
+    const res = await fetchSignedUrlRefresh(viewportAtStart);
     if (!res) return;
 
     // Selection-Race Safety (Correction #4):
-    // Apply refresh response ONLY if still on custom source and matching same background ID
+    // Apply refresh response ONLY if still on same viewport, custom source, and matching same background ID
     if (
+      currentViewportRef.current !== viewportAtStart ||
       activeSourceRef.current !== "custom" ||
       !activeCustomBackgroundRef.current ||
       activeCustomBackgroundRef.current.id !== res.backgroundId
@@ -217,6 +235,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     const ok = await preloadImage(res.signedUrl);
     if (
       !ok ||
+      currentViewportRef.current !== viewportAtStart ||
       activeSourceRef.current !== "custom" ||
       !activeCustomBackgroundRef.current ||
       activeCustomBackgroundRef.current.id !== res.backgroundId
@@ -304,10 +323,10 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
           return fresh;
         };
 
-        // Fetch catalog, user custom backdrops, and server preference in parallel
+        // Fetch catalog, user custom backdrops, and server preference for currentViewport in parallel
         const [cat, serverPref] = await Promise.all([
           loadCatalog(),
-          userId ? fetchServerPreference() : Promise.resolve(null),
+          userId ? fetchServerPreference(currentViewport) : Promise.resolve(null),
           userId ? fetchCustomBackgroundsList() : Promise.resolve(),
         ]);
         if (!isMounted) return;
@@ -315,7 +334,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         setCatalog(cat);
 
         // Step A: Fast initial paint from local preference when not already superseded by server preference
-        const localStored = loadStoredPreference();
+        const localStored = loadStoredPreference(currentViewport);
         const hasAuthoritativeServerPref = Boolean(userId && serverPref && serverPref.version !== 0);
 
         if (!hasAuthoritativeServerPref) {
@@ -330,7 +349,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
             setIsClassic(true);
           } else {
             // Official or Classic
-            const resolved = resolveActiveBackground(localStored, cat);
+            const resolved = resolveActiveBackground(localStored, cat, currentViewport);
             if (resolved.isClassic || !resolved.background) {
               setActiveSource("classic");
               setActiveCategory(resolved.category);
@@ -350,7 +369,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
                 setActiveCustomBackground(null);
                 setIsClassic(false);
               } else {
-                clearStoredPreference();
+                clearStoredPreference(currentViewport);
                 const classic =
                   cat.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
                   SYNTHETIC_CLASSIC_CATEGORY;
@@ -373,19 +392,40 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
             if (localStored.source === "official" && localStored.backgroundId !== null) {
               const matchingBg = cat.categories
                 .flatMap((c) => c.backgrounds)
-                .find((b) => b.id === localStored.backgroundId && b.isActive);
+                .find(
+                  (b) =>
+                    b.id === localStored.backgroundId &&
+                    b.isActive &&
+                    normalizeBackdropViewport(b.viewport) === currentViewport
+                );
 
               if (matchingBg) {
-                focusPreferenceQueue.enqueue({ source: "official", backgroundId: matchingBg.id });
+                focusPreferenceQueue.enqueue(
+                  currentViewport === "mobile"
+                    ? { source: "official", backgroundId: matchingBg.id, viewport: "mobile" }
+                    : { source: "official", backgroundId: matchingBg.id }
+                );
               } else {
-                focusPreferenceQueue.enqueue({ source: "classic", backgroundId: null });
+                focusPreferenceQueue.enqueue(
+                  currentViewport === "mobile"
+                    ? { source: "classic", backgroundId: null, viewport: "mobile" }
+                    : { source: "classic", backgroundId: null }
+                );
               }
             } else {
-              focusPreferenceQueue.enqueue({ source: "classic", backgroundId: null });
+              focusPreferenceQueue.enqueue(
+                currentViewport === "mobile"
+                  ? { source: "classic", backgroundId: null, viewport: "mobile" }
+                  : { source: "classic", backgroundId: null }
+              );
             }
           } else {
             // Server preference is authoritative: SERVER ALWAYS WINS
-            if (serverPref.source === "custom" && serverPref.customBackground?.signedUrl) {
+            if (
+              serverPref.source === "custom" &&
+              serverPref.customBackground?.signedUrl &&
+              normalizeBackdropViewport(serverPref.customBackground.viewport) === currentViewport
+            ) {
               // Reconcile custom background
               const customBg = serverPref.customBackground;
               const signedUrl = customBg.signedUrl;
@@ -405,11 +445,14 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
                   scheduleSignedUrlRefresh(customBg.signedUrlExpiresAt);
                 }
 
-                saveStoredPreference({
-                  source: "custom",
-                  categorySlug: "custom",
-                  backgroundId: customBg.id,
-                });
+                saveStoredPreference(
+                  {
+                    source: "custom",
+                    categorySlug: "custom",
+                    backgroundId: customBg.id,
+                  },
+                  currentViewport
+                );
               } else if (isMounted) {
                 // Preload failure or deleted custom: fall back to Classic
                 setActiveSource("classic");
@@ -417,17 +460,25 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
                 setActiveBackground(null);
                 setActiveCustomBackground(null);
                 setIsClassic(true);
-                saveStoredPreference({
-                  source: "classic",
-                  categorySlug: CANONICAL_CLASSIC_SLUG,
-                  backgroundId: null,
-                });
+                saveStoredPreference(
+                  {
+                    source: "classic",
+                    categorySlug: CANONICAL_CLASSIC_SLUG,
+                    backgroundId: null,
+                  },
+                  currentViewport
+                );
               }
             } else if (serverPref.source === "official" && serverPref.backgroundId !== null) {
               // Reconcile official background
               const targetBg = cat.categories
                 .flatMap((c) => c.backgrounds)
-                .find((b) => b.id === serverPref.backgroundId && b.isActive);
+                .find(
+                  (b) =>
+                    b.id === serverPref.backgroundId &&
+                    b.isActive &&
+                    normalizeBackdropViewport(b.viewport) === currentViewport
+                );
               const targetCat = cat.categories.find((c) => c.slug === serverPref.categorySlug);
 
               if (targetBg && targetCat) {
@@ -438,14 +489,17 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
                   setActiveBackground(targetBg);
                   setActiveCustomBackground(null);
                   setIsClassic(false);
-                  saveStoredPreference({
-                    source: "official",
-                    categorySlug: serverPref.categorySlug,
-                    backgroundId: targetBg.id,
-                  });
+                  saveStoredPreference(
+                    {
+                      source: "official",
+                      categorySlug: serverPref.categorySlug,
+                      backgroundId: targetBg.id,
+                    },
+                    currentViewport
+                  );
                 }
               } else {
-                // Stale official on server: fall back to Classic
+                // Stale or mismatched-viewport official on server: fall back to Classic
                 const classicCat =
                   cat.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
                   SYNTHETIC_CLASSIC_CATEGORY;
@@ -454,11 +508,14 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
                 setActiveBackground(null);
                 setActiveCustomBackground(null);
                 setIsClassic(true);
-                saveStoredPreference({
-                  source: "classic",
-                  categorySlug: CANONICAL_CLASSIC_SLUG,
-                  backgroundId: null,
-                });
+                saveStoredPreference(
+                  {
+                    source: "classic",
+                    categorySlug: CANONICAL_CLASSIC_SLUG,
+                    backgroundId: null,
+                  },
+                  currentViewport
+                );
               }
             } else {
               // Server has explicitly selected Classic
@@ -470,11 +527,14 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
               setActiveBackground(null);
               setActiveCustomBackground(null);
               setIsClassic(true);
-              saveStoredPreference({
-                source: "classic",
-                categorySlug: CANONICAL_CLASSIC_SLUG,
-                backgroundId: null,
-              });
+              saveStoredPreference(
+                {
+                  source: "classic",
+                  categorySlug: CANONICAL_CLASSIC_SLUG,
+                  backgroundId: null,
+                },
+                currentViewport
+              );
             }
           }
         }
@@ -493,7 +553,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
       isMounted = false;
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
     };
-  }, [preloadImage, userId, fetchCustomBackgroundsList, scheduleSignedUrlRefresh]);
+  }, [preloadImage, userId, currentViewport, fetchCustomBackgroundsList, scheduleSignedUrlRefresh]);
 
   // 2. Handle Sleeping / Background Tabs, Cross-Tab Sync & Connectivity
   useEffect(() => {
@@ -514,10 +574,15 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
       // saved in Settings or other tabs are immediately applied without requiring page reload.
       if (user) {
         try {
-          const serverPref = await fetchServerPreference();
-          if (!serverPref) return;
+          const vp = currentViewportRef.current;
+          const serverPref = await fetchServerPreference(vp);
+          if (!serverPref || currentViewportRef.current !== vp) return;
 
-          if (serverPref.source === "custom" && serverPref.customBackground) {
+          if (
+            serverPref.source === "custom" &&
+            serverPref.customBackground &&
+            normalizeBackdropViewport(serverPref.customBackground.viewport) === vp
+          ) {
             const customBg = serverPref.customBackground;
             const current = activeCustomBackgroundRef.current;
             const hasChanged =
@@ -527,7 +592,8 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
               current.focalX !== customBg.focalX ||
               current.focalY !== customBg.focalY ||
               current.layoutKey !== customBg.layoutKey ||
-              current.name !== customBg.name;
+              current.name !== customBg.name ||
+              normalizeBackdropViewport(current.viewport) !== normalizeBackdropViewport(customBg.viewport);
 
             if (hasChanged) {
               setActiveSource("custom");
@@ -547,7 +613,12 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
           } else if (serverPref.source === "official" && serverPref.backgroundId !== null) {
             const targetBg = catalog.categories
               .flatMap((c) => c.backgrounds)
-              .find((b) => b.id === serverPref.backgroundId && b.isActive);
+              .find(
+                (b) =>
+                  b.id === serverPref.backgroundId &&
+                  b.isActive &&
+                  normalizeBackdropViewport(b.viewport) === vp
+              );
             const targetCat = catalog.categories.find((c) => c.slug === serverPref.categorySlug);
             if (targetBg && targetCat) {
               setActiveSource("official");
@@ -634,11 +705,14 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
       setActiveCustomBackground(null);
       setIsClassic(true);
 
-      saveStoredPreference({
-        source: "classic",
-        categorySlug: CANONICAL_CLASSIC_SLUG,
-        backgroundId: null,
-      });
+      saveStoredPreference(
+        {
+          source: "classic",
+          categorySlug: CANONICAL_CLASSIC_SLUG,
+          backgroundId: null,
+        },
+        currentViewportRef.current
+      );
     }
   }, [user]);
 
@@ -647,12 +721,13 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     async (categorySlug: string, bg: FocusBackgroundClient | null): Promise<boolean> => {
       setLoadError(null);
       setSyncError(null);
+      const viewport = currentViewportRef.current;
 
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      signedUrlExpiresAtRef.current = null;
-
-      // Case A: Selecting Classic Sylf
+      // Case A: Selecting Classic Sylf (always compatible with both desktop and mobile)
       if (!bg || categorySlug === CANONICAL_CLASSIC_SLUG) {
+        if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+        signedUrlExpiresAtRef.current = null;
+
         const classicCat =
           catalog.categories.find((c) => c.slug === CANONICAL_CLASSIC_SLUG) ||
           SYNTHETIC_CLASSIC_CATEGORY;
@@ -662,21 +737,44 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         setActiveCustomBackground(null);
         setIsClassic(true);
 
-        saveStoredPreference({
-          source: "classic",
-          categorySlug: CANONICAL_CLASSIC_SLUG,
-          backgroundId: null,
-        });
+        saveStoredPreference(
+          {
+            source: "classic",
+            categorySlug: CANONICAL_CLASSIC_SLUG,
+            backgroundId: null,
+          },
+          viewport
+        );
 
         if (user) {
-          focusPreferenceQueue.enqueue({ source: "classic", backgroundId: null }).then((res) => {
-            if (!res.success) {
-              setSyncError("Couldn't sync environment preference to server.");
-            }
-          });
+          focusPreferenceQueue
+            .enqueue(
+              viewport === "mobile"
+                ? { source: "classic", backgroundId: null, viewport: "mobile" }
+                : { source: "classic", backgroundId: null }
+            )
+            .then((res) => {
+              if (!res.success) {
+                setSyncError("Couldn't sync environment preference to server.");
+              }
+            });
         }
         return true;
       }
+
+      // Enforce strict desktop/mobile viewport matching
+      const bgViewport = normalizeBackdropViewport(bg.viewport);
+      if (bgViewport !== viewport) {
+        setLoadError(
+          bgViewport === "mobile"
+            ? "Mobile backdrops can only be equipped on a mobile viewport."
+            : "Desktop backdrops can only be equipped on a desktop viewport."
+        );
+        return false;
+      }
+
+      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      signedUrlExpiresAtRef.current = null;
 
       // Case B: Selecting Official Background (Preload first)
       setIsPreloadingImage(true);
@@ -696,15 +794,22 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
       setActiveCustomBackground(null);
       setIsClassic(false);
 
-      saveStoredPreference({
-        source: "official",
-        categorySlug,
-        backgroundId: bg.id,
-      });
+      saveStoredPreference(
+        {
+          source: "official",
+          categorySlug,
+          backgroundId: bg.id,
+        },
+        viewport
+      );
 
       if (user) {
         focusPreferenceQueue
-          .enqueue({ source: "official", backgroundId: bg.id })
+          .enqueue(
+            viewport === "mobile"
+              ? { source: "official", backgroundId: bg.id, viewport: "mobile" }
+              : { source: "official", backgroundId: bg.id }
+          )
           .then((res) => {
             if (!res.success) {
               setSyncError("Couldn't sync environment preference to server.");
@@ -722,6 +827,17 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
     async (customBg: UserFocusBackgroundClient): Promise<boolean> => {
       setLoadError(null);
       setSyncError(null);
+      const viewport = currentViewportRef.current;
+
+      const bgViewport = normalizeBackdropViewport(customBg.viewport);
+      if (bgViewport !== viewport) {
+        setLoadError(
+          bgViewport === "mobile"
+            ? "Mobile backdrops can only be equipped on a mobile viewport."
+            : "Desktop backdrops can only be equipped on a desktop viewport."
+        );
+        return false;
+      }
 
       if (!customBg.signedUrl) {
         setLoadError("Custom background has no valid signed URL.");
@@ -753,15 +869,22 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         scheduleSignedUrlRefresh(customBg.signedUrlExpiresAt);
       }
 
-      saveStoredPreference({
-        source: "custom",
-        categorySlug: "custom",
-        backgroundId: customBg.id,
-      });
+      saveStoredPreference(
+        {
+          source: "custom",
+          categorySlug: "custom",
+          backgroundId: customBg.id,
+        },
+        viewport
+      );
 
       if (user) {
         focusPreferenceQueue
-          .enqueue({ source: "custom", backgroundId: customBg.id })
+          .enqueue(
+            viewport === "mobile"
+              ? { source: "custom", backgroundId: customBg.id, viewport: "mobile" }
+              : { source: "custom", backgroundId: customBg.id }
+          )
           .then((res) => {
             if (!res.success) {
               setSyncError("Couldn't sync environment preference to server.");
@@ -842,6 +965,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         return {
           key,
           source: "classic",
+          viewport: "any",
           background: null,
           category: classicCategory,
           isClassic: true,
@@ -867,6 +991,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
           return {
             key,
             source: "official",
+            viewport: normalizeBackdropViewport(background.viewport),
             background: {
               ...background,
               timerPosition: composition.position,
@@ -886,6 +1011,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
         return {
           key,
           source: "custom",
+          viewport: normalizeBackdropViewport(custom.viewport),
           background: {
             ...custom,
             categoryId: 0,
@@ -938,6 +1064,7 @@ export function useFocusBackground(): UseFocusBackgroundReturn {
 
   return {
     catalog,
+    currentViewport,
     isLoadingCatalog,
     isPreloadingImage,
     loadError,

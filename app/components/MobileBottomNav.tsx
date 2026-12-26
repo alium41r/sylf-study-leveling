@@ -54,6 +54,7 @@ export default function MobileBottomNav({
     <nav
       aria-label={`${SPACE_LABELS[space]} navigation`}
       data-testid="mobile-bottom-nav"
+      data-timer-obstacle="mobile-bottom-nav"
       data-space={space}
       className="fixed inset-x-0 bottom-0 z-40 md:hidden border-t border-[var(--sidebar-border,var(--border-subtle))] liquid-glass-sidebar"
       style={{

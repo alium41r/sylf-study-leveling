@@ -4,13 +4,20 @@
 // Consumes GET /api/focus-backgrounds and normalizes categories, backgrounds,
 // and layout keys. Guarantees Classic Sylf availability on network failure.
 // ============================================================================
-import { normalizeLayoutKey, normalizeTimerPosition, FocusTimerPosition } from "./focus-background-types";
+import {
+  normalizeBackdropViewport,
+  normalizeLayoutKey,
+  normalizeTimerPosition,
+  FocusBackgroundViewport,
+  FocusTimerPosition,
+} from "./focus-background-types";
 
 export interface FocusBackgroundClient {
   id: number;
   categoryId: number;
   name: string;
   storagePath: string;
+  viewport?: FocusBackgroundViewport;
   width: number;
   height: number;
   aspectRatio: number;
@@ -79,6 +86,7 @@ export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCata
                 categoryId: Number(bg.categoryId),
                 name: String(bg.name || "Untitled"),
                 storagePath: String(bg.storagePath || ""),
+                viewport: normalizeBackdropViewport(bg.viewport),
                 width: Number(bg.width) || 1920,
                 height: Number(bg.height) || 1080,
                 aspectRatio: Number(bg.aspectRatio) || 1.7778,

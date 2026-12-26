@@ -141,6 +141,49 @@ export function getFocusTimerDockClasses(
   }
 }
 
+// ── Viewport Registry (Desktop vs Mobile Backdrops) ──────────
+
+export const VALID_BACKDROP_VIEWPORTS = ["desktop", "mobile"] as const;
+export type FocusBackgroundViewport = (typeof VALID_BACKDROP_VIEWPORTS)[number];
+export const DEFAULT_BACKDROP_VIEWPORT: FocusBackgroundViewport = "desktop";
+
+/** Canonical mobile breakpoint shared across Sylf focus & social UI (< 768px). */
+export const MOBILE_VIEWPORT_MEDIA_QUERY = "(max-width: 767px)";
+
+export function isValidBackdropViewport(value: unknown): value is FocusBackgroundViewport {
+  return typeof value === "string" && (VALID_BACKDROP_VIEWPORTS as readonly string[]).includes(value);
+}
+
+export function normalizeBackdropViewport(value?: string | null): FocusBackgroundViewport {
+  if (value && isValidBackdropViewport(value)) {
+    return value;
+  }
+  return DEFAULT_BACKDROP_VIEWPORT;
+}
+
+/**
+ * Returns the active browser viewport ("mobile" under 768px, "desktop" at 768px+).
+ * Falls back to "desktop" in SSR or test environments without matchMedia.
+ */
+export function detectBackdropViewport(): FocusBackgroundViewport {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return "desktop";
+  }
+  return window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY).matches ? "mobile" : "desktop";
+}
+
+export function subscribeBackdropViewport(onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const query = window.matchMedia(MOBILE_VIEWPORT_MEDIA_QUERY);
+  if (typeof query.addEventListener === "function") {
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }
+  return () => {};
+}
+
 // ── Data Entities ─────────────────────────────────────────────
 
 export interface FocusBackgroundEntity {
@@ -148,6 +191,7 @@ export interface FocusBackgroundEntity {
   categoryId: number;
   name: string;
   storagePath: string;
+  viewport?: FocusBackgroundViewport;
   width: number;
   height: number;
   aspectRatio: number;
@@ -191,6 +235,7 @@ export interface UserFocusBackgroundClient {
   id: number;
   userId: number;
   name: string;
+  viewport?: FocusBackgroundViewport;
   width: number;
   height: number;
   aspectRatio: number;

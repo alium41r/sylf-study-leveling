@@ -64,8 +64,9 @@ export const FocusSessionBar = memo(function FocusSessionBar({
   const title = questData?.title || (isRoom && subjectName === "Focus Session" ? "" : subjectName);
   const environment = background?.name || "Classic Sylf";
   const status = isPaused ? "Paused" : phaseLabel;
-  const isDefaultFocusState = !isPaused && phaseLabel.toUpperCase() === "FOCUS";
-  const showMode = modeDisplayName.toUpperCase() !== phaseLabel.toUpperCase();
+  const upperPhase = phaseLabel.toUpperCase();
+  const isDefaultFocusState = !isPaused && (upperPhase === "FOCUS" || upperPhase === "FREE FLOW");
+  const showMode = modeDisplayName.toUpperCase() !== upperPhase;
   const showStatusInRoom = !isDefaultFocusState;
 
   return (
@@ -75,6 +76,8 @@ export const FocusSessionBar = memo(function FocusSessionBar({
       aria-label="Focus session"
       data-testid="focus-session-bar"
       data-focus-session-bar=""
+      data-timer-obstacle="session-bar"
+      data-no-pager-swipe=""
       data-room-bar={isRoom ? "true" : undefined}
       data-scenic={roomShell.isScenic ? "true" : undefined}
     >

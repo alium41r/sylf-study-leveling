@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock, Flame, Globe, Shield, Target, Trophy, Users } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { ChipGroup, Segmented } from "@/app/components/aloft/ui";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { HubPage, HubEmpty, HubLink, HubState } from "../../components/hub";
@@ -24,15 +25,23 @@ const metrics = [
   { value: "quests" as const, label: "Quests", icon: <Target size={16} aria-hidden="true" /> },
 ];
 
+const simpleMetrics = [
+  { value: "studyHours" as const, label: "Hours", icon: <Clock size={16} aria-hidden="true" /> },
+  { value: "streak" as const, label: "Streak", icon: <Flame size={16} aria-hidden="true" /> },
+];
+
 export function RankingsSettingsScreen() {
   const { user, isLoading: authLoading } = useAuth();
+  const { simple } = useSuperSimple();
   const userId = user?.id;
   const [response, setResponse] = useState<{
     key: string;
     data: RankingsData | null;
     error: boolean;
   } | null>(null);
-  const [sortBy, setSortBy] = useState<SortOption>("level");
+  const [rawSortBy, setSortBy] = useState<SortOption>("level");
+  const sortBy: SortOption =
+    simple && rawSortBy !== "studyHours" && rawSortBy !== "streak" ? "studyHours" : rawSortBy;
   const [tab, setTab] = useState<TabOption>("global");
   const [attempt, setAttempt] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -136,7 +145,7 @@ export function RankingsSettingsScreen() {
       <ChipGroup<SortOption>
         label="Rank by"
         value={sortBy}
-        options={metrics}
+        options={simple ? simpleMetrics : metrics}
         onChange={setSortBy}
         className={styles.metrics}
       />

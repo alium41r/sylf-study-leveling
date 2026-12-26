@@ -10,6 +10,7 @@
 // Pure helpers: no React, no server imports, safe for web and mobile bundles.
 // ============================================================================
 import {
+  FocusBackgroundViewport,
   FocusTimerLayoutKey,
   FocusTimerPosition,
   isValidTimerPosition,
@@ -30,6 +31,16 @@ export type TimerHeight = "top" | "middle" | "bottom";
 /** "same" follows the Focus timer's backdrop; otherwise a backdrop key. */
 export type RoomBackdropChoice = "same" | string;
 
+export type TimerDragSurface = "solo" | "study-room" | "party-room";
+export type TimerDragSlot = `${TimerDragSurface}:${FocusBackgroundViewport}`;
+
+export interface TimerDragPoint {
+  /** Normalized horizontal coordinate [0..1] within the safe draggable bounds. */
+  x: number;
+  /** Normalized vertical coordinate [0..1] within the safe draggable bounds. */
+  y: number;
+}
+
 export interface TimerSurfaceSettings {
   align: TimerAlignChoice;
   height: TimerHeightChoice;
@@ -40,8 +51,10 @@ export interface TimerSurfaceSettings {
   dim: number;
   /** Image backdrop blur in CSS pixels, 0–16. */
   blur: number;
-  /** Focus Room only; the Focus timer always uses the selected backdrop. */
+  /** Focus Room only (desktop viewport); the Focus timer always uses the selected backdrop. */
   backdrop: RoomBackdropChoice;
+  /** Focus Room only (mobile viewport); defaults to "same". */
+  mobileBackdrop?: RoomBackdropChoice;
 }
 
 export interface PresetOverride {
@@ -56,6 +69,8 @@ export interface FocusTimerCustomization {
   room: TimerSurfaceSettings;
   /** Keyed by backdrop key: "classic" or "official:<id>". */
   presets: Record<string, PresetOverride>;
+  /** Freeform dragged timer positions keyed by `<surface>:<viewport>`. */
+  freePositions?: Partial<Record<TimerDragSlot, TimerDragPoint>>;
 }
 
 export const TIMER_SIZE_MIN = 0.8;
@@ -108,9 +123,14 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 const BACKDROP_KEY = /^(classic|official:\d+|custom:\d+)$/;
 const PRESET_KEY = /^(classic|official:\d+)$/;
+const DRAG_SLOT_KEY = /^(solo|study-room|party-room):(desktop|mobile)$/;
 
 export function isPresetKey(key: string): boolean {
   return PRESET_KEY.test(key);
+}
+
+export function isTimerDragSlot(key: string): key is TimerDragSlot {
+  return DRAG_SLOT_KEY.test(key);
 }
 
 export function normalizeSurfaceSettings(
@@ -124,7 +144,13 @@ export function normalizeSurfaceSettings(
     surface === "room" && typeof value.backdrop === "string" && BACKDROP_KEY.test(value.backdrop)
       ? value.backdrop
       : "same";
-  return {
+  const mobileBackdrop =
+    surface === "room" &&
+    typeof value.mobileBackdrop === "string" &&
+    BACKDROP_KEY.test(value.mobileBackdrop)
+      ? value.mobileBackdrop
+      : undefined;
+  const result: TimerSurfaceSettings = {
     align: pick(value.align, ALIGN_CHOICES, fallback.align),
     height: pick(value.height, HEIGHT_CHOICES, fallback.height),
     size: clampNumber(value.size, TIMER_SIZE_MIN, TIMER_SIZE_MAX, fallback.size),
@@ -132,6 +158,21 @@ export function normalizeSurfaceSettings(
     dim: clampNumber(value.dim, 0, BACKDROP_DIM_MAX, fallback.dim),
     blur: clampNumber(value.blur, 0, BACKDROP_BLUR_MAX, fallback.blur),
     backdrop,
+  };
+  if (mobileBackdrop && mobileBackdrop !== "same") {
+    result.mobileBackdrop = mobileBackdrop;
+  }
+  return result;
+}
+
+export function normalizeDragPoint(raw: unknown): TimerDragPoint | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  if (typeof value.x !== "number" || !Number.isFinite(value.x)) return null;
+  if (typeof value.y !== "number" || !Number.isFinite(value.y)) return null;
+  return {
+    x: Math.min(1, Math.max(0, Math.round(value.x * 10000) / 10000)),
+    y: Math.min(1, Math.max(0, Math.round(value.y * 10000) / 10000)),
   };
 }
 
@@ -158,12 +199,26 @@ export function normalizeFocusTimerCustomization(raw: unknown): FocusTimerCustom
       if (normalized) presets[key] = normalized;
     }
   }
-  return {
+  const freePositions: Partial<Record<TimerDragSlot, TimerDragPoint>> = {};
+  if (value.freePositions && typeof value.freePositions === "object") {
+    for (const [slot, rawPoint] of Object.entries(
+      value.freePositions as Record<string, unknown>
+    )) {
+      if (!isTimerDragSlot(slot)) continue;
+      const pt = normalizeDragPoint(rawPoint);
+      if (pt) freePositions[slot] = pt;
+    }
+  }
+  const normalized: FocusTimerCustomization = {
     version: 1,
     solo: normalizeSurfaceSettings(value.solo, "solo"),
     room: normalizeSurfaceSettings(value.room, "room"),
     presets,
   };
+  if (Object.keys(freePositions).length > 0) {
+    normalized.freePositions = freePositions;
+  }
+  return normalized;
 }
 
 // ─── Device storage (with same-tab and cross-tab change notification) ────────
@@ -243,6 +298,53 @@ export function withPresetOverride(
   if (normalized && isPresetKey(key)) presets[key] = normalized;
   else delete presets[key];
   return { ...current, presets };
+}
+
+export function withFreePosition(
+  current: FocusTimerCustomization,
+  slot: TimerDragSlot,
+  point: TimerDragPoint | null
+): FocusTimerCustomization {
+  const nextPositions: Partial<Record<TimerDragSlot, TimerDragPoint>> = {
+    ...(current.freePositions ?? {}),
+  };
+  const normalized = point ? normalizeDragPoint(point) : null;
+  if (normalized) nextPositions[slot] = normalized;
+  else delete nextPositions[slot];
+  return normalizeFocusTimerCustomization({
+    ...current,
+    freePositions: nextPositions,
+  });
+}
+
+export function clearSurfaceFreePositions(
+  current: FocusTimerCustomization,
+  surface: TimerSurface,
+  viewport?: FocusBackgroundViewport
+): FocusTimerCustomization {
+  if (!current.freePositions) return current;
+  const nextPositions: Partial<Record<TimerDragSlot, TimerDragPoint>> = {
+    ...current.freePositions,
+  };
+  const surfaces: TimerDragSurface[] =
+    surface === "room" ? ["study-room", "party-room"] : ["solo"];
+  const viewports: FocusBackgroundViewport[] = viewport ? [viewport] : ["desktop", "mobile"];
+  for (const s of surfaces) {
+    for (const vp of viewports) {
+      delete nextPositions[`${s}:${vp}`];
+    }
+  }
+  return normalizeFocusTimerCustomization({
+    ...current,
+    freePositions: nextPositions,
+  });
+}
+
+export function getRoomBackdropForViewport(
+  settings: TimerSurfaceSettings,
+  viewport: FocusBackgroundViewport
+): RoomBackdropChoice {
+  return viewport === "mobile" ? (settings.mobileBackdrop ?? "same") : settings.backdrop;
 }
 
 // ─── Resolution ─────────────────────────────────────────────────────────────

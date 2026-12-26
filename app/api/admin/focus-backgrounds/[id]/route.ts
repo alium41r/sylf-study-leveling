@@ -8,7 +8,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-admin";
 import { deleteBackgroundFile, getBackgroundPublicUrl } from "@/lib/supabase-storage";
-import { normalizeTimerPosition, isValidTimerPosition } from "@/lib/focus-background-types";
+import {
+  isValidBackdropViewport,
+  normalizeBackdropViewport,
+  normalizeTimerPosition,
+} from "@/lib/focus-background-types";
 
 export async function PATCH(
   req: NextRequest,
@@ -27,7 +31,7 @@ export async function PATCH(
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { name, categoryId, isActive, focalX, focalY, timerPosition, sortOrder } = body;
+    const { name, categoryId, isActive, focalX, focalY, timerPosition, sortOrder, viewport } = body;
 
     const dataToUpdate: any = {};
 
@@ -72,6 +76,16 @@ export async function PATCH(
       dataToUpdate.sortOrder = sortOrder;
     }
 
+    if (viewport !== undefined) {
+      if (!isValidBackdropViewport(viewport)) {
+        return NextResponse.json(
+          { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+          { status: 400 }
+        );
+      }
+      dataToUpdate.viewport = viewport;
+    }
+
     if (Object.keys(dataToUpdate).length === 0) {
       return NextResponse.json({ error: "No valid fields provided to update." }, { status: 400 });
     }
@@ -86,6 +100,7 @@ export async function PATCH(
     return NextResponse.json({
       background: {
         ...updated,
+        viewport: normalizeBackdropViewport(updated.viewport),
         publicUrl: getBackgroundPublicUrl(updated.storagePath),
       },
     });

@@ -467,6 +467,7 @@ export default function FocusToolsDock({
           type="button"
           className={styles.trigger}
           data-focus-tools-trigger=""
+          data-timer-obstacle="tools-dock"
           data-anchor={anchor}
           data-busy={showMobileSheet || toolCount > 0 || undefined}
           onClick={() => setShowMobileSheet((prev) => !prev)}
@@ -791,6 +792,7 @@ export default function FocusToolsDock({
         {/* Collapsed Compact Floating Trigger Pill */}
         <motion.div
           layout
+          data-timer-obstacle="tools-pill"
           transition={{ type: "spring", damping: 28, stiffness: 400 }}
           className={`flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-full liquid-glass-dock transition-all duration-300 cursor-grab active:cursor-grabbing ${
             isDragging

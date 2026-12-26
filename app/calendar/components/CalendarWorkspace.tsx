@@ -30,6 +30,8 @@ import {
   Bell,
 } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
+import SimpleCalendar from "./SimpleCalendar";
 import { TimezoneService } from "@/lib/timezone-service";
 import {
   addDays,
@@ -99,19 +101,17 @@ const colorStyle = (color: string): CSSProperties => {
 
 export default function CalendarWorkspace() {
   const { user } = useAuth();
+  const { simple } = useSuperSimple();
+  if (!user) return null;
+  const timezone = TimezoneService.validateTimezone(user.timezone || "")
+    ? user.timezone!
+    : "UTC";
+  if (simple) {
+    return <SimpleCalendar key={`simple-${user.id}`} userId={user.id} timezone={timezone} />;
+  }
   // Remounting on identity changes prevents a prior account's drafts or data
   // surviving an account switch in the shared client shell.
-  return user ? (
-    <Workspace
-      key={user.id}
-      userId={user.id}
-      timezone={
-        TimezoneService.validateTimezone(user.timezone || "")
-          ? user.timezone!
-          : "UTC"
-      }
-    />
-  ) : null;
+  return <Workspace key={user.id} userId={user.id} timezone={timezone} />;
 }
 function Workspace({ userId, timezone }: { userId: number; timezone: string }) {
   const { refreshStats } = useAuth();

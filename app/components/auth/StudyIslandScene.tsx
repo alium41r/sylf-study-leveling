@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { LampDesk, Pause, Play } from "lucide-react";
 import Companion from "../landing/companion/Companion";
 import type { CompanionReaction } from "../landing/companion/model";
 import {
   IslandScenery,
-  Moon,
-  Sky,
-  HangingLantern,
+  VoxelAtmosphere,
+  VoxelPetals,
 } from "./IslandScenery";
+import { VOXEL_ISLAND_ANCHORS } from "./voxelIslandAnchors.generated";
 import styles from "./StudyIsland.module.css";
 
 export type IslandGreeting = string;
 
 export type IslandAttention = "reading" | "curious" | "private";
+
+const companionAnchorStyle = {
+  left: `${(VOXEL_ISLAND_ANCHORS.companion.x * 100).toFixed(2)}%`,
+  top: `${((VOXEL_ISLAND_ANCHORS.companion.y + 0.018) * 100).toFixed(2)}%`,
+} as CSSProperties;
 
 /** The scene owns ambience only; credentials never enter the illustration. */
 export default function StudyIslandScene({
@@ -72,38 +77,29 @@ export default function StudyIslandScene({
               ”
             </span>
           </p>
-          <svg
-            className={styles.welcomeThread}
-            viewBox="0 0 88 28"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M5 3C23 11 51 12 71 3M49 10C47 17 52 22 62 23"
-              stroke="currentColor"
-              strokeWidth=".8"
-              strokeLinecap="round"
-            />
-            <circle cx="65" cy="24" r="1.4" fill="currentColor" />
-          </svg>
+          <span className={styles.voxelDivider} aria-hidden="true">
+            <i />
+            <i className={styles.voxelDividerCenter} />
+            <i />
+          </span>
         </header>
       )}
       <div className={styles.world}>
         <div className={styles.aura} aria-hidden="true" />
-        <Sky className={styles.sky} />
-        <Moon className={styles.moon} />
-        <HangingLantern className={styles.hangingLeft} />
-        <HangingLantern className={styles.hangingRight} />
+        <VoxelAtmosphere />
         <div className={styles.islandAssembly}>
           <IslandScenery />
+          <VoxelPetals />
           <button
             type="button"
             className={styles.companionButton}
+            style={companionAnchorStyle}
             aria-label="Say hello to Sylf"
             onClick={() =>
               setReaction({ id: ++greetingSequence.current, type: "GREETING" })
             }
           >
+            <span className={styles.companionShadow} aria-hidden="true" />
             <Companion
               state="READING"
               size="HERO"

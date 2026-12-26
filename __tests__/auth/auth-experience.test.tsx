@@ -297,11 +297,30 @@ describe("Authentication experience", () => {
     expect(
       container.querySelectorAll('[data-sylf-companion="original"]')
     ).toHaveLength(2);
-    // The canonical painted rig is intentionally reused; surrounding scenery is native SVG.
+    // The canonical painted rig is intentionally reused; surrounding island art uses baked voxel plates.
     expect(
       [...container.querySelectorAll("svg image")].every(
         (image) =>
           image.getAttribute("href") === "/landing/companion/original-rig.webp"
+      )
+    ).toBe(true);
+    const voxelPlates = [
+      ...container.querySelectorAll("[data-island-scenery] img"),
+    ];
+    expect(voxelPlates.length).toBeGreaterThanOrEqual(4);
+    expect(
+      voxelPlates.some(
+        (img) => img.getAttribute("src") === "/auth/voxel-island-lit.webp"
+      )
+    ).toBe(true);
+    expect(
+      voxelPlates.some(
+        (img) => img.getAttribute("src") === "/auth/voxel-island-dim.webp"
+      )
+    ).toBe(true);
+    expect(
+      voxelPlates.every(
+        (img) => img.hasAttribute("width") && img.hasAttribute("height")
       )
     ).toBe(true);
   });

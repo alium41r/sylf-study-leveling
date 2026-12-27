@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { SylvieIcon } from "@/app/components/icons";
-import type { QuotaInfo } from "@/app/components/AiPlannerPanel";
+import type { QuotaInfo } from "@/app/components/system/quota-types";
 import type { SystemChatSession } from "./SessionSidebar";
 import ChatComposer from "@/app/components/system/chat/ChatComposer";
 import { ImageDropOverlay, useImageDrop } from "@/app/components/system/chat/ImageDrop";
@@ -10,23 +10,26 @@ import ChatConversation from "@/app/components/system/chat/ChatConversation";
 import { useSylvieChat } from "@/app/components/system/chat/useSylvieChat";
 import { ChoicesMenu, ComposerStatus } from "@/app/components/system/chat/rich/ChoicesMenu";
 import { SimpleSwap, useSuperSimple } from "@/app/components/super-simple";
+import type { SylviePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import styles from "@/app/components/system/chat/Chat.module.css";
 
 interface ConversationPanelProps {
   sessionId: number | null; sessionTitle: string; chatQuota: QuotaInfo | null;
   modelPref: "auto" | "deepseek" | "gemini" | "groq"; isDevMode: boolean;
   onSessionCreated: (session: SystemChatSession) => void; onQuotaRefresh: () => void; onOpenPlanner: () => void;
+  onPlannerHandoff?: (handoff: SylviePlannerHandoff) => void;
 }
 const starters = [
   ["Explain a concept", "Help me understand a concept with a clear explanation and an example."],
-  ["Plan my week", "Help me plan my study week."],
+  ["Plan my week", "Help me make a study plan."],
   ["Quiz me", "Help me practice with an active recall quiz."],
   ["Review my routine", "Help me review my study routine and improve my focus."],
 ];
 
-export default function ConversationPanel({ sessionId, chatQuota, modelPref, isDevMode, onSessionCreated, onQuotaRefresh }: ConversationPanelProps) {
+export default function ConversationPanel({ sessionId, chatQuota, modelPref, isDevMode, onSessionCreated, onQuotaRefresh, onPlannerHandoff }: ConversationPanelProps) {
   const { simple } = useSuperSimple();
   const chat = useSylvieChat({ sessionId, modelPreference: modelPref, multipart: true, pageContext: { path: "/system" }, onQuotaRefresh, rich: true,
+    onPlannerHandoff,
     onSession: value => { if (value.session) onSessionCreated(value.session as SystemChatSession); } });
   const { send: sendChat } = chat;
   const confirm = useCallback((token: string) => { void sendChat("Confirm change", null, token); }, [sendChat]);

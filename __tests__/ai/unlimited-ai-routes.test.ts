@@ -9,11 +9,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { POST as plannerPost } from "../../app/api/ai-planner/route";
 import { POST as chatPost } from "../../app/api/system-messages/chat/route";
 import { GET as aiUsageGet } from "../../app/api/ai-usage/route";
 import { getSession } from "../../lib/auth-server";
-import { AiStudyOrchestrator } from "../../lib/ai/orchestrator";
 import { UNLIMITED_AI_USER_IDS_ENV } from "../../lib/ai/entitlements";
 import { prisma } from "../../lib/prisma";
 
@@ -108,19 +106,6 @@ function quotaGrantsReservation(used = 1) {
   vi.mocked(prisma.$queryRawUnsafe).mockResolvedValue([{ used }] as any);
 }
 
-function plannerRequest(body: Record<string, unknown> = {}) {
-  return new NextRequest("http://localhost:3000/api/ai-planner", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      topic: "maths",
-      syllabus: "AS Level Maths",
-      effortHours: 15,
-      ...body,
-    }),
-  });
-}
-
 function chatRequest(body: Record<string, unknown> = {}) {
   return new NextRequest("http://localhost:3000/api/system-messages/chat", {
     method: "POST",
@@ -205,20 +190,6 @@ beforeEach(() => {
   vi.mocked(prisma.userAchievement.findMany).mockResolvedValue([]);
   vi.mocked(prisma.floatingRestDay.findMany).mockResolvedValue([]);
 
-  vi.spyOn(AiStudyOrchestrator, "generatePlan").mockResolvedValue({
-    goalTitle: "maths",
-    goalDescription: "Study plan for AS Level Maths",
-    quests: [
-      {
-        title: "Math Chapter 1: Quadratics",
-        description: "Do the exercises",
-        requiredMinutes: 60,
-        xpReward: 80,
-        sylphReward: 40,
-      },
-    ],
-  } as any);
-
   mockGenerateResponse.mockResolvedValue({
     text: "Here is the answer.",
     usage: { promptTokens: 10, completionTokens: 5 },
@@ -228,136 +199,6 @@ beforeEach(() => {
 afterEach(() => {
   configureOwner(undefined);
   vi.restoreAllMocks();
-});
-
-describe("Classic Planner (/api/ai-planner) — the owner is never blocked", () => {
-  beforeEach(() => {
-    configureOwner(String(OWNER));
-    vi.mocked(getSession).mockResolvedValue({ userId: OWNER, email: "owner@sylf.app" } as any);
-  });
-
-  it("generates even though the weekly planner bucket is exhausted", async () => {
-    exhaustQuota(1);
-    quotaRefusesReservation(); // the ordinary path WOULD have been rejected here
-
-    const response = await plannerPost(plannerRequest());
-    expect(response.status).toBe(200);
-
-    const events = await readSse(response);
-    const result = events.find((e) => e.type === "result");
-    expect(result).toBeDefined();
-    expect(result.goal).toBeDefined();
-  });
-
-  it("reports the quota as unlimited so the UI shows ∞ rather than a fake number", async () => {
-    exhaustQuota(1);
-    const events = await readSse(await plannerPost(plannerRequest()));
-    const result = events.find((e) => e.type === "result");
-
-    expect(result.quota.unlimited).toBe(true);
-    expect(result.quota.allowed).toBe(true);
-    expect(result.quota.limit).toBeNull();
-    expect(result.quota.remaining).toBeNull();
-    // Observability is preserved: the real recorded usage still travels.
-    expect(typeof result.quota.used).toBe("number");
-  });
-
-  it("never consumes capacity across repeated generations", async () => {
-    exhaustQuota(1);
-    for (let i = 0; i < 3; i += 1) {
-      expect((await plannerPost(plannerRequest())).status).toBe(200);
-    }
-    // No reservation was ever written.
-    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
-  });
-
-  it("still requires authentication", async () => {
-    vi.mocked(getSession).mockResolvedValue(null);
-    expect((await plannerPost(plannerRequest())).status).toBe(401);
-  });
-
-  it("still validates the request body", async () => {
-    const response = await plannerPost(plannerRequest({ topic: "", effortHours: 0 }));
-    expect(response.status).toBe(400);
-  });
-});
-
-describe("Classic Planner — an ordinary account is unchanged", () => {
-  it("validates before charging quota or dispatching a model", async () => {
-    expect((await plannerPost(plannerRequest({ topic: "", effortHours: -2 }))).status).toBe(400);
-    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
-    expect(AiStudyOrchestrator.generatePlan).not.toHaveBeenCalled();
-  });
-
-  it("refunds a failed database commit after the materialization callback returns", async () => {
-    vi.mocked(prisma.$transaction).mockImplementationOnce(async run => {
-      await (run as (tx: typeof prisma) => Promise<unknown>)(prisma);
-      throw new Error("FIXTURE_COMMIT_FAILED");
-    });
-    const events = await readSse(await plannerPost(plannerRequest()));
-    expect(events.some(event => event.type === "result")).toBe(false);
-    expect(events.some(event => event.type === "error")).toBe(true);
-    expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls.filter(([sql]) => String(sql).startsWith('UPDATE "UserQuota"'))).toHaveLength(1);
-  });
-
-  it("does not save an aborted generation even if the model returns a late result", async () => {
-    const abort = new AbortController();
-    const fixture = { goalTitle: "Fixture", goalDescription: "Fixture", quests: [] };
-    vi.mocked(AiStudyOrchestrator.generatePlan).mockImplementationOnce(async () => { abort.abort(); return fixture; });
-    const request = new NextRequest("http://localhost/api/ai-planner", { method: "POST", body: JSON.stringify({ topic: "maths", effortHours: 5 }), signal: abort.signal });
-    await readSse(await plannerPost(request));
-    expect(prisma.goal.create).not.toHaveBeenCalled();
-    expect(prisma.quest.createMany).not.toHaveBeenCalled();
-    expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls.filter(([sql]) => String(sql).startsWith('UPDATE "UserQuota"'))).toHaveLength(1);
-  });
-
-  it("aborts upstream when the response reader is cancelled", async () => {
-    let finish!: () => void;
-    let upstream: AbortSignal | undefined;
-    vi.mocked(AiStudyOrchestrator.generatePlan).mockImplementationOnce(async (...args) => {
-      upstream = args[6];
-      await new Promise<void>(resolve => { finish = resolve; });
-      return { goalTitle: "Fixture", goalDescription: "Fixture", quests: [] };
-    });
-    const response = await plannerPost(plannerRequest());
-    await vi.waitFor(() => expect(upstream).toBeDefined());
-    await response.body!.cancel();
-    expect(upstream!.aborted).toBe(true);
-    finish();
-    await vi.waitFor(() => expect(vi.mocked(prisma.$queryRawUnsafe).mock.calls.filter(([sql]) => String(sql).startsWith('UPDATE "UserQuota"'))).toHaveLength(1));
-    expect(prisma.goal.create).not.toHaveBeenCalled();
-  });
-  it("rejects with the same 429 and the same error body when the week is spent", async () => {
-    exhaustQuota(1);
-    quotaRefusesReservation();
-
-    const response = await plannerPost(plannerRequest());
-    expect(response.status).toBe(429);
-
-    const body = await response.json();
-    expect(body.error).toBe("quota_exceeded");
-    expect(body.feature).toBe("planner");
-    expect(body.remaining).toBe(0);
-    expect(body.limit).toBe(1);
-    expect(typeof body.resetsAt).toBe("string");
-  });
-
-  it("still generates normally while capacity remains", async () => {
-    quotaGrantsReservation(1);
-    const response = await plannerPost(plannerRequest());
-    expect(response.status).toBe(200);
-    expect(prisma.$queryRawUnsafe).toHaveBeenCalled();
-  });
-
-  it("still reports finite numeric capacity to the UI", async () => {
-    quotaGrantsReservation(1);
-    const events = await readSse(await plannerPost(plannerRequest()));
-    const result = events.find((e) => e.type === "result");
-
-    expect(result.quota.unlimited).toBe(false);
-    expect(result.quota.limit).toBe(1);
-    expect(result.quota.remaining).toBe(0);
-  });
 });
 
 describe("System AI chat (/api/system-messages/chat)", () => {
@@ -435,11 +276,6 @@ describe("Security: a client cannot grant itself the entitlement", () => {
     expect(response.status).toBe(429);
   });
 
-  it("ignores a spoofed owner userId on the Classic Planner body", async () => {
-    const response = await plannerPost(plannerRequest({ userId: OWNER, unlimited: true }));
-    expect(response.status).toBe(429);
-  });
-
   it("ignores a spoofed owner userId carried in the query string", async () => {
     const req = new NextRequest(
       `http://localhost:3000/api/system-messages/chat?userId=${OWNER}&unlimited=1`,
@@ -463,7 +299,6 @@ describe("Security: a client cannot grant itself the entitlement", () => {
   it("gives a different authenticated account no access to the owner's entitlement", async () => {
     vi.mocked(getSession).mockResolvedValue({ userId: OWNER + 1, email: "someone@sylf.app" } as any);
     expect((await chatPost(chatRequest())).status).toBe(429);
-    expect((await plannerPost(plannerRequest())).status).toBe(429);
   });
 });
 

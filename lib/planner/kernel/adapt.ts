@@ -69,7 +69,7 @@ export function repair(snapshot: PlanningSnapshot, committed: { model: WorkModel
   return { candidate, size: classifyChange(candidate, previous, snapshot.today), event };
 }
 
-export type SignalKind = "deadline_risk" | "overload" | "untouched_goal" | "exam_checkpoint" | "block_soon" | "missed";
+export type SignalKind = "deadline_risk" | "overload" | "recovery" | "untouched_goal" | "exam_checkpoint" | "block_soon" | "missed";
 export interface SignalAction { label: string; kind: "whatif" | "command" | "open" | "start"; whatIf?: WhatIf; command?: string; block?: string }
 export interface Signal { kind: SignalKind; title: string; detail: string; goal: string | null; date: string | null; severity: 1 | 2 | 3; actions: SignalAction[] }
 
@@ -104,7 +104,27 @@ export function signals(snapshot: PlanningSnapshot, model: WorkModel, result: So
   }
   const next = blocks.filter((b) => b.date === snapshot.today && b.state === "committed" && b.start >= snapshot.nowMinute).sort((a, b) => a.start - b.start)[0];
   if (next && next.start - snapshot.nowMinute <= 10) out.push({ kind: "block_soon", title: "Next session starts soon", detail: model.items.find((i) => i.key === next.item)?.title ?? "Study session", goal: null, date: next.date, severity: 1, actions: [{ label: "Start", kind: "start", block: next.id }, { label: "Push later", kind: "command", command: "push later" }] });
+  if (snapshot.wellness?.burnoutRisk || snapshot.wellness?.struggling) {
+    const lighter = Math.max(30, Math.round((snapshot.calibration.capacity * 0.6) / 5) * 5);
+    const tomorrow = addDays(snapshot.today, 1);
+    const actions: SignalAction[] = [{ label: `Ease to ${formatMinutes(lighter)}/day`, kind: "whatif", whatIf: { dailyCap: lighter } }];
+    if (snapshot.days.some((d) => d.date === tomorrow && !d.rest)) actions.push({ label: "Take tomorrow off", kind: "whatif", whatIf: { daysOff: [tomorrow] } });
+    out.push({
+      kind: "recovery",
+      title: snapshot.wellness.burnoutRisk ? "Recovery pace recommended" : "Start lighter to rebuild momentum",
+      detail: snapshot.wellness.burnoutRisk
+        ? "Your HP has taken a hit recently — a lighter pace can help you recover without dropping your plan."
+        : "Recent sessions have been tough to finish — a lighter daily limit can help you get back on track.",
+      goal: null,
+      date: snapshot.today,
+      severity: snapshot.wellness.burnoutRisk ? 2 : 1,
+      actions,
+    });
+  }
   const missed = blocks.filter((b) => b.state === "missed" && b.date >= addDays(snapshot.today, -2));
-  if (missed.length) out.push({ kind: "missed", title: `${missed.length} session${missed.length === 1 ? "" : "s"} missed`, detail: "Their time can be found elsewhere this week.", goal: null, date: missed[0].date, severity: 2, actions: [{ label: "Find new time", kind: "command", command: "repair" }] });
+  if (missed.length) {
+    const lighter = Math.max(30, Math.round((snapshot.calibration.capacity * 0.7) / 5) * 5);
+    out.push({ kind: "missed", title: `${missed.length} session${missed.length === 1 ? "" : "s"} missed`, detail: "Their time can be found elsewhere this week.", goal: null, date: missed[0].date, severity: 2, actions: [{ label: "Find new time", kind: "command", command: "repair" }, { label: `Try a lighter ${formatMinutes(lighter)}/day`, kind: "whatif", whatIf: { dailyCap: lighter } }] });
+  }
   return out.sort((a, b) => b.severity - a.severity).slice(0, 6);
 }

@@ -13,6 +13,7 @@ export interface CustomDatePickerProps {
   align?: "left" | "right";
   direction?: "up" | "down" | "auto";
   compact?: boolean;
+  variant?: "default" | "chip";
   className?: string;
   triggerClassName?: string;
 }
@@ -46,11 +47,13 @@ export default function CustomDatePicker({
   align = "left",
   direction = "auto",
   compact = false,
+  variant = "default",
   className = "",
   triggerClassName = "",
 }: CustomDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [openUpwards, setOpenUpwards] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -277,77 +280,149 @@ export default function CustomDatePicker({
     }
   }, [parsedValue, value]);
 
+  const shortLabel = useMemo(() => {
+    if (!parsedValue) return "";
+    try {
+      const d = new Date(parsedValue.year, parsedValue.month, parsedValue.day);
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+      }).format(d);
+    } catch {
+      return value;
+    }
+  }, [parsedValue, value]);
+
   const isUp = direction === "up" || (direction !== "down" && openUpwards);
   const verticalClass = isUp ? "bottom-full mb-2" : "top-full mt-2";
   const horizontalClass = align === "right" ? "right-0" : "left-0";
 
+  const toggleOpen = () => {
+    if (disabled) return;
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (next && typeof window !== "undefined") {
+        setIsMobileViewport(window.innerWidth <= 640);
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className={`relative w-full ${className}`} ref={containerRef}>
+    <div
+      className={`relative ${variant === "chip" ? "inline-block" : "w-full"} ${className}`}
+      ref={containerRef}
+    >
       {/* Input Trigger Field */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => !disabled && setIsOpen((prev) => !prev)}
-        className={`w-full text-left flex items-center justify-between transition-all focus:outline-none cursor-pointer ${
-          compact
-            ? "rounded-lg px-2.5 py-1.5 text-xs"
-            : "rounded-xl px-3.5 py-2.5 text-xs"
-        } ${
-          disabled
-            ? "opacity-50 cursor-not-allowed bg-bg-void/50 border border-border-subtle"
-            : isOpen
-            ? "border border-accent-primary shadow-[0_0_12px_var(--accent-primary-dim)] bg-bg-void"
-            : "border border-border-subtle hover:border-border-active bg-bg-void"
-        } ${triggerClassName}`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <CalendarIcon className="w-4 h-4 text-accent-text-light shrink-0" />
-          {displayLabel ? (
-            <span className="font-sans font-bold text-text-primary truncate">
-              {displayLabel}
-            </span>
-          ) : (
-            <span className="font-sans text-text-muted truncate">
-              {placeholder}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {value && !disabled && (
-            <span
-              onClick={handleClear}
-              className="p-1 rounded-md hover:bg-white/10 dark:hover:bg-white/10 text-text-muted hover:text-rose-400 transition-colors cursor-pointer"
-              title="Clear date"
-            >
-              <X className="w-3.5 h-3.5" />
-            </span>
-          )}
-          <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-lg bg-bg-abyss border border-border-subtle text-accent-text-light">
-            {value ? "Selected" : "Pick Date"}
-          </span>
-        </div>
-      </button>
-
-      {/* Popover Calendar */}
-      {isOpen && !disabled && (
-        <div
-          ref={popoverRef}
-          className={`absolute ${horizontalClass} ${verticalClass} w-72 sm:w-80 max-w-[calc(100vw-2rem)] rounded-2xl border shadow-2xl p-3.5 z-50 animate-in fade-in zoom-in-95 duration-150`}
+      {variant === "chip" ? (
+        <button
+          type="button"
+          disabled={disabled}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          onClick={toggleOpen}
+          className={`inline-flex items-center gap-1.5 min-h-[30px] sm:min-h-[30px] max-sm:min-h-[36px] px-2.5 text-xs font-medium transition-colors cursor-pointer ${triggerClassName}`}
           style={{
-            background: "var(--bg-abyss, #0d1117)",
-            borderColor: "var(--border-subtle)",
-            boxShadow: "0 16px 36px rgba(0, 0, 0, 0.5), 0 0 20px var(--accent-primary-dim, rgba(124, 58, 237, 0.15))",
-            backdropFilter: "none",
-            WebkitBackdropFilter: "none",
+            borderRadius: "var(--aloft-radius-control, var(--aloft-radius-sm))",
+            border: `1px solid ${isOpen || value ? "var(--aloft-accent-line, var(--border-active))" : "var(--aloft-line, var(--border-subtle))"}`,
+            background: value
+              ? "var(--aloft-accent-wash, color-mix(in srgb, var(--accent-primary) 12%, transparent))"
+              : "var(--surface-1)",
+            color: value ? "var(--aloft-accent-ink, var(--accent-text))" : "var(--text-secondary)",
           }}
         >
+          <CalendarIcon className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">{shortLabel || placeholder}</span>
+          {value && !disabled && (
+            <span
+              role="button"
+              tabIndex={-1}
+              aria-label="Clear deadline"
+              onClick={handleClear}
+              className="ml-0.5 p-0.5 rounded hover:bg-black/15 transition-colors"
+            >
+              <X className="w-3 h-3" />
+            </span>
+          )}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={toggleOpen}
+          className={`w-full text-left flex items-center justify-between transition-all focus:outline-none cursor-pointer ${
+            compact
+              ? "rounded-lg px-2.5 py-1.5 text-xs"
+              : "rounded-xl px-3.5 py-2.5 text-xs"
+          } ${
+            disabled
+              ? "opacity-50 cursor-not-allowed bg-bg-void/50 border border-border-subtle"
+              : isOpen
+              ? "border border-accent-primary shadow-[0_0_12px_var(--accent-primary-dim)] bg-bg-void"
+              : "border border-border-subtle hover:border-border-active bg-bg-void"
+          } ${triggerClassName}`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <CalendarIcon className="w-4 h-4 text-accent-text-light shrink-0" />
+            {displayLabel ? (
+              <span className="font-sans font-bold text-text-primary truncate">
+                {displayLabel}
+              </span>
+            ) : (
+              <span className="font-sans text-text-muted truncate">
+                {placeholder}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {value && !disabled && (
+              <span
+                onClick={handleClear}
+                className="p-1 rounded-md hover:bg-white/10 dark:hover:bg-white/10 text-text-muted hover:text-rose-400 transition-colors cursor-pointer"
+                title="Clear date"
+              >
+                <X className="w-3.5 h-3.5" />
+              </span>
+            )}
+            <span className="text-[10px] font-mono uppercase font-bold tracking-wider px-2 py-0.5 rounded-lg bg-bg-abyss border border-border-subtle text-accent-text-light">
+              {value ? "Selected" : "Pick Date"}
+            </span>
+          </div>
+        </button>
+      )}
+
+      {/* Popover Calendar (centered modal overlay on narrow mobile screens so it never clips off-edge) */}
+      {isOpen && !disabled && (
+        <>
+          {isMobileViewport && (
+            <button
+              type="button"
+              aria-label="Close calendar"
+              onClick={() => setIsOpen(false)}
+              className="fixed inset-0 z-[70] bg-black/45 backdrop-blur-[2px]"
+            />
+          )}
+          <div
+            ref={popoverRef}
+            className={`${
+              isMobileViewport
+                ? "fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(320px,calc(100vw-24px))] z-[75]"
+                : `absolute ${horizontalClass} ${verticalClass} w-72 sm:w-80 max-w-[calc(100vw-2rem)] z-50`
+            } border p-3.5 animate-in fade-in zoom-in-95 duration-150`}
+            style={{
+              borderRadius: "var(--aloft-radius-lg, 14px)",
+              background: "var(--dialog-bg, var(--surface-1))",
+              borderColor: "var(--aloft-line-strong, var(--border-subtle))",
+              boxShadow: "0 18px 40px -12px rgba(0, 0, 0, 0.45)",
+            }}
+          >
           {/* Month / Year Header */}
           <div className="flex items-center justify-between mb-3 px-1">
             <button
               type="button"
               onClick={prevMonth}
-              className="p-2 rounded-lg hover:bg-white/10 text-text-secondary hover:text-text-primary transition-colors focus:outline-none cursor-pointer"
+              className="p-2 rounded-lg hover:bg-[var(--aloft-hover,rgba(127,127,127,0.12))] text-text-secondary hover:text-text-primary transition-colors focus:outline-none cursor-pointer"
               title="Previous Month"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -360,7 +435,7 @@ export default function CustomDatePicker({
             <button
               type="button"
               onClick={nextMonth}
-              className="p-2 rounded-lg hover:bg-white/10 text-text-secondary hover:text-text-primary transition-colors focus:outline-none cursor-pointer"
+              className="p-2 rounded-lg hover:bg-[var(--aloft-hover,rgba(127,127,127,0.12))] text-text-secondary hover:text-text-primary transition-colors focus:outline-none cursor-pointer"
               title="Next Month"
             >
               <ChevronRight className="w-4 h-4" />
@@ -387,16 +462,16 @@ export default function CustomDatePicker({
 
               if (cell.isSelected) {
                 cellStyle +=
-                  "bg-accent-primary text-white shadow-[0_0_12px_var(--accent-primary)] scale-105 z-10";
+                  "bg-accent-primary text-[var(--accent-foreground,#fff)] shadow-[0_0_12px_var(--accent-primary)] scale-105 z-10";
               } else if (cell.isDisabled) {
                 cellStyle += "text-text-muted/30 cursor-not-allowed";
               } else if (!cell.isCurrentMonth) {
-                cellStyle += "text-text-muted/50 hover:bg-white/5 hover:text-text-primary";
+                cellStyle += "text-text-muted/50 hover:bg-[var(--aloft-hover,rgba(127,127,127,0.1))] hover:text-text-primary";
               } else if (cell.isToday) {
                 cellStyle +=
                   "border border-accent-primary/60 text-accent-text-light hover:bg-accent-primary/20";
               } else {
-                cellStyle += "text-text-primary hover:bg-white/10 hover:text-accent-primary-light";
+                cellStyle += "text-text-primary hover:bg-[var(--aloft-hover,rgba(127,127,127,0.12))] hover:text-accent-primary-light";
               }
 
               return (
@@ -424,7 +499,7 @@ export default function CustomDatePicker({
                   );
                   handleSelectDate(todayStr, checkDisabled);
                 }}
-                className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-md bg-[var(--aloft-sunken,rgba(127,127,127,0.08))] hover:bg-[var(--aloft-hover,rgba(127,127,127,0.14))] text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
                 title="Select Today"
               >
                 Today
@@ -437,7 +512,7 @@ export default function CustomDatePicker({
                   const str = formatDateStr(d.getFullYear(), d.getMonth(), d.getDate());
                   handleSelectDate(str, false);
                 }}
-                className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-md bg-[var(--aloft-sunken,rgba(127,127,127,0.08))] hover:bg-[var(--aloft-hover,rgba(127,127,127,0.14))] text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
               >
                 +1 Wk
               </button>
@@ -449,7 +524,7 @@ export default function CustomDatePicker({
                   const str = formatDateStr(d.getFullYear(), d.getMonth(), d.getDate());
                   handleSelectDate(str, false);
                 }}
-                className="px-2 py-1 rounded-md bg-white/5 hover:bg-white/10 text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
+                className="px-2 py-1 rounded-md bg-[var(--aloft-sunken,rgba(127,127,127,0.08))] hover:bg-[var(--aloft-hover,rgba(127,127,127,0.14))] text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
               >
                 +1 Mo
               </button>
@@ -475,6 +550,7 @@ export default function CustomDatePicker({
             </div>
           </div>
         </div>
+        </>
       )}
     </div>
   );

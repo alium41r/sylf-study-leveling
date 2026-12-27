@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { SpacesSwitcher } from "@/app/components/spaces/SpacesSwitcher";
 import { AloftProvider } from "@/app/components/aloft/AloftProvider";
 import { resetAloftStoreForTests, getAloftStore } from "@/app/components/aloft/runtime";
-import BackgroundCurriculumControl from "@/app/components/planner/quick-plan/BackgroundCurriculumControl";
 import { backdropVariants, cornerToastVariants, modalDialogVariants } from "@/lib/motion";
 import { DEFAULT_PREFERENCE } from "@/lib/aloft";
 import { ALOFT_STORAGE_KEY } from "@/lib/aloft/boot";
@@ -248,34 +247,5 @@ describe("Clickability & Aloft design-system regressions", () => {
     expect((backdropVariants.animate as Record<string, unknown>).pointerEvents).toBe("auto");
     expect((modalDialogVariants.exit as Record<string, unknown>).pointerEvents).toBe("none");
     expect((cornerToastVariants.exit as Record<string, unknown>).pointerEvents).toBe("none");
-  });
-
-  it("QuickPlan blur commits pass background option so sibling buttons are never disabled mid-click", () => {
-    const quickPlanSrc = readFileSync(join(ROOT, "app/components/planner/quick-plan/QuickPlan.tsx"), "utf8");
-    const intakeSrc = readFileSync(join(ROOT, "app/components/planner/quick-plan/useIntake.ts"), "utf8");
-    expect(quickPlanSrc).toContain('{ background: true }');
-    expect(intakeSrc).toContain('if (!isBackground) startBusy()');
-    expect(intakeSrc).toContain('act({ action: "setBackgroundCurriculum", ...input }, { background: true })');
-  });
-
-  it("BackgroundCurriculumControl clears both label and subjects on Remove background", () => {
-    const onSave = vi.fn();
-    render(
-      <BackgroundCurriculumControl
-        background={{ label: "IB Diploma", level: "IB", board: "IB", subjects: ["Physics"] }}
-        comparisonAvailable={false}
-        comparisonReason={null}
-        hasComparison={false}
-        comparisonStale={false}
-        busy={false}
-        onSave={onSave}
-        onCompare={() => undefined}
-      />
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Remove background" }));
-    expect(onSave).toHaveBeenCalledWith({ label: null, level: null, board: null, subjects: [] });
-    expect(screen.getByLabelText("Qualification or programme")).toHaveValue("");
-    expect(screen.getByLabelText("Subjects")).toHaveValue("");
   });
 });

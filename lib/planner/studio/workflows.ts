@@ -8,13 +8,13 @@ import { withAiRequest } from "@/lib/ai/telemetry-runtime";
 import { releaseQuota, reserveQuota } from "@/lib/ai/usage-limiter";
 import {
   PLAN_PRESETS, agreesWith, studentLanding, papersIn, applyCorrections, applyOperations, autoApplies, boundCorrections, uncoveredUnits, calibrationNote, codeIn, outlineKeys, classifyChange, compileStudyPath, dayLabel, describePath, diffDays, diffPlans, editSyllabus, formatMinutes,
-  coverFocus, dropCoursework, inferGoalType, inferPreset, isDateKey, markWeak, namedFocus, paceWork, presetOf, normalizeSizes, normalizeSyllabus, parseCommand, parseTopicCommand, parseTopicList, propose, scaffold,
+  coverFocus, dropCoursework, inferGoalType, inferPreset, isDateKey, isFullScopeConfirmation, markWeak, namedFocus, paceWork, presetOf, normalizeSizes, normalizeSyllabus, parseCommand, parseTopicCommand, parseTopicList, propose, scaffold, scopeSyllabus,
   signals as computeSignals,
   type Block, type Confidence, type GoalType, type KGoal, type Op, type OutlineCorrections, type Pace, type SyllabusIdentity, type PlanCandidate, type PlanPreset, type Signal, type Syllabus, type SyllabusUnit, type WhatIf, type WorkItem, type WorkModel,
 } from "../kernel";
 import { catalogEntries, catalogSyllabus, linkTopics, matchSyllabi } from "../catalog/syllabi";
 import { compileContext, type CompiledContext } from "./snapshot";
-import { findSources, researchAvailable, sourcesForPrompt, syllabusQueries } from "./research";
+import { findSources, redactAddresses, researchAvailable, sourcesForPrompt, syllabusQueries } from "./research";
 import { feedbackFor, findOutline, recordFeedback, reviseOutline, saveOutline, storedOf } from "./outlines";
 import { describeCandidates, syllabusCandidates, type Candidate } from "./syllabus-search";
 import { CRITIQUE_TOOL, DECOMPOSE_TOOL, IDENTIFY_SYSTEM, IDENTIFY_TOOL, INTENT_TOOL, SYLLABUS_SYSTEM, SYLLABUS_TOOL, TIER0, VERIFY_SYSTEM, VERIFY_TOOL, verifyRequest, ANSWER_SYSTEM, BRIEF_SYSTEM, EXPLAIN_SYSTEM, briefFacts, syllabusRequest, userMessage, wrapData } from "./prompts";
@@ -366,7 +366,16 @@ const notesText = (text: unknown, max = 2000) => (typeof text === "string" ? tex
 
 /** What the composer can tell the planner beyond a title and a date. */
 /** `request` is the learner's whole request when the goal's title had to be shortened: planning reads all of it ("…9231 Papers 1 and 2 test"). */
-export interface PlanInput { preset?: PlanPreset | "auto" | null; level?: string | null; weak?: string | null; target?: string | null; topics?: string | null; request?: string | null }
+export interface PlanInput {
+  preset?: PlanPreset | "auto" | null;
+  level?: string | null;
+  weak?: string | null;
+  target?: string | null;
+  topics?: string | null;
+  request?: string | null;
+  /** When answering a scoping question on an already-mapped syllabus, narrow/re-scope against the prior outline without re-expanding to the full course. */
+  rescope?: { prior: Syllabus; question: string; answer: string } | null;
+}
 
 interface Mapped { syllabus: Syllabus; preset: PlanPreset; scope: string | null; question: { text: string; options: string[] } | null; confidence: "high" | "medium" | "low"; research: string | null }
 
@@ -399,13 +408,20 @@ async function mapOutline(w: Working, goalKey: string, input: { notes: string | 
   const confidence = args.confidence === "high" || args.confidence === "low" ? args.confidence : "medium";
   const research = args.research?.trim() || null;
   if (!units.length && preset !== "assignment") return research ? { syllabus: normalizeSyllabus({ source: "model", name: goal.title, units: [] }), preset, scope: null, question: null, confidence: "low", research } : null;
+  const cleanProse = (value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return null;
+    return input.sources ? redactAddresses(trimmed) || null : trimmed;
+  };
   const syllabus = normalizeSyllabus({
-    source: input.typed.length ? "student" : "model", name: args.name?.trim() || goal.title, units,
+    source: input.typed.length ? "student" : "model", name: cleanProse(args.name) || goal.title,
+    units: input.sources ? units.map((u) => ({ ...u, title: redactAddresses(u.title) || u.title, points: u.points.map((p) => redactAddresses(p)).filter(Boolean) })) : units,
     papers: (args.papers ?? []).filter((p) => (p.minutes ?? 0) >= 20).map((p) => ({ label: p.label ?? "Past paper", minutes: p.minutes ?? 0, marks: p.marks && p.marks > 0 ? p.marks : null })),
   });
   // A learner's own list keeps their order and names; the model only adds key points.
   if (input.typed.length) syllabus.units = syllabus.units.map((u, i) => ({ ...u, title: input.typed[i]?.title ?? u.title, points: input.typed[i]?.points.length ? input.typed[i].points : u.points }));
-  return { syllabus, preset, scope: args.scope?.trim() || null, question: args.question?.trim() ? { text: args.question.trim(), options: (args.options ?? []).slice(0, 4) } : null, confidence, research };
+  const cleanedQuestion = cleanProse(args.question);
+  return { syllabus, preset, scope: cleanProse(args.scope), question: cleanedQuestion ? { text: cleanedQuestion, options: (args.options ?? []).map((o) => (input.sources ? redactAddresses(o) : o)).filter(Boolean).slice(0, 4) } : null, confidence, research };
 }
 
 const STAGE_TEXT: Record<PlanPreset | "auto", string> = { exam: "Finding the syllabus", course: "Mapping the course", mastery: "Breaking down the topic", skill: "Mapping the skill", reading: "Finding the chapters", assignment: "Reading the brief", auto: "Working out the plan" };
@@ -434,12 +450,21 @@ async function planFromOutline(w: Working, goalKey: string, ai: boolean, notes: 
     w.emit({ type: "stage", stage: "syllabus", text: STAGE_TEXT[preset] });
     const typed = parseTopicList(extra.topics || notes);
     const catalogText = `${said} ${extra.level ?? ""} ${notes ?? ""} ${subject ? `${subject.name} ${subject.code ?? ""} ${subject.board ?? ""} ${subject.level ?? ""}` : ""}`;
-    const outlined = typed.length < 2 && (preset === "exam" || preset === "course" || preset === "auto");
+    const outlined = !extra.rescope && typed.length < 2 && (preset === "exam" || preset === "course" || preset === "auto");
     const strictCatalog = () => catalogSyllabus(matchSyllabi(catalogText, subject));
     // Without the model, only a strict match against Sylf's checked catalog is trusted (board, level, subject and paper all named).
     let picked: Syllabus | null = outlined && !ai ? strictCatalog() : null;
     if (!picked && ai) {
-      const asked = { notes: [notes, extra.topics].filter(Boolean).join("\n") || null, typed, preset, level: extra.level ?? null, target: extra.target ?? goal.target ?? null, request: extra.request ?? null };
+      const rescopeNotes = extra.rescope
+        ? [
+            `Existing syllabus (${extra.rescope.prior.name}) units in order:`,
+            ...extra.rescope.prior.units.map((u, idx) => `${idx + 1}. ${u.title}`),
+            `Question asked: ${extra.rescope.question}`,
+            `Learner's answer: ${extra.rescope.answer}`,
+            "Keep ONLY the units matching the learner's answer, in order. Do not include excluded chapters and do not ask the same question again.",
+          ].join("\n")
+        : null;
+      const asked = { notes: [rescopeNotes, notes, extra.topics].filter(Boolean).join("\n") || null, typed, preset, level: extra.level ?? null, target: extra.target ?? goal.target ?? null, request: extra.request ?? null };
       const fail = (error: unknown) => { if (signal?.aborted) throw error; w.errors.push(error instanceof Error ? error.message : String(error)); return null; };
       // Every named syllabus is decided by the model. An indexed search of the checked catalog and the shared library finds the few stored syllabi
       // the request might mean; the identify call names the syllabus and says which of those, if any, is exactly it. Its choice is checked against
@@ -484,7 +509,7 @@ async function planFromOutline(w: Working, goalKey: string, ai: boolean, notes: 
       // A book outlined in a handful of parts rather than its chapters is looked up: its table of contents is worth one search.
       if (mapped && mapped.preset === "reading" && !typed.length && mapped.syllabus.units.length < 10) mapped = { ...mapped, confidence: "low", research: mapped.research ?? `${said.replace(/^read\s+/i, "")} table of contents chapters`.slice(0, 120) };
       // Not sure of this course: look it up and map again from what was found. Optional, and only when a search provider is configured.
-      if (mapped && !mapped.syllabus.library && mapped.confidence !== "high" && mapped.research && mapped.preset !== "assignment" && researchAvailable()) {
+      if (mapped && !extra.rescope && !mapped.syllabus.library && mapped.confidence !== "high" && mapped.research && mapped.preset !== "assignment" && researchAvailable()) {
         w.emit({ type: "stage", stage: "research", text: "Looking up the syllabus" });
         const sources = await findSources(mapped.research, signal);
         w.emit({ type: "stage", stage: "research", text: sources.length ? `Read ${sources.length} source${sources.length === 1 ? "" : "s"}` : "Nothing useful found; using what the planner knows" });
@@ -529,12 +554,23 @@ async function planFromOutline(w: Working, goalKey: string, ai: boolean, notes: 
       w.emit({ type: "notice", text: "List the topics and the planner builds the rest." });
       return { planned: false, preset };
     }
+    // If the learner explicitly asked for a subset (e.g. "first three chapters", "chapters 1-3"), narrow the authentic syllabus to strictly those units.
+    const scopeText = [extra.rescope?.answer, said, notes, extra.topics].filter(Boolean).join("\n");
+    const sliced = scopeSyllabus(syllabus, scopeText);
+    if (sliced.scoped) {
+      syllabus = sliced.syllabus;
+      scope = sliced.label ?? scope;
+      // Clear any redundant scope question for this goal since the learner already gave the exact subset.
+      w.model.questions = w.model.questions.filter((q) => !q.affects.includes(goalKey));
+      w.emit({ type: "units_reset", goal: goalKey });
+      for (const unit of syllabus.units) w.emit({ type: "unit", goal: goalKey, unit });
+    }
     // Whatever the learner singled out ("especially Bayes") is covered, and counts as a weak spot.
     const focusText = `${said}${notes ? `. ${notes}` : ""}`;
     if (syllabus.source !== "catalog" && syllabus.source !== "student") syllabus = coverFocus(syllabus, focusText);
     syllabus = markWeak(linkTopics(syllabus, nodes), [extra.weak, namedFocus(focusText).join(", ")].filter(Boolean).join(", ") || null);
     current().syllabus = syllabus;
-    if (syllabus.source !== "model" || syllabus.library?.reused) for (const unit of syllabus.units) w.emit({ type: "unit", goal: goalKey, unit });
+    if (!sliced.scoped && (syllabus.source !== "model" || syllabus.library?.reused)) for (const unit of syllabus.units) w.emit({ type: "unit", goal: goalKey, unit });
     w.emit({ type: "syllabus", goal: goalKey, name: syllabus.name, source: syllabus.source, units: syllabus.units.length });
     const from = syllabus.library?.reused ? "Sylf's syllabus library" : syllabus.library ? "research, double-checked" : SOURCE_LABEL[syllabus.source];
     w.emit({ type: "stage", stage: "syllabus", text: `${syllabus.units.length} ${preset === "skill" ? "stages" : preset === "reading" ? "parts" : "topics"} from ${from}${!syllabus.library && syllabus.researched ? ", checked against sources" : ""}` });
@@ -766,8 +802,39 @@ export async function runAnswer(userId: number, input: { key: string; question: 
     w.model.items = w.model.items.filter((i) => !(i.goal === goalKey && i.done === 0 && !i.questId && i.status === "open"));
     goal.draft = false;
     await widen(w, [goal.due]);
+    const answerText = requestText(input.answer, 200);
+    // If the goal already has a syllabus and the student answered a scoping question (e.g. "Just the first three chapters"),
+    // apply deterministic slicing immediately, or re-scope via the model instead of silently reusing the full-course syllabus.
+    if (goal.syllabus && !topics) {
+      const sliced = scopeSyllabus(goal.syllabus, answerText);
+      if (sliced.scoped) {
+        goal.syllabus = sliced.syllabus;
+        if (sliced.label) {
+          w.model.assumptions = w.model.assumptions.filter((a) => !a.affects.includes(goalKey) || !/^Covers all \d+/i.test(a.text));
+          w.model.assumptions.push({ key: `a_${keyFor(input.key, "scope")}`, text: sliced.label.slice(0, 160), affects: [goalKey], confidence: 1, ask: false });
+        }
+        w.emit({ type: "units_reset", goal: goalKey });
+        for (const unit of sliced.syllabus.units) w.emit({ type: "unit", goal: goalKey, unit });
+        w.emit({ type: "stage", stage: "path", text: "Rebuilding your plan" });
+        const compiled = compileStudyPath(w.model, goalKey, w.ctx.snapshot, sliced.syllabus.source === "model" ? "model" : "template");
+        w.model = compiled.model;
+        for (const item of w.model.items.filter((i) => i.goal === goalKey && i.details && i.status === "open")) w.emit({ type: "item", goal: goalKey, item });
+        const strategy = describePath(compiled.summary, sliced.syllabus, presetOf(goal));
+        w.strategy.push(strategy);
+        w.emit({ type: "strategy", goal: goalKey, text: strategy });
+        return finish(w, { key: input.key, workflow: "answer", request: { question: question.text, answer: input.answer }, ops: [], source: "STUDENT", started: Date.now() });
+      }
+      if (!isFullScopeConfirmation(answerText)) {
+        const prior = goal.syllabus;
+        goal.syllabus = null;
+        return withModel(userId, "answer", async (ai) => {
+          await decompose(w, goalKey, ai, `${question.text} Answer: ${answerText}`, signal, { rescope: { prior, question: question.text, answer: answerText } });
+          return finish(w, { key: input.key, workflow: "answer", request: { question: question.text, answer: input.answer }, ops: [], source: ai ? "MODEL" : "STUDENT", started: Date.now() });
+        });
+      }
+    }
     return withModel(userId, "answer", async (ai) => {
-      await decompose(w, goalKey, ai, topics ? notesText(input.answer) : `${question.text} Answer: ${requestText(input.answer, 200)}`, signal);
+      await decompose(w, goalKey, ai, topics ? notesText(input.answer) : `${question.text} Answer: ${answerText}`, signal);
       return finish(w, { key: input.key, workflow: "answer", request: { question: question.text, answer: input.answer }, ops: [], source: ai ? "MODEL" : "STUDENT", started: Date.now() });
     });
   }

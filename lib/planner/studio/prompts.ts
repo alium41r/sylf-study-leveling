@@ -45,7 +45,7 @@ export function tier1(snapshot: PlanningSnapshot, model: WorkModel, refs: ShortR
   for (const subject of [...snapshot.subjects].sort((a, b) => a.id - b.id)) {
     const ref = refs.subjectOf.get(subject.id)!;
     const topics = snapshot.topics.filter((t) => t.subject === subject.id).sort((a, b) => a.ref.localeCompare(b.ref)).slice(0, 48);
-    lines.push(`${ref} ${subject.name}${topics.length ? `: ${topics.map((t) => `${refs.topicOf.get(t.id)} ${t.title.slice(0, 40)} (${t.mastered ? "mastered" : `${t.progress}%`})`).join("; ")}` : ""}`);
+    lines.push(`${ref} ${subject.name}${topics.length ? `: ${topics.map((t) => `${refs.topicOf.get(t.id)} ${t.title.slice(0, 40)} (${t.mastered ? "mastered" : t.progress > 0 ? `${t.progress}%` : "not tracked"})`).join("; ")}` : ""}`);
   }
   if (!snapshot.subjects.length) lines.push("(none)");
   const goals = model.goals.filter((g) => g.status === "active");
@@ -175,6 +175,8 @@ export const SYLLABUS_SYSTEM = [
   "- weight: the unit's share, 1 small, 2 typical, 3 large. difficulty: 1 straightforward, 2 typical, 3 hard.",
   "- Only content that belongs to the named paper, component, module or level. When content is split across papers (e.g. Pure 1 and Pure 3),",
   "  never include another paper's. When unsure whether something belongs, leave it out.",
+  "- If the learner explicitly asks for only a subset of a course (e.g. \"first three chapters\", \"chapters 1-3\", or specific topics), include ONLY",
+  "  those requested units in order, never add the rest of the course, and never ask whether they want the whole course.",
   "- If the learner lists topics, use exactly those, in their order, and write the key points for each.",
   "- If the learner has syllabus nodes, set topic to the matching node's ref, or empty.",
   "- papers: the exam's papers with their real length in minutes and total marks when you know them; otherwise an empty list. label at most",

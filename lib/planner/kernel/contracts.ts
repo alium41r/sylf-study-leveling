@@ -277,6 +277,8 @@ export interface PlanningSnapshot {
   settings: StudioSettings;
   /** Minutes already studied today, which count against today's cap. */
   studiedToday: number;
+  /** Optional gamified wellness indicators (low HP / broken streak + low completion) for gentle recovery signals. */
+  wellness?: { burnoutRisk: boolean; struggling: boolean };
 }
 
 export type BlockState = "proposed" | "committed" | "done" | "missed" | "skipped";

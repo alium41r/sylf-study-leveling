@@ -10,8 +10,6 @@ import { getSession } from "@/lib/auth-server";
 import { prisma } from "@/lib/prisma";
 import { DeepSeekAdapter } from "@/lib/ai/providers/deepseek";
 import { DEEPSEEK_MODELS } from "@/lib/ai/config";
-import { readPlannerChatTurn } from "@/lib/planner/copilot/image-input";
-import { CopilotTurnRequestSchema } from "@/lib/planner/copilot/contracts";
 
 const storage = vi.hoisted(() => ({
   getBucket: vi.fn(async () => ({ data: { public: false }, error: null })),
@@ -106,15 +104,5 @@ describe("bounded, private native image inputs", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
     await expect(new DeepSeekAdapter("synthetic", "synthetic-text-only").generateResponse([{ role: "user", parts }], "", [])).rejects.toMatchObject({ code: "unsupported_media" });
     expect(fetcher).toHaveBeenCalledTimes(1);
-  });
-  it("keeps Planner text contracts and forces review for native image-derived commands", async () => {
-    const form = new FormData();
-    const body = { schemaVersion: 1, expectedVersion: 1, message: "Use this availability", recent: [], proposalOnly: false };
-    form.append("request", JSON.stringify(body)); form.append("images", file(png));
-    const parsed = await readPlannerChatTurn(new Request("https://synthetic.invalid", { method: "POST", body: form }));
-    expect(parsed.body.proposalOnly).toBe(true); expect(parsed.images).toHaveLength(1);
-    expect(CopilotTurnRequestSchema.safeParse({ ...parsed.body, message: "x".repeat(601) }).success).toBe(false);
-    const plain = await readPlannerChatTurn(new Request("https://synthetic.invalid", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } }));
-    expect(plain.body).toEqual(body); expect(plain.images).toBeUndefined();
   });
 });

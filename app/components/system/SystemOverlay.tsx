@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, CalendarDays, MoreHorizontal, Plus, X } from "lucide-react";
 import { SylvieIcon } from "../icons";
 import type { PagePresence } from "./page-presence";
-import type { QuotaInfo } from "../AiPlannerModal";
+import type { QuotaInfo } from "./quota-types";
 import { lockPageScroll } from "@/lib/scroll-lock";
 import ChatComposer from "./chat/ChatComposer";
 import { cancelActiveDictation } from "./chat/useSpeechDictation";

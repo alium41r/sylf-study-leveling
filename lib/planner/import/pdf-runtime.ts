@@ -1,5 +1,5 @@
 import { inflateRawSync, inflateSync } from "node:zlib";
-import { RESEARCH_LIMITS, type ExtractionResult } from "../research/contracts";
+import { MAX_EXTRACTED_CHARS, type ExtractionResult } from "./types";
 
 /**
  * A bounded, dependency-free text extractor for PDFs that have a real text layer.
@@ -83,8 +83,8 @@ export async function extractPdfText(
     }
   }
 
-  const textTruncated = fullText.length > RESEARCH_LIMITS.extractedChars;
-  const text = textTruncated ? fullText.slice(0, RESEARCH_LIMITS.extractedChars) : fullText;
+  const textTruncated = fullText.length > MAX_EXTRACTED_CHARS;
+  const text = textTruncated ? fullText.slice(0, MAX_EXTRACTED_CHARS) : fullText;
 
   if (!text.trim()) return fail("NO_TEXT_LAYER");
 

@@ -64,7 +64,7 @@ function PlannerReview({ handoff, busy }: { handoff: SylviePlannerHandoff; busy:
       disabled={busy || !user}
       onClick={() => { if (user) openPlannerHandoff(handoff, (href) => router.push(href), user.id); }}
     >
-      Review in Planner
+      {handoff.autoGenerate ? "Open in Planner" : "Review in Planner"}
     </button>
   );
 }

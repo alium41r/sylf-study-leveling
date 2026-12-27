@@ -2,12 +2,13 @@ import "server-only";
 import { withAiRequest } from "@/lib/ai/telemetry";
 import { z } from "zod";
 import { getSession } from "@/lib/auth-server";
-import { LIMITS } from "../contracts";
 import { PlannerError, PlannerValidationError } from "../errors";
 import { DurablePlannerError } from "../v2/server/database";
 import { PLANNER_V2_ENVELOPE, plannerSerializedBytes } from "../v2/contracts";
 
-export async function readBody(request: Request, maximumBytes: number = LIMITS.payloadBytes): Promise<unknown> {
+const DEFAULT_PAYLOAD_BYTES = 128 * 1024;
+
+export async function readBody(request: Request, maximumBytes: number = DEFAULT_PAYLOAD_BYTES): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) throw new PlannerError(400, "INVALID_BODY");
   const chunks: Uint8Array[] = []; let size = 0;

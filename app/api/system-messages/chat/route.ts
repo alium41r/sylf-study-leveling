@@ -19,14 +19,14 @@ import { getUserTimezone } from "@/lib/timezone-server";
 import { buildSystemInstruction, buildVerbosityDirective, canvasInstructions, chatInstructions } from "@/lib/ai/prompts";
 import { formatSylvieWorkspace, parseSylvieWorkspace, workspaceDocuments } from "@/lib/ai/sylvie/workspace-context";
 import { INSTANT_INSTRUCTION, canvasRoundMs, parseSylvieSkills, parseSylvieThinking, skillsInstruction, thinkingOptions } from "@/lib/ai/sylvie/turn-options";
-import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, CHAT_TOOLS, SYLVIE_TURN_WEIGHT, usesCanvasRuntime, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
+import { CANVAS_LIMITS, CANVAS_TOOLS, CANVAS_TOOL_NAMES, CHAT_TOOLS, SYLVIE_TURN_WEIGHT, usesCanvasRuntime, attachCanvasTrailers, canvasHistoryContent, createCanvasTurn, neutralizeMarkdownImages, parseAnswering, parseSylvieSurface, readCanvasQuestion, readCanvasSources, recordCanvasAnswer, rescueLeakedQuestion, stripCanvasTrailers, type CanvasTurn, repeatsEarlier, roundWords, stoppedReply } from "@/lib/ai/sylvie/canvas-tools";
 import { RESEARCH_TOOLS, RESEARCH_TOOL_NAMES, createCanvasResearch, linksIn, type ResearchBudget } from "@/lib/ai/sylvie/canvas-research";
 import { focusRecap, formatSylvieFocusContext, resolveFocusContext } from "@/lib/ai/sylvie/focus-context";
 import { normalizeSylviePage, formatSylviePage, boundSylvieHistory, selectSylvieTools, isSylvieCalendarRequest } from "@/lib/ai/sylvie/turn-context";
 import { CALENDAR_MUTATION_TOOLS } from "@/lib/ai/sylvie/calendar-contracts";
 import { prepareCalendarOperation, validateCalendarProposal, reviewCalendarBatch, withCalendarReadScope, calendarToolFailure } from "@/lib/ai/sylvie/calendar-tools";
 import { retrieveSylvieKnowledge, formatSylvieKnowledge } from "@/lib/ai/sylvie/knowledge";
-import { isPlanningRequest, preparePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
+import { isPlanningRequest, preparePlannerHandoff, prepareStructuredPlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import { MUTATION_TOOLS, stageSylvieAction, readSylvieAction, attachSylvieAction, parseSylvieAction, type SylvieOperation, earlierProposalNote } from "@/lib/ai/sylvie/action-server";
 import { stripSylvieAction } from "@/lib/ai/sylvie/action";
 import { shortSylfIntroduction } from "@/lib/ai/sylvie/quick-replies";
@@ -442,7 +442,10 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
       return NextResponse.json({ userMessage, aiMessage: { ...aiMessage, content: stripSylvieAction(aiMessage.content), plannerHandoff }, plannerHandoff, reply, message: reply, sessionId, session: newSession, modelUsed: "DETERMINISTIC", modelDisplayName: "Planner handoff (no LLM)" });
     }
 
-    if (planning && !calendarPlanning) return handoffReply();
+    // On legacy/window surfaces, hand planning directly to Planner without calling an LLM.
+    // On the website chat surface (`surface === "chat"`), let Sylvie interview the student
+    // with short one-by-one `askStudent` questions and then call `launchPlanner` to auto-fill & generate.
+    if (planning && !calendarPlanning && surface !== "chat") return handoffReply();
 
     // ── Quota enforcement (shared 10-prompt daily pool for General Chat + Focus Drawer) ──
     // S4: RESERVE the unit atomically BEFORE any LLM call; release on failure.
@@ -538,9 +541,17 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     const knownPages = rich ? [...linksIn(messageText), ...conversationHistory.filter((turn) => turn.type === "USER").slice(-12).flatMap((turn) => linksIn(turn.content ?? "")), ...conversationHistory.filter((turn) => turn.type !== "USER").flatMap((turn) => readCanvasSources(turn.content).map((source) => source.url))] : [];
     const researchBudget: ResearchBudget = { searches: 0, pages: 0 };
     const verbosityDirective = buildVerbosityDirective(workloadResult.workload, messageText);
+    const planningInterview = surface === "chat" && !calendarPlanning && (
+      planning ||
+      (Boolean(answered) && normalizedHistory.slice(-10).some((turn) => turn.role === "user" && isPlanningRequest(turn.content ?? "")))
+    );
+    const planningDirective = planningInterview
+      ? "\n\nPLANNING INTERVIEW ACTIVE: Ask ONLY one very short question (under 12 words) by ALWAYS calling the `askStudent` tool with 2–5 tappable choices (allowFree: true) — NEVER write `[You asked the student: ...]` or list choices as plain text, and do not repeat the question text outside the tool call. Skip anything already stated. For multi-board exams (A-Level, GCSE, IGCSE, IB, etc.), ALWAYS ask which exam board (e.g. CAIE/Cambridge, Edexcel, AQA, OCR) if not yet named. As soon as you have subject/board/scope and deadline or pace (2–4 questions max), immediately call `launchPlanner`. IMPORTANT for `launchPlanner`: LEAVE `topics` EMPTY (\"\") if the student wants the whole syllabus/full course (never invent syllabus topics — Planner fetches and verifies the official syllabus); pass `minutesPerDay: 0` if the student said 'you pick' / 'let Sylvie pick' / 'auto'."
+      : "";
     const systemInstruction = buildSystemInstruction(currentAgent, `Local timezone: ${timezone}`, localDate, reference, canvas ? canvasInstructions() : surface === "chat" ? chatInstructions() : "") + `\n\n${verbosityDirective}` + (thinkingLevel === "instant" ? `\n\n${INSTANT_INSTRUCTION}` : "")
       // What the student asked her to make in this reply: one fixed line, built only from allowlisted names.
-      + (skills ? `\n\n${skillsInstruction(skills, surface)}` : "");
+      + (skills ? `\n\n${skillsInstruction(skills, surface)}` : "")
+      + planningDirective;
     const pendingOperations: SylvieOperation[] = [];
     const calendarProposalCache = new Map<string, Awaited<ReturnType<typeof prepareCalendarOperation>>>();
     // ── Build the user's current message ──────────────
@@ -810,6 +821,12 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
           canvasTurn.settle("question");
           return { text: collected || question.text, usage };
         }
+        // Launching the Planner ends the turn and hands the collected fields straight to Studio Planner.
+        const launched = canvasTurn?.plannerLaunch();
+        if (canvasTurn && launched) {
+          canvasTurn.settle("complete");
+          return { text: collected || `Got everything I need — opening Planner to build your plan for ${launched.title}.`, usage };
+        }
 
         response = await generateRichRound("followup");
         addUsage(response.usage);
@@ -1053,6 +1070,21 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
     // pages she found, the question she ended on) is kept after her words as fenced trailers.
     if (rich) aiResponseText = neutralizeMarkdownImages(aiResponseText);
     const finalCanvasTurn = canvasTurnForReply as CanvasTurn | null;
+    // Safety net: if the model echoed `[You asked the student: "..." (choices: ...)]` as plain text instead of calling `askStudent`,
+    // strip the leaked text and promote it into a real interactive question trailer + stream event.
+    if (rich && generationSucceeded && finalCanvasTurn && !finalCanvasTurn.question()) {
+      const rescued = rescueLeakedQuestion(aiResponseText);
+      if (rescued.question) {
+        aiResponseText = rescued.text || rescued.question.text;
+        finalCanvasTurn.call("askStudent", {
+          id: rescued.question.id,
+          question: rescued.question.text,
+          choices: rescued.question.choices,
+          allowFree: rescued.question.allowFree,
+        });
+        finalCanvasTurn.settle("question");
+      }
+    }
     const replyContent = rich && generationSucceeded && finalCanvasTurn
       ? attachCanvasTrailers(aiResponseText, { steps: finalCanvasTurn.steps(), question: finalCanvasTurn.question(), sources: finalCanvasTurn.sources() })
       : aiResponseText;
@@ -1079,9 +1111,35 @@ async function respond(req: NextRequest, stream?: ChatStreamSink) {
         await prisma.systemMessage.update({ where: { id: aiMessage.id }, data: { content: aiResponseText } });
       }
     }
-    const plannerHandoff = calendarPlanning && !pendingAction && generationSucceeded
-      ? preparePlannerHandoff({ message: messageText, history: normalizedHistory }) : undefined;
-    if (plannerHandoff) await prisma.systemMessage.update({ where: { id: aiMessage.id }, data: { content: attachPlannerHandoff(replyContent, plannerHandoff) } });
+    const rawLaunchedFields = generationSucceeded ? finalCanvasTurn?.plannerLaunch() ?? null : null;
+    // Defense-in-depth: never let model-hallucinated multi-line topics hijack Planner's verified syllabus lookup
+    // when the student asked for "whole syllabus" / "full course" without pasting their own topics, and respect "you pick" for Auto pace.
+    const recentUserText = normalizedHistory
+      .filter((turn) => turn.role === "user")
+      .slice(-8)
+      .map((turn) => turn.content ?? "");
+    const userPastedTopicList = recentUserText.some((txt) => txt.split(/\r?\n/).filter((l) => l.trim().length >= 3).length >= 2);
+    const userAskedWholeCourse = recentUserText.some((txt) => /\b(?:whole|entire|full|all)\s+(?:syllabus|course|curriculum|subject|paper)\b/i.test(txt));
+    const userAskedAutoPace = recentUserText.some((txt) => /\b(?:you pick|let sylvie pick|sylvie pick|auto(?: pace)?|up to you|whatever you recommend|you decide)\b/i.test(txt));
+    const launchedFields = rawLaunchedFields
+      ? {
+          ...rawLaunchedFields,
+          topics:
+            rawLaunchedFields.topics &&
+            !userPastedTopicList &&
+            userAskedWholeCourse &&
+            rawLaunchedFields.topics.split(/\r?\n/).filter((l) => l.trim()).length >= 2
+              ? null
+              : rawLaunchedFields.topics,
+          minutesPerDay: userAskedAutoPace ? null : rawLaunchedFields.minutesPerDay,
+        }
+      : null;
+    const plannerHandoff = launchedFields
+      ? prepareStructuredPlannerHandoff(launchedFields)
+      : calendarPlanning && !pendingAction && generationSucceeded
+        ? preparePlannerHandoff({ message: messageText, history: normalizedHistory })
+        : undefined;
+    if (plannerHandoff) await prisma.systemMessage.update({ where: { id: aiMessage.id }, data: { content: attachPlannerHandoff(aiMessage.content, plannerHandoff) } });
 
     // ── S4 reservation lifecycle: reserved BEFORE generation, refunded on
     //    failure/timeout/abort. Successful generations keep the charge. ──

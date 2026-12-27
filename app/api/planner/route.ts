@@ -1,11 +1,13 @@
 import { plannerRoute, readBody } from "@/lib/planner/server/http";
-import { listPlans } from "@/lib/planner/server/revisions";
 import { durablePlanner, requireDurablePlannerAdmission } from "@/lib/planner/v2/server/web";
 import { CanonicalIntentV2Schema, PLANNER_V2_ENVELOPE } from "@/lib/planner/v2/contracts";
+import { PlannerError } from "@/lib/planner/errors";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 export function GET(req: Request) {
-  return plannerRoute(req, userId => listPlans(userId, new URL(req.url).searchParams.get("before") ?? undefined));
+  return plannerRoute(req, async () => {
+    throw new PlannerError(410, "PLANNER_MODES_REMOVED");
+  });
 }
 
 export function POST(req: Request) {

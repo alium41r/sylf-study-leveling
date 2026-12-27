@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "../../components/AuthProvider";
-import { MessageSquare, CalendarDays, Lock, History, SquarePen } from "lucide-react";
+import { MessageSquare, CalendarDays, History, SquarePen } from "lucide-react";
 import SessionSidebar, { SystemChatSession } from "./SessionSidebar";
 import ConversationPanel from "./ConversationPanel";
 import PlannerTab from "./PlannerTab";
-import { QuotaInfo } from "../../components/AiPlannerPanel";
+import type { QuotaInfo } from "../../components/system/quota-types";
 import { fetchCachedJSON, invalidateClientCache } from "@/lib/client-data-cache";
 import { apiFetch } from "@/lib/api-transport";
 import { motion } from "framer-motion";
@@ -59,8 +59,7 @@ export function SystemScreen() {
   const [newChatVersion, setNewChatVersion] = useState(0);
 
   const [tab, setTab] = useState<WorkspaceTab>("conversation");
-  // Super Simple has no mode switcher: always show the conversation. Normal mode keeps the chosen tab.
-  const activeTab: WorkspaceTab = simple ? "conversation" : tab;
+  const activeTab: WorkspaceTab = tab;
   const [plannerHandoffState, setPlannerHandoff] = useState<{ userId: number | undefined; handoff: SylviePlannerHandoff | null }>(
     { userId: user?.id, handoff: null },
   );
@@ -366,15 +365,10 @@ export function SystemScreen() {
                 <span onClick={handleTitleClick} title="Sylvie AI">Sylvie</span>
               </h1>
 
-              {/* ─── Compact icon-first mode switcher ─── */}
-              <div className={styles.tabSwitcher} role="tablist" aria-label="Sylvie mode" data-simple-hide>
+              {/* ─── Compact icon-first mode switcher (available in both normal and mobile/simple mode) ─── */}
+              <div className={styles.tabSwitcher} role="tablist" aria-label="Sylvie mode">
                 {SYSTEM_TABS.map((tabItem) => {
                   const isActive = tab === tabItem.id;
-                  const locked =
-                    tabItem.id === "planner" &&
-                    !!plannerQuota &&
-                    !plannerQuota.unlimited &&
-                    (plannerQuota.remaining === 0 || plannerQuota.used >= (plannerQuota.limit ?? 0));
                   return (
                     <button
                       key={tabItem.id}
@@ -395,15 +389,6 @@ export function SystemScreen() {
                       )}
                       <span className="relative z-10 flex items-center gap-1">
                         {tabItem.icon}
-                        {tabItem.id === "planner" && plannerQuota && (
-                          <span
-                            className={`${styles.tabBadge} ${locked ? styles.tabBadgeLocked : ""}`}
-                            title={plannerQuota.unlimited ? "Unlimited plans" : "Free weekly plan"}
-                          >
-                            {locked && <Lock className="w-2 h-2" />}
-                            <span>{plannerQuota.unlimited ? "∞" : `${plannerQuota.used}/${plannerQuota.limit}`}</span>
-                          </span>
-                        )}
                       </span>
                     </button>
                   );
@@ -478,11 +463,16 @@ export function SystemScreen() {
             onSessionCreated={handleSessionCreated}
             onQuotaRefresh={() => fetchQuotas(true)}
             onOpenPlanner={() => setTab("planner")}
+            onPlannerHandoff={(handoff) => {
+              setPlannerHandoff({ userId: user?.id, handoff });
+              setTab("planner");
+            }}
           />
         ) : (
           <PlannerTab
-            key={`${user?.id ?? "signed-out"}:${plannerHandoff?.id ?? "planner-tab"}`}
+            key={user?.id ?? "signed-out"}
             handoff={plannerHandoff ?? undefined}
+            onHandoffConsumed={() => setPlannerHandoff({ userId: user?.id, handoff: null })}
             plannerQuota={plannerQuota}
             sessionId={activeSessionId}
             onQuotaRefresh={() => fetchQuotas(true)}

@@ -3,7 +3,7 @@ import { generateGeminiContent } from "@/lib/ai/providers/gemini-dispatch";
 import { z } from "zod";
 import { GEMINI_MODELS } from "@/lib/ai/config";
 import { extractJsonValue } from "@/lib/ai/json-extractor";
-import type { ExtractionResult } from "../research/contracts";
+import type { ExtractionResult } from "./types";
 
 /**
  * Read a syllabus outline out of a photograph or scan, via the vision model.

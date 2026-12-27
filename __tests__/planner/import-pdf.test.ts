@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { extractPdfText } from "@/lib/planner/import/pdf";
-import { RESEARCH_LIMITS } from "@/lib/planner/research/contracts";
+import { MAX_EXTRACTED_CHARS } from "@/lib/planner/import/types";
 
 const obj = (num: number, body: string): string => `${num} 0 obj\n${body}\nendobj\n`;
 
@@ -133,11 +133,11 @@ describe("extractPdfText", () => {
   });
 
   it("bounds extracted text and reports TEXT_LIMIT", async () => {
-    const longWord = "A".repeat(RESEARCH_LIMITS.extractedChars + 100);
+    const longWord = "A".repeat(MAX_EXTRACTED_CHARS + 100);
     const result = await extractPdfText(buildPdf([{ content: show(longWord) }]));
     expect(result.partial).toBe(true);
     expect(result.partialReason).toBe("TEXT_LIMIT");
-    expect(result.text).toHaveLength(RESEARCH_LIMITS.extractedChars);
+    expect(result.text).toHaveLength(MAX_EXTRACTED_CHARS);
   });
 
   it("admits an unreadable middle page as PAGES_UNREADABLE with gap-free ranges", async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { redactAddresses } from "@/lib/planner/research/redact";
+import { redactAddresses } from "@/lib/planner/studio/research";
 
 /**
  * The address scrub, and — more importantly — what it must not touch.

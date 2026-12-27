@@ -8,7 +8,7 @@
 // Reading one takes the trailers off the words (the screen never sees the JSON) and returns what they held, bounded again with the server's
 // own checks: an unknown status, a non-http(s) source or a malformed question is dropped, never repaired. A reply with no trailer comes back
 // exactly as it was. The same as Sylf Native's `readSylvieTrailers` (`native/packages/backend/src/sylvie-canvas.ts`).
-import { CANVAS_LIMITS, boundQuestionEvent, boundSourceEvent, boundStepEvent, oneLine, type CanvasQuestion, type CanvasStep, type SourceEvent, type StepEvent } from "../canvas-tools";
+import { CANVAS_LIMITS, boundQuestionEvent, boundSourceEvent, boundStepEvent, oneLine, rescueLeakedQuestion, type CanvasQuestion, type CanvasStep, type SourceEvent, type StepEvent } from "../canvas-tools";
 
 export type SylvieStep = CanvasStep;
 export type SylvieQuestion = CanvasQuestion;
@@ -38,7 +38,14 @@ export function mergeStep(steps: readonly SylvieStep[], raw: StepEvent): SylvieS
 }
 
 export function readSylvieTrailers(content: string): SylvieTrailers {
-  if (typeof content !== "string" || !content.includes("sylf-")) return { content: typeof content === "string" ? content : "", steps: [], question: null, sources: [] };
+  if (typeof content !== "string") return { content: "", steps: [], question: null, sources: [] };
+  if (!content.includes("sylf-")) {
+    if (content.includes("[You asked the student:")) {
+      const rescued = rescueLeakedQuestion(content);
+      if (rescued.question) return { content: rescued.text, steps: [], question: rescued.question, sources: [] };
+    }
+    return { content, steps: [], question: null, sources: [] };
+  }
   let steps: SylvieStep[] = [];
   let question: SylvieQuestion | null = null;
   let sources: SylvieSource[] = [];
@@ -69,5 +76,13 @@ export function readSylvieTrailers(content: string): SylvieTrailers {
     }
     return "";
   });
-  return { content: words.replace(/\n{3,}/g, "\n\n").trim(), steps, question, sources };
+  let cleanWords = words.replace(/\n{3,}/g, "\n\n").trim();
+  if (!question && cleanWords.includes("[You asked the student:")) {
+    const rescued = rescueLeakedQuestion(cleanWords);
+    if (rescued.question) {
+      cleanWords = rescued.text;
+      question = rescued.question;
+    }
+  }
+  return { content: cleanWords, steps, question, sources };
 }

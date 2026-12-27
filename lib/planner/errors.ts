@@ -1,6 +1,6 @@
 export class PlannerError extends Error {
   constructor(
-    public status: 400 | 401 | 404 | 409 | 422 | 429 | 503,
+    public status: 400 | 401 | 404 | 409 | 410 | 422 | 429 | 503,
     public code: string,
     /**
      * An optional bounded payload the surface needs in order to act.

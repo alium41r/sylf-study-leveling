@@ -83,9 +83,7 @@ import { monthDates } from "@/lib/calendar/dates";
 import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
-import StudentPlannerScreen from "@/app/components/planner/student/StudentPlannerScreen";
 import { ShopScreen } from "@/app/shop/components/ShopScreen";
-import { AiPlannerModal } from "@/app/components/AiPlannerModal";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
 import GoalsScreen from "@/app/goals/components/GoalsScreen";
 import { clearClientCache } from "@/lib/client-data-cache";
@@ -363,64 +361,6 @@ describe("Phase 6 Bug Fixes", () => {
     });
   });
 
-  describe("4. /planner single capabilities + workspace mount fetch", () => {
-    it("waits for AuthProvider resolution and fires capabilities + workspace only once on mount", async () => {
-      authState.user = null;
-      authState.isLoading = true;
-
-      const fetchSpy = vi.spyOn(global, "fetch").mockImplementation(async (input) => {
-        const url = String(input);
-        if (url.includes("/api/planner/capabilities")) {
-          return new Response(
-            JSON.stringify({
-              timezone: "UTC",
-              today: "2026-12-03",
-              restDays: [],
-              subjects: [],
-              studentWorkspace: { enabled: true },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
-          );
-        }
-        if (url.includes("/api/planner/workspace")) {
-          return new Response(
-            JSON.stringify({
-              plans: [],
-              next: null,
-              readiness: {
-                enabled: true,
-                ready: true,
-                reason: null,
-                profile: "student-preview-v3",
-              },
-            }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
-          );
-        }
-        return new Response(JSON.stringify({}), { status: 200 });
-      });
-
-      const { rerender } = render(<StudentPlannerScreen />);
-      expect(fetchSpy).not.toHaveBeenCalled();
-
-      // Simulate AuthProvider finishing /api/user/stats
-      authState.user = { id: 12, username: "sung_jinwoo", timezone: "UTC" };
-      authState.isLoading = false;
-      rerender(<StudentPlannerScreen />);
-
-      await screen.findByLabelText("Plan name");
-
-      const capabilityCalls = fetchSpy.mock.calls.filter(([input]) =>
-        String(input).includes("/api/planner/capabilities")
-      );
-      const workspaceCalls = fetchSpy.mock.calls.filter(([input]) =>
-        String(input).includes("/api/planner/workspace")
-      );
-      expect(capabilityCalls).toHaveLength(1);
-      expect(workspaceCalls).toHaveLength(1);
-    });
-  });
-
   describe("5. /calendar deduped month fetch", () => {
     it("resolves only the active month for month grids and both months for cross-month weeks", () => {
       // December 2026 month grid spans 2026-11-29 .. 2027-01-02 (3 calendar months)
@@ -536,15 +476,6 @@ describe("Phase 6 Bug Fixes", () => {
           /\bbg-zinc-900\/80\b|\bbg-(blue|purple|amber|rose)-950\/60\b/
         );
       }
-    });
-
-    it("AiPlannerModal uses bg-bg-overlay instead of hardcoded bg-black/70", () => {
-      const { container } = render(
-        <AiPlannerModal isOpen onClose={vi.fn()} />
-      );
-      const backdrop = container.querySelector(".bg-bg-overlay");
-      expect(backdrop).not.toBeNull();
-      expect(container.querySelector(".bg-black\\/70")).toBeNull();
     });
   });
 });

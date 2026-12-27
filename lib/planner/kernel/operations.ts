@@ -244,12 +244,18 @@ export function applyOperations(input: WorkModel, ops: readonly Op[], ctx: Apply
         const goalDue = goal ? model.goals.find((g) => g.key === goal)?.due ?? null : null;
         const sizes = normalizeSizes(op.est, op.chunk);
         const key = ctx.newKey("item", id);
+        const sanitizeCopy = (value: string | null): string | null => {
+          if (!value || ctx.source !== "model") return value;
+          return /\b(?:fully understand|completely master|feel confident|100%\s*ready|guarantee\s+(?:an?\s+)?(?:A\*?|pass|top))\b/i.test(value)
+            ? "Check key ideas from memory and work through practice questions."
+            : value;
+        };
         const item: WorkItem = {
           key, goal, title, kind: (ITEM_KINDS as readonly string[]).includes(String(op.kind)) ? (op.kind as ItemKind) : "learn", subject, topics,
           est: sizes.est, chunk: sizes.chunk, earliest: earliest && earliest < ctx.today ? null : earliest, due: due ?? (goalDue && goalDue >= ctx.today ? goalDue : null), after,
           load: clampInt(op.load, 1, 3, 2) as Load, method: (METHODS as readonly string[]).includes(String(op.method)) ? (op.method as Method) : "learn",
           source: ctx.source, confidence: typeof op.confidence === "number" ? Math.max(0, Math.min(1, op.confidence)) : 0.7, done: 0, status: "open", questId: null,
-          firstStep: clean(op.first_step, 160) || null, note: clean(op.note, 140) || null,
+          firstStep: clean(op.first_step, 160) || null, note: sanitizeCopy(clean(op.note, 140) || null),
         };
         model.items.push(item);
         if (hasCycle(model.items)) { model.items.pop(); fail(index, op, "CYCLE", `after creates a dependency cycle through ${id}`); return; }

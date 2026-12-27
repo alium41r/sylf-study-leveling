@@ -1,12 +1,32 @@
 import "server-only";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
 import { calculateQuestRewards, calculateRecommendedDifficulty } from "@/lib/difficulty-engine";
-import { DateKeySchema } from "../contracts";
 import { weekday } from "../dates";
 import { PlannerError } from "../errors";
-import { transaction } from "./core";
+
+const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+async function transaction<T>(userId: number, run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(73641, ${userId}::int)::text`;
+        return run(tx);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 5000, timeout: 15000 });
+    } catch (err) {
+      const error = err as { code?: string; meta?: { target?: string[]; code?: string; driverAdapterError?: { cause?: { originalCode?: string; constraint?: { fields?: string[] } } } } };
+      const sqlState = error?.meta?.code ?? error?.meta?.driverAdapterError?.cause?.originalCode;
+      const uniqueFields = error.meta?.target ?? error?.meta?.driverAdapterError?.cause?.constraint?.fields ?? [];
+      const plannerIdentityRace = error?.code === "P2002" && uniqueFields.some(field => /creationKey|operationKey|confirmationKey|sequence/.test(field));
+      const retryable = plannerIdentityRace || error?.code === "P2034" || (error?.code === "P2010" && ["40001", "40P01"].includes(String(sqlState)));
+      if (retryable && attempt < 2) continue;
+      if (retryable) throw new PlannerError(409, "CONCURRENT_CHANGE");
+      throw err;
+    }
+  }
+}
 
 // Preflights provide useful responses. SQL triggers are the authoritative race backstop.
 export async function assertNoLinkedQuests(userId: number, where: Prisma.QuestWhereInput = {}, tx: Prisma.TransactionClient = prisma) {

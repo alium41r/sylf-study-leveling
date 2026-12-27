@@ -570,6 +570,7 @@ function placeDay(ctx: Ctx, day: SnapshotDay, dayIdx: number, demandsByKey: Map<
       if (!adjacent) continue;
       s += 4;
       if (other.item.subject === piece.item.subject && other.item.kind === "practice" && piece.item.kind === "practice") s -= 12;
+      if (other.item.load === 3 && piece.item.load === 3) s -= 8;
     }
     for (const block of fixedOnDay) if (Math.abs(block.end - start) <= settings.breakMinutes + 5 || Math.abs(start + piece.minutes - block.start) <= settings.breakMinutes + 5) s += 4;
     return s - (start - settings.dayStart) / 120;

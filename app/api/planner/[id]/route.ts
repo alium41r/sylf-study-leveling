@@ -1,16 +1,14 @@
 import { plannerRoute, readBody } from "@/lib/planner/server/http";
-import { getPlanDetail } from "@/lib/planner/server/revisions";
 import { durablePlanner, isDurablePlannerRequest, requireDurablePlannerAdmission } from "@/lib/planner/v2/server/web";
 import { CanonicalIntentV2Schema, PLANNER_V2_ENVELOPE, DurableIdV2Schema } from "@/lib/planner/v2/contracts";
+import { PlannerError } from "@/lib/planner/errors";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 export function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return plannerRoute(req, async userId => {
     const id = (await ctx.params).id;
-    if (isDurablePlannerRequest(req)) {
-      return durablePlanner().workspace.read(userId, DurableIdV2Schema.parse(id));
-    }
-    return getPlanDetail(userId, id);
+    if (!isDurablePlannerRequest(req)) throw new PlannerError(410, "PLANNER_MODES_REMOVED");
+    return durablePlanner().workspace.read(userId, DurableIdV2Schema.parse(id));
   });
 }
 

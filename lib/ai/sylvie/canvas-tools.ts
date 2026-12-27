@@ -17,6 +17,7 @@
 // marked searching or reading by the server, and failed with a reason when nothing it tried worked.
 import type { NormalizedTool } from "../providers/types";
 import { canonicalUrl, hostOf } from "@/lib/planner/research/search/url";
+import { SylviePlannerFieldsSchema, type SylviePlannerFields } from "./planner-bridge";
 import type { WorkspaceTool } from "./workspace-context";
 
 /**
@@ -232,9 +233,61 @@ export const CANVAS_TOOLS: NormalizedTool[] = [
     },
   },
 ];
-export const CANVAS_TOOL_NAMES: ReadonlySet<string> = new Set(CANVAS_TOOLS.map((tool) => tool.name));
-/** The website's chat surface has no Workspace, so it is offered every display tool except `openWindow`. */
-export const CHAT_TOOLS: NormalizedTool[] = CANVAS_TOOLS.filter((tool) => tool.name !== "openWindow");
+const LAUNCH_PLANNER_TOOL: NormalizedTool = {
+  name: "launchPlanner",
+  description:
+    "Send collected study-plan details to Sylf's Planner, fill in its fields, and start generating a draft plan for the student to accept or reject. Call this ONLY after asking short clarifying questions one at a time (including exam board for multi-board qualifications like A-Level/GCSE/IGCSE/IB). NEVER invent syllabus topics when the student wants the whole syllabus — leave topics empty so Planner fetches and double-checks the verified official syllabus. Ends your reply.",
+  parameters: {
+    type: "object",
+    properties: {
+      title: {
+        ...stringField,
+        description:
+          "Concise subject, board, and exam/course name (e.g. 'CIE A-Level Further Maths (9231) — Further Mechanics', 'AP Physics 1'). Include the exam board when known.",
+      },
+      preset: {
+        type: "string",
+        enum: ["auto", "exam", "course", "mastery", "skill", "assignment", "reading"],
+        description: "Kind of plan: exam, course, mastery, skill, assignment, reading, or auto.",
+      },
+      due: {
+        ...stringField,
+        description: "Optional deadline or exam date in YYYY-MM-DD format (computed from today's date), or empty string if none.",
+      },
+      minutesPerDay: {
+        type: "integer",
+        description: "Daily study target in minutes (15 to 480) ONLY if the student chose a specific amount; pass 0 if they said 'you pick', 'auto', or 'let Sylvie pick'.",
+      },
+      topics: {
+        ...stringField,
+        description: "ONLY set if the student explicitly pasted/listed their own topics OR asked for a specific subset (e.g. 'First 3 chapters', 'Chapters 1-3'). LEAVE EMPTY ('') for 'whole syllabus' or 'full course' — NEVER guess or invent syllabus topics.",
+      },
+      weak: {
+        ...stringField,
+        description: "Optional weak spots or focus areas the student mentioned, comma-separated. Empty string if none.",
+      },
+      level: {
+        ...stringField,
+        description: "Exam board, qualification, and syllabus/course code when known (e.g. 'CIE A-Level 9231', 'Edexcel A-Level', 'IB HL', 'AP').",
+      },
+      notes: {
+        ...stringField,
+        description: "Optional extra preferences the student stated (paper format, target grade, scope). Empty string if none.",
+      },
+    },
+    required: ["title"],
+  },
+};
+
+export const CANVAS_TOOL_NAMES: ReadonlySet<string> = new Set([
+  ...CANVAS_TOOLS.map((tool) => tool.name),
+  LAUNCH_PLANNER_TOOL.name,
+]);
+/** The website's chat surface has no Workspace, so it is offered every display tool except `openWindow`, plus `launchPlanner`. */
+export const CHAT_TOOLS: NormalizedTool[] = [
+  ...CANVAS_TOOLS.filter((tool) => tool.name !== "openWindow"),
+  LAUNCH_PLANNER_TOOL,
+];
 
 export type CanvasOutcome = "complete" | "question" | "proposal" | "cut";
 export interface CanvasTurn {
@@ -244,6 +297,8 @@ export interface CanvasTurn {
   settle(outcome: CanvasOutcome): void;
   steps(): CanvasStep[];
   question(): CanvasQuestion | null;
+  /** Structured planner fields when Sylvie called `launchPlanner` to populate and generate a plan. */
+  plannerLaunch(): SylviePlannerFields | null;
   /** What she found and read this turn, kept with her reply. */
   sources(): SourceEvent[];
   /** Something happened worth keeping if the turn is cut short. */
@@ -268,6 +323,7 @@ export interface CanvasTurn {
 export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map() }: { documents?: ReadonlyMap<string, WorkspaceTool> } = {}): CanvasTurn {
   const steps = new Map<string, CanvasStep>();
   let question: CanvasQuestion | null = null;
+  let launchedPlanner: SylviePlannerFields | null = null;
   let events = 0;
   const found: SourceEvent[] = [];
   /** How each researched step's current research (its searching, or its reading) went: it fails only when nothing it tried worked. */
@@ -336,6 +392,44 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     if (!bounded) return { error: "Give the question an id and one sentence." };
     question = bounded;
     return { ok: true, note: "The student sees your question now. End your reply: their answer comes as the next message." };
+  };
+
+  const launchPlanner = (args: Record<string, unknown>) => {
+    if (launchedPlanner) return { ok: true, note: "Already launching Planner with your fields." };
+    const title = oneLine(args.title, 200);
+    if (title.length < 2) return { error: "Provide a short title (at least 2 characters) for the study plan." };
+    const presetRaw = typeof args.preset === "string" ? args.preset.trim().toLowerCase() : "auto";
+    const validPresets = ["auto", "exam", "course", "mastery", "skill", "assignment", "reading"] as const;
+    const preset = (validPresets as readonly string[]).includes(presetRaw)
+      ? (presetRaw as SylviePlannerFields["preset"])
+      : "auto";
+    const dueRaw = typeof args.due === "string" ? args.due.trim() : "";
+    const due = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
+    const minsRaw = typeof args.minutesPerDay === "number" && Number.isFinite(args.minutesPerDay)
+      ? Math.round(args.minutesPerDay)
+      : null;
+    const minutesPerDay = minsRaw && minsRaw >= 15 ? Math.min(480, minsRaw) : null;
+    const multiLine = (v: unknown, max: number) =>
+      typeof v === "string"
+        ? v.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, max) || null
+        : null;
+    const candidate: SylviePlannerFields = {
+      title,
+      preset,
+      due,
+      minutesPerDay,
+      topics: multiLine(args.topics, 4000),
+      weak: oneLine(args.weak, 400) || null,
+      level: oneLine(args.level, 200) || null,
+      notes: multiLine(args.notes, 2000),
+    };
+    const parsed = SylviePlannerFieldsSchema.safeParse(candidate);
+    if (!parsed.success) return { error: "Could not validate the plan fields. Keep title concise and due date as YYYY-MM-DD." };
+    launchedPlanner = parsed.data;
+    return {
+      ok: true,
+      note: "Opening Planner, filling these fields, and generating a draft plan for the student to accept or reject. End your reply with one brief confirmation sentence.",
+    };
   };
 
   const openWindow = (args: Record<string, unknown>) => {
@@ -409,6 +503,7 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
       if (name === "updateStep") return updateStep(args);
       if (name === "askStudent") return askStudent(args);
       if (name === "openWindow") return openWindow(args);
+      if (name === "launchPlanner") return launchPlanner(args);
       return { error: "This tool is not available for the current request." };
     },
     settle(outcome) {
@@ -426,8 +521,9 @@ export function createCanvasTurn(emit: CanvasEmit | null, { documents = new Map(
     },
     steps: () => [...steps.values()].map((step) => ({ ...step })),
     question: () => (question ? { ...question, choices: [...question.choices] } : null),
+    plannerLaunch: () => (launchedPlanner ? { ...launchedPlanner } : null),
     sources: () => found.map((source) => ({ ...source })),
-    started: () => steps.size > 0 || question !== null || found.length > 0,
+    started: () => steps.size > 0 || question !== null || launchedPlanner !== null || found.length > 0,
   };
 }
 
@@ -548,6 +644,31 @@ export function recordCanvasAnswer(content: string, id: string, answer: string):
   if (!question || question.id !== id || question.answer) return null;
   const words = oneLine(answer, CANVAS_LIMITS.answer) || "(a picture)";
   return content.replace(QUESTION_TRAILER, ["```sylf-question", JSON.stringify({ ...question, answer: words }), "```"].join("\n"));
+}
+
+const LEAKED_QUESTION = /\s*\[You asked the student:\s*"([^"]+)"(?:\s*\(choices:\s*([^)]+)\))?[^\]]*\]/i;
+
+/**
+ * Safety net: if the model mimics the history notation `[You asked the student: "..." (choices: ...)]`
+ * as plain text instead of calling `askStudent`, strip the leaked bracket from prose and rescue it
+ * into a real interactive `CanvasQuestion` so the UI always renders clickable choice buttons.
+ */
+export function rescueLeakedQuestion(raw: string): { text: string; question: CanvasQuestion | null } {
+  const match = LEAKED_QUESTION.exec(raw);
+  if (!match) return { text: raw, question: null };
+  const questionText = oneLine(match[1], CANVAS_LIMITS.question);
+  const rawChoices = (match[2] ?? "")
+    .split(/\s*[;,]\s*/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  const cleanedText = raw.replace(LEAKED_QUESTION, "").replace(/\n{3,}/g, "\n\n").trim();
+  const bounded = boundQuestionEvent({
+    id: slug(questionText.split(/\s+/).slice(0, 3).join("-")) || "question",
+    text: questionText,
+    choices: rawChoices,
+    allowFree: true,
+  });
+  return { text: cleanedText, question: bounded };
 }
 
 /**

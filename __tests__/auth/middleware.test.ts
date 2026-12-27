@@ -9,6 +9,59 @@ describe("Phase 2: Next.js Edge Middleware Route Guards", () => {
     vi.restoreAllMocks();
   });
 
+  it("redirects unauthenticated request from / to /login", async () => {
+    const req = new NextRequest("http://localhost:3000/");
+    const res = await middleware(req);
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
+  });
+
+  it("clears an invalid session cookie when redirecting / to /login", async () => {
+    const req = new NextRequest("http://localhost:3000/", {
+      headers: { cookie: "hunter_token=not-a-valid-jwt" },
+    });
+    const res = await middleware(req);
+
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
+    expect(res.headers.get("set-cookie") ?? "").toContain("hunter_token=;");
+  });
+
+  it("redirects authenticated user with completed onboarding from / to /dashboard", async () => {
+    const token = await signToken({
+      userId: 1,
+      email: "test@system.dev",
+      username: "tester",
+      hasCompletedOnboarding: true,
+    });
+
+    const req = new NextRequest("http://localhost:3000/", {
+      headers: { cookie: `hunter_token=${token}` },
+    });
+
+    const res = await middleware(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/dashboard");
+  });
+
+  it("redirects authenticated user with incomplete onboarding from / to /onboarding", async () => {
+    const token = await signToken({
+      userId: 2,
+      email: "fresh@system.dev",
+      username: "fresh_user",
+      hasCompletedOnboarding: false,
+    });
+
+    const req = new NextRequest("http://localhost:3000/", {
+      headers: { cookie: `hunter_token=${token}` },
+    });
+
+    const res = await middleware(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost:3000/onboarding");
+  });
+
   it("redirects unauthenticated request from /dashboard to /login", async () => {
     const req = new NextRequest("http://localhost:3000/dashboard");
     const res = await middleware(req);

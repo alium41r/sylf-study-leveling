@@ -87,6 +87,7 @@ export async function proxy(request: NextRequest) {
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
 
   let session: AuthTokenPayload | null = null;
+  let hadInvalidToken = false;
   if (token) {
     try {
       const secret = getAuthSecret();
@@ -100,6 +101,7 @@ export async function proxy(request: NextRequest) {
     } catch {
       // Token is expired or invalid — clear it so the user isn't trapped
       session = null;
+      hadInvalidToken = true;
       if (isGuestRoute) {
         // Let them access the login/register page and clear the bad cookie
         const response = NextResponse.next();
@@ -114,8 +116,22 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 2. Unauthenticated User Accessing Protected Area
+  const isRootRoute = pathname === "/" && !isPrelaunchMode();
+
+  // 2. Unauthenticated User Accessing Root or Protected Area
   if (!session) {
+    if (isRootRoute) {
+      const response = NextResponse.redirect(new URL("/login", request.url));
+      if (hadInvalidToken) {
+        response.cookies.set({
+          name: AUTH_COOKIE_NAME,
+          value: "",
+          maxAge: 0,
+          path: "/",
+        });
+      }
+      return response;
+    }
     if (isProtectedRoute || isOnboardingRoute) {
       const redirectUrl = new URL("/login", request.url);
       if (pathname !== "/dashboard" && pathname !== "/") {
@@ -126,8 +142,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 3. Authenticated User Accessing Guest Routes (/login, /register)
-  if (isGuestRoute) {
+  // 3. Authenticated User Accessing Root or Guest Routes (/login, /register)
+  if (isRootRoute || isGuestRoute) {
     const destination = session.hasCompletedOnboarding === false ? "/onboarding" : "/dashboard";
     return NextResponse.redirect(new URL(destination, request.url));
   }

@@ -164,6 +164,15 @@
   overflow: hidden;
 }
 
+/* Only the fixed-height 2-column split scrolls inside its panes; full-page goal detail scrolls the document naturally. */
+.mobileSplit [data-pane-body] {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
 /* Override GoalsPane's horizontal phone carousel so goals stack vertically inside the left vertical column. */
 .mobileSplitLeft [data-goal-id] {
   flex: none !important;
@@ -412,10 +421,9 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  min-height: calc(
-    100dvh - 3rem - var(--mobile-bottom-nav-height, 56px) - env(safe-area-inset-top, 0px) -
-      env(safe-area-inset-bottom, 0px) - 5.25rem
-  );
+  height: auto;
+  overflow: visible;
+  padding-bottom: 24px;
 }
 
 .mobileBackBtn {
@@ -441,15 +449,19 @@
 }
 
 .mobileDetailPane {
-  flex: 1 1 auto;
   min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  display: block;
+  overflow: visible;
 }
 
 .mobileDetailPane > * {
-  flex: 1 1 auto;
+  height: auto !important;
+  overflow: visible !important;
+}
+
+.mobileDetailPane [data-pane-body] {
+  overflow: visible !important;
+  overscroll-behavior: auto !important;
 }
 
 /* ── First run ──────────────────────────────────────────────────────────── */

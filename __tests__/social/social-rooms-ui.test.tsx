@@ -1035,7 +1035,7 @@ describe("Social Rooms UI & Interactions", () => {
     ];
 
     renderSocialWorkspace();
-    const mainStage = await screen.findByRole("main", { name: "Your people" });
+    const mainStage = await screen.findByRole("region", { name: "Your people" });
 
     // Live study timer & populated roster (zero TargetPixelCompanion)
     // "Studying now" hero lists studying friends (Elena only); roster cards are everything else.
@@ -1097,7 +1097,7 @@ describe("Social Rooms UI & Interactions", () => {
     expect(backButtons).toHaveLength(1);
     fireEvent.click(backButtons[0]);
 
-    expect(await screen.findByRole("main", { name: "Your people" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Your people" })).toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/Type a message/i)).not.toBeInTheDocument();
   });
 

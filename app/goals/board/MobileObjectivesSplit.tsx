@@ -7,15 +7,17 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, ListTodo, Plus } from "lucide-react";
+import { resolveGoalColor } from "@/lib/goal-theme";
 import { GoalDetailPane } from "./GoalDetailPane";
 import { GoalsPane } from "./GoalsPane";
 import { StandalonePane } from "./StandalonePane";
+import { isFinishedQuest } from "./model";
 import type { BoardQuest, GoalWithQuests, Selection, WeeklyQuest, WriteResult } from "./types";
 import styles from "./Board.module.css";
 
-const SPLIT_GOALS_FOCUS = 0.75; // 3:1 Goals : Standalone
-const SPLIT_STANDALONE_FOCUS = 0.25; // 1:3 Goals : Standalone
+const SPLIT_GOALS_FOCUS = 0.75; // 3:1 Goals (left) : Standalone (right)
+const SPLIT_STANDALONE_FOCUS = 0.25; // 1:3 Goals (left) : Standalone (right)
 
 export interface MobileObjectivesSplitProps {
   today: string;
@@ -45,9 +47,9 @@ export interface MobileObjectivesSplitProps {
 
 /**
  * Mobile (< 768px) Objectives layout:
- * - Two vertically stacked sections in a 3:1 default ratio (75% Goals, 25% minimized Standalone quests).
- * - Draggable / tappable / keyboard-operable middle divider that shifts up to 1:3 (25% Goals, 75% Standalone).
- * - Tapping any goal expands that goal's quests full-page with an "All goals" back button.
+ * - Two side-by-side vertical sections in a 3:1 default ratio (75% Goals left, 25% minimized Standalone right).
+ * - Draggable / tappable / keyboard-operable middle vertical border that shifts to 1:3 (25% Goals, 75% Standalone).
+ * - Tapping any goal expands that goal's quests across the entire Objectives page with an "All goals" back button.
  */
 export function MobileObjectivesSplit({
   today,
@@ -80,6 +82,8 @@ export function MobileObjectivesSplit({
   );
   const [isResizing, setIsResizing] = useState(false);
 
+  const focusGoals = useCallback(() => setSplitRatio(SPLIT_GOALS_FOCUS), []);
+  const focusStandalone = useCallback(() => setSplitRatio(SPLIT_STANDALONE_FOCUS), []);
   const toggleSplit = useCallback(() => {
     setSplitRatio((prev) => (prev >= 0.5 ? SPLIT_STANDALONE_FOCUS : SPLIT_GOALS_FOCUS));
   }, []);
@@ -90,10 +94,10 @@ export function MobileObjectivesSplit({
       const container = splitContainerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      if (rect.height <= 0) return;
+      if (rect.width <= 0) return;
 
       const pointerId = event.pointerId;
-      const startY = event.clientY;
+      const startX = event.clientX;
       let dragged = false;
       let latestRatio = splitRatio;
 
@@ -107,12 +111,12 @@ export function MobileObjectivesSplit({
 
       const onMove = (moveEvent: PointerEvent) => {
         if (moveEvent.pointerId !== pointerId) return;
-        if (!dragged && Math.abs(moveEvent.clientY - startY) < 6) return;
+        if (!dragged && Math.abs(moveEvent.clientX - startX) < 6) return;
         if (!dragged) {
           dragged = true;
           setIsResizing(true);
         }
-        const raw = (moveEvent.clientY - rect.top) / rect.height;
+        const raw = (moveEvent.clientX - rect.left) / rect.width;
         latestRatio = Math.min(SPLIT_GOALS_FOCUS, Math.max(SPLIT_STANDALONE_FOCUS, raw));
         setSplitRatio(latestRatio);
       };
@@ -144,10 +148,10 @@ export function MobileObjectivesSplit({
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         toggleSplit();
-      } else if (event.key === "ArrowUp") {
+      } else if (event.key === "ArrowLeft") {
         event.preventDefault();
         setSplitRatio((prev) => Math.max(SPLIT_STANDALONE_FOCUS, Math.round((prev - 0.1) * 100) / 100));
-      } else if (event.key === "ArrowDown") {
+      } else if (event.key === "ArrowRight") {
         event.preventDefault();
         setSplitRatio((prev) => Math.min(SPLIT_GOALS_FOCUS, Math.round((prev + 0.1) * 100) / 100));
       }
@@ -191,38 +195,89 @@ export function MobileObjectivesSplit({
 
   const goalsFocused = splitRatio >= 0.5;
   const pct = Math.round(splitRatio * 100);
+  const openStandalone = standalone.filter((q) => !isFinishedQuest(q));
 
   return (
     <div
       ref={splitContainerRef}
       className={styles.mobileSplit}
       data-testid="mobile-objectives-split"
+      data-orientation="vertical"
       data-resizing={isResizing ? "true" : undefined}
       data-split-mode={goalsFocused ? "goals" : "standalone"}
     >
+      {/* Left vertical column: Goals (75% default -> 25% minimized) */}
       <div
-        className={styles.mobileSplitTop}
-        style={{ flexBasis: `${pct}%` }}
+        className={styles.mobileSplitLeft}
+        style={{ flexGrow: pct }}
         data-testid="mobile-goals-section"
+        data-ratio={pct}
+        data-minimized={!goalsFocused ? "true" : undefined}
       >
-        <GoalsPane
-          selecting={selecting}
-          selection={selection}
-          onToggleGoal={onToggleGoal}
-          onToggleQuest={onToggleQuest}
-          today={today}
-          goals={goals}
-          openGoalId={null}
-          onOpenGoal={onOpenGoal}
-          onNewGoal={onNewGoal}
-          onDropQuests={onDropQuests}
-        />
+        {goalsFocused ? (
+          <GoalsPane
+            selecting={selecting}
+            selection={selection}
+            onToggleGoal={onToggleGoal}
+            onToggleQuest={onToggleQuest}
+            today={today}
+            goals={goals}
+            openGoalId={null}
+            onOpenGoal={onOpenGoal}
+            onNewGoal={onNewGoal}
+            onDropQuests={onDropQuests}
+          />
+        ) : (
+          <div className={styles.mobileRail} data-testid="mobile-goals-minimized">
+            <button
+              type="button"
+              className={styles.mobileRailHead}
+              onClick={focusGoals}
+              aria-label="Expand goals section"
+            >
+              <Flag size={14} className={styles.mobileRailIcon} aria-hidden="true" />
+              <span className={styles.mobileRailTitle}>Goals</span>
+              <span className={styles.mobileRailCount}>{goals.length}</span>
+            </button>
+            <div className={styles.mobileRailList}>
+              {goals.map((goal) => {
+                const theme = resolveGoalColor(goal.color);
+                return (
+                  <button
+                    key={goal.id}
+                    type="button"
+                    className={styles.mobileRailItem}
+                    style={{ borderLeftColor: theme.base }}
+                    onClick={() => onOpenGoal(goal.id)}
+                    title={goal.title}
+                  >
+                    <span className={styles.mobileRailItemTitle}>{goal.title}</span>
+                    <span className={styles.mobileRailItemMeta}>
+                      {goal.completed}/{goal.total}
+                    </span>
+                  </button>
+                );
+              })}
+              {goals.length === 0 && (
+                <button
+                  type="button"
+                  className={styles.mobileRailEmptyBtn}
+                  onClick={onNewGoal}
+                  aria-label="New goal"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* Middle vertical border / drag handle */}
       <div
         role="separator"
         tabIndex={0}
-        aria-orientation="horizontal"
+        aria-orientation="vertical"
         aria-label="Resize goals and standalone quests"
         aria-valuemin={25}
         aria-valuemax={75}
@@ -232,38 +287,86 @@ export function MobileObjectivesSplit({
         onPointerDown={handleDividerPointerDown}
         onKeyDown={handleDividerKeyDown}
       >
-        <span className={styles.mobileDividerPill} aria-hidden="true" />
-        <span className={styles.mobileDividerHint}>
-          {goalsFocused ? (
-            <>
-              <ChevronUp size={13} aria-hidden="true" />
-              <span>Pull up for standalone</span>
-            </>
-          ) : (
-            <>
-              <ChevronDown size={13} aria-hidden="true" />
-              <span>Pull down for goals</span>
-            </>
-          )}
+        <span className={styles.mobileDividerLine} aria-hidden="true" />
+        <span className={styles.mobileDividerHandle} aria-hidden="true">
+          {goalsFocused ? <ChevronLeft size={12} /> : <ChevronRight size={12} />}
         </span>
       </div>
 
-      <div className={styles.mobileSplitBottom} data-testid="mobile-standalone-section">
-        <StandalonePane
-          selecting={selecting}
-          selection={selection}
-          onToggleGoal={onToggleGoal}
-          onToggleQuest={onToggleQuest}
-          today={today}
-          busyQuestIds={busyQuestIds}
-          onComplete={onComplete}
-          onEditQuest={onEditQuest}
-          quests={standalone}
-          weekly={weekly}
-          onQuickAdd={(title) => onQuickAdd(title, null)}
-          onNewQuest={() => onNewQuest(null)}
-          onDropQuests={(ids) => onDropQuests(ids, null)}
-        />
+      {/* Right vertical column: Standalone quests (25% minimized default -> 75% expanded) */}
+      <div
+        className={styles.mobileSplitRight}
+        style={{ flexGrow: 100 - pct }}
+        data-testid="mobile-standalone-section"
+        data-ratio={100 - pct}
+        data-minimized={goalsFocused ? "true" : undefined}
+      >
+        {!goalsFocused ? (
+          <StandalonePane
+            selecting={selecting}
+            selection={selection}
+            onToggleGoal={onToggleGoal}
+            onToggleQuest={onToggleQuest}
+            today={today}
+            busyQuestIds={busyQuestIds}
+            onComplete={onComplete}
+            onEditQuest={onEditQuest}
+            quests={standalone}
+            weekly={weekly}
+            onQuickAdd={(title) => onQuickAdd(title, null)}
+            onNewQuest={() => onNewQuest(null)}
+            onDropQuests={(ids) => onDropQuests(ids, null)}
+          />
+        ) : (
+          <div className={styles.mobileRail} data-testid="mobile-standalone-minimized">
+            <button
+              type="button"
+              className={styles.mobileRailHead}
+              onClick={focusStandalone}
+              aria-label="Expand standalone quests section"
+            >
+              <ListTodo size={14} className={styles.mobileRailIcon} aria-hidden="true" />
+              <span className={styles.mobileRailTitle}>Quests</span>
+              <span className={styles.mobileRailCount}>{openStandalone.length}</span>
+            </button>
+            <button
+              type="button"
+              className={styles.mobileRailAddBtn}
+              onClick={() => onNewQuest(null)}
+              aria-label="Add standalone quest"
+              title="Add standalone quest"
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>Add</span>
+            </button>
+            <div className={styles.mobileRailList}>
+              {standalone.map((quest) => {
+                const done = isFinishedQuest(quest);
+                return (
+                  <button
+                    key={quest.id}
+                    type="button"
+                    className={styles.mobileRailItem}
+                    data-done={done ? "true" : undefined}
+                    onClick={focusStandalone}
+                    title={quest.title}
+                  >
+                    <span className={styles.mobileRailItemTitle}>{quest.title}</span>
+                  </button>
+                );
+              })}
+              {standalone.length === 0 && (
+                <button
+                  type="button"
+                  className={styles.mobileRailEmptyText}
+                  onClick={focusStandalone}
+                >
+                  Tap or pull left
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -125,10 +125,11 @@
   min-width: 0;
 }
 
-/* ── Mobile 2-Section Resizable Split (3:1 Goals / Standalone <-> 1:3) ─── */
+/* ── Mobile 2-Column Vertical Resizable Split (3:1 Goals / Standalone <-> 1:3) ── */
 .mobileSplit {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: stretch;
   height: calc(
     100dvh - 3rem - var(--mobile-bottom-nav-height, 56px) - env(safe-area-inset-top, 0px) -
       env(safe-area-inset-bottom, 0px) - 5.25rem
@@ -138,55 +139,53 @@
   overflow: hidden;
 }
 
-.mobileSplitTop,
-.mobileSplitBottom {
+.mobileSplitLeft,
+.mobileSplitRight {
+  flex-basis: 0;
+  flex-shrink: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  transition: flex-basis 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: flex-grow 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.mobileSplit[data-resizing="true"] .mobileSplitTop,
-.mobileSplit[data-resizing="true"] .mobileSplitBottom {
+.mobileSplit[data-resizing="true"] .mobileSplitLeft,
+.mobileSplit[data-resizing="true"] .mobileSplitRight {
   transition: none;
 }
 
-.mobileSplitTop {
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-
-.mobileSplitBottom {
-  flex: 1 1 0;
-}
-
-.mobileSplitTop > *,
-.mobileSplitBottom > * {
+.mobileSplitLeft > *,
+.mobileSplitRight > * {
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-/* Keep the minimized 25% pane crisp and scannable without wasted vertical padding. */
-.mobileSplit[data-split-mode="goals"] .mobileSplitBottom header,
-.mobileSplit[data-split-mode="standalone"] .mobileSplitTop header {
-  min-height: 40px;
-  padding: 6px 12px;
+/* Override GoalsPane's horizontal phone carousel so goals stack vertically inside the left vertical column. */
+.mobileSplitLeft [data-goal-id] {
+  flex: none !important;
+  width: 100%;
 }
 
+.mobileSplitLeft :global([class*="list"]) {
+  flex-direction: column !important;
+  margin: 0 !important;
+  padding: 2px 0 8px !important;
+  overflow-x: visible !important;
+  scroll-snap-type: none !important;
+}
+
+/* Vertical middle border & drag handle between the two vertical sections */
 .mobileDivider {
-  flex: 0 0 auto;
+  position: relative;
+  flex: 0 0 18px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 36px;
-  padding: 4px 0;
-  cursor: row-resize;
+  cursor: col-resize;
   touch-action: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -198,29 +197,214 @@
   border-radius: var(--aloft-radius-md);
 }
 
-.mobileDividerPill {
-  width: 40px;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--aloft-line-strong, var(--border-active));
-  transition: background-color 140ms ease, width 140ms ease;
+.mobileDividerLine {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--aloft-border-color, var(--border-subtle));
+  transition: background-color 140ms ease;
 }
 
-.mobileSplit[data-resizing="true"] .mobileDividerPill,
-.mobileDivider:active .mobileDividerPill {
-  width: 56px;
+.mobileDividerHandle {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  background: var(--surface-1);
+  color: var(--text-muted);
+  box-shadow: var(--aloft-shadow-plane, 0 2px 6px rgb(0 0 0 / 0.14));
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.mobileSplit[data-resizing="true"] .mobileDividerLine,
+.mobileDivider:active .mobileDividerLine {
   background: var(--accent-primary);
 }
 
-.mobileDividerHint {
+.mobileSplit[data-resizing="true"] .mobileDividerHandle,
+.mobileDivider:active .mobileDividerHandle {
+  border-color: var(--accent-primary);
+  background: var(--accent-primary-dim);
+  color: var(--accent-text, var(--accent-primary));
+  transform: scale(1.06);
+}
+
+/* Compact vertical rail used when either vertical section is minimized to 25% */
+.mobileRail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 8px 6px;
+  background: var(--surface-1);
+  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg);
+  overflow: hidden;
+}
+
+.mobileRailHead {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--aloft-radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--aloft-font-interface);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobileRailHead:active {
+  background: var(--surface-2);
+}
+
+.mobileRailIcon {
+  color: var(--accent-text, var(--accent-primary));
+}
+
+.mobileRailTitle {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileRailCount {
+  font-family: var(--aloft-font-instrument, var(--aloft-font-interface));
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.mobileRailAddBtn {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 4px;
+  border-radius: var(--aloft-radius-control, 8px);
+  border: 1px dashed var(--aloft-border-color, var(--border-subtle));
+  background: transparent;
+  color: var(--text-secondary);
   font-family: var(--aloft-font-interface);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.mobileRailAddBtn:active {
+  border-color: var(--accent-primary);
+  color: var(--accent-text, var(--accent-primary));
+}
+
+.mobileRailList {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.mobileRailList::-webkit-scrollbar {
+  display: none;
+}
+
+.mobileRailItem {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 6px;
+  border-radius: var(--aloft-radius-md, 8px);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  border-left: 3px solid var(--accent-primary);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: var(--aloft-font-interface);
+  cursor: pointer;
+}
+
+.mobileRailItem[data-done="true"] {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.mobileRailItemTitle {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.mobileRailItemMeta {
+  font-family: var(--aloft-font-instrument, var(--aloft-font-interface));
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.mobileRailEmptyBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  border-radius: var(--aloft-radius-md);
+  border: 1px dashed var(--aloft-border-color, var(--border-subtle));
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.mobileRailEmptyText {
+  width: 100%;
+  padding: 12px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--aloft-font-interface);
+  font-size: 10px;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
 }
 
 .mobileDetailView {

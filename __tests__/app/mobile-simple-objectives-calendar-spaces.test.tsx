@@ -301,32 +301,55 @@ describe("Mobile Social bottom nav & Space switching navigation", () => {
   });
 });
 
-describe("Mobile Objectives 2-section resizable layout & goal drill-in", () => {
-  it("renders Goals (3:1) and Standalone quests with a resizable divider that toggles to 1:3, and drills full-page into a tapped goal", () => {
+describe("Mobile Objectives 2-column vertical resizable layout & goal drill-in", () => {
+  it("renders side-by-side vertical Goals (3:1) and minimized Standalone rail with a vertical divider pullable to 1:3, and drills full-page into a tapped goal", () => {
     mockMatchMedia(true);
     render(<GoalsScreen />);
 
     const split = screen.getByTestId("mobile-objectives-split");
+    expect(split).toHaveAttribute("data-orientation", "vertical");
     expect(split).toHaveAttribute("data-split-mode", "goals");
 
     const goalsSection = screen.getByTestId("mobile-goals-section");
-    expect(goalsSection.style.flexBasis).toBe("75%");
+    const standaloneSection = screen.getByTestId("mobile-standalone-section");
+    expect(goalsSection).toHaveAttribute("data-ratio", "75");
+    expect(standaloneSection).toHaveAttribute("data-ratio", "25");
+    expect(screen.getByTestId("mobile-standalone-minimized")).toBeInTheDocument();
 
     const divider = screen.getByTestId("mobile-objectives-divider");
+    expect(divider).toHaveAttribute("aria-orientation", "vertical");
     expect(divider).toHaveAttribute("aria-valuenow", "75");
 
-    // Keyboard Enter (or tapping divider) flips 3:1 -> 1:3 so Standalone gets attention.
-    fireEvent.keyDown(divider, { key: "Enter" });
-    expect(split).toHaveAttribute("data-split-mode", "standalone");
-    expect(goalsSection.style.flexBasis).toBe("25%");
-    expect(divider).toHaveAttribute("aria-valuenow", "25");
+    // Dragging the vertical divider horizontally to the left shifts 3:1 -> 1:3 so Standalone expands to 75%.
+    split.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 360,
+        bottom: 600,
+        width: 360,
+        height: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    fireEvent.pointerDown(divider, { pointerId: 1, button: 0, clientX: 270, clientY: 200, pointerType: "touch" });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 90, clientY: 200 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 90, clientY: 200 });
 
-    // Tapping a goal opens its quests across the entire Objectives page.
+    expect(split).toHaveAttribute("data-split-mode", "standalone");
+    expect(goalsSection).toHaveAttribute("data-ratio", "25");
+    expect(standaloneSection).toHaveAttribute("data-ratio", "75");
+    expect(divider).toHaveAttribute("aria-valuenow", "25");
+    expect(screen.getByTestId("mobile-goals-minimized")).toBeInTheDocument();
+    expect(screen.getByText("Read chapter 3")).toBeInTheDocument();
+
+    // Tapping a goal (even from the minimized left vertical rail) opens its quests across the entire Objectives page.
     fireEvent.click(screen.getByText("Master Calculus"));
     expect(screen.getByTestId("mobile-goal-detail-view")).toBeInTheDocument();
     expect(screen.getByText("Integration practice")).toBeInTheDocument();
 
-    // Tapping "All goals" returns to the 2-section split view.
+    // Tapping "All goals" returns to the 2-column vertical split view.
     fireEvent.click(screen.getByTestId("mobile-goals-back-btn"));
     expect(screen.getByTestId("mobile-objectives-split")).toBeInTheDocument();
   });

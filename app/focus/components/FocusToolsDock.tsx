@@ -389,7 +389,7 @@ export default function FocusToolsDock({
     };
   }, [isExpanded, handleClosePanel]);
 
-  // Keep the dock fully on-screen
+  // Keep the dock fully on-screen and clear of the top focus session bar
   const clampDock = useCallback(() => {
     const el = dockRef.current;
     if (!el) return;
@@ -403,6 +403,22 @@ export default function FocusToolsDock({
     else if (r.left < margin) nx = margin;
     if (r.bottom > ih - margin) ny = ih - r.height - margin;
     else if (r.top < margin) ny = margin;
+
+    const sessionBar = document.querySelector<HTMLElement>('[data-timer-obstacle="session-bar"]');
+    if (sessionBar) {
+      const bar = sessionBar.getBoundingClientRect();
+      const pad = 12;
+      const overlapsX = nx < bar.right + pad && nx + r.width > bar.left - pad;
+      const overlapsY = ny < bar.bottom + pad && ny + r.height > bar.top - pad;
+      if (overlapsX && overlapsY) {
+        if (bar.left - r.width - pad >= margin) {
+          nx = Math.max(margin, bar.left - r.width - pad);
+        } else {
+          ny = Math.min(ih - r.height - margin, bar.bottom + pad);
+        }
+      }
+    }
+
     if (Math.abs(nx - r.left) > 0.5 || Math.abs(ny - r.top) > 0.5) {
       setDockPosition({ x: Math.round(nx), y: Math.round(ny) });
     }
@@ -513,7 +529,7 @@ export default function FocusToolsDock({
               transition={{ type: "spring", damping: 26, stiffness: 380 }}
               className={`absolute ${isNearTop ? "top-full mt-2.5" : "bottom-full mb-2.5"} ${
                 isNearLeft ? "left-0" : "right-0"
-              } w-[300px] sm:w-[325px] rounded-2xl liquid-glass-dock p-3 sm:p-3.5 shadow-2xl border border-white/15 backdrop-blur-2xl flex flex-col gap-2.5 z-50`}
+              } w-[336px] sm:w-[376px] rounded-2xl liquid-glass-dock p-3 sm:p-3.5 shadow-2xl border border-white/15 backdrop-blur-2xl flex flex-col gap-2.5 z-50`}
               role="dialog"
               aria-label="Tool Island"
               onPointerDown={(e) => e.stopPropagation()}
@@ -603,7 +619,7 @@ export default function FocusToolsDock({
                           <span className="absolute -top-1 -left-1 w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
                         )}
                       </div>
-                      <span className="text-[11px] font-bold font-sans uppercase tracking-wider text-text-primary truncate max-w-full leading-tight">
+                      <span className="text-[11px] font-semibold font-sans tracking-normal text-text-primary whitespace-nowrap leading-tight">
                         {item.label}
                       </span>
                       {isMinimized ? (
@@ -664,12 +680,12 @@ export default function FocusToolsDock({
                           }
                           aria-label={dimControl.isDimActive ? "Dim screen on" : "Dim screen off"}
                           aria-pressed={dimControl.isDimActive}
-                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
+                          className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                             dimControl.isDimActive
                               ? "bg-cyan-500/20 text-cyan-200 border-cyan-400/50 shadow-sm"
                               : dimControl.isLightMode
                               ? "liquid-glass-dock-btn hover:text-text-primary"
-                              : "bg-white/[0.02] text-text-muted/40 border-white/[0.04] cursor-not-allowed opacity-40"
+                              : "bg-white/[0.04] text-text-secondary border-white/10 cursor-not-allowed opacity-65"
                           }`}
                         >
                           {dimControl.isDimActive ? (
@@ -697,12 +713,12 @@ export default function FocusToolsDock({
                           }
                           aria-label={keepAwakeControl.isActive ? "Keep screen on" : "Keep screen off"}
                           aria-pressed={keepAwakeControl.isActive}
-                          className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
+                          className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider ${
                             keepAwakeControl.isActive
                               ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50 shadow-sm"
                               : keepAwakeControl.isSupported
                               ? "liquid-glass-dock-btn hover:text-text-primary"
-                              : "bg-white/[0.02] text-text-muted/40 border-white/[0.04] cursor-not-allowed opacity-40"
+                              : "bg-white/[0.04] text-text-secondary border-white/10 cursor-not-allowed opacity-65"
                           }`}
                         >
                           <Power className={`w-3.5 h-3.5 ${keepAwakeControl.isActive ? "text-emerald-300" : "opacity-70"}`} />

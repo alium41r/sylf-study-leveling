@@ -58,6 +58,15 @@ export const SYNTHETIC_CLASSIC_CATEGORY: FocusBackgroundCategoryClient = {
   backgrounds: [],
 };
 
+export function formatBackdropDisplayName(rawName: string | null | undefined, fallback = "Untitled"): string {
+  const trimmed = String(rawName ?? "").trim();
+  if (!trimmed) return fallback;
+  if (trimmed === trimmed.toLowerCase()) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  }
+  return trimmed;
+}
+
 export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCatalog> {
   try {
     const res = await fetch("/api/focus-backgrounds");
@@ -84,7 +93,7 @@ export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCata
               .map((bg: any) => ({
                 id: Number(bg.id),
                 categoryId: Number(bg.categoryId),
-                name: String(bg.name || "Untitled"),
+                name: formatBackdropDisplayName(bg.name),
                 storagePath: String(bg.storagePath || ""),
                 viewport: normalizeBackdropViewport(bg.viewport),
                 width: Number(bg.width) || 1920,

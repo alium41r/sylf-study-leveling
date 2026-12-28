@@ -646,7 +646,8 @@ function doFetch(
       // otherwise React StrictMode unmount cleanup aborts the in-flight fetch for the remounted caller.
       const fetchInit: RequestInit = canDedupeCanonical && init?.signal
         ? (() => {
-            const { signal: _signal, ...rest } = init;
+            const rest: RequestInit = { ...init };
+            delete rest.signal;
             return rest;
           })()
         : (init ?? {});

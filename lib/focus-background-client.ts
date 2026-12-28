@@ -74,11 +74,13 @@ export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCata
       throw new Error(`Catalog API responded with HTTP ${res.status}`);
     }
 
-    const data = await res.json();
-    const rawCategories: any[] = Array.isArray(data?.categories) ? data.categories : [];
+    const data = (await res.json()) as { categories?: unknown };
+    const rawCategories: Record<string, unknown>[] = Array.isArray(data?.categories)
+      ? data.categories.filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object")
+      : [];
 
     const categories: FocusBackgroundCategoryClient[] = rawCategories
-      .filter((cat) => cat && cat.isActive !== false)
+      .filter((cat) => cat.isActive !== false)
       .map((cat) => ({
         id: Number(cat.id) || 0,
         slug: String(cat.slug || ""),
@@ -89,11 +91,14 @@ export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCata
         isActive: true,
         backgrounds: Array.isArray(cat.backgrounds)
           ? cat.backgrounds
-              .filter((bg: any) => bg && bg.isActive !== false)
-              .map((bg: any) => ({
+              .filter(
+                (bg): bg is Record<string, unknown> =>
+                  Boolean(bg) && typeof bg === "object" && (bg as Record<string, unknown>).isActive !== false
+              )
+              .map((bg) => ({
                 id: Number(bg.id),
                 categoryId: Number(bg.categoryId),
-                name: formatBackdropDisplayName(bg.name),
+                name: formatBackdropDisplayName(typeof bg.name === "string" ? bg.name : undefined),
                 storagePath: String(bg.storagePath || ""),
                 viewport: normalizeBackdropViewport(bg.viewport),
                 width: Number(bg.width) || 1920,

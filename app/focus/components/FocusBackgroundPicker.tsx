@@ -108,7 +108,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
     [userCustomBackgrounds, currentViewport]
   );
   // Check auth state
-  let authUser: any = null;
+  let authUser: ReturnType<typeof useAuth>["user"] = null;
   try {
     const auth = useAuth();
     authUser = auth?.user ?? null;

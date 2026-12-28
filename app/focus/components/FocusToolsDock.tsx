@@ -136,7 +136,6 @@ export default function FocusToolsDock({
     minimizedTools,
     dockedTools,
     restoreTool,
-    focusTool,
     isMultiToolMode,
     toggleMultiToolMode,
     openTool,

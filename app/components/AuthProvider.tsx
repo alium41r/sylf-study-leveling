@@ -320,8 +320,8 @@ export function AuthProvider({
       pathname === "/register" ||
       pathname === "/forgot-password" ||
       pathname === "/reset-password";
-    if (isGuestAuthRoute && !cachedEntry && !initialUser) {
-      setIsLoading(false);
+    if (isGuestAuthRoute && !cachedEntry && !initialUser?.id) {
+      queueMicrotask(() => { if (!cancelled) setIsLoading(false); });
     } else if (!cachedEntry || cachedEntry.stale) {
       void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
     }

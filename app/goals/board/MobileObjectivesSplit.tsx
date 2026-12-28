@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -81,6 +82,13 @@ export function MobileObjectivesSplit({
     initialStandaloneFocus ? SPLIT_STANDALONE_FOCUS : SPLIT_GOALS_FOCUS
   );
   const [isResizing, setIsResizing] = useState(false);
+
+  // Land at the top when drilling into a goal so the back button and quest list start in view.
+  useEffect(() => {
+    if (goalDetailOpen && typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, [goalDetailOpen, openGoal?.id]);
 
   const focusGoals = useCallback(() => setSplitRatio(SPLIT_GOALS_FOCUS), []);
   const focusStandalone = useCallback(() => setSplitRatio(SPLIT_STANDALONE_FOCUS), []);

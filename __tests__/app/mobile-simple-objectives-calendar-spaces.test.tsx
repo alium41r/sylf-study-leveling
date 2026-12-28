@@ -1,4 +1,6 @@
 import React from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { SuperSimpleCard } from "@/app/settings/appearance/components/SuperSimpleCard";
@@ -352,6 +354,35 @@ describe("Mobile Objectives 2-column vertical resizable layout & goal drill-in",
     // Tapping "All goals" returns to the 2-column vertical split view.
     fireEvent.click(screen.getByTestId("mobile-goals-back-btn"));
     expect(screen.getByTestId("mobile-objectives-split")).toBeInTheDocument();
+  });
+
+  it("allows scrolling freely through all quests inside mobile goal detail without a Pane overscroll trap", () => {
+    mockMatchMedia(true);
+    const manyQuests = Array.from({ length: 12 }, (_, i) => sampleQuest(100 + i, 1, `Quest item ${i + 1}`));
+    boardMock.board.goals = [
+      {
+        ...sampleGoal,
+        quests: manyQuests,
+        total: manyQuests.length,
+        open: manyQuests.length,
+      },
+    ];
+    boardMock.board.quests = [...manyQuests, ...boardMock.board.standalone];
+
+    render(<GoalsScreen />);
+    fireEvent.click(screen.getByText("Master Calculus"));
+
+    const detail = screen.getByTestId("mobile-goal-detail-view");
+    expect(detail).toBeInTheDocument();
+    // Expand all quests via "Show all 12" and confirm the last quest is rendered cleanly.
+    fireEvent.click(within(detail).getByRole("button", { name: "Show all 12" }));
+    expect(within(detail).getByText("Quest item 12")).toBeInTheDocument();
+
+    // Ensure Pane.module.css base .body does not trap mobile document scrolling with overscroll-behavior: contain.
+    const paneCss = readFileSync(join(process.cwd(), "app/goals/board/Pane.module.css"), "utf8");
+    const baseSection = paneCss.split("@container board")[0];
+    expect(baseSection).not.toContain("overscroll-behavior: contain");
+    expect(baseSection).not.toContain("overflow-y: auto");
   });
 });
 

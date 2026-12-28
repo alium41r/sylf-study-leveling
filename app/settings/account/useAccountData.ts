@@ -95,6 +95,7 @@ export function useAccountData(userId: number | undefined) {
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
@@ -104,7 +105,7 @@ export function useAccountData(userId: number | undefined) {
     return () => {
       active = false;
     };
-  }, [loadConnections, loadSessions]);
+  }, [userId, loadConnections, loadSessions]);
 
   const [privacyLoaded, setPrivacyLoaded] = useState(false);
   useEffect(() => {

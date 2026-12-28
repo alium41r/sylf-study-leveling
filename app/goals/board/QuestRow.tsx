@@ -59,7 +59,7 @@ export function QuestRow({ quest, draggable, today, busyQuestIds, selecting, sel
 
   const xp = (
     <span className={styles.xp}>
-      <span aria-hidden="true">+{quest.xpReward}</span>
+      <span aria-hidden="true">+{quest.xpReward} XP</span>
       <span className="sr-only">{quest.xpReward} XP</span>
     </span>
   );

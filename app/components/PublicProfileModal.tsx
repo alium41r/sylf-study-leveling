@@ -583,7 +583,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || confirmModal.isOpen) return;
-      if (mode === "customize" && isEffectiveSelf) {
+      if (mode === "customize" && isEffectiveSelf && Boolean(dossier && !dossier.isRestricted)) {
         setMode("view");
       } else {
         closeProfile();
@@ -591,7 +591,7 @@ function PublicProfileModalBody({ username }: { username: string }) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [closeProfile, confirmModal.isOpen, mode, isEffectiveSelf, setMode]);
+  }, [closeProfile, confirmModal.isOpen, mode, isEffectiveSelf, dossier, setMode]);
 
   const handleCogInvest = async (key: string) => {
     if (cogBusy) return;

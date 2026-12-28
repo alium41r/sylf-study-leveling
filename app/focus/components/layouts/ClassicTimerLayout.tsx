@@ -68,9 +68,9 @@ const ClassicClockDigits = memo(function ClassicClockDigits({
       data-simple-digits
       className={`${
         density === "compact"
-          ? "text-5xl xs:text-6xl sm:text-7xl"
-          : "text-5xl xs:text-6xl sm:text-7xl md:text-8xl"
-      } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none max-w-full ${
+          ? "text-4xl xs:text-5xl sm:text-6xl"
+          : "text-4xl xs:text-5xl sm:text-6xl md:text-[4.75rem]"
+      } font-medium font-sans tracking-tight tabular-nums leading-none whitespace-nowrap my-1 select-none max-w-full ${
         hasScenicBackdrop ? "text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]" : "text-[var(--text-primary)]"
       } text-center`}
       style={{
@@ -290,8 +290,8 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
       data-simple-dock
       className={`relative flex flex-col items-center text-center ${
         density === "compact"
-          ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[400px]"
-          : "px-5 py-3.5 sm:px-7 sm:py-5 max-w-[390px] xs:max-w-[430px] sm:max-w-[480px] md:max-w-[500px]"
+          ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[420px]"
+          : "px-5 py-3.5 sm:px-7 sm:py-5 max-w-[390px] xs:max-w-[440px] sm:max-w-[500px] md:max-w-[540px]"
       } rounded-2xl sm:rounded-3xl ${
         hasScenicBackdrop
           ? "bg-black/30 backdrop-blur-[6px] backdrop-saturate-[160%] border border-white/[0.12] text-white"

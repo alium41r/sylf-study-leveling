@@ -58,6 +58,15 @@ export const SYNTHETIC_CLASSIC_CATEGORY: FocusBackgroundCategoryClient = {
   backgrounds: [],
 };
 
+export function formatBackdropDisplayName(rawName: string | null | undefined, fallback = "Untitled"): string {
+  const trimmed = String(rawName ?? "").trim();
+  if (!trimmed) return fallback;
+  if (trimmed === trimmed.toLowerCase()) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  }
+  return trimmed;
+}
+
 export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCatalog> {
   try {
     const res = await fetch("/api/focus-backgrounds");
@@ -65,34 +74,39 @@ export async function fetchFocusBackgroundCatalog(): Promise<FocusBackgroundCata
       throw new Error(`Catalog API responded with HTTP ${res.status}`);
     }
 
-    const data = await res.json();
-    const rawCategories: any[] = Array.isArray(data?.categories) ? data.categories : [];
+    const data = (await res.json()) as { categories?: unknown };
+    const rawCategories: Record<string, unknown>[] = Array.isArray(data?.categories)
+      ? data.categories.filter((c): c is Record<string, unknown> => Boolean(c) && typeof c === "object")
+      : [];
 
     const categories: FocusBackgroundCategoryClient[] = rawCategories
-      .filter((cat) => cat && cat.isActive !== false)
+      .filter((cat) => cat.isActive !== false)
       .map((cat) => ({
         id: Number(cat.id) || 0,
         slug: String(cat.slug || ""),
         name: String(cat.name || ""),
         description: cat.description ? String(cat.description) : null,
-        layoutKey: normalizeLayoutKey(cat.layoutKey),
+        layoutKey: normalizeLayoutKey(typeof cat.layoutKey === "string" ? cat.layoutKey : undefined),
         sortOrder: Number(cat.sortOrder) || 0,
         isActive: true,
         backgrounds: Array.isArray(cat.backgrounds)
           ? cat.backgrounds
-              .filter((bg: any) => bg && bg.isActive !== false)
-              .map((bg: any) => ({
+              .filter(
+                (bg): bg is Record<string, unknown> =>
+                  Boolean(bg) && typeof bg === "object" && (bg as Record<string, unknown>).isActive !== false
+              )
+              .map((bg) => ({
                 id: Number(bg.id),
                 categoryId: Number(bg.categoryId),
-                name: String(bg.name || "Untitled"),
+                name: formatBackdropDisplayName(typeof bg.name === "string" ? bg.name : undefined),
                 storagePath: String(bg.storagePath || ""),
-                viewport: normalizeBackdropViewport(bg.viewport),
+                viewport: normalizeBackdropViewport(typeof bg.viewport === "string" ? bg.viewport : undefined),
                 width: Number(bg.width) || 1920,
                 height: Number(bg.height) || 1080,
                 aspectRatio: Number(bg.aspectRatio) || 1.7778,
                 focalX: typeof bg.focalX === "number" ? bg.focalX : 0.5,
                 focalY: typeof bg.focalY === "number" ? bg.focalY : 0.5,
-                timerPosition: normalizeTimerPosition(bg.timerPosition),
+                timerPosition: normalizeTimerPosition(typeof bg.timerPosition === "string" ? bg.timerPosition : undefined),
                 sortOrder: Number(bg.sortOrder) || 0,
                 isActive: true,
                 publicUrl: String(bg.publicUrl || ""),

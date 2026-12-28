@@ -31,7 +31,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  padding: 1.5rem 1rem 3rem;
+  padding: 1rem 1rem 2rem;
   color: var(--ink);
   font-family: var(--aloft-font-instrument);
   color-scheme: dark;
@@ -112,17 +112,17 @@
   background: var(--surface);
   border: 1px solid var(--subtle-line);
   border-radius: var(--aloft-radius-xl);
-  padding: 1.5rem;
+  padding: 1.25rem;
   box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.15rem;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 @media (min-width: 640px) {
   .stepCard {
-    padding: 2.25rem;
+    padding: 1.75rem 2rem;
   }
 }
 

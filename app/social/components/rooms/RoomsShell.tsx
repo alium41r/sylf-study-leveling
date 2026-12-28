@@ -748,8 +748,7 @@ export function RoomsShell({
   ) : null;
 
   const stageElement = (
-    <main
-      aria-label={stageTitle}
+    <div
       className={`${styles.stagePanelWrap} ${
         classicLike || isJoined
           ? styles.stagePanelJoined
@@ -757,7 +756,7 @@ export function RoomsShell({
       }`}
     >
       {stageNode}
-    </main>
+    </div>
   );
 
   // ─── Mobile Shell (< 768px) ─────────────────────────────────────────────

@@ -257,7 +257,7 @@ function RegisterForm() {
               {usernameMsg}
             </p>
             <p id="username-hint" className={styles.fieldHint}>
-              3–20 characters. Letters, numbers, and underscores.
+              3–20 characters. Lowercase letters, numbers, and underscores.
             </p>
           </div>
 

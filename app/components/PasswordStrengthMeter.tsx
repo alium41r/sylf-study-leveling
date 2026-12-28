@@ -30,13 +30,13 @@ export function getPasswordStrength(password: string): {
 
   // Short passwords under 6 characters are always weak
   if (password.length < 6 || points <= 2) {
-    return { score: 1, label: "Weak Protocol", colorVar: "var(--accent-red)" };
+    return { score: 1, label: "Weak", colorVar: "var(--accent-red)" };
   } else if (points === 3) {
-    return { score: 2, label: "Fair Defense", colorVar: "var(--accent-gold)" };
+    return { score: 2, label: "Fair", colorVar: "var(--accent-gold)" };
   } else if (points === 4) {
-    return { score: 3, label: "Good Encryption", colorVar: "var(--accent-gold)" };
+    return { score: 3, label: "Good", colorVar: "var(--accent-gold)" };
   } else {
-    return { score: 4, label: "Monarch Security", colorVar: "var(--accent-green)" };
+    return { score: 4, label: "Strong", colorVar: "var(--accent-green)" };
   }
 }
 
@@ -66,7 +66,7 @@ export default function PasswordStrengthMeter({ password }: PasswordStrengthMete
 
       {/* ─── Label & Hint ──────────────────────────────────── */}
       <div className="flex items-center justify-between text-[0.65rem] font-sans uppercase tracking-widest">
-        <span style={{ color: "var(--text-muted)" }}>Security Protocol</span>
+        <span style={{ color: "var(--text-muted)" }}>Password strength</span>
         <span className="font-bold transition-colors duration-300" style={{ color: colorVar }}>
           {label}
         </span>

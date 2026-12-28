@@ -47,7 +47,7 @@ export function AuthSplitLayout({
         >
           <div className={styles.floatingFormContainer}>{children}</div>
           <p className={styles.formFootnote}>
-            A calmer place to study. A little more you.
+            Quiet focus, steady progress.
           </p>
         </section>
         <StudyIslandScene attention={attention} greeting={greeting} />

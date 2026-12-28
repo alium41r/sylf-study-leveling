@@ -191,9 +191,14 @@ function CollectionContent() {
   });
   const backgroundTile = (background: Background, personal: boolean): Tile => {
     const image = background.signedUrl || background.publicUrl;
+    const rawName = (background.name || "").trim();
+    const displayName =
+      rawName && rawName === rawName.toLowerCase()
+        ? rawName.charAt(0).toUpperCase() + rawName.slice(1)
+        : rawName || "Untitled";
     return {
       key: `${personal ? "mine" : "official"}:${background.id}`,
-      name: background.name,
+      name: displayName,
       art: image ? { kind: "image", src: image } : { kind: "icon", icon: ImageIcon },
       chips: [personal ? "Personal" : "Shared"],
       wide: true,

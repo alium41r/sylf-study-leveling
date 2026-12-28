@@ -86,7 +86,7 @@ export function Reward({ reward }: { reward: RewardDef }) {
       ) : (
         <Zap size={16} aria-hidden="true" />
       )}
-      {reward.amount.toLocaleString()}
+      {reward.amount.toLocaleString()} {name}
     </span>
   );
 }

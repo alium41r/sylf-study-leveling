@@ -537,7 +537,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
         )}
 
         {/* ─── Right Detail Pane ──────────────────────────────── */}
-        <main className={styles.detail}>
+        <section aria-label="Settings detail" className={styles.detail}>
           <motion.div
             key={activeTab}
             variants={reducedMotion ? fadeVariants : tabContentVariants}
@@ -620,7 +620,7 @@ function SettingsModalBody(props: SocialSettingsModalProps & { titleId: string }
               </button>
             </div>
           )}
-        </main>
+        </section>
       </div>
     </>
   );

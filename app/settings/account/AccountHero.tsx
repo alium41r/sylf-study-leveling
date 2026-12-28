@@ -82,13 +82,9 @@ export function AccountHero({
           )}
         </Ring>
         <div className={styles.ringSide}>
-          {known ? (
-            <span className={styles.ringText}>
-              Security
-            </span>
-          ) : state === "pending" ? (
-            <span className={`sylf-shimmer ${styles.ringPlaceholder}`} aria-hidden="true" />
-          ) : null}
+          <span className={styles.ringText}>
+            Security
+          </span>
           {state === "error" ? (
             <Button size="small" onClick={onRetry}>
               Retry
@@ -97,6 +93,8 @@ export function AccountHero({
             <Button size="small" variant="emphasis" onClick={() => onOpen(next.sheet)}>
               {next.label}
             </Button>
+          ) : state === "pending" ? (
+            <span className="text-xs text-text-muted">Checking…</span>
           ) : null}
         </div>
       </HubCard>

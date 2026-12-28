@@ -454,7 +454,9 @@ export function YourPeopleStage({
         {friends.length === 0 ? (
           <p className={styles.emptyFriendsCopy}>
             <SimpleSwap simple={<>No friends yet</>}>
-              No friends yet. Add someone by username, or accept a request below.
+              {requests.length > 0
+                ? "No friends yet. Add someone by username, or accept a request above."
+                : "No friends yet. Add someone by username to get started."}
             </SimpleSwap>
           </p>
         ) : (

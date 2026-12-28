@@ -601,7 +601,7 @@ describe("Social Rooms UI & Interactions", () => {
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Focus Room" })).not.toBeInTheDocument();
     expect(
-      screen.getByText("No friends yet. Add someone by username, or accept a request below.")
+      screen.getByText("No friends yet. Add someone by username to get started.")
     ).toBeInTheDocument();
   });
 

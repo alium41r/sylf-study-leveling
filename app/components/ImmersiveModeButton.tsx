@@ -48,11 +48,14 @@ export function ImmersiveModeButton({
 
   const Icon = isExit ? Minimize2 : Maximize2;
 
+  const hasHiddenClass = /\bhidden\b/.test(className);
+  const displayClass = hasHiddenClass ? "" : "inline-flex ";
+
   const getVariantClasses = (): string => {
     switch (variant) {
       case "mobile-bar":
         return [
-          "inline-flex items-center justify-center h-7 w-7 rounded-full border transition-all duration-150 shrink-0",
+          `${displayClass}items-center justify-center h-7 w-7 rounded-full border transition-all duration-150 shrink-0`,
           isExit
             ? "border-accent-primary/45 bg-accent-primary/15 text-accent-text shadow-[0_0_10px_var(--accent-primary-dim)]"
             : "border-border-subtle bg-surface-raised/85 text-text-secondary hover:text-text-primary hover:border-border-default",
@@ -60,7 +63,7 @@ export function ImmersiveModeButton({
 
       case "chat-header":
         return [
-          "inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors shrink-0",
+          `${displayClass}items-center justify-center w-8 h-8 rounded-lg border transition-colors shrink-0`,
           isExit
             ? "border-accent-primary/40 bg-accent-primary/12 text-accent-text"
             : "border-transparent text-text-muted hover:text-text-primary hover:bg-surface-hover",
@@ -68,7 +71,7 @@ export function ImmersiveModeButton({
 
       case "focus-bar":
         return [
-          "inline-flex items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-150 shrink-0 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0",
+          `${displayClass}items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all duration-150 shrink-0 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0`,
           isExit
             ? "bg-accent-primary/15 text-accent-text border border-accent-primary/35"
             : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/70 border border-transparent",
@@ -76,7 +79,7 @@ export function ImmersiveModeButton({
 
       case "focus-party":
         return [
-          "inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl backdrop-blur-md border transition-all text-xs font-medium shrink-0",
+          `${displayClass}items-center justify-center gap-1.5 px-3 py-2 rounded-xl backdrop-blur-md border transition-all text-xs font-medium shrink-0`,
           isExit
             ? "bg-white/20 hover:bg-white/25 border-white/30 text-white"
             : "bg-black/40 hover:bg-black/60 border-white/10 text-white/80 hover:text-white",
@@ -84,7 +87,7 @@ export function ImmersiveModeButton({
 
       case "header-pill":
         return [
-          "inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-all duration-150 shrink-0",
+          `${displayClass}items-center justify-center gap-1.5 h-8 px-2.5 rounded-lg border text-xs font-medium transition-all duration-150 shrink-0`,
           isExit
             ? "border-accent-primary/45 bg-accent-primary/12 text-accent-text shadow-[0_0_12px_var(--accent-primary-dim)]"
             : "border-border-subtle bg-surface-raised/80 text-text-secondary hover:text-text-primary hover:border-border-default hover:bg-surface-hover/70",
@@ -93,7 +96,7 @@ export function ImmersiveModeButton({
       case "top-bar":
       default:
         return [
-          "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full backdrop-blur-md border transition-all duration-200 shrink-0 shadow-sm",
+          `${displayClass}items-center justify-center gap-1.5 h-9 px-3 rounded-full backdrop-blur-md border transition-all duration-200 shrink-0 shadow-sm`,
           isExit
             ? "bg-accent-primary/15 border-accent-primary/40 text-accent-text hover:bg-accent-primary/20"
             : "bg-surface-raised/85 hover:bg-surface-raised border-border-subtle hover:border-border-default text-text-secondary hover:text-text-primary",

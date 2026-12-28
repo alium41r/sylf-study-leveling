@@ -30,7 +30,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthSplitLayout greeting="It happens to everyone.">
       <div className={styles.formContent}>
-        <h1 className={styles.headline}><span className={styles.headlinePrimary}>Choose a new password.</span></h1>
+        <h1 className={styles.headline}><span className={styles.headlinePrimary}>Reset your password.</span></h1>
         {sent ? (
           <div className={styles.notice} role="status">
             <ShieldCheck className="w-4 h-4 shrink-0" />

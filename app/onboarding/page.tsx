@@ -231,7 +231,7 @@ export default function OnboardingFlow() {
       {/* ─── Ambient Starlight Canvas Glow ─── */}
       <div className={styles.topGlow} aria-hidden="true" />
 
-      <main className={styles.shell}>
+      <div className={styles.shell}>
         {/* Subtle Stepper Header */}
         {currentStep !== "COMPLETION" && (
           <OnboardingProgress currentStep={currentStep} />
@@ -289,7 +289,7 @@ export default function OnboardingFlow() {
             onBackToSettings={() => setCurrentStep("APPEARANCE")}
           />
         )}
-      </main>
+      </div>
     </div>
   );
 }

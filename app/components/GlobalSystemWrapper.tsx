@@ -73,7 +73,13 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
   const hasAloft = useOptionalAloft() !== null;
   const pathname = usePathname();
   const isPublicAuthRoute =
-    pathname === "/" || pathname === "/login" || pathname === "/register";
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/onboarding" ||
+    Boolean(pathname?.startsWith("/onboarding/"));
   const isFocusPartyRoute = pathname?.startsWith("/focus-party") ?? false;
 
   return (

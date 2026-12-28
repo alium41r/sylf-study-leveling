@@ -9,13 +9,13 @@ describe("Phase 2: Password Strength Logic", () => {
     expect(result.label).toBe("");
   });
 
-  it("classifies short, simple passwords as Weak Protocol", () => {
+  it("classifies short, simple passwords as Weak", () => {
     const result = getPasswordStrength("12345");
     expect(result.score).toBe(1);
-    expect(result.label).toBe("Weak Protocol");
+    expect(result.label).toBe("Weak");
   });
 
-  it("classifies passwords with mixed criteria as Fair/Good Encryption", () => {
+  it("classifies passwords with mixed criteria as Fair or Good", () => {
     const fair = getPasswordStrength("hunter123");
     expect(fair.score).toBeGreaterThanOrEqual(2);
 
@@ -23,15 +23,15 @@ describe("Phase 2: Password Strength Logic", () => {
     expect(good.score).toBeGreaterThanOrEqual(3);
   });
 
-  it("classifies complex passwords as Monarch Security", () => {
-    const monarch = getPasswordStrength("ShadowMonarch!99#");
-    expect(monarch.score).toBe(4);
-    expect(monarch.label).toBe("Monarch Security");
+  it("classifies complex passwords as Strong", () => {
+    const strong = getPasswordStrength("ShadowMonarch!99#");
+    expect(strong.score).toBe(4);
+    expect(strong.label).toBe("Strong");
   });
 
-  it("classifies long diverse random character strings as Monarch Security", () => {
+  it("classifies long diverse random character strings as Strong", () => {
     const longPass = getPasswordStrength("k9!mX7#qL2$wP5@vB8");
     expect(longPass.score).toBe(4);
-    expect(longPass.label).toBe("Monarch Security");
+    expect(longPass.label).toBe("Strong");
   });
 });

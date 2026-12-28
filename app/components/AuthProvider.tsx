@@ -314,7 +314,15 @@ export function AuthProvider({
       ttlMs: 15_000,
       staleMs: 120_000,
     });
-    if (!cachedEntry || cachedEntry.stale) {
+    const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+    const isGuestAuthRoute =
+      pathname === "/login" ||
+      pathname === "/register" ||
+      pathname === "/forgot-password" ||
+      pathname === "/reset-password";
+    if (isGuestAuthRoute && !cachedEntry && !initialUser) {
+      setIsLoading(false);
+    } else if (!cachedEntry || cachedEntry.stale) {
       void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
     }
     const retry = () => {

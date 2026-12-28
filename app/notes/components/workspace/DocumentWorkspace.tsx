@@ -13,6 +13,7 @@ import * as Y from "yjs";
 import { Download, FileDown, History, ImagePlus, Info, Palette, Save, Type } from "lucide-react";
 import { usePagedView, NO_SELECTION, ZOOM_STEP } from "@/app/components/pdf-reader/paged-view";
 import { ReaderDock } from "@/app/components/pdf-reader/ReaderToolbar";
+import { markReaderOpen } from "@/app/components/reader-presence";
 import { NOTE_START, READER_START, notePageTools, notePdfTools, useInkTool } from "@/app/components/pdf-reader/ink-tool-store";
 import { openPdfSource, type PdfSource } from "@/app/components/pdf-reader/pdf-engine";
 import { MAX_ZOOM, MIN_ZOOM, watchScene, type Point } from "@/lib/notes/reader";
@@ -85,6 +86,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const pages = useMemo(() => descriptor.pages.filter((p) => !p.extensions.archived), [descriptor.pages]);
   const removed = useMemo(() => descriptor.pages.filter((p) => p.extensions.archived), [descriptor.pages]);
   const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => markReaderOpen(), []);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 3200); return () => clearTimeout(timer); }, [notice]);
   const fail = useCallback((message: string) => { onError(message); }, [onError]);
 

@@ -498,6 +498,23 @@ describe("ImmersiveModeProvider & ImmersiveModeButton integration", () => {
     expect(await screen.findByTestId("immersive-mode-btn-top-bar")).toBeInTheDocument();
     expect(screen.queryByTitle("Sylph (System Currency)")).not.toBeInTheDocument();
 
+    // On System Hub (/settings and /settings/*), TopRightBar never renders a fullscreen button
+    mockPathname = "/settings";
+    rerender(
+      <ImmersiveModeProvider>
+        <TopRightBar />
+      </ImmersiveModeProvider>
+    );
+    expect(screen.queryByTestId("immersive-mode-btn-top-bar")).not.toBeInTheDocument();
+
+    mockPathname = "/settings/stats";
+    rerender(
+      <ImmersiveModeProvider>
+        <TopRightBar />
+      </ImmersiveModeProvider>
+    );
+    expect(screen.queryByTestId("immersive-mode-btn-top-bar")).not.toBeInTheDocument();
+
     // On /system (Sylvie & Planner), TopRightBar yields to the inline workspace header button
     mockPathname = "/system";
     rerender(

@@ -23,7 +23,14 @@ const operationSchema = z.object({
 });
 type Operation = z.infer<typeof operationSchema>;
 export type JournalStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
-class TimerSyncError extends Error {}
+class TimerSyncError extends Error {
+  constructor(
+    message: string,
+    readonly options?: { permanent?: boolean; code?: string; status?: number }
+  ) {
+    super(message);
+  }
+}
 export const TIMER_SYNC_EVENT = "sylf:timer-sync";
 export interface TimerSyncStatus { pending: number; error: string | null }
 export interface TimerSyncSettlement {
@@ -180,6 +187,43 @@ export class TimerSync {
   start() { this.active = true; void this.drain(true); }
   stop() { this.active = false; }
   wake() { this.changed(); void this.drain(true); }
+  private discardPending(key: string) {
+    for (const opKey of this.keys().filter(k => k.startsWith(`${this.base(key)}op:`))) {
+      this.storage.removeItem(opKey);
+    }
+    this.storage.removeItem(`${this.base(key)}transition`);
+    const meta = this.journal(key);
+    if (meta) {
+      this.save({ ...meta, settled: true, confirmedAt: new Date().toISOString() });
+    }
+  }
+  private maxRecordedFocus(key: string, meta: TimerJournal): number {
+    return Math.max(
+      meta.endedFocusSeconds ?? 0,
+      ...this.operations(key).map(op => op.focus)
+    );
+  }
+  private isPermanentConflict(meta: TimerJournal, error: TimerSyncError): boolean {
+    if (error.options?.permanent) return true;
+    const code = error.options?.code;
+    // Uncreated journals (<15s accidental open/close or >6h stale) blocked by an
+    // older open session can never self-heal and should not haunt the user forever.
+    if (!meta.sessionId && code === "PROTECTED_EXECUTION") {
+      const focusSec = this.maxRecordedFocus(meta.clientKey, meta);
+      const ageMs = Date.now() - Date.parse(meta.startedAt);
+      if (focusSec < 15 || (Number.isFinite(ageMs) && ageMs > 6 * 3_600_000)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  private priority(meta: TimerJournal): number {
+    // Settle existing sessions (especially END) before creating new ones so a
+    // finished previous subject closes its server row before the next subject starts.
+    if (meta.sessionId && (meta.endedAt || this.operations(meta.clientKey).some(op => op.action === "END"))) return 0;
+    if (meta.sessionId) return 1;
+    return 2;
+  }
   async drain(force = false): Promise<void> {
     if (!this.active || this.running || !force && Date.now() < this.retryAt) return this.running ?? Promise.resolve();
     this.running = this.lock(async () => {
@@ -199,16 +243,31 @@ export class TimerSync {
             && Date.parse(meta.confirmedAt ?? meta.endedAt ?? "") < Date.now() - 7 * 86_400_000) this.storage.removeItem(this.metaKey(meta.clientKey));
           this.pruneAfter = Date.now() + 3_600_000;
         }
-        const metas = all.filter(meta => !meta.settled || pending.has(this.base(meta.clientKey))).sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+        const metas = all
+          .filter(meta => !meta.settled || pending.has(this.base(meta.clientKey)))
+          .sort((a, b) => this.priority(a) - this.priority(b) || a.startedAt.localeCompare(b.startedAt));
+        let firstError: unknown = null;
         for (const meta of metas) {
           if (!this.active) break;
           if (meta.sessionId && !this.operations(meta.clientKey).length && Date.now() < (this.nextRead.get(meta.clientKey) ?? 0)) continue;
-          await this.process(meta); this.nextRead.set(meta.clientKey, Date.now() + 30_000);
+          try {
+            await this.process(meta);
+            this.nextRead.set(meta.clientKey, Date.now() + 30_000);
+          } catch (error) {
+            if (error instanceof TimerSyncError && this.isPermanentConflict(meta, error)) {
+              this.discardPending(meta.clientKey);
+              continue;
+            }
+            if (firstError === null) firstError = error;
+          }
         }
+        if (firstError !== null) throw firstError;
         this.error = null; this.failures = 0; this.retryAt = 0;
       } catch (error) {
         this.failures++;
-        this.retryAt = Math.max(this.retryAt, Date.now() + Math.min(60_000, 1000 * 2 ** Math.min(this.failures, 6)));
+        const isConflict = error instanceof TimerSyncError && error.options?.status === 409;
+        const backoff = isConflict ? 60_000 : Math.min(60_000, 1000 * 2 ** Math.min(this.failures, 6));
+        this.retryAt = Math.max(this.retryAt, Date.now() + backoff);
         this.error = error instanceof TimerSyncError || error instanceof SessionProtocolConflict ? error.message : "Your session is saved on this device. Sync will retry automatically.";
       } finally { this.changed(); }
     }).then(() => undefined).finally(() => { this.running = null; });
@@ -222,8 +281,8 @@ export class TimerSync {
       const after = Number(response.headers.get("Retry-After"));
       if (Number.isFinite(after) && after > 0) this.retryAt = Date.now() + after * 1000;
     }
-    if (!response.ok && ![400, 404, 409].includes(response.status)) {
-      throw new TimerSyncError(response.status === 401 ? "Sign in to sync your saved timer sessions." : "Your session is saved on this device. Sync will retry automatically.");
+    if (!response.ok && ![400, 403, 404, 409].includes(response.status)) {
+      throw new TimerSyncError(response.status === 401 ? "Sign in to sync your saved timer sessions." : "Your session is saved on this device. Sync will retry automatically.", { status: response.status });
     }
     return response;
   }
@@ -231,16 +290,33 @@ export class TimerSync {
   private async json(input: string, init?: RequestInit) {
     const response = await this.fetch(input, init);
     const data = await response.json();
-    if (!response.ok) throw new TimerSyncError(data.detail?.message ?? data.message ?? data.error ?? "Your saved session could not sync. Retry after resolving the error.");
+    if (!response.ok) {
+      const code = typeof data?.detail?.code === "string"
+        ? data.detail.code
+        : typeof data?.error === "string"
+        ? data.error
+        : undefined;
+      const message = data.detail?.message ?? data.message ?? data.error ?? "Your saved session could not sync. Retry after resolving the error.";
+      const permanent =
+        response.status === 400 ||
+        response.status === 403 ||
+        response.status === 404 ||
+        (response.status === 409 &&
+          (code === "IDEMPOTENCY_MISMATCH" ||
+            code === "REFERENCE_NOT_OWNED" ||
+            code === "INVALID_OUTPUT" ||
+            message === "This activity has no open study work."));
+      throw new TimerSyncError(message, { permanent, code, status: response.status });
+    }
     return data;
   }
   private async process(original: TimerJournal) {
     let meta = this.journal(original.clientKey)!;
     if (meta.kind === "party") {
-      if (!meta.partyId || !meta.sessionId || !meta.participationJoinedAt) throw new TimerSyncError("This focus room could not be restored. Your saved exit remains on this device.");
+      if (!meta.partyId || !meta.sessionId || !meta.participationJoinedAt) throw new TimerSyncError("This focus room could not be restored. Your saved exit remains on this device.", { permanent: true });
       for (const op of this.operations(meta.clientKey)) {
         if (!this.active) return;
-        if (op.action !== "END") throw new TimerSyncError("This saved focus room action is unavailable.");
+        if (op.action !== "END") throw new TimerSyncError("This saved focus room action is unavailable.", { permanent: true });
         const result = await this.json(`/api/focus-party/${meta.partyId}/session/timer`, { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "leave", sessionId: meta.sessionId, expectedOwnerId: this.ownerId, joinedAt: meta.participationJoinedAt, endedAt: op.at }) });
         if (result.success !== true) throw new TimerSyncError("Your focus room exit is saved and will retry automatically.");

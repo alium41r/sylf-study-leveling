@@ -7,7 +7,7 @@ vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => ({ user: mock.o
 vi.mock("next/navigation", () => ({ usePathname: () => "/timer" }));
 vi.mock("@/lib/timer-sync", () => ({ getTimerSync: () => ({ ...mock, status: () => mock.status, subscribe: (callback: () => void) => { mock.changed = callback; return vi.fn(); }, onAccepted: () => vi.fn() }) }));
 import TimerSyncWorker from "@/app/components/TimerSyncWorker";
-beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); mock.ownerId = 7; mock.status = { pending: 1, error: "Your session is saved on this device. Sync will retry automatically." }; });
+beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); sessionStorage.clear(); mock.ownerId = 7; mock.status = { pending: 1, error: "Your session is saved on this device. Sync will retry automatically." }; });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 function failure() { act(() => mock.changed()); }
 it("automatically dismisses one error episode without stopping background retries or resetting its timeout", async () => {
@@ -19,6 +19,13 @@ it("automatically dismisses one error episode without stopping background retrie
 it("supports dismissal and retry without deleting the saved update", () => {
   render(<TimerSyncWorker />); failure(); fireEvent.click(screen.getByText("Try again")); expect(mock.wake).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByLabelText("Dismiss session notification")); failure(); expect(screen.queryByRole("status")).toBeNull(); expect(mock.status.pending).toBe(1); expect(mock.stop).not.toHaveBeenCalled();
+});
+it("does not re-show a dismissed notice after remounting the worker", () => {
+  const first = render(<TimerSyncWorker />); failure();
+  fireEvent.click(screen.getByLabelText("Dismiss session notification"));
+  first.unmount();
+  render(<TimerSyncWorker />); failure();
+  expect(screen.queryByRole("status")).toBeNull();
 });
 it("clears immediately when accepted and shows a later distinct failure episode", () => {
   render(<TimerSyncWorker />); failure(); mock.status = { pending: 0, error: mock.status.error }; failure(); expect(screen.queryByRole("status")).toBeNull();

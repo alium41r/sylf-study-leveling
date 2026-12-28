@@ -18,10 +18,14 @@ const INLINE_HEADER_PREFIXES = [
   "/inventory",
   "/focus",
   "/focus-party",
+  "/settings",
   "/login",
   "/register",
+  "/forgot-password",
+  "/reset-password",
   "/onboarding",
   "/companion-prototype",
+  "/dev",
 ];
 
 export default function TopRightBar() {
@@ -103,8 +107,6 @@ export default function TopRightBar() {
   }
 
   const isDashboard = pathname === "/dashboard";
-  const isSettingsRoute =
-    pathname === "/settings" || pathname.startsWith("/settings/");
 
   const handleTestAnimation = () => {
     setTestAnimation(true);
@@ -119,9 +121,7 @@ export default function TopRightBar() {
 
   return (
     <div
-      className={`${
-        isSettingsRoute ? "flex" : "hidden md:flex"
-      } fixed z-40 flex-row items-center gap-3 transition-opacity duration-300 opacity-100`}
+      className="hidden md:flex fixed z-40 flex-row items-center gap-3 transition-opacity duration-300 opacity-100"
       style={{
         top: "calc(1.25rem + env(safe-area-inset-top, 0px))",
         right: "max(1.25rem, env(safe-area-inset-right, 0px))",

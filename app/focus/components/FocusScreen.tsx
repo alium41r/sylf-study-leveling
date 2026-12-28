@@ -188,7 +188,7 @@ function FocusContent({
   // flushes; mirror tabs display the synced epoch state read-only. Explicit
   // user actions take over leadership first. The server (adopt-POST + row
   // locks + delta accounting + monotonic durations) is the final authority.
-  const { isPrimary, isPrimaryRef, acquireLeadership, releaseLeadership } =
+  const { isPrimary, isPrimaryRef, isMirror, acquireLeadership, releaseLeadership } =
     useTimerLeadership(cacheKey);
 
   // Timer state (displayed values are always DERIVED from the epoch snapshot;
@@ -1377,6 +1377,8 @@ function FocusContent({
       breakSeconds: breakSecondsRef.current,
       subjectName: subjectName || null,
       questTitle: questData?.title || null,
+      endedAt: Date.now(),
+      ownerId: user?.id ?? null,
     };
     try {
       localStorage.setItem(SESSION_SUMMARY_KEY, JSON.stringify(summary));
@@ -1562,7 +1564,7 @@ function FocusContent({
       {/* Mirror-tab notice: another tab is the single writer for this
           session. Display stays synced; the next explicit action here
           takes over leadership. */}
-      {!isPrimary && (
+      {isMirror && !isEnding && (
         <div
           data-timer-obstacle="mirror-banner"
           className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider"

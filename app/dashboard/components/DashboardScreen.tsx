@@ -197,7 +197,7 @@ export function DashboardScreen() {
       <div className={styles.dashboardContainer}>
         <div className={`${styles.contentWrapper} ${styles.simpleWrapper}`}>
           <header className={styles.headerArea}>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-start gap-3 md:pr-16">
               <h1 className={styles.title}>Today</h1>
               <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
             </div>
@@ -299,7 +299,7 @@ export function DashboardScreen() {
       <div className={styles.contentWrapper}>
         {/* ─── Header ───────────────────────────────────────── */}
         <header className={styles.headerArea}>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-start gap-3 md:pr-60">
             <h1 className={styles.title}>Dashboard</h1>
             <StaleRefreshPill isRefreshing={deferred.isRefreshing} />
           </div>

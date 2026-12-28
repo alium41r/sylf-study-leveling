@@ -171,6 +171,61 @@ describe("durable timer journal", () => {
     expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toMatchObject({ action: "leave", joinedAt: t0, endedAt: t1, expectedOwnerId: 7 });
     expect(restarted.status().pending).toBe(0); expect(restarted.journal(meta.clientKey)).toMatchObject({ settled: true, endedFocusSeconds: 301 }); restarted.stop();
   });
+  it("settles existing END journals before creating new sessions so switching subjects does not conflict", async () => {
+    const store = storage();
+    let openSubject: number | null = 1;
+    const order: string[] = [];
+    const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        order.push(`POST:${body.subjectId}`);
+        if (openSubject !== null && openSubject !== body.subjectId) {
+          return result({ error: "PROTECTED_EXECUTION", detail: { code: "PROTECTED_EXECUTION", message: "Resume or end the existing timer before starting another subject." } }, 409);
+        }
+        openSubject = body.subjectId;
+        return result({ id: 22 });
+      }
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        order.push(`PATCH:${body.id}`);
+        if (body.final) openSubject = null;
+        return result({ durationSeconds: body.durationSeconds, breakSeconds: 0 });
+      }
+      return result({ id: 12, durationSeconds: 60, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    // Uncreated newer subject appears earlier by startedAt, while existing session END is also pending.
+    sync.create({ ownerId: 7, clientKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", startedAt: t0, subjectId: 2 });
+    sync.finish("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 45, 0, false, t1);
+    sync.create({ ownerId: 7, clientKey: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", startedAt: t1, subjectId: 1, sessionId: 12 });
+    sync.finish("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 120, 0, false, t2);
+    sync.start(); await sync.drain();
+    expect(order).toEqual(["PATCH:12", "POST:2", "PATCH:22"]);
+    expect(sync.status()).toEqual({ pending: 0, error: null });
+    sync.stop();
+  });
+  it("discards permanently rejected 404/400 and trivial 409 PROTECTED_EXECUTION journals instead of looping forever", async () => {
+    const store = storage();
+    const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return result({ error: "PROTECTED_EXECUTION", detail: { code: "PROTECTED_EXECUTION", message: "Resume or end the existing timer before starting another subject." } }, 409);
+      }
+      if (String(url).includes("id=999")) {
+        return result({ error: "REFERENCE_NOT_OWNED", detail: { code: "REFERENCE_NOT_OWNED", message: "This timer is unavailable." } }, 404);
+      }
+      return result({ id: 12, durationSeconds: 100, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    // Dead 404 session
+    sync.create({ ownerId: 7, clientKey: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", startedAt: t0, sessionId: 999 });
+    sync.finish("cccccccc-cccc-4ccc-8ccc-cccccccccccc", 60, 0, false, t1);
+    // Trivial <15s uncreated session blocked by 409 PROTECTED_EXECUTION
+    sync.create({ ownerId: 7, clientKey: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", startedAt: t1, subjectId: 2 });
+    sync.finish("dddddddd-dddd-4ddd-8ddd-dddddddddddd", 5, 0, false, t2);
+    sync.start(); await sync.drain();
+    expect(sync.status()).toEqual({ pending: 0, error: null });
+    sync.stop();
+  });
 });
 
 it("uses server receipt protection when an exposed Web Locks API denies acquisition", async () => {

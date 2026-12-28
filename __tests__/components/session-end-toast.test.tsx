@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import SessionEndToast, {
   SESSION_ENDED_EVENT,
   SESSION_SUMMARY_KEY,
@@ -97,6 +97,43 @@ describe("SessionEndToast", () => {
       vi.runAllTimers();
     });
 
+    expect(screen.queryByText("Focus Session Complete")).toBeNull();
+  });
+
+  it("ignores stale stored summaries and supports manual dismissal with Aloft surface styling", () => {
+    localStorage.setItem(
+      SESSION_SUMMARY_KEY,
+      JSON.stringify({
+        durationSeconds: 180,
+        subjectName: "History",
+        questTitle: null,
+        endedAt: Date.now() - 120_000,
+      })
+    );
+
+    const { container } = render(<SessionEndToast />);
+    expect(screen.queryByText("Focus Session Complete")).toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(SESSION_ENDED_EVENT, {
+          detail: {
+            durationSeconds: 16,
+            subjectName: "Computer Science",
+            questTitle: null,
+            endedAt: Date.now(),
+          },
+        })
+      );
+    });
+
+    expect(screen.getByText("Focus Session Complete")).toBeDefined();
+    expect(screen.getByText("0m 16s")).toBeDefined();
+    expect(screen.getByText("Computer Science")).toBeDefined();
+    expect(container.querySelector('[data-level="float"]')).not.toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
+
+    fireEvent.click(screen.getByLabelText("Dismiss session summary"));
     expect(screen.queryByText("Focus Session Complete")).toBeNull();
   });
 });

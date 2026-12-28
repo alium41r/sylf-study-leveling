@@ -28,6 +28,7 @@
   max-width: 740px;
   max-height: min(90dvh, 840px);
   border-radius: var(--aloft-radius-xl, 20px);
+  background: var(--aloft-float, var(--dialog-bg, var(--surface-raised, #141220)));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -496,7 +497,7 @@ a.socialChip:hover {
 /* ─── Shimmer Loading Skeleton ──────────────────────────────────────────── */
 
 .skeletonCard {
-  background: var(--aloft-plane, var(--surface-1));
+  background: var(--aloft-float, var(--dialog-bg, var(--surface-raised, #141220)));
 }
 
 .skeletonBanner {

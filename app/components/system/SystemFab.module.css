@@ -45,7 +45,7 @@
   display: inline-flex;
   pointer-events: none;
   transform-origin: 65% 85%;
-  filter: drop-shadow(0 4px 8px color-mix(in srgb, var(--app-canvas) 45%, transparent));
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--text-primary) 28%, transparent));
 }
 
 .chatBadge {

@@ -625,6 +625,12 @@
   .standalone { grid-area: standalone; }
 }
 
+@container board (min-width: 680px) and (max-width: 1079px) {
+  .standalone {
+    padding-inline-end: 6.25rem;
+  }
+}
+
 @container board (min-width: 1080px) {
   .layout {
     /* The shell pads main by 5.5rem plus the safe area and the bottom nav; panes scroll inside, the page does not. */

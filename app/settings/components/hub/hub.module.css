@@ -298,7 +298,8 @@
   flex-direction: column;
 }
 .sheet::backdrop {
-  background: color-mix(in oklab, black 55%, transparent);
+  background: color-mix(in oklab, black 64%, transparent);
+  backdrop-filter: blur(4px);
 }
 .sheetWide {
   --hub-sheet-w: 44rem;
@@ -358,7 +359,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px 16px 16px;
+  padding: 4px 16px 28px;
 }
 .sheetFooter {
   flex-shrink: 0;

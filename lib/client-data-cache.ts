@@ -642,7 +642,15 @@ function doFetch(
   const request = (async () => {
     try {
       const resolvedUrl = canonicalKey ?? resolveApiUrl(url);
-      const res = await fetch(resolvedUrl, { credentials: "include", ...init, cache: "no-store" });
+      // Do not attach a single caller's AbortSignal to a shared/deduplicated GET request;
+      // otherwise React StrictMode unmount cleanup aborts the in-flight fetch for the remounted caller.
+      const fetchInit: RequestInit = canDedupeCanonical && init?.signal
+        ? (() => {
+            const { signal: _signal, ...rest } = init;
+            return rest;
+          })()
+        : (init ?? {});
+      const res = await fetch(resolvedUrl, { credentials: "include", ...fetchInit, cache: "no-store" });
       if (!res.ok) {
         if (res.status === 401 && activeOwnerId !== null) {
           clearClientCache();

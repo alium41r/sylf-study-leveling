@@ -493,6 +493,21 @@ export async function connectionToken(
     throw error;
   }
 }
+/**
+ * Pause/disconnect Google Drive cloud sync for this user without erasing vaultKey or
+ * library identity, so other devices' encrypted local vaults remain recoverable and
+ * reconnecting the same Google account later restores sync seamlessly.
+ */
+export async function disconnectConnection(userId: number) {
+  await prisma.notesConnection.updateMany({
+    where: { userId },
+    data: {
+      status: "DISCONNECTED",
+      refreshLeaseUntil: null,
+    },
+  });
+}
+
 export function publicBinding(connection: NotesConnection) {
   if (!connection.rootId || !connection.verifiedAt || !connection.probeHash)
     throw new NotesServerError(

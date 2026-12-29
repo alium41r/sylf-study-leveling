@@ -103,6 +103,10 @@
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
   z-index: 8;
 }
+.pickerPortal {
+  position: fixed;
+  z-index: 60;
+}
 
 .swatchGrid {
   display: flex;

@@ -3,7 +3,8 @@
 // tools, one dot that opens colour and size, undo, redo, a quiet save mark and fullscreen. The page number and zoom float small in the
 // corner of the pages (ReaderDock). Every label lives in aria-label and title, not on screen. Built from Aloft tokens, so
 // every theme, shape and colour the student chose applies.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useShownZoom, type ZoomPreview } from "./paged-view";
 import {
   ArrowLeft, Check, CloudOff, Crosshair, Eraser, Hand, Highlighter, Lasso, LoaderCircle, Minus, PenLine, Plus, Redo2, Spline, Trash2,
@@ -61,22 +62,72 @@ export function InkPicker({
   onTool,
   quick,
   extraColours,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   tool: InkToolState;
   onTool(next: InkToolState): void;
   quick: readonly string[];
   extraColours?: readonly string[];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
+    const resolved = typeof next === "function" ? next(open) : next;
+    if (controlledOpen === undefined) setUncontrolledOpen(resolved);
+    onOpenChange?.(resolved);
+  }, [controlledOpen, onOpenChange, open]);
+
   const root = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+
+  const updatePosition = useCallback(() => {
+    const trigger = root.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const popWidth = popoverRef.current?.offsetWidth ?? 172;
+    const margin = 8;
+    const centerX = rect.left + rect.width / 2;
+    const clampedLeft = Math.min(
+      Math.max(centerX, margin + popWidth / 2),
+      Math.max(margin + popWidth / 2, window.innerWidth - margin - popWidth / 2),
+    );
+    setCoords({ top: Math.round(rect.bottom + 8), left: Math.round(clampedLeft) });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale portal coordinates when popover closes
+      setCoords(null);
+      return;
+    }
+    updatePosition();
+    const raf = requestAnimationFrame(updatePosition);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, updatePosition, tool.tool]);
+
   useEffect(() => {
     if (!open) return;
-    const away = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    const away = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (root.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-ink-tool-trigger]")) return;
+      setOpen(false);
+    };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", key);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
-  }, [open]);
+  }, [open, setOpen]);
 
   const eraser = tool.tool === "eraser";
   const inking = tool.tool === "pen" || tool.tool === "highlighter" || tool.tool === "shape";
@@ -87,36 +138,45 @@ export function InkPicker({
   const colours = extraColours?.length
     ? [...quick, ...extraColours.filter((c) => !quick.some((q) => q.toLowerCase() === c.toLowerCase()))]
     : quick;
+
+  const popover = open ? (
+    <div
+      ref={popoverRef}
+      className={`${s.picker} ${s.pickerPortal}`}
+      role="group"
+      aria-label={label}
+      style={coords ? { top: coords.top, left: coords.left } : { visibility: "hidden" }}
+    >
+      {inking ? (
+        <div className={s.swatchGrid}>
+          {colours.map((colour) => (
+            <button key={colour} type="button" aria-pressed={tool.color.toLowerCase() === colour.toLowerCase()} aria-label={`Colour ${colour}`} title={colour} className={s.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => onTool({ ...tool, color: colour })} />
+          ))}
+        </div>
+      ) : null}
+      <div className={s.row}>
+        {sizes.map((value, i) => (
+          <button key={value} type="button" aria-pressed={Math.abs(size - value) < 0.01} aria-label={SIZE_NAMES[i]} title={SIZE_NAMES[i]} className={s.size}
+            onClick={() => onTool(eraser ? { ...tool, eraserSize: Math.max(ERASER_RANGE.min, value) } : { ...tool, width: value })}>
+            <span style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
+          </button>
+        ))}
+      </div>
+      {eraser ? (
+        <div className={s.row}>
+          <Icon label="Whole strokes" icon={<Spline size={17} aria-hidden />} pressed={tool.eraser === "stroke"} onClick={() => onTool({ ...tool, eraser: "stroke" })} />
+          <Icon label="Precise" icon={<Crosshair size={17} aria-hidden />} pressed={tool.eraser === "precise"} onClick={() => onTool({ ...tool, eraser: "precise" })} />
+        </div>
+      ) : null}
+    </div>
+  ) : null;
+
   return (
     <div ref={root} className={s.pickerRoot}>
       <button type="button" className={s.tool} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <span className={s.inkDot} style={{ "--swatch": inking ? tool.color : "currentColor", "--dot": `${6 + step * 4}px` } as React.CSSProperties} />
       </button>
-      {open ? (
-        <div className={s.picker} role="group" aria-label={label}>
-          {inking ? (
-            <div className={s.swatchGrid}>
-              {colours.map((colour) => (
-                <button key={colour} type="button" aria-pressed={tool.color.toLowerCase() === colour.toLowerCase()} aria-label={`Colour ${colour}`} title={colour} className={s.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => onTool({ ...tool, color: colour })} />
-              ))}
-            </div>
-          ) : null}
-          <div className={s.row}>
-            {sizes.map((value, i) => (
-              <button key={value} type="button" aria-pressed={Math.abs(size - value) < 0.01} aria-label={SIZE_NAMES[i]} title={SIZE_NAMES[i]} className={s.size}
-                onClick={() => onTool(eraser ? { ...tool, eraserSize: Math.max(ERASER_RANGE.min, value) } : { ...tool, width: value })}>
-                <span style={{ width: 4 + i * 4, height: 4 + i * 4 }} />
-              </button>
-            ))}
-          </div>
-          {eraser ? (
-            <div className={s.row}>
-              <Icon label="Whole strokes" icon={<Spline size={17} aria-hidden />} pressed={tool.eraser === "stroke"} onClick={() => onTool({ ...tool, eraser: "stroke" })} />
-              <Icon label="Precise" icon={<Crosshair size={17} aria-hidden />} pressed={tool.eraser === "precise"} onClick={() => onTool({ ...tool, eraser: "precise" })} />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      {popover && typeof document !== "undefined" ? createPortal(popover, document.body) : popover}
     </div>
   );
 }

@@ -235,7 +235,15 @@ export default function NotesToolbar(p: Props) {
   const allHighlightColours = [...highlightColours, ...EXTRA_HIGHLIGHT];
   const inking = p.kind === "notebook" ? p.mode === "write" : p.pdfTool === "ink";
   const current = (TOOLS.some((t) => t.value === p.tool.tool) ? p.tool.tool : "pen") as Tool;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerVisible = pickerOpen && inking && p.tool.tool !== "lasso";
   const pick = (tool: Tool) => {
+    // Tapping the already-active pen, highlighter, or eraser toggles its colour/size popover directly.
+    if (inking && current === tool && tool !== "lasso") {
+      setPickerOpen((open) => !open);
+      return;
+    }
+    setPickerOpen(false);
     // A pen and a highlighter each keep to their own palette family: switching never leaves the highlighter holding navy ink,
     // while preserving any colour the user picked from the expanded palette.
     const family = tool === "pen" ? allPenColours : tool === "highlighter" ? allHighlightColours : null;
@@ -303,9 +311,28 @@ export default function NotesToolbar(p: Props) {
           <>
             <span className={r.divider} aria-hidden />
             <div className={r.tools} role="group" aria-label="Tool">
-              {TOOLS.map((t) => <Icon key={t.value} label={t.label} icon={t.icon} pressed={inking && current === t.value} onClick={() => pick(t.value)} disabled={p.locked} />)}
+              {TOOLS.map((t) => (
+                <Icon
+                  key={t.value}
+                  label={t.label}
+                  icon={t.icon}
+                  pressed={inking && current === t.value}
+                  data-ink-tool-trigger={t.value !== "lasso" ? "true" : undefined}
+                  onClick={() => pick(t.value)}
+                  disabled={p.locked}
+                />
+              ))}
             </div>
-            {inking && p.tool.tool !== "lasso" ? <InkPicker tool={p.tool} onTool={p.onTool} quick={quick} extraColours={extra} /> : null}
+            {inking && p.tool.tool !== "lasso" ? (
+              <InkPicker
+                tool={p.tool}
+                onTool={p.onTool}
+                quick={quick}
+                extraColours={extra}
+                open={pickerVisible}
+                onOpenChange={setPickerOpen}
+              />
+            ) : null}
             {/* Fingers move the page and only a pen writes: on by itself once a pen is seen, as on a tablet. */}
             {inking ? <Icon data-simple-hide label={p.tool.penOnly ? "Fingers scroll (pen only)" : "Fingers draw"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
           </>

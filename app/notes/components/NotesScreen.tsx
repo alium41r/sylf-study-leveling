@@ -404,6 +404,8 @@ export default function NotesScreen() {
     const intent = ++navigation.current;
     await leave.current?.();
     if (intent !== navigation.current) return;
+    await library?.refresh();
+    if (intent !== navigation.current) return;
     if (effectiveStorageMode === "google-drive") library?.requestCloudSync();
     setSaveState("ready");
     selectURL("/notes");
@@ -1759,7 +1761,6 @@ function NoteCard({
 }) {
   const descriptor = note.view.descriptor,
     notebook = descriptor.kind === "notebook",
-    image = descriptor.assets?.find((a) => a.mediaType.startsWith("image/")),
     inkPage = descriptor.pages.find(
       (p) =>
         !p.extensions.archived &&
@@ -1769,7 +1770,13 @@ function NoteCard({
               st.streamId === p.extensions.inkStreamId) &&
             st.adapter === "sylf-ink/1"
         )
-    );
+    ),
+    // Notebook pages render live images via InkThumbnail (renderNotesPagePreview) so deleted images
+    // never linger on the cover just because their asset remains in descriptor.assets for undo/history.
+    image =
+      !notebook && !inkPage
+        ? descriptor.assets?.find((a) => a.mediaType.startsWith("image/"))
+        : undefined;
   return (
     <article className={s.noteCard} data-grid={grid}>
       <button
@@ -1793,14 +1800,6 @@ function NoteCard({
                 }
               />
             </Suspense>
-          ) : image ? (
-            <Suspense fallback={<ImagePlus size={25} />}>
-              <ImageThumbnail
-                library={library}
-                documentId={note.id}
-                assetId={image.assetId}
-              />
-            </Suspense>
           ) : inkPage ? (
             <Suspense fallback={<BookOpen size={28} />}>
               <InkThumbnail
@@ -1809,6 +1808,14 @@ function NoteCard({
                 pageId={inkPage.pageId}
                 size={240}
                 preview={note.preview}
+              />
+            </Suspense>
+          ) : image ? (
+            <Suspense fallback={<ImagePlus size={25} />}>
+              <ImageThumbnail
+                library={library}
+                documentId={note.id}
+                assetId={image.assetId}
               />
             </Suspense>
           ) : (

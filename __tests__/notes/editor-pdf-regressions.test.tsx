@@ -297,3 +297,48 @@ describe("PDF export rotation normalization regression", () => {
     expect(out.getPage(0).getRotation().angle).toBe(90);
   });
 });
+
+describe("NotesToolbar pen/highlighter settings popover regression", () => {
+  it("portals the colour/width popover to document.body (unclipped by toolbar overflow) and toggles from both the colour dot and active tool button", () => {
+    const store = createInkToolStore("notes-popover-test", NOTE_START);
+    const onTool = vi.fn();
+    const { container } = render(
+      <NotesToolbar
+        title="Sketch"
+        onBack={() => {}}
+        kind="notebook"
+        mode="write"
+        tool={{ ...DEFAULT_TOOL, tool: "pen" }}
+        onTool={onTool}
+        store={store}
+        canUndo={false}
+        canRedo={false}
+        onUndo={() => {}}
+        onRedo={() => {}}
+        status="local-durable"
+        selection={null}
+        pages={{ open: false, toggle: () => {} }}
+        more={[]}
+      />,
+    );
+
+    // Clicking the colour dot opens the popover portaled into document.body (outside .barCenter).
+    fireEvent.click(screen.getByRole("button", { name: "Colour and width" }));
+    const popover = screen.getByRole("group", { name: "Colour and width" });
+    expect(popover.parentElement).toBe(document.body);
+    expect(container.contains(popover)).toBe(false);
+
+    // Selecting a width inside the portaled popover calls onTool without closing unexpectedly.
+    fireEvent.click(screen.getByRole("button", { name: "Broad" }));
+    expect(onTool).toHaveBeenCalledWith(expect.objectContaining({ width: expect.any(Number) }));
+
+    // Re-clicking the already-active Pen button toggles the popover closed, and clicking it again opens it.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Pen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pen" }));
+    expect(screen.queryByRole("group", { name: "Colour and width" })).toBeNull();
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Pen" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pen" }));
+    expect(screen.getByRole("group", { name: "Colour and width" })).toBeTruthy();
+  });
+});

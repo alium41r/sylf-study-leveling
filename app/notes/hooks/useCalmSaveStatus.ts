@@ -5,6 +5,7 @@ import {
   CALM_BUSY_SHOW_DELAY_MS,
   createCalmStatusState,
   describeCalmStatus,
+  isCalmBusyKind,
   resolveRawCalmKind,
   stepCalmStatus,
   type CalmHysteresisState,
@@ -123,8 +124,14 @@ export function useCalmSaveStatus(
     };
   }, [rawKind, showDelayMs, minDwellMs]);
 
+  const displayed =
+    rawKind === "error" ||
+    (!isCalmBusyKind(rawKind) && !isCalmBusyKind(state.displayed))
+      ? rawKind
+      : state.displayed;
+
   return useMemo(
-    () => describeCalmStatus(state.displayed, accountLabel),
-    [state.displayed, accountLabel]
+    () => describeCalmStatus(displayed, accountLabel),
+    [displayed, accountLabel]
   );
 }

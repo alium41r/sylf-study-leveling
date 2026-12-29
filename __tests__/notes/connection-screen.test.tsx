@@ -57,6 +57,9 @@ vi.mock("@/app/notes/components/workspace/DocumentWorkspace", async () => {
     default: function Editor(props: {
       registerLeave: (fn: () => Promise<void>) => () => void;
       onBack: () => void;
+      onOpenStorage?: () => void;
+      storageLabel?: string;
+      storageTone?: string;
     }) {
       const { registerLeave } = props;
       React.useEffect(() => {
@@ -64,7 +67,23 @@ vi.mock("@/app/notes/components/workspace/DocumentWorkspace", async () => {
         mocks.unregisters.push(remove);
         return remove;
       }, [registerLeave]);
-      return <button onClick={props.onBack}>Back to notes</button>;
+      return (
+        <div>
+          <button onClick={props.onBack}>Back to notes</button>
+          {props.onOpenStorage && (
+            <button
+              type="button"
+              data-testid="editor-storage-indicator"
+              data-status={props.storageTone}
+              aria-label={props.storageLabel}
+              title={props.storageLabel}
+              onClick={props.onOpenStorage}
+            >
+              {props.storageLabel}
+            </button>
+          )}
+        </div>
+      );
     },
   };
 });
@@ -369,6 +388,71 @@ describe("Notes Google Drive account visibility, Account modal, and zero nagging
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/Unsaved edits are kept in this tab/i);
     expect(screen.getByRole("button", { name: "Retry save" })).toBeVisible();
+  });
+
+  it("wires the Editor toolbar calm save indicator to the connected Drive email tooltip and opens Account & Sync on click", async () => {
+    const notes = syntheticNotes();
+    setupConnected({ notes });
+    mocks.params = new URLSearchParams("document=" + notes[0].id);
+    render(<NotesScreen />);
+
+    const indicator = await screen.findByTestId("editor-storage-indicator");
+    expect(indicator).toHaveAttribute(
+      "title",
+      "Saved · Synced to alex.chen@gmail.com"
+    );
+    expect(indicator).toHaveAttribute(
+      "aria-label",
+      "Saved · Synced to alex.chen@gmail.com"
+    );
+    expect(indicator).toHaveAttribute("data-status", "saved");
+
+    fireEvent.click(indicator);
+    expect(
+      await screen.findByRole("heading", { name: "Google Drive & Sync" })
+    ).toBeVisible();
+    expect(screen.getAllByText("alex.chen@gmail.com").length).toBeGreaterThan(0);
+  });
+
+  it("shows calm reconnect status in the Editor toolbar with zero banners and strips stale Drive library param on disconnect", async () => {
+    const notes = syntheticNotes();
+    const library = setupConnected(
+      { notes, error: "AUTH", errorCode: "AUTH" },
+      { status: "RECONNECT", label: "alex.chen@gmail.com" }
+    );
+    mocks.params = new URLSearchParams(
+      `library=${library.repository.libraryId}&document=${notes[0].id}`
+    );
+    render(<NotesScreen />);
+
+    const indicator = await screen.findByTestId("editor-storage-indicator");
+    expect(indicator).toHaveAttribute(
+      "title",
+      "Saved locally · Reconnect alex.chen@gmail.com"
+    );
+    expect(indicator).toHaveAttribute("data-status", "reconnect");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+
+    fireEvent.click(indicator);
+    expect(
+      await screen.findByRole("button", { name: "Reconnect Google Drive" })
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Disconnect Google Drive" })
+    );
+    await waitFor(() => expect(mocks.flush).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(library.disconnectDrive).toHaveBeenCalledTimes(1)
+    );
+    await waitFor(() =>
+      expect(mocks.replace).toHaveBeenCalledWith(
+        `/notes?document=${notes[0].id}`,
+        { scroll: false }
+      )
+    );
   });
 });
 

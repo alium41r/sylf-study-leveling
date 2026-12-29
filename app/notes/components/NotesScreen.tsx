@@ -61,6 +61,7 @@ import {
   ListSkeleton,
 } from "@/app/components/ui/DeferredLoading";
 import WorkspaceSkeleton from "./workspace/WorkspaceSkeleton";
+import type { StorageTone } from "./workspace/NotesToolbar";
 import {
   notesMessage,
   useNotesLibraryBootstrap,
@@ -733,6 +734,42 @@ export default function NotesScreen() {
     effectiveStorageMode === "local" &&
     !localNoticeDismissed;
 
+  const editorStorageTone: StorageTone =
+    calmStatus.kind === "error"
+      ? "error"
+      : calmStatus.kind === "reconnect"
+        ? "reconnect"
+        : calmStatus.kind === "saving"
+          ? "saving"
+          : calmStatus.kind === "syncing"
+            ? "syncing"
+            : calmStatus.kind === "synced"
+              ? "saved"
+              : "local";
+
+  const editorStorageLabel =
+    calmStatus.kind === "error"
+      ? "Not saved · Open backup"
+      : calmStatus.kind === "reconnect"
+        ? accountEmail
+          ? `Saved locally · Reconnect ${accountEmail}`
+          : "Saved locally · Reconnect Drive"
+        : calmStatus.kind === "saving"
+          ? "Saving…"
+          : calmStatus.kind === "syncing"
+            ? accountEmail
+              ? `Syncing to ${accountEmail}…`
+              : "Syncing to Google Drive…"
+            : calmStatus.kind === "offline"
+              ? accountEmail
+                ? `Saved on this device · Offline (${accountEmail})`
+                : "Saved on this device · Offline"
+              : calmStatus.kind === "synced"
+                ? accountEmail
+                  ? `Saved · Synced to ${accountEmail}`
+                  : "Saved · Synced to Google Drive"
+                : "Saved on this device";
+
   const showLocalErrorAlert = !!snapshot.memoryPending || !!error || !!driveNotice;
 
   return (
@@ -1107,6 +1144,9 @@ export default function NotesScreen() {
                       onState={onState}
                       registerLeave={registerLeave}
                       diagnostics={diagnostics}
+                      onOpenStorage={() => setModal({ type: "account" })}
+                      storageLabel={editorStorageLabel}
+                      storageTone={editorStorageTone}
                       onDetails={() => setModal({ type: "manage", id: note.id })}
                       onHistory={() =>
                         setModal({ type: "history", id: note.id })
@@ -1593,7 +1633,16 @@ export default function NotesScreen() {
           localAccess={localAccess}
           calmStatus={calmStatus}
           onConnect={connect}
-          onDisconnect={disconnectDrive}
+          onDisconnect={async () => {
+            await leave.current?.();
+            await disconnectDrive();
+            if (documentId && params.get("library")) {
+              const nextParams = new URLSearchParams();
+              nextParams.set("document", documentId);
+              if (pageId) nextParams.set("page", pageId);
+              selectURL(`/notes?${nextParams.toString()}`);
+            }
+          }}
           onSyncNow={() => library.retrySync()}
           onClose={() => setModal(undefined)}
           onResolved={() => {

@@ -118,19 +118,41 @@ describe("NotesToolbar calm save status, inline title rename, and palette persis
     expect(statusEl().getAttribute("data-status")).toBe("error");
   });
 
-  it("supports inline note title rename on Enter and reverts on Escape", () => {
+  it("supports inline note title rename on Enter without flashing back to old title, and reverts on Escape", () => {
     const onRename = vi.fn();
     render(<NotesToolbar {...makeToolbarProps({ title: "Old title", onRename })} />);
     const input = screen.getByLabelText("Note title") as HTMLInputElement;
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "Quantum Mechanics" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.blur(input);
     expect(onRename).toHaveBeenCalledWith("Quantum Mechanics");
+    expect(input.value).toBe("Quantum Mechanics");
 
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: "Abandoned" } });
     fireEvent.keyDown(input, { key: "Escape" });
     expect(input.value).toBe("Old title");
+  });
+
+  it("renders clickable calm storage indicator with connected email tooltip and triggers onOpenStorage on click", () => {
+    const onOpenStorage = vi.fn();
+    render(
+      <NotesToolbar
+        {...makeToolbarProps({
+          storageLabel: "Saved · Synced to alex.chen@gmail.com",
+          storageTone: "saved",
+          onOpenStorage,
+        })}
+      />
+    );
+    const btn = screen.getByRole("button", {
+      name: "Saved · Synced to alex.chen@gmail.com",
+    });
+    expect(btn).toHaveAttribute("title", "Saved · Synced to alex.chen@gmail.com");
+    expect(btn).toHaveAttribute("data-status", "saved");
+    fireEvent.click(btn);
+    expect(onOpenStorage).toHaveBeenCalledTimes(1);
   });
 
   it("preserves extra palette colours when switching from eraser back to pen", () => {

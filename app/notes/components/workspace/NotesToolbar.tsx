@@ -108,9 +108,19 @@ function EditableTitle({ title, locked, onRename }: { title: string; locked?: bo
   const inputRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const dirty = useRef(false);
+  const prevTitle = useRef(title);
+  const pendingCommit = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!editing && !dirty.current) setDraft(title);
+    if (title !== prevTitle.current) {
+      prevTitle.current = title;
+      pendingCommit.current = null;
+      if (!editing && !dirty.current) setDraft(title);
+      return;
+    }
+    if (!editing && !dirty.current && pendingCommit.current === null) {
+      setDraft(title);
+    }
   }, [title, editing]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -125,7 +135,10 @@ function EditableTitle({ title, locked, onRename }: { title: string; locked?: bo
     dirty.current = false;
     const trimmed = value.trim().slice(0, 500) || "Untitled note";
     setDraft(trimmed);
-    if (trimmed !== title) onRename(trimmed);
+    if (trimmed !== title) {
+      pendingCommit.current = trimmed;
+      onRename(trimmed);
+    }
   };
 
   return (
@@ -153,7 +166,10 @@ function EditableTitle({ title, locked, onRename }: { title: string; locked?: bo
             if (!dirty.current) return;
             dirty.current = false;
             const trimmed = next.trim().slice(0, 500) || "Untitled note";
-            if (trimmed !== title) onRename(trimmed);
+            if (trimmed !== title) {
+              pendingCommit.current = trimmed;
+              onRename(trimmed);
+            }
           }, 500);
         }}
         onBlur={(e) => {
@@ -169,6 +185,7 @@ function EditableTitle({ title, locked, onRename }: { title: string; locked?: bo
             e.preventDefault();
             clearTimeout(timer.current);
             dirty.current = false;
+            pendingCommit.current = null;
             setDraft(title);
             setEditing(false);
             e.currentTarget.blur();
@@ -232,8 +249,8 @@ export default function NotesToolbar(p: Props) {
   const localSave = useCalmSaveDisplay(p.status);
   const saveTone: StorageTone = localSave.tone === "error" ? "error" : (p.storageTone ?? localSave.tone);
   const saveLabel = localSave.tone === "error" ? localSave.label : (p.storageLabel ?? localSave.label);
-  const saveIcon = localSave.tone === "error"
-    ? localSave.icon
+  const saveIcon = saveTone === "error"
+    ? <TriangleAlert size={15} aria-hidden />
     : saveTone === "saving" || saveTone === "syncing"
       ? <LoaderCircle size={15} className={r.spin} aria-hidden />
       : saveTone === "reconnect"

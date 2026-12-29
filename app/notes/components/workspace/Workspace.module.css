@@ -73,8 +73,13 @@
   background: var(--aloft-hover, var(--surface-2));
   opacity: 1;
 }
+.statusButton:focus-visible {
+  outline: 2px solid var(--aloft-accent, var(--accent));
+  outline-offset: 2px;
+  opacity: 1;
+}
 .statusButton[data-status="reconnect"],
-:global([data-status="reconnect"]) {
+.notesBar [data-status="reconnect"] {
   color: var(--status-gold, #f59e0b);
   opacity: 1;
 }

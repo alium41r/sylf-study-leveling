@@ -111,12 +111,13 @@ export default function PaperPanel({
         </div>
         <div className={s.segmented}>
           <button
+            type="button"
             aria-pressed={tab === "templates"}
             onClick={() => setTab("templates")}
           >
             Templates
           </button>
-          <button aria-pressed={tab === "page"} onClick={() => setTab("page")}>
+          <button type="button" aria-pressed={tab === "page"} onClick={() => setTab("page")}>
             Page & background
           </button>
         </div>
@@ -131,6 +132,7 @@ export default function PaperPanel({
                 "My templates",
               ].map((name) => (
                 <button
+                  type="button"
                   key={name}
                   aria-pressed={category === name}
                   onClick={() => setCategory(name)}
@@ -144,6 +146,7 @@ export default function PaperPanel({
                 templates.map((t) => (
                   <div key={t.id}>
                     <button
+                      type="button"
                       aria-label={`${t.name} saved template`}
                       onClick={() => change(t.style, scope)}
                     >
@@ -151,6 +154,7 @@ export default function PaperPanel({
                       <span>{t.name}</span>
                     </button>
                     <button
+                      type="button"
                       aria-label={`Delete ${t.name} template`}
                       onClick={() =>
                         void saveTemplates?.(
@@ -166,6 +170,7 @@ export default function PaperPanel({
                 .filter((t) => t.category === category)
                 .map((t) => (
                   <button
+                    type="button"
                     key={t.id}
                     aria-label={`${t.name} template`}
                     aria-pressed={
@@ -256,6 +261,7 @@ export default function PaperPanel({
                 "#242830",
               ].map((color) => (
                 <button
+                  type="button"
                   key={color}
                   aria-label={`Paper ${color}`}
                   aria-pressed={paper.color === color}
@@ -320,10 +326,13 @@ export default function PaperPanel({
                   )?.name || "Custom"
                 }
                 onChange={(e) => {
-                  const p = paperSizes.find((p) => p.name === e.target.value);
+                  const p = paperSizes.find((item) => item.name === e.target.value);
                   if (p) {
-                    setSize(p);
-                    change({ ...style, width: p.width, height: p.height }, scope);
+                    const landscape = style.width > style.height;
+                    const width = landscape ? Math.max(p.width, p.height) : Math.min(p.width, p.height);
+                    const height = landscape ? Math.min(p.width, p.height) : Math.max(p.width, p.height);
+                    setSize({ width, height });
+                    change({ ...style, width, height }, scope);
                   }
                 }}
               >
@@ -341,9 +350,9 @@ export default function PaperPanel({
                   type="number"
                   min="320"
                   max="2400"
-                  value={size.width}
+                  value={size.width || ""}
                   onChange={(e) =>
-                    setSize({ ...size, width: Number(e.target.value) })
+                    setSize({ ...size, width: Number(e.target.value) || 0 })
                   }
                 />
               </label>
@@ -354,13 +363,14 @@ export default function PaperPanel({
                   type="number"
                   min="320"
                   max="4000"
-                  value={size.height}
+                  value={size.height || ""}
                   onChange={(e) =>
-                    setSize({ ...size, height: Number(e.target.value) })
+                    setSize({ ...size, height: Number(e.target.value) || 0 })
                   }
                 />
               </label>
               <button
+                type="button"
                 onClick={() => {
                   if (
                     size.width >= 320 &&
@@ -376,6 +386,7 @@ export default function PaperPanel({
             </div>
             <div className={s.segmented}>
               <button
+                type="button"
                 aria-pressed={style.width <= style.height}
                 onClick={() => {
                   const width = Math.min(style.width, style.height),
@@ -387,6 +398,7 @@ export default function PaperPanel({
                 Portrait
               </button>
               <button
+                type="button"
                 aria-pressed={style.width > style.height}
                 onClick={() => {
                   const width = Math.max(style.width, style.height),
@@ -400,12 +412,14 @@ export default function PaperPanel({
             </div>
             <div className={s.segmented}>
               <button
+                type="button"
                 aria-pressed={style.layout === "paged"}
                 onClick={() => change({ ...style, layout: "paged" }, scope)}
               >
                 Individual pages
               </button>
               <button
+                type="button"
                 aria-pressed={style.layout === "continuous"}
                 onClick={() => change({ ...style, layout: "continuous" }, scope)}
               >
@@ -418,12 +432,12 @@ export default function PaperPanel({
                 : "Individual pages. Automatically creates a new page when writing in the lower 30% of the page."}
             </p>
             <div className={s.fields}>
-              <button onClick={() => file.current?.click()}>
+              <button type="button" onClick={() => file.current?.click()}>
                 <ImagePlus size={17} />
                 {background ? "Replace background" : "Image background"}
               </button>
               {background && (
-                <button onClick={() => setBackground(undefined, scope)}>
+                <button type="button" onClick={() => setBackground(undefined, scope)}>
                   <RotateCcw size={15} />
                   Remove
                 </button>
@@ -459,6 +473,7 @@ export default function PaperPanel({
       </fieldset>
       <footer>
         <button
+          type="button"
           className={s.primary}
           disabled={busy}
           onClick={() =>

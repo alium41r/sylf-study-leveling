@@ -88,12 +88,17 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
     setZoom(z);
     setScroll(at);
   }, []);
+  // A finger moves the page; when it lets go the page glides to a stop.
+  const glide = useRef<{ vx: number; vy: number; frame: number; samples: { t: number; dx: number; dy: number }[] }>({ vx: 0, vy: 0, frame: 0, samples: [] });
+  const stopGlide = useCallback(() => { if (glide.current.frame) cancelAnimationFrame(glide.current.frame); glide.current.frame = 0; }, []);
+
   const scrollTo = useCallback((at: Point) => {
+    stopGlide();
     const el = scroller.current;
     offset.current = at;
     if (el) { el.scrollLeft = at.x; el.scrollTop = at.y; }
     setScroll(at);
-  }, []);
+  }, [stopGlide]);
 
   // A new layout takes its scroll in the same frame, and the stage's on-screen scale goes with it. When only the view changed size
   // (a window resized, a panel opened) the page point at the top of the view stays there.
@@ -148,6 +153,7 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
+      stopGlide();
       const rect = el.getBoundingClientRect();
       const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
@@ -161,11 +167,8 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => { el.removeEventListener("wheel", onWheel); if (wheel.current) cancelAnimationFrame(wheel.current.frame); wheel.current = null; };
-  }, []);
+  }, [stopGlide]);
 
-  // A finger moves the page; when it lets go the page glides to a stop.
-  const glide = useRef<{ vx: number; vy: number; frame: number; samples: { t: number; dx: number; dy: number }[] }>({ vx: 0, vy: 0, frame: 0, samples: [] });
-  const stopGlide = useCallback(() => { if (glide.current.frame) cancelAnimationFrame(glide.current.frame); glide.current.frame = 0; }, []);
   const onPan = useCallback((dx: number, dy: number) => {
     stopGlide();
     scroller.current?.scrollBy({ left: -dx, top: -dy, behavior: "instant" as ScrollBehavior });
@@ -219,13 +222,14 @@ export function usePagedView({ sizes, gap = 16, maxFitWidth, onZoomPreview }: Pa
   const clamped = clampPageScroll(scroll, stack, view);
   const current = stack.rows.length ? pageAt(stack.rows, clamped.y, view.height) : 0;
   const goTo = useCallback((index: number, smooth = true) => {
+    stopGlide();
     const row = stack.rows[Math.max(0, Math.min(stack.rows.length - 1, index))];
     if (!row || !scroller.current) return;
     const top = pageOffset(row, gap * zoom, stack.height, view.height);
     if (smooth && !reducedMotion() && typeof scroller.current.scrollTo === "function") scroller.current.scrollTo({ top, behavior: "smooth" });
     else scrollTo({ x: offset.current.x, y: top });
-  }, [stack, gap, zoom, view.height, scrollTo]);
-  const near = useCallback((row: Box) => nearView(row, clamped.y, view.height), [clamped.y, view.height]);
+  }, [stack, gap, zoom, view.height, scrollTo, stopGlide]);
+  const near = useCallback((row: Box) => nearView(row, clamped.y, view.height, pinching ? 1 : 0), [clamped.y, view.height, pinching]);
   const reach = pinching ? { x: Math.max(SLICE_MARGIN, view.width), y: Math.max(SLICE_MARGIN, view.height) } : undefined;
   const slice = useCallback((row: Box) => pageSlice(row, clamped, view, reach), [clamped, view, reach?.x, reach?.y]); // eslint-disable-line react-hooks/exhaustive-deps -- reach is two numbers
   /** Pixel density for writing surfaces: 1 while a pinch shows them through the stage, so reaching further costs no more. */

@@ -5,18 +5,18 @@
 // - only pages near the view are drawn, and only their streams are open (page-sources); each page's paper and ink cover only the part
 //   on screen, so a long document or a deep zoom costs what one screen costs;
 // - every page's ink is one InkScene over its sylf-ink/1 records, written through the shared InkCanvas: coalesced pointer samples,
-//   palm rejection once a pen is seen, the pen's eraser end, one eraser sweep as one undo step, undo and redo per page;
-// - a notebook switches between Type and Write; a PDF between selecting text, placing text or a comment, and ink.
+//   palm rejection once a pen is seen, the pen's eraser end & side button, one eraser sweep as one undo step, undo and redo per page;
+// - a notebook switches between Type and Draw; a PDF between selecting text, placing text or a comment, and ink.
 // Nothing here is a second format: notebooks keep their ink and text layers, PDFs their sylf-pdf/1 pages, as before.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as Y from "yjs";
-import { Download, FileDown, History, ImagePlus, Info, Palette, Save, Type } from "lucide-react";
+import { Download, FileDown, History, ImagePlus, Info, Palette, Save, Trash2, Type } from "lucide-react";
 import { usePagedView, NO_SELECTION, ZOOM_STEP } from "@/app/components/pdf-reader/paged-view";
 import { ReaderDock } from "@/app/components/pdf-reader/ReaderToolbar";
 import { markReaderOpen } from "@/app/components/reader-presence";
 import { NOTE_START, READER_START, notePageTools, notePdfTools, useInkTool } from "@/app/components/pdf-reader/ink-tool-store";
 import { openPdfSource, type PdfSource } from "@/app/components/pdf-reader/pdf-engine";
-import { MAX_ZOOM, MIN_ZOOM, watchScene, type Point } from "@/lib/notes/reader";
+import { clampZoom, HIGHLIGHTS, MAX_ZOOM, MIN_ZOOM, watchScene, type Point } from "@/lib/notes/reader";
 import { INK_ADAPTER, type InkPaper } from "@/lib/notes/ink";
 import { displayedPageSize, pdfRotation, type PdfMark } from "@/lib/notes/pdf";
 import { displayInkColor, displayPaper, readNoteStyle, type NoteStyle } from "@/lib/notes/note-style";
@@ -32,7 +32,7 @@ import type { DocumentDescriptor } from "@/lib/notes/contracts";
 import { PageSources, type OpenPage } from "./page-sources";
 import NotebookPage from "./NotebookPage";
 import PdfPageView, { type PdfSelection, type PdfTool } from "./PdfPageView";
-import NotesToolbar, { type MenuItem, type SelectionActions } from "./NotesToolbar";
+import NotesToolbar, { type MenuItem, type SelectionActions, type StorageTone } from "./NotesToolbar";
 import PagesSheet from "./PagesSheet";
 import SearchSheet from "./SearchSheet";
 import TypingBoxes from "./TypingBoxes";
@@ -44,7 +44,7 @@ import s from "./Workspace.module.css";
 
 type Page = DocumentDescriptor["pages"][number];
 const GAP = 16, MAX_FIT_WIDTH = 880;
-/** A continuous page keeps this much blank paper below the lowest ink, and grows by about this much when the pen nears its end. */
+/** A continuous page keeps this much blank paper below the lowest content, and grows by about this much when nearing its end. */
 const GROW_MARGIN = 400, GROW_BY = 900;
 const adaptInk = (color: string) => displayInkColor(color, true);
 const noop = () => () => undefined;
@@ -60,6 +60,10 @@ export interface DocumentWorkspaceProps {
   diagnostics?: boolean;
   onDetails?: () => void;
   onHistory?: () => void;
+  /** Optional hook into the library's calm storage / Google Drive account modal. */
+  onOpenStorage?: () => void;
+  storageLabel?: string;
+  storageTone?: StorageTone;
   /** The page in view, a moment after it settles: the library keeps it as the note's address. */
   onVisiblePage?: (pageId: string) => void;
 }
@@ -69,10 +73,13 @@ function useDarkMode() {
     (listener) => {
       if (typeof MutationObserver === "undefined") return () => undefined;
       const observer = new MutationObserver(listener);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-surface-polarity"] });
       return () => observer.disconnect();
     },
-    () => document.documentElement.dataset.mode === "dark",
+    () => {
+      const { surfacePolarity, mode } = document.documentElement.dataset;
+      return surfacePolarity === "dark" || (surfacePolarity !== "light" && mode === "dark");
+    },
     () => false,
   );
 }
@@ -99,7 +106,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   // ── Styles and paper ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const dark = useDarkMode();
   const styleOf = useCallback((page: Page | undefined): NoteStyle => readNoteStyle(page?.extensions.noteStyle || descriptor.extensions.noteStyle), [descriptor.extensions.noteStyle]);
-  const continuous = !pdf && styleOf(pages[0]).layout === "continuous";
+  const continuous = !pdf && readNoteStyle(descriptor.extensions.noteStyle || pages[0]?.extensions.noteStyle).layout === "continuous";
   const papers = useMemo(() => new Map(pages.map((page) => [page.pageId, styleOf(page)])), [pages, styleOf]);
   const shownPaper = (page: Page): { paper: InkPaper; adapt: boolean } => {
     const style = papers.get(page.pageId) ?? styleOf(page);
@@ -114,51 +121,70 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const { area, scroller, stage, view, zoom, scale, stack, current } = paged;
   const currentPage = pages[Math.min(current, pages.length - 1)];
 
-  // ── PDF sources: one pdf.js document per original, shared by key and verified against the pages' geometry ────────────────
+  // ── PDF sources: one pdf.js document per original, shared by key, verified per visible page (O(1)) ───────────────────────
   const assetKey = useMemo(() => [...new Set(pages.flatMap((p) => (p.originalAssetId ? [p.originalAssetId] : [])))].join(","), [pages]);
-  const [pdfSources, setPdfSources] = useState<{ key: string; map: Map<string, PdfSource>; sizes: Map<string, { width: number; height: number }[]> } | null>(null);
+  const [pdfRetry, setPdfRetry] = useState(0);
+  const [pdfLoadError, setPdfLoadError] = useState<string | null>(null);
+  const [pdfSources, setPdfSources] = useState<{ key: string; map: Map<string, PdfSource> } | null>(null);
+  const [measuredSizes, setMeasuredSizes] = useState<Map<string, { width: number; height: number }>>(() => new Map());
   const verified = useRef(new Set<string>());
   useEffect(() => {
     if (!pdf || !assetKey) return;
     const map = new Map<string, PdfSource>();
-    const known = new Map<string, { width: number; height: number }[]>();
-    let live = true;
     for (const assetId of assetKey.split(",")) {
       const asset = descriptor.assets.find((a) => a.assetId === assetId && a.mediaType === "application/pdf");
       if (!asset) continue;
-      const source = openPdfSource({ key: `notes:${library.repository.libraryId}:${assetId}`, bytes: async () => { library.session.assert(); return library.repository.readContent(asset.content); } });
+      const source = openPdfSource({
+        key: `notes:${library.repository.libraryId}:${assetId}`,
+        bytes: async () => { library.session.assert(); return library.repository.readContent(asset.content); },
+      });
       map.set(assetId, source);
-      source.pages().then((found) => { if (!live) return; known.set(assetId, found); setPdfSources({ key: assetKey, map, sizes: new Map(known) }); }, (error: Error) => { if (live) fail(error.message); });
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the documents exist only between mount and cleanup
-    setPdfSources({ key: assetKey, map, sizes: known });
+    setPdfSources({ key: assetKey, map });
+    setPdfLoadError(null);
     const abort = () => { for (const source of map.values()) source.release(); };
     library.session.signal.addEventListener("abort", abort, { once: true });
-    return () => { live = false; library.session.signal.removeEventListener("abort", abort); abort(); };
+    return () => { library.session.signal.removeEventListener("abort", abort); abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a set of originals is its key
-  }, [pdf, assetKey, library]);
-  const sourceSizes = pdfSources?.key === assetKey ? pdfSources.sizes : null;
+  }, [pdf, assetKey, library, pdfRetry]);
+
   // A page is written on only once its original's geometry matches what the page records, so ink always lands where it was drawn.
   const verifiedIds = useMemo(() => {
     const ids = new Set<string>();
     for (const page of pages) {
-      const size = page.originalAssetId ? sourceSizes?.get(page.originalAssetId)?.[page.sourcePage ?? 0] : undefined;
-      if (!page.originalAssetId || (size && Math.abs(size.width - page.width) < 0.01 && Math.abs(size.height - page.height) < 0.01)) ids.add(page.pageId);
+      if (!page.originalAssetId) { ids.add(page.pageId); continue; }
+      const size = measuredSizes.get(page.pageId);
+      if (size && Math.abs(size.width - page.width) < 0.01 && Math.abs(size.height - page.height) < 0.01) ids.add(page.pageId);
     }
     return ids;
-  }, [pages, sourceSizes]);
+  }, [pages, measuredSizes]);
   useLayoutEffect(() => { verified.current = verifiedIds; }, [verifiedIds]);
   const mismatch = (page: Page) => {
-    const size = page.originalAssetId ? sourceSizes?.get(page.originalAssetId)?.[page.sourcePage ?? 0] : undefined;
+    const size = page.originalAssetId ? measuredSizes.get(page.pageId) : undefined;
     return size && !verifiedIds.has(page.pageId) ? "This page's coordinates do not match its original PDF. Writing is paused; export a recovery copy before changing it." : undefined;
   };
 
   // ── Open pages ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  const paperFor = useRef<(pageId: string) => InkPaper | undefined>(() => undefined);
-  useLayoutEffect(() => { paperFor.current = (pageId) => papers.get(pageId)?.paper; });
+  // Only align a notebook page's ink paper when an explicit noteStyle was authored, never overwriting legacy ruled ink on open.
+  const explicitPaperFor = useRef<(pageId: string) => InkPaper | undefined>(() => undefined);
+  useLayoutEffect(() => {
+    explicitPaperFor.current = (pageId) => {
+      const page = pages.find((p) => p.pageId === pageId);
+      const raw = page?.extensions.noteStyle || descriptor.extensions.noteStyle;
+      return raw ? readNoteStyle(raw).paper : undefined;
+    };
+  });
   const [sources, setSources] = useState<PageSources | null>(null);
   useEffect(() => {
-    const next = new PageSources({ library, documentId: note.id, kind: pdf ? "pdf" : "notebook", paperFor: (id) => paperFor.current(id), verified: pdf ? (id) => verified.current.has(id) : undefined, onError: fail });
+    const next = new PageSources({
+      library,
+      documentId: note.id,
+      kind: pdf ? "pdf" : "notebook",
+      paperFor: (id) => explicitPaperFor.current(id),
+      verified: pdf ? (id) => verified.current.has(id) : undefined,
+      onError: fail,
+    });
     setSources(next);
     return () => { next.close(); setSources((now) => (now === next ? null : now)); };
   }, [library, note.id, pdf, fail]);
@@ -168,16 +194,18 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const store = pdf ? notePdfTools : notePageTools;
   const [tool, setTool, penSeen] = useInkTool(store, pdf ? READER_START : NOTE_START);
   const [mode, setMode] = useState<"type" | "write">(() => (descriptor.streams[0]?.adapter === INK_ADAPTER ? "write" : "type"));
-  const [pdfTool, setPdfTool] = useState<PdfTool>("ink");
+  // PDFs open in Read/Select mode so scrolling and selecting text never paint accidental highlighter streaks.
+  const [pdfTool, setPdfTool] = useState<PdfTool>("read");
   const [pickedSelection, setSelection] = useState<{ page: string; ids: string[] } | null>(null);
   const [touched, setTouched] = useState<string | null>(null);
   const [selectedBox, setSelectedBox] = useState("body");
   const [panel, setPanel] = useState<null | "pages" | "search" | "paper" | "arrange">(null);
   const [draft, setDraft] = useState<{ pageId: string; at: Point; mark?: PdfMark; text: string } | null>(null);
   const [textSelection, setTextSelection] = useState<PdfSelection | null>(null);
-  const [undoKind, setUndoKind] = useState<"ink" | "markup">("ink");
+  const [selectedMark, setSelectedMark] = useState<{ pageId: string; mark: PdfMark } | null>(null);
   const onSelection = useCallback((page: string, ids: string[]) => setSelection(ids.length ? { page, ids } : null), []);
   const onActivate = useCallback((pageId: string) => setTouched((was) => (was === pageId ? was : pageId)), []);
+  const onSelectMark = useCallback((pageId: string, mark: PdfMark | null) => setSelectedMark(mark ? { pageId, mark } : null), []);
   const writing = pdf ? pdfTool === "ink" : mode === "write";
   // A lasso selection belongs to writing: leaving it lets the selection go.
   const selection = writing ? pickedSelection : null;
@@ -191,16 +219,132 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const wantedKey = nearIds.join(",");
   useEffect(() => { sources?.want(wantedKey ? wantedKey.split(",") : []); }, [sources, wantedKey]);
 
+  // Verify visible PDF pages on demand in O(1), so page 1 is writable immediately even on a 500-page textbook.
+  const activePdfMap = pdfSources?.key === assetKey ? pdfSources.map : null;
+  useEffect(() => {
+    if (!pdf || !activePdfMap || !wantedKey) return;
+    let live = true;
+    for (const pageId of wantedKey.split(",")) {
+      if (measuredSizes.has(pageId)) continue;
+      const page = pages.find((p) => p.pageId === pageId);
+      if (!page?.originalAssetId) continue;
+      const source = activePdfMap.get(page.originalAssetId);
+      if (!source) continue;
+      void source.pageSize(page.sourcePage ?? 0).then(
+        (size) => {
+          if (!live) return;
+          setMeasuredSizes((prev) => {
+            const existing = prev.get(pageId);
+            if (existing && existing.width === size.width && existing.height === size.height) return prev;
+            const next = new Map(prev);
+            next.set(pageId, size);
+            return next;
+          });
+        },
+        (error: Error) => {
+          if (live) setPdfLoadError(error.message || "Could not load this PDF.");
+        },
+      );
+    }
+    return () => { live = false; };
+  }, [pdf, activePdfMap, wantedKey, pages, measuredSizes]);
+
+  // Scope PDF text selection & mark popover to the active page so switching pages clears them without an effect.
+  const activeTextSelection = textSelection && textSelection.pageId === activePage?.pageId ? textSelection : null;
+  const activeSelectedMark = selectedMark && selectedMark.pageId === activePage?.pageId ? selectedMark : null;
+
   void revision;
   const activeOpen = activePage ? sources?.get(activePage.pageId) : undefined;
   const [, bump] = useState(0);
-  useEffect(() => (activeOpen ? watchScene(activeOpen.scene, () => { setUndoKind("ink"); bump((n) => n + 1); }) : undefined), [activeOpen]);
-  useEffect(() => (activeOpen?.markup ? activeOpen.markup.subscribe(() => bump((n) => n + 1)) : undefined), [activeOpen]);
-  const markupHistory = undoKind === "markup" && activeOpen?.markup ? activeOpen.markup.undo : null;
-  const canUndo = markupHistory ? markupHistory.undoStack.length > 0 : !!activeOpen?.scene.canUndo();
-  const canRedo = markupHistory ? markupHistory.redoStack.length > 0 : !!activeOpen?.scene.canRedo();
-  const undo = useCallback(() => { if (markupHistory) markupHistory.undo(); else activeOpen?.scene.undo(); setSelection(null); }, [markupHistory, activeOpen]);
-  const redo = useCallback(() => { if (markupHistory) markupHistory.redo(); else activeOpen?.scene.redo(); }, [markupHistory, activeOpen]);
+  // Chronological per-page undo/redo stacks unify ink strokes and PDF highlights/comments cleanly.
+  const historyStacks = useRef(new Map<string, { undo: ("ink" | "markup")[]; redo: ("ink" | "markup")[] }>());
+  const replayingHistory = useRef(false);
+  const stackFor = useCallback((pageId: string) => {
+    let entry = historyStacks.current.get(pageId);
+    if (!entry) { entry = { undo: [], redo: [] }; historyStacks.current.set(pageId, entry); }
+    return entry;
+  }, []);
+  useEffect(() => {
+    if (!activeOpen) return;
+    const pageId = activeOpen.pageId;
+    let prevInkLen = activeOpen.scene.model.undo.undoStack.length;
+    const stopInk = activeOpen.scene.subscribe(() => {
+      const nextLen = activeOpen.scene.model.undo.undoStack.length;
+      if (!replayingHistory.current && nextLen > prevInkLen) {
+        const h = stackFor(pageId);
+        h.undo.push("ink");
+        h.redo.length = 0;
+        bump((n) => n + 1);
+      }
+      prevInkLen = nextLen;
+    });
+    const stopFace = watchScene(activeOpen.scene, () => bump((n) => n + 1));
+    let prevMarkupLen = activeOpen.markup?.undo.undoStack.length ?? 0;
+    const stopMarkup = activeOpen.markup?.subscribe(() => {
+      const nextLen = activeOpen.markup?.undo.undoStack.length ?? 0;
+      if (!replayingHistory.current && nextLen > prevMarkupLen) {
+        const h = stackFor(pageId);
+        h.undo.push("markup");
+        h.redo.length = 0;
+      }
+      prevMarkupLen = nextLen;
+      bump((n) => n + 1);
+    });
+    return () => { stopInk(); stopFace(); stopMarkup?.(); };
+  }, [activeOpen, stackFor]);
+
+  const canUndoInk = !!activeOpen?.scene.canUndo();
+  const canRedoInk = !!activeOpen?.scene.canRedo();
+  const canUndoMarkup = !!activeOpen?.markup && activeOpen.markup.undo.undoStack.length > 0;
+  const canRedoMarkup = !!activeOpen?.markup && activeOpen.markup.undo.redoStack.length > 0;
+  const canUndo = canUndoInk || canUndoMarkup;
+  const canRedo = canRedoInk || canRedoMarkup;
+  const undo = useCallback(() => {
+    if (!activeOpen) return;
+    const h = stackFor(activeOpen.pageId);
+    replayingHistory.current = true;
+    try {
+      let kind: "ink" | "markup" | undefined;
+      while (h.undo.length) {
+        const candidate = h.undo.pop()!;
+        if (candidate === "markup" && activeOpen.markup?.undo.undoStack.length) { kind = "markup"; break; }
+        if (candidate === "ink" && activeOpen.scene.canUndo()) { kind = "ink"; break; }
+      }
+      if (!kind) {
+        if (activeOpen.scene.canUndo()) kind = "ink";
+        else if (activeOpen.markup?.undo.undoStack.length) kind = "markup";
+      }
+      if (kind === "markup") { activeOpen.markup!.undo.undo(); h.redo.push("markup"); }
+      else if (kind === "ink") { activeOpen.scene.undo(); h.redo.push("ink"); }
+      setSelection(null);
+      setSelectedMark(null);
+      bump((n) => n + 1);
+    } finally {
+      replayingHistory.current = false;
+    }
+  }, [activeOpen, stackFor]);
+  const redo = useCallback(() => {
+    if (!activeOpen) return;
+    const h = stackFor(activeOpen.pageId);
+    replayingHistory.current = true;
+    try {
+      let kind: "ink" | "markup" | undefined;
+      while (h.redo.length) {
+        const candidate = h.redo.pop()!;
+        if (candidate === "markup" && activeOpen.markup?.undo.redoStack.length) { kind = "markup"; break; }
+        if (candidate === "ink" && activeOpen.scene.canRedo()) { kind = "ink"; break; }
+      }
+      if (!kind) {
+        if (activeOpen.scene.canRedo()) kind = "ink";
+        else if (activeOpen.markup?.undo.redoStack.length) kind = "markup";
+      }
+      if (kind === "markup") { activeOpen.markup!.undo.redo(); h.undo.push("markup"); }
+      else if (kind === "ink") { activeOpen.scene.redo(); h.undo.push("ink"); }
+      bump((n) => n + 1);
+    } finally {
+      replayingHistory.current = false;
+    }
+  }, [activeOpen, stackFor]);
 
   // ── Saving ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
   const status: SaveState = sources?.status() ?? "ready";
@@ -221,7 +365,89 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     return run;
   }, [sources, fail]);
 
-  // Leaving saves every open page, then where you were: the page in view and how far down it.
+  // ── Pages grow as you write or type ──────────────────────────────────────────────────────────────────────────────────────
+  // A continuous page grows ahead of the pen and typed text; in a paged notebook, writing low on the last page adds the next one
+  // ONLY after the pen lifts, so a live stroke is never interrupted mid-draw.
+  const pointerDown = useRef(false);
+  const extended = useRef(new Set<string>());
+  const pendingHeights = useRef(new Map<string, number>());
+  const persistHeight = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const deferredPersist = useRef(false);
+  const pendingAutoPage = useRef<string | null>(null);
+
+  const flushPendingHeights = useCallback(async () => {
+    if (!pendingHeights.current.size) return;
+    const entries = [...pendingHeights.current.entries()];
+    pendingHeights.current.clear();
+    for (const [id] of entries) {
+      clearTimeout(persistHeight.current.get(id));
+      persistHeight.current.delete(id);
+    }
+    await library.mutate(note.id, (d) => {
+      for (const [id, nextHeight] of entries) {
+        const p = d.pages.find((q) => q.pageId === id);
+        if (p) p.height = Math.max(p.height, nextHeight);
+      }
+    });
+  }, [library, note.id]);
+
+  const requestGrowPage = useCallback((pageId: string, contentBottom: number) => {
+    if (pdf || locked) return;
+    const page = pages.find((p) => p.pageId === pageId);
+    if (!page) return;
+    const height = Math.max(page.height, grown[pageId] ?? 0);
+    if (continuous) {
+      if (contentBottom <= height - GROW_MARGIN || height >= 99000) return;
+      const next = Math.min(100000, Math.ceil((contentBottom + GROW_BY) / 100) * 100);
+      setGrown((was) => (Math.max(was[pageId] ?? 0, next) === (was[pageId] ?? 0) ? was : { ...was, [pageId]: next }));
+      pendingHeights.current.set(pageId, Math.max(pendingHeights.current.get(pageId) ?? 0, next));
+      clearTimeout(persistHeight.current.get(pageId));
+      persistHeight.current.set(pageId, setTimeout(() => {
+        persistHeight.current.delete(pageId);
+        if (pointerDown.current) { deferredPersist.current = true; return; }
+        void act(() => flushPendingHeights());
+      }, 1200));
+    } else if (pageId === pages.at(-1)?.pageId && contentBottom >= height * 0.7 && !extended.current.has(pageId)) {
+      if (pointerDown.current) {
+        pendingAutoPage.current = pageId;
+      } else {
+        extended.current.add(pageId);
+        void act(() => library.addPage(note.id, undefined, pageId));
+      }
+    }
+  }, [pdf, locked, pages, grown, continuous, act, flushPendingHeights, library, note.id]);
+
+  useEffect(() => {
+    const up = () => {
+      pointerDown.current = false;
+      if (deferredPersist.current) {
+        deferredPersist.current = false;
+        void act(() => flushPendingHeights());
+      }
+      if (pendingAutoPage.current && !extended.current.has(pendingAutoPage.current)) {
+        const targetId = pendingAutoPage.current;
+        pendingAutoPage.current = null;
+        extended.current.add(targetId);
+        void act(() => library.addPage(note.id, undefined, targetId));
+      }
+    };
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => { window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); };
+  }, [act, flushPendingHeights, library, note.id]);
+
+  useEffect(() => {
+    if (pdf || !sources || locked) return;
+    const stops = sources.openPages().map((open) => watchScene(open.scene, () => {
+      let bottom = 0;
+      for (const stroke of open.scene.strokes()) bottom = Math.max(bottom, stroke.bounds.y + stroke.bounds.height);
+      if (bottom > 0) requestGrowPage(open.pageId, bottom);
+    }));
+    return () => stops.forEach((stop) => stop());
+  }, [sources, revision, pdf, requestGrowPage, locked]);
+  useEffect(() => () => { for (const timer of persistHeight.current.values()) clearTimeout(timer); }, []);
+
+  // Leaving saves every open page (including grown continuous heights), then where you were.
   const where = useRef({ pageId: currentPage?.pageId, ratio: 0, zoom: 1, offset: 0 });
   const row = stack.rows[current];
   useLayoutEffect(() => { where.current = { pageId: currentPage?.pageId, ratio: row ? Math.max(0, Math.min(1, (paged.offset.current.y - row.top) / row.height)) : 0, zoom, offset: row ? paged.offset.current.y - row.top : 0 }; });
@@ -232,6 +458,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
       sources?.interrupt();
       await Promise.all([...busy.current]);
       for (const textLeave of [...textLeaves.current]) await textLeave();
+      await flushPendingHeights();
       await sources?.flush();
       const at = where.current;
       if (!at.pageId) return;
@@ -239,77 +466,53 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     };
     const remove = registerLeave(leave), close = library.registerBeforeClose(leave);
     return () => { remove(); close(); };
-  }, [registerLeave, library, note.id, sources, pdf]);
+  }, [registerLeave, library, note.id, sources, pdf, flushPendingHeights]);
 
-  // Opening goes to the page asked for, or where you left the note, once the pages are measured.
+  // Opening goes to the page asked for, or where you left the note (including saved PDF zoom & offset), once measured.
   const restored = useRef(false);
+  const asked = useRef(props.pageId);
   useEffect(() => {
     if (restored.current || !view.height || !stack.rows.length) return;
     restored.current = true;
     const resume = notesResumeSchema.safeParse(note.resume);
     const target = props.pageId || (resume.success ? resume.data.pageId : undefined);
     const index = Math.max(0, pages.findIndex((p) => p.pageId === target));
+    const pageGap = continuous ? 0 : GAP;
+    if (pdf && !props.pageId && resume.success && resume.data.pdfViewport) {
+      const z = clampZoom(resume.data.pdfViewport.zoom);
+      const nextStack = paged.layoutAt(z);
+      const at = nextStack.rows[index];
+      if (at) {
+        const y = Math.max(0, Math.min(nextStack.height - view.height, at.top + resume.data.pdfViewport.offset));
+        if (z !== zoom) paged.commit(z, { x: 0, y });
+        else paged.scrollTo({ x: 0, y });
+        return;
+      }
+    }
     const at = stack.rows[index];
     if (!at) return;
     const ratio = !props.pageId && resume.success ? resume.data.scrollRatio : 0;
-    paged.scrollTo({ x: 0, y: index || ratio ? Math.max(0, Math.min(stack.height - view.height, at.top - GAP + ratio * at.height)) : 0 });
+    paged.scrollTo({ x: 0, y: index || ratio ? Math.max(0, Math.min(stack.height - view.height, at.top - pageGap + ratio * at.height)) : 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the pages are first measured
   }, [view.height, stack.rows.length]);
-  // A page asked for later (a link into this note) goes to the top.
-  const asked = useRef(props.pageId);
+  // A page asked for externally (a link into this note) goes to the top.
   useEffect(() => {
     if (!restored.current || props.pageId === asked.current) return;
     asked.current = props.pageId;
     const index = pages.findIndex((p) => p.pageId === props.pageId);
     if (index >= 0) paged.goTo(index, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address changes externally
   }, [props.pageId]);
-  // The page in view becomes the note's address a moment after it settles.
+  // The page in view becomes the note's address a moment after it settles; mark `asked` so URL echo never snaps scroll back!
   const { onVisiblePage } = props;
   useEffect(() => {
     if (!onVisiblePage || !currentPage || !restored.current) return;
-    const timer = setTimeout(() => onVisiblePage(currentPage.pageId), 400);
+    const timer = setTimeout(() => {
+      asked.current = currentPage.pageId;
+      onVisiblePage(currentPage.pageId);
+    }, 400);
     return () => clearTimeout(timer);
   }, [currentPage, onVisiblePage]);
-
-  // ── Pages grow as you write ──────────────────────────────────────────────────────────────────────────────────────────────
-  // A continuous page grows ahead of the pen; in a paged notebook, writing low on the last page adds the next one. Both wait for the
-  // pen to lift, so a stroke is never interrupted by a change to the document.
-  const pointerDown = useRef(false);
-  useEffect(() => {
-    const up = () => { pointerDown.current = false; };
-    window.addEventListener("pointerup", up, true);
-    window.addEventListener("pointercancel", up, true);
-    return () => { window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true); };
-  }, []);
-  const extended = useRef(new Set<string>());
-  const persistHeight = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  useEffect(() => {
-    if (pdf || !sources || locked) return;
-    const stops = sources.openPages().map((open) => watchScene(open.scene, () => {
-      const page = pages.find((p) => p.pageId === open.pageId);
-      if (!page) return;
-      let bottom = 0;
-      for (const stroke of open.scene.strokes()) bottom = Math.max(bottom, stroke.bounds.y + stroke.bounds.height);
-      const height = Math.max(page.height, grown[page.pageId] ?? 0);
-      if (continuous) {
-        if (bottom <= height - GROW_MARGIN || height >= 99000) return;
-        const next = Math.min(100000, Math.ceil((bottom + GROW_BY) / 100) * 100);
-        setGrown((was) => ({ ...was, [page.pageId]: Math.max(was[page.pageId] ?? 0, next) }));
-        clearTimeout(persistHeight.current.get(page.pageId));
-        persistHeight.current.set(page.pageId, setTimeout(() => {
-          if (pointerDown.current) return;
-          void act(() => library.mutate(note.id, (d) => { const p = d.pages.find((q) => q.pageId === page.pageId); if (p) p.height = Math.max(p.height, next); }));
-        }, 1200));
-      } else if (page.pageId === pages.at(-1)?.pageId && bottom >= height * 0.7 && !extended.current.has(page.pageId)) {
-        extended.current.add(page.pageId);
-        void act(() => library.addPage(note.id, undefined, page.pageId));
-      }
-    }));
-    return () => stops.forEach((stop) => stop());
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the watchers follow the open pages
-  }, [sources, revision, pdf, continuous, pages, locked]);
-  useEffect(() => () => { for (const timer of persistHeight.current.values()) clearTimeout(timer); }, []);
 
   // ── Selection on the page ────────────────────────────────────────────────────────────────────────────────────────────────
   const selectionScene = selection ? sources?.get(selection.page)?.scene : undefined;
@@ -328,22 +531,36 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
       const target = event.target as HTMLElement | null;
       const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase();
       if (mod && key === "s") { event.preventDefault(); void sources?.flush().catch((error: Error) => fail(error.message)); return; }
+      if (mod && key === "f" && pdf) { event.preventDefault(); setPanel("search"); return; }
       if (mod && (key === "=" || key === "+")) { event.preventDefault(); paged.zoomBy(ZOOM_STEP); return; }
       if (mod && key === "-") { event.preventDefault(); paged.zoomBy(1 / ZOOM_STEP); return; }
       if (mod && key === "0") { event.preventDefault(); paged.fitWidth(); return; }
+      if (event.key === "Escape" && (draft || selectedMark || textSelection)) {
+        if (draft) setDraft(null);
+        if (selectedMark) setSelectedMark(null);
+        if (textSelection) { setTextSelection(null); window.getSelection()?.removeAllRanges(); }
+        return;
+      }
       if (target?.closest("input, textarea, [contenteditable='true'], .bn-editor")) return;
-      if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
-      else if (mod && key === "y") { event.preventDefault(); redo(); }
+      if (mod && key === "z" && (pdf || mode === "write")) { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
+      else if (mod && key === "y" && (pdf || mode === "write")) { event.preventDefault(); redo(); }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectionActions) { event.preventDefault(); selectionActions.remove(); }
-      else if (event.key === "Escape") { if (selection) setSelection(null); else if (draft) setDraft(null); else if (panel) setPanel(null); }
+      else if (event.key === "Escape") { if (selection) setSelection(null); else if (panel) setPanel(null); }
       else if (event.key === "PageDown") { event.preventDefault(); paged.goTo(current + 1); }
       else if (event.key === "PageUp") { event.preventDefault(); paged.goTo(current - 1); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sources, fail, paged, undo, redo, selectionActions, selection, draft, panel, current]);
+  }, [sources, fail, paged, pdf, mode, undo, redo, selectionActions, selection, draft, selectedMark, textSelection, panel, current]);
 
   // ── Notebook actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  const renameTitle = useCallback((nextTitle: string) => {
+    void act(() => library.mutate(note.id, (d) => {
+      d.title = nextTitle.trim().slice(0, 500) || "Untitled note";
+      d.extensions.sylfTitleSet = !!nextTitle.trim();
+    }));
+  }, [act, library, note.id]);
+
   const pendingPage = useRef<string | null>(null);
   useEffect(() => {
     const target = pendingPage.current;
@@ -369,8 +586,10 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     const boxes = open.text.boxes.boxes();
     const bottom = Math.max(80, ...boxes.filter((b) => !b.removed).map((b) => b.y + b.height + 24));
     const shown = Math.min(width, 600);
-    const id = open.text.boxes.add(Math.max(20, (activePage.width - shown) / 2), Math.min(bottom, activePage.height - 80), { assetId: url.replace("sylf-asset:", ""), width: shown, height: height * (shown / width) });
+    const imgHeight = height * (shown / width);
+    const id = open.text.boxes.add(Math.max(20, (activePage.width - shown) / 2), Math.min(bottom, activePage.height - 80), { assetId: url.replace("sylf-asset:", ""), width: shown, height: imgHeight });
     if (typeof id === "string") setSelectedBox(id);
+    if (continuous) requestGrowPage(activePage.pageId, bottom + imgHeight);
     setMode("type");
   });
   const addTextBox = () => act(async () => {
@@ -378,8 +597,8 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     if (!open?.text || !activePage) return;
     const id = "box-" + crypto.randomUUID();
     const bytes = await initialRichTextUpdate("", undefined, id);
-    const row = stack.rows[activeIndex];
-    const y = row ? Math.max(40, Math.min(activePage.height - 120, (paged.offset.current.y - row.top + view.height / 3) / scale)) : 80;
+    const activeRow = stack.rows[activeIndex];
+    const y = activeRow ? Math.max(40, Math.min(activePage.height - 120, (paged.offset.current.y - activeRow.top + view.height / 3) / scale)) : 80;
     const boxes = open.text.boxes;
     boxes.doc.transact(() => { Y.applyUpdate(boxes.doc, bytes); boxes.add(Math.max(40, activePage.width / 2 - 150), y, undefined, id); });
     setSelectedBox(id);
@@ -387,11 +606,20 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   });
   const changeStyle = (style: NoteStyle, scope: "page" | "all" = "page") => act(async () => {
     if (!activePage) return;
+    // Switching between continuous infinite scroll and paged layout applies to the whole document so page 2+ doesn't no-op.
+    const effectiveScope = style.layout !== (continuous ? "continuous" : "paged") ? "all" : scope;
     const open = sources?.get(activePage.pageId);
     const contentBottom = Math.max(0, ...(open?.scene.strokes().map((stroke) => stroke.bounds.y + stroke.bounds.height) ?? []), ...(open?.text?.boxes.boxes().map((b) => b.y + b.height + 40) ?? []));
-    await library.setNoteStyle(note.id, style, { pageId: activePage.pageId, scope, contentBottom });
+    await library.setNoteStyle(note.id, style, { pageId: activePage.pageId, scope: effectiveScope, contentBottom });
+    setGrown((was) => {
+      if (effectiveScope === "all") return {};
+      if (!(activePage.pageId in was)) return was;
+      const copy = { ...was };
+      delete copy[activePage.pageId];
+      return copy;
+    });
     for (const box of open?.text?.boxes.boxes() ?? []) if (box.x + box.width > style.width - 20) open?.text?.boxes.set({ ...box, x: 20, width: Math.max(120, style.width - 40) });
-    for (const page of sources?.openPages() ?? []) if (scope === "all" || page.pageId === activePage.pageId) if (page.writable()) page.scene.setPaper(style.paper);
+    for (const page of sources?.openPages() ?? []) if (effectiveScope === "all" || page.pageId === activePage.pageId) if (page.writable()) page.scene.setPaper(style.paper);
   });
   const setBackground = (file?: File, scope: "page" | "all" = "page") => act(async () => {
     if (!activePage) return;
@@ -420,32 +648,57 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     if (!chosen) return;
     const open = sources?.get(chosen.pageId);
     try {
-      if (!open?.markup || !open.writable()) throw new Error("Wait for this page to unlock before marking selected text.");
+      if (!open?.markup || !open.writable()) throw new Error("Wait for this page to finish opening before marking selected text.");
       open.markup.put({ kind, rects: chosen.rects, text: chosen.quote, color: kind === "highlight" ? "#e4b930" : tool.color, size: 16 });
-      setUndoKind("markup");
     } catch (error) { fail((error as Error).message); }
     setTextSelection(null);
     window.getSelection()?.removeAllRanges();
   };
+  const recolorSelectedMark = (color: string) => {
+    if (!selectedMark) return;
+    const open = sources?.get(selectedMark.pageId);
+    try {
+      if (!open?.markup || !open.writable()) throw new Error("Wait for this page to finish opening.");
+      open.markup.put({ ...selectedMark.mark, color });
+      setSelectedMark({ ...selectedMark, mark: { ...selectedMark.mark, color } });
+    } catch (error) { fail((error as Error).message); }
+  };
+  const deleteSelectedMark = () => {
+    if (!selectedMark) return;
+    const open = sources?.get(selectedMark.pageId);
+    try {
+      if (!open?.markup || !open.writable()) throw new Error("Wait for this page to finish opening.");
+      open.markup.remove(selectedMark.mark);
+      setSelectedMark(null);
+    } catch (error) { fail((error as Error).message); }
+  };
   const onPlace = useCallback((pageId: string, at: Point, mark?: PdfMark) => {
     if (mark && mark.kind !== "text" && mark.kind !== "comment") return;
+    setSelectedMark(null);
     setDraft({ pageId, at, mark, text: mark?.text ?? "" });
   }, []);
   const saveDraft = () => act(async () => {
     if (!draft) return;
     const open = sources?.get(draft.pageId), page = pages.find((p) => p.pageId === draft.pageId);
-    if (!open?.markup || !page || !open.writable()) throw new Error("This page must be unlocked before saving text.");
+    if (!open?.markup || !page || !open.writable()) throw new Error("This page must finish opening before saving text.");
     const text = draft.text.trim();
     if (!text) { if (draft.mark) open.markup.remove(draft.mark); setDraft(null); return; }
-    const size = draft.mark?.size || 16, width = Math.min(240, page.width - 24);
+    const size = draft.mark?.size || 16;
+    const width = Math.min(draft.mark?.rects[0]?.width || 240, Math.max(80, page.width - 24));
     const { wrapPdfText } = await import("@/lib/notes/pdf-export");
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = `${size}px Arial, sans-serif`;
-    const height = wrapPdfText(ctx, text, width - 12).length * size * 1.25 + 12;
+    const height = Math.ceil(wrapPdfText(ctx, text, Math.max(1, width - 12)).length * size * 1.25) + 14;
     if (height > page.height - 24) throw new Error("Shorten this annotation so its text fits on the page.");
     const x = Math.max(12, Math.min(page.width - width - 12, draft.at.x)), y = Math.max(12, Math.min(page.height - height - 12, draft.at.y));
     open.markup.put({ kind: draft.mark?.kind || (pdfTool === "comment" ? "comment" : "text"), target: draft.mark?.target, rects: [{ x, y, width, height }], text, color: draft.mark?.color || "#242830", size });
-    setUndoKind("markup");
+    setDraft(null);
+  });
+  const deleteDraftMark = () => act(async () => {
+    if (!draft?.mark) return;
+    const open = sources?.get(draft.pageId);
+    if (!open?.markup || !open.writable()) throw new Error("This page must finish opening before deleting text.");
+    open.markup.remove(draft.mark);
     setDraft(null);
   });
   const exportPdf = () => act(async () => {
@@ -464,7 +717,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const more: MenuItem[] = [
     ...(pdf || simple ? [] : [{ key: "paper", label: "Paper and background", icon: <Palette size={16} aria-hidden />, onSelect: () => setPanel("paper"), disabled: locked }]),
     ...(pdf ? [{ key: "export", label: "Export annotated PDF", icon: <FileDown size={16} aria-hidden />, onSelect: () => void exportPdf() }] : []),
-    { key: "save", label: "Save now", icon: <Save size={16} aria-hidden />, onSelect: () => void act(async () => setNotice("Saved on this device")) },
+    { key: "save", label: "Save now", icon: <Save size={16} aria-hidden />, onSelect: () => void act(async () => setNotice("Saved")) },
     { key: "recovery", label: "Export a recovery copy", icon: <Download size={16} aria-hidden />, onSelect: () => void exportRecovery() },
     ...(props.onHistory && !simple ? [{ key: "history", label: "Versions", icon: <History size={16} aria-hidden />, onSelect: props.onHistory, divider: true }] : []),
     ...(props.onDetails && !simple ? [{ key: "details", label: "Details", icon: <Info size={16} aria-hidden />, onSelect: props.onDetails }] : []),
@@ -476,6 +729,7 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
   const formatSlot = useRef<HTMLDivElement>(null);
   const [formatElement, setFormatElement] = useState<HTMLDivElement | null>(null);
   useEffect(() => { setFormatElement(formatSlot.current); }, [mode]);
+  const activePaperDark = !pdf && !!activePage && isDarkColor(shownPaper(activePage).paper.color);
   const renderBoxes = useCallback((page: Page, boxes: TextBox[], open: OpenPage): ReactNode => (
     <TypingBoxes
       library={library}
@@ -484,15 +738,18 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
       boxes={boxes}
       open={open}
       scale={scale}
+      continuous={continuous}
+      dark={isDarkColor(shownPaper(page).paper.color)}
       selected={selectedBox}
       onSelect={setSelectedBox}
+      onGrow={requestGrowPage}
       toolbar={formatElement}
       onBack={props.onBack}
       onError={fail}
       registerLeave={keepTextLeave}
     />
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the editors follow their page, scale and slot
-  ), [library, note, scale, selectedBox, formatElement, fail, keepTextLeave]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the editors follow their page, scale, layout and slot
+  ), [library, note, scale, continuous, dark, selectedBox, requestGrowPage, formatElement, fail, keepTextLeave]);
 
   const ready = !!sizes && !!view.width && !!sources;
   const pageViews = ready ? stack.rows.map((rowBox, index) => {
@@ -504,9 +761,9 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     const chosen = selection?.page === page.pageId ? selection.ids : NO_SELECTION;
     if (pdf) {
       return (
-        <PdfPageView key={page.pageId} page={page} row={rowBox} cut={cutOf(rowBox)} scale={scale} source={page.originalAssetId ? pdfSources?.map.get(page.originalAssetId) ?? null : null}
+        <PdfPageView key={page.pageId} page={page} row={rowBox} cut={cutOf(rowBox)} scale={scale} source={page.originalAssetId ? activePdfMap?.get(page.originalAssetId) ?? null : null}
           open={open} failure={failure} pdfTool={locked && pdfTool !== "read" ? "read" : pdfTool} current={index === activeIndex} tool={tool} selection={chosen} onSelection={onSelection}
-          onTextSelection={setTextSelection} onPlace={onPlace} onPan={paged.onPan} onPanEnd={paged.onPanEnd} onPagePinch={paged.onPagePinch} density={paged.density} onPenSeen={penSeen} onActivate={onActivate} />
+          onTextSelection={setTextSelection} onPlace={onPlace} onSelectMark={onSelectMark} onPan={paged.onPan} onPanEnd={paged.onPanEnd} onPagePinch={paged.onPagePinch} density={paged.density} onPenSeen={penSeen} onActivate={onActivate} />
       );
     }
     const { paper, adapt } = shownPaper(page);
@@ -521,20 +778,25 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
     <section className={s.workspace} aria-label={descriptor.title} data-testid="notes-workspace">
       <NotesToolbar
         title={descriptor.title}
+        onRename={locked ? undefined : renameTitle}
         onBack={props.onBack}
         kind={pdf ? "pdf" : "notebook"}
         mode={mode}
         onMode={setMode}
         pdfTool={pdfTool}
-        onPdfTool={(next) => { setPdfTool(next); setTextSelection(null); }}
+        onPdfTool={(next) => { setPdfTool(next); setTextSelection(null); setSelectedMark(null); }}
         tool={tool}
         onTool={setTool}
         store={store}
+        darkPaper={activePaperDark}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={undo}
         onRedo={redo}
         status={status}
+        storageLabel={props.storageLabel}
+        storageTone={props.storageTone}
+        onOpenStorage={props.onOpenStorage}
         selection={writing ? selectionActions : null}
         pages={{ open: panel === "pages", toggle: () => setPanel((p) => (p === "pages" ? null : "pages")) }}
         onSearch={pdf ? () => setPanel((p) => (p === "search" ? null : "search")) : undefined}
@@ -547,6 +809,12 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
         {!ready ? (
           <div className={s.skeleton} role="status" aria-label="Opening your pages">
             <div className={s.skeletonPage} /><div className={s.skeletonPage} />
+          </div>
+        ) : null}
+        {pdfLoadError && pdf ? (
+          <div className={s.pdfBanner} role="alert">
+            <span>{pdfLoadError}</span>
+            <button type="button" onClick={() => { setPdfLoadError(null); setMeasuredSizes(new Map()); setPdfRetry((n) => n + 1); }}>Retry</button>
           </div>
         ) : null}
         <div ref={scroller} className={r.scroller} onScroll={paged.onScroll} onWheel={paged.stopGlide} tabIndex={0} aria-label="Pages">
@@ -569,36 +837,73 @@ export default function DocumentWorkspace(props: DocumentWorkspaceProps) {
             onFit={zoom !== 1 ? paged.fitWidth : undefined}
           />
         ) : null}
-        {textSelection && pdf ? (
+        {activeTextSelection && pdf ? (
           <div className={r.selection} style={{ top: 8 }} role="toolbar" aria-label="Selected text">
             <button type="button" className={r.tool} aria-label="Highlight" title="Highlight" onClick={() => markSelection("highlight")}><span className={r.inkDot} style={{ "--swatch": "#e4b930", "--dot": "12px" } as React.CSSProperties} /></button>
             <button type="button" className={r.tool} aria-label="Underline" title="Underline" onClick={() => markSelection("underline")}><u aria-hidden>U</u></button>
             <button type="button" className={r.tool} aria-label="Strike through" title="Strike through" onClick={() => markSelection("strikeout")}><s aria-hidden>S</s></button>
           </div>
         ) : null}
+        {activeSelectedMark && !activeTextSelection && pdf && !locked ? (
+          <div className={r.selection} style={{ top: 8 }} role="toolbar" aria-label="Selected annotation">
+            {HIGHLIGHTS.map((colour) => (
+              <button
+                key={colour}
+                type="button"
+                className={r.swatch}
+                aria-label={`Recolour ${colour}`}
+                title={colour}
+                aria-pressed={activeSelectedMark.mark.color.toLowerCase() === colour.toLowerCase()}
+                style={{ "--swatch": colour } as React.CSSProperties}
+                onClick={() => recolorSelectedMark(colour)}
+              />
+            ))}
+            <button type="button" className={r.tool} aria-label="Delete annotation" title="Delete annotation" onClick={deleteSelectedMark}>
+              <Trash2 size={16} aria-hidden />
+            </button>
+          </div>
+        ) : null}
         {draft ? (
-          <form className={s.draft} aria-label={draft.mark ? "Edit annotation" : pdfTool === "comment" ? "New comment" : "New text"} onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}>
-            <textarea autoFocus value={draft.text} maxLength={2000} aria-label="Annotation text" onChange={(event) => setDraft({ ...draft, text: event.target.value })} />
+          <form
+            className={s.draft}
+            aria-label={draft.mark ? "Edit annotation" : pdfTool === "comment" ? "New comment" : "New text"}
+            onSubmit={(event) => { event.preventDefault(); void saveDraft(); }}
+          >
+            <textarea
+              autoFocus
+              value={draft.text}
+              maxLength={2000}
+              aria-label="Annotation text"
+              placeholder={pdfTool === "comment" ? "Write a comment…" : "Type annotation…"}
+              onChange={(event) => setDraft({ ...draft, text: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") { event.preventDefault(); setDraft(null); }
+                else if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); void saveDraft(); }
+              }}
+            />
             <div className={s.draftActions}>
+              {draft.mark ? (
+                <button type="button" className={s.draftDelete} onClick={() => void deleteDraftMark()}>Delete</button>
+              ) : null}
               <button type="button" className={r.zoom} onClick={() => setDraft(null)}>Cancel</button>
               <button type="submit" className={r.zoom}>{draft.mark && !draft.text.trim() ? "Delete" : "Save"}</button>
             </div>
           </form>
         ) : null}
         {panel === "pages" ? (
-          <PagesSheet library={library} note={note} pdf={pdf} pages={pages} removed={removed} current={current} locked={locked} onClose={() => setPanel(null)}
+          <PagesSheet library={library} note={note} pdf={pdf} pages={pages} removed={removed} current={current} pdfSources={activePdfMap} locked={locked} onClose={() => setPanel(null)}
             onPage={(index) => { paged.goTo(index); if (typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches) setPanel(null); }}
             actions={{
               add: () => void addPage(),
               copy: () => void addPage(true),
               move: (direction) => void act(async () => { if (currentPage) { await library.movePage(note.id, currentPage.pageId, direction); pendingPage.current = currentPage.pageId; } }),
               rotate: pdf ? () => void act(() => library.mutate(note.id, (d) => { const p = d.pages.find((q) => q.pageId === currentPage?.pageId); if (p) p.extensions.pdfRotation = (pdfRotation(p) + 90) % 360; })) : undefined,
-              remove: () => void act(async () => { if (currentPage) await library.archivePage(note.id, currentPage.pageId, true); }),
+              remove: () => void act(async () => { if (currentPage) { sources?.drop(currentPage.pageId); await library.archivePage(note.id, currentPage.pageId, true); } }),
               restore: (pageId) => void act(() => library.archivePage(note.id, pageId, false)),
             }} />
         ) : null}
         {panel === "search" && pdf ? (
-          <SearchSheet library={library} pages={pages} sources={pdfSources?.map ?? null} onPage={(pageId) => { const index = pages.findIndex((p) => p.pageId === pageId); if (index >= 0) paged.goTo(index); }} onClose={() => setPanel(null)} onError={fail} />
+          <SearchSheet library={library} pages={pages} sources={activePdfMap} onPage={(pageId) => { const index = pages.findIndex((p) => p.pageId === pageId); if (index >= 0) paged.goTo(index); }} onClose={() => setPanel(null)} onError={fail} />
         ) : null}
         {notice ? <p className={s.notice} role="status">{notice}</p> : null}
       </div>

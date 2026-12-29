@@ -176,4 +176,25 @@ describe("shared ink surface", () => {
     scene.redo();
     expect(scene.model.strokes()).toHaveLength(0);
   });
+
+  it("erases with the pen barrel/side button (button 2 / bit 2) when buttonErases is enabled", () => {
+    const { scene, fire, line } = surface();
+    line(10, 200, 60);
+    expect(scene.model.strokes()).toHaveLength(1);
+    fire("pointerdown", { x: 100, y: 40, button: 2, buttons: 2 });
+    fire("pointermove", { x: 100, y: 80, button: 2, buttons: 2, coalesced: [{ x: 100, y: 60 }, { x: 100, y: 80 }] });
+    fire("pointerup", { x: 100, y: 80, button: 2, buttons: 0 });
+    expect(scene.model.strokes()).toHaveLength(0);
+  });
+
+  it("recovers touch panning if a pen lift was missed and the window blurs", () => {
+    const { props, fire } = surface({ tool: { ...DEFAULT_TOOL, penOnly: true } });
+    fire("pointerdown", { id: 1, x: 20, y: 20 });
+    // Simulate missed pointerup followed by window blur.
+    window.dispatchEvent(new Event("blur"));
+    fire("pointerdown", { id: 9, type: "touch", x: 100, y: 120 });
+    fire("pointermove", { id: 9, type: "touch", x: 100, y: 70 });
+    fire("pointerup", { id: 9, type: "touch", x: 100, y: 70 });
+    expect(props.onPan).toHaveBeenCalledWith(0, -50);
+  });
 });

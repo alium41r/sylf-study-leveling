@@ -10,8 +10,10 @@ export default function PageContentBox({
   enabled,
   zoom,
   pageWidth,
+  pageHeight,
   onSelect,
   onChange,
+  onMeasure,
   children,
   peers,
   guides,
@@ -21,13 +23,16 @@ export default function PageContentBox({
   enabled: boolean;
   zoom: () => number;
   pageWidth: number;
+  pageHeight?: number;
   onSelect: () => void;
   onChange: (box: TextBox) => void;
+  onMeasure?: (height: number) => void;
   children: ReactNode;
   peers: TextBox[];
   guides: (value: { axis: "x" | "y"; value: number }[]) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null),
+    measureRef = useRef(onMeasure),
     drag = useRef<{
       pointer: number;
       x: number;
@@ -35,6 +40,9 @@ export default function PageContentBox({
       resize: boolean;
       next: TextBox;
     }>(undefined);
+  useEffect(() => {
+    measureRef.current = onMeasure;
+  }, [onMeasure]);
   const apply = (value: TextBox) => {
     const node = ref.current;
     if (node) {
@@ -48,12 +56,37 @@ export default function PageContentBox({
   useEffect(() => {
     apply(box);
   }, [box]);
+  // Observe natural height growth of typed text boxes so continuous pages expand as you type.
+  useEffect(() => {
+    if (box.kind !== "text" || !enabled || typeof ResizeObserver === "undefined") return;
+    const node = ref.current;
+    if (!node) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      if (drag.current) return;
+      const natural = Math.ceil(node.scrollHeight);
+      if (natural <= box.height + 2) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => measureRef.current?.(natural), 180);
+    });
+    observer.observe(node);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [box.kind, box.height, enabled]);
+  const maxY = (height: number) =>
+    pageHeight ? Math.max(20, pageHeight - Math.min(height, 80) - 20) : 99900;
   const start = (e: PointerEvent<HTMLButtonElement>, resize: boolean) => {
     if (!enabled) return;
     e.preventDefault();
     e.stopPropagation();
     onSelect();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* Pointer capture optional. */
+    }
     drag.current = {
       pointer: e.pointerId,
       x: e.clientX,
@@ -67,8 +100,10 @@ export default function PageContentBox({
     if (!d || d.pointer !== e.pointerId) return;
     e.preventDefault();
     e.stopPropagation();
-    const dx = (e.clientX - d.x) / zoom(),
-      dy = (e.clientY - d.y) / zoom();
+    const scale = Math.max(0.1, zoom());
+    const dx = (e.clientX - d.x) / scale,
+      dy = (e.clientY - d.y) / scale;
+    const maxHeight = pageHeight ? Math.max(60, pageHeight - box.y - 20) : 99900;
     d.next = d.resize
       ? {
           ...box,
@@ -76,17 +111,17 @@ export default function PageContentBox({
             120,
             Math.min(pageWidth - box.x - 20, box.width + dx)
           ),
-          height: Math.max(60, box.height + dy),
+          height: Math.max(60, Math.min(maxHeight, box.height + dy)),
         }
       : {
           ...box,
           x: Math.max(20, Math.min(pageWidth - box.width - 20, box.x + dx)),
-          y: Math.max(20, box.y + dy),
+          y: Math.max(20, Math.min(maxY(box.height), box.y + dy)),
         };
     if (d.resize && box.kind === "image")
       d.next.height = Math.max(60, (box.height * d.next.width) / box.width);
     if (!d.resize && !e.altKey) {
-      const snapped = snapBox(d.next, peers, pageWidth, 6 / zoom());
+      const snapped = snapBox(d.next, peers, pageWidth, 6 / scale);
       d.next = snapped.box;
       guides(snapped.guides);
     } else guides([]);
@@ -98,14 +133,24 @@ export default function PageContentBox({
     e.stopPropagation();
     drag.current = undefined;
     guides([]);
-    apply(box);
-    onChange(d.next);
+    if (e.type === "pointercancel") {
+      apply(box);
+      return;
+    }
+    try {
+      onChange(d.next);
+    } catch {
+      apply(box);
+    }
   };
+  const nearTop = box.y * Math.max(0.1, zoom()) < 44;
   return (
     <div
       ref={ref}
       className={s.contentBox}
       data-kind={box.kind}
+      data-body={box.id === "body" || undefined}
+      data-near-top={nearTop || undefined}
       data-notes-content={box.id}
       data-selected={selected && enabled}
       data-notes-text
@@ -139,6 +184,7 @@ export default function PageContentBox({
       {enabled && selected && (
         <div className={s.boxHandles} data-notes-box-control>
           <button
+            type="button"
             aria-label={`Move ${box.kind} box`}
             title="Drag to move · arrow keys to nudge"
             onPointerDown={(e) => start(e, false)}
@@ -172,8 +218,11 @@ export default function PageContentBox({
                 ),
                 y: Math.max(
                   20,
-                  box.y +
-                    (e.key === "ArrowUp" ? -n : e.key === "ArrowDown" ? n : 0)
+                  Math.min(
+                    maxY(box.height),
+                    box.y +
+                      (e.key === "ArrowUp" ? -n : e.key === "ArrowDown" ? n : 0)
+                  )
                 ),
               });
             }}
@@ -189,6 +238,7 @@ export default function PageContentBox({
           </button>
           {box.id !== "body" && (
             <button
+              type="button"
               aria-label={`Remove ${box.kind} box`}
               onClick={() => onChange({ ...box, removed: true })}
             >
@@ -196,6 +246,7 @@ export default function PageContentBox({
             </button>
           )}
           <button
+            type="button"
             className={s.boxResize}
             aria-label={`Resize ${box.kind} box`}
             title="Drag to resize"

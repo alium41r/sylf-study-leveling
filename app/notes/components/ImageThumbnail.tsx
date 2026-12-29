@@ -26,7 +26,11 @@ export default function ImageThumbnail({
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear revoked Blob URL while offscreen
+      setURL("");
+      return;
+    }
     let cancelled = false;
     const resolver = library.imageResolver(documentId);
     void resolver

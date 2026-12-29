@@ -85,4 +85,24 @@ describe("InkScene erasing", () => {
     expect(after[0]).not.toBe(before[0]);
     for (const stroke of after.slice(1)) expect(before).toContain(stroke);
   });
+
+  it("lassos shapes by their visible edges and precisely-erased strokes by remaining fragments", () => {
+    const scene = new InkScene(new Y.Doc());
+    const rectBrush = brushFor("shape", { color: "#1f2a44", width: 3, input: "pen", shape: "rectangle" });
+    scene.begin(rectBrush);
+    scene.append([sample(100, 100, 0), sample(200, 200, 16)]);
+    scene.end();
+    const [rect] = scene.strokes();
+    // Lasso encircling the whole rectangle selects it accurately.
+    expect(scene.select([{ x: 90, y: 90 }, { x: 210, y: 90 }, { x: 210, y: 210 }, { x: 90, y: 210 }])).toEqual([rect.id]);
+
+    // Precisely erase the left half of a horizontal stroke, then verify lassoing the erased empty region does not select it.
+    line(scene, 300);
+    const horizontal = scene.strokes().find((s) => s.id !== rect.id)!;
+    scene.erasePrecisely([{ x: 20, y: 300 }, { x: 140, y: 300 }], 20);
+    // Empty erased region on the left must NOT select the remaining fragment on the right.
+    expect(scene.select([{ x: 10, y: 270 }, { x: 130, y: 270 }, { x: 130, y: 330 }, { x: 10, y: 330 }])).toEqual([]);
+    // Remaining fragment on the right IS selected.
+    expect(scene.select([{ x: 150, y: 270 }, { x: 240, y: 270 }, { x: 240, y: 330 }, { x: 150, y: 330 }])).toEqual([horizontal.id]);
+  });
 });

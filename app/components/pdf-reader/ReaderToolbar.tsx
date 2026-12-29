@@ -56,7 +56,17 @@ export function Icon({ label, icon, pressed, ...rest }: { label: string; icon: R
 }
 
 /** The dot showing the colour and size in hand; it opens the choices for the current tool. */
-export function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(next: InkToolState): void; quick: readonly string[] }) {
+export function InkPicker({
+  tool,
+  onTool,
+  quick,
+  extraColours,
+}: {
+  tool: InkToolState;
+  onTool(next: InkToolState): void;
+  quick: readonly string[];
+  extraColours?: readonly string[];
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -69,11 +79,14 @@ export function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(
   }, [open]);
 
   const eraser = tool.tool === "eraser";
-  const inking = tool.tool === "pen" || tool.tool === "highlighter";
+  const inking = tool.tool === "pen" || tool.tool === "highlighter" || tool.tool === "shape";
   const sizes = eraser ? QUICK_ERASERS : QUICK_WIDTHS;
   const size = eraser ? tool.eraserSize : tool.width;
   const step = Math.max(0, sizes.findIndex((v) => Math.abs(size - v) < 0.01));
   const label = eraser ? "Eraser size" : "Colour and width";
+  const colours = extraColours?.length
+    ? [...quick, ...extraColours.filter((c) => !quick.some((q) => q.toLowerCase() === c.toLowerCase()))]
+    : quick;
   return (
     <div ref={root} className={s.pickerRoot}>
       <button type="button" className={s.tool} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
@@ -82,8 +95,8 @@ export function InkPicker({ tool, onTool, quick }: { tool: InkToolState; onTool(
       {open ? (
         <div className={s.picker} role="group" aria-label={label}>
           {inking ? (
-            <div className={s.row}>
-              {quick.map((colour) => (
+            <div className={s.swatchGrid}>
+              {colours.map((colour) => (
                 <button key={colour} type="button" aria-pressed={tool.color.toLowerCase() === colour.toLowerCase()} aria-label={`Colour ${colour}`} title={colour} className={s.swatch} style={{ "--swatch": colour } as React.CSSProperties} onClick={() => onTool({ ...tool, color: colour })} />
               ))}
             </div>

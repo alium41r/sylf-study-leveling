@@ -1,17 +1,16 @@
 "use client";
-// The Notes bar: one slim row of icons above the pages, built from the Resources reader's controls (ReaderToolbar) so the two read
-// alike. Back, the document's name (small, and hidden on phones), Type or Write for a notebook (Select, Text and Comment for a
-// PDF), the ink tools with one dot for colour and size, undo and redo, a quiet save mark, then Pages and More. Labels live in
-// aria-label and title, never on screen; the page and zoom float in the corner (ReaderDock).
+// The Notes bar: one calm, scannable row above the pages. Back, an inline-editable note title, clear Type/Draw (notebook) or
+// Select/Draw/Note (PDF) controls, an expanded colour & size popover, undo/redo, a calm non-flickering save mark, then Search,
+// Insert, Pages and More.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft, Check, Ellipsis, Hand, Keyboard, LoaderCircle, MessageSquare, MousePointer2, PanelRight, PenLine, Redo2, Search, TextCursorInput,
+  ArrowLeft, Check, CloudOff, Ellipsis, Hand, Keyboard, LoaderCircle, MessageSquare, MousePointer2, PanelRight, PenLine, Redo2, Search, TextCursorInput,
   TriangleAlert, Undo2, Layers3, Minus, Plus, Trash2, Group,
 } from "lucide-react";
 import { ImmersiveModeButton } from "@/app/components/ImmersiveModeButton";
 import { Icon, InkPicker, TOOLS, type Tool } from "@/app/components/pdf-reader/ReaderToolbar";
 import { useStoreColours, type InkToolStore } from "@/app/components/pdf-reader/ink-tool-store";
-import type { InkToolState } from "@/lib/notes/reader";
+import { HIGHLIGHTS, INKS, type InkToolState } from "@/lib/notes/reader";
 import type { SaveState } from "@/lib/notes/engine";
 import type { PdfTool } from "./PdfPageView";
 import r from "@/app/components/pdf-reader/Reader.module.css";
@@ -19,15 +18,58 @@ import s from "./Workspace.module.css";
 
 export interface MenuItem { key: string; label: string; icon: ReactNode; onSelect(): void; disabled?: boolean; danger?: boolean; divider?: boolean }
 export interface SelectionActions { count: number; remove(): void; bigger(): void; smaller(): void; recolor(color: string): void; arrange?: () => void }
+export type StorageTone = "saved" | "saving" | "syncing" | "local" | "reconnect" | "error";
 
-const SAVE: Record<SaveState, { label: string; icon: ReactNode; tone: string }> = {
-  ready: { label: "Saved on this device", icon: <Check size={15} aria-hidden />, tone: "saved" },
-  "local-durable": { label: "Saved on this device", icon: <Check size={15} aria-hidden />, tone: "saved" },
-  saving: { label: "Saving", icon: <LoaderCircle size={15} className={r.spin} aria-hidden />, tone: "saving" },
-  pausing: { label: "Finishing the save", icon: <LoaderCircle size={15} className={r.spin} aria-hidden />, tone: "saving" },
-  failed: { label: "Not saved: a recovery copy is available", icon: <TriangleAlert size={15} aria-hidden />, tone: "error" },
-  closed: { label: "Locked", icon: <TriangleAlert size={15} aria-hidden />, tone: "error" },
-};
+const EXTRA_PEN_LIGHT = [...INKS.slice(3), "#111318", "#f8fafc"];
+const EXTRA_PEN_DARK = ["#f8fafc", ...INKS.slice(3), "#e8b400"];
+const EXTRA_HIGHLIGHT = [...HIGHLIGHTS.slice(3), "#f6a04d", "#c3a2f0", "#b5e36b", "#f37a7a"];
+
+/** Hysteresis constants matching calm-status: fast local saves (< 1s) never flash a spinner. */
+const BUSY_SHOW_DELAY_MS = 1000;
+const BUSY_MIN_DWELL_MS = 700;
+
+function useCalmSaveDisplay(status: SaveState): { label: string; icon: ReactNode; tone: StorageTone } {
+  const isError = status === "failed" || status === "closed";
+  const isBusy = status === "saving" || status === "pausing";
+  const [shownBusy, setShownBusy] = useState(false);
+  const busyShownAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isError) {
+      busyShownAt.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- immediately clear busy state when an error overrides it
+      setShownBusy(false);
+      return;
+    }
+    if (isBusy) {
+      if (shownBusy) return;
+      const timer = setTimeout(() => {
+        busyShownAt.current = Date.now();
+        setShownBusy(true);
+      }, BUSY_SHOW_DELAY_MS);
+      return () => clearTimeout(timer);
+    }
+    if (!shownBusy) return;
+    const elapsed = busyShownAt.current ? Date.now() - busyShownAt.current : BUSY_MIN_DWELL_MS;
+    const remaining = Math.max(0, BUSY_MIN_DWELL_MS - elapsed);
+    const timer = setTimeout(() => {
+      busyShownAt.current = null;
+      setShownBusy(false);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [isBusy, isError, shownBusy]);
+
+  if (status === "failed") {
+    return { label: "Not saved: a recovery copy is available", icon: <TriangleAlert size={15} aria-hidden />, tone: "error" };
+  }
+  if (status === "closed") {
+    return { label: "Locked", icon: <TriangleAlert size={15} aria-hidden />, tone: "error" };
+  }
+  if (shownBusy) {
+    return { label: "Saving…", icon: <LoaderCircle size={15} className={r.spin} aria-hidden />, tone: "saving" };
+  }
+  return { label: "Saved", icon: <Check size={15} aria-hidden />, tone: "saved" };
+}
 
 /** A small menu from an icon, closed by a press outside it or Escape. */
 export function IconMenu({ label, icon, items }: { label: string; icon: ReactNode; items: MenuItem[] }) {
@@ -60,8 +102,86 @@ export function IconMenu({ label, icon, items }: { label: string; icon: ReactNod
   );
 }
 
+function EditableTitle({ title, locked, onRename }: { title: string; locked?: boolean; onRename?: (next: string) => void }) {
+  const [draft, setDraft] = useState(title);
+  const [editing, setEditing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const dirty = useRef(false);
+
+  useEffect(() => {
+    if (!editing && !dirty.current) setDraft(title);
+  }, [title, editing]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  if (locked || !onRename) {
+    return <h1 className={s.title} title={title}>{title}</h1>;
+  }
+
+  const commitNow = (value: string) => {
+    clearTimeout(timer.current);
+    if (!dirty.current) return;
+    dirty.current = false;
+    const trimmed = value.trim().slice(0, 500) || "Untitled note";
+    setDraft(trimmed);
+    if (trimmed !== title) onRename(trimmed);
+  };
+
+  return (
+    <>
+      <h1 className="sr-only">{title}</h1>
+      <input
+        ref={inputRef}
+        type="text"
+        className={s.titleInput}
+        value={draft}
+        maxLength={500}
+        aria-label="Note title"
+        title="Click to rename note"
+        placeholder="Untitled note"
+        onFocus={(e) => {
+          setEditing(true);
+          if (draft === "Untitled note") e.currentTarget.select();
+        }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          dirty.current = true;
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => {
+            if (!dirty.current) return;
+            dirty.current = false;
+            const trimmed = next.trim().slice(0, 500) || "Untitled note";
+            if (trimmed !== title) onRename(trimmed);
+          }, 500);
+        }}
+        onBlur={(e) => {
+          setEditing(false);
+          commitNow(e.currentTarget.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commitNow(e.currentTarget.value);
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            clearTimeout(timer.current);
+            dirty.current = false;
+            setDraft(title);
+            setEditing(false);
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    </>
+  );
+}
+
 interface Props {
   title: string;
+  onRename?(next: string): void;
   onBack(): void;
   kind: "notebook" | "pdf";
   /** A notebook: what the pen and fingers do. */
@@ -73,11 +193,16 @@ interface Props {
   tool: InkToolState;
   onTool(next: InkToolState): void;
   store: InkToolStore;
+  /** True when writing on a dark paper surface so white ink is offered up front. */
+  darkPaper?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onUndo(): void;
   onRedo(): void;
   status: SaveState;
+  storageLabel?: string;
+  storageTone?: StorageTone;
+  onOpenStorage?: () => void;
   selection: SelectionActions | null;
   pages: { open: boolean; toggle(): void };
   onSearch?: () => void;
@@ -88,28 +213,67 @@ interface Props {
 
 export default function NotesToolbar(p: Props) {
   const penColours = useStoreColours(p.store, "pen"), highlightColours = useStoreColours(p.store, "highlighter");
+  const extraPen = p.darkPaper ? EXTRA_PEN_DARK : EXTRA_PEN_LIGHT;
+  const allPenColours = [...penColours, ...extraPen];
+  const allHighlightColours = [...highlightColours, ...EXTRA_HIGHLIGHT];
   const inking = p.kind === "notebook" ? p.mode === "write" : p.pdfTool === "ink";
   const current = (TOOLS.some((t) => t.value === p.tool.tool) ? p.tool.tool : "pen") as Tool;
   const pick = (tool: Tool) => {
-    // A pen and a highlighter each keep to their own colours: switching never leaves the highlighter holding navy ink.
-    const family = tool === "pen" ? penColours : tool === "highlighter" ? highlightColours : null;
+    // A pen and a highlighter each keep to their own palette family: switching never leaves the highlighter holding navy ink,
+    // while preserving any colour the user picked from the expanded palette.
+    const family = tool === "pen" ? allPenColours : tool === "highlighter" ? allHighlightColours : null;
     const color = family && !family.some((c) => c.toLowerCase() === p.tool.color.toLowerCase()) ? family[0] : p.tool.color;
     p.onTool({ ...p.tool, tool, color });
     if (p.kind === "notebook" && p.mode !== "write") p.onMode?.("write");
     if (p.kind === "pdf" && p.pdfTool !== "ink") p.onPdfTool?.("ink");
   };
   const quick = p.tool.tool === "highlighter" ? highlightColours : penColours;
-  const save = SAVE[p.status];
-  return (
-    <header className={r.toolbar}>
-      <Icon label="Back to library" icon={<ArrowLeft size={18} aria-hidden />} onClick={p.onBack} />
-      <h1 className={s.title} title={p.title}>{p.title}</h1>
+  const extra = p.tool.tool === "highlighter" ? EXTRA_HIGHLIGHT : extraPen;
+  const localSave = useCalmSaveDisplay(p.status);
+  const saveTone: StorageTone = localSave.tone === "error" ? "error" : (p.storageTone ?? localSave.tone);
+  const saveLabel = localSave.tone === "error" ? localSave.label : (p.storageLabel ?? localSave.label);
+  const saveIcon = localSave.tone === "error"
+    ? localSave.icon
+    : saveTone === "saving" || saveTone === "syncing"
+      ? <LoaderCircle size={15} className={r.spin} aria-hidden />
+      : saveTone === "reconnect"
+        ? <CloudOff size={15} aria-hidden />
+        : <Check size={15} aria-hidden />;
 
-      <div className={r.center} role="toolbar" aria-label={p.kind === "pdf" ? "Reading and writing tools" : "Writing tools"}>
+  return (
+    <header className={`${r.toolbar} ${s.notesBar}`}>
+      <Icon label="Back to library" icon={<ArrowLeft size={18} aria-hidden />} onClick={p.onBack} />
+      <EditableTitle title={p.title} locked={p.locked} onRename={p.onRename} />
+
+      <div className={`${r.center} ${s.barCenter}`} role="toolbar" aria-label={p.kind === "pdf" ? "Reading and writing tools" : "Writing tools"}>
         {p.kind === "notebook" ? (
           <div className={s.modeSwitch} role="radiogroup" aria-label="Type or write">
-            <Icon label="Type" icon={<Keyboard size={16} aria-hidden />} role="radio" aria-checked={p.mode === "type"} pressed={p.mode === "type"} onClick={() => p.onMode?.("type")} disabled={p.locked} />
-            <Icon label="Write" icon={<PenLine size={16} aria-hidden />} role="radio" aria-checked={p.mode === "write"} pressed={p.mode === "write"} onClick={() => p.onMode?.("write")} disabled={p.locked} />
+            <button
+              type="button"
+              className={s.modeButton}
+              role="radio"
+              aria-checked={p.mode === "type"}
+              aria-label="Type"
+              title="Type text"
+              disabled={p.locked}
+              onClick={() => p.onMode?.("type")}
+            >
+              <Keyboard size={15} aria-hidden />
+              <span>Type</span>
+            </button>
+            <button
+              type="button"
+              className={s.modeButton}
+              role="radio"
+              aria-checked={p.mode === "write"}
+              aria-label="Write"
+              title="Draw and handwrite"
+              disabled={p.locked}
+              onClick={() => p.onMode?.("write")}
+            >
+              <PenLine size={15} aria-hidden />
+              <span>Draw</span>
+            </button>
           </div>
         ) : (
           <div className={r.tools} role="group" aria-label="Reading">
@@ -124,9 +288,9 @@ export default function NotesToolbar(p: Props) {
             <div className={r.tools} role="group" aria-label="Tool">
               {TOOLS.map((t) => <Icon key={t.value} label={t.label} icon={t.icon} pressed={inking && current === t.value} onClick={() => pick(t.value)} disabled={p.locked} />)}
             </div>
-            {inking && p.tool.tool !== "lasso" ? <InkPicker tool={p.tool} onTool={p.onTool} quick={quick} /> : null}
+            {inking && p.tool.tool !== "lasso" ? <InkPicker tool={p.tool} onTool={p.onTool} quick={quick} extraColours={extra} /> : null}
             {/* Fingers move the page and only a pen writes: on by itself once a pen is seen, as on a tablet. */}
-            {inking ? <Icon data-simple-hide label={p.tool.penOnly ? "Fingers move the page" : "Fingers write"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
+            {inking ? <Icon data-simple-hide label={p.tool.penOnly ? "Fingers scroll (pen only)" : "Fingers draw"} icon={<Hand size={17} aria-hidden />} pressed={p.tool.penOnly} onClick={() => p.onTool({ ...p.tool, penOnly: !p.tool.penOnly })} /> : null}
           </>
         ) : null}
         {/* Typed text has its own undo in the editor (Ctrl/⌘+Z); these undo the page's ink and PDF marks. */}
@@ -139,12 +303,29 @@ export default function NotesToolbar(p: Props) {
         ) : null}
       </div>
 
-      <span className={r.status} data-status={save.tone} role="status" aria-label={save.label} title={save.label}>{save.icon}</span>
-      {p.onSearch ? <Icon data-simple-hide label="Search" icon={<Search size={17} aria-hidden />} onClick={p.onSearch} /> : null}
-      {p.insert?.length ? <span data-simple-hide style={{ display: "contents" }}><IconMenu label="Insert" icon={<Plus size={18} aria-hidden />} items={p.insert} /></span> : null}
-      <Icon label="Pages" icon={p.pages.open ? <PanelRight size={17} aria-hidden /> : <Layers3 size={17} aria-hidden />} pressed={p.pages.open} onClick={p.pages.toggle} />
-      <IconMenu label="More" icon={<Ellipsis size={18} aria-hidden />} items={p.more} />
-      <span className={r.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>
+      <div className={s.barRight}>
+        {p.onOpenStorage ? (
+          <button
+            type="button"
+            className={`${r.status} ${s.statusButton}`}
+            data-status={saveTone}
+            aria-label={saveLabel}
+            title={saveLabel}
+            onClick={p.onOpenStorage}
+          >
+            {saveIcon}
+          </button>
+        ) : (
+          <span className={r.status} data-status={saveTone} role="status" aria-label={saveLabel} title={saveLabel}>
+            {saveIcon}
+          </span>
+        )}
+        {p.onSearch ? <Icon data-simple-hide label="Search (Ctrl/⌘ F)" icon={<Search size={17} aria-hidden />} onClick={p.onSearch} /> : null}
+        {p.insert?.length ? <span data-simple-hide style={{ display: "contents" }}><IconMenu label="Insert" icon={<Plus size={18} aria-hidden />} items={p.insert} /></span> : null}
+        <Icon label="Pages" icon={p.pages.open ? <PanelRight size={17} aria-hidden /> : <Layers3 size={17} aria-hidden />} pressed={p.pages.open} onClick={p.pages.toggle} />
+        <IconMenu label="More" icon={<Ellipsis size={18} aria-hidden />} items={p.more} />
+        <span className={r.fullscreen}><ImmersiveModeButton variant="chat-header" /></span>
+      </div>
 
       {p.selection ? (
         <div className={r.selection} role="toolbar" aria-label={`${p.selection.count} selected`}>

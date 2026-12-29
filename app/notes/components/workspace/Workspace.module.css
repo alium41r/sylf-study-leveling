@@ -33,9 +33,9 @@
 
 .title,
 .titleInput {
-  flex: 0 1 22ch;
+  flex: 0 1 clamp(160px, 28vw, 340px);
   min-width: 0;
-  max-width: 26ch;
+  max-width: clamp(160px, 28vw, 340px);
   margin: 0 4px;
   overflow: hidden;
   text-overflow: ellipsis;

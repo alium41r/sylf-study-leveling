@@ -32,6 +32,7 @@ export default function PageContentBox({
   guides: (value: { axis: "x" | "y"; value: number }[]) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null),
+    contentRef = useRef<HTMLDivElement>(null),
     measureRef = useRef(onMeasure),
     drag = useRef<{
       pointer: number;
@@ -56,20 +57,20 @@ export default function PageContentBox({
   useEffect(() => {
     apply(box);
   }, [box]);
-  // Observe natural height growth of typed text boxes so continuous pages expand as you type.
+  // Observe natural height growth of typed text content (excluding overhanging box handles) so continuous pages expand as you type without feedback loops.
   useEffect(() => {
     if (box.kind !== "text" || !enabled || typeof ResizeObserver === "undefined") return;
-    const node = ref.current;
-    if (!node) return;
+    const contentNode = contentRef.current;
+    if (!contentNode) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
       if (drag.current) return;
-      const natural = Math.ceil(node.scrollHeight);
+      const natural = Math.ceil(contentNode.scrollHeight);
       if (natural <= box.height + 2) return;
       clearTimeout(timer);
       timer = setTimeout(() => measureRef.current?.(natural), 180);
     });
-    observer.observe(node);
+    observer.observe(contentNode);
     return () => {
       clearTimeout(timer);
       observer.disconnect();
@@ -260,7 +261,9 @@ export default function PageContentBox({
           </button>
         </div>
       )}
-      {children}
+      <div ref={contentRef} className={s.boxContent} data-notes-box-body>
+        {children}
+      </div>
     </div>
   );
 }

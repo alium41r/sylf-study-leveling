@@ -51,6 +51,12 @@
   touch-action: pan-y;
   pointer-events: auto;
 }
+.boxContent {
+  width: 100%;
+}
+.contentBox[data-kind="image"] .boxContent {
+  height: 100%;
+}
 /* Floating boxes show a crisp accent frame when selected; the primary page body stays calm and unobtrusive until hovered. */
 .contentBox[data-selected="true"] {
   outline: calc(1px / var(--notes-page-zoom, 1)) solid var(--aloft-accent, var(--accent));

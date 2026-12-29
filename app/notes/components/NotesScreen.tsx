@@ -1403,14 +1403,14 @@ export default function NotesScreen() {
                           <Folder size={32} strokeWidth={1.3} />
                           <strong>{f.name}</strong>
                           <span>
-                            {
-                              snapshot.notes.filter(
+                            {(() => {
+                              const count = snapshot.notes.filter(
                                 (n) =>
                                   n.view.state !== "trashed" &&
                                   n.view.descriptor.folderId === f.id
-                              ).length
-                            }{" "}
-                            notes
+                              ).length;
+                              return `${count} ${count === 1 ? "note" : "notes"}`;
+                            })()}
                           </span>
                         </button>
                       ))}

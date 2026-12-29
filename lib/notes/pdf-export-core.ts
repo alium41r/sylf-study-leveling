@@ -126,10 +126,11 @@ export async function buildAnnotatedPdf(
       );
       page = PDFPage.of(node, output.context.register(node), output);
       output.addPage(page);
-      page.setRotation(degrees(page.getRotation().angle + pdfRotation(p)));
+      const totalRotation = (((page.getRotation().angle + pdfRotation(p)) % 360) + 360) % 360;
+      page.setRotation(degrees(totalRotation));
     } else {
       page = output.addPage([p.width, p.height]);
-      page.setRotation(degrees(pdfRotation(p)));
+      page.setRotation(degrees(((pdfRotation(p) % 360) + 360) % 360));
     }
     // Preserve appearances but do not carry executable/link/file actions into
     // a newly generated study copy. The untouched original remains available.

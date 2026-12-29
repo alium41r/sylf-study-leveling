@@ -96,14 +96,14 @@ function NotebookPage(p: NotebookPageProps) {
         {background ? <div className={s.pageBackground}><PageImage library={p.library} documentId={p.documentId} assetId={background} background /></div> : null}
         {open?.text ? (
           p.typing && p.renderBoxes ? p.renderBoxes(page, boxes, open) : boxes.filter((box) => !box.removed).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((box) => (
-            <div key={box.id} className={s.staticBox} style={{ left: box.x, top: box.y, width: box.width, minHeight: box.kind === "image" ? box.height : undefined }}>
-              {box.kind === "image" && box.assetId ? <PageImage library={p.library} documentId={p.documentId} assetId={box.assetId} /> : <StaticText doc={open.text!.stream.doc} fragment={box.id} />}
+            <div key={box.id} className={s.staticBox} style={{ left: box.x, top: box.y, width: box.width, ...(box.kind === "image" ? { height: box.height } : { minHeight: box.height }) }}>
+              {box.kind === "image" && box.assetId ? <PageImage library={p.library} documentId={p.documentId} assetId={box.assetId} /> : <StaticText doc={open.text!.stream.doc} fragment={box.id} dark={dark} library={p.library} documentId={p.documentId} />}
             </div>
           ))
         ) : null}
       </div>
       {open && cut.width && cut.height ? (
-        <div className={s.slice} style={{ left: cut.x, top: cut.y, pointerEvents: writing ? "auto" : "none" }} data-ink-layer>
+        <div className={`${s.slice} ${s.inkSlice}`} style={{ left: cut.x, top: cut.y, pointerEvents: writing ? "auto" : "none" }} data-ink-layer>
           <InkCanvas
             scene={open.scene}
             camera={camera}

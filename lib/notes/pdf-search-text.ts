@@ -81,11 +81,14 @@ export class PdfSearchText {
     for (const run of runs) {
       if (
         !run.text ||
+        run.size <= 0 ||
+        run.width <= 0 ||
         run.top + run.size * 0.8 < top ||
         run.top + run.size * 0.8 >= top + logicalHeight
       )
         continue;
       const chars = [...run.text];
+      if (!chars.length) continue;
       const encoded = chars
         .map((char) => {
           if (!this.codes.has(char)) this.codes.set(char, this.codes.size + 1);

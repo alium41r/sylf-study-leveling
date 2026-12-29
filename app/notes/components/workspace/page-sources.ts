@@ -90,6 +90,12 @@ export class PageSources {
     while (this.entries.size > MAX_OPEN && extra.length) void this.release(extra.shift()![0]);
   }
 
+  /** Promptly flush and release a page that was archived or removed from the document. */
+  drop(pageId: string) {
+    this.wanted.delete(pageId);
+    if (this.entries.has(pageId)) void this.release(pageId);
+  }
+
   /** The state the document's save mark shows: a failure anywhere wins, then saving, then saved. */
   status(): SaveState {
     if (this.failed) return "failed";
@@ -150,7 +156,7 @@ export class PageSources {
         if (!live()) return this.discard(entry);
         const writable = this.writableFor(entry, pageId);
         const scene = new InkScene(ink.stream.doc, { writable });
-        const boxes = new PageBoxes(text.stream.doc, layers.page as Page, () => !PAUSED.includes(text.stream.status().state));
+        const boxes = new PageBoxes(text.stream.doc, layers.page as Page, writable);
         entry.stop.push(() => boxes.close(), () => scene.close());
         const paper = this.options.paperFor?.(pageId);
         if (paper && writable()) {

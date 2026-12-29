@@ -16,8 +16,10 @@ export default function CreativePanel({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = ref.current;
-    node?.showModal();
-    return () => node?.close();
+    if (node && !node.open) node.showModal();
+    return () => {
+      if (node?.open) node.close();
+    };
   }, []);
   return (
     <dialog
@@ -25,7 +27,10 @@ export default function CreativePanel({
       className={s.panel}
       data-wide={wide}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           const r = e.currentTarget.getBoundingClientRect();
@@ -41,7 +46,7 @@ export default function CreativePanel({
     >
       <header>
         <h2>{title}</h2>
-        <button aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>
+        <button type="button" aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>
           <X size={19} />
         </button>
       </header>

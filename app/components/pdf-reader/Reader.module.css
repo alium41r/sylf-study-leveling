@@ -95,13 +95,22 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 6px;
+  gap: 6px;
+  padding: 8px;
   border: max(1px, var(--aloft-border-raised, 0px)) solid var(--aloft-line, var(--border-subtle));
   border-radius: var(--aloft-radius-lg, 14px);
   background: var(--aloft-raised, var(--surface-raised));
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-  z-index: 3;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+  z-index: 8;
+}
+
+.swatchGrid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  max-width: 148px;
+  gap: 2px;
 }
 
 .swatch {
@@ -148,6 +157,7 @@
   top: calc(100% + 8px);
   left: 50%;
   translate: -50% 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   gap: 2px;

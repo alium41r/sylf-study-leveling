@@ -51,9 +51,18 @@
   touch-action: pan-y;
   pointer-events: auto;
 }
+/* Floating boxes show a crisp accent frame when selected; the primary page body stays calm and unobtrusive until hovered. */
 .contentBox[data-selected="true"] {
   outline: calc(1px / var(--notes-page-zoom, 1)) solid var(--aloft-accent, var(--accent));
   outline-offset: calc(6px / var(--notes-page-zoom, 1));
+}
+.contentBox[data-body="true"][data-selected="true"] {
+  outline-color: transparent;
+  transition: outline-color 140ms ease;
+}
+.contentBox[data-body="true"][data-selected="true"]:hover,
+.contentBox[data-body="true"][data-selected="true"]:has([data-notes-box-control]:focus-within) {
+  outline-color: color-mix(in srgb, var(--aloft-accent, var(--accent)) 45%, transparent);
 }
 .contentBox .boxHandles {
   position: absolute;
@@ -67,6 +76,23 @@
   gap: 4px;
   z-index: 5;
   pointer-events: none;
+}
+/* Keep the primary body handles calm and fade them in on hover or focus so normal typing feels like clean paper. */
+.contentBox[data-body="true"] .boxHandles {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.contentBox[data-body="true"]:hover .boxHandles,
+.contentBox[data-body="true"] .boxHandles:focus-within {
+  opacity: 1;
+}
+/* When a box sits near the top edge (especially at mobile zoom), tuck the top handle inside so overflow:hidden never clips it. */
+.contentBox[data-near-top="true"] .boxHandles {
+  top: calc(4px / var(--notes-page-zoom, 1));
+  justify-content: flex-end;
+}
+.contentBox[data-near-top="true"] .boxHandles button:first-child {
+  margin-right: 0;
 }
 .boxHandles button {
   pointer-events: auto;

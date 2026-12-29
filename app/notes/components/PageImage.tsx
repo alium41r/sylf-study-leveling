@@ -16,11 +16,15 @@ export default function PageImage({
     [failed, setFailed] = useState(false);
   useEffect(() => {
     let stopped = false;
+    // Clear previous Blob URL immediately before its resolver revokes it so <img> never requests a dead URL.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync resource lifecycle with assetId
+    setURL("");
+    setFailed(false);
     const resolver = library.imageResolver(documentId);
     void resolver
       .resolve("sylf-asset:" + assetId)
-      .then((url) => {
-        if (!stopped) setURL(url);
+      .then((resolved) => {
+        if (!stopped) setURL(resolved);
       })
       .catch(() => {
         if (!stopped) setFailed(true);

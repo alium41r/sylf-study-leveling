@@ -8,11 +8,11 @@
   margin: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--aloft-radius-xl);
-  background: var(--surface-1);
-  color: var(--text-primary);
-  box-shadow: 0 24px 90px #0004;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
+  border-radius: var(--aloft-radius-xl, 16px);
+  background: var(--aloft-raised, var(--surface-1));
+  color: var(--aloft-ink, var(--text-primary));
+  box-shadow: var(--aloft-shadow-float, 0 24px 90px rgb(0 0 0 / 0.25));
   font-size: 13px;
   scrollbar-width: thin;
 }
@@ -20,7 +20,7 @@
   width: min(540px, calc(100vw - 24px));
 }
 .panel::backdrop {
-  background: #0002;
+  background: var(--overlay-bg, rgb(0 0 0 / 0.35));
   backdrop-filter: blur(2px);
 }
 .panel header,
@@ -200,7 +200,7 @@
   min-height: 26px;
   border-radius: 50%;
   padding: 0;
-  border: 1px solid #8885;
+  border: 1px solid var(--aloft-line, var(--border-subtle));
   box-shadow: none;
 }
 .panel .swatches button[aria-pressed="true"] {

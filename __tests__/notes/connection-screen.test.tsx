@@ -256,12 +256,78 @@ describe("Notes local-first library and dismissible browser storage notice", () 
     expect(notice).toHaveTextContent(/saved in this browser/i);
     expect(notice).toHaveTextContent(/Connect Google Drive/i);
 
-    // Sidebar account card reflects local storage with optional Drive connect.
+    // Unified header Drive / Storage pill reflects local storage with optional Drive connect.
+    const accountTrigger = screen.getByTestId("notes-account-trigger");
+    expect(accountTrigger).toBeVisible();
+    expect(accountTrigger).toHaveAccessibleName(
+      /Google Drive & Sync: On this device, Connect Google Drive/i
+    );
+    // Single-canvas layout: no secondary vertical sidebar toggle and no double Notes + All notes heading.
     expect(
-      screen.getByRole("button", {
-        name: /Google Drive & Sync: On this device, Connect Google Drive/i,
-      })
+      screen.queryByRole("button", { name: "Open library navigation" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Notes" })
     ).toBeVisible();
+    expect(
+      screen.queryByRole("heading", { level: 2, name: "All notes" })
+    ).not.toBeInTheDocument();
+    // Brand-new empty library avoids empty Folders/Unfiled chrome on the open canvas.
+    expect(screen.queryByLabelText("Folders")).not.toBeInTheDocument();
+  });
+
+  it("navigates cleanly across horizontal tabs, folders, and breadcrumbs without a second sidebar", async () => {
+    const folderId = "00000000-0000-4000-8000-0000000000aa";
+    const notes = syntheticNotes().map((n, index) => ({
+      ...n,
+      view: {
+        ...n.view,
+        descriptor: {
+          ...n.view.descriptor,
+          folderId: index === 0 ? folderId : undefined,
+        },
+      },
+    }));
+    setupLocal({
+      notes,
+      folders: [{ id: folderId, name: "Physics", parentId: null }],
+    });
+    render(<NotesScreen />);
+
+    // Horizontal view tabs are rendered directly on the canvas.
+    expect(await screen.findByRole("button", { name: /All notes/i })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
+    expect(screen.getByRole("button", { name: "Recent" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Favorites" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Trash" })).toBeVisible();
+
+    // Compact folder strip displays folder chip, Unfiled chip, and New folder chip.
+    const folderStrip = screen.getByLabelText("Folders");
+    expect(folderStrip).toHaveTextContent("Physics");
+    expect(folderStrip).toHaveTextContent("1 note");
+    expect(folderStrip).toHaveTextContent("Unfiled");
+
+    // Drilling into a folder updates the header to a breadcrumb + folder heading and filters notes.
+    expect(
+      screen.getByRole("button", { name: "Edit folder Physics" })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /Physics.*1 note/i }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Physics" })
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open Synthetic 2" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Open Synthetic 3" })
+    ).not.toBeInTheDocument();
+
+    // Clicking the breadcrumb returns smoothly to the root Notes view.
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Notes" })
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Open Synthetic 3" })).toBeVisible();
   });
 
   it("persists dismissal of the local-storage notice across reloads", async () => {

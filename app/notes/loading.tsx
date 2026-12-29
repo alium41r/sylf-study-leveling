@@ -3,56 +3,49 @@ export default function Loading() {
     <div
       aria-label="Opening Notes"
       aria-busy="true"
-      className="flex flex-col flex-1 min-h-0 w-full px-3 sm:px-6 pt-4 pb-6 gap-4"
+      className="flex flex-col flex-1 min-h-0 w-full px-4 sm:px-8 pt-5 pb-9"
     >
       <span className="sr-only">Opening Notes...</span>
 
-      {/* Notes Page Title */}
-      <div className="flex items-center justify-between gap-3 px-0.5">
-        <div className="sylf-shimmer h-7 sm:h-8 w-28 sm:w-32 rounded-lg" />
-        <div className="sylf-shimmer h-7 w-20 rounded-full sm:hidden" />
-      </div>
-
-      {/* Workspace Container: Sidebar + Main Pane */}
-      <div className="flex-1 min-h-[calc(100dvh-120px)] grid grid-cols-1 md:grid-cols-[232px_minmax(0,1fr)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] overflow-hidden">
-        {/* Sidebar Skeleton (desktop) */}
-        <div
-          aria-hidden="true"
-          className="hidden md:flex flex-col gap-2 p-4 bg-[var(--surface-2)] border-r border-[var(--border-subtle)]"
-        >
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="sylf-shimmer h-10 w-full rounded-xl" />
-          ))}
-          <div className="sylf-shimmer h-4 w-16 rounded mt-4 mb-1" />
-          <div className="sylf-shimmer h-9 w-full rounded-xl" />
-          <div className="mt-auto sylf-shimmer h-14 w-full rounded-xl" />
+      <div className="flex flex-col flex-1 w-full max-w-[1280px] mx-auto min-w-0">
+        {/* Unified Page Header */}
+        <div className="flex items-center justify-between gap-3 pb-4 md:pr-14">
+          <div className="flex items-baseline gap-3">
+            <div className="sylf-shimmer h-8 w-24 sm:w-28 rounded-lg" />
+            <div className="sylf-shimmer h-4 w-14 rounded" />
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="sylf-shimmer h-9 w-32 sm:w-44 rounded-full" />
+            <div className="sylf-shimmer h-9 w-28 sm:w-32 rounded-xl" />
+          </div>
         </div>
 
-        {/* Main Pane Skeleton */}
-        <div className="flex flex-col gap-5 p-4 sm:p-7 min-w-0">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col gap-1.5">
-              <div className="sylf-shimmer h-7 w-32 rounded-lg" />
-              <div className="sylf-shimmer h-3.5 w-16 rounded" />
-            </div>
-            <div className="sylf-shimmer h-10 w-32 rounded-xl shrink-0" />
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="sylf-shimmer h-10 flex-1 max-w-[400px] rounded-xl" />
-            <div className="sylf-shimmer h-9 w-24 rounded-lg hidden sm:block" />
-            <div className="sylf-shimmer h-9 w-16 rounded-lg ml-auto" />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="flex flex-col gap-2.5">
-                <div className="sylf-shimmer h-44 sm:h-52 w-full rounded-2xl border border-[var(--border-subtle)]" />
-                <div className="sylf-shimmer h-4 w-3/4 rounded" />
-                <div className="sylf-shimmer h-3 w-1/2 rounded opacity-75" />
-              </div>
+        {/* Unified Navigation Tabs + Search/Filter Toolbar */}
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3.5 mb-5 border-b border-[var(--border-subtle)]">
+          <div className="flex items-center gap-1.5 overflow-hidden">
+            {[0, 1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="sylf-shimmer h-9 w-24 rounded-xl shrink-0"
+              />
             ))}
           </div>
+          <div className="flex items-center gap-2">
+            <div className="sylf-shimmer h-9 flex-1 md:w-56 md:flex-none rounded-full" />
+            <div className="sylf-shimmer h-9 w-24 rounded-lg hidden sm:block" />
+            <div className="sylf-shimmer h-9 w-16 rounded-lg" />
+          </div>
+        </div>
+
+        {/* Open-Canvas Card Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 sm:gap-6">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="flex flex-col gap-2.5">
+              <div className="sylf-shimmer h-44 sm:h-52 w-full rounded-2xl border border-[var(--border-subtle)]" />
+              <div className="sylf-shimmer h-4 w-3/4 rounded" />
+              <div className="sylf-shimmer h-3 w-1/2 rounded opacity-75" />
+            </div>
+          ))}
         </div>
       </div>
     </div>

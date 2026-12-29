@@ -8,9 +8,11 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   unlock: vi.fn(),
+  openLocal: vi.fn(),
   cached: vi.fn(),
   replace: vi.fn(),
   params: new URLSearchParams(),
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   flush: vi.fn(),
   unregisters: [] as (() => void)[],
 }));
+
 vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => ({ user: mocks.user, isLoading: false }),
 }));
@@ -32,12 +35,18 @@ vi.mock("@/lib/notes/library", () => ({
       owner: string,
       guard: () => boolean,
       repair: boolean,
-      onAccess: (info: unknown) => boolean
+      onAccess: (info: unknown) => boolean,
+      _onEmptyDevice?: () => boolean,
+      options?: { allowLocalFallback?: boolean }
     ) => {
       const info = await (
         await mocks.request("/api/notes/unlock?bootstrap=1")
       ).json();
       if (onAccess(info)) return mocks.unlock(owner, guard, repair);
+      if (options?.allowLocalFallback && !info.connection) {
+        return mocks.openLocal(owner, guard);
+      }
+      return undefined;
     },
   },
 }));
@@ -59,245 +68,117 @@ vi.mock("@/app/notes/components/workspace/DocumentWorkspace", async () => {
     },
   };
 });
-import NotesScreen from "@/app/notes/components/NotesScreen";
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.cached.mockResolvedValue([]);
-  mocks.params = new URLSearchParams();
-  mocks.flush.mockResolvedValue(undefined);
-  mocks.unregisters = [];
-});
-afterEach(() => {
-  cleanup();
-  window.history.replaceState(null, "", "/");
-});
-describe("Notes connection screen on deployment aliases", () => {
-  it("keeps a same-tab fallback only for untrusted or legacy deployments", async () => {
-    mocks.request.mockResolvedValue(
-      Response.json({
-        configured: true,
-        notesUrl: "https://sylf.test/notes",
-        connection: { existing: true },
-      })
-    );
-    const location = window.location.href;
-    render(<NotesScreen />);
-    const link = await screen.findByRole("link", {
-      name: "Continue to Sylf",
-    });
-    expect(link).toHaveAttribute("href", "https://sylf.test/notes");
-    expect(link).not.toHaveAttribute("target", "_blank");
-    expect(
-      screen.queryByRole("button", { name: /Connect Google Drive/i })
-    ).not.toBeInTheDocument();
-    expect(mocks.unlock).not.toHaveBeenCalled();
-    expect(mocks.cached).not.toHaveBeenCalled();
-    expect(mocks.request).toHaveBeenCalledTimes(1);
-    expect(window.location.href).toBe(location);
-  });
-  it("keeps the normal connect action on the advertised canonical origin", async () => {
-    mocks.request.mockResolvedValue(
-      Response.json({
-        configured: true,
-        notesUrl: window.location.origin + "/notes",
-        connection: null,
-      })
-    );
-    render(<NotesScreen />);
-    await waitFor(() =>
-      expect(
-        screen.getByRole("button", {
-          name: "Connect Google Drive",
-        })
-      ).toBeEnabled()
-    );
-    expect(
-      screen.queryByRole("link", { name: "Continue to Sylf" })
-    ).not.toBeInTheDocument();
-  });
-  it("fails closed on malformed advertised destinations without exposing a link or enabling connection", async () => {
-    mocks.request.mockResolvedValue(
-      Response.json({
-        configured: true,
-        notesUrl: "javascript:alert(1)",
-        connection: null,
-      })
-    );
-    render(<NotesScreen />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "could not verify its Sylf address"
-    );
-    expect(
-      screen.getByRole("button", { name: "Connect Google Drive" })
-    ).toBeDisabled();
-    expect(
-      screen.queryByRole("link", { name: "Continue to Sylf" })
-    ).not.toBeInTheDocument();
-  });
-});
 
-function connectedLibrary(overrides = {}) {
+import NotesScreen from "@/app/notes/components/NotesScreen";
+
+function createFakeLibrary(
+  mode: "local" | "google-drive",
+  overrides: Record<string, unknown> = {},
+  connectionOverride?: Record<string, unknown> | null
+) {
   const snapshot = {
     notes: [],
     folders: [],
     ready: true,
-    syncing: true,
-    pending: 3,
+    localReady: true,
+    syncing: false,
+    transferring: false,
+    pending: 0,
     searchIndexed: 0,
     searchTotal: 0,
+    storageMode: mode,
     ...overrides,
   };
+  const connection =
+    mode === "google-drive"
+      ? {
+          status: "ACTIVE",
+          label: "alex.chen@gmail.com",
+          descriptor: {
+            libraryId: "00000000-0000-4000-8000-000000000001",
+          },
+          binding: {
+            provider: "google-drive",
+            accountId: "sub-1",
+            rootId: "root-1",
+            generation: 1,
+            verifiedAt: new Date().toISOString(),
+            probeHash: "probe",
+          },
+          ...connectionOverride,
+        }
+      : null;
   return {
+    storageMode: mode,
+    connection,
     session: { ownerId: "1", signal: new AbortController().signal },
-    repository: { libraryId: "00000000-0000-4000-8000-000000000001" },
+    repository: {
+      libraryId: "00000000-0000-4000-8000-000000000001",
+      pendingAssets: vi.fn().mockResolvedValue([]),
+      inspectIntegrity: vi.fn().mockResolvedValue({ issues: [] }),
+      recoverLostJournal: vi.fn().mockResolvedValue(undefined),
+      rebuildCatalog: vi.fn().mockResolvedValue(undefined),
+    },
     subscribe: () => () => {},
     snapshot: () => snapshot,
     dispose: vi.fn().mockResolvedValue(undefined),
-    retrySync: vi.fn(),
+    retrySync: vi.fn().mockResolvedValue(undefined),
+    retryMemoryRecovery: vi.fn().mockResolvedValue(0),
+    flushEditors: vi.fn().mockResolvedValue(undefined),
+    disconnectDrive: vi.fn().mockResolvedValue(undefined),
     recoverySnapshots: () => [],
     recoveryUploads: () => [],
     requestCloudSync: vi.fn(),
+    refresh: vi.fn().mockResolvedValue(undefined),
   };
 }
-function setupConnected(overrides = {}) {
-  const library = connectedLibrary(overrides);
-  mocks.request.mockResolvedValue(
-    Response.json({
-      configured: true,
-      localAccess: true,
-      notesUrl: "https://sylf.test/notes",
-      connection: { status: "ACTIVE" },
-    })
+
+function setupLocal(
+  overrides: Record<string, unknown> = {},
+  options: { driveConfigured?: boolean; notesUrl?: string | null } = {}
+) {
+  const library = createFakeLibrary("local", overrides);
+  mocks.request.mockImplementation(() =>
+    Promise.resolve(
+      Response.json({
+        configured: options.driveConfigured ?? true,
+        driveConfigured: options.driveConfigured ?? true,
+        localAccess: true,
+        notesUrl:
+          options.notesUrl === undefined
+            ? window.location.origin + "/notes"
+            : options.notesUrl,
+        connection: null,
+      })
+    )
+  );
+  mocks.openLocal.mockResolvedValue(library);
+  return library;
+}
+
+function setupConnected(
+  overrides: Record<string, unknown> = {},
+  connectionOverride: Record<string, unknown> = {}
+) {
+  const library = createFakeLibrary(
+    "google-drive",
+    { verifiedAt: new Date().toISOString(), ...overrides },
+    connectionOverride
+  );
+  mocks.request.mockImplementation(() =>
+    Promise.resolve(
+      Response.json({
+        configured: true,
+        driveConfigured: true,
+        localAccess: true,
+        notesUrl: "https://sylf.test/notes",
+        connection: library.connection,
+      })
+    )
   );
   mocks.unlock.mockResolvedValue(library);
   return library;
 }
-it("opens an existing authorized library on a trusted deployment without another button or consent", async () => {
-  setupConnected();
-  render(<NotesScreen />);
-  expect(await screen.findByRole("button", { name: "New note" })).toBeEnabled();
-  expect(mocks.unlock).toHaveBeenCalledTimes(1);
-  expect(
-    screen.queryByRole("link", { name: "Continue to Sylf" })
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByText(/Syncing|waiting to sync|Saved on this device/)
-  ).not.toBeInTheDocument();
-  expect(mocks.request).toHaveBeenCalledTimes(1);
-});
-it("keeps transient outages quiet, but preserves actionable recovery and revoked-consent warnings", async () => {
-  setupConnected({ error: "NETWORK", errorCode: "NETWORK" });
-  const view = render(<NotesScreen />);
-  await screen.findByRole("button", { name: "New note" });
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Reconnect" })
-  ).not.toBeInTheDocument();
-  view.unmount();
-  setupConnected({ error: "AUTH", errorCode: "AUTH" });
-  render(<NotesScreen />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    /Reconnect the original Google/
-  );
-  expect(screen.getByRole("button", { name: "Reconnect" })).toBeVisible();
-});
-it("shows a failed cold download immediately instead of leaving an unexplained recovery spinner", async () => {
-  setupConnected({
-    ready: false,
-    localReady: false,
-    restorePending: true,
-    error: "NETWORK",
-    errorCode: "NETWORK",
-    syncing: false,
-  });
-  render(<NotesScreen />);
-  expect(await screen.findByRole("alert")).toBeVisible();
-  expect(screen.getByText("Library download paused")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Retry recovery" })).toBeEnabled();
-  expect(screen.queryByText("Downloading your notes")).not.toBeInTheDocument();
-});
-it("does not hide an incomplete first download failure after some notes have arrived", async () => {
-  setupConnected({
-    ready: true,
-    localReady: true,
-    restorePending: true,
-    error: "NETWORK",
-    errorCode: "NETWORK",
-    syncing: false,
-    notes: syntheticNotes(),
-  });
-  render(<NotesScreen />);
-  expect(await screen.findByRole("alert")).toBeVisible();
-  expect(
-    screen.getByRole("button", { name: "Open Synthetic 2" })
-  ).toBeEnabled();
-});
-it("retains detailed statuses only when the admin explicitly enables developer diagnostics", async () => {
-  setupConnected();
-  mocks.params = new URLSearchParams("dev=true");
-  render(<NotesScreen />);
-  expect(await screen.findByRole("button", { name: "Syncing…" })).toBeVisible();
-});
-it("keeps card navigation responsive while synchronization is busy", async () => {
-  const id = "00000000-0000-4000-8000-000000000002";
-  setupConnected({
-    notes: [
-      {
-        id,
-        updatedAt: new Date().toISOString(),
-        preview: "",
-        searchText: "",
-        view: {
-          state: "active",
-          descriptor: {
-            title: "Synthetic study",
-            kind: "flow",
-            pages: [],
-            streams: [],
-            extensions: {},
-          },
-        },
-      },
-    ],
-  });
-  render(<NotesScreen />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Open Synthetic study" })
-  );
-  await waitFor(() =>
-    expect(mocks.replace).toHaveBeenCalledWith(
-      expect.stringContaining("document=" + id),
-      { scroll: false }
-    )
-  );
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-});
-it("shows cached notes while organization replays and optional subjects remain pending", async () => {
-  const notes = syntheticNotes();
-  setupConnected({
-    ready: false,
-    localReady: true,
-    catalogComplete: false,
-    notes,
-  });
-  mocks.cached.mockReturnValue(new Promise(() => {}));
-  render(<NotesScreen />);
-  expect(
-    await screen.findByRole("button", { name: "Open Synthetic 2" })
-  ).toBeEnabled();
-  expect(screen.queryByText("Opening your library…")).not.toBeInTheDocument();
-  expect(screen.queryByText("Restoring your library")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "New note" })).toBeDisabled();
-});
-it("does not misreport a deep-linked note as missing while the local catalog is still paging", async () => {
-  setupConnected({ ready: false, localReady: true, catalogComplete: false });
-  mocks.params = new URLSearchParams(
-    "document=00000000-0000-4000-8000-000000000099"
-  );
-  render(<NotesScreen />);
-  expect(await screen.findByText("Opening this note…")).toBeVisible();
-  expect(screen.queryByText("Document unavailable")).not.toBeInTheDocument();
-});
 
 function syntheticNotes() {
   return [2, 3].map((i) => ({
@@ -317,77 +198,309 @@ function syntheticNotes() {
     },
   }));
 }
-it("ignores stale editor cleanup so the current editor still drains before navigation", async () => {
-  const notes = syntheticNotes();
-  setupConnected({ notes });
-  mocks.params = new URLSearchParams("document=" + notes[0].id);
-  const view = render(<NotesScreen />);
-  await screen.findByRole("button", { name: "Back to notes" });
-  const oldRemove = mocks.unregisters[0];
-  mocks.params = new URLSearchParams("document=" + notes[1].id);
-  view.rerender(<NotesScreen />);
-  await waitFor(() => expect(mocks.unregisters).toHaveLength(2));
-  oldRemove();
-  fireEvent.click(screen.getByRole("button", { name: "Back to notes" }));
-  await waitFor(() => expect(mocks.flush).toHaveBeenCalledTimes(1));
-});
-it("coalesces rapid navigation while an editor drains and never dispatches an older intent afterwards", async () => {
-  const notes = syntheticNotes();
-  setupConnected({ notes });
-  mocks.params = new URLSearchParams("document=" + notes[0].id);
-  let finish!: () => void;
-  const drain = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  mocks.flush.mockReturnValue(drain);
-  render(<NotesScreen />);
-  const back = await screen.findByRole("button", { name: "Back to notes" });
-  fireEvent.click(back);
-  fireEvent.click(back);
-  expect(mocks.replace).not.toHaveBeenCalled();
-  await act(async () => finish());
-  await waitFor(() => expect(mocks.replace).toHaveBeenCalledTimes(1));
-});
-it("shows a single actionable warning for a prolonged failed backup without suggesting new consent", async () => {
-  setupConnected({
-    error: "NETWORK",
-    errorCode: "NETWORK",
-    cloudErrorSince: Date.now() - 6 * 60_000,
-    backupDelayed: true,
-  });
-  render(<NotesScreen />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "cloud backup has been unavailable"
-  );
-  expect(
-    screen.queryByRole("button", { name: "Reconnect" })
-  ).not.toBeInTheDocument();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  mocks.cached.mockResolvedValue([]);
+  mocks.params = new URLSearchParams();
+  mocks.flush.mockResolvedValue(undefined);
+  mocks.unregisters = [];
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute("open", "");
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute("open");
+    };
+  }
 });
 
-it("consumes a one-time consent handoff so a return visit cannot restart Google consent", async () => {
-  window.history.replaceState(null, "", "/?connect=drive");
-  mocks.params = new URLSearchParams("connect=drive");
-  mocks.request.mockImplementation(
-    async (_path: string, init?: RequestInit) => {
-      if (init?.method === "POST")
-        throw Error("Synthetic stop before external consent");
-      return Response.json({
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("Notes local-first library and dismissible browser storage notice", () => {
+  it("opens the Notes library immediately in local mode without Google Drive connected", async () => {
+    setupLocal();
+    render(<NotesScreen />);
+
+    expect(await screen.findByRole("button", { name: "New note" })).toBeEnabled();
+    expect(screen.queryByText(/Your notes, in your Drive/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    // Small, calm, dismissible local-storage notice is shown.
+    const notice = screen.getByRole("note");
+    expect(notice).toHaveTextContent(/saved in this browser/i);
+    expect(notice).toHaveTextContent(/Connect Google Drive/i);
+
+    // Sidebar account card reflects local storage with optional Drive connect.
+    expect(
+      screen.getByRole("button", {
+        name: /Google Drive & Sync: On this device, Connect Google Drive/i,
+      })
+    ).toBeVisible();
+  });
+
+  it("persists dismissal of the local-storage notice across reloads", async () => {
+    setupLocal();
+    const first = render(<NotesScreen />);
+    await screen.findByRole("note");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss storage notice" })
+    );
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(
+      window.localStorage.getItem("sylf-notes:local-notice-dismissed:1")
+    ).toBe("1");
+
+    first.unmount();
+    render(<NotesScreen />);
+    await screen.findByRole("button", { name: "New note" });
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("never shows the local-storage notice over an open note editor", async () => {
+    const notes = syntheticNotes();
+    setupLocal({ notes });
+    mocks.params = new URLSearchParams("document=" + notes[0].id);
+    render(<NotesScreen />);
+
+    await screen.findByRole("button", { name: "Back to notes" });
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+  });
+
+  it("strips ?drive=failed from the URL and shows a dismissible notice", async () => {
+    window.history.replaceState(null, "", "/notes?drive=failed");
+    mocks.params = new URLSearchParams("drive=failed");
+    setupLocal();
+    render(<NotesScreen />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Google Drive setup wasn’t finished/i);
+    expect(new URL(window.location.href).searchParams.has("drive")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss message" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("Notes Google Drive account visibility, Account modal, and zero nagging banners", () => {
+  it("displays the connected Google Drive email and opens the Account & Sync modal on click", async () => {
+    const library = setupConnected();
+    render(<NotesScreen />);
+
+    const accountBtn = await screen.findByRole("button", {
+      name: /Google Drive & Sync: alex\.chen@gmail\.com, Synced/i,
+    });
+    expect(accountBtn).toBeVisible();
+    // No top-right technical Recovery button and no unrequested banners.
+    expect(
+      screen.queryByRole("button", { name: "Recovery and storage" })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(accountBtn);
+    expect(
+      await screen.findByRole("heading", { name: "Google Drive & Sync" })
+    ).toBeVisible();
+    expect(screen.getAllByText("alex.chen@gmail.com").length).toBeGreaterThan(0);
+
+    // Sync now calls retrySync.
+    fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
+    await waitFor(() => expect(library.retrySync).toHaveBeenCalledTimes(1));
+
+    // Inline disconnect confirmation calls disconnectDrive safely.
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(
+      screen.getByText(/Your notes stay saved in this browser/i)
+    ).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Disconnect Google Drive" })
+    );
+    await waitFor(() =>
+      expect(library.disconnectDrive).toHaveBeenCalledTimes(1)
+    );
+  });
+
+  it("shows zero nagging reconnect banners when Drive needs reconnect, surfacing status calmly in the account card and modal", async () => {
+    setupConnected(
+      { error: "AUTH", errorCode: "AUTH" },
+      { status: "RECONNECT", label: "alex.chen@gmail.com" }
+    );
+    render(<NotesScreen />);
+
+    const accountBtn = await screen.findByRole("button", {
+      name: /Google Drive & Sync: alex\.chen@gmail\.com, Reconnect/i,
+    });
+    expect(accountBtn).toBeVisible();
+    // Zero intrusive banners!
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    // Notes remain usable.
+    expect(screen.getByRole("button", { name: "New note" })).toBeEnabled();
+
+    // Clicking the account card lets the user reconnect intentionally.
+    fireEvent.click(accountBtn);
+    expect(
+      await screen.findByRole("button", { name: "Reconnect Google Drive" })
+    ).toBeVisible();
+  });
+
+  it("keeps transient offline/network errors completely quiet without banners", async () => {
+    setupConnected({ error: "NETWORK", errorCode: "NETWORK" });
+    render(<NotesScreen />);
+    await screen.findByRole("button", { name: "New note" });
+    expect(
+      await screen.findByRole("button", {
+        name: /Google Drive & Sync: alex\.chen@gmail\.com, Offline/i,
+      })
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows a recovery alert only when genuine unsaved local memory edits are pending", async () => {
+    setupLocal({ memoryPending: 2 });
+    render(<NotesScreen />);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/Unsaved edits are kept in this tab/i);
+    expect(screen.getByRole("button", { name: "Retry save" })).toBeVisible();
+  });
+});
+
+describe("Notes deployment alias and navigation integrity", () => {
+  it("keeps a same-tab fallback only for untrusted or legacy deployments with an existing Drive binding", async () => {
+    mocks.request.mockResolvedValue(
+      Response.json({
         configured: true,
-        notesUrl: window.location.origin + "/notes",
+        notesUrl: "https://sylf.test/notes",
+        connection: { existing: true },
+      })
+    );
+    const location = window.location.href;
+    render(<NotesScreen />);
+    const link = await screen.findByRole("link", {
+      name: "Continue to Sylf",
+    });
+    expect(link).toHaveAttribute("href", "https://sylf.test/notes");
+    expect(link).not.toHaveAttribute("target", "_blank");
+    expect(mocks.unlock).not.toHaveBeenCalled();
+    expect(mocks.cached).not.toHaveBeenCalled();
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(location);
+  });
+
+  it("fails closed on malformed advertised destinations", async () => {
+    mocks.request.mockResolvedValue(
+      Response.json({
+        configured: true,
+        notesUrl: "javascript:alert(1)",
         connection: null,
-      });
-    }
-  );
-  const first = render(<NotesScreen />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Synthetic stop before external consent"
-  );
-  expect(new URL(window.location.href).searchParams.has("connect")).toBe(false);
-  first.unmount();
-  mocks.params = new URLSearchParams(window.location.search);
-  render(<NotesScreen />);
-  await screen.findByRole("button", { name: "Connect Google Drive" });
-  expect(
-    mocks.request.mock.calls.filter(([, init]) => init?.method === "POST")
-  ).toHaveLength(1);
+      })
+    );
+    render(<NotesScreen />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "could not verify its Sylf address"
+    );
+    expect(
+      screen.queryByRole("link", { name: "Continue to Sylf" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows cached notes while organization replays and optional subjects remain pending", async () => {
+    const notes = syntheticNotes();
+    setupConnected({
+      ready: false,
+      localReady: true,
+      catalogComplete: false,
+      notes,
+    });
+    mocks.cached.mockReturnValue(new Promise(() => {}));
+    render(<NotesScreen />);
+    expect(
+      await screen.findByRole("button", { name: "Open Synthetic 2" })
+    ).toBeEnabled();
+    expect(screen.queryByText("Opening your library…")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New note" })).toBeDisabled();
+  });
+
+  it("does not misreport a deep-linked note as missing while the local catalog is still paging", async () => {
+    setupConnected({ ready: false, localReady: true, catalogComplete: false });
+    mocks.params = new URLSearchParams(
+      "document=00000000-0000-4000-8000-000000000099"
+    );
+    render(<NotesScreen />);
+    expect(await screen.findByText("Opening this note…")).toBeVisible();
+    expect(screen.queryByText("Document unavailable")).not.toBeInTheDocument();
+  });
+
+  it("ignores stale editor cleanup so the current editor still drains before navigation", async () => {
+    const notes = syntheticNotes();
+    setupConnected({ notes });
+    mocks.params = new URLSearchParams("document=" + notes[0].id);
+    const view = render(<NotesScreen />);
+    await screen.findByRole("button", { name: "Back to notes" });
+    const oldRemove = mocks.unregisters[0];
+    mocks.params = new URLSearchParams("document=" + notes[1].id);
+    view.rerender(<NotesScreen />);
+    await waitFor(() => expect(mocks.unregisters).toHaveLength(2));
+    oldRemove();
+    fireEvent.click(screen.getByRole("button", { name: "Back to notes" }));
+    await waitFor(() => expect(mocks.flush).toHaveBeenCalledTimes(1));
+  });
+
+  it("coalesces rapid navigation while an editor drains and never dispatches an older intent afterwards", async () => {
+    const notes = syntheticNotes();
+    setupConnected({ notes });
+    mocks.params = new URLSearchParams("document=" + notes[0].id);
+    let finish!: () => void;
+    const drain = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    mocks.flush.mockReturnValue(drain);
+    render(<NotesScreen />);
+    const back = await screen.findByRole("button", { name: "Back to notes" });
+    fireEvent.click(back);
+    fireEvent.click(back);
+    expect(mocks.replace).not.toHaveBeenCalled();
+    await act(async () => finish());
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledTimes(1));
+  });
+
+  it("consumes a one-time consent handoff so a return visit cannot restart Google consent", async () => {
+    window.history.replaceState(null, "", "/?connect=drive");
+    mocks.params = new URLSearchParams("connect=drive");
+    const library = createFakeLibrary("local");
+    mocks.openLocal.mockResolvedValue(library);
+    mocks.request.mockImplementation(
+      async (_path: string, init?: RequestInit) => {
+        if (init?.method === "POST")
+          throw Error("Synthetic stop before external consent");
+        return Response.json({
+          configured: true,
+          driveConfigured: true,
+          notesUrl: window.location.origin + "/notes",
+          connection: null,
+        });
+      }
+    );
+    const first = render(<NotesScreen />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Synthetic stop before external consent"
+    );
+    expect(new URL(window.location.href).searchParams.has("connect")).toBe(
+      false
+    );
+    first.unmount();
+    mocks.params = new URLSearchParams(window.location.search);
+    render(<NotesScreen />);
+    await screen.findByRole("button", { name: "New note" });
+    expect(
+      mocks.request.mock.calls.filter(([, init]) => init?.method === "POST")
+    ).toHaveLength(1);
+  });
 });

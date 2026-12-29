@@ -10,12 +10,12 @@ vi.mock("@/app/canvas/components/engine", () => ({
 }));
 vi.mock("@/app/canvas/components/tools/notes/CanvasNotesLibrary", () => ({
   MAX_PDF_BYTES: 50 * 1024 * 1024,
-  CONNECT_MESSAGE: "Connect Google Drive in Notes to open your library here.",
   useCanvasNotesLibrary: () => ({
     status: mocks.status,
+    storageMode: "local",
     library: { create: mocks.create, mutate: mocks.mutate },
     snapshot: { notes: mocks.notes, folders: [], ready: true },
-    error: "",
+    error: mocks.status === "error" ? "Browser storage is unavailable." : "",
     retry: vi.fn(),
     importPdf: vi.fn(),
   }),
@@ -114,12 +114,12 @@ describe("canvas notes tools", () => {
     expect(mocks.mutate.mock.calls[0][0]).toBe("h1");
   });
 
-  it("says Connect Drive, as Notes does, when Drive is not connected for this address", () => {
-    mocks.status = "connect";
+  it("shows a clean recovery prompt on storage error instead of a Connect Drive gate", () => {
+    mocks.status = "error";
     render(<DocumentTool mode="note" window={win()} lifecycle="active" patch={vi.fn()} />);
-    expect(screen.getByText("Connect Drive")).toBeTruthy();
-    expect(screen.getByText(/Connect Google Drive in Notes/)).toBeTruthy();
-    expect(screen.queryByText("Your library is locked")).toBeNull();
+    expect(screen.getByText("Notes couldn’t open")).toBeTruthy();
+    expect(screen.getByText("Browser storage is unavailable.")).toBeTruthy();
+    expect(screen.queryByText(/Connect Drive/i)).toBeNull();
     expect(screen.getByRole("link", { name: "Open Notes" }).getAttribute("href")).toBe("/notes");
   });
 });

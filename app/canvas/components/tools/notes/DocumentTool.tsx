@@ -5,8 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import WorkspaceSkeleton from "@/app/notes/components/workspace/WorkspaceSkeleton";
 import { useWorkspaceModel, useWorkspaceState } from "@/app/canvas/components/engine";
 import type { NoteSummary } from "@/lib/notes/library";
-import type { SaveState } from "@/lib/notes/engine";
-import { useCanvasNotesLibrary, MAX_PDF_BYTES, CONNECT_MESSAGE } from "./CanvasNotesLibrary";
+import { useCanvasNotesLibrary, MAX_PDF_BYTES } from "./CanvasNotesLibrary";
 import { BOARD_EXTENSION, isBoard } from "./constants";
 import { isSeen, type ToolProps } from "../contract";
 import styles from "./DocumentTool.module.css";
@@ -138,13 +137,17 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
   if (lib.status !== "ready" || !lib.library)
     return (
       <div className={styles.gate} role="status">
-        <p className={styles.gateTitle}>{lib.status === "signed-out" ? "Sign in to open your library" : lib.status === "connect" ? "Connect Drive" : "Your library is locked"}</p>
+        <p className={styles.gateTitle}>
+          {lib.status === "signed-out"
+            ? "Sign in to open your library"
+            : lib.status === "error"
+              ? "Notes couldn’t open"
+              : "Your library is locked"}
+        </p>
         <p className={styles.hint}>
           {lib.status === "signed-out"
             ? "Notes live in your private library."
-            : lib.status === "connect"
-              ? CONNECT_MESSAGE
-              : lib.error || "Open Notes to confirm your sign-in or connect Google Drive. Your notes on this device are kept."}
+            : lib.error || "Open Notes to confirm your sign-in. Your notes on this device are kept."}
         </p>
         <div className={styles.row}>
           {lib.status !== "signed-out" && <button type="button" className={styles.primary} onClick={lib.retry}>Try again</button>}
@@ -162,7 +165,7 @@ export default function DocumentTool({ window: win, lifecycle, patch, mode }: To
             note={note}
             onBack={() => void leaveToPicker()}
             onError={setMessage}
-            onState={(_state: SaveState) => {}}
+            onState={() => {}}
             registerLeave={registerLeave}
           />
         </Suspense>

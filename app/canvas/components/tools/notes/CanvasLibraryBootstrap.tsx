@@ -11,7 +11,7 @@ export default function CanvasLibraryBootstrap({ publish }: { publish: (live: Li
   const { user, isLoading, refreshStats } = useAuth();
   const ownerId = user ? String(user.id) : "";
   const [retry, setRetry] = useState(0);
-  const { library, opening, error, owner } = useNotesLibraryBootstrap({ ownerId, retry });
+  const { library, storageMode, canonicalNotesURL, localAccess, opening, error, owner } = useNotesLibraryBootstrap({ ownerId, retry });
   const ownsLibrary = !!library && library.session.ownerId === ownerId && !library.session.signal.aborted;
   const revalidated = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -27,17 +27,21 @@ export default function CanvasLibraryBootstrap({ publish }: { publish: (live: Li
   }, [library, ownerId, refreshStats, owner]);
   const locked = !ownsLibrary && !!library?.session.signal.aborted;
   const doRetry = useCallback(() => setRetry((value) => value + 1), []);
+  const unavailableError =
+    !error && !!ownerId && !opening && !ownsLibrary && !locked && canonicalNotesURL && !localAccess
+      ? "Open Notes at your permanent Sylf address to access your library."
+      : error;
   useEffect(() => {
     publish({
       library,
+      storageMode: library?.storageMode ?? storageMode,
       ownsLibrary,
       opening: isLoading || (opening && !ownsLibrary),
-      error,
+      error: unavailableError,
       signedOut: !isLoading && !user,
       locked,
-      connect: !!ownerId && !opening && !library && !error && !locked,
       retry: doRetry,
     });
-  }, [publish, library, ownsLibrary, opening, isLoading, error, user, locked, doRetry, ownerId]);
+  }, [publish, library, storageMode, ownsLibrary, opening, isLoading, unavailableError, user, locked, doRetry]);
   return null;
 }

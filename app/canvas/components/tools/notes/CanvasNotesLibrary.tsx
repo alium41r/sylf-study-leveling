@@ -3,20 +3,19 @@
 // useCanvasNotesLibrary(), or the screen calling ensure()/importPdf() from useCanvasNotesActions() (a dropped PDF). The request mounts
 // the bootstrap, which is a separate chunk (CanvasLibraryBootstrap) so the notes engine is not part of the page's first load.
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import type { LibrarySnapshot, NotesLibrary } from "@/lib/notes/library";
+import type { LibrarySnapshot, NotesLibrary, NotesStorageMode } from "@/lib/notes/library";
 import { isBoard } from "./constants";
 
-export type CanvasLibraryStatus = "idle" | "opening" | "ready" | "signed-out" | "connect" | "locked" | "error";
+export type CanvasLibraryStatus = "idle" | "opening" | "ready" | "signed-out" | "locked" | "error";
 
 export interface LiveLibrary {
   library?: NotesLibrary;
+  storageMode?: NotesStorageMode;
   ownsLibrary: boolean;
   opening: boolean;
   error: string;
   signedOut: boolean;
   locked: boolean;
-  /** The bootstrap finished without a library or an error: Google Drive is not connected for this address (Notes shows Connect Drive). */
-  connect: boolean;
   retry: () => void;
 }
 interface Ctx {
@@ -28,8 +27,6 @@ interface Ctx {
 }
 
 export type DocumentKind = "notes" | "pdfs" | "whiteboard";
-
-export const CONNECT_MESSAGE = "Connect Google Drive in Notes to open your library here.";
 
 const emptySnapshot: LibrarySnapshot = { notes: [], folders: [], ready: false, syncing: false, pending: 0, searchIndexed: 0, searchTotal: 0 };
 const noopSubscribe = () => () => {};
@@ -61,7 +58,6 @@ export function CanvasNotesLibraryProvider({ children }: { children: ReactNode }
           if (!current) return false;
           if (current.ownsLibrary && current.library) return done(() => resolve(current.library!));
           if (current.signedOut) return done(() => reject(new Error("Sign in to open your library.")));
-          if (!current.opening && current.connect) return done(() => reject(new Error(CONNECT_MESSAGE)));
           if (!current.opening && (current.locked || current.error))
             return done(() => reject(new Error(current.error || "Your library is locked. Open Notes to confirm your sign-in.")));
           return false;
@@ -136,6 +132,7 @@ export function useCanvasNotesActions(): CanvasNotesActions {
 
 export interface CanvasNotesLibrary {
   status: CanvasLibraryStatus;
+  storageMode: NotesStorageMode;
   library: NotesLibrary | undefined;
   snapshot: LibrarySnapshot;
   error: string;
@@ -163,13 +160,11 @@ export function useCanvasNotesLibrary(): CanvasNotesLibrary {
         ? "signed-out"
         : live.opening
           ? "opening"
-          : live.connect
-            ? "connect"
-            : live.locked || live.error
-            ? live.error && !live.locked ? "error" : "locked"
+          : live.error && !live.locked
+            ? "error"
             : "locked";
   const importPdf = useCallback(async (file: File) => importPdfInto(await ensure(), file), [ensure]);
-  return { status, library, snapshot, error: live?.error ?? "", retry: live?.retry ?? (() => {}), importPdf };
+  return { status, storageMode: live?.storageMode ?? "local", library, snapshot, error: live?.error ?? "", retry: live?.retry ?? (() => {}), importPdf };
 }
 
 /**

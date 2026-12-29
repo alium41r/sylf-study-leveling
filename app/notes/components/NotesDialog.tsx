@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import s from "../Notes.module.css";
+
 export default function NotesDialog({
   title,
   children,
@@ -53,6 +54,7 @@ export default function NotesDialog({
       <div className={s.dialogHeader}>
         <h2 id={id}>{title}</h2>
         <button
+          type="button"
           className={s.iconButton}
           aria-label="Close dialog"
           onClick={onClose}

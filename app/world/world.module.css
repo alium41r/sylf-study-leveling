@@ -2,7 +2,8 @@
 .screen {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  /* Over the app, and under Sylf's own level-up celebration. */
+  z-index: 90;
   overflow: hidden;
   background: var(--aloft-ground);
   color: var(--text-primary);
@@ -110,20 +111,6 @@
 /* The same corner as the button beside it. */
 .tools.tools { display: flex; gap: 2px; padding: 2px; border-radius: var(--aloft-radius-control); }
 
-.firstSteps { max-width: 320px; padding: 3px; }
-.firstSteps header { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
-.firstSteps header > button > span { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.stepNow { max-width: 190px; overflow: hidden; color: var(--text-primary); white-space: nowrap; text-overflow: ellipsis; }
-.firstSteps svg[data-flip] { rotate: 180deg; }
-.firstSteps .steps { padding: 8px 12px 10px; }
-
-.steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.steps li { display: flex; align-items: flex-start; gap: 10px; }
-.steps li[data-done] { color: var(--text-secondary); }
-.steps small { display: block; color: var(--text-secondary); font-size: var(--aloft-type-caption-size); line-height: var(--aloft-type-caption-line); }
-.box { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-top: 2px; border: 1px solid var(--aloft-line-strong); border-radius: var(--aloft-radius-xs); font-size: 11px; line-height: 1; }
-.steps li[data-done] .box { border-color: transparent; background: var(--aloft-accent); color: var(--aloft-accent-on); }
-
 /* Low and central, just under the person. */
 .bottomCentre { position: absolute; bottom: 9%; left: 50%; display: flex; flex-direction: column; align-items: center; gap: 10px; width: max-content; max-width: 80vw; translate: -50% 0; }
 .prompt { padding: 3px; }
@@ -147,7 +134,6 @@
 .story { font-size: var(--aloft-type-body-size); line-height: var(--aloft-body-leading); }
 .echo { font-family: var(--aloft-font-voice); font-style: var(--aloft-quote-style, normal); font-size: var(--aloft-type-quote-size); line-height: var(--aloft-type-quote-line); }
 /* Doubled to win over the sheet's plain list reset. */
-.facts.facts { display: grid; gap: 4px; margin: 0; padding: 0 0 0 18px; list-style: disc; color: var(--text-secondary); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .form { display: grid; gap: 20px; }
 .toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -159,7 +145,6 @@
 .audio > span { flex: 1; min-width: 0; font-weight: 500; }
 .audio small { display: block; overflow: hidden; color: var(--text-secondary); font-size: var(--aloft-type-caption-size); white-space: nowrap; text-overflow: ellipsis; }
 
-.list { display: grid; gap: 6px; }
 .versions { display: grid; gap: 6px; }
 .versions li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 14px; border: 1px solid var(--aloft-line); border-radius: var(--aloft-radius-md); background: var(--aloft-sunken); }
 .versions small { display: block; color: var(--text-secondary); font-size: var(--aloft-type-caption-size); }

@@ -110,6 +110,7 @@ export default function PlayView({ load: first, userKey, settings, session, onGa
           key={run.attempt}
           engine={engine}
           userKey={userKey}
+          playerName={run.load.player.name}
           session={session}
           history={history}
           onHome={() => void leave(() => router.push("/dashboard"))}

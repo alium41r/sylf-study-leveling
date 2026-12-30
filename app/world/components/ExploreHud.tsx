@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronDown, Hammer, Map as MapIcon, Menu, Shirt, X } from "lucide-react";
+import { Archive, BookOpen, Hammer, Map as MapIcon, Menu, Store } from "lucide-react";
 import { Button, Marker } from "@/app/components/aloft/ui";
 import { ISLAND_NAMES, type Bag, type WorldEngine } from "@/lib/world/contracts";
-import { readStored, store } from "../preferences";
 import { useWorld } from "../useWorld";
 import { Key, Surface, Tool } from "./kit";
 import { Materials } from "./Materials";
-import { Steps } from "./Panels";
+import { StoryCard, useStoryCard } from "./StoryCard";
 import { SaveBadge } from "./SaveBadge";
 import { SessionNote, ToastPill } from "./Toast";
 import styles from "../world.module.css";
 
-export type Panel = "travel" | "journal" | "wardrobe" | "settings" | "history";
+export type Panel = "travel" | "book" | "market" | "locker" | "settings" | "history";
 
 interface ExploreHudProps {
   engine: WorldEngine;
   userKey: string;
+  playerName: string;
   /** Where the running study session lives, or null. */
   session: string | null;
   onPanel: (panel: Panel) => void;
@@ -30,7 +30,7 @@ interface ExploreHudProps {
 /** The tools step back when the mouse has been still this long. */
 const REST_MS = 4000;
 
-export function ExploreHud({ engine, userKey, session, onPanel, onMenu, onBuild, covered }: ExploreHudProps) {
+export function ExploreHud({ engine, userKey, playerName, session, onPanel, onMenu, onBuild, covered }: ExploreHudProps) {
   const island = useWorld(engine, (s) => s.island);
   const name = useWorld(engine, (s) => s.name);
   const near = useWorld(engine, (s) => s.prompt);
@@ -38,23 +38,23 @@ export function ExploreHud({ engine, userKey, session, onPanel, onMenu, onBuild,
   const save = useWorld(engine, (s) => s.save);
   const toast = useWorld(engine, (s) => s.toast);
   const bag = useWorld(engine, (s) => s.bag);
-  const guide = useWorld(engine, (s) => s.guide);
+  const progress = useWorld(engine, (s) => s.progress);
+  const pet = useWorld(engine, (s) => s.pet?.name ?? "");
+  const promise = useWorld(engine, (s) => s.promise ?? "");
   const cluster = useRef<HTMLDivElement>(null);
-  const stepsKey = `sylf:world:${userKey}:steps-hidden`;
-  const [hidden, setHidden] = useState(() => readStored(stepsKey) === "1");
+  const story = useStoryCard(userKey, progress);
   const [open, setOpen] = useState(false);
-  const next = guide.find((step) => !step.done);
 
   // At most two things speak at once, most pressing first. A save problem also gets a few seconds to itself.
   const problem = save === "device" || save === "failed" || save === "conflict";
   const held = useMoment(problem ? save : null, 4000, (fresh) => fresh);
   let room = 2 - (problem ? 1 : 0) - (session ? 1 : 0) - (prompt ? 1 : 0);
   const take = (wanted: boolean) => wanted && !held && room-- > 0;
-  const stepsOpen = take(open && !hidden && !!next);
+  const stepsOpen = take(open && story.wanted);
   const saying = useMoment(toast?.id ?? null, 5000, take);
   const changed = useChanged(spell(bag), take);
   const arriving = useMoment(island, 3000, take);
-  const stepsShown = stepsOpen || take(!open && !hidden && !!next);
+  const stepsShown = stepsOpen || take(!open && story.wanted);
 
   // Set on the node, so a moving mouse never renders anything.
   useEffect(() => {
@@ -95,27 +95,16 @@ export function ExploreHud({ engine, userKey, session, onPanel, onMenu, onBuild,
           ) : null}
           <Surface as="nav" className={styles.tools} aria-label="World tools">
             {tool("Map", "M", MapIcon, () => onPanel("travel"))}
-            {tool("Journal", "J", BookOpen, () => onPanel("journal"))}
-            {tool("Wardrobe", undefined, Shirt, () => onPanel("wardrobe"))}
+            {tool("Book", "J", BookOpen, () => onPanel("book"))}
+            {tool("Market", "K", Store, () => onPanel("market"))}
+            {tool("Locker", "L", Archive, () => onPanel("locker"))}
             {tool("Menu", "Esc", Menu, onMenu)}
           </Surface>
         </div>
         {/* A conflict has its own card, which says it better. */}
         {save === "conflict" ? null : <SaveBadge engine={engine} />}
-        {stepsShown && next ? (
-          <Surface as="section" className={styles.firstSteps} aria-label="First steps">
-            <header>
-              <Button variant="ghost" size="small" aria-expanded={open} onClick={() => setOpen(!open)}>
-                <span className={styles.srOnly}>First steps: </span>
-                <Marker />
-                <span className={styles.stepNow}>{next.label}</span>
-                <span data-instrument>{guide.filter((step) => step.done).length}/{guide.length}</span>
-                <ChevronDown size={14} aria-hidden="true" data-flip={open || undefined} />
-              </Button>
-              <Tool label="Hide first steps" side="left" icon={<X size={15} aria-hidden="true" />} onClick={() => { store(stepsKey, "1"); setHidden(true); }} />
-            </header>
-            {open ? <Steps guide={guide} /> : null}
-          </Surface>
+        {stepsShown ? (
+          <StoryCard progress={progress} words={{ name: playerName, pet, promise }} open={open} onOpen={setOpen} onBook={() => onPanel("book")} onHide={story.dismiss} />
         ) : null}
       </div>
       <div className={styles.bottomCentre}>

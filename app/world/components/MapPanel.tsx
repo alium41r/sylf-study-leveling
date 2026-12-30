@@ -6,6 +6,7 @@ import { Button, Marker } from "@/app/components/aloft/ui";
 import { ISLAND_NAMES, type IslandId, type MapPicture, type WorldEngine } from "@/lib/world/contracts";
 import { outline, outlinePath } from "@/lib/world/ui/map";
 import { mapSky, type MapSky } from "@/lib/world/ui/sky-colours";
+import { CHAPTERS } from "@/lib/world/story/chapters";
 import type { IslandPicture, MapPlace } from "@/lib/world/ui/topdown";
 import { useWorld } from "../useWorld";
 import { Sheet, Surface, Tool } from "./kit";
@@ -104,7 +105,8 @@ type Props = { engine: WorldEngine; onClose: () => void };
 export function TravelPanel({ engine, onClose }: Props) {
   const island = useWorld(engine, (s) => s.island);
   const name = useWorld(engine, (s) => s.name);
-  const dragon = useWorld(engine, (s) => s.dragon);
+  const pet = useWorld(engine, (s) => s.pet.name);
+  const progress = useWorld(engine, (s) => s.progress);
   const echoes = useWorld(engine, (s) => s.echoes);
   const reduced = useWorld(engine, (s) => s.settings.reducedMotion);
   // Coarse steps: a sky that drifts need not repaint the map every frame.
@@ -146,7 +148,7 @@ export function TravelPanel({ engine, onClose }: Props) {
     };
     // Yaw turns counter-clockwise from above and CSS turns clockwise.
     place(arrow.current, at, at ? -at.yaw : 0);
-    place(dot.current, at?.dragon);
+    place(dot.current, at?.pet);
   };
 
   const paintLabels = () => {
@@ -177,7 +179,8 @@ export function TravelPanel({ engine, onClose }: Props) {
     });
     overlay.current?.querySelectorAll<HTMLElement>("[data-x]:not([data-isle])").forEach((node) => {
       const [x, y] = screen(Number(node.dataset.x), Number(node.dataset.z));
-      const echo = node.dataset.echo !== undefined;
+      // The story's mark and found echoes are shown at every zoom.
+      const echo = node.dataset.echo !== undefined || node.dataset.story !== undefined;
       node.hidden = (!echo && !named) || x < 0 || y < 0 || x > w || y > h;
       node.style.transform = `translate(${x}px, ${y}px)`;
       if (node.hidden || echo) return;
@@ -331,7 +334,7 @@ export function TravelPanel({ engine, onClose }: Props) {
     }
     if (changed) setPlaces(DRAWN.flatMap((id) => (arts.current.get(id)?.picture as Partial<IslandPicture> | undefined)?.places ?? []));
     const at = engine.whereabouts();
-    const where = at ? `${at.x} ${at.z} ${at.yaw} ${at.dragon?.x} ${at.dragon?.z}` : "";
+    const where = at ? `${at.x} ${at.z} ${at.yaw} ${at.pet?.x} ${at.pet?.z}` : "";
     const moved = where !== last.current;
     last.current = where;
     if (changed || fading.current) paint();
@@ -367,7 +370,7 @@ export function TravelPanel({ engine, onClose }: Props) {
   }, []);
 
   // New labels and another choice need a repaint.
-  useEffect(() => repaint(), [places, chosen, echoes, name, time]);
+  useEffect(() => repaint(), [places, chosen, echoes, name, time, progress]);
 
   const wheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault();
@@ -465,6 +468,16 @@ export function TravelPanel({ engine, onClose }: Props) {
   };
   const found = places.filter((place) => place.kind !== "echo" || (!!place.echo && echoes.includes(place.echo)));
   const arrowShape = <path d="M0 -10L7.5 8.5L0 4.5L-7.5 8.5Z" />;
+  // Where the open tasks of this chapter are, one mark to a place.
+  const marks = [...new Map(
+    (progress.startedAt && progress.levelMet ? CHAPTERS[progress.chapter - 1]?.tasks ?? [] : [])
+      .filter((task) => task.at && (progress.tasks.find((entry) => entry.id === task.id)?.have ?? 0) < task.need)
+      .map((task) => {
+        const box = BOUNDS[task.at!.island];
+        const at = { x: task.at!.x ?? (box.x0 + box.x1) / 2, z: task.at!.z ?? (box.z0 + box.z1) / 2 };
+        return [`${at.x} ${at.z}`, at] as const;
+      }),
+  ).entries()];
 
   return (
     <Sheet title="Map" wide onClose={onClose}>
@@ -480,6 +493,7 @@ export function TravelPanel({ engine, onClose }: Props) {
                 <span key={`${place.kind} ${place.x} ${place.z}`} className={styles.anchor} data-x={place.x} data-z={place.z}><span className={styles.place}><i />{place.label}</span></span>
               ),
             )}
+            {marks.map(([key, at]) => <span key={key} className={styles.anchor} data-x={at.x} data-z={at.z} data-story=""><span className={styles.storyMark} /></span>)}
             {LISTED.map((id) => {
               const box = BOUNDS[id];
               return (
@@ -498,7 +512,8 @@ export function TravelPanel({ engine, onClose }: Props) {
           </Surface>
           <ul className={styles.legend} aria-hidden="true" data-fixed>
             <li><svg viewBox="-12 -12 24 24" width="14" height="14" className={styles.you}>{arrowShape}</svg>You</li>
-            <li><span className={styles.dragon} />{dragon}</li>
+            <li><span className={styles.dragon} />{pet}</li>
+            {marks.length ? <li><span className={styles.storyMark} />Story</li> : null}
             {found.some((place) => place.kind === "echo") ? <li><span className={styles.echo} />Echo found</li> : null}
           </ul>
         </div>

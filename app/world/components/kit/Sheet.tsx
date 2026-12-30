@@ -13,7 +13,7 @@ export interface SheetProps {
   onClose: () => void;
   /** "right" for panels, "bottom" for a low letterbox that keeps the place in view, "center" for a short question. */
   side?: "center" | "right" | "bottom";
-  /** A centred sheet up to 920 px wide, for something that has to be looked at, like the map. */
+  /** A wider sheet, for something that has to be looked at: the map in the middle, the Market at the side. */
   wide?: boolean;
   children: ReactNode;
   className?: string;

@@ -67,6 +67,17 @@
   border-radius: 50%;
   background: var(--aloft-ink);
 }
+.storyMark {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--aloft-raised);
+  background: var(--aloft-accent);
+  box-shadow: 0 0 0 1.5px var(--aloft-ink);
+  rotate: 45deg;
+}
+
 .echo {
   display: inline-block;
   box-sizing: border-box;

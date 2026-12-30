@@ -1,9 +1,8 @@
-import { NextRequest, NextResponse, after } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
-import { invalidateRankingsCache } from "@/lib/cache-service";
-import { revalidateTag } from "next/cache";
+import { invalidateUserSessionViews } from "@/lib/active-study-server";
 import { durableSessions } from "@/lib/planner/v2/server/sessions-web";
 import { DurablePlannerError } from "@/lib/planner/v2/server/database";
 import { StudySessionTransitionV2Schema } from "@/lib/planner/v2/contracts";
@@ -29,21 +28,6 @@ const endSessionSchema = z.object({
   final: z.boolean().optional(),
   endedAt: z.string().datetime().optional(),
 });
-
-function invalidateSessionViews(userId: number) {
-  invalidateRankingsCache();
-  try {
-    after(async () => {
-      try {
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { username: true } });
-        if (user?.username) {
-          revalidateTag(`user-${user.username.toLowerCase()}`, "max");
-          revalidateTag(`profile-stats-${user.username.toLowerCase()}`, "max");
-        }
-      } catch { /* Cache refresh cannot invalidate a committed settlement. */ }
-    });
-  } catch { /* Direct route tests have no Next.js request lifecycle. */ }
-}
 
 /** A student's finished sessions, newest first, a page at a time. It reads the (userId, startedAt) index, and costs the same at any history size. */
 async function listRecentSessions(req: NextRequest, userId: number) {
@@ -188,7 +172,7 @@ export async function PATCH(req: NextRequest) {
       const transition = StudySessionTransitionV2Schema.safeParse(body.executionTransition);
       if (!transition.success) return NextResponse.json({ error: "INVALID_OUTPUT", message: "Invalid versioned timer transition." }, { status: 400 });
       const result = await durableSessions().transition(session.userId, transition.data);
-      invalidateSessionViews(session.userId);
+      invalidateUserSessionViews(session.userId);
       return NextResponse.json({ ...result.settlement, execution: result.execution, durationSeconds: result.execution.acceptedFocusSeconds,
         breakSeconds: result.execution.acceptedBreakSeconds }, { status: 200 });
     }
@@ -227,7 +211,7 @@ export async function PATCH(req: NextRequest) {
       id, focus: claimedSeconds, breaks: breakSeconds ?? 0, questId,
       complete: completeQuest === true, final: final === true, ...(endedAt ? { endedAt } : {}),
     });
-    invalidateSessionViews(session.userId);
+    invalidateUserSessionViews(session.userId);
 
     // Respond immediately with the RPC result — no trailing re-read.
     return NextResponse.json(

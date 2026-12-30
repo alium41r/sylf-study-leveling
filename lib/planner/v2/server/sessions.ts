@@ -207,6 +207,157 @@ export class SessionService {
       return result;
     });
   }
+  /**
+   * Atomically ends any open (unended) StudySession rows for `ownerId` (or a
+   * single targeted `sessionId`). Used when explicitly leaving a focus room or
+   * ending an active/glitched session from the global Studying bar.
+   *
+   * When `focusSeconds` is omitted (e.g. closing an orphaned/zombie session
+   * from another device or a 38-hour glitch), settles strictly at the session's
+   * already-accepted `durationSeconds` so no ghost study time or XP is awarded.
+   */
+  async endOpenSessions(
+    ownerId: number,
+    options?: { sessionId?: number; focusSeconds?: number; breakSeconds?: number; endedAt?: string }
+  ): Promise<{ endedCount: number; endedSessionIds: number[]; settlement: Record<string, unknown> | null }> {
+    return this.db.coordinated(ownerId, async sql => {
+      const openRows = options?.sessionId !== undefined
+        ? await rows<SessionRow & { rewardsClaimed?: boolean }>(
+            sql,
+            'SELECT * FROM "StudySession" WHERE "userId"=$1 AND id=$2 AND "endedAt" IS NULL ORDER BY id FOR UPDATE',
+            [ownerId, options.sessionId]
+          )
+        : await rows<SessionRow & { rewardsClaimed?: boolean }>(
+            sql,
+            'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE',
+            [ownerId]
+          );
+
+      if (openRows.length === 0) {
+        return { endedCount: 0, endedSessionIds: [], settlement: null };
+      }
+
+      const serverNow = await clock(sql);
+      const requestedEnd = options?.endedAt ? new Date(options.endedAt) : serverNow;
+      if (!Number.isFinite(requestedEnd.getTime()) || requestedEnd.getTime() > serverNow.getTime() + 60_000) {
+        reject("INVALID_OUTPUT", "Invalid timer end time.");
+      }
+
+      const user = (await rows<{ timezone: string }>(sql, 'SELECT timezone FROM "User" WHERE id=$1', [ownerId]))[0];
+      const endedSessionIds: number[] = [];
+      let lastSettlement: Record<string, unknown> | null = null;
+
+      for (const row of openRows) {
+        const previousAt = new Date(row.executionContext?.lastTransitionAt ?? row.startedAt);
+        const now = new Date(Math.max(previousAt.getTime(), Math.min(serverNow.getTime(), requestedEnd.getTime())));
+
+        let focus = Math.max(0, row.durationSeconds || 0);
+        let breaks = Math.max(0, row.breakSeconds || 0);
+
+        // Only credit newly claimed time when explicitly supplied AND matching a single target
+        // (or the only open row). Zombie/orphan closures without a claim keep accepted seconds only.
+        const applyClaim =
+          options?.focusSeconds !== undefined &&
+          (options.sessionId === row.id || openRows.length === 1);
+
+        if (applyClaim) {
+          const claimedFocus = Math.max(0, Math.floor(options.focusSeconds ?? 0));
+          const claimedBreaks = Math.max(0, Math.floor(options.breakSeconds ?? breaks));
+          if (row.executionState != null) {
+            const elapsed =
+              row.executionState === "RUNNING" && row.runningSince
+                ? Math.max(0, Math.floor((now.getTime() - row.runningSince.getTime()) / 1000))
+                : 0;
+            const toleranceUsed = row.executionContext?.toleranceUsedSeconds ?? 0;
+            const maximum = row.executionState === "RUNNING" ? elapsed + Math.max(0, 5 - toleranceUsed) : 0;
+            focus = Math.max(
+              focus,
+              Math.min(
+                claimedFocus,
+                MAX_SESSION_FOCUS_SECONDS,
+                row.acceptedFocusAtResume + Math.max(0, maximum - (row.breakSeconds - row.acceptedBreakAtResume))
+              )
+            );
+            breaks = Math.max(
+              breaks,
+              Math.min(
+                claimedBreaks,
+                row.acceptedBreakAtResume + Math.max(0, maximum - (focus - row.acceptedFocusAtResume))
+              )
+            );
+          } else {
+            const wallElapsed = Math.max(0, Math.floor((now.getTime() - row.startedAt.getTime()) / 1000));
+            focus = Math.max(focus, Math.min(claimedFocus, MAX_SESSION_FOCUS_SECONDS, wallElapsed + 60));
+            breaks = Math.max(breaks, Math.min(claimedBreaks, Math.max(0, wallElapsed + 60 - focus)));
+          }
+        }
+
+        // Preserve S4 flood guard whenever closing a session would credit new study time.
+        if (focus > (row.durationSeconds || 0) && !row.rewardsClaimed) {
+          const recentCount = Number(
+            (await rows<{ count: string }>(
+              sql,
+              'SELECT count(*) FROM "StudySession" WHERE "userId"=$1 AND id<>$2 AND "endedAt">=$3',
+              [ownerId, row.id, new Date(serverNow.getTime() - 60_000).toISOString()]
+            ))[0].count
+          );
+          if (recentCount >= 6) {
+            reject("PROTECTED_EXECUTION", "Too many session settlements. Please wait a moment.");
+          }
+        }
+
+        const quest = row.questId
+          ? (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1 AND "userId"=$2 FOR UPDATE', [row.questId, ownerId]))[0]
+          : null;
+
+        if (row.executionState != null) {
+          await executionCapability(sql, row.id, row.questId);
+        }
+        await sql.query("SELECT set_config('sylf.timer_effective_end',$1,true)", [now.toISOString()]);
+
+        const settled = (await rows<{ result: Record<string, unknown> }>(
+          sql,
+          'SELECT public.settle_study_session_atomic($1,$2,$3,$4,$5,NULL,false,true,$6) AS result',
+          [ownerId, row.id, focus, breaks, row.questId ?? null, civilDate(now, user.timezone)]
+        ))[0].result;
+
+        if (row.executionState != null) {
+          const executionContext = {
+            ...(row.executionContext ?? { timezone: user.timezone, actualCivilDate: civilDate(row.startedAt, user.timezone) }),
+            lastTransitionAt: now.toISOString(),
+          };
+          await sql.query(
+            'UPDATE "StudySession" SET "executionState"=\'ENDED\',"executionVersion"="executionVersion"+1,"runningSince"=NULL,"executionContext"=$2 WHERE id=$1',
+            [row.id, executionContext]
+          );
+          if (quest?.plannerSpec) {
+            const updatedQuest = (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1', [quest.id]))[0];
+            const spec: ExecutionTaskSpecV2 = ExecutionTaskSpecV2Schema.parse(updatedQuest.plannerSpec);
+            const remaining = deriveRemainingWorkV2(spec.effort, updatedQuest.elapsedSeconds, updatedQuest.remainingDisposition);
+            await sql.query(
+              'UPDATE "Quest" SET "remainingMinutesEstimate"=$2,"executionVersion"="executionVersion"+1 WHERE id=$1',
+              [quest.id, remaining.remainingMinutesEstimate]
+            );
+          }
+        }
+
+        const attributedDay = row.executionContext?.actualCivilDate ?? civilDate(row.startedAt, user.timezone);
+        settled.weeklyAwarded = await settleWeeklyMission(
+          sql,
+          ownerId,
+          TimezoneService.getStartOfLocalDateUTC(user.timezone, attributedDay)
+        );
+        endedSessionIds.push(row.id);
+        lastSettlement = settled;
+      }
+
+      return {
+        endedCount: endedSessionIds.length,
+        endedSessionIds,
+        settlement: lastSettlement,
+      };
+    });
+  }
   async complete(ownerId: number, questId: number, expectedVersion: number): Promise<Record<string, unknown>> {
     return this.db.coordinated(ownerId, async sql => {
       const sessions = await rows<SessionRow>(sql, 'SELECT * FROM "StudySession" WHERE "questId"=$1 AND "userId"=$2 ORDER BY id FOR UPDATE', [questId, ownerId]);

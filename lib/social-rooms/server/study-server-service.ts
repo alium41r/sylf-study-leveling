@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
+import { readPubliclyActiveSessionRows } from "@/lib/active-study-server";
 import { isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
 import {
@@ -142,24 +143,8 @@ type MemberUser = {
 async function readActiveSessions(userIds: number[]): Promise<Map<number, Date>> {
   const out = new Map<number, Date>();
   if (userIds.length === 0) return out;
-  const now = Date.now();
-  const threeMinAgo = new Date(now - 3 * 60 * 1000);
-  const twelveHoursAgo = new Date(now - 12 * 3600 * 1000);
   try {
-    const rows = await prisma.$queryRaw<Array<{ userId: number; startedAt: Date }>>`
-      SELECT "userId", MAX("startedAt") AS "startedAt"
-      FROM "StudySession"
-      WHERE "userId" = ANY(${userIds}::int[])
-        AND "endedAt" IS NULL
-        AND (
-          "executionState" = 'RUNNING'
-          OR (
-            "executionState" IS NULL
-            AND ("startedAt" >= ${threeMinAgo} OR ("durationSeconds" > 0 AND "startedAt" >= ${twelveHoursAgo}))
-          )
-        )
-      GROUP BY "userId"
-    `;
+    const rows = await readPubliclyActiveSessionRows(userIds);
     for (const row of rows) out.set(Number(row.userId), new Date(row.startedAt));
   } catch (error) {
     console.error("study server active sessions error:", error);

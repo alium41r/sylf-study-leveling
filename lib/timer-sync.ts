@@ -186,7 +186,7 @@ export class TimerSync {
   private changed() { this.listeners.forEach(fn => { try { fn(); } catch { /* Observers cannot interrupt journal delivery. */ } }); }
   start() { this.active = true; void this.drain(true); }
   stop() { this.active = false; }
-  wake() { this.changed(); void this.drain(true); }
+  wake() { this.retryAt = 0; this.changed(); void this.drain(true); }
   private discardPending(key: string) {
     for (const opKey of this.keys().filter(k => k.startsWith(`${this.base(key)}op:`))) {
       this.storage.removeItem(opKey);

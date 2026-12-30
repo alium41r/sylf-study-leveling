@@ -22,6 +22,7 @@ import {
   type CognitiveStatKey,
 } from "@/lib/cognitive-stats";
 import { getNextRank } from "@/lib/game-engine";
+import { clampLiveSessionElapsedSeconds } from "@/lib/session-math";
 import { ACHIEVEMENTS_CATALOG, RARITY_COLORS } from "@/lib/achievements-catalog";
 import {
   compileProfileStyleVars,
@@ -1116,10 +1117,7 @@ function DiscordProfileCard({
   const liveSessionSeconds = useMemo(() => {
     if (!dossier.isStudying) return 0;
     if (dossier.activeSessionStartedAt) {
-      const started = new Date(dossier.activeSessionStartedAt).getTime();
-      if (Number.isFinite(started)) {
-        return Math.max(0, Math.floor((nowMs - started) / 1000));
-      }
+      return clampLiveSessionElapsedSeconds(dossier.activeSessionStartedAt, nowMs);
     }
     return dossier.todayStudySeconds ?? 0;
   }, [dossier.isStudying, dossier.activeSessionStartedAt, dossier.todayStudySeconds, nowMs]);

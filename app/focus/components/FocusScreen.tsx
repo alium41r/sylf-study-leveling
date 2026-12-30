@@ -21,6 +21,7 @@ import { reconcileSessionSnapshot, type SessionActionV2 } from "@/lib/planner/v2
 import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-sync";
+import { LOCAL_TIMER_CHANGED_EVENT, TIMER_FORCE_ENDED_EVENT } from "@/lib/active-study-session";
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
@@ -828,9 +829,32 @@ function FocusContent({
         syncStateFromSnapshot();
       } catch { /* Keep the last valid snapshot. */ }
     };
+    const onForceEnded = (event: Event) => {
+      const detail = (event as CustomEvent<{ ownerId?: number; roomId?: number | null }>).detail;
+      if (!user || endingRef.current || detail?.ownerId !== user.id) return;
+      if (detail?.roomId != null && (!isRoomVariant || (roomShell.roomId != null && roomShell.roomId !== detail.roomId))) {
+        return;
+      }
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      snapRef.current = pauseSnapshot(snapRef.current, Date.now());
+      snapRef.current.phase = "done";
+      endingRef.current = true;
+      setIsPaused(true);
+      isPausedRef.current = true;
+      setPhase("done");
+      phaseRef.current = "done";
+      releaseLeadership();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [cacheKey, user, isPrimaryRef, router, releaseLeadership, syncStateFromSnapshot, leaveAfterEnd]);
+    window.addEventListener(TIMER_FORCE_ENDED_EVENT, onForceEnded);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(TIMER_FORCE_ENDED_EVENT, onForceEnded);
+    };
+  }, [cacheKey, user, isPrimaryRef, isRoomVariant, roomShell.roomId, router, releaseLeadership, syncStateFromSnapshot, leaveAfterEnd]);
 
   // ─── Fetch Quest Data if questId is present ────────
   useEffect(() => {
@@ -1338,7 +1362,9 @@ function FocusContent({
       const journal = ensureJournal();
       if (!user) throw new Error("Sign in to save your session.");
       const d = deriveTimer(snapRef.current, Date.now());
-      getTimerSync(user.id).finish(journal.clientKey, d.focusSec, d.breakSec, completeQuest);
+      const sync = getTimerSync(user.id);
+      sync.finish(journal.clientKey, d.focusSec, d.breakSec, completeQuest);
+      sync.wake();
       snapRef.current.phase = "done"; phaseRef.current = "done"; setPhase("done");
       broadcastSnapshot();
     } catch {
@@ -1349,6 +1375,9 @@ function FocusContent({
     }
     // The journal's terminal marker also protects reloads when cache removal fails.
     try { localStorage.removeItem(cacheKey); sessionStorage.removeItem(timerKey); sessionStorage.removeItem("runningTimerSeconds"); } catch { /* End remains durable. */ }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(LOCAL_TIMER_CHANGED_EVENT, { detail: { ownerId: user?.id ?? null } }));
+    }
     try {
       const raw = localStorage.getItem(legacyCacheKey);
       const cached = raw ? JSON.parse(raw) : null;

@@ -58,6 +58,13 @@ export interface UserStats {
   todayStudySeconds?: number;
   completedTodaySeconds?: number;
   activeSessionStartedAt?: string | null;
+  activeSessionState?: "RUNNING" | "PAUSED" | null;
+  activeSessionRunningSince?: string | null;
+  activeSessionId?: number | null;
+  activeSessionSubjectId?: number | null;
+  activeSessionSubjectName?: string | null;
+  activeSessionQuestId?: number | null;
+  activeSessionStudySeconds?: number;
   sylph: number;
   hasCompletedOnboarding: boolean;
   isAdmin?: boolean;

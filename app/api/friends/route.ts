@@ -7,6 +7,7 @@ import { isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
 import { selectedCompanionsForUsers } from "@/lib/pixel-companion-service";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
+import { readPubliclyActiveSessionRows } from "@/lib/active-study-server";
 
 /** Friends still load if study time cannot, and a failure must reach the log: silently it reads as everyone being idle. */
 function studyAggregateFailed(error: unknown): never[] {
@@ -108,20 +109,11 @@ export async function GET(req: NextRequest) {
                 )
               GROUP BY "userId"
             `.catch(studyAggregateFailed),
-            prisma.$queryRaw<Array<{ userId: number; startedAt: Date }>>`
-              SELECT "userId", MAX("startedAt") AS "startedAt"
-              FROM "StudySession"
-              WHERE "userId" = ANY(${friendIds}::int[])
-                AND "endedAt" IS NULL
-                AND (
-                  "executionState" = 'RUNNING'
-                  OR (
-                    "executionState" IS NULL
-                    AND ("startedAt" >= ${threeMinAgo} OR ("durationSeconds" > 0 AND "startedAt" >= ${twelveHoursAgo}))
-                  )
-                )
-              GROUP BY "userId"
-            `.catch(studyAggregateFailed),
+            readPubliclyActiveSessionRows(friendIds, {
+              threeMinAgo,
+              twelveHoursAgo,
+              onError: studyAggregateFailed,
+            }),
             compact
               ? Promise.resolve(new Map())
               : selectedCompanionsForUsers(friendIds, userId, "friends"),

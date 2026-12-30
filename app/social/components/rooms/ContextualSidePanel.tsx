@@ -25,6 +25,7 @@ import type {
   StudyServer,
 } from "@/lib/social-rooms";
 import { extractProfileStyle } from "@/lib/profile-style";
+import { deriveLiveFriendStudySeconds as getLiveSeconds } from "@/lib/session-math";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { PixelCrest } from "@/app/social/components/comms/CommsParts";
 import { formatStudyHHMMSS } from "./YourPeopleStage";
@@ -74,19 +75,6 @@ export interface ContextualSidePanelProps {
   onInviteServer?: (serverId: string) => void;
   onLeaveServer?: (serverId: string) => void;
   onToggleConversationInFolder?: (folderId: string, conversationId: number) => void;
-}
-
-function getLiveSeconds(friend: SocialFriend, nowMs: number): number {
-  if (friend.isStudying && friend.activeSessionStartedAt) {
-    const started = new Date(friend.activeSessionStartedAt).getTime();
-    if (Number.isFinite(started)) {
-      return (
-        (friend.completedTodaySeconds ?? friend.todaySeconds) +
-        Math.max(0, Math.floor((nowMs - started) / 1000))
-      );
-    }
-  }
-  return friend.todaySeconds;
 }
 
 export interface SocialPinnedMessage {

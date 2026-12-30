@@ -27,12 +27,16 @@ export function useSafeRouter() {
   }
 }
 
-export function useSafeUser() {
+export function useSafeAuth() {
   try {
-    return useAuth()?.user ?? null;
+    return useAuth();
   } catch {
     return null;
   }
+}
+
+export function useSafeUser() {
+  return useSafeAuth()?.user ?? null;
 }
 
 export function useSafeUserId(): number | null {

@@ -245,6 +245,36 @@ function createGuides() {
   };
 }
 
+const MAX_PIECES = 400;
+
+/** The mirror's line: a thin bright thread lying on the ground. */
+function createMirrorLine() {
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshBasicMaterial({ color: CYAN, fog: false, toneMapped: false });
+  const mesh = new THREE.InstancedMesh(geometry, material, MAX_PIECES);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.renderOrder = 4;
+  const matrix = new THREE.Matrix4();
+  return {
+    mesh,
+    set(pieces: BuildView["mirror"]): void {
+      mesh.count = Math.min(pieces.length, MAX_PIECES);
+      for (let n = 0; n < mesh.count; n++) {
+        const { x0, z0, x1, z1, y } = pieces[n];
+        matrix.makeScale(x1 - x0 || 0.05, 0.02, z1 - z0 || 0.05).setPosition((x0 + x1) / 2, y + 0.02, (z0 + z1) / 2);
+        mesh.setMatrixAt(n, matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+    dispose(): void {
+      mesh.dispose();
+      geometry.dispose();
+      material.dispose();
+    },
+  };
+}
+
 export function createBuildPreview(grid: VoxelGrid) {
   const group = new THREE.Group();
   group.name = "build-preview";
@@ -272,10 +302,12 @@ export function createBuildPreview(grid: VoxelGrid) {
   const selectOutline = createOutline(SELECT, 0.06);
   const brush = createBrush();
   const guides = createGuides();
+  const mirror = createMirrorLine();
+  let line: BuildView["mirror"] | null = null;
   const wash = new THREE.Mesh(placing.mesh.geometry, washMaterial);
   wash.renderOrder = 1;
   placing.mesh.add(wash);
-  group.add(placing.mesh, removing.mesh, rest.mesh, next.mesh, planOutline.mesh, selectOutline.mesh, ...brush.objects, guides.lines);
+  group.add(placing.mesh, removing.mesh, rest.mesh, next.mesh, planOutline.mesh, selectOutline.mesh, ...brush.objects, guides.lines, mirror.mesh);
 
   let version = -1;
   let ghosts = -1;
@@ -288,6 +320,10 @@ export function createBuildPreview(grid: VoxelGrid) {
       if (view.version === version) return;
       version = view.version;
       guides.set(view.cursor);
+      if (view.mirror !== line) {
+        line = view.mirror;
+        mirror.set(line);
+      }
       selectOutline.set(view.selection);
       if (view.brush !== squares) {
         squares = view.brush;
@@ -311,7 +347,7 @@ export function createBuildPreview(grid: VoxelGrid) {
       }
     },
     dispose(): void {
-      for (const part of [placing, removing, rest, next, planOutline, selectOutline, brush, guides]) part.dispose();
+      for (const part of [placing, removing, rest, next, planOutline, selectOutline, brush, guides, mirror]) part.dispose();
       ghostMaterial.dispose();
       refusedMaterial.dispose();
       removeMaterial.dispose();

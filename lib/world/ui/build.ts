@@ -1,5 +1,6 @@
 /** Build Mode's words and choices, and the plain sums behind its layout. */
 import { B, PLACEABLE_BLOCKS, type BlockDef, type ResourceId } from "../blocks";
+import { SET_BLOCKS, SETS } from "./sets";
 import type { Bag, BuildCategory, BuildUi, PieceId, ScreenAnchor, TerrainTool } from "../contracts";
 import { PIECES } from "../gen/pieces";
 
@@ -31,7 +32,11 @@ export const TERRAIN_TOOLS: readonly { id: TerrainTool; label: string; hint: str
 
 const TERRAIN_IDS = new Set<number>([B.grass, B.grassLight, B.moss, B.soil, B.soilDark, B.path, B.rock, B.rockCool, B.rockDark, B.sand]);
 export const TERRAIN_BLOCKS: readonly BlockDef[] = PLACEABLE_BLOCKS.filter((block) => TERRAIN_IDS.has(block.id));
-export const materialsFor = (piece: PieceId): BlockDef[] => PIECES[piece].blocks.flatMap((id) => PLACEABLE_BLOCKS.filter((block) => block.id === id));
+/** What a piece can be made of, with the sets a person has bought after the rest. Sets they have not bought never appear. */
+export function materialsFor(piece: PieceId, owned: readonly string[] = []): BlockDef[] {
+  const plain = PIECES[piece].blocks.filter((id) => !SET_BLOCKS.has(id)).flatMap((id) => PLACEABLE_BLOCKS.filter((block) => block.id === id));
+  return [...plain, ...SETS.filter((set) => owned.includes(set.sku)).flatMap((set) => set.blocks)];
+}
 
 export const RESOURCES: readonly { id: ResourceId; label: string }[] = [
   { id: "earth", label: "Earth" }, { id: "timber", label: "Timber" }, { id: "stone", label: "Stone" }, { id: "lumen", label: "Lumen" },

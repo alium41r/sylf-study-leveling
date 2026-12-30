@@ -39,6 +39,8 @@ export interface Environment {
   setWeather(weather: Weather | "auto"): void;
   setQuality(quality: Quality): void;
   setLamps(points: readonly LampPoint[]): void;
+  /** A colder, quieter sky, from 0 to 1, reached over a few seconds or at once. */
+  setGloom(amount: number, at?: "once"): void;
   state(): { sky: SkyState; weather: Weather; time: number };
   dispose(): void;
 }
@@ -72,6 +74,14 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
   const mood: Mood = { ...MOODS.clear };
   const amounts: WeatherAmounts = { rain: 0, petals: 0, mist: 0 };
   const clock = new Date();
+  let gloom = 0;
+  let gloomGoal = 0;
+  const cold = new THREE.Color(0x56648a);
+  const chill = (): void => {
+    for (const colour of [sample.zenith, sample.middle, sample.horizon, sample.fog, sample.sunColor, sample.skyAmbient, sample.glow]) colour.lerp(cold, gloom * 0.5);
+    sample.sunIntensity *= 1 - gloom * 0.3;
+    sample.glowAmount *= 1 - gloom * 0.7;
+  };
 
   // The camera is skipped: particles wrap round it inside their own shaders.
   const update = (...[dt, , focus]: Parameters<Environment["update"]>): void => {
@@ -101,6 +111,8 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
     amounts.mist = weights.mist;
 
     sampleSky(time, mood, sample);
+    gloom += (gloomGoal - gloom) * (1 - Math.exp(-dt * 0.8));
+    if (gloom > 0.001) chill();
     sharedUniforms.uTime.value = elapsed;
     sharedUniforms.uNight.value = sample.night;
     sharedUniforms.uWind.value = wind;
@@ -131,6 +143,10 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
     setQuality(quality) {
       lighting.setQuality(quality);
       effects.setDensity(quality, reducedMotion);
+    },
+    setGloom(amount, at) {
+      gloomGoal = amount;
+      if (at) gloom = amount;
     },
     setLamps(points) {
       lighting.setLamps(points);

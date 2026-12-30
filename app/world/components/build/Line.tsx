@@ -1,31 +1,37 @@
 "use client";
 
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronUp, Circle, LayoutTemplate, Minus, Plus, RotateCw, Square } from "lucide-react";
-import { Segmented, Slider } from "@/app/components/aloft/ui";
+import { Fragment, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ChevronUp, Circle, FlipHorizontal2, LayoutTemplate, Lock, Minus, PaintRoller, Plus, RotateCw, Square } from "lucide-react";
+import { Button, ChipGroup, Segmented, Slider } from "@/app/components/aloft/ui";
 import { BLOCKS, type BlockDef } from "@/lib/world/blocks";
 import type { BuildUi, WorldEngine } from "@/lib/world/contracts";
 import { BLUEPRINTS } from "@/lib/world/gen/blueprints";
 import { PIECES } from "@/lib/world/gen/pieces";
 import { PROP_DEFS } from "@/lib/world/props";
+import { SETS } from "@/lib/world/ui/sets";
 import { costLines, DIMENSION_LABEL, dimensionsOf, hex, lineFields, materialsFor, metres, TERRAIN_BLOCKS, type Dimension } from "@/lib/world/ui/build";
 import { useWorld } from "../../useWorld";
 import { Popover, Surface, Swatch, Tool } from "../kit";
 import styles from "../../build.module.css";
+import { goodOf, useOwned } from "./goods";
 
-type Field = "material" | "ground" | "size" | "snap" | "brush";
+type Field = "material" | "ground" | "size" | "snap" | "brush" | "mirror";
 const SNAPS = ["1", "0.5", "0.25"] as const;
 
 /** The slim line over the dock: only what the tool in hand can change, each value changed where it is shown. */
-export function Line({ engine, onShelf }: { engine: WorldEngine; onShelf: (how: "keyboard" | "pointer") => void }) {
+export function Line({ engine, onShelf, onMarket }: { engine: WorldEngine; onShelf: (how: "keyboard" | "pointer") => void; onMarket: (sku: string) => void }) {
   const build = useWorld(engine, (s) => s.build);
   const saved = useWorld(engine, (s) => s.savedBlueprints);
   const [open, setOpen] = useState<Field | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
+  const owned = useOwned(engine);
   const fields = lineFields(build);
   if (!fields.length) return null;
+  const builds = build.category === "build" || build.category === "objects";
+  const roller = builds && build.action === "paint" && owned.includes("tool:roller");
+  const mirrored = builds && owned.includes("tool:mirror");
   // A field that has gone from the line takes its popover with it.
-  const shown = open && fields.includes(open) ? open : null;
+  const shown = open && (open === "mirror" ? mirrored : (fields as string[]).includes(open)) ? open : null;
 
   const toggle = (field: Field) => (event: MouseEvent<HTMLButtonElement>) => {
     anchor.current = event.currentTarget;
@@ -48,7 +54,7 @@ export function Line({ engine, onShelf }: { engine: WorldEngine; onShelf: (how: 
   const design = BLUEPRINTS.find((entry) => entry.id === build.blueprint) ?? saved.find((entry) => entry.id === build.blueprint);
 
   return (
-    <Surface className={`${styles.chrome} ${styles.line}`} role="group" aria-label="Tool options">
+    <Surface className={`${styles.chrome} ${styles.line}`} role="group" aria-label="Tool options" data-tools={roller || mirrored || undefined}>
       {fields.map((field) => {
         if (field === "material" || field === "ground") return <span key={field}>{material(field)}</span>;
         if (field === "size") {
@@ -83,15 +89,42 @@ export function Line({ engine, onShelf }: { engine: WorldEngine; onShelf: (how: 
             </button>
           );
         }
-        return <Cost key={field} engine={engine} />;
+        return (
+          <Fragment key={field}>
+            {roller ? (
+              <button type="button" className={styles.value} aria-label="Paint the whole face" aria-pressed={!!build.roller} onClick={() => engine.setBuild({ roller: !build.roller })}>
+                <PaintRoller size={14} aria-hidden="true" />{build.roller ? "Whole face" : "Roller"}
+              </button>
+            ) : null}
+            {mirrored ? value("mirror", `Mirror: ${build.mirror ? AXES[build.mirror.axis].toLowerCase() : "off"}`, (
+              <><FlipHorizontal2 size={14} aria-hidden="true" />{build.placingMirror ? "Click the island" : build.mirror ? "On" : null}</>
+            )) : null}
+            <Cost engine={engine} />
+          </Fragment>
+        );
       })}
 
       <Popover open={!!shown} onClose={() => setOpen(null)} anchorRef={anchor} label={shown ? TITLES[shown] : ""} className={styles.pop}>
         {shown === "material" || shown === "ground" ? (
-          <Swatches options={shown === "ground" ? TERRAIN_BLOCKS : build.action === "paint" || piece === "block" ? materialsFor("block") : materialsFor(piece)}
+          <Swatches options={shown === "ground" ? TERRAIN_BLOCKS : build.action === "paint" || piece === "block" ? materialsFor("block", owned) : materialsFor(piece, owned)}
             value={shown === "ground" ? build.terrainBlock : build.block}
             onPick={(id) => { engine.setBuild(shown === "ground" ? { terrainBlock: id } : { block: id }); setOpen(null); }} />
         ) : null}
+        {shown === "material" ? (
+          <ul className={styles.sold}>
+            {SETS.filter((set) => !owned.includes(set.sku)).map((set) => {
+              const good = goodOf(set.sku);
+              return (
+                <li key={set.sku}>
+                  <button type="button" onClick={() => { setOpen(null); onMarket(set.sku); }}>
+                    <Lock size={12} aria-hidden="true" /><span>{good.name}</span><small>In the Market</small>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {shown === "mirror" ? <MirrorChoice engine={engine} onDone={() => setOpen(null)} /> : null}
         {shown === "size" ? <Sizes engine={engine} /> : null}
         {shown === "snap" ? (
           <Segmented<(typeof SNAPS)[number]> label="Snap" value={String(snap) as (typeof SNAPS)[number]} options={SNAPS.map((v) => ({ value: v, label: `${v} m` }))}
@@ -108,7 +141,29 @@ export function Line({ engine, onShelf }: { engine: WorldEngine; onShelf: (how: 
   );
 }
 
-const TITLES: Record<Field, string> = { material: "Material", ground: "Ground material", size: "Size", snap: "Snap", brush: "Brush size" };
+const TITLES: Record<Field, string> = { material: "Material", ground: "Ground material", size: "Size", snap: "Snap", brush: "Brush size", mirror: "Mirror" };
+const AXES = { x: "East to west", z: "North to south" } as const;
+
+function MirrorChoice({ engine, onDone }: { engine: WorldEngine; onDone: () => void }) {
+  const mirror = useWorld(engine, (s) => s.build.mirror);
+  const snap = useWorld(engine, (s) => s.build.snap);
+  // The line is held in half cells, so one snapping step of 0.25 m cells moves it by two.
+  const nudge = (by: number) => mirror && engine.setBuild({ mirror: { axis: mirror.axis, at: Math.max(0, mirror.at + by * 2 * Math.round(snap / 0.25)) } });
+  return (
+    <div className={styles.form}>
+      <ChipGroup<"off" | "x" | "z"> label="Mirror" value={mirror?.axis ?? "off"}
+        options={[{ value: "off", label: "Off" }, { value: "x", label: AXES.x }, { value: "z", label: AXES.z }]}
+        onChange={(axis) => engine.setBuild({ mirror: axis === "off" ? null : { axis, at: -1 } })} />
+      {mirror ? (
+        <div className={styles.row} role="group" aria-label="The mirror line">
+          <Tool label="Move the line back" icon={<Minus size={14} aria-hidden="true" />} onClick={() => nudge(-1)} />
+          <Tool label="Move the line on" icon={<Plus size={14} aria-hidden="true" />} onClick={() => nudge(1)} />
+          <Button size="small" onClick={() => { engine.setBuild({ placingMirror: true }); onDone(); }}>Set on the island</Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function Swatches({ options, value, onPick }: { options: readonly BlockDef[]; value: number; onPick: (id: number) => void }) {
   return (

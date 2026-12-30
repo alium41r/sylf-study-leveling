@@ -3,14 +3,18 @@
  * what loads first, what happens each frame, and what is written down when something changes.
  */
 import * as THREE from "three";
+import { createTrail, type Trail } from "./actors/trail";
 import { createAvatar, type AvatarActor } from "./actors/avatar";
-import { createDragon, type DragonActor, type DragonInput } from "./actors/dragon";
 import { parseLook } from "./actors/looks";
 import { createWorldAudio, type AmbienceFrame } from "./audio";
 import { defaultBuildUi } from "./build/session";
-import { clearBackup, loadWorld, readBackup, reconcile, saveWorld, writeBackup } from "./client";
-import { ISLAND_NAMES, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type SeatSpot, type Vec3, type VoxelGrid, type Whereabouts, type WorldDoc, type WorldEngine, type WorldLoad, type WorldSettings, type WorldUiState } from "./contracts";
+import { beginStory, buy, clearBackup, finishChapter, finishJob, finishQuest, leaveJob, lightCandle, loadWorld, readBackup, reconcile, saveWorld, takeJob, writeBackup, type ActionOutcome } from "./client";
+import { ISLAND_NAMES, type ActionResult, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type Pet, type SeatSpot, type Vec3, type VoxelGrid, type Whereabouts, type WorldDoc, type WorldEngine, type WorldLoad, type WorldPlace, type WorldProgress, type WorldSettings, type WorldUiState } from "./contracts";
 import { DOC_LIMITS, GUIDE_STEPS, defaultDoc, parseWorldDoc } from "./doc";
+import { moodFor } from "./engine/chapter";
+import { createCompanion, type Companion } from "./engine/pet";
+import { LISTEN, createStage, type Stage } from "./engine/stage";
+import { arrivalScript, closeScript, createMemory, createTeller, openScript, owed, rankScript, waitScript, type Script } from "./engine/story";
 import { allowance, balance, bill } from "./economy";
 import { chunkSize, type MadeIsland } from "./engine/islands";
 import { createIslandLoader } from "./engine/loader";
@@ -28,12 +32,19 @@ import { PRESETS, createQualityGovernor } from "./engine/quality";
 import { createSaver } from "./engine/saver";
 import { createStore } from "./engine/store";
 import { BLUEPRINTS } from "./gen/blueprints";
+import { FAR_LAMP, STORY_SYLVIE } from "./gen/story-spots";
+import { BLOCKS } from "./blocks";
+import { BLOCK_SETS, isOwned, itemOf } from "./market/catalog";
 import { createFollowCamera } from "./play/camera";
 import { createController, type ControllerEnv, type MoveIntent } from "./play/controller";
 import { createInput, type Input, type KeyPress } from "./play/input";
 import { pickInteractable } from "./play/interact";
 import { createEnvironment, type Environment } from "./render/environment";
 import type { LampPoint } from "./render/lighting";
+import { REGIONS, regionOf, sharedUniforms } from "./render/material";
+import { createTreePetals, type TreePetals } from "./render/petals";
+import { LETTER_LIMIT, PROMISE_LIMIT } from "./story/chapters";
+import { DEEDS, allDone, liveTasks } from "./story/progress";
 import { groundBelow, isClear, type SolidBox, type Solids } from "./voxel/physics";
 import { raycastGrids } from "./voxel/raycast";
 
@@ -56,6 +67,15 @@ const DRAFT_WRITE_MS = 400;
 /** Keepalive requests are refused by browsers above 64 KiB. */
 const KEEPALIVE_LIMIT = 60_000;
 
+/** The Market's set a block is sold in, or null for the free ones. */
+const setOf = (block: number | undefined): string | null => {
+  const key = block === undefined ? undefined : BLOCKS[block]?.key;
+  return (key && Object.keys(BLOCK_SETS).find((sku) => BLOCK_SETS[sku].includes(key))) || null;
+};
+/** The crown of the golden tree, where its leaves fall from. */
+const CROWN = { x: 1, y: 14.5, z: -23 };
+const UNOWNED = "That is not yours yet. The merchant sells it: press K for the Market.";
+
 const nextTask = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: given, userKey }: WorldEngineOptions): WorldEngine {
@@ -76,6 +96,17 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     const found = allowance({ ...earned, echoes: doc.echoes }).lumen - allowance({ ...earned, echoes: serverEchoes }).lumen;
     return { ...serverAllowance, lumen: serverAllowance.lumen + Math.max(0, found) };
   };
+  /* ── The story, as the server counts it ── */
+  let serverProgress: WorldProgress = load.progress;
+  /** With what has been done since the last save. */
+  const storyNow = (): WorldProgress => {
+    if (serverProgress.chapter > 7) return serverProgress;
+    const tasks = liveTasks(serverProgress, doc);
+    return { ...serverProgress, tasks, ready: serverProgress.startedAt !== null && serverProgress.levelMet && allDone(tasks) };
+  };
+  /** The last copy the server took, so only what is new is ever taken back. */
+  let lastSaved: WorldDoc | null = load.doc;
+
   const guideState = (): GuideStep[] => GUIDE_STEPS.map((step) => ({ ...step, done: doc.guide.includes(step.id) }));
 
   /* ── The interface's state ── */
@@ -103,7 +134,15 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     build: defaultBuildUi(),
     name: doc.name,
     avatar: doc.avatar,
-    dragon: doc.dragon,
+    wear: doc.wear,
+    promise: doc.promise,
+    letter: doc.letter,
+    pet: doc.pet,
+    petCard: false,
+    story: storyNow(),
+    scene: null,
+    busy: false,
+    panelRequest: null,
     savedBlueprints: doc.blueprints.map(({ id, name }) => ({ id, name })),
     fps: 60,
   });
@@ -132,7 +171,11 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
 
   let env: Environment | null = null;
   let avatar: AvatarActor | null = null;
-  let dragon: DragonActor | null = null;
+  let companion: Companion | null = null;
+  let theatre: Stage | null = null;
+  let petals: TreePetals | null = null;
+  let trail: { id: string; actor: Trail } | null = null;
+  const trailState = { position: { x: 0, y: 0, z: 0 } as Vec3, moving: false, gliding: false, reducedMotion: false };
   /** The home island's live grid, and its cells as generated. */
   let home: { grid: VoxelGrid; base: Uint8Array } | null = null;
   let builder: Builder | null = null;
@@ -169,8 +212,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     // Home as it stands: the live ground, and the person's objects.
     return build && id === "home" ? { ...build, props: homeProps() } : (build ?? null);
   });
-  const where: Whereabouts = { x: 0, z: 0, yaw: 0, dragon: null };
-  const companion = { x: 0, z: 0 };
+  const where: Whereabouts = { x: 0, z: 0, yaw: 0, pet: null, petIsland: null };
+  const petAt = { x: 0, z: 0 };
   const follow = createFollowCamera(camera);
   const framing = createArrivalFraming(follow);
   const viewport = createViewport(camera);
@@ -188,10 +231,50 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       for (const prop of standing) solidBoxes(prop, solids.boxes);
       lampsOf(standing, lamps);
     }
+    dropUnlit();
     for (const id of LOWER) if (!builds.has(id)) solids.boxes.push(BARRIERS[id]);
     cameraSolids.boxes.length = 0;
     for (const box of solids.boxes) if (Math.min(box.x1 - box.x0, box.z1 - box.z0) >= THIN) cameraSolids.boxes.push(box);
     env?.setLamps(lamps);
+  };
+
+  /* ── What the story has lit ── */
+  let worldMood = moodFor(serverProgress.chapter, serverProgress.startedAt !== null);
+  let easing = false;
+  /** Lamps the story has not reached give no light. Indoor ones always do, so nobody sits in the dark. */
+  function dropUnlit(): void {
+    for (let i = lamps.length - 1; i >= 0; i--) {
+      const region = regionOf(lamps[i].x, lamps[i].y, lamps[i].z);
+      const outdoors = region === REGIONS.plaza || region === REGIONS.bridges;
+      if (worldMood.lit[region] === 0 || (outdoors && worldMood.lit[region] < 1)) lamps.splice(i, 1);
+    }
+  }
+  const lit = sharedUniforms.uLit.value;
+  const crown = sharedUniforms.uTree.value;
+  /** Moves the lights towards where the story has got to: over a few seconds, or at once when `dt` is 0. */
+  const settleLight = (dt: number): void => {
+    const k = dt > 0 ? 1 - Math.exp(-dt * 0.9) : 1;
+    let left = Math.abs(worldMood.treeDim - crown.x);
+    for (let i = 0; i < lit.length; i++) {
+      lit[i] += (worldMood.lit[i] - lit[i]) * k;
+      left = Math.max(left, Math.abs(worldMood.lit[i] - lit[i]));
+    }
+    crown.x += (worldMood.treeDim - crown.x) * k;
+    crown.y += (worldMood.treeGlow - crown.y) * k;
+    easing = left > 0.005;
+  };
+  const applyMood = (atOnce = false): void => {
+    const next = moodFor(serverProgress.chapter, serverProgress.startedAt !== null);
+    const brighter = next.lit.some((value, i) => value > worldMood.lit[i]);
+    worldMood = next;
+    env?.setGloom(next.gloom, atOnce ? "once" : undefined);
+    petals?.set(next.petals);
+    refreshProps();
+    if (atOnce) settleLight(0);
+    else {
+      easing = true;
+      if (brighter) audio.play("lamp");
+    }
   };
 
   const addIsland = ({ build, meshes, map }: MadeIsland): void => {
@@ -207,6 +290,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     environment.columns = [...environment.columns, ...build.columns];
     for (const column of build.columns) columns.add(column);
     interactables.push(...build.interactables);
+    if (build.id === "dawnreach") interactables.push({ id: "sylvie", kind: "book", ...STORY_SYLVIE, radius: 1.5, prompt: "Talk with Sylvie" });
     refreshProps();
   };
 
@@ -233,22 +317,29 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       // The server refuses anything that would lose content when read, so that never leaves the device.
       const parsed = parseWorldDoc(next);
       if (!parsed || parsed.problems.length) return Promise.resolve({ status: "unavailable" });
-      return saveWorld(userKey, next, revision);
+      return saveWorld(userKey, next, revision).then((outcome) => {
+        if (outcome.status === "saved") lastSaved = next;
+        return outcome;
+      });
     },
     onState(save) {
       store.set({ save });
       if (save === "failed") toast("Sylf could not save this. It is kept on this device.", "warn");
     },
     onOverBudget: () => toast("Sylf could not save this: not enough materials.", "warn"),
+    onNotOwned: (items) => takeBack(new Set(items)),
   });
   if (chosen.use === "device") saver.dirty();
 
   const changed = (): void => saver.dirty();
 
+  const publishStory = (): void => store.set({ story: storyNow() });
+
   const complete = (id: string): void => {
-    if (doc.guide.includes(id)) return;
+    if (!DEEDS.has(id) || doc.guide.includes(id)) return;
     doc = { ...doc, guide: [...doc.guide, id] };
     store.set({ guide: guideState() });
+    publishStory();
     changed();
   };
 
@@ -269,6 +360,66 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     builder?.noteChange();
     if (store.get().mode === "build") complete("place-something");
     redraw();
+  };
+
+  /** Puts the clothes, the glider and the trail of `doc.wear` on. */
+  const dress = (): void => {
+    avatar?.setWear(doc.wear);
+    const id = doc.wear.trail;
+    if (!avatar || id === (trail?.id ?? null)) return;
+    if (trail) {
+      scene.remove(trail.actor.group);
+      trail.actor.dispose();
+    }
+    trail = id ? { id, actor: createTrail(id) } : null;
+    if (trail) scene.add(trail.actor.group);
+  };
+
+  /** Redraws everything from another copy of the island. */
+  const adopt = (next: WorldDoc): void => {
+    doc = next;
+    if (home && builder) {
+      builder.reload(doc);
+      chunks.markAll(home.grid);
+      maps.redraw();
+      props.set("home", homeProps());
+      refreshProps();
+    }
+    dress();
+    avatar?.setLook(doc.avatar);
+    companion?.setWear(doc.pet.wear);
+    publishEconomy();
+    publishDesigns();
+    store.set({ name: doc.name, pet: doc.pet, wear: doc.wear, avatar: doc.avatar, promise: doc.promise, letter: doc.letter, echoes: [...doc.echoes], guide: guideState() });
+    publishStory();
+  };
+
+  /** The server says these are not owned: put back whatever of them is new since the last save. */
+  const takeBack = (lost: ReadonlySet<string>): boolean => {
+    const current = snapshot();
+    const kept = <T extends { id: string }>(list: T[], before: readonly T[] | undefined, sku: (entry: T) => string): T[] => {
+      const had = new Set(before?.map((entry) => entry.id));
+      return list.filter((entry) => had.has(entry.id) || !lost.has(sku(entry)));
+    };
+    const wear = { ...current.wear };
+    for (const slot of Object.keys(wear) as (keyof typeof wear)[]) {
+      const item = wear[slot];
+      if (item && lost.has(item)) wear[slot] = null;
+    }
+    const next: WorldDoc = {
+      ...current,
+      wear,
+      // Single blocks cannot be picked out again, so block changes since the last save are undone together.
+      edits: [...lost].some((sku) => sku.startsWith("blocks:")) ? (lastSaved?.edits ?? "") : current.edits,
+      pet: { ...current.pet, wear: current.pet.wear.filter((item) => !lost.has(item)) },
+      props: kept(current.props, lastSaved?.props, (prop) => `prop:${prop.kind}`),
+      projects: kept(current.projects, lastSaved?.projects, (project) => `design:${project.blueprint}`),
+    };
+    if (JSON.stringify(next) === JSON.stringify(current)) return false;
+    if (store.get().mode === "build") exitBuild("keep");
+    adopt(next);
+    toast("Some of that is not yours yet, so it was put back. The merchant sells it.", "warn");
+    return true;
   };
 
   /* ── Drafts ── */
@@ -332,7 +483,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   };
 
   /* ── Exploring ── */
-  const dragonSpot: Interactable = { id: "dragon", kind: "dragon", x: 0, y: -999, z: 0, radius: 2, prompt: "" };
+  const petSpot: Interactable = { id: "pet", kind: "dragon", x: 0, y: -999, z: 0, radius: 2, prompt: "" };
   let current: Interactable | null = null;
   let seated: SeatSpot | null = null;
   /** Where they were standing when they sat down. */
@@ -351,19 +502,200 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     controller.sit(seated);
   };
 
+  /* ── The pet ── */
+  const setPet = (patch: Partial<Pet>): void => {
+    doc = { ...doc, pet: { ...doc.pet, ...patch } };
+    store.set({ pet: doc.pet });
+    changed();
+    redraw();
+  };
+  const greetPet = (): void => {
+    companion?.greet();
+    controller.gesture("wave");
+    audio.play("dragon");
+    complete("greet-pet");
+  };
+  const behind: Vec3 = { x: 0, y: 0, z: 0 };
+  const tellPet = (what: Parameters<WorldEngine["tellPet"]>[0]): void => {
+    if (!companion || store.get().phase !== "ready") return;
+    const { name } = doc.pet;
+    const { position } = controller;
+    const near = companion.present && companion.position.distanceTo(position as THREE.Vector3) < 8;
+    if (what === "greet") {
+      greetPet();
+      toast(`${name} is happy to see you.`);
+    } else if (what === "sit") {
+      const at = companion.present ? companion.position : position;
+      const floor = groundBelow(solids, at.x, at.y + 0.5, at.z, 30) ?? position.y;
+      const spot = { island: companion.present ? companion.island(doc.pet, island) : island, x: at.x, y: floor, z: at.z };
+      setPet({ mode: "sit", at: spot });
+      toast(`${name} will wait here.`);
+    } else if (what === "home") {
+      setPet({ mode: "home", at: null });
+      toast(`${name} is heading home.`);
+    } else {
+      setPet({ mode: "follow", at: null });
+      toast(near ? `${name} is coming with you.` : `${name} is on the way.`);
+      // From far off it turns up behind the camera a moment later, and trots up from there.
+      if (!near)
+        after(1, () => {
+          if (doc.pet.mode !== "follow") return;
+          behind.x = controller.position.x + Math.sin(follow.yaw) * 7;
+          behind.z = controller.position.z + Math.cos(follow.yaw) * 7;
+          behind.y = groundBelow(solids, behind.x, controller.position.y + 1, behind.z, 3) ?? controller.position.y;
+          companion?.bring(behind, settings.reducedMotion);
+        });
+    }
+  };
+
+  /* ── The story ── */
+  const memory = createMemory(userKey, load.progress.chapter, load.progress.startedAt !== null);
+  const teller = createTeller(() => ({ name: load.player.name, pet: doc.pet.name, promise: doc.promise }));
+  let skipping = false;
+  const publishScene = (): void => {
+    store.set({ scene: store.get().mode === "build" ? null : teller.scene() });
+    redraw();
+  };
+  const atTree = (): boolean => Math.abs(controller.position.y - LISTEN.y) < 1.5 && Math.hypot(controller.position.x - LISTEN.x, controller.position.z - LISTEN.z) < 4;
+  /** Brings the person to where Sylvie is. */
+  const carry = (): void => {
+    controller.teleport(LISTEN.x, LISTEN.y, LISTEN.z, LISTEN.yaw);
+    seated = null;
+    island = "dawnreach";
+    follow.snap(target(), cameraSolids);
+    if (doc.pet.mode === "follow") companion?.bring({ x: LISTEN.x + 2.4, y: LISTEN.y, z: LISTEN.z - 0.4 }, settings.reducedMotion);
+    store.set({ island });
+  };
+  /** Tells a scene, going there first through the usual fade. `atOnce` while nothing has been shown yet. */
+  const tell = (script: Script | null, done?: () => void, atOnce = false): void => {
+    if (!script) return done?.();
+    const quiet = !teller.scene();
+    teller.play(script, done);
+    store.set({ prompt: null, petCard: false, dialog: null });
+    current = null;
+    if (quiet && store.get().mode !== "build" && !atTree()) {
+      if (atOnce) carry();
+      else fade(() => {
+        chunks.process(Infinity, camera.position);
+        carry();
+      });
+    }
+    publishScene();
+  };
+  const tellOpen = (chapter: number, atOnce = false): void => tell(openScript(chapter, !!doc.promise), () => memory.tell(`open:${chapter}`), atOnce);
+
+  const arrival = (atOnce = false): void => {
+    env?.setSky("dusk");
+    theatre?.show(false, true);
+    tell(arrivalScript(), () => {
+      env?.setSky(settings.sky);
+      theatre?.show(true);
+      if (serverProgress.startedAt !== null) return;
+      // Asked in the background: the chapter's first words need not wait for it.
+      void act(beginStory);
+      if (skipping) memory.tell("open:1");
+      else tellOpen(1);
+    }, atOnce);
+  };
+
+  /** A chapter that has come within reach is introduced. */
+  const introduce = (atOnce = false): void => {
+    const chapter = owed(serverProgress, memory.heard);
+    if (chapter !== null && !teller.scene()) tellOpen(chapter, atOnce);
+  };
+
+  /* ── Buying, the story and jobs ── */
+  const failed = (code: string, message: string): ActionResult => ({ ok: false, code, message });
+  /** Saves first, so the server judges what is really there, then takes its answer everywhere it is used. */
+  const act = async (run: () => Promise<ActionOutcome>): Promise<ActionResult> => {
+    if (store.get().busy) return failed("busy", "One moment, the last one is still being answered.");
+    store.set({ busy: true });
+    try {
+      await saver.flush();
+      if (saver.pending) return failed("unsaved", "Your island could not be saved first. Try again in a moment.");
+      const outcome = await run();
+      if (disposed) return failed("closed", "The world was closed.");
+      if (outcome.status === "refused") return failed(outcome.code, outcome.message);
+      if (outcome.status !== "ok") return failed(outcome.status, "Sylf could not be reached. Try again.");
+      const rank = serverProgress.chapter > 7 ? serverProgress.rank : null;
+      serverProgress = outcome.progress;
+      serverAllowance = outcome.allowance;
+      serverEchoes = [...doc.echoes];
+      builder?.session.setAllowance(allowanceNow());
+      publishEconomy();
+      publishStory();
+      applyMood();
+      if (rank && serverProgress.rank !== rank) tell(rankScript(serverProgress.rank));
+      return { ok: true, ...(outcome.paid ? { paid: outcome.paid } : {}) };
+    } catch (error) {
+      console.error(error);
+      return failed("error", "Something went wrong. Try again.");
+    } finally {
+      if (!disposed) store.set({ busy: false });
+      redraw();
+    }
+  };
+
+  /* ── Photos ── */
+  const PHOTO_TYPE = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? "image/webp" : "image/jpeg";
+  /** One frame at photo size, without the build overlays. The screen's own frame is drawn again before anything is shown. */
+  const takePhoto = (): Promise<Blob | null> => {
+    if (disposed || dead || store.get().phase !== "ready") return Promise.resolve(null);
+    const width = Math.min(1920, renderer.capabilities.maxTextureSize);
+    const ratio = renderer.getPixelRatio();
+    const size = renderer.getSize(new THREE.Vector2());
+    const aspect = camera.aspect;
+    const lens = camera.view?.enabled ? { ...camera.view } : null;
+    const overlay = builder?.overlay;
+    const shown = overlay?.visible ?? false;
+    return new Promise((resolve) => {
+      try {
+        if (overlay) overlay.visible = false;
+        renderer.setPixelRatio(1);
+        renderer.setSize(width, Math.round((width * 9) / 16), false);
+        camera.clearViewOffset();
+        camera.aspect = 16 / 9;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+        canvas.toBlob(resolve, PHOTO_TYPE, 0.92);
+      } catch (error) {
+        console.error(error);
+        resolve(null);
+      } finally {
+        if (overlay) overlay.visible = shown;
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(size.x, size.y, false);
+        camera.aspect = aspect;
+        if (lens) camera.setViewOffset(lens.fullWidth, lens.fullHeight, lens.offsetX, lens.offsetY, lens.width, lens.height);
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+      }
+    });
+  };
+
+  const open = (panelRequest: WorldPlace): void => {
+    audio.play(panelRequest === "book" ? "page" : "ui");
+    store.set({ panelRequest });
+  };
+
   const interact = (): void => {
     const state = store.get();
-    if (state.mode !== "explore" || state.phase !== "ready" || state.dialog || !current) return;
+    if (state.mode !== "explore" || state.phase !== "ready" || state.dialog || state.scene || !current) return;
     const item = current;
     const title = item.title ?? ISLAND_NAMES[island];
     const text = item.text ?? "";
     if (item.kind === "dragon") {
-      dragon?.react("greet");
-      controller.gesture("wave");
-      audio.play("dragon");
-      complete("greet-dragon");
-      toast(`${doc.dragon} is happy to see you.`);
-    } else if (item.kind === "bench") {
+      greetPet();
+      store.set({ petCard: true, prompt: null });
+    } else if (item.kind === "book") {
+      // The last thing asked: the book goes back where it was found.
+      if (item.id === "story-book" && serverProgress.chapter === 7 && doc.letter && !doc.guide.includes("set-book")) {
+        complete("set-book");
+        audio.play("page");
+        toast("You leave the book under the lamp.", "good");
+      } else open("book");
+    } else if (item.kind === "merchant" || item.kind === "market-board") open("market");
+    else if (item.kind === "locker") open("locker"); else if (item.kind === "bench") {
       sit(item);
     } else if (item.kind === "study-desk") {
       sit(item);
@@ -379,14 +711,16 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
         builder?.session.setAllowance(allowanceNow());
         toast(gained > 0 ? `Echo found. ${gained} lumen added.` : "Echo found.", "good");
         complete("find-echo");
+        publishStory();
         changed();
       }
       audio.play("echo");
-      dragon?.react("curious");
+      companion?.wonder();
       store.set({ dialog: { kind: "echo", title, text, echo: item.id } });
     } else {
+      if (item.id === "far-lamp") complete("far-lamp");
       audio.play("ui");
-      store.set({ dialog: { kind: item.kind === "market-board" ? "market" : "text", title, text } });
+      store.set({ dialog: { kind: "text", title, text } });
     }
   };
 
@@ -396,17 +730,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     seated = null;
     framing.arrive(to, target(), cameraSolids);
     viewport.update(1, framing.lift);
-    // The companion waits ahead and to the right, out of the view.
-    const fx = -Math.sin(spot.yaw);
-    const fz = -Math.cos(spot.yaw);
-    dragonInput.target = controller.position;
-    dragon!.update(1 / 60, dragonInput);
-    dragon!.position.x = spot.x + fx * 0.8 - fz * 1.9;
-    dragon!.position.z = spot.z + fz * 0.8 + fx * 1.9;
+    // A follower waits a little ahead and to one side.
+    if (doc.pet.mode === "follow") companion?.bring({ x: spot.x - Math.sin(spot.yaw) * 0.8, y: spot.y, z: spot.z - Math.cos(spot.yaw) * 0.8 }, settings.reducedMotion);
   };
 
   const travel = (to: IslandId): void => {
-    if (store.get().phase !== "ready") return;
+    if (store.get().phase !== "ready" || store.get().scene) return;
+    store.set({ petCard: false });
     if (store.get().mode === "build" && !exitBuild()) return toast("Keep or discard your draft first.", "warn");
     const leave = (): void =>
       fade(() => {
@@ -437,7 +767,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     intent.jumpPressed = state.jumpPressed;
     intent.cameraYaw = follow.yaw;
     const jumped = intent.jumpPressed && controller.grounded;
-    controller.update(dt, fading ? still : intent, environment);
+    const told = store.get().scene;
+    controller.update(dt, fading || told ? still : intent, environment);
     const { motion, position } = controller;
     if (seated && !motion.sitting) {
       // Stand up on free floor, not inside the furniture.
@@ -452,7 +783,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       });
     follow.update(dt, target(), state, cameraSolids, cameraOptions);
     builder?.blendOut(dt);
-    framing.update(dt, motion.speed > 0.3 || !motion.grounded || state.left.x !== 0 || state.right.x !== 0 || state.lock.x !== 0 || state.zoom !== 0);
+    theatre?.direct(dt, told, settings.reducedMotion);
+    framing.update(dt, !!told || motion.speed > 0.3 || !motion.grounded || state.left.x !== 0 || state.right.x !== 0 || state.lock.x !== 0 || state.zoom !== 0);
 
     if (jumped) audio.play("jump");
     if (motion.landed > 5) audio.play("land");
@@ -483,15 +815,17 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       if (position.y > 5 && Math.hypot(position.x - 1, position.z + 23) < 9) complete("golden-tree");
     }
 
-    const at = dragon!.position;
-    dragonSpot.x = at.x;
-    dragonSpot.y = Math.abs(at.y - position.y) < 2 ? position.y : at.y;
-    dragonSpot.z = at.z;
+    const at = companion!.position;
+    petSpot.x = at.x;
+    petSpot.y = Math.abs(at.y - position.y) < 2 ? position.y : at.y;
+    petSpot.z = at.z;
     let best = pickInteractable(interactables, position, controller.yaw, current?.id ?? null);
-    // Things with something to say come before the companion who follows everywhere.
-    if (!best && Math.hypot(at.x - position.x, at.z - position.z) <= dragonSpot.radius && Math.abs(at.y - position.y) < 2) best = dragonSpot;
-    if (motion.sitting) best = null;
-    if (best === dragonSpot) dragonSpot.prompt = `Greet ${doc.dragon}`;
+    if (best?.id === "sylvie" && !theatre!.present) best = null;
+    // Things with something to say come before the pet.
+    if (!best && companion!.present && Math.hypot(at.x - position.x, at.z - position.z) <= petSpot.radius && Math.abs(at.y - position.y) < 2) best = petSpot;
+    if (motion.sitting || told || store.get().petCard) best = null;
+    if (best === petSpot) petSpot.prompt = `Greet ${doc.pet.name}`;
+    if (position.y < 1 && Math.hypot(position.x - FAR_LAMP.x, position.z - FAR_LAMP.z) < 4) complete("far-lamp");
     current = best;
     const prompt = store.get().prompt;
     if (!best) {
@@ -503,9 +837,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   /* ── Build Mode ── */
   const enterBuild = (): void => {
     const state = store.get();
-    if (state.phase !== "ready" || state.mode === "build" || !builder) return;
+    if (state.phase !== "ready" || state.mode === "build" || state.scene || !builder) return;
     if (island !== "home") return toast("Cross the west bridge to build on your island.");
-    store.set({ mode: "build", prompt: null, gliding: false });
+    store.set({ mode: "build", prompt: null, gliding: false, petCard: false });
     current = null;
     seated = null;
     avatar!.group.visible = true;
@@ -517,6 +851,11 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     if (store.get().mode !== "build" || !builder) return true;
     if (!builder.exit(draft)) return false;
     store.set({ mode: "explore" });
+    // A scene that came due while building is told now.
+    if (teller.scene()) {
+      if (!atTree()) carry();
+      publishScene();
+    }
     void saver.flush();
     return true;
   }
@@ -526,14 +865,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const forward = new THREE.Vector3();
   let viewpoint: { from: Vec3; at: Vec3 } | null = null;
   const ahead: Vec3 = { x: 0, y: 0, z: 0 };
-  const dragonInput: DragonInput = {
-    target: controller.position,
-    targetVel: controller.velocity,
-    targetGliding: false,
-    targetSitting: false,
-    ground: (x, z, fromY) => groundBelow(solids, x, fromY, z, 30),
-    reducedMotion: settings.reducedMotion,
-  };
+  const petFrame = { pet: doc.pet, person: controller.position, velocity: controller.velocity, gliding: false, sitting: false, reducedMotion: settings.reducedMotion };
   const ambience: AmbienceFrame = { night: 0, rain: 0, wind: 0.4, waterDistance: 99, gliding: false, indoors: false, dt: 0 };
   const UP: Vec3 = { x: 0, y: 1, z: 0 };
   const head: Vec3 = { x: 0, y: 0, z: 0 };
@@ -556,6 +888,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     head.y = y + 2;
     head.z = z;
     ambience.indoors = raycastGrids(solids.grids, head, UP, 6) !== null;
+    // Walking away closes the pet's card.
+    if (store.get().petCard && companion!.position.distanceTo(controller.position as THREE.Vector3) > 3.5) store.set({ petCard: false });
     props.cull(camera.position, PRESETS[governor.level].propDistance);
     const sky = env!.state();
     ambience.night = sky.sky === "night" ? 1 : sky.sky === "dusk" ? 0.6 : 0;
@@ -575,21 +909,30 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     const turn = Math.atan2(position.x - camera.position.x, position.z - camera.position.z) - controller.yaw;
     avatar!.group.rotation.y = controller.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * facing;
     if (dt > 0) avatar!.update(dt, motion);
-    avatar!.group.visible = state.mode === "build" || follow.avatarFade < 0.7;
-    dragonInput.targetGliding = motion.gliding;
-    dragonInput.targetSitting = motion.sitting;
-    dragonInput.reducedMotion = settings.reducedMotion;
+    avatar!.group.visible = state.mode === "build" || !!theatre?.framing || follow.avatarFade < 0.7;
     if (dt > 0) {
-      // Standing about, the companion is drawn to a spot ahead of the person, and never between them and the lens.
-      const idle = state.mode === "explore" && motion.speed < 0.4 && motion.grounded && !motion.sitting;
-      camera.getWorldDirection(forward);
-      const flat = Math.hypot(forward.x, forward.z) || 1;
-      ahead.x = position.x + (idle ? (forward.x / flat) * 1.3 : 0);
-      ahead.y = position.y;
-      ahead.z = position.z + (idle ? (forward.z / flat) * 1.3 : 0);
-      dragonInput.target = ahead;
-      dragon!.update(dt, dragonInput);
-      if (idle) clearTheView(dragon!.position, position, camera.position, dt * 3);
+      petFrame.pet = doc.pet;
+      petFrame.gliding = motion.gliding;
+      petFrame.sitting = motion.sitting;
+      petFrame.reducedMotion = settings.reducedMotion;
+      companion!.update(dt, petFrame);
+      // Standing or sitting about, a follower is never left between the person and the lens.
+      const resting = state.mode === "explore" && motion.speed < 0.4 && motion.grounded;
+      if (resting && doc.pet.mode === "follow") clearTheView(companion!.position, position, camera.position, dt * 3);
+      const told = state.scene;
+      if (told?.line.by === "sylvie" && !theatre!.present) {
+        theatre!.show(true);
+        audio.play("appear");
+      }
+      theatre!.update(dt, position, told, serverProgress.chapter === 5 ? "sad" : told?.kind === "close" ? "glad" : "calm", settings.reducedMotion);
+      if (easing) settleLight(dt);
+      if (trail) {
+        trailState.position = position;
+        trailState.moving = motion.speed > 0.3;
+        trailState.gliding = motion.gliding;
+        trailState.reducedMotion = settings.reducedMotion;
+        trail.actor.update(dt, trailState);
+      }
     }
 
     if (viewpoint) {
@@ -798,6 +1141,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
         built();
       },
       onProps() {
+        if (homeProps().some((prop) => prop.kind === "pet-bed")) complete("pet-bed");
         props.set("home", homeProps());
         maps.props(homeProps());
         refreshProps();
@@ -835,12 +1179,18 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
 
     if (!(await stage(0.82, "Waking the dragon"))) return;
     avatar = createAvatar(doc.avatar);
-    dragon = createDragon();
-    scene.add(avatar.group, dragon.group);
+    scene.add(avatar.group);
+    dress();
+    companion = createCompanion(scene, { solids, build: (id) => builds.get(id), homeProps }, doc.pet);
+    theatre = createStage(scene, camera);
+    theatre.show(serverProgress.startedAt !== null, true);
+    petals = createTreePetals(CROWN, settings.reducedMotion);
+    scene.add(petals.points);
     env = createEnvironment(scene, { quality: PRESETS[governor.level].name, water: dawnreach.water, reducedMotion: settings.reducedMotion });
     env.setSky(settings.sky);
     env.setWeather(settings.weather);
     env.setLamps(lamps);
+    applyMood(true);
     environment.arrival = dawnreach.arrival;
     if (!(await stage(0.9, "Lighting the sky"))) return;
     arrive("dawnreach");
@@ -869,6 +1219,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     } });
     store.set({ phase: "ready", progress: 1, progressLabel: "Ready", island: "dawnreach" });
     if (paused) input.setPaused(true);
+    if (homeProps().some((prop) => prop.kind === "pet-bed")) complete("pet-bed");
+    if (serverProgress.startedAt === null) arrival(true);
+    else introduce(true);
     draw(0);
     run();
 
@@ -914,7 +1267,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       input?.dispose();
       builder?.dispose();
       avatar?.dispose();
-      dragon?.dispose();
+      companion?.dispose();
+      trail?.actor.dispose();
+      theatre?.dispose();
+      petals?.dispose();
+      // Other pictures made with these materials, such as thumbnails, are lit as usual.
+      lit.fill(1);
+      crown.set(1, 0);
       env?.dispose();
       columns.dispose();
       const materials = new Set<THREE.Material>();
@@ -948,6 +1307,104 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       store.set({ dialog: null });
     },
     travel,
+    takePhoto,
+    async lightCandle() {
+      const result = await act(lightCandle);
+      if (result.ok) audio.play("lamp");
+      return result;
+    },
+    tellPet,
+    closePetCard: () => store.set({ petCard: false }),
+    setWear(slot, item) {
+      if (item && !isOwned(serverProgress.owned, item)) return toast(UNOWNED, "warn");
+      doc = { ...doc, wear: { ...doc.wear, [slot]: item } };
+      dress();
+      store.set({ wear: doc.wear });
+      changed();
+      redraw();
+    },
+    setPetWear(item, on) {
+      if (on && !isOwned(serverProgress.owned, item)) return toast(UNOWNED, "warn");
+      const rest = doc.pet.wear.filter((thing) => thing !== item);
+      setPet({ wear: on ? [...rest, item] : rest });
+      companion?.setWear(doc.pet.wear);
+    },
+    setPromise(text) {
+      doc = { ...doc, promise: text.replace(/[<>\p{Cc}]/gu, "").trim().slice(0, PROMISE_LIMIT).trim() };
+      store.set({ promise: doc.promise });
+      publishStory();
+      changed();
+    },
+    setLetter(text) {
+      doc = { ...doc, letter: text.replace(/(?!\n)[<>\p{Cc}]/gu, "").trim().slice(0, LETTER_LIMIT).trim() };
+      store.set({ letter: doc.letter });
+      publishStory();
+      changed();
+    },
+    beginStory() {
+      if (store.get().phase !== "ready" || store.get().mode === "build" || teller.scene()) return;
+      arrival();
+    },
+    advanceScene(reply) {
+      teller.advance(reply);
+      publishScene();
+      const line = store.get().scene?.line;
+      if (line && line.by !== "sylvie") audio.play("page");
+    },
+    skipScene() {
+      skipping = true;
+      teller.skip();
+      skipping = false;
+      publishScene();
+    },
+    clearPanelRequest: () => store.set({ panelRequest: null }),
+    async buy(sku, quantity) {
+      const result = await act(() => buy(sku, quantity));
+      if (result.ok) {
+        audio.play("buy");
+        if (itemOf(sku)?.group === "materials") complete("buy-material");
+      }
+      return result;
+    },
+    async finishChapter() {
+      const chapter = serverProgress.chapter;
+      const result = await act(() => finishChapter(chapter));
+      if (!result.ok) return result;
+      audio.play("chapter");
+      tell(closeScript(chapter), () => memory.tell(`close:${chapter}`));
+      if (serverProgress.chapter <= 7) {
+        if (serverProgress.levelMet) tellOpen(serverProgress.chapter);
+        else tell(waitScript(serverProgress.chapter));
+      }
+      return result;
+    },
+    async finishQuest(id) {
+      const result = await act(() => finishQuest(id));
+      if (result.ok) {
+        audio.play("chapter");
+        introduce();
+      }
+      return result;
+    },
+    async takeJob(id) {
+      const result = await act(() => takeJob(id));
+      if (result.ok) complete("take-job");
+      return result;
+    },
+    async finishJob() {
+      const job = serverProgress.job?.id;
+      if (!job) return failed("no-job", "There is no job under way.");
+      const result = await act(() => finishJob(job));
+      if (result.ok) {
+        audio.play("chapter");
+        introduce();
+      }
+      return result;
+    },
+    async leaveJob() {
+      const job = serverProgress.job?.id;
+      return job ? act(() => leaveJob(job)) : failed("no-job", "There is no job under way.");
+    },
     unstick() {
       if (store.get().phase !== "ready") return;
       controller.unstick(environment);
@@ -978,15 +1435,26 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       changed();
       redraw();
     },
-    rename({ island: islandName, dragon: dragonName }) {
+    rename({ island: islandName, pet: petName }) {
       const clean = (value: string | undefined, max: number, old: string): string => value?.replace(/[<>\p{Cc}]/gu, "").trim().slice(0, max).trim() || old;
-      doc = { ...doc, name: clean(islandName, DOC_LIMITS.islandName, doc.name), dragon: clean(dragonName, DOC_LIMITS.dragonName, doc.dragon) };
-      store.set({ name: doc.name, dragon: doc.dragon });
+      doc = { ...doc, name: clean(islandName, DOC_LIMITS.islandName, doc.name), pet: { ...doc.pet, name: clean(petName, DOC_LIMITS.dragonName, doc.pet.name) } };
+      store.set({ name: doc.name, pet: doc.pet });
+      publishStory();
       changed();
     },
     enterBuild,
     exitBuild,
     setBuild(patch) {
+      const { blueprint, prop } = patch;
+      const wanted = [
+        blueprint && BLUEPRINTS.some((entry) => entry.id === blueprint) ? `design:${blueprint}` : null,
+        prop ? `prop:${prop}` : null,
+        setOf(patch.block),
+        setOf(patch.terrainBlock),
+        patch.mirror || patch.placingMirror ? "tool:mirror" : null,
+        patch.roller ? "tool:roller" : null,
+      ];
+      if (wanted.some((sku) => sku && !isOwned(serverProgress.owned, sku))) return toast(UNOWNED, "warn");
       builder?.setBuild(patch);
       redraw();
     },
@@ -1007,7 +1475,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     deleteBlueprint(id) {
       builder?.session.deleteBlueprint(id);
     },
-    anchor: (what) => builder?.anchor(what) ?? null,
+    anchor: (what) => (what !== "pet" ? (builder?.anchor(what) ?? null) : companion?.present ? viewport.project(companion.box()) : null),
     setInsets(next) {
       insets = next;
       viewport.setInsets(next);
@@ -1022,22 +1490,14 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       if (disposed) return;
       if (fresh.status !== "loaded") return toast("Sylf could not be reached. Both copies are still here.", "warn");
       if (store.get().mode === "build") exitBuild("discard");
-      doc = fresh.load.doc ?? blank();
       serverAllowance = fresh.load.allowance;
       serverEchoes = fresh.load.doc?.echoes ?? [];
+      serverProgress = fresh.load.progress;
+      lastSaved = fresh.load.doc;
       clearBackup(userKey);
       saver.reset(fresh.load.revision);
-      if (home && builder) {
-        builder.reload(doc);
-        chunks.markAll(home.grid);
-        maps.redraw();
-        props.set("home", homeProps());
-        refreshProps();
-      }
-      avatar?.setLook(doc.avatar);
-      publishEconomy();
-      publishDesigns();
-      store.set({ name: doc.name, dragon: doc.dragon, avatar: doc.avatar, echoes: [...doc.echoes], guide: guideState() });
+      adopt(fresh.load.doc ?? blank());
+      applyMood();
       redraw();
     },
     mapOf: (island) => (disposed ? null : maps.of(island)),
@@ -1046,9 +1506,10 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       where.x = controller.position.x;
       where.z = controller.position.z;
       where.yaw = controller.yaw;
-      companion.x = dragon!.position.x;
-      companion.z = dragon!.position.z;
-      where.dragon = companion;
+      petAt.x = companion!.position.x;
+      petAt.z = companion!.position.z;
+      where.pet = petAt;
+      where.petIsland = companion!.island(doc.pet, island);
       return where;
     },
     look(from, at) {

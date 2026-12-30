@@ -133,7 +133,6 @@
 /* ── Inside sheets ── */
 .story { font-size: var(--aloft-type-body-size); line-height: var(--aloft-body-leading); }
 .echo { font-family: var(--aloft-font-voice); font-style: var(--aloft-quote-style, normal); font-size: var(--aloft-type-quote-size); line-height: var(--aloft-type-quote-line); }
-/* Doubled to win over the sheet's plain list reset. */
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .form { display: grid; gap: 20px; }
 .toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -148,16 +147,6 @@
 .versions { display: grid; gap: 6px; }
 .versions li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 14px; border: 1px solid var(--aloft-line); border-radius: var(--aloft-radius-md); background: var(--aloft-sunken); }
 .versions small { display: block; color: var(--text-secondary); font-size: var(--aloft-type-caption-size); }
-.unfound { padding: 8px 14px; border: 1px dashed var(--aloft-line); border-radius: var(--aloft-radius-md); color: var(--text-secondary); }
-/* The three sections share the width evenly. */
-.tabs.tabs { display: flex; }
-.tabs > button { flex: 1 1 0; }
-.swatches { display: flex; flex-wrap: wrap; gap: 4px; }
-.heads { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.heads > button { justify-items: center; gap: 4px; padding: 10px 2px 8px; white-space: nowrap; font-size: var(--aloft-type-caption-size); }
-.rename { display: flex; align-items: flex-end; gap: 8px; }
-.rename > div { flex: 1; min-width: 0; }
-.rename input { width: 100%; box-sizing: border-box; }
 
 .hud[data-still] .cluster { transition: none; }
 @media (prefers-reduced-motion: reduce) {

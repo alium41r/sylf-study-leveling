@@ -215,6 +215,12 @@ export interface BuildUi {
   /** Free experiments that cost nothing until they are kept. */
   draft: boolean;
   camera: "orbit" | "fly";
+  /** The mirror's line: cells at v answer cells at `at - v` along the axis. An `at` below zero asks for a fresh line. */
+  mirror?: { axis: "x" | "z"; at: number } | null;
+  /** The next click on the island sets the mirror's line. */
+  placingMirror?: boolean;
+  /** Paint changes the whole joined face. */
+  roller?: boolean;
   canUndo: boolean;
   canRedo: boolean;
   /** What the hovered placement would do. */
@@ -340,7 +346,7 @@ export interface WorldEngine {
   enterBuild(): void;
   /** Leaves Build Mode. With undecided draft changes, `draft` says what to do; without it the call returns false. */
   exitBuild(draft?: "keep" | "discard"): boolean;
-  setBuild(patch: Partial<Pick<BuildUi, "category" | "action" | "piece" | "block" | "terrain" | "terrainBlock" | "prop" | "blueprint" | "rot" | "size" | "snap" | "brush" | "brushShape" | "draft" | "camera">>): void;
+  setBuild(patch: Partial<Pick<BuildUi, "category" | "action" | "piece" | "block" | "terrain" | "terrainBlock" | "prop" | "blueprint" | "rot" | "size" | "snap" | "brush" | "brushShape" | "draft" | "camera" | "mirror" | "placingMirror" | "roller">>): void;
   undo(): void;
   redo(): void;
   buildOp(op: "delete" | "duplicate" | "rotate" | "move" | "focus" | "reset-view" | "keep-draft" | "discard-draft" | "resume-draft" | "drop-draft" | "next-step" | "build-all" | "cancel-project"): void;

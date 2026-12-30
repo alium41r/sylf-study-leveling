@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type WheelEvent } from "react";
-import { Bookmark, Pin, Search, Trash2 } from "lucide-react";
+import { Bookmark, FlipHorizontal2, Lock, PaintRoller, Pin, Search, Trash2 } from "lucide-react";
 import { Button, ChipGroup, Marker } from "@/app/components/aloft/ui";
 import type { WorldEngine } from "@/lib/world/contracts";
 import { missing } from "@/lib/world/economy";
-import { CATEGORIES } from "@/lib/world/ui/build";
+import { CATEGORIES, hex } from "@/lib/world/ui/build";
+import { SETS } from "@/lib/world/ui/sets";
 import { useWorld } from "../../useWorld";
 import { Surface, Tip, Tool, useEscape } from "../kit";
+import { goodOf, useOwned } from "./goods";
 import { heldId, type Item } from "./items";
 import { Thumb } from "./Thumb";
 import styles from "../../build.module.css";
@@ -28,13 +30,22 @@ interface ShelfProps {
   onPick: (id: string) => void;
   /** The card under the pointer or with focus, which a digit key sends to that slot. */
   onAim: (id: string | null) => void;
+  onMarket: (sku: string) => void;
 }
 
-export function Shelf({ engine, items, pinned, keyboard, onPin, onClose, onPick, onAim }: ShelfProps) {
+const TOOLS = [
+  { sku: "tool:mirror", Icon: FlipHorizontal2 },
+  { sku: "tool:roller", Icon: PaintRoller },
+] as const;
+
+export function Shelf({ engine, items, pinned, keyboard, onPin, onClose, onPick, onAim, onMarket }: ShelfProps) {
   const category = useWorld(engine, (s) => s.build.category);
   const held = useWorld(engine, (s) => heldId(s.build));
   const project = useWorld(engine, (s) => s.build.project?.blueprint);
   const bag = useWorld(engine, (s) => s.bag);
+  const owned = useOwned(engine);
+  const mirror = useWorld(engine, (s) => !!s.build.mirror);
+  const rolling = useWorld(engine, (s) => s.build.action === "paint" && !!s.build.roller);
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<Group>("all");
   // Deleting a design cannot be undone, so it takes a second press.
@@ -58,6 +69,14 @@ export function Shelf({ engine, items, pinned, keyboard, onPin, onClose, onPick,
 
   const wanted = search.trim().toLowerCase();
   const found = items.filter((item) => (category !== "objects" || group === "all" || item.group === group) && item.label.toLowerCase().includes(wanted));
+  const named = (sku: string) => goodOf(sku).name.toLowerCase().includes(wanted);
+  const tools = category === "build" ? TOOLS.filter(({ sku }) => named(sku)) : [];
+  // What is not theirs yet comes last, quietly, and only leads to the Market.
+  const sold = category === "build" ? [...TOOLS.map((tool) => tool.sku), ...SETS.map((set) => set.sku)].filter((sku) => !owned.includes(sku) && named(sku)) : [];
+  const toggle = (sku: (typeof TOOLS)[number]["sku"]) => {
+    if (sku === "tool:mirror") engine.setBuild({ mirror: mirror ? null : { axis: "x", at: -1 } });
+    else engine.setBuild(rolling ? { roller: false } : { roller: true, action: "paint" });
+  };
   const cards = () => [...row.current!.querySelectorAll<HTMLButtonElement>("[data-card]")];
   const stop = found.some((item) => item.id === held) ? held : found[0]?.id;
 
@@ -120,7 +139,36 @@ export function Shelf({ engine, items, pinned, keyboard, onPin, onClose, onPick,
             </span>
           );
         })}
-        {!found.length ? <p className={styles.empty}>Nothing here is called that.</p> : null}
+        {tools.filter(({ sku }) => owned.includes(sku)).map(({ sku, Icon }) => {
+          const on = sku === "tool:mirror" ? mirror : rolling;
+          return (
+            <span key={sku} className={styles.cardCell}>
+              <button type="button" data-card className={styles.card} aria-pressed={on} tabIndex={-1} onClick={() => toggle(sku)}>
+                <span className={styles.cardPicture}><Icon size={24} aria-hidden="true" /></span>
+                <span className={styles.cardName}>{goodOf(sku).name}</span>
+                {on ? <Marker className={styles.slotMark} /> : null}
+              </button>
+            </span>
+          );
+        })}
+        {sold.map((sku) => {
+          const good = goodOf(sku);
+          const Icon = TOOLS.find((tool) => tool.sku === sku)?.Icon;
+          return (
+            <span key={sku} className={styles.cardCell}>
+              <Tip label={`${good.price} Sylph in the Market`}>
+                <button type="button" data-card className={`${styles.card} ${styles.soldCard}`} tabIndex={-1} aria-label={`${good.name}, in the Market for ${good.price} Sylph`} onClick={() => onMarket(sku)}>
+                  <span className={styles.cardPicture}>
+                    {Icon ? <Icon size={24} aria-hidden="true" /> : <span className={styles.chips}>{good.colors.map((color) => <i key={color} style={{ background: hex(color) }} />)}</span>}
+                  </span>
+                  <span className={styles.cardName}>{good.name}</span>
+                  <Lock className={styles.soldMark} size={11} aria-hidden="true" />
+                </button>
+              </Tip>
+            </span>
+          );
+        })}
+        {!found.length && !tools.length && !sold.length ? <p className={styles.empty}>Nothing here is called that.</p> : null}
         {category === "blueprints" && !items.some((item) => item.saved) && !wanted ? (
           <p className={styles.empty}>Select something you built and save it as a design.</p>
         ) : null}

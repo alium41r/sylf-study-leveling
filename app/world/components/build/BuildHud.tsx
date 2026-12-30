@@ -26,6 +26,8 @@ interface BuildHudProps {
   onDraft: () => void;
   onSettings: () => void;
   onHistory: () => void;
+  /** Opens the Market at something sold there. */
+  onMarket: (sku: string) => void;
 }
 
 const store = () => window.localStorage;
@@ -43,7 +45,7 @@ function useSlotCount() {
   );
 }
 
-export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHistory }: BuildHudProps) {
+export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHistory, onMarket }: BuildHudProps) {
   const build = useWorld(engine, (s) => s.build);
   const saved = useWorld(engine, (s) => s.savedBlueprints);
   const visible = useSlotCount();
@@ -151,8 +153,8 @@ export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHisto
         {/* Stays mounted while out of sight, so it can tell when what it says has been done. */}
         <Hint userKey={userKey} build={build} shelf={shelf} away={hidden || !!build.resumable} />
         {shelf ? (
-          <Shelf engine={engine} items={list} pinned={pinned} keyboard={opened === "keyboard"} onPin={() => setPinned(!pinned)} onClose={closeShelf} onPick={pick} onAim={aim} />
-        ) : build.resumable ? null : <Line engine={engine} onShelf={setOpened} />}
+          <Shelf engine={engine} items={list} pinned={pinned} keyboard={opened === "keyboard"} onPin={() => setPinned(!pinned)} onClose={closeShelf} onPick={pick} onAim={aim} onMarket={(sku) => { setOpened(null); onMarket(sku); }} />
+        ) : build.resumable ? null : <Line engine={engine} onShelf={setOpened} onMarket={onMarket} />}
         <div className={styles.chrome}>
           <Dock engine={engine} bar={bar} items={items} visible={visible} shelf={shelf} onShelf={toggleShelf}
             onSlot={slot} onAssign={(id, index) => change(assign(bar, id, index))} onCategory={pickCategory} />

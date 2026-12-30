@@ -9,8 +9,11 @@ import { costOfCells, overBudget } from "../economy";
 import { PIECES } from "../gen/pieces";
 import { PROP_DEFS } from "../props";
 import { applyDiff, decodeCells, encodeDiff } from "../voxel/codec";
+import { SET_BLOCKS } from "../ui/sets";
 import type { Command } from "../ui/shortcuts";
 import { createJournal, type BuildState } from "./journal";
+import { middleAt, mirrorAt, mirrorLine, mirrorPlan, type LinePiece } from "./mirror";
+import { rollerPlan } from "./roller";
 import { buildPlan, nextStep, percentBuilt, placedDesign, placeProject, projectBox, remaining, type Remaining } from "./projects";
 import { deletePlan, duplicatePlan, pickProp, selectArea, selectionBox, selectionFoot, selectStructure, toBlueprint, transformPlan, type Selection } from "./selection";
 import { aimedCell, anchorCells, blockPlan, brushFootprint, createLedger, finish, inCells, isTerrain, newStroke, isletOutline, objectPlan, piecePlan, propProblem, REASONS, RESOURCES, shortOf, terrainPlan, within, type Aim, type Box, type Footprint, type Plan, type TerrainStroke, type ToolContext } from "./tools";
@@ -103,6 +106,8 @@ export interface BuildView {
   projectBox: Box | null;
   /** Where the pointer rests, for the guide lines. */
   cursor: Vec3 | null;
+  /** The mirror's line along the ground, while it has a say. */
+  mirror: LinePiece[];
   ghosts: { version: number; rest: CellChange[]; next: CellChange[] };
 }
 
@@ -125,7 +130,7 @@ export interface BuildSessionOptions {
   onWarn?(message: string): void;
 }
 
-type Tool = "move" | "select" | "terrain" | "remove" | "paint" | "block" | "piece" | "object" | "blueprint";
+type Tool = "line" | "move" | "select" | "terrain" | "remove" | "paint" | "block" | "piece" | "object" | "blueprint";
 interface Gesture { tool: Tool; aim: Aim; cell: Vec3; stroke: TerrainStroke; told?: boolean }
 
 /** The tool settings a visit starts with. A fresh copy each time. */
@@ -133,6 +138,7 @@ export const defaultBuildUi = (): BuildUi => ({
   category: "build", action: "place", piece: "block", block: 33, terrain: "raise", terrainBlock: 1, prop: "bench", blueprint: null, rot: 0,
   size: { w: 4, h: 6, d: 1 }, snap: 0.5, brush: 1.5, brushShape: "round", draft: false, camera: "orbit",
   canUndo: false, canRedo: false, hover: null, selection: null, project: null, pending: null, resumable: null,
+  mirror: null, placingMirror: false, roller: false,
 });
 
 export function createBuildSession(options: BuildSessionOptions) {
@@ -164,8 +170,11 @@ export function createBuildSession(options: BuildSessionOptions) {
   let worldRevision = 0;
   let toolRevision = 0;
   let planKey = "";
-  const view: BuildView = { version: 0, plan: null, brush: [], planBox: null, selection: null, projectBox: null, cursor: null, ghosts: { version: 0, rest: [], next: [] } };
+  const view: BuildView = { version: 0, plan: null, brush: [], planBox: null, selection: null, projectBox: null, cursor: null, mirror: [], ghosts: { version: 0, rest: [], next: [] } };
   let ghostKey = "";
+  let lineKey = "";
+  /** Where the island was last pointed at, which is where a new mirror line goes. */
+  let lastAim: Vec3 | null = null;
   let uiKey = "";
   let leftCache: { key: string; left: Remaining } | null = null;
 
@@ -324,7 +333,26 @@ export function createBuildSession(options: BuildSessionOptions) {
     view.version++;
   }
 
+  /** The mirror has a say in building, not in shaping the ground or selecting. */
+  const mirroring = (): BuildUi["mirror"] => (ui.mirror && (ui.category === "build" || ui.category === "objects") && ui.action !== "select" ? ui.mirror : null);
+  const both = (plan: Plan): Plan => {
+    const mirror = mirroring();
+    return mirror && !moving ? mirrorPlan(context(), plan, mirror) : plan;
+  };
+
+  function refreshLine(): void {
+    let mirror = mirroring();
+    // While a new line is being placed, it follows the pointer.
+    if (mirror && ui.placingMirror && view.cursor) mirror = { axis: mirror.axis, at: mirrorAt(grid, mirror.axis, view.cursor, ui.snap) };
+    const key = mirror ? `${mirror.axis}:${mirror.at}:${worldRevision}` : "";
+    if (key === lineKey) return;
+    lineKey = key;
+    view.mirror = mirror ? mirrorLine(grid, mirror) : [];
+    view.version++;
+  }
+
   function refresh(): void {
+    refreshLine();
     const selectionKey = `${selectionRevision}:${worldRevision}`;
     if (selectionKey !== selectionCache.key) {
       selectionCache = { key: selectionKey, info: selectionInfo(), box: selection && selectionBox(context(), selection) };
@@ -347,6 +375,7 @@ export function createBuildSession(options: BuildSessionOptions) {
   /* ── Pointing ────────────────────────────────────────────────────────── */
 
   function tool(): Tool {
+    if (ui.placingMirror) return "line";
     if (moving) return "move";
     if (ui.action === "select") return "select";
     if (ui.category === "terrain") return "terrain";
@@ -401,12 +430,18 @@ export function createBuildSession(options: BuildSessionOptions) {
   }
 
   function draw(at: Aim): Plan | null {
+    const plan = drawOne(at);
+    const active = gesture?.tool ?? tool();
+    return plan && (active === "block" || active === "paint" || active === "remove" || active === "piece" || active === "object") ? both(plan) : plan;
+  }
+
+  function drawOne(at: Aim): Plan | null {
     const active = gesture?.tool ?? tool();
     const from = gesture ? gesture.aim : at;
     const to = gesture ? dragPoint(from) : undefined;
     if (active === "move") return moveTarget(at).plan;
     if (active === "block") return blockPlan(context(), from, ui, "place", to);
-    if (active === "paint") return blockPlan(context(), from, ui, "paint", to);
+    if (active === "paint") return ui.roller ? rollerPlan(context(), at, ui) : blockPlan(context(), from, ui, "paint", to);
     if (active === "remove") return removal(from, to);
     if (active === "piece") return piecePlan(context(), from, ui, to);
     if (active === "object") return objectPlan(context(), at, ui);
@@ -418,6 +453,7 @@ export function createBuildSession(options: BuildSessionOptions) {
   /** Redraws the preview, but only when the pointer reaches somewhere that could change it. */
   function aimPreview(): void {
     const at = aim();
+    if (at) lastAim = at.point;
     let key = "";
     let drag: Vec3 | undefined;
     if (at) {
@@ -658,11 +694,17 @@ export function createBuildSession(options: BuildSessionOptions) {
     const { draft, ...rest } = patch;
     const next: BuildUi = { ...ui, ...rest };
     next.brush = Math.min(6, Math.max(0.5, next.brush));
+    if (next.mirror && next.mirror.at < 0) {
+      const { axis } = next.mirror;
+      next.mirror = { axis, at: lastAim ? mirrorAt(grid, axis, lastAim, next.snap) : middleAt(grid, axis) };
+    }
+    if (!next.mirror) next.placingMirror = false;
+    else if (rest.placingMirror === undefined && (rest.category !== undefined || rest.action !== undefined)) next.placingMirror = false;
     // A newly chosen piece arrives at its own size, in a material it can be made of.
     if (rest.piece !== undefined && rest.piece !== ui.piece) {
       const piece = PIECES[rest.piece];
       if (!rest.size) next.size = piece.size;
-      if (rest.block === undefined && !piece.blocks.includes(next.block)) next.block = piece.defaultBlock;
+      if (rest.block === undefined && !piece.blocks.includes(next.block) && !SET_BLOCKS.has(next.block)) next.block = piece.defaultBlock;
     }
     next.size = { ...next.size };
     // Picking something to build with goes back to placing it.
@@ -736,6 +778,7 @@ export function createBuildSession(options: BuildSessionOptions) {
       return;
     }
     if (gesture) gesture = null;
+    else if (ui.placingMirror) ui = { ...ui, placingMirror: false };
     else if (moving) moving = false;
     else if (selection) select(null);
     else if (ui.action !== "place") ui = { ...ui, action: "place" };
@@ -783,6 +826,15 @@ export function createBuildSession(options: BuildSessionOptions) {
       gesture = null;
       pointer = { hit, ray };
       const active = tool();
+      if (active === "line") {
+        const at = aim();
+        if (!at || !ui.mirror) return;
+        ui = { ...ui, mirror: { axis: ui.mirror.axis, at: mirrorAt(grid, ui.mirror.axis, at.point, ui.snap) }, placingMirror: false };
+        toolRevision++;
+        aimPreview();
+        refresh();
+        return;
+      }
       if (active === "select") {
         const prop = propUnder();
         const cell = hit ? aimedCell(grid, hit) : null;
@@ -796,7 +848,7 @@ export function createBuildSession(options: BuildSessionOptions) {
       // An object goes whole, at once, and needs no surface under it.
       const loose = active === "remove" ? propUnder() : null;
       if (loose) {
-        apply(finish(context(), "Remove object", { changes: [], remove: [loose] }));
+        apply(both(finish(context(), "Remove object", { changes: [], remove: [loose] })));
         return;
       }
       if (!at) {
@@ -811,7 +863,7 @@ export function createBuildSession(options: BuildSessionOptions) {
         select(result.next);
         aimPreview();
         refresh();
-      } else if (active === "object") apply(objectPlan(context(), at, ui));
+      } else if (active === "object") apply(both(objectPlan(context(), at, ui)));
       else if (active === "blueprint") {
         const inside = state.projects.find((project) => {
           const design = placedDesign(project, blueprints);
@@ -898,6 +950,7 @@ export function createBuildSession(options: BuildSessionOptions) {
     },
 
     enter(): void {
+      lineKey = "-";
       planKey = "";
       ghostKey = "";
       uiKey = "";

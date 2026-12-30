@@ -66,6 +66,19 @@ describe("saver", () => {
     saver.dispose();
   });
 
+  it("takes back what is not owned, saves again once and never loops", async () => {
+    let calls = 0;
+    const onNotOwned = vi.fn(() => ++calls === 1);
+    const { saver } = setup({ onNotOwned, send: async () => ({ status: "not-owned", items: ["wear:hat-straw"] }) });
+    saver.dirty();
+    await saver.flush();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onNotOwned).toHaveBeenNthCalledWith(1, ["wear:hat-straw"]);
+    expect(onNotOwned).toHaveBeenCalledTimes(2);
+    expect(saver.state).toBe("failed");
+    saver.dispose();
+  });
+
   it("retries with growing waits while offline", async () => {
     const send = vi.fn(async (): Promise<SaveOutcome> => ({ status: "offline" }));
     const { saver } = setup({ send });

@@ -9,6 +9,9 @@ import { assign, choose, defaultHotbar, hotbarKey, parseHotbar, touch } from "@/
 import { DEFAULT_SETTINGS } from "@/lib/world/ui/settings";
 import { thumbnail } from "@/lib/world/ui/thumbs";
 
+vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => ({ refreshStats: async () => {} }) }));
+vi.mock("@/app/components/LevelUpProvider", () => ({ useLevelUp: () => ({ isLevelUpVisible: false }) }));
+vi.mock("@/app/world/components/Market", () => ({ Market: ({ item }: { item: string }) => <p>Market at {item}</p> }));
 vi.mock("@/app/components/AcousticsContext", () => ({ useAcoustics: () => ({ isPlaying: false }) }));
 vi.mock("@/app/components/CustomAudioContext", () => ({ useCustomAudio: () => ({ isPlaying: false }) }));
 
@@ -36,7 +39,7 @@ function show(build: Partial<BuildUi> = {}, extra: Partial<WorldUiState> = {}) {
   };
   const view = render(
     <WorldInterface engine={engine as unknown as WorldEngine} userKey="7" session={null} history={{ list: async () => [], restore: async () => true }}
-      onHome={vi.fn()} onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
+      onHome={vi.fn()} playerName="Ada" onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
   );
   const change = (next: Partial<WorldUiState>) => act(() => {
     state = { ...state, ...next };
@@ -420,6 +423,53 @@ describe("drafts", () => {
     fireEvent.click(button("Done"));
     expect(engine.exitBuild).toHaveBeenCalledWith();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("goods from the Market", () => {
+  const story = (...owned: string[]) => ({ story: { owned } } as unknown as Partial<WorldUiState>);
+
+  it("lists what is not theirs after the pieces, leading to the Market and never taken in hand", () => {
+    const engine = show({}, story());
+    press("KeyC", "c");
+    const mirror = button(/^Mirror, in the Market for 3,500/);
+    expect(button(/^Night set, in the Market/)).toBeInTheDocument();
+    expect(mirror).not.toHaveAttribute("aria-pressed");
+    expect(screen.queryByRole("button", { name: "Mirror" })).not.toBeInTheDocument();
+    engine.setBuild.mockClear();
+    fireEvent.click(mirror);
+    expect(engine.setBuild).not.toHaveBeenCalled();
+    expect(screen.queryByRole("region", { name: "Build menu" })).not.toBeInTheDocument();
+    expect(screen.getByText("Market at tool:mirror")).toBeInTheDocument();
+  });
+
+  it("offers owned tools where they are used", () => {
+    const engine = show({ action: "paint" }, story("tool:mirror", "tool:roller"));
+    fireEvent.click(button("Paint the whole face"));
+    expect(engine.setBuild).toHaveBeenLastCalledWith({ roller: true });
+    fireEvent.click(button("Mirror: off"));
+    fireEvent.click(screen.getByRole("radio", { name: "East to west" }));
+    expect(engine.setBuild).toHaveBeenLastCalledWith({ mirror: { axis: "x", at: -1 } });
+    fireEvent.click(button("Set on the island"));
+    expect(engine.setBuild).toHaveBeenLastCalledWith({ placingMirror: true });
+  });
+
+  it("keeps unbought blocks out of the materials until the set is theirs", () => {
+    show({}, story());
+    fireEvent.click(button(/^Material:/));
+    expect(screen.queryByRole("button", { name: "White marble" })).not.toBeInTheDocument();
+    expect(button(/Marble setIn the Market/)).toBeInTheDocument();
+    cleanup();
+    show({}, story("blocks:marble"));
+    fireEvent.click(button(/^Material:/));
+    expect(button("White marble")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Marble setIn the Market/ })).not.toBeInTheDocument();
+  });
+
+  it("shows no tools to someone who has not bought them", () => {
+    show({ action: "paint" }, story());
+    expect(screen.queryByRole("button", { name: "Paint the whole face" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Mirror:/ })).not.toBeInTheDocument();
   });
 });
 

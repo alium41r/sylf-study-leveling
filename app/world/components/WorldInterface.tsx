@@ -10,6 +10,7 @@ import { useWorld } from "../useWorld";
 import { AudioRow } from "./AudioRow";
 import { Book } from "./Book";
 import { Controls } from "./Controls";
+import { Camera } from "./Camera";
 import { Dialogue } from "./Dialogue";
 import { ExploreHud, type Panel } from "./ExploreHud";
 import { Sheet } from "./kit";
@@ -78,6 +79,8 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
   const asked = useWorld(engine, (s) => s.panelRequest ?? null);
   const petCard = useWorld(engine, (s) => s.petCard ?? false);
   const [payment, setPayment] = useState<Payment | null>(null);
+  const hasCamera = useWorld(engine, (s) => s.story?.owned.includes("good:camera") ?? false);
+  const [camera, setCamera] = useState(false);
   const { refreshStats } = useAuth();
   const celebrating = useLevelUp().isLevelUpVisible;
   const ready = phase === "ready";
@@ -101,16 +104,25 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
   }, [engine, ready, beside, market]);
 
   // The merchant, the chest and Sylvie ask for their places.
-  if (asked) {
-    setPanel(asked);
-    setMenu(false);
+  const [heard, setHeard] = useState<typeof asked>(null);
+  if (asked !== heard) {
+    setHeard(asked);
+    if (asked) {
+      setPanel(asked);
+      setMenu(false);
+    }
   }
   useEffect(() => {
     if (asked) engine.clearPanelRequest();
   }, [engine, asked]);
 
   // A link from the rest of Sylf opens straight into the Market or the Locker, once.
-  const [linked] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("open")));
+  const [link] = useState(() => {
+    const query = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    return { open: query.get("open"), item: query.get("item") };
+  });
+  const linked = link.open;
+  const [wanted, setWanted] = useState(link.item);
   const [followed, setFollowed] = useState(false);
   if (ready && !scene && !followed) {
     setFollowed(true);
@@ -158,7 +170,7 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
 
   // Sheets and popovers take Escape for themselves, newest first. With none open, it opens the menu.
   const onKey = useEffectEvent((event: KeyboardEvent) => {
-    if (!ready || scene || celebrating || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!ready || scene || camera || celebrating || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "Escape") {
       if (event.defaultPrevented || dialog) return;
       event.preventDefault();
@@ -168,7 +180,10 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
     const target = event.target as HTMLElement | null;
     if (target?.closest?.("input, textarea, select, [contenteditable=true]") || dialog || menu || draftAsk) return;
     const key = event.key.toLowerCase();
-    if (key === "b") {
+    if (key === "p" && hasCamera && mode === "explore" && !panel) {
+      event.preventDefault();
+      setCamera(true);
+    } else if (key === "b") {
       if (panel) return;
       if (mode === "build") leaveBuild();
       else build();
@@ -201,15 +216,18 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
     );
   }
 
-  const close = () => setPanel(null);
+  const close = () => {
+    setPanel(null);
+    setWanted(null);
+  };
   return (
     <div className={styles.hud} data-world-root data-quality={quality} data-still={reduced || undefined} onMouseDown={keepFocus}>
       {veil ? <div className={styles.veil} onAnimationEnd={() => setVeil(false)}><Picture /></div> : null}
       {mode === "build" ? (
-        <BuildHud engine={engine} userKey={userKey} onExit={leaveBuild} onDraft={toggleDraft} onSettings={() => setPanel("settings")} onHistory={() => setPanel("history")} />
+        <BuildHud engine={engine} userKey={userKey} onExit={leaveBuild} onDraft={toggleDraft} onSettings={() => setPanel("settings")} onHistory={() => setPanel("history")} onMarket={(sku) => { setWanted(sku); setPanel("market"); }} />
       ) : (
-        scene ? null : (
-          <ExploreHud engine={engine} userKey={userKey} playerName={playerName} session={session} onPanel={setPanel} onMenu={() => setMenu(true)} onBuild={build} covered={panel !== null || menu || !!dialog || petCard} />
+        scene || camera ? null : (
+          <ExploreHud engine={engine} userKey={userKey} playerName={playerName} session={session} onPanel={setPanel} onCamera={hasCamera ? () => setCamera(true) : undefined} onMenu={() => setMenu(true)} onBuild={build} covered={panel !== null || menu || !!dialog || petCard} />
         )
       )}
 
@@ -238,11 +256,11 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
         </div>
       ) : null}
       {/* The story has the screen to itself while it is told. */}
-      {scene ? <Dialogue engine={engine} scene={scene} /> : (
+      {scene ? <Dialogue engine={engine} scene={scene} /> : camera ? <Camera engine={engine} onClose={() => setCamera(false)} /> : (
         <>
           {panel === "travel" ? <TravelPanel engine={engine} onClose={close} /> : null}
           {panel === "book" ? <Book engine={engine} playerName={playerName} onClose={close} onPaid={onPaid} /> : null}
-          {panel === "market" ? <Market engine={engine} playerName={playerName} onClose={close} onPaid={onPaid} /> : null}
+          {panel === "market" ? <Market engine={engine} playerName={playerName} item={wanted} onClose={close} onPaid={onPaid} /> : null}
           {panel === "locker" ? <Locker engine={engine} playerName={playerName} onClose={close} onPlace={setPanel} /> : null}
           {panel === "settings" ? (
             <Sheet title="Settings" side="right" onClose={close}>

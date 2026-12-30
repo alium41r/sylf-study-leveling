@@ -10,7 +10,23 @@ export const sharedUniforms = {
   uTime: { value: 0 },
   uNight: { value: 0 },
   uWind: { value: 0.5 },
+  /** How brightly each part of the world's own light burns, by the story: see `regionOf`. */
+  uLit: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
+  /** The golden tree's crown: how much of its colour it has, and how much light it gives. */
+  uTree: { value: new THREE.Vector2(1, 0) },
 };
+
+export const REGIONS = { story: 0, plaza: 1, bridges: 2, library: 3, market: 4, far: 5, home: 6, tree: 7 } as const;
+
+/** Which part of the world a point belongs to. The vertex shader below says the same in GLSL. */
+export function regionOf(x: number, y: number, z: number): number {
+  if (Math.hypot(x + 3, z + 22) < 1.6) return REGIONS.story;
+  if (y < -5 && z > 42) return x < 0 ? REGIONS.library : REGIONS.market;
+  if (x <= -60) return REGIONS.home;
+  if (x > 47 && z < 0 && z > -30) return REGIONS.far;
+  if (y > 8.2 && Math.hypot(x - 1, z + 23) < 10) return REGIONS.tree;
+  return x < -36 || x > 36 || z < -32.5 ? REGIONS.bridges : REGIONS.plaza;
+}
 
 export interface VoxelMaterialOptions {
   cell: number;
@@ -25,6 +41,17 @@ varying vec4 vShade;
 varying vec3 vCellPos;
 varying vec3 vCellNormal;
 varying vec3 vSeed;
+uniform float uLit[8];
+uniform vec2 uTree;
+varying vec3 vStory;
+int voxelRegion(vec3 p) {
+  if (length(p.xz - vec2(-3.0, -22.0)) < 1.6) return 0;
+  if (p.y < -5.0 && p.z > 42.0) return p.x < 0.0 ? 3 : 4;
+  if (p.x <= -60.0) return 6;
+  if (p.x > 47.0 && p.z < 0.0 && p.z > -30.0) return 5;
+  if (p.y > 8.2 && length(p.xz - vec2(1.0, -23.0)) < 10.0) return 7;
+  return p.x < -36.0 || p.x > 36.0 || p.z < -32.5 ? 2 : 1;
+}
 #ifdef VOXEL_SWAY
 uniform float uTime;
 uniform float uWind;
@@ -65,6 +92,13 @@ if (shade.w > 0.5) {
   transformed.y += sin(uTime * 1.9 + phase) * 0.012 * uWind;
 }
 #endif
+vec4 storyAt = vec4(position, 1.0);
+#ifdef USE_INSTANCING
+storyAt = instanceMatrix * storyAt;
+#endif
+storyAt = modelMatrix * storyAt;
+int region = voxelRegion(storyAt.xyz);
+vStory = vec3(uLit[region], region == 7 ? uTree.x : 1.0, region == 7 ? uTree.y : 0.0);
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -74,6 +108,7 @@ varying vec4 vShade;
 varying vec3 vCellPos;
 varying vec3 vCellNormal;
 varying vec3 vSeed;
+varying vec3 vStory;
 float voxelHash(vec3 p) {
   p = fract((p + 101.0) * 0.1031);
   p += dot(p, p.zyx + 31.32);
@@ -107,6 +142,7 @@ float toneA = voxelHash(cellId) - 0.5;
 float toneB = voxelHash(cellId.yzx + 17.0) - 0.5;
 // Broad patches, three cells wide, give big surfaces shape before detail.
 float patchTone = voxelHash(floor(cellId / 3.0) + 53.0) - 0.5;
+diffuseColor.rgb *= vStory.y;
 diffuseColor.rgb *= 1.0 + (toneA * 0.17 + patchTone * 0.08) * grain;
 diffuseColor.rgb *= vec3(1.0 + toneB * 0.075 * grain, 1.0, 1.0 - toneB * 0.075 * grain);
 float crest = isSide ? highEdge.y * near : 0.0;
@@ -139,7 +175,7 @@ reflectedLight.directDiffuse *= mix(1.0, occlusion, 0.45);
 
 const FRAGMENT_GLOW = /* glsl */ `
 #include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * vShade.z * mix(0.08, 0.95, uNight);
+totalEmissiveRadiance += diffuseColor.rgb * (vShade.z * mix(0.08, 0.95, uNight) * vStory.x + vStory.z);
 `;
 
 const cache = new Map<string, THREE.Material>();

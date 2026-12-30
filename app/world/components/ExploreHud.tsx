@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, BookOpen, Hammer, Map as MapIcon, Menu, Store } from "lucide-react";
+import { Archive, Camera, BookOpen, Hammer, Map as MapIcon, Menu, Store } from "lucide-react";
 import { Button, Marker } from "@/app/components/aloft/ui";
 import { ISLAND_NAMES, type Bag, type WorldEngine } from "@/lib/world/contracts";
 import { useWorld } from "../useWorld";
@@ -21,6 +21,8 @@ interface ExploreHudProps {
   /** Where the running study session lives, or null. */
   session: string | null;
   onPanel: (panel: Panel) => void;
+  /** The camera, for someone who has one. */
+  onCamera?: () => void;
   onMenu: () => void;
   onBuild: () => void;
   /** A panel or dialog is open, so there is nothing to walk up to and press. */
@@ -30,7 +32,7 @@ interface ExploreHudProps {
 /** The tools step back when the mouse has been still this long. */
 const REST_MS = 4000;
 
-export function ExploreHud({ engine, userKey, playerName, session, onPanel, onMenu, onBuild, covered }: ExploreHudProps) {
+export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCamera, onMenu, onBuild, covered }: ExploreHudProps) {
   const island = useWorld(engine, (s) => s.island);
   const name = useWorld(engine, (s) => s.name);
   const near = useWorld(engine, (s) => s.prompt);
@@ -38,7 +40,7 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onMe
   const save = useWorld(engine, (s) => s.save);
   const toast = useWorld(engine, (s) => s.toast);
   const bag = useWorld(engine, (s) => s.bag);
-  const progress = useWorld(engine, (s) => s.progress);
+  const progress = useWorld(engine, (s) => s.story);
   const pet = useWorld(engine, (s) => s.pet?.name ?? "");
   const promise = useWorld(engine, (s) => s.promise ?? "");
   const cluster = useRef<HTMLDivElement>(null);
@@ -50,11 +52,11 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onMe
   const held = useMoment(problem ? save : null, 4000, (fresh) => fresh);
   let room = 2 - (problem ? 1 : 0) - (session ? 1 : 0) - (prompt ? 1 : 0);
   const take = (wanted: boolean) => wanted && !held && room-- > 0;
-  const stepsOpen = take(open && story.wanted);
+  const stepsOpen = take(open && story.wanted && !covered);
   const saying = useMoment(toast?.id ?? null, 5000, take);
   const changed = useChanged(spell(bag), take);
   const arriving = useMoment(island, 3000, take);
-  const stepsShown = stepsOpen || take(!open && story.wanted);
+  const stepsShown = stepsOpen || take(!open && story.wanted && !covered);
 
   // Set on the node, so a moving mouse never renders anything.
   useEffect(() => {
@@ -98,6 +100,7 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onMe
             {tool("Book", "J", BookOpen, () => onPanel("book"))}
             {tool("Market", "K", Store, () => onPanel("market"))}
             {tool("Locker", "L", Archive, () => onPanel("locker"))}
+            {onCamera ? tool("Camera", "P", Camera, onCamera) : null}
             {tool("Menu", "Esc", Menu, onMenu)}
           </Surface>
         </div>

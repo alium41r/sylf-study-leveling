@@ -167,6 +167,8 @@ export function createBuilder(options: BuilderOptions) {
     get session(): BuildSession {
       return session;
     },
+    /** Everything Build Mode draws over the island. */
+    overlay: preview.group,
     /** Counts a change to cells or objects, for the sounds. */
     noteChange(): void {
       changes++;

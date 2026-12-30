@@ -106,7 +106,7 @@ export function TravelPanel({ engine, onClose }: Props) {
   const island = useWorld(engine, (s) => s.island);
   const name = useWorld(engine, (s) => s.name);
   const pet = useWorld(engine, (s) => s.pet.name);
-  const progress = useWorld(engine, (s) => s.progress);
+  const progress = useWorld(engine, (s) => s.story);
   const echoes = useWorld(engine, (s) => s.echoes);
   const reduced = useWorld(engine, (s) => s.settings.reducedMotion);
   // Coarse steps: a sky that drifts need not repaint the map every frame.

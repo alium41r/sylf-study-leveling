@@ -11,6 +11,7 @@ import { defaultDoc } from "@/lib/world/doc";
 import { worldAccess } from "@/lib/world/ui/device";
 import { studyBlock } from "@/lib/world/ui/session";
 import { DEFAULT_SETTINGS } from "@/lib/world/ui/settings";
+import { progress } from "./fake-engine";
 
 const mocks = vi.hoisted(() => ({ enabled: true, loadWorld: vi.fn(), loadEngine: vi.fn(), local: vi.fn(), replace: vi.fn() }));
 const user = { id: 7, activeSessionStartedAt: null as string | null };
@@ -33,6 +34,7 @@ const load = {
   revision: 3,
   player: { name: "Mira", level: 4, rank: "E", studyMinutes: 90 },
   allowance: { earth: 3000, timber: 2000, stone: 1500, lumen: 50 },
+  progress: progress(),
 };
 
 function windowSize(width: number, height: number) {

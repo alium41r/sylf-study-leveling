@@ -357,7 +357,7 @@ const bookPack: Piece = {
   },
   // Against a chair back the books are pressed in behind.
   sit(point) {
-    if (point.z > 0.15) point.z = 0.15 + (point.z - 0.15) * 0.35;
+    if (point.z > 0.15) point.z = 0.15 + (point.z - 0.15) * 0.16;
   },
 };
 

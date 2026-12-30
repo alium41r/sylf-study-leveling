@@ -10,6 +10,7 @@ import type { PropKind } from "@/lib/world/contracts";
 import type { Cells } from "@/lib/world/ui/thumbs";
 import { createGrid, fillBox } from "@/lib/world/voxel/grid";
 import { Thumb } from "./build/Thumb";
+import { BlockSetArt, ThemeArt } from "./previews";
 
 /*
  * The pictures: voxel models where the thing is made of blocks, the avatar's own clothes where it is worn, and small
@@ -31,9 +32,31 @@ const PIXELS: Record<string, readonly string[]> = {
   gardener: ["..........", "...r..y...", "..rorywy..", "...r..y...", "..lg..gl..", "...lggl...", "....gg....", ".bbbbbbbb.", ".bddddddb.", "..bbbbbb.."],
   "ferry-keeper": ["....w.....", "....ww....", "....www...", "....wwww..", "....d.....", "bbbbbbbbbb", ".bddddddb.", "..bbbbbb..", "uutuutuutu", "tuutuutuut"],
   archivist: ["..wwwwww..", "..wkkkww..", "..wwwwww..", ".cwkkkkwc.", ".cwwwwwwc.", "rrrrrrrrrr", ".cwkkkwwc.", ".cwwwwwwc.", "cccccccccc", "..........."],
+  "wear:crown-flower": ["..........", "..........", ".r...y..r.", "rrr.yyyrrr", ".r...y..r.", ".lgglgglg.", "..llllll..", "..........", "..........", ".........."],
+  "wear:hat-explorer": ["..........", "...bbbb...", "..bbbbbb..", "..bbbbbb..", "..dddddd..", ".bbbbbbbb.", "bbbbbbbbbb", ".bb....bb.", "..........", ".........."],
+  "wear:cap-scholar": ["..........", "....nn....", "..nnnnnn..", "nnnnnnnnnn", "..nnnnnny.", "...nnnn.y.", "...nnnn.y.", ".......yyy", ".......y.y", ".........."],
+  "wear:headphones": ["..........", "...kkkk...", ".kk....kk.", ".k......k.", "kk......kk", "rr......rr", "rrr....rrr", "rrr....rrr", ".r......r.", ".........."],
+  "wear:scarf-star": ["..........", "..nnnnnn..", ".nnynnnnn.", ".nnnnnynn.", "..nnnnnn..", "......nn..", "......ny..", "......nn..", "......yn..", "......n.n."],
+  "wear:pack-books": ["..........", "..rrrrrr..", "..rwwwwr..", ".uuuuuuuu.", ".uwwwwwwu.", "gggggggggg", "gwwwwwwwwg", "....bb....", "....bb....", ".........."],
+  "wear:wings-paper": ["..........", "w........w", "ww......ww", "wcw....wcw", "wccw..wccw", "wcccwwcccw", ".wcccccw..", ".wcc..ccw.", "..ww..ww..", ".........."],
+  "wear:glider-sakura": ["..........", "....pp....", "..pprrpp..", ".prrrwrrp.", "prrwrrrrrp", "rr..dd..rr", "....dd....", "...d..d...", "..........", ".........."],
+  "wear:glider-paper": ["..........", ".........w", "......wwww", "...wwwwwc.", "wwwwwwcc..", "..wwccc...", "....cc....", "....c.....", "..........", ".........."],
+  "wear:glider-dusk": ["..........", "....yy....", "..yynnyy..", ".ynnnnnny.", "ynnnppnnny", "nn..dd..nn", "....dd....", "...d..d...", "..........", ".........."],
+  "wear:trail-petals": [".rr.......", ".rrr......", "..rr...pp.", ".......ppp", "....rr..p.", "....rrr...", ".pp.......", ".ppp...rr.", "..p....rrr", ".........."],
+  "wear:trail-stars": ["..y.......", ".yyy......", "..y....w..", "......www.", ".......w..", "...y......", "..yyy...y.", "...y...yyy", "........y.", ".........."],
+  "tool:mirror": ["..bbbbbb..", ".bttttttb.", ".btwttttb.", ".bwtttttb.", ".bttttwtb.", ".btttwttb.", ".bttttttb.", "..bbbbbb..", "....bb....", "...bbbb..."],
+  "tool:roller": ["..........", ".oooooooo.", ".oooooooos", ".oooooooos", ".........s", "....ssssss", "....s.....", "....d.....", "....d.....", "....d....."],
+  "good:candle": ["....o.....", "....oy....", "...oyyo...", "....yy....", "....k.....", "...wwww...", "...wcww...", "...wwww...", "..bbbbbb..", "...bbbb..."],
+  "good:streak-shield": ["..........", ".uuuuuuuu.", ".uttttttu.", ".utwwtttu.", ".utwttttu.", ".uttttttu.", "..uttttu..", "...uttu...", "....uu....", ".........."],
+  "good:warm-tea": ["...s..s...", "....s..s..", "...s..s...", "..........", ".wwwwwww..", ".wooooowww", ".wwwwwww.w", ".wwwwwwwww", "..wwwww...", "ssssssssss"],
+  "good:day-off": ["..k....k..", ".rrrrrrrr.", ".rrrrrrrr.", ".wwwwwwww.", ".wwwwwwgw.", ".wwwwwggw.", ".wgwwggww.", ".wggggwww.", ".wwggwwww.", ".wwwwwwww."],
+  "good:camera": ["..........", "...kkk....", ".kkkkkkkk.", ".kssssssk.", ".ksskkssy.", ".kskttksk.", ".kskttksk.", ".ksskkssk.", ".kkkkkkkk.", ".........."],
+  "good:sounds": ["..........", "....kkkkk.", "....k...k.", "....k...k.", "....k...k.", "....k...k.", ".kkkk.kkk.", "kkkkkkkkk.", ".kk...kk..", ".........."],
+  "good:desk-pet": ["..........", "......w...", ".....www..", "..........", "..gg......", ".gggg.gg..", "gkgggggggg", "ggggggggll", ".gg..gg...", "bbbbbbbbbb"],
   "pet:scarf-pet": ["..........", "..gggggg..", ".gg....gg.", ".g......g.", ".gg....gg.", "..gggggg..", "......gg..", "......gc..", "......gg..", "......c.c."],
   "pet:bell": ["....kk....", "...k..k...", "....yy....", "...yyyy...", "..ywyyyy..", "..ywyyyy..", "..yyyyyy..", ".yyyyyyyy.", ".oooooooo.", "....kk...."],
   "pet:ribbon-pet": ["..........", ".rr....rr.", ".rrr..rrr.", ".rrrrrrrr.", ".rrrddrrr.", ".rr.dd.rr.", "....rr....", "...r..r...", "..rr..rr..", ".........."],
+  study: ["..........", ".rrrrrrr..", ".rwwwwwr..", ".rwkkkwr..", ".rwwwwwryy", ".rwkkkwyww", ".rwwwwwywk", ".rrrrrrywk", ".cccccc.yy", ".........."],
   sylph: ["...yyyy...", ".yywwwwyy.", ".ywyyyyoy.", "ywyywwyyoy", "ywywyyyyoy", "ywyywwyyoy", "ywyyyywyoy", ".ywywwyoy.", ".yyooooyy.", "...yyyy..."],
   sylvie: ["....nnnn....", "..nnnnnnnn..", ".nnnnynnnnn.", ".nnnyyynnnn.", "nnnnnynnnnnn", "nnpiiiiiipnn", "npiiiiiiiipn", "npiitiiitipn", "npiiiiiiiipn", "nnpiiiiiipnn", ".nnppppppnn.", "nnnnwwwwnnnn"],
   "lamp-wick": ["....o.....", "....oy....", "...oyy....", "...oyyo...", "....yo....", "....k.....", "....k.....", "..bbbbb...", "..bdddb...", "..bbbbb..."],
@@ -51,7 +74,7 @@ const PIXELS: Record<string, readonly string[]> = {
 };
 
 export const Pixel = memo(function Pixel({ name, size }: { name: string; size?: number }) {
-  const rows = PIXELS[name] ?? PIXELS["lifted-word"];
+  const rows = PIXELS[name] ?? PIXELS.study;
   const wide = Math.max(...rows.map((row) => row.length));
   return (
     <svg viewBox={`0 0 ${wide} ${rows.length}`} width={size ?? "100%"} height={size ?? "100%"} shapeRendering="crispEdges" aria-hidden="true">
@@ -161,7 +184,7 @@ async function drawWear(id: string) {
 }
 
 function WearArt({ id }: { id: string }) {
-  const [, setReady] = useState(false);
+  const [ready, setReady] = useState(false);
   const art = drawn.get(id);
   useEffect(() => {
     if (drawn.has(id)) return;
@@ -174,17 +197,22 @@ function WearArt({ id }: { id: string }) {
       gone = true;
     };
   }, [id]);
-  return art ? (
+  // A piece with no model of its own yet is drawn by hand.
+  if (!art) return ready ? <Pixel name={id} /> : null;
+  return (
     <svg viewBox={art.view} width="100%" height="100%" aria-hidden="true">
       {art.faces.map((face, i) => <polygon key={i} points={face.points} fill={face.fill} stroke={face.fill} strokeWidth={0.4} strokeLinejoin="round" />)}
     </svg>
-  ) : null;
+  );
 }
 
 /** The picture of anything the Market sells or the story gives, by its catalogue id or keepsake id. */
 export function Art({ sku }: { sku: string }) {
   const kind = sku.split(":")[0];
   if (kind === "wear") return <WearArt id={sku} />;
+  if (kind === "theme" || kind === "unlock") return <ThemeArt sku={sku} />;
+  if (kind === "blocks") return <BlockSetArt sku={sku} />;
   if (kind === "material" || kind === "design" || kind === "prop") return <Thumb id={sku} cells={maker(sku)} />;
+  // Anything newer than this list is drawn as something for the desk.
   return <Pixel name={kind === "quest" || kind === "job" ? sku.slice(sku.indexOf(":") + 1) : sku} />;
 }

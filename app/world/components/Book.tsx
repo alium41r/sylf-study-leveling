@@ -49,7 +49,7 @@ interface BookProps {
 
 /** Two facing pages: what has been written on the left, the page itself on the right. One at a time on narrower screens. */
 export function Book({ engine, playerName, onClose, onPaid }: BookProps) {
-  const progress = useWorld(engine, (s) => s.progress);
+  const progress = useWorld(engine, (s) => s.story);
   const pet = useWorld(engine, (s) => s.pet.name);
   const promise = useWorld(engine, (s) => s.promise);
   const words: Words = { name: playerName, pet, promise };

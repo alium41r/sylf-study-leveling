@@ -2,23 +2,24 @@
 
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
-import { Button, CardGroup, Disclosure, Field, Segmented, TextField } from "@/app/components/aloft/ui";
+import { Button, CardGroup, Disclosure, ChipGroup, Field, TextField } from "@/app/components/aloft/ui";
 import { BOOT_COLOURS, EYE_COLOURS, HAIR_COLOURS, HAIR_STYLES, SKIN_TONES, TRIM_COLOURS, TROUSER_COLOURS, TUNIC_COLOURS, type LookOption } from "@/lib/world/actors/looks";
 import { ISLAND_NAMES, type AvatarLook, type WearSlot, type WorldEngine, type WorldPlace } from "@/lib/world/contracts";
 import { DOC_LIMITS } from "@/lib/world/doc";
-import { MARKET, WEARABLES } from "@/lib/world/market/catalog";
+import { MARKET, maxQuantityOf, WEARABLES } from "@/lib/world/market/catalog";
 import { CHAPTERS } from "@/lib/world/story/chapters";
 import { fill } from "@/lib/world/story/progress";
 import { hex } from "@/lib/world/ui/build";
 import { useWorld } from "../useWorld";
 import { Art } from "./Art";
+import { Candle } from "./Candle";
 import { rankPages } from "./Book";
 import { Sheet, Swatch, Tool } from "./kit";
 import styles from "../story.module.css";
 
-type Tab = "you" | "pet" | "keepsakes" | "designs";
-const TABS: { value: Tab; label: string }[] = [{ value: "you", label: "You" }, { value: "pet", label: "Pet" }, { value: "keepsakes", label: "Keepsakes" }, { value: "designs", label: "Designs" }];
-const SLOTS: readonly { slot: WearSlot; label: string }[] = [{ slot: "head", label: "Head" }, { slot: "neck", label: "Neck" }, { slot: "back", label: "Back" }];
+type Tab = "you" | "pet" | "supplies" | "keepsakes" | "designs";
+const TABS: { value: Tab; label: string }[] = [{ value: "you", label: "You" }, { value: "pet", label: "Pet" }, { value: "supplies", label: "Supplies" }, { value: "keepsakes", label: "Keepsakes" }, { value: "designs", label: "Designs" }];
+const SLOTS: readonly { slot: WearSlot; label: string }[] = [{ slot: "head", label: "Head" }, { slot: "neck", label: "Neck" }, { slot: "back", label: "Back" }, { slot: "glider", label: "Glider" }, { slot: "trail", label: "Trail" }];
 const COLOURS: readonly { key: keyof AvatarLook; label: string; options: readonly LookOption[] }[] = [
   { key: "tunic", label: "Tunic", options: TUNIC_COLOURS },
   { key: "trim", label: "Trim", options: TRIM_COLOURS },
@@ -35,10 +36,11 @@ interface LockerProps { engine: WorldEngine; playerName: string; onClose: () => 
 export function Locker({ engine, playerName, onClose, onPlace }: LockerProps) {
   const [tab, setTab] = useState<Tab>("you");
   return (
-    <Sheet title="Locker" side="right" onClose={onClose}>
-      <Segmented className={styles.tabs} label="Part of the locker" value={tab} options={TABS} onChange={setTab} />
+    <Sheet title="Locker" side="right" onClose={onClose} className={styles.locker}>
+      <ChipGroup className={styles.tabs} label="Part of the locker" value={tab} options={TABS} onChange={setTab} />
       {tab === "you" ? <You engine={engine} onMarket={() => onPlace("market")} />
         : tab === "pet" ? <PetTab engine={engine} onMarket={() => onPlace("market")} />
+        : tab === "supplies" ? <Supplies engine={engine} onMarket={() => onPlace("market")} />
         : tab === "keepsakes" ? <Keepsakes engine={engine} playerName={playerName} />
         : <Designs engine={engine} />}
     </Sheet>
@@ -66,7 +68,7 @@ function Head({ style, hair, skin }: { style: number; hair: number; skin: number
 function You({ engine, onMarket }: { engine: WorldEngine; onMarket: () => void }) {
   const look = useWorld(engine, (s) => s.avatar);
   const wear = useWorld(engine, (s) => s.wear);
-  const owned = useWorld(engine, (s) => s.progress.owned);
+  const owned = useWorld(engine, (s) => s.story.owned);
   const sold = new Set(MARKET.map((item) => item.sku));
   return (
     <>
@@ -127,7 +129,7 @@ function You({ engine, onMarket }: { engine: WorldEngine; onMarket: () => void }
 function PetTab({ engine, onMarket }: { engine: WorldEngine; onMarket: () => void }) {
   const pet = useWorld(engine, (s) => s.pet);
   const island = useWorld(engine, (s) => s.name);
-  const owned = useWorld(engine, (s) => s.progress.owned);
+  const owned = useWorld(engine, (s) => s.story.owned);
   const things = MARKET.filter((item) => item.group === "pet");
   const where = pet.at ? (pet.at.island === "home" ? "your island" : ISLAND_NAMES[pet.at.island]) : null;
   return (
@@ -162,8 +164,26 @@ function PetTab({ engine, onMarket }: { engine: WorldEngine; onMarket: () => voi
   );
 }
 
+function Supplies({ engine, onMarket }: { engine: WorldEngine; onMarket: () => void }) {
+  const stock = useWorld(engine, (s) => s.story.stock);
+  return (
+    <>
+      <ul className={styles.keeps}>
+        {MARKET.filter((item) => item.gives.supply).map((item) => (
+          <li key={item.sku}>
+            <span className={styles.keepsakeArt}><Art sku={item.sku} /></span>
+            <span><b>{item.name}</b><small><span data-instrument>{stock?.[item.gives.supply!] ?? 0}</span> of <span data-instrument>{maxQuantityOf(item)}</span>. {item.where}.</small></span>
+          </li>
+        ))}
+      </ul>
+      <Candle engine={engine} />
+      <Button size="small" variant="ghost" onClick={onMarket}>Get more in the Market</Button>
+    </>
+  );
+}
+
 function Keepsakes({ engine, playerName }: { engine: WorldEngine; playerName: string }) {
-  const progress = useWorld(engine, (s) => s.progress);
+  const progress = useWorld(engine, (s) => s.story);
   const pet = useWorld(engine, (s) => s.pet.name);
   const words = { name: playerName, pet, promise: "" };
   const mine = [...CHAPTERS.filter((chapter) => chapter.number < progress.chapter), ...rankPages(progress)].map((entry) => entry.keepsake);

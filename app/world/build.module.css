@@ -320,6 +320,10 @@
   padding: 0 5px;
   white-space: nowrap;
 }
+/* The Market's tools add a control or two; the price beside them must never be cut off for it. */
+.line[data-tools] {
+  max-width: min(calc(var(--line-w) + 140px), calc(100vw - 2 * var(--edge)));
+}
 .value {
   display: inline-flex;
   align-items: center;
@@ -409,6 +413,64 @@
 }
 .sizes output {
   text-align: center;
+}
+.value[aria-pressed="true"] {
+  border-color: var(--aloft-accent-line);
+  background: var(--aloft-accent-wash);
+}
+/* Sold in the Market: listed, never shouted. */
+.sold {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--aloft-line);
+  list-style: none;
+}
+.sold:empty {
+  display: none;
+}
+.sold button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--aloft-radius-xs);
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--aloft-type-caption-size);
+  text-align: left;
+  cursor: pointer;
+}
+.sold button:hover {
+  background: var(--aloft-hover);
+}
+.sold small {
+  margin-left: auto;
+}
+.soldCard {
+  border-style: dashed;
+  color: var(--text-secondary);
+}
+.soldMark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.cardPicture > .chips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.chips i {
+  width: 11px;
+  height: 22px;
+  border: 1px solid var(--aloft-line-strong);
+  border-radius: var(--aloft-radius-xs);
 }
 .popSlider {
   width: 220px;

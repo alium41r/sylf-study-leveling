@@ -5,7 +5,8 @@
 
 export type WorldSound =
   | "step-grass" | "step-stone" | "step-wood" | "jump" | "land" | "glide-open" | "place" | "remove" | "paint" | "rotate"
-  | "invalid" | "step-complete" | "echo" | "ui" | "dragon" | "column" | "splash";
+  | "invalid" | "step-complete" | "echo" | "ui" | "dragon" | "column" | "splash"
+  | "page" | "appear" | "lamp" | "buy" | "chapter";
 
 export interface AmbienceFrame {
   /** 0 by day, 1 at full night. */
@@ -85,6 +86,10 @@ const RECIPES = {
   dragon: { wave: "sine", from: 1200, to: 1700, dur: 0.12, gain: 0.018, attack: 0.01 },
   column: { wave: "sine", from: 220, to: 440, dur: 1, gain: 0.02, attack: 0.25, noise: { filter: "bandpass", freq: 500, q: 0.8, gain: 0.012 } },
   splash: { wave: "sine", from: 300, to: 150, dur: 0.14, gain: 0.02, attack: 0.003, noise: { filter: "bandpass", freq: 1800, q: 0.9, gain: 0.05 } },
+  page: { wave: "sine", from: 300, to: 260, dur: 0.18, gain: 0.004, attack: 0.03, noise: { filter: "bandpass", freq: 2600, q: 0.7, gain: 0.03 } },
+  appear: { wave: "sine", from: 660, to: 1320, dur: 1.1, gain: 0.02, attack: 0.3, noise: { filter: "highpass", freq: 5000, q: 0.5, gain: 0.006 } },
+  lamp: { wave: "sine", from: 370, to: 560, dur: 0.6, gain: 0.02, attack: 0.08 },
+  buy: { wave: "triangle", from: 780, to: 1175, dur: 0.18, gain: 0.03, attack: 0.004 },
 } satisfies Record<string, Recipe>;
 
 type RecipeSound = keyof typeof RECIPES;
@@ -300,6 +305,13 @@ export function createWorldAudio(): WorldAudio {
       if (!claim(now, 0.4)) return;
       tone(g, WOOD_NOTE_LOW, now, g.sfx);
       tone(g, WOOD_NOTE_HIGH, now + 0.11, g.sfx);
+      return;
+    }
+    if (sound === "chapter") {
+      if (!claim(now, BELL_DURATION)) return;
+      // Two bells, the second a fifth up.
+      for (const [freq, gain] of BELL_PARTIALS) bell(g, freq, gain * 0.04, now);
+      for (const [freq, gain] of BELL_PARTIALS) bell(g, freq * 1.5, gain * 0.03, now + 0.28);
       return;
     }
     const rec: Recipe = RECIPES[sound as RecipeSound];

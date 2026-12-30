@@ -4,24 +4,40 @@ import { useState } from "react";
 import { Lock, Minus, Plus } from "lucide-react";
 import { Button, CardGroup, ChipGroup, ProgressBar } from "@/app/components/aloft/ui";
 import type { WorldEngine, WorldPaid, WorldProgress } from "@/lib/world/contracts";
-import { isFree, MARKET, MAX_QUANTITY, type MarketGroup, type MarketItem } from "@/lib/world/market/catalog";
+import { isFree, MARKET, maxQuantityOf, type MarketItem } from "@/lib/world/market/catalog";
 import { JOBS } from "@/lib/world/story/jobs";
 import { SIDE_QUESTS } from "@/lib/world/story/sidequests";
 import type { Job } from "@/lib/world/story/types";
 import { useWorld } from "../useWorld";
 import { Art, cottageNeeds, Pixel } from "./Art";
+import { Candle, goodsChanged } from "./Candle";
+import { PREVIEWS } from "./previews";
 import { Sheet } from "./kit";
 import { count, itemName, paidLines, tasksWith, useAction, type Words } from "./story";
 import { daysLeft } from "./StoryCard";
 import styles from "../story.module.css";
 
-type Group = "materials" | "plans" | "clothes" | "pet" | "quests" | "jobs";
-const GROUPS: { value: Group; label: string }[] = [
-  { value: "materials", label: "Materials" }, { value: "plans", label: "Plans and furniture" }, { value: "clothes", label: "Clothes" },
-  { value: "pet", label: "Pet" }, { value: "quests", label: "Side quests" }, { value: "jobs", label: "Jobs" },
+/** The shelves, in order. Each holds whatever the catalogue has in its groups, and one with nothing on it is not shown. */
+const SHELVES: readonly { id: string; label: string; groups: readonly string[] }[] = [
+  { id: "studies", label: "For your studies", groups: ["studies"] },
+  { id: "materials", label: "Materials", groups: ["materials"] },
+  { id: "building", label: "Tools and blocks", groups: ["tools", "blocks"] },
+  { id: "plans", label: "Plans and furniture", groups: ["designs", "furniture"] },
+  { id: "clothes", label: "Clothes", groups: ["clothes"] },
+  { id: "flight", label: "Gliders and trails", groups: ["flight"] },
+  { id: "pet", label: "Pet", groups: ["pet"] },
+  { id: "quests", label: "Side quests", groups: ["quests"] },
+  { id: "jobs", label: "Jobs", groups: [] },
 ];
-const SHELVES: Record<Exclude<Group, "jobs">, readonly MarketGroup[]> = {
-  materials: ["materials"], plans: ["designs", "furniture"], clothes: ["clothes"], pet: ["pet"], quests: ["quests"],
+const stocked = (catalogue: readonly MarketItem[]) =>
+  SHELVES.filter((shelf) => !shelf.groups.length || catalogue.some((item) => shelf.groups.includes(item.group)));
+
+/** How many of a supply are in stock. Null for anything else. */
+const held = (progress: WorldProgress, item: MarketItem): number | null => (item.gives.supply ? progress.stock?.[item.gives.supply] ?? 0 : null);
+/** Where to find a thing that is bought once, after it is. */
+const kept: Partial<Record<string, string>> = {
+  tools: "Ready in Build Mode.", blocks: "In Build Mode, with the other blocks.", designs: "Ready in Build Mode.", furniture: "Ready in Build Mode.",
+  clothes: "In your Locker.", flight: "In your Locker.", pet: "In your Locker.", studies: "Yours to keep.",
 };
 
 /** Each level pays this much times its number, which is where most Sylph comes from. */
@@ -30,18 +46,27 @@ const nextPay = (level: number) => 300 * (level + 1);
 interface MarketProps {
   engine: WorldEngine;
   playerName: string;
+  /** Open on this thing, when a link asked for it. */
+  item?: string | null;
   onClose: () => void;
   onPaid: (title: string, paid: WorldPaid) => void;
 }
 
-export function Market({ engine, playerName, onClose, onPaid }: MarketProps) {
-  const progress = useWorld(engine, (s) => s.progress);
-  const [group, setGroup] = useState<Group>("materials");
-  const [picks, setPicks] = useState<Partial<Record<Group, string>>>({});
-  const items = group === "jobs" ? [] : MARKET.filter((item) => SHELVES[group].includes(item.group));
+export function Market({ engine, playerName, item: asked, onClose, onPaid }: MarketProps) {
+  const progress = useWorld(engine, (s) => s.story);
+  const shelves = stocked(MARKET);
+  const [first] = useState(() => {
+    const wanted = asked ? MARKET.find((entry) => entry.sku === asked) : undefined;
+    const home = wanted && shelves.find((shelf) => shelf.groups.includes(wanted.group));
+    return home ? { group: home.id, picks: { [home.id]: wanted.sku } } : { group: shelves[0].id, picks: {} };
+  });
+  const [group, setGroup] = useState(first.group);
+  const [picks, setPicks] = useState<Record<string, string>>(first.picks);
+  const shelf = shelves.find((entry) => entry.id === group)!;
+  const items = MARKET.filter((item) => shelf.groups.includes(item.group));
   const running = progress.job?.id;
   const ids = group === "jobs" ? JOBS.map((job) => job.id) : items.map((item) => item.sku);
-  const chosen = ids.includes(picks[group]!) ? picks[group]! : group === "jobs" && running ? running : ids[0];
+  const chosen = ids.includes(picks[group]) ? picks[group] : group === "jobs" && running ? running : ids[0];
   const item = items.find((entry) => entry.sku === chosen);
   const job = group === "jobs" ? JOBS.find((entry) => entry.id === chosen) : undefined;
   const pick = (id: string) => setPicks({ ...picks, [group]: id });
@@ -53,7 +78,7 @@ export function Market({ engine, playerName, onClose, onPaid }: MarketProps) {
         <p><b data-instrument aria-live="polite">{count(progress.sylph)}</b> Sylph</p>
         <small>Level <span data-instrument>{progress.level}</span> pays for itself: the next one brings <span data-instrument>{count(nextPay(progress.level))}</span>.</small>
       </div>
-      <ChipGroup className={styles.groups} label="Shelf" value={group} options={GROUPS} onChange={setGroup} />
+      <ChipGroup className={styles.groups} label="Shelf" value={group} options={shelves.map((entry) => ({ value: entry.id, label: entry.label }))} onChange={setGroup} />
       <div className={styles.shop}>
         <div className={styles.shelf}>
           {group === "jobs" ? (
@@ -73,7 +98,7 @@ export function Market({ engine, playerName, onClose, onPaid }: MarketProps) {
                 );
               }} />
           ) : (
-            <CardGroup className={styles.wares} label={GROUPS.find((entry) => entry.value === group)!.label} value={chosen} onChange={pick}
+            <CardGroup className={styles.wares} label={shelf.label} value={chosen} onChange={pick}
               options={items.map((entry) => ({ value: entry.sku, label: entry.name }))}
               render={(option) => {
                 const entry = items.find((found) => found.sku === option.value)!;
@@ -100,10 +125,12 @@ const owns = (progress: WorldProgress, item: MarketItem) => item.once && (isFree
 
 function Price({ item, progress }: { item: MarketItem; progress: WorldProgress }) {
   if (owns(progress, item)) return <span className={styles.price}><em>Owned</em></span>;
+  const have = held(progress, item);
   if (progress.level < item.level) return <span className={styles.price}><Lock size={12} aria-hidden="true" />Level <span data-instrument>{item.level}</span></span>;
   return (
     <span className={styles.price} data-short={item.price > progress.sylph || undefined}>
       <span className={styles.coin}><Pixel name="sylph" /></span><span data-instrument>{count(item.price)}</span>
+      {have ? <em>You have <span data-instrument>{have}</span></em> : null}
     </span>
   );
 }
@@ -124,22 +151,40 @@ function Goods({ engine, item, progress, playerName, onPaid }: { engine: WorldEn
   const [bought, setBought] = useState("");
   const action = useAction();
   const material = item.group === "materials" ? (item.sku.slice(9) as "earth" | "timber" | "stone" | "lumen") : null;
-  const total = item.price * (material ? quantity : 1);
-  const gets = material ? (item.gives.bag![material] ?? 0) * quantity : 0;
+
   const quest = item.group === "quests" ? SIDE_QUESTS.find((entry) => `quest:${entry.id}` === item.sku) : undefined;
   const owned = owns(progress, item);
+  const have = held(progress, item);
+  const most = maxQuantityOf(item) - (have ?? 0);
+  const full = have !== null && most <= 0;
+  const many = material || have !== null;
+  const amount = many ? Math.max(1, Math.min(quantity, most)) : 1;
+  const total = item.price * amount;
+  const gets = material ? (item.gives.bag![material] ?? 0) * amount : 0;
 
   const buy = async () => {
     setBought("");
-    const result = await action.run("buy", () => engine.buy(item.sku, material ? quantity : 1));
-    if (result) setBought(`${material ? `${count(gets)} ${material}` : item.name} is yours. ${count(total)} Sylph spent.`);
+    const result = await action.run("buy", () => engine.buy(item.sku, amount));
+    if (!result) return;
+    goodsChanged();
+    setBought(`${material ? `${count(gets)} ${material}` : amount > 1 ? `${amount} of ${item.name}` : item.name} is yours. ${count(total)} Sylph spent.`);
   };
 
   return (
     <>
-      <span className={styles.preview}><Art sku={item.sku} /></span>
+      <span className={styles.preview}>{PREVIEWS[item.sku] ?? <Art sku={item.sku} />}</span>
       <h3>{item.name}</h3>
       <p>{item.about}</p>
+      {item.where ? <p className={styles.where}><b>Where you use it</b>{item.where}</p> : null}
+      {have !== null ? <p className={styles.hint}>You have <span data-instrument>{have}</span> of <span data-instrument>{maxQuantityOf(item)}</span>.</p> : null}
+      {item.sku === "good:candle" ? <Candle engine={engine} /> : null}
+      {have !== null && most > 1 ? (
+        <div className={styles.stepper} role="group" aria-label="How many">
+          <Button aria-label="Fewer" disabled={amount <= 1} onClick={() => setQuantity(amount - 1)} icon={<Minus aria-hidden="true" />} />
+          <span aria-live="polite"><b data-instrument>{amount}</b> to buy</span>
+          <Button aria-label="More" disabled={amount >= most} onClick={() => setQuantity(amount + 1)} icon={<Plus aria-hidden="true" />} />
+        </div>
+      ) : null}
       {material ? (
         <>
           <dl className={styles.facts}>
@@ -149,14 +194,15 @@ function Goods({ engine, item, progress, playerName, onPaid }: { engine: WorldEn
           <div className={styles.stepper} role="group" aria-label="How many">
             <Button aria-label="Fewer" disabled={quantity <= 1} onClick={() => setQuantity(quantity - 1)} icon={<Minus aria-hidden="true" />} />
             <span aria-live="polite"><b data-instrument>{count(gets)}</b> {material}</span>
-            <Button aria-label="More" disabled={quantity >= MAX_QUANTITY} onClick={() => setQuantity(quantity + 1)} icon={<Plus aria-hidden="true" />} />
+            <Button aria-label="More" disabled={quantity >= maxQuantityOf(item)} onClick={() => setQuantity(quantity + 1)} icon={<Plus aria-hidden="true" />} />
           </div>
         </>
       ) : null}
       {quest ? <Quest engine={engine} quest={quest} progress={progress} words={{ name: playerName, pet: "", promise: "" }} onPaid={onPaid} /> : null}
-      {item.group === "designs" || item.group === "furniture" ? <p className={styles.hint}>{owned ? "Open in Build Mode." : "Bought once. Building it still takes materials."}</p> : null}
-      {item.group === "clothes" || item.group === "pet" ? (owned ? <p className={styles.hint}>In your Locker.</p> : null) : null}
-      {owned ? null : progress.level < item.level ? (
+      {owned && kept[item.group] ? <p className={styles.hint}>{kept[item.group]}</p> : null}
+      {!owned && (item.group === "designs" || item.group === "furniture" || item.group === "blocks") ? <p className={styles.hint}>Bought once. Building with it still takes materials.</p> : null}
+      {full ? <p className={styles.hint}>That is all you can keep for now.</p> : null}
+      {owned || full ? null : progress.level < item.level ? (
         <p className={styles.short}><Lock size={14} aria-hidden="true" /> Sold from level <span data-instrument>{item.level}</span>. You are level <span data-instrument>{progress.level}</span>.</p>
       ) : (
         <>

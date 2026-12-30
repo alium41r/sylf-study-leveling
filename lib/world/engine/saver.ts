@@ -18,6 +18,8 @@ export interface SaverOptions {
   send(doc: WorldDoc, revision: number): Promise<SaveOutcome>;
   onState(state: SaveState): void;
   onOverBudget?(missing: Partial<Bag>): void;
+  /** Takes what is not owned out of the working copy. False when there was nothing to take out, which stops the retries. */
+  onNotOwned?(items: string[]): boolean;
 }
 
 interface Saver {
@@ -112,6 +114,13 @@ export function createSaver(options: SaverOptions): Saver {
     if (outcome.status === "conflict") {
       theirs = { doc: outcome.doc, revision: outcome.revision };
       return set("conflict");
+    }
+    if (outcome.status === "not-owned") {
+      if (!options.onNotOwned?.(outcome.items)) return set("failed");
+      version++;
+      set("unsaved");
+      keep();
+      return plan();
     }
     if (outcome.status === "over-budget") {
       options.onOverBudget?.(outcome.missing);

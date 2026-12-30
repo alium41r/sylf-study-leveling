@@ -3,7 +3,7 @@ import styles from "../world.module.css";
 
 const CONTROLS: readonly [string[], string][] = [
   [["W", "A", "S", "D"], "Move"], [["Shift"], "Run"], [["Space"], "Jump, hold to glide"], [["Drag"], "Look around"],
-  [["E"], "Interact"], [["M"], "Map"], [["J"], "Book"], [["K"], "Market"], [["L"], "Locker"], [["Esc"], "Menu"],
+  [["E"], "Interact"], [["M"], "Map"], [["J"], "Book"], [["K"], "Market"], [["L"], "Locker"], [["P"], "Camera, once you have one"], [["Esc"], "Menu"],
   [["B"], "Build, on your island"], [["1", "7"], "Build slots"], [["C"], "All pieces"], [["R"], "Rotate"],
   [["X"], "Remove"], [["F"], "Frame"], [["H"], "Hide interface"], [["Ctrl", "Z"], "Undo"],
 ];

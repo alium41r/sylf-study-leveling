@@ -106,10 +106,12 @@ const hoodKeeper = head((p) => {
   // The point droops behind instead of standing up.
   p.box(-0.1, 1.82, 0.3, 0.1, 1.9, 0.36, fold);
   p.box(-0.055, 1.75, 0.34, 0.055, 1.84, 0.39, fold);
-  // Sides and back close right down to the mantle, so no hair shows.
-  pair(p, 0.245, 1.38, -0.19, 0.295, 1.81, 0.25, cloth);
-  pair(p, 0.2, 1.35, 0.245, 0.272, 1.81, 0.285, cloth);
-  p.box(-0.21, 1.33, 0.253, 0.21, 1.81, 0.32, cloth);
+  // Sides and back close right down to the mantle, so no hair shows. The back swells in two steps and tucks in at
+  // the nape, so it is round from behind and not a flat wall.
+  pair(p, 0.245, 1.38, -0.19, 0.295, 1.79, 0.19, cloth);
+  pair(p, 0.215, 1.35, 0.185, 0.265, 1.79, 0.255, cloth);
+  p.box(-0.22, 1.33, 0.253, 0.22, 1.81, 0.285, cloth);
+  p.box(-0.165, 1.43, 0.28, 0.165, 1.79, 0.325, cloth);
   // A warm gold edge arching round the face, drawn to a soft peak over the brow.
   p.box(-0.075, 1.875, -0.285, 0.075, 1.915, -0.215, cloth);
   p.box(-0.075, 1.862, -0.295, 0.075, 1.89, -0.262, GOLD);

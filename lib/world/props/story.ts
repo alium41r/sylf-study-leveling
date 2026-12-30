@@ -75,11 +75,11 @@ export function storyBook(): VoxelGrid {
   box(s, -6, 11, -4, -5, 13, 4, B.slate);
   // Worn gold bands round the spine and corners at the other edge.
   for (const z of [-3, 1]) {
-    box(s, -6, 10, z, -5, 14, z + 2, B.goldwood);
-    box(s, -5, 13, z, -4, 14, z + 2, B.goldwood);
+    box(s, -6, 10, z, -5, 14, z + 2, B.amber);
+    box(s, -5, 13, z, -4, 14, z + 2, B.amber);
   }
   for (const z of [-4, 3]) {
-    box(s, 4, 13, z, 6, 14, z + 1, B.goldwood);
+    box(s, 4, 13, z, 6, 14, z + 1, B.amber);
     box(s, 5, 13, z < 0 ? -3 : 2, 6, 14, z < 0 ? -2 : 3, B.gold);
   }
   // The name plate, still blank.

@@ -274,7 +274,7 @@ export interface WorldUiState {
   /** The pet is in reach and was asked for: its card is open beside it. */
   petCard: boolean;
   /** The server's word, with deeds and echoes since the last save already added to the tasks. */
-  progress: WorldProgress;
+  story: WorldProgress;
   scene: StoryScene | null;
   /** A purchase or payment is waiting for its answer. */
   busy: boolean;

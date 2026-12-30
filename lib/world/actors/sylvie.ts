@@ -116,7 +116,11 @@ function moonAttribute(geometry: THREE.BufferGeometry): void {
   const colour = geometry.getAttribute("color");
   const moon = new Float32Array(colour.count);
   for (let i = 0; i < colour.count; i++) {
-    const match = shades.find((shade) => Math.abs(shade.colour.r - colour.getX(i)) + Math.abs(shade.colour.g - colour.getY(i)) + Math.abs(shade.colour.b - colour.getZ(i)) < 0.01);
+    // Boxes and undersides are toned a little darker, so compare the hue and not the exact value.
+    const r = colour.getX(i) || 1;
+    const match = shades.find(
+      (shade) => Math.abs(colour.getY(i) / r - shade.colour.g / shade.colour.r) + Math.abs(colour.getZ(i) / r - shade.colour.b / shade.colour.r) < 0.004,
+    );
     moon[i] = match?.strength ?? 0;
   }
   geometry.setAttribute("moon", new THREE.BufferAttribute(moon, 1));

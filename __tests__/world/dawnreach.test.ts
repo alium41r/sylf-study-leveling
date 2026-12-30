@@ -175,7 +175,11 @@ describe("Dawnreach", () => {
   it("has nothing floating", () => {
     const deep = Math.round((-3.5 - terrain.origin.y) / terrain.cell);
     expect(loose(terrain, (x, y, z) => y === deep && !!terrain.data[indexOf(terrain, x, y, z)])).toBe(0);
-    for (const grid of island.grids.slice(1)) {
+    // The far islet hangs in the air by design, but it must be one piece of rock.
+    const islet = island.grids.find((grid) => grid.id === "dawnreach-far-islet")!;
+    const heart = Math.round((-3.5 - islet.origin.y) / islet.cell);
+    expect(loose(islet, (x, y, z) => y === heart && !!islet.data[indexOf(islet, x, y, z)])).toBe(0);
+    for (const grid of island.grids.slice(1).filter((entry) => entry !== islet)) {
       const touches = (x: number, y: number, z: number) => {
         const wx = grid.origin.x + (x + 0.5) * grid.cell;
         const wy = grid.origin.y + (y + 0.5) * grid.cell;

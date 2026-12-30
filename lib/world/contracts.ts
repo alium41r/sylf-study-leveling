@@ -6,6 +6,7 @@
  */
 import type { StoryLine } from "./story/types";
 import type { ResourceId } from "./blocks";
+import type { SupplyId, WorldGoods } from "./market/goods";
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Rot = 0 | 1 | 2 | 3; // quarter turns, counter-clockwise seen from above (three.js +y rotation of rot * PI/2)
@@ -131,7 +132,7 @@ export interface WorldPlayer { name: string; level: number; rank: string; studyM
 
 /* ── Progress: kept by the server, never by the saved island ────────────── */
 
-export type WearSlot = "head" | "neck" | "back";
+export type WearSlot = "head" | "neck" | "back" | "glider" | "trail";
 /** What the avatar has on, as catalogue ids such as "wear:hat-straw". Null is nothing. */
 export type Wear = Record<WearSlot, string | null>;
 
@@ -169,6 +170,9 @@ export interface WorldProgress {
   questsDone: string[];
   job: JobProgress | null;
   jobsDone: number;
+  /** Supplies in stock and the burning candle; see market/goods.ts. */
+  stock: Record<SupplyId, number>;
+  candle: WorldGoods["candle"];
 }
 /** What was just paid, for the interface to celebrate. */
 export interface WorldPaid { xp: number; sylph: number; bag: Partial<Bag>; items: string[]; levelsGained: number; didRankUp: boolean }
@@ -309,6 +313,10 @@ export interface WorldEngine {
   setAvatar(look: AvatarLook): void;
   rename(patch: { island?: string; pet?: string }): void;
   setWear(slot: WearSlot, item: string | null): void;
+  /** Lights a candle from the stock. */
+  lightCandle(): Promise<ActionResult>;
+  /** What the person sees now, without the interface, at 1920 by 1080 or the nearest the screen allows. Null if it cannot be taken. */
+  takePhoto(): Promise<Blob | null>;
   /** Puts one of the pet's things on it, or takes it off. */
   setPetWear(item: string, on: boolean): void;
   /** "call" brings it here from wherever it is, following. "sit" is where it stands. */

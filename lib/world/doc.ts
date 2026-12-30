@@ -74,7 +74,7 @@ export function defaultDoc(name: string): WorldDoc {
     pet: { kind: "dragon", name: DEFAULT_PET, mode: "home", at: null, wear: [] },
     echoes: [],
     guide: [],
-    wear: { head: null, neck: null, back: null },
+    wear: { head: null, neck: null, back: null, glider: null, trail: null },
     promise: "",
     letter: "",
   };
@@ -199,7 +199,7 @@ function known(raw: unknown, ids: ReadonlySet<string>): string[] {
 function parseWear(value: unknown): Wear {
   const raw = isRecord(value) ? value : {};
   const worn = (slot: WearSlot) => WEARABLES.find((entry) => entry.slot === slot && entry.id === raw[slot])?.id ?? null;
-  return { head: worn("head"), neck: worn("neck"), back: worn("back") };
+  return { head: worn("head"), neck: worn("neck"), back: worn("back"), glider: worn("glider"), trail: worn("trail") };
 }
 
 /** Where a pet was told to sit. Null unless it is a real place on a known island. */

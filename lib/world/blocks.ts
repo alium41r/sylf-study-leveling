@@ -72,6 +72,19 @@ export const B = {
   window: block(80, "window", "Paper window", 0xffd58a, "lumen", { glow: true, grain: 0.05 }),
   lantern: block(81, "lantern", "Lantern glass", 0xffc65e, "lumen", { glow: true, grain: 0 }),
   magic: block(82, "magic", "Sky glass", 0x9ed5cf, "lumen", { glow: true, grain: 0.1 }),
+  // Sets sold in the Market (market/catalog.ts, BLOCK_SETS)
+  marble: block(96, "marble", "White marble", 0xeceae6, "stone", { grain: 0.35 }),
+  marbleDark: block(97, "marble-dark", "Dark marble", 0x3b3f4a, "stone", { grain: 0.35 }),
+  brass: block(98, "brass", "Brass", 0xc79a3e, "stone", { grain: 0.15 }),
+  seaGlass: block(99, "sea-glass", "Sea glass", 0x7cc7b8, "stone", { grain: 0.2 }),
+  coral: block(100, "coral", "Coral", 0xe9836b, "earth", { grain: 0.6 }),
+  driftwood: block(101, "driftwood", "Driftwood", 0xb3a48f, "timber", { grain: 0.7 }),
+  terracotta: block(102, "terracotta", "Terracotta", 0xc96f4a, "earth", { grain: 0.3 }),
+  lavender: block(103, "lavender", "Lavender", 0x9b86cf, "earth", { grain: 0.6 }),
+  ivy: block(104, "ivy", "Ivy", 0x2f6b4a, "earth", { grain: 0.7 }),
+  midnight: block(105, "midnight", "Midnight stone", 0x1f2747, "stone", { grain: 0.4 }),
+  starGlass: block(106, "star-glass", "Star glass", 0xbcd4ff, "lumen", { glow: true, grain: 0.1 }),
+  moonstone: block(107, "moonstone", "Moonstone", 0xc9cfe6, "stone", { grain: 0.35 }),
 } as const;
 
 export const BLOCKS: readonly (BlockDef | undefined)[] = list;

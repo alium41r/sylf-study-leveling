@@ -101,7 +101,7 @@ describe("saved island", () => {
     expect(doc.promise.length).toBeLessThanOrEqual(PROMISE_LIMIT);
     expect(doc.letter.startsWith("Dear you,\n\nkeep going.")).toBe(true);
     expect(doc.letter.length).toBeLessThanOrEqual(LETTER_LIMIT);
-    expect(doc.wear).toEqual({ head: "wear:hat-straw", neck: null, back: null });
+    expect(doc.wear).toEqual({ head: "wear:hat-straw", neck: null, back: null, glider: null, trail: null });
     expect(parseWorldDoc(JSON.parse(JSON.stringify(doc)))!.doc).toEqual(doc);
   });
 });

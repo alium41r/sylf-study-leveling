@@ -54,7 +54,8 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCa
   const take = (wanted: boolean) => wanted && !held && room-- > 0;
   const stepsOpen = take(open && story.wanted && !covered);
   const saying = useMoment(toast?.id ?? null, 5000, take);
-  const changed = useChanged(spell(bag), take);
+  // Waits for an open panel to close: the card would be half hidden behind it.
+  const changed = useChanged(spell(bag), (fresh) => take(fresh && !covered));
   const arriving = useMoment(island, 3000, take);
   const stepsShown = stepsOpen || take(!open && story.wanted && !covered);
 

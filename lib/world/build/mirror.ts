@@ -21,6 +21,20 @@ export function mirrorAt(grid: VoxelGrid, axis: Mirror["axis"], point: Vec3, sna
 /** Where a new line goes when nothing has been aimed at: the middle of the island. */
 export const middleAt = (grid: VoxelGrid, axis: Mirror["axis"]): number => (axis === "x" ? grid.nx : grid.nz) - 1;
 
+/**
+ * The top of the first block under a point, and whether that block touches it. Null where there is only sky.
+ * The small margin lets an object stand on a surface that is not on a whole cell.
+ */
+function footing(grid: VoxelGrid, prop: PlacedProp): { y: number; touching: boolean } | null {
+  const x = Math.floor((prop.x - grid.origin.x) / grid.cell);
+  const z = Math.floor((prop.z - grid.origin.z) / grid.cell);
+  const start = Math.ceil((prop.y - grid.origin.y) / grid.cell - 1e-6) - 1;
+  for (let y = Math.min(start, grid.ny - 1); y >= 0; y--) {
+    if (within(grid, x, y, z) && grid.data[indexIn(grid, x, y, z)] !== AIR) return { y: grid.origin.y + (y + 1) * grid.cell, touching: y === start };
+  }
+  return null;
+}
+
 export function mirrorPlan(ctx: ToolContext, plan: Plan, mirror: Mirror): Plan {
   // A refusal has nothing to copy. One refused only for its price still does, and both sides are priced together.
   if (!plan.changes.length && !plan.add.length && !plan.remove.length) return plan;
@@ -74,6 +88,12 @@ export function mirrorPlan(ctx: ToolContext, plan: Plan, mirror: Mirror): Plan {
     // Standing on the line, it is its own reflection.
     if (PROP_DEFS[prop.kind].solid ? boxesMeet(propBox(prop), propBox(twin)) : Math.hypot(prop.x - twin.x, prop.z - twin.z) < 0.4) continue;
     const next = { ...twin, id: nextPropId(ctx.props, taken)() };
+    // What stands on something also stands on something over there, where the ground may lie lower or not at all.
+    if (footing(grid, prop)?.touching) {
+      const under = footing(grid, twin);
+      if (!under) return refuse(plan.label, OUTSIDE_MIRROR, propBox(next));
+      if (!under.touching) next.y = under.y;
+    }
     const problem = propProblem(ctx, next);
     if (problem) return refuse(plan.label, problem === REASONS.outside ? OUTSIDE_MIRROR : problem, propBox(next));
     taken.add(next.id);

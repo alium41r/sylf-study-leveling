@@ -7,16 +7,23 @@ import { createSylvie, type SylvieMood } from "../actors/sylvie";
 import type { StoryScene, Vec3 } from "../contracts";
 import { STORY_LAMP, STORY_SYLVIE } from "../gen/story-spots";
 
-/** Where the person stands to be spoken to, and which way they face. */
-export const LISTEN: Vec3 & { yaw: number } = { x: -3, y: 6, z: -19.4, yaw: 0.54 };
+/** Where the person stands to be spoken to, and which way they face: toward Sylvie. */
+export const LISTEN: Vec3 & { yaw: number } = { x: -4.6, y: 6, z: -19.4, yaw: -0.17 };
+/** Which way they are turned when a scene ends: west, toward the bridge home, with open ground behind for the camera. */
+export const HOMEWARD = Math.PI / 2;
 
-interface Shot { from: Vec3; at: Vec3 }
+/** The follow camera's field of view. A shot with a person in it uses a longer lens, so they keep their proportions. */
+const WIDE = 55;
+interface Shot { from: Vec3; at: Vec3; fov?: number }
 /** The lamp and the book, close. Words cover the bottom of the screen, so each shot looks a little below its subject. */
 const LAMP: Shot = { from: { x: -5.1, y: 7.6, z: -19.9 }, at: { x: STORY_LAMP.x, y: 6.35, z: STORY_LAMP.z + 0.3 } };
 const BOOK: Shot = { from: { x: -4.7, y: 8, z: -19.9 }, at: { x: -3, y: 6.2, z: -21.3 } };
-/** South west of the two, so Sylvie's face shows as she turns to the person. */
-const BOTH: Shot = { from: { x: -5.5, y: 7.8, z: -17.6 }, at: { x: -3.6, y: 6.3, z: -20.9 } };
+/** Well off to the south west: the person three quarters from behind, Sylvie beyond them turned their way. */
+const BOTH: Shot = { from: { x: -9.6, y: 8.1, z: -15.6 }, at: { x: -4.4, y: 6.5, z: -20.6 }, fov: 33 };
 const TREE: Shot = { from: { x: -4, y: 7.2, z: -12 }, at: { x: 0.2, y: 10.2, z: -23 } };
+/** The whole tree with the plaza's lamps under it, to watch a finished chapter's change. */
+const REVEAL: Shot = { from: { x: -7, y: 9, z: 3 }, at: { x: 0.5, y: 9.5, z: -20 } };
+const REVEAL_SECONDS = 4.5;
 
 function shotFor(scene: StoryScene): Shot {
   if (scene.kind === "arrival") {
@@ -46,10 +53,13 @@ export function createStage(scene: THREE.Scene, camera: THREE.PerspectiveCamera)
   const ownAt = new THREE.Vector3();
   /** 0 is the person's own view, 1 is the scene's. */
   let weight = 0;
+  let lens = WIDE;
   const ear: Vec3 = { x: 0, y: 0, z: 0 };
   const input = { lookAt: null as Vec3 | null, speaking: false, mood: "calm" as SylvieMood, reducedMotion: false };
   /** Long enough for her to finish going before she stops being drawn. */
   let leaving = 0;
+  /** How much longer the camera holds on the whole tree. */
+  let revealing = 0;
 
   return {
     position: sylvie.position,
@@ -64,6 +74,9 @@ export function createStage(scene: THREE.Scene, camera: THREE.PerspectiveCamera)
         if (present) sylvie.appear();
         else sylvie.vanish();
       }
+    },
+    reveal(): void {
+      revealing = REVEAL_SECONDS;
     },
     get present(): boolean {
       return here;
@@ -92,21 +105,26 @@ export function createStage(scene: THREE.Scene, camera: THREE.PerspectiveCamera)
      * each shot is a cut.
      */
     direct(dt: number, told: StoryScene | null, reducedMotion: boolean): void {
+      // A scene left early takes its look at the tree with it.
+      if (!told) revealing = 0;
       if (!told && weight === 0) return;
       ownFrom.copy(camera.position);
       camera.getWorldDirection(ownAt).multiplyScalar(5).add(ownFrom);
       if (told) {
-        const shot = shotFor(told);
+        const shot = revealing > 0 ? REVEAL : shotFor(told);
+        revealing = Math.max(0, revealing - dt);
         wantFrom.set(shot.from.x, shot.from.y, shot.from.z);
         wantAt.set(shot.at.x, shot.at.y, shot.at.z);
         // Starting out, the scene's own point is already there, so the only movement is leaving the shoulder.
         if (weight === 0) {
           from.copy(wantFrom);
           at.copy(wantAt);
+          lens = shot.fov ?? WIDE;
         }
         const k = reducedMotion ? 1 : 1 - Math.exp(-dt * EASE);
         from.lerp(wantFrom, k);
         at.lerp(wantAt, k);
+        lens += ((shot.fov ?? WIDE) - lens) * k;
       }
       const goal = told ? 1 : 0;
       weight = reducedMotion ? goal : weight + (goal - weight) * (1 - Math.exp(-dt * EASE));
@@ -114,6 +132,8 @@ export function createStage(scene: THREE.Scene, camera: THREE.PerspectiveCamera)
       if (weight === 0) return;
       camera.position.lerpVectors(ownFrom, from, weight);
       camera.lookAt(look.lerpVectors(ownAt, at, weight));
+      camera.fov = WIDE + (lens - WIDE) * weight;
+      camera.updateProjectionMatrix();
     },
     dispose(): void {
       sylvie.dispose();

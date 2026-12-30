@@ -55,7 +55,14 @@ export function liveTasks(progress: Pick<WorldProgress, "chapter" | "tasks">, do
   return live.map((task) => ({ ...task, have: Math.max(task.have, progress.tasks.find((counted) => counted.id === task.id)?.have ?? 0) }));
 }
 
-/** Puts the person's own words into a line of the story. Their words are never read as placeholders themselves. */
+/**
+ * Puts the person's own words into a line of the story. Their words are never read as placeholders themselves. A promise
+ * written without a full stop gets one where another sentence follows it.
+ */
 export function fill(text: string, words: { name: string; pet: string; promise: string }): string {
-  return text.replace(/\{(name|pet|promise)\}/g, (_match, key: keyof typeof words) => words[key]);
+  return text.replace(/\{(name|pet|promise)\}/g, (match, key: keyof typeof words, at: number) => {
+    const word = words[key].trim();
+    const goesOn = key === "promise" && /^ [A-Z]/.test(text.slice(at + match.length));
+    return goesOn && word && !/[.!?…]["'”’)]*$/.test(word) ? `${word}.` : word;
+  });
 }

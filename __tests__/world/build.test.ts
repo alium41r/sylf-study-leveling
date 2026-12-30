@@ -34,11 +34,13 @@ function open(options: { allowance?: Bag; doc?: WorldDoc; scenery?: PlacedProp[]
   const grid = flatLand();
   const base = grid.data.slice();
   const refused: string[] = [];
+  const finished: string[] = [];
   const session = createBuildSession({
     grid, base, doc: options.doc ?? defaultDoc("Test"), allowance: options.allowance ?? rich, scenery: options.scenery,
     onCells: () => {}, onProps: () => {}, onDoc: () => {}, onUi: () => {}, onRefuse: (reason) => refused.push(reason),
+    onFinished: (design) => finished.push(design),
   });
-  return { grid, base, session, refused };
+  return { grid, base, session, refused, finished };
 }
 
 const wx = (x: number): number => ORIGIN.x + x * HOME.cell;
@@ -309,15 +311,18 @@ describe("blueprints", () => {
     for (const { id } of BLUEPRINTS) {
       const design = getBlueprint(id)!;
       for (const rot of [0, 1, 2, 3] as Rot[]) {
-        const { grid, base, session, refused } = open();
+        const { grid, base, session, refused, finished } = open();
         session.setBuild({ category: "blueprints", blueprint: id, rot, snap: 0.25 });
         click(session, top(grid, 60, 60));
         expect(refused).toEqual([]);
         const project = session.ui.project!;
         expect(project.percent).toBeLessThan(10);
         let steps = 0;
+        expect(finished).toEqual([]);
         while (session.ui.project && steps++ < 20) expect(session.op("next-step")).toBe(true);
         expect(session.ui.project).toBeNull();
+        // The story counts this, so it is told once, at the last step.
+        expect(finished).toEqual([id]);
         const turned = turnDesign(findDesign(id, [])!, rot);
         expect([turned.nx, turned.nz]).toEqual(rot % 2 ? [design.nz, design.nx] : [design.nx, design.nz]);
         const cx = Math.round(60.5 - turned.nx / 2);
@@ -692,6 +697,22 @@ describe("the mirror", () => {
     expect(session.view().mirror.length).toBeGreaterThan(0);
     session.setBuild({ category: "terrain" });
     expect(session.view().mirror).toEqual([]);
+  });
+
+  it("stands a mirrored object on the ground of its own side, and refuses one over the sky", () => {
+    const { grid, session, refused } = open();
+    // The twin of column 50 is column 29: two cells lower there, and nothing at all further on.
+    for (let z = 40; z < 60; z++) for (let x = 20; x < 36; x++) for (let y = GROUND - 2; y < GROUND; y++) grid.data[indexOf(grid, x, y, z)] = AIR;
+    session.setBuild({ category: "objects", prop: "lantern-post", mirror: { axis: "x", at: 79 } });
+    click(session, top(grid, 50, 50));
+    expect(refused).toEqual([]);
+    const [one, other] = session.toDoc().props;
+    expect(one.y - other.y).toBeCloseTo(2 * HOME.cell);
+
+    session.setBuild({ mirror: { axis: "x", at: 66 } });
+    click(session, top(grid, 62, 80));
+    expect(refused).toContain("The other side is outside your island");
+    expect(session.toDoc().props).toHaveLength(2);
   });
 
   it("turns a mirrored object to face the other way", () => {

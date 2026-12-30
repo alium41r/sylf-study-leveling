@@ -75,7 +75,7 @@ export function createPropRenderer(scene: THREE.Scene): PropRenderer {
     const geometry = geometryOf(kind);
     if (!geometry) return null;
     const model = propModel(kind);
-    const material = createVoxelMaterial({ cell: model.cell, sway: !!PROP_DEFS[kind].sways });
+    const material = createVoxelMaterial({ cell: model.cell, sway: !!PROP_DEFS[kind].sways, leaves: kind === "golden-tree" });
     const mesh = new THREE.InstancedMesh(geometry, material, props.length);
     // The model's corner sits relative to the foot; applying it per instance keeps the cell lines on the cells.
     offset.makeTranslation(model.origin.x, model.origin.y, model.origin.z);

@@ -170,7 +170,7 @@ export const CHAPTERS: readonly Chapter[] = [
     about: "The book says you gave up.",
     draft: "One day {name} closed the book and did not open it again. There was no reason, only a tired week and then another. The tree went dark soon after. Nobody was surprised.",
     open: [
-      { by: "note", text: "The lamps have gone out. All of them, and the tree as well. There is a page in the book you have not seen before." },
+      { by: "note", text: "The lamps have gone out, and the tree as well. Only the Library still has a light on. There is a page in the book you have not seen before." },
       { by: "book", text: "One day {name} closed the book and did not open it again. There was no reason, only a tired week and then another. The tree went dark soon after. Nobody was surprised." },
       { by: "sylvie", text: "I hoped you would not find that one yet." },
       {

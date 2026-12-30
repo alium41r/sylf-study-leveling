@@ -39,8 +39,11 @@ export interface Environment {
   setWeather(weather: Weather | "auto"): void;
   setQuality(quality: Quality): void;
   setLamps(points: readonly LampPoint[]): void;
-  /** A colder, quieter sky, from 0 to 1, reached over a few seconds or at once. */
-  setGloom(amount: number, at?: "once"): void;
+  /**
+   * The story's light, reached over a few seconds or at once. `gloom` (0 to 1) turns the day cold, grey and dim. `haze` (0 to 1)
+   * cools it and thickens the air, and under 0 warms it.
+   */
+  setTone(gloom: number, haze: number, at?: "once"): void;
   state(): { sky: SkyState; weather: Weather; time: number };
   dispose(): void;
 }
@@ -76,11 +79,32 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
   const clock = new Date();
   let gloom = 0;
   let gloomGoal = 0;
-  const cold = new THREE.Color(0x56648a);
-  const chill = (): void => {
-    for (const colour of [sample.zenith, sample.middle, sample.horizon, sample.fog, sample.sunColor, sample.skyAmbient, sample.glow]) colour.lerp(cold, gloom * 0.5);
-    sample.sunIntensity *= 1 - gloom * 0.3;
-    sample.glowAmount *= 1 - gloom * 0.7;
+  let haze = 0;
+  let hazeGoal = 0;
+  const cool = new THREE.Color(0xa9bdd6);
+  const warm = new THREE.Color(0xffcf86);
+  const ash = new THREE.Color(0x626a78);
+  const tone = (): void => {
+    const sky = [sample.zenith, sample.middle, sample.horizon, sample.fog, sample.sunColor, sample.skyAmbient, sample.glow, sample.cloudLight, sample.cloudShade];
+    // By night the pale tint would brighten the sky, so it takes the sky's own darkness.
+    const day = 1 - sample.night * 0.75;
+    if (haze > 0) {
+      for (const colour of sky) colour.lerp(cool, haze * 0.34 * day);
+      sample.sunIntensity *= 1 - haze * 0.16;
+      sample.fogNear *= 1 - haze * 0.6;
+      sample.fogFar *= 1 - haze * 0.3;
+    } else {
+      for (const colour of [sample.horizon, sample.fog, sample.sunColor, sample.glow]) colour.lerp(warm, -haze * 0.5 * day);
+      sample.sunIntensity *= 1 - haze * 0.12;
+    }
+    if (gloom > 0) {
+      for (const colour of sky) colour.lerp(ash, gloom * 0.85 * day);
+      sample.sunIntensity *= 1 - gloom * 0.62;
+      sample.hemiIntensity *= 1 - gloom * 0.12;
+      sample.rimIntensity *= 1 - gloom * 0.8;
+      sample.glowAmount *= 1 - gloom * 0.9;
+      sample.fogNear *= 1 - gloom * 0.45;
+    }
   };
 
   // The camera is skipped: particles wrap round it inside their own shaders.
@@ -111,8 +135,10 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
     amounts.mist = weights.mist;
 
     sampleSky(time, mood, sample);
-    gloom += (gloomGoal - gloom) * (1 - Math.exp(-dt * 0.8));
-    if (gloom > 0.001) chill();
+    const turn = 1 - Math.exp(-dt * 0.85);
+    gloom += (gloomGoal - gloom) * turn;
+    haze += (hazeGoal - haze) * turn;
+    tone();
     sharedUniforms.uTime.value = elapsed;
     sharedUniforms.uNight.value = sample.night;
     sharedUniforms.uWind.value = wind;
@@ -144,9 +170,13 @@ export function createEnvironment(scene: THREE.Scene, options: EnvironmentOption
       lighting.setQuality(quality);
       effects.setDensity(quality, reducedMotion);
     },
-    setGloom(amount, at) {
-      gloomGoal = amount;
-      if (at) gloom = amount;
+    setTone(nextGloom, nextHaze, at) {
+      gloomGoal = nextGloom;
+      hazeGoal = nextHaze;
+      if (at) {
+        gloom = nextGloom;
+        haze = nextHaze;
+      }
     },
     setLamps(points) {
       lighting.setLamps(points);

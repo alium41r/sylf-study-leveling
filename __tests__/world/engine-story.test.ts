@@ -4,9 +4,19 @@ import { chimneyOf } from "@/lib/world/engine/chimney";
 import { findHanging } from "@/lib/world/engine/lamps";
 import { findDesign } from "@/lib/world/build/projects";
 import { BLUEPRINTS } from "@/lib/world/gen/blueprints";
+import { placeModel } from "@/lib/world/gen/buildings";
 import { libraryHall } from "@/lib/world/gen/library-hall";
-import { createGrid } from "@/lib/world/voxel/grid";
+import * as THREE from "three";
+import { followsPet, markAt } from "@/app/world/components/story";
+import { nestSpot, openGround } from "@/lib/world/engine/nest";
 import { petWear } from "@/lib/world/engine/pet";
+import { solidBoxes } from "@/lib/world/engine/props";
+import { HOMEWARD, LISTEN } from "@/lib/world/engine/stage";
+import { buildDawnreach } from "@/lib/world/gen/dawnreach";
+import { buildHome } from "@/lib/world/gen/home";
+import { LOCKER } from "@/lib/world/gen/story-spots";
+import { createFollowCamera } from "@/lib/world/play/camera";
+import type { SolidBox } from "@/lib/world/voxel/physics";
 import { arrivalScript, closeScript, createMemory, createTeller, openScript, owed, rankScript, waitScript } from "@/lib/world/engine/story";
 import { REGIONS, regionOf } from "@/lib/world/render/material";
 import { ARRIVAL, CHAPTERS } from "@/lib/world/story/chapters";
@@ -20,6 +30,60 @@ const tellAll = (teller: ReturnType<typeof createTeller>) => {
   }
   return seen;
 };
+
+const boxesOf = (props: Parameters<typeof solidBoxes>[0][]): SolidBox[] => {
+  const boxes: SolidBox[] = [];
+  for (const prop of props) solidBoxes(prop, boxes);
+  return boxes;
+};
+
+describe("the pet at home, and the map's mark for meeting it", () => {
+  it("lies on open ground near the middle, clear of the chest and everything else", () => {
+    const home = buildHome();
+    const solids = { grids: home.grids, boxes: boxesOf(home.props) };
+    const spot = nestSpot(solids, home.props)!;
+    expect(Math.hypot(spot.x + 80, spot.z - 1)).toBeLessThan(8);
+    expect(Math.hypot(spot.x - LOCKER.x, spot.z - LOCKER.z)).toBeGreaterThan(8);
+    expect(home.props.every((prop) => Math.hypot(prop.x - spot.x, prop.z - spot.z) > 1)).toBe(true);
+    // Something put down on it moves the pet on.
+    const rock = { id: "r", kind: "mossy-rock" as const, x: spot.x, y: spot.y, z: spot.z, rot: 0 as const };
+    expect(openGround(solids, [...home.props, rock], spot.x, spot.z)).toBeNull();
+  });
+
+  it("moves the mark with the pet, and only the mark that is about the pet", () => {
+    const [greet, other] = ["greet-pet", "cross-home"].map((id) => CHAPTERS[0].tasks.find((task) => task.id === id)!);
+    expect(followsPet(greet)).toBe(true);
+    expect(followsPet(other)).toBe(false);
+    const mark = { x: -84, z: 0, follows: true };
+    expect(markAt(mark, { x: -79, z: 2 })).toEqual({ x: -79, z: 2 });
+    expect(markAt({ ...mark, follows: false }, { x: -79, z: 2 })).toMatchObject({ x: -84, z: 0 });
+    expect(markAt(mark, null)).toBe(mark);
+  });
+});
+
+describe("handing the camera back after a scene", () => {
+  it("leaves a full, clear view of the person from behind", () => {
+    const build = buildDawnreach();
+    const all = boxesOf(build.props);
+    const camera = new THREE.PerspectiveCamera(55, 1.6);
+    const follow = createFollowCamera(camera);
+    const thick = all.filter((box) => Math.min(box.x1 - box.x0, box.z1 - box.z0) >= 0.8);
+    follow.snap({ position: LISTEN, yaw: HOMEWARD, velocity: { x: 0, y: 0, z: 0 }, grounded: true, gliding: false, turnRate: 0 }, { grids: build.grids, boxes: thick });
+    // Not pulled in by anything.
+    expect(camera.position.distanceTo(new THREE.Vector3(LISTEN.x, LISTEN.y + 1.6, LISTEN.z))).toBeGreaterThan(5);
+    const hit = (p: THREE.Vector3): boolean =>
+      all.some((b) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1 && p.z > b.z0 && p.z < b.z1) ||
+      build.grids.some((g) => {
+        const [x, y, z] = [p.x - g.origin.x, p.y - g.origin.y, p.z - g.origin.z].map((v) => Math.floor(v / g.cell));
+        return x >= 0 && y >= 0 && z >= 0 && x < g.nx && y < g.ny && z < g.nz && g.data[x + g.nx * (z + g.nz * y)] !== 0;
+      });
+    // Head, chest and ankles, the person's sides, and a wider cone in front of the lens where a post would hide the way.
+    for (const [up, across] of [[1.7, 0], [1, 0], [0.3, 0], [1, 0.6], [1, -0.6], [2.2, 1.8], [2.2, -1.8], [0.6, 1.8], [0.6, -1.8]]) {
+      const to = new THREE.Vector3(LISTEN.x, LISTEN.y + up, LISTEN.z + across);
+      for (let t = 0; t < 0.94; t += 0.01) expect(hit(camera.position.clone().lerp(to, t)), `${up} ${across} at ${t.toFixed(2)}`).toBe(false);
+    }
+  });
+});
 
 describe("telling a scene", () => {
   it("counts the lines, waits for a reply and answers it", () => {
@@ -116,7 +180,8 @@ describe("the world by chapter", () => {
     expect([1, 2, 3, 4].map(sum)).toEqual([1, 2, 3, 4].map(sum).sort((a, b) => a - b));
     expect(lit(1, "plaza")).toBeLessThan(1);
     expect(lit(2, "plaza")).toBe(1);
-    expect(lit(5, "library")).toBeLessThan(0.5);
+    // The one place left to study in.
+    expect(lit(5, "library")).toBeGreaterThanOrEqual(1);
     expect(lit(5, "plaza")).toBe(0);
     expect(moodFor(1, true).tree.bare).toBeGreaterThan(moodFor(4, true).tree.bare);
     expect(moodFor(8, true).lanterns).toBe(true);
@@ -152,8 +217,14 @@ describe("what the story adds", () => {
 
   it("finds the lamps hung in the Library", () => {
     const hall = libraryHall();
-    const found = findHanging(createGrid("library-hall", 0.25, { x: 0, y: 0, z: 0 }, hall.nx, hall.ny, hall.nz, hall.data));
-    expect(found.length).toBeGreaterThanOrEqual(5);
-    expect(found.every((lamp) => lamp.top > lamp.y)).toBe(true);
+    // As built, and turned round as it stands on the island.
+    const counts = ([0, 2] as const).map((rot) => {
+      const grid = placeModel("library-hall", hall, 0, 0, 0, rot);
+      const found = findHanging(grid);
+      expect(found.every((lamp) => lamp.top > lamp.y)).toBe(true);
+      return found.length;
+    });
+    expect(counts[0]).toBeGreaterThanOrEqual(8);
+    expect(counts[1]).toBe(counts[0]);
   });
 });

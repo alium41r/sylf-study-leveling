@@ -9,6 +9,7 @@ import { mapSky, type MapSky } from "@/lib/world/ui/sky-colours";
 import { CHAPTERS } from "@/lib/world/story/chapters";
 import type { IslandPicture, MapPlace } from "@/lib/world/ui/topdown";
 import { useWorld } from "../useWorld";
+import { followsPet, markAt } from "./story";
 import { Sheet, Surface, Tool } from "./kit";
 import styles from "../map.module.css";
 
@@ -149,6 +150,13 @@ export function TravelPanel({ engine, onClose }: Props) {
     // Yaw turns counter-clockwise from above and CSS turns clockwise.
     place(arrow.current, at, at ? -at.yaw : 0);
     place(dot.current, at?.pet);
+    overlay.current?.querySelectorAll<HTMLElement>("[data-follow]").forEach((node) => {
+      const to = markAt({ x: Number(node.dataset.x), z: Number(node.dataset.z), follows: true }, at?.pet);
+      node.dataset.x = String(to.x);
+      node.dataset.z = String(to.z);
+      const [x, y] = screen(to.x, to.z);
+      node.style.transform = `translate(${x}px, ${y}px)`;
+    });
   };
 
   const paintLabels = () => {
@@ -474,8 +482,8 @@ export function TravelPanel({ engine, onClose }: Props) {
       .filter((task) => task.at && (progress.tasks.find((entry) => entry.id === task.id)?.have ?? 0) < task.need)
       .map((task) => {
         const box = BOUNDS[task.at!.island];
-        const at = { x: task.at!.x ?? (box.x0 + box.x1) / 2, z: task.at!.z ?? (box.z0 + box.z1) / 2 };
-        return [`${at.x} ${at.z}`, at] as const;
+        const at = { x: task.at!.x ?? (box.x0 + box.x1) / 2, z: task.at!.z ?? (box.z0 + box.z1) / 2, follows: followsPet(task) };
+        return [at.follows ? "pet" : `${at.x} ${at.z}`, at] as const;
       }),
   ).entries()];
 
@@ -493,7 +501,10 @@ export function TravelPanel({ engine, onClose }: Props) {
                 <span key={`${place.kind} ${place.x} ${place.z}`} className={styles.anchor} data-x={place.x} data-z={place.z}><span className={styles.place}><i />{place.label}</span></span>
               ),
             )}
-            {marks.map(([key, at]) => <span key={key} className={styles.anchor} data-x={at.x} data-z={at.z} data-story=""><span className={styles.storyMark} /></span>)}
+            {marks.map(([key, mark]) => {
+              const at = markAt(mark, engine.whereabouts()?.pet);
+              return <span key={key} className={styles.anchor} data-x={at.x} data-z={at.z} data-story="" data-follow={mark.follows ? "" : undefined}><span className={styles.storyMark} /></span>;
+            })}
             {LISTED.map((id) => {
               const box = BOUNDS[id];
               return (

@@ -15,7 +15,8 @@ export function daysLeft(dueAt: string): string {
   const hours = (new Date(dueAt).getTime() - Date.now()) / 3_600_000;
   if (hours <= 0) return "time is up";
   if (hours < 24) return `${Math.max(1, Math.round(hours))} h left`;
-  return `${Math.floor(hours / 24)} ${hours < 48 ? "day" : "days"} left`;
+  const days = Math.round(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} left`;
 }
 
 /** Whether there is anything for the card to say: what the HUD asks before giving it room. */

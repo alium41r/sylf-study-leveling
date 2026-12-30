@@ -8,12 +8,15 @@ import { createAvatar, type AvatarActor } from "./actors/avatar";
 import { parseLook } from "./actors/looks";
 import { createWorldAudio, type AmbienceFrame } from "./audio";
 import { defaultBuildUi } from "./build/session";
-import { beginStory, buy, clearBackup, finishChapter, finishJob, finishQuest, leaveJob, lightCandle, loadWorld, readBackup, reconcile, saveWorld, takeJob, writeBackup, type ActionOutcome } from "./client";
-import { ISLAND_NAMES, type ActionResult, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type Pet, type SeatSpot, type Vec3, type VoxelGrid, type Whereabouts, type WorldDoc, type WorldEngine, type WorldLoad, type WorldPlace, type WorldProgress, type WorldSettings, type WorldUiState } from "./contracts";
+import { beginStory, buy, clearBackup, finishChapter, finishJob, finishQuest, leaveJob, lightCandle, loadWorld, readBackup, reconcile, saveWorld, takeJob, writeBackup } from "./client";
+import { ISLAND_NAMES, type AvatarLook, type Bag, type GuideStep, type Interactable, type IslandBuild, type IslandId, type PlacedProp, type Pet, type SeatSpot, type Vec3, type VoxelGrid, type Whereabouts, type WorldDoc, type WorldEngine, type WorldLoad, type WorldPlace, type WorldProgress, type WorldSettings, type WorldUiState } from "./contracts";
 import { DOC_LIMITS, GUIDE_STEPS, defaultDoc, parseWorldDoc } from "./doc";
+import { createActions, failed } from "./engine/actions";
+import { chimneyOf } from "./engine/chimney";
+import { createHangingLamps, type HangingLamps } from "./engine/lamps";
 import { moodFor } from "./engine/chapter";
 import { createCompanion, type Companion } from "./engine/pet";
-import { LISTEN, createStage, type Stage } from "./engine/stage";
+import { HOMEWARD, LISTEN, createStage, type Stage } from "./engine/stage";
 import { arrivalScript, closeScript, createMemory, createTeller, openScript, owed, rankScript, waitScript, type Script } from "./engine/story";
 import { allowance, balance, bill } from "./economy";
 import { chunkSize, type MadeIsland } from "./engine/islands";
@@ -42,7 +45,7 @@ import { pickInteractable } from "./play/interact";
 import { createEnvironment, type Environment } from "./render/environment";
 import type { LampPoint } from "./render/lighting";
 import { REGIONS, regionOf, sharedUniforms } from "./render/material";
-import { createTreePetals, type TreePetals } from "./render/petals";
+import { createSkyLanterns, createSmoke, createTreePetals, type Ornament, type Smoke, type TreePetals } from "./render/petals";
 import { LETTER_LIMIT, PROMISE_LIMIT } from "./story/chapters";
 import { DEEDS, allDone, liveTasks } from "./story/progress";
 import { groundBelow, isClear, type SolidBox, type Solids } from "./voxel/physics";
@@ -174,6 +177,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   let companion: Companion | null = null;
   let theatre: Stage | null = null;
   let petals: TreePetals | null = null;
+  let lanterns: Ornament | null = null;
+  let smoke: Smoke | null = null;
+  let hanging: HangingLamps | null = null;
   let trail: { id: string; actor: Trail } | null = null;
   const trailState = { position: { x: 0, y: 0, z: 0 } as Vec3, moving: false, gliding: false, reducedMotion: false };
   /** The home island's live grid, and its cells as generated. */
@@ -241,6 +247,10 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   /* ── What the story has lit ── */
   let worldMood = moodFor(serverProgress.chapter, serverProgress.startedAt !== null);
   let easing = false;
+  /** Smoke rises from the cottage's chimney once it stands and the story has come that far. */
+  function placeSmoke(): void {
+    smoke?.set(worldMood.smoke && home && builder && doc.guide.includes("starter-cottage") ? chimneyOf(builder.session.toDoc(), home.grid) : null);
+  }
   /** Lamps the story has not reached give no light. Indoor ones always do, so nobody sits in the dark. */
   function dropUnlit(): void {
     for (let i = lamps.length - 1; i >= 0; i--) {
@@ -251,24 +261,30 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   }
   const lit = sharedUniforms.uLit.value;
   const crown = sharedUniforms.uTree.value;
+  const drain = sharedUniforms.uDrain;
   /** Moves the lights towards where the story has got to: over a few seconds, or at once when `dt` is 0. */
   const settleLight = (dt: number): void => {
     const k = dt > 0 ? 1 - Math.exp(-dt * 0.9) : 1;
-    let left = Math.abs(worldMood.treeDim - crown.x);
+    const { tree } = worldMood;
+    let left = Math.max(Math.abs(tree.dim - crown.x), Math.abs(tree.bare - crown.z), Math.abs(worldMood.drain - drain.value));
     for (let i = 0; i < lit.length; i++) {
       lit[i] += (worldMood.lit[i] - lit[i]) * k;
       left = Math.max(left, Math.abs(worldMood.lit[i] - lit[i]));
     }
-    crown.x += (worldMood.treeDim - crown.x) * k;
-    crown.y += (worldMood.treeGlow - crown.y) * k;
+    crown.x += (tree.dim - crown.x) * k;
+    crown.y += (tree.glow - crown.y) * k;
+    crown.z += (tree.bare - crown.z) * k;
+    crown.w += (tree.brown - crown.w) * k;
+    drain.value += (worldMood.drain - drain.value) * k;
     easing = left > 0.005;
   };
   const applyMood = (atOnce = false): void => {
     const next = moodFor(serverProgress.chapter, serverProgress.startedAt !== null);
     const brighter = next.lit.some((value, i) => value > worldMood.lit[i]);
     worldMood = next;
-    env?.setGloom(next.gloom, atOnce ? "once" : undefined);
+    env?.setTone(next.gloom, next.haze, atOnce ? "once" : undefined);
     petals?.set(next.petals);
+    placeSmoke();
     refreshProps();
     if (atOnce) settleLight(0);
     else {
@@ -281,8 +297,12 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     builds.set(build.id, build);
     if (map) maps.keep(build.id, map);
     if (build.id === "home") maps.props(homeProps());
+    // The lamps over the tables are drawn apart, so they can be put out of the way.
+    if (build.id === "library") hanging = createHangingLamps(scene, build.grids);
     for (const [i, grid] of build.grids.entries()) {
       chunks.add(grid, chunkSize(build.id), meshes?.[i]);
+      const lifted = build.id === "library" ? hanging?.taken.get(grid) : undefined;
+      if (lifted) chunks.markCells(grid, lifted);
       solids.grids.push(grid);
     }
     props.set(build.id, build.id === "home" ? homeProps() : build.props);
@@ -340,6 +360,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     doc = { ...doc, guide: [...doc.guide, id] };
     store.set({ guide: guideState() });
     publishStory();
+    if (id === "starter-cottage") placeSmoke();
     changed();
   };
 
@@ -349,8 +370,6 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     const allow = allowanceNow();
     followDraft();
     store.set({ allowance: allow, bag: balance(allow, builder.session.bill()), build: buildState() });
-    const { project } = builder.session.ui;
-    if (project?.percent === 100 && project.blueprint === BLUEPRINTS[0].id) complete("starter-cottage");
   };
   const publishDesigns = (): void => {
     if (builder) store.set({ savedBlueprints: builder.session.toDoc().blueprints.map(({ id, name }) => ({ id, name })) });
@@ -464,6 +483,8 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const fade = (midway: () => void): void => {
     if (fading) return;
     fading = true;
+    // An open card holds time still, and the fade with it.
+    if (store.get().dialog) store.set({ dialog: null });
     canvas.style.transition = `opacity ${FADE}s`;
     canvas.style.opacity = "0";
     after(FADE, () => {
@@ -552,7 +573,19 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const memory = createMemory(userKey, load.progress.chapter, load.progress.startedAt !== null);
   const teller = createTeller(() => ({ name: load.player.name, pet: doc.pet.name, promise: doc.promise }));
   let skipping = false;
+  /** A scene has had the camera and has not yet given it back. */
+  let staged = false;
+  /** Turns the person to clear ground before the camera returns to their shoulder. */
+  const handBack = (): void => {
+    staged = false;
+    if (store.get().mode === "build") return;
+    const { x, y, z } = controller.position;
+    controller.teleport(x, y, z, HOMEWARD);
+    follow.snap(target(), cameraSolids);
+  };
   const publishScene = (): void => {
+    if (teller.scene()) staged ||= store.get().mode !== "build";
+    else if (staged) handBack();
     store.set({ scene: store.get().mode === "build" ? null : teller.scene() });
     redraw();
   };
@@ -563,7 +596,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     seated = null;
     island = "dawnreach";
     follow.snap(target(), cameraSolids);
-    if (doc.pet.mode === "follow") companion?.bring({ x: LISTEN.x + 2.4, y: LISTEN.y, z: LISTEN.z - 0.4 }, settings.reducedMotion);
+    if (doc.pet.mode === "follow") companion?.bring({ x: LISTEN.x - 1.2, y: LISTEN.y, z: LISTEN.z + 1.2 }, settings.reducedMotion);
     store.set({ island });
   };
   /** Tells a scene, going there first through the usual fade. `atOnce` while nothing has been shown yet. */
@@ -605,36 +638,28 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   };
 
   /* ── Buying, the story and jobs ── */
-  const failed = (code: string, message: string): ActionResult => ({ ok: false, code, message });
-  /** Saves first, so the server judges what is really there, then takes its answer everywhere it is used. */
-  const act = async (run: () => Promise<ActionOutcome>): Promise<ActionResult> => {
-    if (store.get().busy) return failed("busy", "One moment, the last one is still being answered.");
-    store.set({ busy: true });
-    try {
-      await saver.flush();
-      if (saver.pending) return failed("unsaved", "Your island could not be saved first. Try again in a moment.");
-      const outcome = await run();
-      if (disposed) return failed("closed", "The world was closed.");
-      if (outcome.status === "refused") return failed(outcome.code, outcome.message);
-      if (outcome.status !== "ok") return failed(outcome.status, "Sylf could not be reached. Try again.");
+  const act = createActions({
+    saver: { flush: () => saver.flush(), get pending() { return saver.pending; } },
+    isBusy: () => store.get().busy,
+    setBusy(busy) {
+      store.set({ busy });
+      redraw();
+    },
+    closed: () => disposed,
+    apply(answer) {
       const rank = serverProgress.chapter > 7 ? serverProgress.rank : null;
-      serverProgress = outcome.progress;
-      serverAllowance = outcome.allowance;
-      serverEchoes = [...doc.echoes];
+      const chapter = serverProgress.chapter;
+      serverProgress = answer.progress;
+      serverAllowance = answer.allowance;
+      if (!saver.pending) serverEchoes = [...doc.echoes];
       builder?.session.setAllowance(allowanceNow());
       publishEconomy();
       publishStory();
-      applyMood();
+      // A finished chapter's change is played later, with the camera on the tree.
+      if (serverProgress.chapter === chapter) applyMood();
       if (rank && serverProgress.rank !== rank) tell(rankScript(serverProgress.rank));
-      return { ok: true, ...(outcome.paid ? { paid: outcome.paid } : {}) };
-    } catch (error) {
-      console.error(error);
-      return failed("error", "Something went wrong. Try again.");
-    } finally {
-      if (!disposed) store.set({ busy: false });
-      redraw();
-    }
-  };
+    },
+  });
 
   /* ── Photos ── */
   const PHOTO_TYPE = document.createElement("canvas").toDataURL("image/webp").startsWith("data:image/webp") ? "image/webp" : "image/jpeg";
@@ -864,8 +889,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const focus: Vec3 = { x: 0, y: 0, z: 0 };
   const forward = new THREE.Vector3();
   let viewpoint: { from: Vec3; at: Vec3 } | null = null;
-  const ahead: Vec3 = { x: 0, y: 0, z: 0 };
-  const petFrame = { pet: doc.pet, person: controller.position, velocity: controller.velocity, gliding: false, sitting: false, reducedMotion: settings.reducedMotion };
+  const petFrame = { pet: doc.pet, person: controller.position, velocity: controller.velocity, gliding: false, sitting: false, reducedMotion: settings.reducedMotion, met: false };
   const ambience: AmbienceFrame = { night: 0, rain: 0, wind: 0.4, waterDistance: 99, gliding: false, indoors: false, dt: 0 };
   const UP: Vec3 = { x: 0, y: 1, z: 0 };
   const head: Vec3 = { x: 0, y: 0, z: 0 };
@@ -888,6 +912,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     head.y = y + 2;
     head.z = z;
     ambience.indoors = raycastGrids(solids.grids, head, UP, 6) !== null;
+    ambience.hush = serverProgress.chapter === 5 && serverProgress.startedAt !== null;
     // Walking away closes the pet's card.
     if (store.get().petCard && companion!.position.distanceTo(controller.position as THREE.Vector3) > 3.5) store.set({ petCard: false });
     props.cull(camera.position, PRESETS[governor.level].propDistance);
@@ -915,6 +940,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       petFrame.gliding = motion.gliding;
       petFrame.sitting = motion.sitting;
       petFrame.reducedMotion = settings.reducedMotion;
+      petFrame.met = doc.guide.includes("greet-pet");
       companion!.update(dt, petFrame);
       // Standing or sitting about, a follower is never left between the person and the lens.
       const resting = state.mode === "explore" && motion.speed < 0.4 && motion.grounded;
@@ -926,6 +952,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       }
       theatre!.update(dt, position, told, serverProgress.chapter === 5 ? "sad" : told?.kind === "close" ? "glad" : "calm", settings.reducedMotion);
       if (easing) settleLight(dt);
+      lanterns!.object.visible = worldMood.lanterns && sharedUniforms.uNight.value > 0.2;
       if (trail) {
         trailState.position = position;
         trailState.moving = motion.speed > 0.3;
@@ -952,6 +979,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     builder?.draw();
     columns.update(elapsed);
     uploader.step();
+    hanging?.update(camera.position, position);
     renderer.render(scene, camera);
   };
 
@@ -1132,6 +1160,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       allowance: allowanceNow(),
       input: () => input?.state ?? null,
       options: cameraOptions,
+      onFinished(blueprint) {
+        if (blueprint === BLUEPRINTS[0].id) complete("starter-cottage");
+      },
       onCells(changes) {
         for (const change of changes) {
           cell[0] = change.i;
@@ -1185,7 +1216,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     theatre = createStage(scene, camera);
     theatre.show(serverProgress.startedAt !== null, true);
     petals = createTreePetals(CROWN, settings.reducedMotion);
-    scene.add(petals.points);
+    lanterns = createSkyLanterns(settings.reducedMotion);
+    smoke = createSmoke(settings.reducedMotion);
+    scene.add(petals.points, lanterns.object, smoke.object);
     env = createEnvironment(scene, { quality: PRESETS[governor.level].name, water: dawnreach.water, reducedMotion: settings.reducedMotion });
     env.setSky(settings.sky);
     env.setWeather(settings.weather);
@@ -1273,7 +1306,11 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       petals?.dispose();
       // Other pictures made with these materials, such as thumbnails, are lit as usual.
       lit.fill(1);
-      crown.set(1, 0);
+      crown.set(1, 0, 0, 0);
+      drain.value = 0;
+      lanterns?.dispose();
+      smoke?.dispose();
+      hanging?.dispose();
       env?.dispose();
       columns.dispose();
       const materials = new Set<THREE.Material>();
@@ -1368,10 +1405,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     },
     async finishChapter() {
       const chapter = serverProgress.chapter;
-      const result = await act(() => finishChapter(chapter));
+      const result = await act(() => finishChapter(chapter), "saved");
       if (!result.ok) return result;
       audio.play("chapter");
       tell(closeScript(chapter), () => memory.tell(`close:${chapter}`));
+      // The change is played with the camera on the tree, once the fade there is over.
+      theatre?.reveal();
+      after(0.9, () => applyMood());
       if (serverProgress.chapter <= 7) {
         if (serverProgress.levelMet) tellOpen(serverProgress.chapter);
         else tell(waitScript(serverProgress.chapter));
@@ -1379,7 +1419,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       return result;
     },
     async finishQuest(id) {
-      const result = await act(() => finishQuest(id));
+      const result = await act(() => finishQuest(id), "saved");
       if (result.ok) {
         audio.play("chapter");
         introduce();
@@ -1394,7 +1434,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     async finishJob() {
       const job = serverProgress.job?.id;
       if (!job) return failed("no-job", "There is no job under way.");
-      const result = await act(() => finishJob(job));
+      const result = await act(() => finishJob(job), "saved");
       if (result.ok) {
         audio.play("chapter");
         introduce();
@@ -1508,7 +1548,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       where.yaw = controller.yaw;
       petAt.x = companion!.position.x;
       petAt.z = companion!.position.z;
-      where.pet = petAt;
+      where.pet = companion!.known ? petAt : null;
       where.petIsland = companion!.island(doc.pet, island);
       return where;
     },

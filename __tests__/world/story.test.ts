@@ -72,6 +72,13 @@ describe("tasks", () => {
     expect(fill("{name} and {pet}: {promise} {other}", { name: "Ada", pet: "Ember", promise: "{name} $&" })).toBe("Ada and Ember: {name} $& {other}");
   });
 
+  it("ends a promise before the next sentence, unless it ends itself", () => {
+    const say = (promise: string) => fill("Written: {promise} They read it.", { name: "", pet: "", promise });
+    expect(say("a doctor")).toBe("Written: a doctor. They read it.");
+    expect(say("A doctor!")).toBe("Written: A doctor! They read it.");
+    expect(fill("{promise}", { name: "", pet: "", promise: "a doctor" })).toBe("a doctor");
+  });
+
   it("knows every deed the story and the first steps use", () => {
     for (const chapter of CHAPTERS) for (const task of chapter.tasks) if (task.kind === "deed") expect(DEEDS.has(task.id), task.id).toBe(true);
     for (const step of GUIDE_STEPS) expect(DEEDS.has(step.id), step.id).toBe(true);

@@ -84,3 +84,8 @@ export function useAction() {
   };
   return { run, pending, errorFor: (key: string) => (error?.key === key ? error.text : null), clear: () => setError(null) };
 }
+
+/** Where one mark of the story goes on the map. A task about the pet follows the pet, wherever it has got to. */
+export const markAt = (mark: { x: number; z: number; follows: boolean }, pet: { x: number; z: number } | null | undefined): { x: number; z: number } =>
+  mark.follows && pet ? pet : mark;
+export const followsPet = (task: StoryTask): boolean => task.id === "greet-pet";

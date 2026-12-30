@@ -13,6 +13,8 @@ export interface AmbienceFrame {
   night: number;
   rain: number;
   wind: number;
+  /** The dark chapter: a low wind and no birds. */
+  hush?: boolean;
   /** Metres to the nearest falling water. Silent past 28 m. */
   waterDistance: number;
   gliding: boolean;
@@ -397,8 +399,9 @@ export function createWorldAudio(): WorldAudio {
       const closeness = clamp01(1 - frame.waterDistance / WATER_RANGE);
       const gliding = frame.gliding;
 
-      g.wind.gain.gain.setTargetAtTime(0.012 + wind * 0.03 + (gliding ? 0.02 : 0), now, 1.2);
-      g.wind.filter.frequency.setTargetAtTime(380 + wind * 500 + (gliding ? 300 : 0), now, 1.2);
+      const hush = !!frame.hush;
+      g.wind.gain.gain.setTargetAtTime(0.012 + wind * 0.03 + (gliding ? 0.02 : 0) + (hush ? 0.03 : 0), now, 1.2);
+      g.wind.filter.frequency.setTargetAtTime(hush ? 240 : 380 + wind * 500 + (gliding ? 300 : 0), now, 1.2);
       g.water.gain.gain.setTargetAtTime(0.035 * closeness ** 1.5, now, 0.6);
       g.water.filter.frequency.setTargetAtTime(700 + closeness * 400, now, 0.6);
       g.rain.gain.gain.setTargetAtTime(0.03 * rain, now, 1);
@@ -406,7 +409,7 @@ export function createWorldAudio(): WorldAudio {
       g.amb.gain.setTargetAtTime(frame.indoors ? 0.35 : 1, now, 0.5);
       g.ambTone.frequency.setTargetAtTime(frame.indoors ? 900 : 20000, now, 0.5);
 
-      scheduleAmbience(g, { night, rain, gliding }, dt);
+      if (!hush) scheduleAmbience(g, { night, rain, gliding }, dt);
     },
 
     play,

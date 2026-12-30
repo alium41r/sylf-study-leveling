@@ -128,6 +128,8 @@ export interface BuildSessionOptions {
   onRefuse?(reason: string): void;
   /** A heads up that did not stop anything. Falls back to onRefuse. */
   onWarn?(message: string): void;
+  /** The last step of a design was just built. The project itself is gone from the island by then. */
+  onFinished?(blueprint: string): void;
 }
 
 type Tool = "line" | "move" | "select" | "terrain" | "remove" | "paint" | "block" | "piece" | "object" | "blueprint";
@@ -728,7 +730,9 @@ export function createBuildSession(options: BuildSessionOptions) {
       const project = currentProject();
       if (!project) return false;
       const built = buildPlan(context(), state.projects, project.id, blueprints, name === "build-all");
-      return apply(built.plan, built.projects);
+      const applied = apply(built.plan, built.projects);
+      if (applied && !built.projects.some((entry) => entry.id === project.id)) options.onFinished?.(project.blueprint);
+      return applied;
     }
     if (name === "cancel-project") {
       const project = currentProject();

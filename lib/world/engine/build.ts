@@ -32,6 +32,7 @@ interface BuilderOptions {
   onUi(): void;
   onRefuse(reason: string): void;
   onWarn(message: string): void;
+  onFinished(blueprint: string): void;
   play(sound: WorldSound): void;
   gesture(): void;
 }
@@ -71,6 +72,7 @@ export function createBuilder(options: BuilderOptions) {
       onDoc: options.onDoc,
       onUi: options.onUi,
       onWarn: options.onWarn,
+      onFinished: options.onFinished,
       onRefuse(reason) {
         options.play("invalid");
         options.onRefuse(reason);

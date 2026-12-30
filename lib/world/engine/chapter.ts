@@ -2,23 +2,46 @@
 import { REGIONS } from "../render/material";
 
 export interface WorldMood {
-  /** How brightly each region's windows and lamps burn, indexed as `REGIONS`. */
+  /** How brightly each region's windows and lamps burn, indexed as `REGIONS`. Under a half is dark. */
   lit: number[];
-  /** The golden tree's colour (1 is itself) and its own light. */
-  treeDim: number;
-  treeGlow: number;
+  /** The golden tree: brightness, its own light, the share of leaves gone and how brown the rest are. */
+  tree: { dim: number; glow: number; bare: number; brown: number };
   /** How thickly leaves fall from it, 0 to 1. */
   petals: number;
-  /** A colder sky, 0 to 1. */
+  /** A cool haze early on, 0 to 1; under 0 the light is warmer than usual. */
+  haze: number;
+  /** The dark chapter's cold grey sky, 0 to 1. */
   gloom: number;
+  /** How drained of colour everything is, 0 to 1. */
+  drain: number;
+  /** Small lanterns over the plaza after dusk, and smoke from a finished cottage. */
+  lanterns: boolean;
+  smoke: boolean;
 }
 
-/** A window that has not been lit yet keeps a little of its warmth, so a house is never a black hole. */
+/** A window not yet lit: dark glass, and no glow. */
 const UNLIT = 0.12;
+
+/** By the chapter under way: 0 before the opening, 8 once the story is told. Each finished chapter fills the tree in. */
+const TREE = [
+  { dim: 0.72, glow: 0, bare: 0.46, brown: 0.95 },
+  { dim: 0.72, glow: 0, bare: 0.46, brown: 0.95 },
+  { dim: 0.84, glow: 0.02, bare: 0.32, brown: 0.66 },
+  { dim: 0.92, glow: 0.07, bare: 0.22, brown: 0.44 },
+  { dim: 0.97, glow: 0.12, bare: 0.14, brown: 0.26 },
+  { dim: 0.42, glow: 0, bare: 0.45, brown: 0.9 },
+  { dim: 1, glow: 0.17, bare: 0.1, brown: 0.1 },
+  { dim: 1.02, glow: 0.22, bare: 0.03, brown: 0 },
+  { dim: 1.08, glow: 0.42, bare: 0, brown: 0 },
+] as const;
+const PETALS = [0, 0.04, 0.12, 0.22, 0.34, 0, 0.5, 0.66, 1] as const;
+const HAZE = [1, 1, 0.75, 0.5, 0.25, 0, 0, -0.25, -0.5] as const;
+/** The colour has not all come back yet in the early chapters. */
+const FADED = [0.4, 0.4, 0.28, 0.17, 0.08, 0.82, 0, 0, 0] as const;
 
 /**
  * `chapter` is the one under way, 1 to 7, or 8 once the story is told. `started` is false until the opening has been heard.
- * Chapter 5 is the dark one: everything but the lamp by the book goes out until it ends.
+ * Chapter 5 is the dark one: everything but the lamp by the book and the Library goes out until it ends.
  */
 export function moodFor(chapter: number, started: boolean): WorldMood {
   const at = started ? Math.min(8, Math.max(1, chapter)) : 0;
@@ -27,18 +50,23 @@ export function moodFor(chapter: number, started: boolean): WorldMood {
   const lit = new Array<number>(Object.keys(REGIONS).length).fill(1);
   lit[REGIONS.plaza] = burns(2);
   lit[REGIONS.bridges] = burns(3);
-  lit[REGIONS.library] = burns(4);
+  // The Library is read in from the first day, so its lamps are only dim until its windows are lit, and then brighter.
+  // It is where the dark chapter's hours are studied, so it keeps its light and its colour.
+  lit[REGIONS.library] = dark ? 1 : at >= 4 ? 1.5 : 0.55;
   lit[REGIONS.market] = burns(6);
   // The far lamp is seen burning when chapter 4 starts, and stays so.
   lit[REGIONS.far] = burns(4);
-  // A person's own lamps work from their first page on.
-  lit[REGIONS.home] = burns(2);
+  // What a person has built works from the start, except in the dark.
+  lit[REGIONS.home] = dark ? 0 : 1;
   lit[REGIONS.tree] = dark ? 0 : 1;
   return {
     lit,
-    treeDim: dark ? 0.38 : at === 0 ? 0.8 : 1,
-    treeGlow: dark ? 0 : Math.min(0.3, at * 0.038),
-    petals: dark ? 0 : at / 8,
+    tree: TREE[at],
+    petals: PETALS[at],
+    haze: dark ? 0 : HAZE[at],
     gloom: dark ? 1 : 0,
+    drain: FADED[at],
+    lanterns: at === 8,
+    smoke: at >= 3 && !dark,
   };
 }

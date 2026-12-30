@@ -12,8 +12,10 @@ export const sharedUniforms = {
   uWind: { value: 0.5 },
   /** How brightly each part of the world's own light burns, by the story: see `regionOf`. */
   uLit: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
-  /** The golden tree's crown: how much of its colour it has, and how much light it gives. */
-  uTree: { value: new THREE.Vector2(1, 0) },
+  /** How drained of colour the world is, 0 to 1. The lamp by the book keeps its own. */
+  uDrain: { value: 0 },
+  /** The golden tree: brightness, the light it gives, the share of its leaves that have gone, and how brown they are. */
+  uTree: { value: new THREE.Vector4(1, 0, 0, 0) },
 };
 
 export const REGIONS = { story: 0, plaza: 1, bridges: 2, library: 3, market: 4, far: 5, home: 6, tree: 7 } as const;
@@ -33,6 +35,8 @@ export interface VoxelMaterialOptions {
   sway?: boolean;
   /** A pale blueprint of something not built yet. */
   ghost?: boolean;
+  /** The golden tree, whose leaves thin, brown and glow with the story. */
+  leaves?: boolean;
 }
 
 const VERTEX_PARS = /* glsl */ `
@@ -42,8 +46,8 @@ varying vec3 vCellPos;
 varying vec3 vCellNormal;
 varying vec3 vSeed;
 uniform float uLit[8];
-uniform vec2 uTree;
-varying vec3 vStory;
+uniform float uDrain;
+varying vec2 vStory;
 int voxelRegion(vec3 p) {
   if (length(p.xz - vec2(-3.0, -22.0)) < 1.6) return 0;
   if (p.y < -5.0 && p.z > 42.0) return p.x < 0.0 ? 3 : 4;
@@ -98,7 +102,7 @@ storyAt = instanceMatrix * storyAt;
 #endif
 storyAt = modelMatrix * storyAt;
 int region = voxelRegion(storyAt.xyz);
-vStory = vec3(uLit[region], region == 7 ? uTree.x : 1.0, region == 7 ? uTree.y : 0.0);
+vStory = vec2(uLit[region], region == 0 ? 0.0 : region == ${REGIONS.library} ? min(uDrain, 0.15) : uDrain);
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -108,7 +112,10 @@ varying vec4 vShade;
 varying vec3 vCellPos;
 varying vec3 vCellNormal;
 varying vec3 vSeed;
-varying vec3 vStory;
+varying vec2 vStory;
+#ifdef VOXEL_TREE
+uniform vec4 uTree;
+#endif
 float voxelHash(vec3 p) {
   p = fract((p + 101.0) * 0.1031);
   p += dot(p, p.zyx + 31.32);
@@ -142,13 +149,24 @@ float toneA = voxelHash(cellId) - 0.5;
 float toneB = voxelHash(cellId.yzx + 17.0) - 0.5;
 // Broad patches, three cells wide, give big surfaces shape before detail.
 float patchTone = voxelHash(floor(cellId / 3.0) + 53.0) - 0.5;
-diffuseColor.rgb *= vStory.y;
 diffuseColor.rgb *= 1.0 + (toneA * 0.17 + patchTone * 0.08) * grain;
 diffuseColor.rgb *= vec3(1.0 + toneB * 0.075 * grain, 1.0, 1.0 - toneB * 0.075 * grain);
 float crest = isSide ? highEdge.y * near : 0.0;
 float seam = edgeAny * near * (1.0 - crest);
 diffuseColor.rgb *= 1.0 - seam * (isSide ? 0.11 : 0.065);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.012, crest);
+#ifdef VOXEL_TREE
+// Leaves are told from wood by their colour. They go in small clumps, so a thinned crown looks ragged.
+bool leaf = vColor.g > vColor.r * 0.39;
+if (leaf) {
+  if (voxelHash(floor(cellId / 4.0) + 7.0) < uTree.z) discard;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.46, 0.36, 0.5), uTree.w);
+}
+diffuseColor.rgb *= uTree.x;
+#endif
+// A lamp or window the story has not lit has dark glass.
+if (vShade.z > 0.0) diffuseColor.rgb *= mix(0.2, 1.0, min(vStory.x, 1.0));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.21, 0.72, 0.07)) * 0.9), vStory.y);
 `;
 
 // A blueprint is unlit, so it reads the same at noon and at night. Faces differ only slightly.
@@ -175,13 +193,17 @@ reflectedLight.directDiffuse *= mix(1.0, occlusion, 0.45);
 
 const FRAGMENT_GLOW = /* glsl */ `
 #include <emissivemap_fragment>
-totalEmissiveRadiance += diffuseColor.rgb * (vShade.z * mix(0.08, 0.95, uNight) * vStory.x + vStory.z);
+// Lit glass shows by day too, so that a lamp coming on is seen at any hour.
+totalEmissiveRadiance += diffuseColor.rgb * vShade.z * mix(0.42, 0.95, uNight) * vStory.x * step(0.5, vStory.x);
+#ifdef VOXEL_TREE
+totalEmissiveRadiance += diffuseColor.rgb * uTree.y * (leaf ? 1.0 : 0.3);
+#endif
 `;
 
 const cache = new Map<string, THREE.Material>();
 
-export function createVoxelMaterial({ cell, sway = false, ghost = false }: VoxelMaterialOptions): THREE.Material {
-  const key = `${cell}:${sway}:${ghost}`;
+export function createVoxelMaterial({ cell, sway = false, ghost = false, leaves = false }: VoxelMaterialOptions): THREE.Material {
+  const key = `${cell}:${sway}:${ghost}:${leaves}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -193,7 +215,7 @@ export function createVoxelMaterial({ cell, sway = false, ghost = false }: Voxel
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
   }
-  if (sway) material.defines = { VOXEL_SWAY: "" };
+  if (sway || leaves) material.defines = { ...(sway ? { VOXEL_SWAY: "" } : {}), ...(leaves ? { VOXEL_TREE: "" } : {}) };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, sharedUniforms, { uCell: { value: cell } });
     shader.vertexShader = shader.vertexShader
@@ -207,7 +229,7 @@ export function createVoxelMaterial({ cell, sway = false, ghost = false }: Voxel
     if (!ghost) fragment = fragment.replace("#include <aomap_fragment>", FRAGMENT_AO);
     shader.fragmentShader = fragment;
   };
-  material.customProgramCacheKey = () => `sylf-voxel:${sway}:${ghost}`;
+  material.customProgramCacheKey = () => `sylf-voxel:${sway}:${ghost}:${leaves}`;
   // A disposed material must not be handed out again.
   material.addEventListener("dispose", () => cache.delete(key));
   cache.set(key, material);

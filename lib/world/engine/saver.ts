@@ -22,7 +22,7 @@ export interface SaverOptions {
   onNotOwned?(items: string[]): boolean;
 }
 
-interface Saver {
+export interface Saver {
   readonly state: SaveState;
   readonly revision: number;
   /** The server's copy while there is a conflict. */

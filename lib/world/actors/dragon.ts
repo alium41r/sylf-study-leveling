@@ -530,7 +530,8 @@ export function createDragon(): DragonActor {
       // Which side to hold: whichever it is already on, so it never cuts across the person.
       const across = (at.x - tx) * -heading.z + (at.z - tz) * heading.x;
       if (Math.abs(across) > 0.7) side = across > 0 ? 1 : -1;
-      const beside = flying ? 1.7 : 1.45;
+      // In the air it keeps clear of the glider's wings.
+      const beside = flying ? 3 : 1.45;
       const lead = moving ? 0.25 : 0;
       let goalX = tx - heading.z * beside * side + heading.x * lead;
       let goalZ = tz + heading.x * beside * side + heading.z * lead;

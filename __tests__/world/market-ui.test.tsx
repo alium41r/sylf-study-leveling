@@ -117,8 +117,8 @@ describe("the Market", () => {
     fireEvent.click(screen.getByRole("button", { name: "Take it for 200 Sylph" }));
     await settle();
     expect(world.engine.takeJob).toHaveBeenCalledWith("lamplighter");
-    world.set({ story: progress({ job: { id: "lamplighter", takenAt: new Date().toISOString(), dueAt: new Date(Date.now() + 4 * 86_400_000 + 60_000).toISOString(), tasks: [{ id: "days", have: 1, need: 3 }], ready: false, late: false } }) });
-    expect(screen.getByText("4 days left")).toBeInTheDocument();
+    world.set({ story: progress({ job: { id: "lamplighter", takenAt: new Date().toISOString(), dueAt: new Date(Date.now() + 5 * 86_400_000 - 60_000).toISOString(), tasks: [{ id: "days", have: 1, need: 3 }], ready: false, late: false } }) });
+    expect(screen.getByText("5 days left")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hand it in" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Give up the job" }));
     expect(world.engine.leaveJob).not.toHaveBeenCalled();

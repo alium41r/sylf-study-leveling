@@ -260,12 +260,13 @@ function Current({ engine, progress, words, onClose, onPaid }: {
           ))}
         </ul>
       )}
-      {last ? <Letter engine={engine} /> : null}
       {progress.ready ? (
         <Button variant="emphasis" data-autofocus disabled={busy || action.pending !== null} onClick={finish}>
           {action.pending ? "Writing…" : last ? "Leave the book" : "Turn the page"}
         </Button>
       ) : null}
+      {/* Under the button, which would otherwise be pushed off the end of the page. */}
+      {last ? <Letter engine={engine} /> : null}
       {action.errorFor("finish") ? <p className={styles.error} role="alert">{action.errorFor("finish")}</p> : null}
       <Vignette chapter={chapter.number} />
     </>

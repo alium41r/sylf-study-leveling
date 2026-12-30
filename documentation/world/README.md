@@ -1,8 +1,8 @@
 # Sylf World
 
-**Current contract** for the 3D world at `/world`: a small archipelago of voxel islands that a scholar explores and builds on. Study time becomes building materials. It runs in the browser on computers only; phones, tablets and small windows get a notice.
+**Current contract** for the 3D world at `/world`: a small archipelago of voxel islands that a scholar explores and builds on, with a story that moves on as they study. It runs in the browser on computers only; phones, tablets and small windows get a notice.
 
-World takes nothing from the study system and gives nothing back to it. Time in World never counts as study, and it never changes XP, Sylph, sessions or quests. It pauses while a study session is running (`lib/world/ui/session.ts`).
+World shares one economy with the rest of Sylf: its level is the Sylf level and its money is Sylph (see [One economy](#one-economy)). Time spent in World never counts as study, and nothing done only in World pays XP or Sylph. World pauses while a study session is running (`lib/world/ui/session.ts`).
 
 ## The islands
 
@@ -11,7 +11,8 @@ World takes nothing from the study system and gives nothing back to it. Time in 
 | Dawnreach | The hub: a plaza under a golden tree, a shrine, a waterfall and the ways to the other islands |
 | Your island | The only one that can be built on. Reached by the west bridge |
 | Library Isle | A two-storey library with many kinds of seats, and a reading garden |
-| Market Isle | The merchant's house and stalls. Nothing is sold there yet |
+| Market Isle | The merchant, who opens the Market |
+| The far islet | A floating rock with one lamp, reached by gliding |
 
 Ten echo stones with short stories are spread over the islands. World is single-player. Seat ids name their group and place, so live company could be added later without renaming them.
 
@@ -26,24 +27,46 @@ Ten echo stones with short stories are spread over the islands. World is single-
 | `lib/world/voxel/` | Grids, meshing, collision, ray picking and the saved cell format |
 | `lib/world/gen/` | Islands, buildings, build pieces and blueprints, all generated from code |
 | `lib/world/props/` | Placeable objects and furniture. An object without a cost is for the world's authors only |
-| `lib/world/actors/`, `play/` | The avatar, the dragon and the glider; movement, cameras and input |
+| `lib/world/actors/`, `play/` | The avatar and its clothes, Sylvie, pets, gliders and trails; movement, cameras and input |
 | `lib/world/render/`, `audio.ts` | Sky, light, water, weather and the one voxel material; synthesised sound with no files |
 | `lib/world/build/` | Build Mode's tools, selection, undo journal and guided blueprints |
 | `lib/world/ui/` | Pure helpers the interface may import: map pictures, shortcuts, hotbar, thumbnails |
 | `lib/world/doc.ts`, `economy.ts` | The saved island with its limits, and the price of everything |
-| `lib/world/server/`, `app/api/world/` | Loading, saving and earlier copies |
+| `lib/world/server/`, `app/api/world/` | Loading, saving, earlier copies, buying, the story, jobs and goods |
 
 Two rules keep the rest of the site light. Nothing under `app/world` may statically import three.js or the engine (`__tests__/world/gate.test.tsx` holds this one), and the mobile client imports none of the 3D code.
 
 **Units.** 1 unit is 1 m, y is up and north is -z. Island ground uses 0.5 m cells on Dawnreach and 0.25 m cells for home and buildings. An avatar at yaw 0 faces -z; the front of an unturned prop is +z.
 
-## Materials
+## One economy
 
-Materials are worked out, never stored: what a scholar has is what their study has earned minus the bill for what stands on their island (`lib/world/economy.ts`). Removing something therefore gives it all back, and undo cannot create anything. The server recalculates the bill on every save and refuses one that costs more than the allowance, unless it is no larger than what was already saved.
+| | Comes from | Goes to |
+| --- | --- | --- |
+| Level and XP | Study, Sylf quests, chapters, side quests, jobs, the candle | Opens chapters and goods |
+| Sylph | The same, mostly from level-ups (300 times the new level) | The Market |
+| Materials | The Market, the starter kit, levels, echoes, chapters | Building; taking something down gives all of it back |
+
+- **Prices and rewards** are data: `lib/world/market/catalog.ts`, `market/goods.ts` and `lib/world/story/`. A request names things by id only; the server never reads a price from the browser.
+- **All money moves through `world_pay_atomic`**, one `WorldReceipt` per key, so nothing is charged or paid twice. It keeps `User.sylph` and `UserStats.currency` equal and handles level-ups.
+- **Every reward includes study the server checks** in settled sessions and finished quests, counted from the moment a chapter, side quest or job began. A high level skips nothing.
+- **Materials are worked out, never stored:** what was received, minus the bill for what stands on the island (`economy.ts`). The server recalculates the bill on every save and refuses one above the allowance, unless it is no larger than what was already saved. It also refuses newly added clothes, objects, designs and block sets that are not owned.
+- **Supplies** (streak shield, warm tea, day off, candle) are ordinary inventory rows that the rest of Sylf uses up (`server/stock.ts`).
+
+## The story
+
+*The Unwritten Book*, told by Sylvie at the golden tree: an opening, then seven chapters at levels 1, 3, 6, 10, 15, 20 and 25, then a page for each new rank. The text, tasks and rewards are in `lib/world/story/`; scenes play through `lib/world/engine/story.ts`; `engine/chapter.ts` decides how lit the world is. The Book (`J`) replaces the old journal. Which scenes were already told is remembered per device.
+
+## The pet
+
+It lives on the home island. `E` beside it offers Greet, Come with me, Sit here and Go home; it can also be called from the Locker. Where it was told to sit is saved. `lib/world/actors/pets.ts` lists the kinds, so another pet needs a model and a name. The dragon is the first.
+
+## The Market and the Locker
+
+The Market (`K`, or the merchant) and the Locker (`L`, or the chest at home) exist only inside World. `/shop`, `/inventory` and `/locker` lead to `/world?open=market` and `/world?open=locker`; `&item=<sku>` opens the Market on one thing. The old tables and what people own in them are kept.
 
 ## Saving
 
-- One `WorldIsland` row per scholar holds the island as a `WorldDoc`. `WorldIslandVersion` keeps the newest twelve earlier copies. Both tables are server-only: row level security is on with no policies, and the client roles have no grants. Migration: `20261222000000_sylf_world_islands`.
+- One `WorldIsland` row per scholar holds the island as a `WorldDoc`. `WorldIslandVersion` keeps the newest twelve earlier copies. Both tables are server-only: row level security is on with no policies, and the client roles have no grants. Migration: `20261222000000_sylf_world_islands`. Progress, receipts, jobs and side quests follow the same rules (`20261223000000_sylf_world_progress`, `20261231000000_sylf_world_candle`).
 - `GET` and `PUT /api/world` load and save; `/api/world/history` lists earlier copies and puts one back. The session decides whose island it is. `parseWorldDoc` in `doc.ts` is the one reader for every copy and treats its input as hostile.
 - Each save names the revision it was based on. If the island changed elsewhere, the scholar chooses which one to keep.
 - Every save is first written to the device, and that copy is dropped only when the server has confirmed it.
@@ -64,6 +87,7 @@ Islands are generated and meshed in a worker, with a fallback on the page if it 
 ## Working on it
 
 - Tests: `npm run test -- --run __tests__/world`.
+- Payments, against a throwaway PostgreSQL: `__tests__/backend/postgres/world-*.postgres.ts`.
 - The running world needs a signed-in account and the database, so check it with `npm run dev` at `/world`.
 - After changing Dawnreach's look, replace the gate's picture, `public/world/gate.webp`.
 - Navigation in and out of World, and its two switches, are described in [Spaces navigation](../web/navigation/README.md).

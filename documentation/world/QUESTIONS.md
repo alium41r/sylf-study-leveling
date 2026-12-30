@@ -13,3 +13,7 @@ Written during the night of 31 December 2026. Nothing here stopped the work: eac
    looks: the Liquid Glass theme, the Arcane theme and the Skybreak level-up animation. Anyone can still preview them, and whoever uses one now
    keeps it. Nothing that helps with studying was locked. Is that the right amount?
 4. **Sylf Native still offers those themes free.** Only the web app asks for them. Should Native follow?
+
+## Only you can check
+
+5. **The four World sounds.** They were measured (no clipping, steady level) but never heard. Please listen to each for a minute in the timer's sound tool.

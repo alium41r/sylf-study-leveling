@@ -1,9 +1,11 @@
 /**
  * The browser's side of saving. Every network save is first written to this device, and that copy is only dropped once the
- * server has confirmed it, so closing the tab or losing the connection never loses building work.
+ * server has confirmed it, so closing the tab or losing the connection never loses building work. Buying, the story and
+ * jobs are here too: they send ids only, and the server decides everything else.
  */
 import { apiFetch } from "@/lib/api-transport";
-import type { Bag, WorldDoc, WorldLoad } from "./contracts";
+import { invalidateClientCaches } from "@/lib/client-data-cache";
+import type { Bag, TaskProgress, WorldDoc, WorldLoad, WorldPaid, WorldProgress } from "./contracts";
 import { parseWorldDoc, type WorldVersionInfo } from "./doc";
 
 type Failure = { status: "unavailable" | "offline" | "unauthorised" };
@@ -13,6 +15,8 @@ export type SaveOutcome =
   | { status: "saved"; revision: number }
   | { status: "conflict"; doc: WorldDoc | null; revision: number }
   | { status: "over-budget"; missing: Partial<Bag> }
+  /** Clothes, objects or designs that have not been bought or earned, as catalogue ids. */
+  | { status: "not-owned"; items: string[] }
   | Failure;
 export type HistoryOutcome = { status: "loaded"; versions: WorldVersionInfo[] } | Failure;
 export type RestoreOutcome = { status: "saved"; revision: number; doc: WorldDoc } | { status: "conflict"; doc: WorldDoc | null; revision: number } | Failure;
@@ -118,8 +122,8 @@ export async function loadWorld(): Promise<LoadOutcome> {
   if (answer?.response.ok && answer.body.player) return { status: "loaded", load: answer.body as unknown as WorldLoad };
   const failed = failure(answer);
   if (failed.status !== "unavailable" || !answer?.body.player) return failed;
-  const { player, allowance } = answer.body as unknown as WorldLoad;
-  return { ...failed, load: { doc: null, revision: 0, player, allowance } };
+  const { player, allowance, progress } = answer.body as unknown as WorldLoad;
+  return { ...failed, load: { doc: null, revision: 0, player, allowance, progress } };
 }
 
 export async function saveWorld(userKey: string, doc: WorldDoc, revision: number): Promise<SaveOutcome> {
@@ -135,6 +139,7 @@ export async function saveWorld(userKey: string, doc: WorldDoc, revision: number
     return { status: "saved", revision: answer.body.revision };
   }
   if (answer?.response.status === 409) return conflictOf(answer.body);
+  if (answer?.response.status === 422 && answer.body.code === "not-owned") return { status: "not-owned", items: (answer.body.items ?? []) as string[] };
   if (answer?.response.status === 422) return { status: "over-budget", missing: (answer.body.missing ?? {}) as Partial<Bag> };
   return failure(answer);
 }
@@ -152,3 +157,48 @@ export async function restoreHistory(id: string, revision: number): Promise<Rest
   if (doc && typeof answer?.body.revision === "number") return { status: "saved", revision: answer.body.revision, doc };
   return failure(answer);
 }
+
+/* ── Buying, the story and jobs ─────────────────────────────────────────── */
+
+export type ActionOutcome =
+  | { status: "ok"; progress: WorldProgress; allowance: Bag; paid?: WorldPaid }
+  /** `code` says why; `missing` lists unfinished tasks for "not-ready". */
+  | { status: "refused"; code: string; message: string; missing?: TaskProgress[] }
+  | Failure;
+
+/** Everywhere else in Sylf that shows Sylph or level. */
+const SHOWS_BALANCE = ["/api/user/stats", "/api/dashboard/bootstrap", "dashboard_bootstrap:", "/api/shop", "shop:data:"];
+
+async function act(path: string, payload: unknown): Promise<ActionOutcome> {
+  const answer = await request(path, "POST", payload);
+  if (answer?.response.ok && answer.body.progress) {
+    invalidateClientCaches(SHOWS_BALANCE);
+    const { progress, allowance, paid } = answer.body as unknown as Extract<ActionOutcome, { status: "ok" }>;
+    return { status: "ok", progress, allowance, ...(paid ? { paid } : {}) };
+  }
+  const status = answer?.response.status ?? 0;
+  if (answer && [400, 403, 404, 409].includes(status) && typeof answer.body.code === "string") {
+    const missing = answer.body.missing as TaskProgress[] | undefined;
+    return { status: "refused", code: answer.body.code, message: String(answer.body.error ?? ""), ...(missing ? { missing } : {}) };
+  }
+  return failure(answer);
+}
+
+/** Purchases not yet answered. Asking again for one sends the same id, so it is never charged twice. */
+const unanswered = new Map<string, string>();
+
+export async function buy(sku: string, quantity = 1): Promise<ActionOutcome> {
+  const wish = `${sku} ${quantity}`;
+  const requestId = unanswered.get(wish) ?? crypto.randomUUID();
+  unanswered.set(wish, requestId);
+  const outcome = await act("/api/world/market", { sku, quantity, requestId });
+  if (outcome.status === "ok" || outcome.status === "refused") unanswered.delete(wish);
+  return outcome;
+}
+
+export const beginStory = () => act("/api/world/story", { action: "begin" });
+export const finishChapter = (chapter: number) => act("/api/world/story", { action: "finish", chapter });
+export const finishQuest = (quest: string) => act("/api/world/story", { action: "finish", quest });
+export const takeJob = (job: string) => act("/api/world/jobs", { action: "take", job });
+export const finishJob = (job: string) => act("/api/world/jobs", { action: "finish", job });
+export const leaveJob = (job: string) => act("/api/world/jobs", { action: "leave", job });

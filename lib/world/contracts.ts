@@ -4,6 +4,7 @@
  * Space: 1 unit = 1 metre, y is up, north is -z, west is -x. The origin is the centre of Dawnreach's plaza, and y = 0 is the
  * surface people stand on there.
  */
+import type { StoryLine } from "./story/types";
 import type { ResourceId } from "./blocks";
 
 export type Vec3 = { x: number; y: number; z: number };
@@ -36,6 +37,8 @@ export type PropKind =
   | "bench" | "lantern-post" | "fence" | "planter" | "pots" | "crate" | "barrel" | "signpost" | "pillar" | "fountain" | "stall" | "desk" | "bookshelf" | "chair" | "bed" | "rug"
   // Library furniture
   | "armchair" | "sofa" | "stool" | "floor-cushion" | "carrel" | "table-small" | "table-round" | "table-long" | "table-low" | "bookcase-tall" | "bookcase-tall-b" | "bookcase-tall-c" | "bookcase-low" | "floor-lamp" | "book-cart" | "globe"
+  // Pet things, and the story's own objects
+  | "pet-bed" | "keeper-lamp" | "story-lamp" | "story-book" | "locker-chest"
   // World
   | "torii" | "well" | "echo-stone" | "arrival-anchor" | "lily";
 
@@ -61,7 +64,7 @@ export interface WaterBody { id: string; kind: "pool" | "fall" | "stream"; x0: n
 /** Rising air. Entering it lifts a person to `top`, where they drift until they steer out. */
 export interface AirColumn { id: string; x: number; z: number; radius: number; bottom: number; top: number; to: IslandId }
 
-export type InteractKind = "echo" | "study-desk" | "sign" | "bench" | "dragon" | "anchor" | "market-board" | "dock" | "shrine";
+export type InteractKind = "echo" | "study-desk" | "sign" | "bench" | "dragon" | "anchor" | "market-board" | "dock" | "shrine" | "book" | "lamp" | "locker" | "merchant";
 /** Exactly where one person sits: x and z under them, y the floor under the seat, and the way they face. On "floor" they sit cross-legged. */
 export interface SeatSpot { x: number; y: number; z: number; yaw: number; pose?: "chair" | "floor" }
 export interface Interactable { id: string; kind: InteractKind; x: number; y: number; z: number; radius: number; prompt: string; title?: string; text?: string; seat?: SeatSpot }
@@ -108,11 +111,16 @@ export interface WorldDoc {
   projects: BlueprintProject[];
   blueprints: SavedBlueprint[];
   avatar: AvatarLook;
-  dragon: string;
+  pet: Pet;
   /** Echo ids found. */
   echoes: string[];
-  /** Guide step ids completed. */
+  /** Things done in World, by id: what the story's "deed" tasks look for. */
   guide: string[];
+  wear: Wear;
+  /** What the person came here to become, in their own words. Empty until they have written it. */
+  promise: string;
+  /** The letter they leave at the end. */
+  letter: string;
 }
 
 /** A blueprint ready to place: cells at HOME.cell, and for each cell the assembly step it belongs to. */
@@ -120,7 +128,52 @@ export interface Blueprint { id: string; name: string; summary: string; nx: numb
 
 export type Bag = Record<ResourceId, number>;
 export interface WorldPlayer { name: string; level: number; rank: string; studyMinutes: number }
-export interface WorldLoad { doc: WorldDoc | null; revision: number; player: WorldPlayer; allowance: Bag }
+
+/* ── Progress: kept by the server, never by the saved island ────────────── */
+
+export type WearSlot = "head" | "neck" | "back";
+/** What the avatar has on, as catalogue ids such as "wear:hat-straw". Null is nothing. */
+export type Wear = Record<WearSlot, string | null>;
+
+export type PetKind = "dragon";
+/** At home it goes about its own day, told to sit it stays put, and following it keeps at the person's side. */
+export type PetMode = "home" | "sit" | "follow";
+/** `at` is where it was told to sit, or null. `wear` holds catalogue ids such as "pet:bell". */
+export interface Pet { kind: PetKind; name: string; mode: PetMode; at: { island: IslandId; x: number; y: number; z: number } | null; wear: string[] }
+
+/** One thing a chapter, side quest or job asks for, as the server counts it. `have` never passes `need`. */
+export interface TaskProgress { id: string; have: number; need: number }
+export interface JobProgress { id: string; takenAt: string; dueAt: string; tasks: TaskProgress[]; ready: boolean; late: boolean }
+export interface QuestProgress { id: string; tasks: TaskProgress[]; ready: boolean }
+/**
+ * Where a person has got to. `chapter` is 1 to 7, or 8 once the story is told. Deeds and echoes are counted from the island as it
+ * was last saved, so the interface adds what has been done since (`liveTasks` in story/progress.ts).
+ */
+export interface WorldProgress {
+  chapter: number;
+  /** Null until the opening has been told, which starts chapter 1. */
+  startedAt: string | null;
+  tasks: TaskProgress[];
+  /** False while the person's level is too low for the chapter. */
+  levelMet: boolean;
+  ready: boolean;
+  sylph: number;
+  level: number;
+  rank: string;
+  currentXp: number;
+  xpToNextLevel: number;
+  /** Everything owned: "design:…" for blueprints, "prop:…" for objects, "wear:…" for clothes, "pet:…" for a pet's things. */
+  owned: string[];
+  /** Side quests under way, and the ids of those finished. */
+  quests: QuestProgress[];
+  questsDone: string[];
+  job: JobProgress | null;
+  jobsDone: number;
+}
+/** What was just paid, for the interface to celebrate. */
+export interface WorldPaid { xp: number; sylph: number; bag: Partial<Bag>; items: string[]; levelsGained: number; didRankUp: boolean }
+
+export interface WorldLoad { doc: WorldDoc | null; revision: number; player: WorldPlayer; allowance: Bag; progress: WorldProgress }
 
 /* ── Sky ────────────────────────────────────────────────────────────────── */
 
@@ -170,7 +223,22 @@ export interface BuildUi {
   resumable: { cells: number; savedAt: number } | null;
 }
 
-export interface WorldDialog { kind: "echo" | "text" | "study" | "market" | "dragon"; title: string; text: string; echo?: string }
+/** One line of the story being told, with the world still behind it. */
+export interface StoryScene {
+  kind: "arrival" | "open" | "close" | "rank";
+  /** 1 to 7. For "arrival", 1; for "rank", 8. */
+  chapter: number;
+  /** Already filled in with the person's name, their pet's and their promise. */
+  line: StoryLine;
+  index: number;
+  count: number;
+  /** After the arrival's last line: the person is being asked for their promise. */
+  asksPromise: boolean;
+}
+export type WorldPlace = "market" | "locker" | "book";
+export type ActionResult = { ok: true; paid?: WorldPaid } | { ok: false; code: string; message: string };
+
+export interface WorldDialog { kind: "echo" | "text" | "study"; title: string; text: string; echo?: string }
 export interface GuideStep { id: string; label: string; hint: string; done: boolean }
 
 export type SaveState = "saved" | "saving" | "unsaved" | "device" | "failed" | "conflict";
@@ -199,7 +267,19 @@ export interface WorldUiState {
   build: BuildUi;
   name: string;
   avatar: AvatarLook;
-  dragon: string;
+  wear: Wear;
+  promise: string;
+  letter: string;
+  pet: Pet;
+  /** The pet is in reach and was asked for: its card is open beside it. */
+  petCard: boolean;
+  /** The server's word, with deeds and echoes since the last save already added to the tasks. */
+  progress: WorldProgress;
+  scene: StoryScene | null;
+  /** A purchase or payment is waiting for its answer. */
+  busy: boolean;
+  /** Something in the world asked for this to be opened: the merchant, the chest or the book. */
+  panelRequest: WorldPlace | null;
   savedBlueprints: { id: string; name: string }[];
   fps: number;
 }
@@ -211,7 +291,7 @@ export interface ScreenAnchor { x: number; top: number; bottom: number }
 /** A top-down picture. Its north-west corner is at (x, z) in metres, north is up, and each pixel covers `metres` square. */
 export interface MapPicture { island: IslandId; x: number; z: number; width: number; height: number; metres: number; rgba: Uint8ClampedArray<ArrayBuffer>; version: number }
 /** Yaw as elsewhere: radians about y, 0 faces -z (north). */
-export interface Whereabouts { x: number; z: number; yaw: number; dragon: { x: number; z: number } | null }
+export interface Whereabouts { x: number; z: number; yaw: number; pet: { x: number; z: number } | null; petIsland: IslandId | null }
 
 export interface WorldEngine {
   getState(): WorldUiState;
@@ -227,7 +307,28 @@ export interface WorldEngine {
   unstick(): void;
   setSettings(patch: Partial<WorldSettings>): void;
   setAvatar(look: AvatarLook): void;
-  rename(patch: { island?: string; dragon?: string }): void;
+  rename(patch: { island?: string; pet?: string }): void;
+  setWear(slot: WearSlot, item: string | null): void;
+  /** Puts one of the pet's things on it, or takes it off. */
+  setPetWear(item: string, on: boolean): void;
+  /** "call" brings it here from wherever it is, following. "sit" is where it stands. */
+  tellPet(what: "greet" | "follow" | "sit" | "home" | "call"): void;
+  closePetCard(): void;
+  setPromise(text: string): void;
+  setLetter(text: string): void;
+  /** Tells the opening again from the Book, or for the first time. */
+  beginStory(): void;
+  /** On to the next line; `reply` is the index of the answer chosen, when the line has any. */
+  advanceScene(reply?: number): void;
+  skipScene(): void;
+  clearPanelRequest(): void;
+  /** Each saves the island first, so that the server judges what is really there, and never charges or pays twice. */
+  buy(sku: string, quantity?: number): Promise<ActionResult>;
+  finishChapter(): Promise<ActionResult>;
+  finishQuest(id: string): Promise<ActionResult>;
+  takeJob(id: string): Promise<ActionResult>;
+  finishJob(): Promise<ActionResult>;
+  leaveJob(): Promise<ActionResult>;
   enterBuild(): void;
   /** Leaves Build Mode. With undecided draft changes, `draft` says what to do; without it the call returns false. */
   exitBuild(draft?: "keep" | "discard"): boolean;
@@ -243,7 +344,7 @@ export interface WorldEngine {
    * Where something in Build Mode sits on screen, in CSS pixels from the canvas corner, so the interface can place controls
    * beside it. Null when there is none or it is out of view. Cheap enough to read every frame; the returned object is reused.
    */
-  anchor(what: "hover" | "selection" | "project"): ScreenAnchor | null;
+  anchor(what: "hover" | "selection" | "project" | "pet"): ScreenAnchor | null;
   /** The parts of the canvas the interface covers, in CSS pixels: the build camera centres its subject in what is left. */
   setInsets(insets: { top: number; right: number; bottom: number; left: number }): void;
   /**
@@ -251,7 +352,7 @@ export interface WorldEngine {
    * home. Null until that island has been made. The same object comes back until something on the island changes.
    */
   mapOf(island: IslandId): MapPicture | null;
-  /** Where the person and the dragon are, for the map's markers. Cheap enough to read every frame; the object is reused. */
+  /** Where the person and their pet are, for the map's markers. Cheap enough to read every frame; the object is reused. */
   whereabouts(): Whereabouts | null;
   /** Development only: a picture from a fixed viewpoint. */
   look?(from: Vec3, at: Vec3): void;

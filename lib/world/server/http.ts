@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth-server";
 import { rateLimit, type RateLimitOptions } from "@/lib/rate-limit";
 import { DOC_LIMITS } from "../doc";
-import { WorldError } from "./service";
+import { WorldError } from "./db";
 
 const HEADERS = { "Cache-Control": "private, no-store" } as const;
 /** A whole document in UTF-8, plus the few bytes around it. */
@@ -56,7 +56,7 @@ export async function handle(req: Request, label: string, limit: (RateLimitOptio
     if (!session) return reply({ error: "Unauthorized" }, 401);
     if (limit) {
       const limited = await rateLimit(`${limit.key}:${session.userId}`, limit);
-      if (!limited.allowed) return reply({ error: "Saving too often." }, 429, { "Retry-After": String(limited.retryAfterSeconds) });
+      if (!limited.allowed) return reply({ error: "Too many requests. Try again shortly." }, 429, { "Retry-After": String(limited.retryAfterSeconds) });
     }
     return reply(await work(session.userId));
   } catch (error) {

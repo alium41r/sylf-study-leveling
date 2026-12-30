@@ -47,15 +47,15 @@ describe("world economy", () => {
     for (const [resource, amount] of Object.entries(cost)) expect(spent[resource as keyof typeof spent]).toBe(amount * 2);
   });
 
-  it("starts generous and grows with study, levels and echoes", () => {
-    const start = allowance({ studyMinutes: 0, level: 1, echoes: [] });
+  it("starts generous and grows with levels, echoes and what was bought", () => {
+    const start = allowance({ level: 1, echoes: [] });
     expect(start).toEqual(STARTER);
-    const later = allowance({ studyMinutes: 60, level: 3, echoes: ["a", "a"] });
-    expect(later.earth).toBe(STARTER.earth + 360 + 120);
-    expect(later.timber).toBe(STARTER.timber + 300 + 100);
-    expect(later.stone).toBe(STARTER.stone + 240 + 80);
-    expect(later.lumen).toBe(STARTER.lumen + 2 + 4 + 10);
-    expect(allowance({ studyMinutes: -5, level: 0, echoes: [] })).toEqual(STARTER);
+    const later = allowance({ level: 3, echoes: ["a", "a"], bought: { earth: 120, lumen: 5 } });
+    expect(later.earth).toBe(STARTER.earth + 120 + 120);
+    expect(later.timber).toBe(STARTER.timber + 100);
+    expect(later.stone).toBe(STARTER.stone + 80);
+    expect(later.lumen).toBe(STARTER.lumen + 4 + 10 + 5);
+    expect(allowance({ level: 0, echoes: [], bought: { earth: -9 } })).toEqual(STARTER);
   });
 
   it("covers the starter cottage with room for a garden before any study", () => {
@@ -76,8 +76,8 @@ describe("world economy", () => {
     expect(canAfford(have, { stone: 1 })).toBe(false);
   });
 
-  it("lets a reset student keep or shrink what they built, but not add to it", () => {
-    const allow = allowance({ studyMinutes: 0, level: 1, echoes: [] });
+  it("lets a reset player keep or shrink what they built, but not add to it", () => {
+    const allow = allowance({ level: 1, echoes: [] });
     const built = { ...nothing, stone: allow.stone + 500 };
     expect(overBudget(allow, built, built)).toEqual({});
     expect(overBudget(allow, { ...built, stone: built.stone - 100 }, built)).toEqual({});

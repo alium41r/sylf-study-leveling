@@ -202,6 +202,12 @@ describe("Cognitive Stats — invest API", () => {
     );
   });
 
+  it("keeps the Shop's copy of the balance equal after spending Sylph", async () => {
+    const res = await POST(authed({ stat: "velocity", currency: "sylph" }));
+    expect(res.status).toBe(200);
+    expect(prisma.userStats.update).toHaveBeenCalledWith(expect.objectContaining({ data: { velocity: 15, currency: 500 - getInvestCost(10, "sylph") } }));
+  });
+
   it("invests SP into a stat (+5, deducts 1 SP)", async () => {
     const res = await POST(authed({ stat: "endurance", currency: "sp" }));
     expect(res.status).toBe(200);

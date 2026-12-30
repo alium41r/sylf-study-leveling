@@ -72,7 +72,10 @@ export async function readAchievementFacts(
         CASE WHEN u.id IS NOT NULL THEN (
           SELECT COUNT(*)::int FROM "UserInventory"
           WHERE "userId" = ${userId} AND "quantity" > 0
-        ) ELSE 0 END AS "items",
+        ) + (
+          -- Anything bought in Sylf World to keep counts once: not materials (no "own:" key) and not side quests.
+          EXISTS (SELECT 1 FROM "WorldReceipt" WHERE "userId" = ${userId} AND "key" LIKE 'own:%' AND "key" NOT LIKE 'own:quest:%')
+        )::int ELSE 0 END AS "items",
         CASE WHEN u.id IS NOT NULL THEN (
           SELECT COALESCE(SUM("amount"), 0)::bigint FROM "SylphLedger"
           WHERE "userId" = ${userId} AND "amount" < 0
@@ -116,6 +119,7 @@ export async function readAchievementFacts(
     backgrounds,
     items,
     ledger,
+    worldItem,
   ] = await Promise.all([
     client.user.findUnique({
       where: { id: userId },
@@ -158,6 +162,7 @@ export async function readAchievementFacts(
       where: { userId, amount: { lt: 0 } },
       _sum: { amount: true },
     }),
+    client.worldReceipt.findFirst({ where: { userId, key: { startsWith: "own:" }, NOT: { key: { startsWith: "own:quest:" } } }, select: { id: true } }),
   ]);
   if (!user) return null;
   return {
@@ -180,7 +185,7 @@ export async function readAchievementFacts(
     plans,
     partySessions,
     backgrounds,
-    items,
+    items: items + (worldItem ? 1 : 0),
     sylphSpent: Math.abs(ledger._sum.amount || 0),
   };
 }

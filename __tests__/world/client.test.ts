@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearBackup, loadHistory, loadWorld, readBackup, reconcile, restoreHistory, saveWorld, writeBackup } from "@/lib/world/client";
+import { buy, clearBackup, finishJob, loadHistory, loadWorld, readBackup, reconcile, restoreHistory, saveWorld, writeBackup } from "@/lib/world/client";
 import { defaultDoc } from "@/lib/world/doc";
 
 const doc = defaultDoc("Home");
@@ -102,5 +102,35 @@ describe("world client", () => {
     expect(await restoreHistory("v1", 3)).toEqual({ status: "conflict", doc, revision: 6 });
     answer(404, {});
     expect(await restoreHistory("v1", 3)).toEqual({ status: "unavailable" });
+  });
+});
+
+describe("buying and jobs", () => {
+  const sent = () => fetchMock.mock.calls.map((call) => JSON.parse((call[1] as RequestInit).body as string));
+  const done = { progress: { chapter: 1 }, allowance: { earth: 1, timber: 1, stone: 1, lumen: 1 } };
+
+  it("asks again with the same request id until there is an answer", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+    answer(500, {});
+    answer(200, done);
+    answer(200, done);
+    expect(await buy("material:earth", 2)).toEqual({ status: "offline" });
+    expect(await buy("material:earth", 2)).toEqual({ status: "offline" });
+    expect(await buy("material:earth", 2)).toEqual({ status: "ok", ...done });
+    await buy("material:earth", 2);
+    const ids = sent().map((body) => body.requestId);
+    expect(new Set(ids.slice(0, 3)).size).toBe(1);
+    expect(ids[3]).not.toBe(ids[0]);
+    expect(sent()[0]).toEqual({ sku: "material:earth", quantity: 2, requestId: ids[0] });
+  });
+
+  it("passes on why something was refused", async () => {
+    const missing = [{ id: "days", have: 1, need: 3 }];
+    answer(409, { code: "not-ready", error: "Not yet.", missing });
+    expect(await finishJob("lamplighter")).toEqual({ status: "refused", code: "not-ready", message: "Not yet.", missing });
+    answer(503, { code: "world-unavailable" });
+    expect(await finishJob("lamplighter")).toEqual({ status: "unavailable" });
+    answer(422, { code: "not-owned", items: ["prop:sofa"] });
+    expect(await saveWorld("7", edited, 1)).toEqual({ status: "not-owned", items: ["prop:sofa"] });
   });
 });

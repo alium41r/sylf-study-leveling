@@ -30,10 +30,10 @@ describe("world document", () => {
   });
 
   it("cleans names", () => {
-    const { doc } = parse({ name: `<b>My\u0000\u202e   island</b>${"x".repeat(100)}`, dragon: "  \n ", avatar: { skin: "red" } });
+    const { doc } = parse({ name: `<b>My\u0000\u202e   island</b>${"x".repeat(100)}`, pet: { name: "  \n " }, avatar: { skin: "red" } });
     expect(doc.name).toHaveLength(DOC_LIMITS.islandName);
     expect(doc.name.startsWith("bMy island/bx")).toBe(true);
-    expect(doc.dragon).toBe(defaultDoc("a").dragon);
+    expect(doc.pet.name).toBe(defaultDoc("a").pet.name);
     expect(doc.avatar).toEqual(defaultDoc("a").avatar);
   });
 
@@ -71,6 +71,25 @@ describe("world document", () => {
       expect(result.problems.length).toBeGreaterThan(0);
       expect(result.doc.edits).toBe("");
     }
+  });
+
+  it("reads a pet, keeping the name an old save gave the dragon", () => {
+    const old: Record<string, unknown> = { ...defaultDoc("Home"), dragon: "Pip" };
+    delete old.pet;
+    expect(parseWorldDoc(old)).toMatchObject({ problems: [], doc: { pet: { kind: "dragon", name: "Pip", mode: "home", at: null, wear: [] } } });
+    expect(parseWorldDoc(old)!.doc).not.toHaveProperty("dragon");
+  });
+
+  it("accepts only what a pet can be and wear, and a spot only while it sits", () => {
+    const pet = (over: object) => parse({ pet: { ...defaultDoc("a").pet, ...over } }).doc.pet;
+    const at = { island: "library", x: 1.5, y: 0, z: -2 };
+    expect(pet({ mode: "sit", at })).toMatchObject({ mode: "sit", at });
+    for (const bad of [null, { ...at, island: "moon" }, { ...at, island: "toString" }, { ...at, x: "1" }, { ...at, y: Infinity }, { ...at, z: 1e9 }]) {
+      expect(pet({ mode: "sit", at: bad })).toMatchObject({ mode: "home", at: null });
+    }
+    expect(pet({ mode: "follow", at })).toMatchObject({ mode: "follow", at: null });
+    expect(pet({ kind: "cat", mode: "fly", name: "<>" })).toMatchObject({ kind: "dragon", mode: "home", name: "Ember" });
+    expect(pet({ wear: ["pet:bell", "pet:bell", "wear:hat-wool", "pet:crown", 3] }).wear).toEqual(["pet:bell"]);
   });
 
   it("limits lists and keeps only known ids", () => {

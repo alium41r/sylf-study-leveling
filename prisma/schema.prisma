@@ -288,6 +288,11 @@ model User {
   @@index([resourcesAccess, resourcesRequestedAt])
   /// Sylf World: the island this scholar has built (lib/world/server/service.ts).
   worldIsland WorldIsland?
+  /// Sylf World: story, purchases, jobs and side quests (lib/world/server/).
+  worldProgress WorldProgress?
+  worldReceipts WorldReceipt[]
+  worldJobs     WorldJob[]
+  worldQuests   WorldQuest[]
 }
 
 model UserStats {
@@ -2174,4 +2179,58 @@ model WorldIslandVersion {
   createdAt DateTime    @default(now())
 
   @@index([islandId, createdAt])
+}
+
+/// Sylf World: where a scholar is in the story. `chapter` is 8 once it is told.
+model WorldProgress {
+  userId    Int       @id
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter   Int       @default(1)
+  startedAt DateTime?
+  updatedAt DateTime  @updatedAt
+}
+
+/// One row per Sylf World purchase or payment, written only by world_pay_atomic. What is owned is worked out from these.
+model WorldReceipt {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key       String
+  kind      String // PURCHASE | CHAPTER | QUEST | JOB | DEPOSIT
+  sku       String
+  quantity  Int
+  sylph     Int
+  xp        Int
+  earth     Int
+  timber    Int
+  stone     Int
+  lumen     Int
+  result    Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
+}
+
+/// Every taking of a job is its own row. A partial unique index in the migration allows one ACTIVE per scholar.
+model WorldJob {
+  id         String    @id @default(cuid())
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job        String
+  takenAt    DateTime
+  dueAt      DateTime
+  status     String    @default("ACTIVE") // ACTIVE | DONE | MISSED | LEFT
+  finishedAt DateTime?
+
+  @@index([userId, status])
+}
+
+model WorldQuest {
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quest      String
+  startedAt  DateTime
+  finishedAt DateTime?
+
+  @@id([userId, quest])
 }

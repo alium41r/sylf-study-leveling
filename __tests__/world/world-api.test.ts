@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => {
     user: { findUniqueOrThrow: vi.fn() },
     worldIsland: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
     worldIslandVersion: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+    worldReceipt: { findMany: vi.fn() },
+    worldProgress: { findUnique: vi.fn() },
+    worldJob: { findFirst: vi.fn(), count: vi.fn() },
+    worldQuest: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   };
@@ -52,6 +56,9 @@ beforeEach(() => {
   db.worldIsland.update.mockResolvedValue({ revision: 4 });
   db.worldIslandVersion.findFirst.mockResolvedValue(null);
   db.worldIslandVersion.findMany.mockResolvedValue([]);
+  db.worldReceipt.findMany.mockResolvedValue([]);
+  db.worldQuest.findMany.mockResolvedValue([]);
+  db.worldJob.count.mockResolvedValue(0);
 });
 
 describe("/api/world", () => {

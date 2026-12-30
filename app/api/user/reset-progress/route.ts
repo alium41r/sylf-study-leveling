@@ -103,6 +103,14 @@ export async function POST(req: NextRequest) {
       await tx.userStats.updateMany({ where: { userId: session.userId }, data: { level: 1, xp: 0, rank: "RANK E" } });
       await tx.xpLedger.deleteMany({ where: { userId: session.userId } });
 
+      // Sylf World's story starts again. Purchases, side quests and jobs are kept, as every purchase is. The tables are
+      // looked for first, because a failed statement would undo the whole reset.
+      const [world] = await tx.$queryRaw<{ present: boolean }[]>`SELECT to_regclass('public."WorldReceipt"') IS NOT NULL AS present`;
+      if (world?.present) {
+        await tx.worldReceipt.deleteMany({ where: { userId: session.userId, kind: "CHAPTER" } });
+        await tx.worldProgress.deleteMany({ where: { userId: session.userId } });
+      }
+
       // 2. Wipe user quest logs and active quests
       await tx.quest.deleteMany({ where: { userId: session.userId } });
 

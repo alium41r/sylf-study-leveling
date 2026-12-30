@@ -1,10 +1,10 @@
 /**
- * What a person can build with. Nothing here is stored: what they have is always the allowance their study has earned minus the
- * bill for what stands on their island, so removing something gives it back and undo can never mint anything.
+ * What a person can build with. Nothing here is stored: what they have is always their allowance minus the bill for what
+ * stands on their island, so removing something gives it back and undo can never mint anything.
  *
  * One unit is one half metre block, which is 8 cells of the home grid. You start with enough for a cottage and a garden, each
- * study minute adds 6 earth, 5 timber and 4 stone, every 25 minutes adds 1 lumen, each level adds a small bundle, and each echo
- * you find adds 10 lumen.
+ * level adds a small bundle, each echo you find adds 10 lumen, and the rest is what you have bought in the Market or been
+ * given by the story (the server's receipts).
  */
 import { AIR, BLOCKS, type ResourceId } from "./blocks";
 import type { Bag, PropKind, WorldDoc } from "./contracts";
@@ -16,21 +16,19 @@ const RESOURCES: readonly ResourceId[] = ["earth", "timber", "stone", "lumen"];
 const CELLS_PER_UNIT = 8;
 
 export const STARTER: Readonly<Bag> = { earth: 2600, timber: 1400, stone: 1200, lumen: 40 };
-const PER_MINUTE: Readonly<Bag> = { earth: 6, timber: 5, stone: 4, lumen: 0 };
-const MINUTES_PER_LUMEN = 25;
 const PER_LEVEL: Readonly<Bag> = { earth: 60, timber: 50, stone: 40, lumen: 2 };
 const LUMEN_PER_ECHO = 10;
 
 const emptyBag = (): Bag => ({ earth: 0, timber: 0, stone: 0, lumen: 0 });
 const whole = (value: number): number => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
 
-export function allowance(earned: { studyMinutes: number; level: number; echoes: readonly string[] }): Bag {
-  const minutes = whole(earned.studyMinutes);
+/** `bought` is the sum of the materials on the person's receipts. */
+export function allowance(earned: { level: number; echoes: readonly string[]; bought?: Partial<Bag> }): Bag {
   const levels = Math.max(0, whole(earned.level) - 1);
   const echoes = Math.min(new Set(earned.echoes).size, ECHOES.length);
   const bag = emptyBag();
-  for (const id of RESOURCES) bag[id] = STARTER[id] + PER_MINUTE[id] * minutes + PER_LEVEL[id] * levels;
-  bag.lumen += Math.floor(minutes / MINUTES_PER_LUMEN) + LUMEN_PER_ECHO * echoes;
+  for (const id of RESOURCES) bag[id] = STARTER[id] + PER_LEVEL[id] * levels + whole(earned.bought?.[id] ?? 0);
+  bag.lumen += LUMEN_PER_ECHO * echoes;
   return bag;
 }
 
@@ -66,7 +64,7 @@ export function bill(doc: Pick<WorldDoc, "edits" | "props">): Bag {
   return price(cells, doc.props.map((prop) => prop.kind));
 }
 
-/** What is left. A resource can be negative when a study total has been reset since the island was built. */
+/** What is left. A resource can be negative when a level has been reset since the island was built. */
 export function balance(allow: Bag, spent: Bag): Bag {
   const bag = emptyBag();
   for (const id of RESOURCES) bag[id] = allow[id] - spent[id];
@@ -86,7 +84,7 @@ export function missing(have: Bag, cost: Partial<Bag>): Partial<Bag> {
 export const canAfford = (have: Bag, cost: Partial<Bag>): boolean => Object.keys(missing(have, cost)).length === 0;
 
 /**
- * The rule a save must pass. Each resource may reach the allowance, or stay where it already was, so someone whose study total
+ * The rule a save must pass. Each resource may reach the allowance, or stay where it already was, so someone whose level
  * was reset can always keep or shrink what they built. Empty when the save is allowed.
  */
 export function overBudget(allow: Bag, next: Bag, previous: Bag = emptyBag()): Partial<Bag> {

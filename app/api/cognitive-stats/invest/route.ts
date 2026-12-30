@@ -174,9 +174,10 @@ export async function POST(req: NextRequest) {
           where: { id: userId },
           data: { sylph: { decrement: cost } },
         });
+        // The Shop reads this copy of the balance, so it has to follow.
         await tx.userStats.update({
           where: { userId },
-          data: { [stat]: newValue },
+          data: { [stat]: newValue, currency: user.sylph - cost },
         });
         await tx.sylphLedger.create({
           data: {

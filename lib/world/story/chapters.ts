@@ -52,7 +52,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "Then they went and did twenty five minutes of it, which is how every page in this book begins.",
     ],
     keepsake: { id: "lamp-wick", name: "A trimmed wick", text: "From the lamp that was burning when you arrived. Someone cut it very neatly." },
-    reward: { xp: 125, sylph: 60, bag: { earth: 120, timber: 100 }, items: ["prop:pet-bed"] },
+    reward: { xp: 125, sylph: 500, bag: { earth: 120, timber: 100 }, items: ["prop:pet-bed"] },
   },
   {
     number: 2,
@@ -89,7 +89,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "It is not a grand house. It is only the place {name} comes back to, and that turned out to be the point of it.",
     ],
     keepsake: { id: "door-key", name: "A door key", text: "It fits your cottage. It was already worn smooth when you got it." },
-    reward: { xp: 200, sylph: 80, bag: { timber: 120, stone: 80, lumen: 4 } },
+    reward: { xp: 200, sylph: 1000, bag: { timber: 120, stone: 80, lumen: 4 } },
   },
   {
     number: 3,
@@ -126,7 +126,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "By evening one of them had gone on by a single line. Nobody touched it. It just needed company.",
     ],
     keepsake: { id: "library-card", name: "A library card", text: "Stamped once, a long time ago, under your name." },
-    reward: { xp: 400, sylph: 120, bag: { timber: 200, lumen: 8 } },
+    reward: { xp: 400, sylph: 1500, bag: { timber: 200, lumen: 8 } },
   },
   {
     number: 4,
@@ -161,7 +161,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "Under the lamp somebody had scratched a few words of encouragement. It was an unusual thing to find in one's own handwriting.",
     ],
     keepsake: { id: "blue-glass", name: "A piece of blue glass", text: "From the far lamp. Hold it up, and the sea of cloud looks close enough to walk on." },
-    reward: { xp: 500, sylph: 150, bag: { stone: 200, lumen: 12 } },
+    reward: { xp: 500, sylph: 2500, bag: { stone: 200, lumen: 12 } },
   },
   {
     number: 5,
@@ -198,7 +198,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "One day {name} was tired, and opened the book anyway. That is the whole of the page now. The tree came back that night, brighter than before.",
     ],
     keepsake: { id: "lifted-word", name: "The word that lifted off", text: "It was the last one to leave the page. It says \"nobody\". You keep it in a small jar." },
-    reward: { xp: 1000, sylph: 250, bag: { earth: 300, timber: 250, stone: 200, lumen: 20 } },
+    reward: { xp: 1000, sylph: 4000, bag: { earth: 300, timber: 250, stone: 200, lumen: 20 } },
   },
   {
     number: 6,
@@ -240,7 +240,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "It is a strange thing, to be recognised by someone you are only just getting to know.",
     ],
     keepsake: { id: "star-pin", name: "A star from her hood", text: "\"I have others,\" said Sylvie. She has not." },
-    reward: { xp: 900, sylph: 250, bag: { lumen: 30 }, items: ["wear:cape-night"] },
+    reward: { xp: 900, sylph: 5000, bag: { lumen: 30 }, items: ["wear:cape-night"] },
   },
   {
     number: 7,
@@ -272,7 +272,7 @@ export const CHAPTERS: readonly Chapter[] = [
       "The person you are working to become has been here all along, keeping a light on for you. Now you know who it was.",
     ],
     keepsake: { id: "keepers-lamp", name: "The Keeper's lamp", text: "Yours. It always was." },
-    reward: { xp: 2000, sylph: 500, bag: { earth: 600, timber: 500, stone: 400, lumen: 60 }, items: ["wear:hood-keeper", "prop:keeper-lamp"] },
+    reward: { xp: 2000, sylph: 10000, bag: { earth: 600, timber: 500, stone: 400, lumen: 60 }, items: ["wear:hood-keeper", "prop:keeper-lamp"] },
   },
 ];
 

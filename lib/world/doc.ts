@@ -5,10 +5,13 @@
  */
 import { DEFAULT_LOOK, parseLook } from "./actors/looks";
 import { AIR, BLOCKS } from "./blocks";
-import { HOME, type BlueprintProject, type GuideStep, type PlacedProp, type PropKind, type Rot, type SavedBlueprint, type WorldDoc } from "./contracts";
+import { HOME, ISLAND_NAMES, type BlueprintProject, type GuideStep, type IslandId, type Pet, type PlacedProp, type PropKind, type Rot, type SavedBlueprint, type Wear, type WearSlot, type WorldDoc } from "./contracts";
 import { BLUEPRINTS } from "./gen/blueprints";
 import { ECHOES } from "./gen/echoes";
+import { MARKET, WEARABLES } from "./market/catalog";
 import { PROP_DEFS } from "./props";
+import { LETTER_LIMIT, PROMISE_LIMIT } from "./story/chapters";
+import { DEEDS, RENAMED_DEEDS } from "./story/progress";
 import { decodeCells, forEachRun } from "./voxel/codec";
 
 export const DOC_LIMITS = {
@@ -26,7 +29,7 @@ export const DOC_LIMITS = {
 
 export const GUIDE_STEPS: readonly Omit<GuideStep, "done">[] = [
   { id: "golden-tree", label: "Walk to the golden tree", hint: "Take the main stairs up to the sanctuary." },
-  { id: "greet-dragon", label: "Greet your dragon", hint: "Stand close and interact." },
+  { id: "greet-pet", label: "Greet your pet", hint: "Stand close and interact." },
   { id: "cross-home", label: "Cross to your island", hint: "Follow the west bridge." },
   { id: "open-build", label: "Open Build Mode", hint: "You can build while you are on your island." },
   { id: "place-something", label: "Place something", hint: "Pick a block or an object and set it down." },
@@ -37,7 +40,8 @@ export const GUIDE_STEPS: readonly Omit<GuideStep, "done">[] = [
 ];
 
 const DEFAULT_ISLAND = "My island";
-const DEFAULT_DRAGON = "Ember";
+const DEFAULT_PET = "Ember";
+const PET_THINGS: ReadonlySet<string> = new Set(MARKET.filter((item) => item.group === "pet").map((item) => item.sku));
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 // Control characters, invisible direction overrides and anything that looks like markup.
 const UNSAFE_TEXT = /[\p{Cc}\u200b\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff<>]/gu;
@@ -67,9 +71,12 @@ export function defaultDoc(name: string): WorldDoc {
     projects: [],
     blueprints: [],
     avatar: { ...DEFAULT_LOOK },
-    dragon: DEFAULT_DRAGON,
+    pet: { kind: "dragon", name: DEFAULT_PET, mode: "home", at: null, wear: [] },
     echoes: [],
     guide: [],
+    wear: { head: null, neck: null, back: null },
+    promise: "",
+    letter: "",
   };
 }
 
@@ -77,6 +84,13 @@ function cleanName(value: unknown, max: number, fallback: string): string {
   if (typeof value !== "string") return fallback;
   const text = value.slice(0, max * 8).replace(UNSAFE_TEXT, "").replace(/\s+/g, " ").trim();
   return Array.from(text).slice(0, max).join("").trim() || fallback;
+}
+
+/** Like a name, but the lines the writer made are kept. */
+function cleanLetter(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const lines = value.slice(0, LETTER_LIMIT * 8).split(/\r\n?|\n/).map((line) => line.replace(UNSAFE_TEXT, "").trimEnd());
+  return Array.from(lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()).slice(0, LETTER_LIMIT).join("").trim();
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -181,6 +195,31 @@ function known(raw: unknown, ids: ReadonlySet<string>): string[] {
   return [...new Set(list(raw).filter((id): id is string => typeof id === "string" && ids.has(id)))];
 }
 
+/** Only clothes there are, each in its own place. Whether they are owned is for the server to check. */
+function parseWear(value: unknown): Wear {
+  const raw = isRecord(value) ? value : {};
+  const worn = (slot: WearSlot) => WEARABLES.find((entry) => entry.slot === slot && entry.id === raw[slot])?.id ?? null;
+  return { head: worn("head"), neck: worn("neck"), back: worn("back") };
+}
+
+/** Where a pet was told to sit. Null unless it is a real place on a known island. */
+function parseSpot(value: unknown): Pet["at"] {
+  if (!isRecord(value)) return null;
+  const { island, x, y, z } = value;
+  if (typeof island !== "string" || !Object.hasOwn(ISLAND_NAMES, island)) return null;
+  const near = (n: unknown): n is number => typeof n === "number" && Math.abs(n) <= 1000;
+  return near(x) && near(y) && near(z) ? { island: island as IslandId, x: x + 0, y: y + 0, z: z + 0 } : null;
+}
+
+/** `oldName` is the dragon's name from a save made before pets. Only "dragon" is a kind so far. */
+function parsePet(value: unknown, oldName: unknown): Pet {
+  const raw = isRecord(value) ? value : {};
+  const spot = raw.mode === "sit" ? parseSpot(raw.at) : null;
+  // Sitting with nowhere to sit is being at home.
+  const mode = raw.mode === "follow" ? "follow" : spot ? "sit" : "home";
+  return { kind: "dragon", name: cleanName(raw.name ?? oldName, DOC_LIMITS.dragonName, DEFAULT_PET), mode, at: spot, wear: known(raw.wear, PET_THINGS) };
+}
+
 /** Null when this is not a saved island at all, or one made by a newer version. */
 export function parseWorldDoc(raw: unknown): { doc: WorldDoc; problems: string[] } | null {
   if (!isRecord(raw) || raw.v !== 1 || raw.generator !== 1) return null;
@@ -202,6 +241,8 @@ export function parseWorldDoc(raw: unknown): { doc: WorldDoc; problems: string[]
   if (projects.dropped) problems.push("Some building projects could not be kept.");
   const cleared = list(raw.cleared).filter((id): id is string => typeof id === "string" && ID.test(id));
 
+  const deeds = list(raw.guide).map((id) => (typeof id === "string" && Object.hasOwn(RENAMED_DEEDS, id) ? RENAMED_DEEDS[id] : id));
+
   const doc: WorldDoc = {
     v: 1,
     generator: 1,
@@ -212,9 +253,12 @@ export function parseWorldDoc(raw: unknown): { doc: WorldDoc; problems: string[]
     projects: projects.kept,
     blueprints: blueprints.kept,
     avatar: parseLook(raw.avatar),
-    dragon: cleanName(raw.dragon, DOC_LIMITS.dragonName, DEFAULT_DRAGON),
+    pet: parsePet(raw.pet, raw.dragon),
     echoes: known(raw.echoes, new Set(ECHOES.map((echo) => echo.id))),
-    guide: known(raw.guide, new Set(GUIDE_STEPS.map((step) => step.id))),
+    guide: known(deeds, DEEDS),
+    wear: parseWear(raw.wear),
+    promise: cleanName(raw.promise, PROMISE_LIMIT, ""),
+    letter: cleanLetter(raw.letter),
   };
   if (JSON.stringify(doc).length > DOC_LIMITS.doc) problems.push("The island is too large to save.");
   return { doc, problems };

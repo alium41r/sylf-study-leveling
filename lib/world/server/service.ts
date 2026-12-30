@@ -1,15 +1,21 @@
 /**
- * The only code that reads or writes saved islands. Study minutes and level are read from the account and never written:
- * World takes nothing from and gives nothing to XP, Sylph, sessions or quests.
+ * Saved islands: loading, saving and earlier copies. Saving never moves Sylph or XP. The World does write both, but only
+ * when something is bought or a chapter, side quest or job is paid: that is actions.ts, through world_pay_atomic.
  */
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { Bag, WorldDoc, WorldLoad, WorldPlayer } from "../contracts";
+import type { WorldDoc, WorldLoad, WorldPlayer } from "../contracts";
 import { parseWorldDoc, type WorldVersionInfo } from "../doc";
 import { allowance, bill, overBudget } from "../economy";
+import { isOwned } from "../market/catalog";
+import { BLUEPRINTS } from "../gen/blueprints";
 import { forEachRun } from "../voxel/codec";
+import { isMissingTable, withOwner, WorldError, WorldUnavailableError } from "./db";
+import { blankProgress, holdingsOf, readState, readUser, type Owner } from "./progress";
+
+export { WorldError, WorldUnavailableError };
 
 const AUTO_VERSION_GAP_MS = 20 * 60_000;
 const KEPT_VERSIONS = 12;
@@ -17,29 +23,7 @@ const KEPT_VERSIONS = 12;
 const BIG_REMOVAL = 0.15;
 const BIG_REMOVAL_MIN_CELLS = 64;
 
-export class WorldError extends Error {
-  constructor(public status: number, public code: string, message: string, public detail: Record<string, unknown> = {}) {
-    super(message);
-  }
-}
-
-/** The tables have not been created yet: the world still opens, and keeps work on the device. */
-export class WorldUnavailableError extends WorldError {
-  constructor(detail: Record<string, unknown> = {}) {
-    super(503, "world-unavailable", "Saving is not available yet.", detail);
-  }
-}
-
-const isMissingTable = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === "P2021";
-
-const playerSelect = { name: true, username: true, level: true, hunterRank: true, totalStudyMinutes: true } as const;
-
-async function readPlayer(db: Prisma.TransactionClient, userId: number): Promise<WorldPlayer> {
-  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: playerSelect });
-  return { name: user.name || user.username, level: user.level, rank: user.hunterRank, studyMinutes: user.totalStudyMinutes };
-}
-
-const allowanceFor = (player: WorldPlayer, echoes: readonly string[]): Bag => allowance({ studyMinutes: player.studyMinutes, level: player.level, echoes });
+const playerOf = (user: Owner): WorldPlayer => ({ name: user.name || user.username, level: user.level, rank: user.hunterRank, studyMinutes: user.totalStudyMinutes });
 
 /** A row that cannot be read is an error, never an empty island: that would invite the client to save over it. */
 function stored(data: unknown): WorldDoc {
@@ -48,16 +32,48 @@ function stored(data: unknown): WorldDoc {
   return parsed.doc;
 }
 
+export async function readIsland(db: Prisma.TransactionClient, userId: number) {
+  const island = await db.worldIsland.findUnique({ where: { userId }, select: { id: true, revision: true, data: true } });
+  return island ? { id: island.id, revision: island.revision, doc: stored(island.data) } : null;
+}
+
 export async function loadWorld(userId: number): Promise<WorldLoad> {
-  const player = await readPlayer(prisma, userId);
+  const user = await readUser(prisma, userId);
+  const player = playerOf(user);
   try {
-    const island = await prisma.worldIsland.findUnique({ where: { userId }, select: { data: true, revision: true } });
-    const doc = island ? stored(island.data) : null;
-    return { doc, revision: island?.revision ?? 0, player, allowance: allowanceFor(player, doc?.echoes ?? []) };
+    // In a transaction because reading progress can mark a job missed.
+    return await withOwner(userId, async (tx) => {
+      const island = await readIsland(tx, userId);
+      const state = await readState(tx, userId, island?.doc ?? null);
+      return { doc: island?.doc ?? null, revision: island?.revision ?? 0, player, ...state };
+    });
   } catch (error) {
-    if (isMissingTable(error)) throw new WorldUnavailableError({ player, allowance: allowanceFor(player, []) });
+    if (error instanceof WorldUnavailableError || isMissingTable(error)) {
+      throw new WorldUnavailableError({ player, allowance: allowance({ level: user.level, echoes: [] }), progress: blankProgress(user) });
+    }
     throw error;
   }
+}
+
+/**
+ * Clothes, objects and designs in `next` that are not the owner's to add. What the saved copy already had may stay: the same
+ * object or project by id, the same clothes and pet things by value.
+ */
+function unowned(next: WorldDoc, saved: WorldDoc | null, owned: readonly string[]): string[] {
+  const props = new Set(saved?.props.map((prop) => `${prop.id} ${prop.kind}`));
+  const projects = new Set(saved?.projects.map((project) => `${project.id} ${project.blueprint}`));
+  const wanted: string[] = [];
+  for (const slot of ["head", "neck", "back"] as const) {
+    const worn = next.wear[slot];
+    if (worn && worn !== saved?.wear[slot]) wanted.push(worn);
+  }
+  wanted.push(...next.pet.wear.filter((thing) => !saved?.pet.wear.includes(thing)));
+  for (const prop of next.props) if (!props.has(`${prop.id} ${prop.kind}`)) wanted.push(`prop:${prop.kind}`);
+  for (const project of next.projects) {
+    // A person's own designs are free to place; their objects are checked as they are set down.
+    if (!projects.has(`${project.id} ${project.blueprint}`) && BLUEPRINTS.some((design) => design.id === project.blueprint)) wanted.push(`design:${project.blueprint}`);
+  }
+  return [...new Set(wanted.filter((sku) => !isOwned(owned, sku)))];
 }
 
 /** Where the owner placed cells, as ordered half open index ranges. */
@@ -83,19 +99,6 @@ function removesMuch(before: string, after: string): boolean {
   return total >= BIG_REMOVAL_MIN_CELLS && total - kept > total * BIG_REMOVAL;
 }
 
-/** All writes queue on the owner's row, so two tabs cannot both pass the revision check. */
-async function withOwner<T>(userId: number, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-      return work(tx);
-    });
-  } catch (error) {
-    if (isMissingTable(error)) throw new WorldUnavailableError();
-    throw error;
-  }
-}
-
 async function keepVersion(tx: Prisma.TransactionClient, islandId: string, revision: number, data: WorldDoc, reason: WorldVersionInfo["reason"]) {
   await tx.worldIslandVersion.create({ data: { islandId, revision, data: data as unknown as Prisma.InputJsonValue, reason } });
   const extra = await tx.worldIslandVersion.findMany({ where: { islandId }, orderBy: { createdAt: "desc" }, skip: KEPT_VERSIONS, select: { id: true } });
@@ -112,16 +115,22 @@ export async function saveWorld(userId: number, raw: unknown, revision: number):
   if (parsed.problems.length) throw new WorldError(400, "invalid-doc", "This island could not be saved as it is.", { problems: parsed.problems });
 
   return withOwner(userId, async (tx) => {
-    const island = await tx.worldIsland.findUnique({ where: { userId }, select: { id: true, revision: true, data: true } });
-    const current = island ? stored(island.data) : null;
-    // Echoes only ever grow, whichever tab found them.
-    const doc: WorldDoc = current ? { ...parsed.doc, echoes: [...new Set([...current.echoes, ...parsed.doc.echoes])] } : parsed.doc;
+    const island = await readIsland(tx, userId);
+    const current = island?.doc ?? null;
+    // Echoes and deeds only ever grow, whichever tab found them.
+    const doc: WorldDoc = current
+      ? { ...parsed.doc, echoes: [...new Set([...current.echoes, ...parsed.doc.echoes])], guide: [...new Set([...current.guide, ...parsed.doc.guide])] }
+      : parsed.doc;
 
     // A retry after a lost response changes nothing and gets the same answer.
     if (island && isDeepStrictEqual(current, doc)) return { revision: island.revision };
     if (revision !== (island?.revision ?? 0)) throw conflict(current, island?.revision ?? 0);
 
-    const allow = allowanceFor(await readPlayer(tx, userId), doc.echoes);
+    const holdings = await holdingsOf(tx, userId);
+    const items = unowned(doc, current, holdings.owned);
+    if (items.length) throw new WorldError(422, "not-owned", "Some of this is not yours yet.", { items });
+
+    const allow = allowance({ level: (await readUser(tx, userId)).level, echoes: doc.echoes, bought: holdings.bought });
     const over = overBudget(allow, bill(doc), current ? bill(current) : undefined);
     if (Object.keys(over).length) throw new WorldError(422, "over-budget", "There are not enough materials for this island.", { missing: over });
 

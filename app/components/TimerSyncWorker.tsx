@@ -107,7 +107,11 @@ export default function TimerSyncWorker() {
       if (!status.error) authError = null;
       syncRetrySchedule(status.pending);
     });
-    const accepted = sync.onAccepted(() => {
+    const accepted = sync.onAccepted((event) => {
+      // Skip intermediate POST/restore refreshes while a durable END for the same
+      // journal is still draining, so /api/user/stats never observes a mid-flight
+      // RUNNING row and flashes the top-center Studying bar behind SessionEndToast.
+      if (!event.endedAt && sync.hasPendingEnd?.(event.clientKey)) return;
       for (const key of ["/api/subjects", "/api/quests", "/api/user/stats", "/api/goals", "/api/calendar", "/api/user/detailed-stats", "/api/profile/", "profile:"]) invalidateClientCache(key);
       // The dashboard bootstrap carries today's study totals and is re-seeded into the account on every page that reads it;
       // left cached it replays the pre-session totals for up to two minutes.

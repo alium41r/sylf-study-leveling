@@ -114,7 +114,7 @@ function FocusContent({
 }: FocusScreenProps & { onReset?: () => void; focusBg: SharedFocusBackgroundState }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, mutateUser } = useAuth();
   const roomShell = useFocusRoomShell();
   const isRoomVariant = variant === "room" || roomShell.isRoom;
   const suppressBackground = Boolean(roomShell.suppressBackground);
@@ -1390,6 +1390,18 @@ function FocusContent({
       document.documentElement.removeAttribute("data-focus-autofullscreen");
       void document.exitFullscreen().catch(() => {});
     }
+    // Optimistically clear active-session fields in AuthProvider so navigating
+    // back to /timer or /social never flashes the top-center bar while END drains.
+    mutateUser?.({
+      activeSessionId: null,
+      activeSessionStartedAt: null,
+      activeSessionRunningSince: null,
+      activeSessionState: null,
+      activeSessionSubjectId: null,
+      activeSessionSubjectName: null,
+      activeSessionQuestId: null,
+      activeSessionStudySeconds: 0,
+    });
     endedLocallyRef.current = true;
     releaseLeadership(); announceSessionEnd(); if (endRedirect === null || navigator.onLine !== false) leaveAfterEnd();
   };

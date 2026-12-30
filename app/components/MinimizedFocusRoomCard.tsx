@@ -19,7 +19,8 @@ import {
   readActiveLocalStudySession,
   type ActiveLocalStudySession,
 } from "@/lib/active-study-session";
-import { TIMER_SYNC_EVENT } from "@/lib/timer-sync";
+import { getTimerSync, TIMER_SYNC_EVENT } from "@/lib/timer-sync";
+import { SESSION_ENDED_EVENT } from "./SessionEndToast";
 import styles from "./MinimizedFocusRoomCard.module.css";
 
 const HEARTBEAT_INTERVAL_MS = 45_000;
@@ -196,6 +197,7 @@ export function MinimizedFocusRoomCard() {
     window.addEventListener("focus-party-state-changed", onPartyChange);
     window.addEventListener(LOCAL_TIMER_CHANGED_EVENT, onLocalChange);
     window.addEventListener(TIMER_SYNC_EVENT, onLocalChange);
+    window.addEventListener(SESSION_ENDED_EVENT, onLocalChange);
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
@@ -211,6 +213,7 @@ export function MinimizedFocusRoomCard() {
       window.removeEventListener("focus-party-state-changed", onPartyChange);
       window.removeEventListener(LOCAL_TIMER_CHANGED_EVENT, onLocalChange);
       window.removeEventListener(TIMER_SYNC_EVENT, onLocalChange);
+      window.removeEventListener(SESSION_ENDED_EVENT, onLocalChange);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
@@ -222,6 +225,14 @@ export function MinimizedFocusRoomCard() {
   // 1. Focus Room  2. Local Solo Timer  3. Server-only open / glitched StudySession
   const serverOpen = useMemo(() => {
     if (!user?.id || !serverSessionKey || serverSessionKey === dismissedServerKey) return null;
+    // Never flash a server-only bar for a session whose END is already recorded
+    // locally (e.g. during the brief window between POST /api/sessions and PATCH END).
+    if (
+      typeof window !== "undefined" &&
+      getTimerSync(user.id).isSessionEndedLocally(user.activeSessionId)
+    ) {
+      return null;
+    }
     const state =
       user.activeSessionState ??
       (user.activeSessionStartedAt ? "RUNNING" : "PAUSED");

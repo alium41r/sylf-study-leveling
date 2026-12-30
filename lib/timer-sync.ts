@@ -143,6 +143,42 @@ export class TimerSync {
       return meta.subjectId === subjectId && (!meta.settled || this.operations(meta.clientKey).length > 0);
     });
   }
+  /** True when a journal (or the given clientKey) already has a durable END waiting to finish draining. */
+  hasPendingEnd(clientKey?: string): boolean {
+    try {
+      if (clientKey) {
+        return this.storage.getItem(`${this.base(clientKey)}op:END`) !== null;
+      }
+      return this.keys().some(key => key.endsWith(":op:END"));
+    } catch {
+      return false;
+    }
+  }
+  /**
+   * True when `sessionId` was already ended locally on this device (either its
+   * `END` op is still in flight or it was recently settled), so stale stats
+   * responses cannot flash the top-center Studying bar for a just-ended session.
+   */
+  isSessionEndedLocally(sessionId?: number | null): boolean {
+    try {
+      const metaKeys = this.keys().filter(key => key.endsWith(":meta"));
+      for (const key of metaKeys) {
+        const raw = this.storage.getItem(key);
+        if (!raw) continue;
+        const meta = metaSchema.parse(JSON.parse(raw));
+        const hasPendingEndOp = this.storage.getItem(`${this.base(meta.clientKey)}op:END`) !== null;
+        if (hasPendingEndOp && (sessionId == null || meta.sessionId == null || meta.sessionId === sessionId)) {
+          return true;
+        }
+        if (sessionId != null && meta.sessionId === sessionId && (meta.endedAt || meta.settled)) {
+          return true;
+        }
+      }
+    } catch {
+      /* ignore unreadable storage */
+    }
+    return false;
+  }
   private save(meta: TimerJournal) { this.storage.setItem(this.metaKey(meta.clientKey), JSON.stringify(metaSchema.parse(meta))); }
   create(meta: TimerJournal): TimerJournal {
     if (meta.ownerId !== this.ownerId) throw new Error("Timer belongs to another account.");

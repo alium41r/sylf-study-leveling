@@ -414,5 +414,47 @@ describe("Active study session & 38-hour zombie glitch regressions", () => {
 
       expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it("never flashes behind SessionEndToast when a session was already ended locally in TimerSync", async () => {
+      const { getTimerSync } = await import("@/lib/timer-sync");
+      const sync = getTimerSync(10);
+      const startedAt = new Date(Date.now() - 13_000).toISOString();
+      const endedAt = new Date().toISOString();
+      sync.create({
+        ownerId: 10,
+        clientKey: "11111111-1111-4111-8111-111111111111",
+        startedAt,
+        subjectId: 5,
+        sessionId: 777,
+      });
+      sync.finish("11111111-1111-4111-8111-111111111111", 13, 0, false, endedAt);
+
+      // Simulate stale AuthProvider / stats response still carrying session 777 mid-drain.
+      authMock.user = {
+        ...authMock.user!,
+        activeSessionId: 777,
+        activeSessionStartedAt: startedAt,
+        activeSessionRunningSince: startedAt,
+        activeSessionState: "RUNNING",
+        activeSessionSubjectId: 5,
+        activeSessionSubjectName: "Mathematics",
+        activeSessionStudySeconds: 0,
+      };
+
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url === "/api/focus-party") {
+          return Promise.resolve({ ok: true, json: () => Promise.resolve({ activeParty: null }) });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      await act(async () => {
+        render(<MinimizedFocusRoomCard />);
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByTestId("minimized-focus-room-card")).not.toBeInTheDocument();
+    });
   });
 });

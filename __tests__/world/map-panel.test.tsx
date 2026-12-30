@@ -6,6 +6,7 @@ import { SKY_KEYS, createSkySample, sampleSky } from "@/lib/world/render/sky";
 import { outline } from "@/lib/world/ui/map";
 import { MAP_SKY_KEYS, mapSky } from "@/lib/world/ui/sky-colours";
 
+const PROGRESS = { chapter: 1, startedAt: null, tasks: [], levelMet: true, ready: false, sylph: 0, level: 1, rank: "RANK E", currentXp: 0, xpToNextLevel: 100, owned: [], quests: [], questsDone: [], job: null, jobsDone: 0 };
 const WIDTH = 800, HEIGHT = 500;
 
 beforeAll(() => {
@@ -25,8 +26,8 @@ afterEach(cleanup);
 
 /** The map open on a person in the middle of Dawnreach, and where their arrow is drawn. */
 function open(reducedMotion = true, mapOf: WorldEngine["mapOf"] = () => null) {
-  const state = { island: "dawnreach", name: "Home", dragon: "Ember", echoes: [], time: 0.5, settings: { reducedMotion } } as unknown as WorldUiState;
-  const engine = { getState: () => state, subscribe: () => () => {}, mapOf, whereabouts: () => ({ x: 0, z: 4, yaw: 0, dragon: null }), travel: vi.fn(), unstick: vi.fn() } as unknown as WorldEngine;
+  const state = { island: "dawnreach", name: "Home", pet: { kind: "dragon", name: "Ember", mode: "home", at: null, wear: [] }, story: PROGRESS, echoes: [], time: 0.5, settings: { reducedMotion } } as unknown as WorldUiState;
+  const engine = { getState: () => state, subscribe: () => () => {}, mapOf, whereabouts: () => ({ x: 0, z: 4, yaw: 0, pet: null, petIsland: null }), travel: vi.fn(), unstick: vi.fn() } as unknown as WorldEngine;
   render(<TravelPanel engine={engine} onClose={() => {}} />);
   const map = screen.getByRole("application");
   const arrow = () => {

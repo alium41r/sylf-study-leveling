@@ -73,6 +73,8 @@ describe("dialogue", () => {
     expect(world.engine.advanceScene).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Decide later" }));
     expect(world.engine.advanceScene).toHaveBeenCalledTimes(2);
+    // Putting it off writes nothing, so the chapter's task stays open.
+    expect(world.engine.setPromise).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -134,6 +136,11 @@ describe("the Book", () => {
     expect(mocks.refreshStats).toHaveBeenCalled();
     press("Escape");
     expect(screen.queryByText("Chapter 1 is written")).not.toBeInTheDocument();
+  });
+
+  it("leaves the promise task open until something is written", () => {
+    const { book } = open({ story: progress({ tasks: [{ id: "promise", have: 0, need: 1 }] }) });
+    expect(within(book).getByText("Write your promise").closest("li")).not.toHaveAttribute("data-done");
   });
 
   it("says what a locked chapter needs", () => {

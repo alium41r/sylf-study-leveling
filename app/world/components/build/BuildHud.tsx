@@ -122,6 +122,17 @@ export function BuildHud({ engine, userKey, onExit, onDraft, onSettings, onHisto
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  // A panel or dialog over Build Mode has the keyboard, even once focus has slipped out of it. This runs before the
+  // world's own listener. Keys typed inside the panel are left alone: the world already ignores those.
+  useEffect(() => {
+    const hold = (event: KeyboardEvent) => {
+      if (event.key === "Escape" || event.key === "Tab" || !document.querySelector('[aria-modal="true"]')) return;
+      if (!(event.target as Element).closest?.('[aria-modal="true"]')) event.stopPropagation();
+    };
+    window.addEventListener("keydown", hold, true);
+    return () => window.removeEventListener("keydown", hold, true);
+  }, []);
+
   useQuietHands(root, camera === "fly");
 
   // The camera centres its subject in what the chrome leaves free.

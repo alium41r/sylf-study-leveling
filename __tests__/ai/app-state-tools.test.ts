@@ -180,7 +180,7 @@ describe("Phase 3D: App-State Tools", () => {
     it("describes the Sylf World Market rather than the old shop catalogue", async () => {
       const res = await executeChatTool("getShopInventory", {}, userId);
       expect(res.market).toContain("Sylf World");
-      expect(Object.keys(res.goods)).toEqual(["materials", "designs", "furniture", "clothes", "pet", "quests"]);
+      expect(Object.keys(res.goods)).toEqual(["studies", "materials", "tools", "blocks", "designs", "furniture", "clothes", "flight", "pet", "quests"]);
       expect(res.goods.materials).toContainEqual(expect.stringMatching(/^Earth: \d+ Sylph, level 1$/));
       expect(res.items).toBeUndefined();
     });

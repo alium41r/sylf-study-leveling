@@ -473,6 +473,31 @@ describe("goods from the Market", () => {
   });
 });
 
+describe("with a panel over Build Mode", () => {
+  it("keeps every build key from the world until it closes", () => {
+    const engine = show();
+    // Stands for the world's own listener, which hears keys as they bubble up.
+    const world = vi.fn();
+    window.addEventListener("keydown", world);
+    const keys = () => {
+      for (const [code, key, ctrlKey] of [["Digit3", "3", false], ["KeyB", "b", false], ["BracketLeft", "[", false], ["Delete", "Delete", false], ["KeyZ", "z", true]] as const) {
+        fireEvent.keyDown(document.body, { code, key, ctrlKey });
+      }
+    };
+    const panel = document.body.appendChild(document.createElement("div"));
+    panel.setAttribute("aria-modal", "true");
+    keys();
+    expect(world).not.toHaveBeenCalled();
+    expect(engine.setBuild).not.toHaveBeenCalled();
+    expect(engine.exitBuild).not.toHaveBeenCalled();
+    panel.remove();
+    keys();
+    expect(world).toHaveBeenCalledTimes(5);
+    expect(engine.setBuild).toHaveBeenCalled();
+    window.removeEventListener("keydown", world);
+  });
+});
+
 describe("card pictures", () => {
   it("draws one block as three flat faces", () => {
     const picture = thumbnail({ nx: 1, ny: 1, nz: 1, data: Uint8Array.of(B.stone) });

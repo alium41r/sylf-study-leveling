@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { moodFor } from "@/lib/world/engine/chapter";
+import { chimneyOf } from "@/lib/world/engine/chimney";
+import { findHanging } from "@/lib/world/engine/lamps";
+import { findDesign } from "@/lib/world/build/projects";
+import { BLUEPRINTS } from "@/lib/world/gen/blueprints";
+import { libraryHall } from "@/lib/world/gen/library-hall";
+import { createGrid } from "@/lib/world/voxel/grid";
 import { petWear } from "@/lib/world/engine/pet";
 import { arrivalScript, closeScript, createMemory, createTeller, openScript, owed, rankScript, waitScript } from "@/lib/world/engine/story";
 import { REGIONS, regionOf } from "@/lib/world/render/material";
@@ -110,11 +116,14 @@ describe("the world by chapter", () => {
     expect([1, 2, 3, 4].map(sum)).toEqual([1, 2, 3, 4].map(sum).sort((a, b) => a - b));
     expect(lit(1, "plaza")).toBeLessThan(1);
     expect(lit(2, "plaza")).toBe(1);
-    expect(lit(5, "library")).toBe(0);
+    expect(lit(5, "library")).toBeLessThan(0.5);
+    expect(lit(5, "plaza")).toBe(0);
+    expect(moodFor(1, true).tree.bare).toBeGreaterThan(moodFor(4, true).tree.bare);
+    expect(moodFor(8, true).lanterns).toBe(true);
     expect(lit(5, "story")).toBe(1);
     expect(lit(6, "market")).toBe(1);
     expect(moodFor(8, true).petals).toBe(1);
-    expect(moodFor(5, true)).toMatchObject({ gloom: 1, petals: 0, treeGlow: 0 });
+    expect(moodFor(5, true)).toMatchObject({ gloom: 1, petals: 0, smoke: false, tree: { glow: 0 } });
     expect(moodFor(1, false).petals).toBe(0);
   });
 
@@ -128,5 +137,23 @@ describe("the world by chapter", () => {
 
   it("puts each of the pet's things in its place", () => {
     expect(petWear(["pet:bell", "pet:ribbon-pet", "nonsense", "constructor"])).toEqual({ bell: "pet:bell", ribbon: "pet:ribbon-pet" });
+  });
+});
+
+describe("what the story adds", () => {
+  it("finds the chimney of a finished cottage", () => {
+    const grid = { origin: { x: 0, y: 0, z: 0 }, cell: 0.25 };
+    const project = { id: "p", blueprint: BLUEPRINTS[0].id, cx: 0, cy: 0, cz: 0, rot: 0 as const, done: [] };
+    const at = chimneyOf({ projects: [project], blueprints: [] }, grid);
+    expect(at?.y).toBeGreaterThan(5);
+    expect(at!.x).toBeLessThan((findDesign(project.blueprint, [])!.nx * 0.25) / 2);
+    expect(chimneyOf({ projects: [], blueprints: [] }, grid)).toBeNull();
+  });
+
+  it("finds the lamps hung in the Library", () => {
+    const hall = libraryHall();
+    const found = findHanging(createGrid("library-hall", 0.25, { x: 0, y: 0, z: 0 }, hall.nx, hall.ny, hall.nz, hall.data));
+    expect(found.length).toBeGreaterThanOrEqual(5);
+    expect(found.every((lamp) => lamp.top > lamp.y)).toBe(true);
   });
 });

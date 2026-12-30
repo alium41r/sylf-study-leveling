@@ -32,7 +32,7 @@ class TimerSyncError extends Error {
   }
 }
 export const TIMER_SYNC_EVENT = "sylf:timer-sync";
-export interface TimerSyncStatus { pending: number; error: string | null }
+export interface TimerSyncStatus { pending: number; error: string | null; errorCode?: string | null }
 export interface TimerSyncSettlement {
   sessionId: number;
   isFinal: boolean;
@@ -92,9 +92,11 @@ function toSettlement(raw: Record<string, unknown> | null | undefined, sessionId
 export class TimerSync {
   private active = false;
   private running: Promise<void> | null = null;
+  private pendingWake = false;
   private retryAt = 0;
   private failures = 0;
   private error: string | null = null;
+  private lastErrorCode: string | null = null;
   private nextRead = new Map<string, number>();
   private pruneAfter = 0;
   private listeners = new Set<() => void>();
@@ -178,15 +180,26 @@ export class TimerSync {
     this.enqueue(key, "END", focus, breaks, at);
   }
   status(): TimerSyncStatus {
-    try { return { pending: this.keys().filter(k => k.includes(":op:")).length, error: this.error }; }
+    try {
+      return {
+        pending: this.keys().filter(k => k.includes(":op:")).length,
+        error: this.error,
+        ...(this.lastErrorCode ? { errorCode: this.lastErrorCode } : {}),
+      };
+    }
     catch { return { pending: 0, error: "Timer recovery data could not be read. Free device storage and retry." }; }
   }
   subscribe(callback: () => void) { this.listeners.add(callback); return () => { this.listeners.delete(callback); }; }
   onAccepted(callback: (value: TimerSyncAccepted) => void) { this.acceptedListeners.add(callback); return () => { this.acceptedListeners.delete(callback); }; }
   private changed() { this.listeners.forEach(fn => { try { fn(); } catch { /* Observers cannot interrupt journal delivery. */ } }); }
   start() { this.active = true; void this.drain(true); }
-  stop() { this.active = false; }
-  wake() { this.retryAt = 0; this.changed(); void this.drain(true); }
+  stop() { this.active = false; this.pendingWake = false; }
+  wake() {
+    this.retryAt = 0;
+    if (this.running) this.pendingWake = true;
+    this.changed();
+    void this.drain(true);
+  }
   private discardPending(key: string) {
     for (const opKey of this.keys().filter(k => k.startsWith(`${this.base(key)}op:`))) {
       this.storage.removeItem(opKey);
@@ -206,14 +219,14 @@ export class TimerSync {
   private isPermanentConflict(meta: TimerJournal, error: TimerSyncError): boolean {
     if (error.options?.permanent) return true;
     const code = error.options?.code;
-    // Uncreated journals (<15s accidental open/close or >6h stale) blocked by an
-    // older open session can never self-heal and should not haunt the user forever.
+    // Only discard trivial (<15s) accidental open/close journals that do NOT
+    // carry a quest completion intent. Real study sessions (>=15s) and quest
+    // completions are never silently discarded, regardless of age.
     if (!meta.sessionId && code === "PROTECTED_EXECUTION") {
+      const ops = this.operations(meta.clientKey);
+      if (ops.some(op => op.action === "COMPLETE")) return false;
       const focusSec = this.maxRecordedFocus(meta.clientKey, meta);
-      const ageMs = Date.now() - Date.parse(meta.startedAt);
-      if (focusSec < 15 || (Number.isFinite(ageMs) && ageMs > 6 * 3_600_000)) {
-        return true;
-      }
+      if (focusSec < 15) return true;
     }
     return false;
   }
@@ -262,15 +275,22 @@ export class TimerSync {
           }
         }
         if (firstError !== null) throw firstError;
-        this.error = null; this.failures = 0; this.retryAt = 0;
+        this.error = null; this.lastErrorCode = null; this.failures = 0; this.retryAt = 0;
       } catch (error) {
         this.failures++;
         const isConflict = error instanceof TimerSyncError && error.options?.status === 409;
         const backoff = isConflict ? 60_000 : Math.min(60_000, 1000 * 2 ** Math.min(this.failures, 6));
         this.retryAt = Math.max(this.retryAt, Date.now() + backoff);
+        this.lastErrorCode = error instanceof TimerSyncError ? (error.options?.code ?? null) : null;
         this.error = error instanceof TimerSyncError || error instanceof SessionProtocolConflict ? error.message : "Your session is saved on this device. Sync will retry automatically.";
       } finally { this.changed(); }
-    }).then(() => undefined).finally(() => { this.running = null; });
+    }).then(() => undefined).finally(() => {
+      this.running = null;
+      if (this.pendingWake && this.active) {
+        this.pendingWake = false;
+        void this.drain(true);
+      }
+    });
     return this.running;
   }
   private async fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

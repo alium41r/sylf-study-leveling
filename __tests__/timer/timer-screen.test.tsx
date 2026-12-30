@@ -62,6 +62,22 @@ describe('Timer session choices', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Add Subject' })).toBeVisible());
   });
 
+  it('only marks quest title tooltip wrappers as truncated when the title actually overflows', async () => {
+    render(<TimerScreen />);
+    const questRegion = screen.getByRole('region', { name: 'Active Quests' });
+    const heading = await within(questRegion).findByRole('heading', { name: 'Review integration techniques' });
+    const wrapper = heading.parentElement!;
+
+    Object.defineProperty(heading, 'clientWidth', { configurable: true, value: 140 });
+    Object.defineProperty(heading, 'scrollWidth', { configurable: true, value: 140 });
+    fireEvent.mouseEnter(wrapper);
+    expect(wrapper).not.toHaveAttribute('data-truncated');
+
+    Object.defineProperty(heading, 'scrollWidth', { configurable: true, value: 260 });
+    fireEvent.mouseEnter(wrapper);
+    expect(wrapper).toHaveAttribute('data-truncated', 'true');
+  });
+
   it('retains both empty sections and their next actions', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [] })));
     render(<TimerScreen />);

@@ -8,6 +8,10 @@ import {
   MAX_LIVE_STUDY_PRESENCE_SECONDS,
   studySessionIsPubliclyLive,
 } from "@/lib/session-math";
+import {
+  isStaleAbandonedSession,
+  lastSessionActivityAt,
+} from "@/lib/planner/v2/server/sessions";
 import { prisma } from "@/lib/prisma";
 
 const mockPush = vi.fn();
@@ -144,6 +148,34 @@ describe("Active study session & 38-hour zombie glitch regressions", () => {
       expect(clampLiveSessionElapsedSeconds(thirtyEightHoursAgo, now)).toBe(
         MAX_LIVE_STUDY_PRESENCE_SECONDS
       );
+    });
+
+    it("detects >12h stale abandoned sessions and derives their honest last-activity end timestamp", () => {
+      const serverNow = new Date("2026-12-30T07:21:00.000Z");
+      const zombie = {
+        startedAt: new Date("2026-12-28T16:29:56.184Z"),
+        runningSince: new Date("2026-12-28T16:29:56.184Z"),
+        durationSeconds: 607,
+        breakSeconds: 0,
+        executionContext: {
+          timezone: "Asia/Karachi",
+          actualCivilDate: "2026-12-28",
+          lastTransitionAt: "2026-12-28T16:40:03.570Z",
+        },
+      };
+      expect(isStaleAbandonedSession(zombie, serverNow)).toBe(true);
+      expect(lastSessionActivityAt(zombie, serverNow).toISOString()).toBe(
+        "2026-12-28T16:40:03.570Z"
+      );
+
+      const fresh = {
+        startedAt: new Date(serverNow.getTime() - 6 * 60_000),
+        runningSince: new Date(serverNow.getTime() - 6 * 60_000),
+        durationSeconds: 0,
+        breakSeconds: 0,
+        executionContext: null,
+      };
+      expect(isStaleAbandonedSession(fresh, serverNow)).toBe(false);
     });
   });
 

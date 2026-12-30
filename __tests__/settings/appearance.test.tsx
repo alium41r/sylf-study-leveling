@@ -6,6 +6,7 @@ import { AloftAccountSync } from "@/app/components/aloft/AloftAccountSync";
 import { getAloftStore, resetAloftStoreForTests } from "@/app/components/aloft/runtime";
 import { SettingsProvider } from "@/app/components/SettingsContext";
 import { THEME_PRESETS, PRESET_ORDER } from "@/lib/aloft";
+import { clearClientCache, seedClientCache } from "@/lib/client-data-cache";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
@@ -51,6 +52,7 @@ describe("Appearance → Theme Studio", () => {
   });
   afterEach(() => {
     cleanup();
+    clearClientCache();
     root().removeAttribute("style");
     vi.restoreAllMocks();
   });
@@ -91,6 +93,8 @@ describe("Appearance → Theme Studio", () => {
   });
 
   it("applies every preset through the same path, with no per-theme branching in the page", async () => {
+    // Two of them are sold in the Market; this is someone who has both.
+    seedClientCache("/api/world/goods", { owned: ["unlock:liquid", "unlock:arcane"] });
     renderStudio();
     await waitFor(() => expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined());
     for (const id of PRESET_ORDER) {
@@ -98,6 +102,26 @@ describe("Appearance → Theme Studio", () => {
       await waitFor(() => expect(root().getAttribute("data-aloft-material")).toBe(THEME_PRESETS[id].axes.material));
       expect(root().getAttribute("data-aloft-density")).toBe(THEME_PRESETS[id].axes.density);
     }
+  });
+
+  it("lets anyone look at a sold theme and offers the Market instead of Use", async () => {
+    renderStudio();
+    await waitFor(() => expect(screen.getByRole("radiogroup", { name: "Themes" })).toBeDefined());
+    for (const name of ["Liquid Glass", "Arcane", "Lantern Night"]) {
+      await use(name);
+      expect(screen.queryByRole("button", { name: "Use" })).toBeNull();
+      expect(screen.getByRole("link", { name: `See ${name} in the Market` })).toBeDefined();
+    }
+    expect(getAloftStore().getSnapshot().preference.themeId).toBe("voxel");
+  });
+
+  it("keeps a sold theme that is already being worn, and adds an owned Market theme to the saved ones", async () => {
+    getAloftStore().selectTheme("arcane");
+    seedClientCache("/api/world/goods", { owned: ["theme:golden-tree"] });
+    renderStudio();
+    expect(await screen.findByRole("button", { name: "Active" })).toBeDefined();
+    await use("Golden Tree");
+    await waitFor(() => expect(getAloftStore().getSnapshot().preference.themeId).toBe("market-golden-tree"));
   });
 
   it("switches mode live and keeps the choice", async () => {
@@ -180,8 +204,10 @@ describe("Appearance → Theme Studio", () => {
     renderStudio();
     await screen.findByRole("radiogroup", { name: "Themes" });
     act(() => getAloftStore().tweak({ accentHex: "#f59e0b" }));
-    await waitFor(() => expect(global.fetch).toHaveBeenCalled(), { timeout: 4000 });
-    const bodies = (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((call) => JSON.parse(String((call[1] as RequestInit).body)));
+    // Only the pushes to the account; the page also reads what was bought in the Market.
+    const pushes = () => (global.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((call) => call[0] === "/api/cosmetics");
+    await waitFor(() => expect(pushes().length).toBeGreaterThan(0), { timeout: 4000 });
+    const bodies = pushes().map((call) => JSON.parse(String((call[1] as RequestInit).body)));
     expect(bodies.map((body) => body.category).sort()).toEqual(["BACKGROUND", "THEME"]);
     expect(bodies.find((body) => body.category === "THEME").itemKey).toBe("#f59e0b");
     expect(mockMutateUser).not.toHaveBeenCalled();

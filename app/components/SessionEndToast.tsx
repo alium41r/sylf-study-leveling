@@ -6,6 +6,7 @@ import { Check, X } from "lucide-react";
 import { topToastVariants } from "@/lib/motion";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { useOptionalUser } from "@/app/components/AuthProvider";
+import { CANDLE_ADDED_EVENT } from "@/app/components/world/useWorldGoods";
 import { fetchCachedJSON, readCachedJSON } from "@/lib/client-data-cache";
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -91,6 +92,8 @@ export default function SessionEndToast() {
   const currentUserId = user?.id ?? null;
   const currentUserIdRef = useRef<number | null>(currentUserId);
   const [paused, setPaused] = useState(false);
+  const [candleXp, setCandleXp] = useState(0);
+  const lastSummaryRef = useRef<SessionEndSummary | null>(null);
 
   const [masterEnabled, setMasterEnabled] = useState<boolean>(() => {
     const cached = readCachedJSON<{ preferences?: NotificationPreferences }>(
@@ -172,6 +175,8 @@ export default function SessionEndToast() {
         isFreshForUser(detail, currentUserIdRef.current)
       ) {
         if (masterEnabledRef.current) {
+          lastSummaryRef.current = detail;
+          setCandleXp(0);
           setPaused(false);
           setSummary(detail);
         }
@@ -188,9 +193,20 @@ export default function SessionEndToast() {
       }
     } catch {}
 
+    // The candle is paid after the study settles, which can be after the toast has gone: it then comes back to say so.
+    const candle = (e: Event) => {
+      const xp = (e as CustomEvent<{ xp: number }>).detail?.xp;
+      if (!xp || !masterEnabledRef.current) return;
+      const last = lastSummaryRef.current;
+      setCandleXp(xp);
+      if (last) setSummary({ ...last });
+    };
+
     window.addEventListener(SESSION_ENDED_EVENT, handle);
+    window.addEventListener(CANDLE_ADDED_EVENT, candle);
     return () => {
       window.removeEventListener(SESSION_ENDED_EVENT, handle);
+      window.removeEventListener(CANDLE_ADDED_EVENT, candle);
     };
   }, []);
 
@@ -260,6 +276,7 @@ export default function SessionEndToast() {
                   incl. {formatDuration(summary.breakSeconds || 0)} break — study time only
                 </p>
               )}
+              {candleXp > 0 && <p className={styles.breakNote}>Your candle added {candleXp} XP</p>}
             </div>
 
             <button

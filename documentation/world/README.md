@@ -67,3 +67,12 @@ Islands are generated and meshed in a worker, with a fallback on the page if it 
 - The running world needs a signed-in account and the database, so check it with `npm run dev` at `/world`.
 - After changing Dawnreach's look, replace the gate's picture, `public/world/gate.webp`.
 - Navigation in and out of World, and its two switches, are described in [Spaces navigation](../web/navigation/README.md).
+
+## Market goods across Sylf
+
+What was bought is read by the rest of the web app through one cached call, [`useWorldGoods`](../../app/components/world/useWorldGoods.ts) (`GET /api/world/goods`). Until it answers, and whenever it fails, everything reads as not bought, so the timer, settlement, themes and sounds behave as they always did. A theme or animation already chosen stays chosen.
+
+- **Appearance.** Lantern Night, Golden Tree and Moon Garden are theme data in [`lib/aloft/market-themes.ts`](../../lib/aloft/market-themes.ts); choosing an owned one keeps it as a saved theme. Liquid Glass, Arcane and Skybreak can be previewed by anyone and chosen once owned.
+- **World sounds.** Four Web Audio soundscapes ([`lib/acoustics/world-sounds.ts`](../../lib/acoustics/world-sounds.ts)) in the timer's sound tool; without them, one 15 second try of each per visit.
+- **Candle and desk companion.** Beside the solo Focus timer, hidden in Super Simple and study rooms. The candle's XP is collected after a session settles and named in the session toast. The pet has its switch in the tool dock and holds still with reduced motion or low power.
+- **Day off.** The calendar's rest day button says when it will use one.

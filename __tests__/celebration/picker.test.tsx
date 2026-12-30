@@ -6,6 +6,7 @@ import { LevelUpProvider, useLevelUp } from "@/app/components/LevelUpProvider";
 import { setSuperSimple } from "@/app/components/super-simple/SuperSimple";
 import { CelebrationCard } from "@/app/settings/appearance/components/CelebrationCard";
 import { CELEBRATION_STORAGE_KEY } from "@/lib/celebration/styles";
+import { clearClientCache, seedClientCache } from "@/lib/client-data-cache";
 import { getNextRank } from "@/lib/game-engine";
 
 const LEVEL = 26;
@@ -24,6 +25,9 @@ beforeEach(() => {
   window.localStorage.clear();
   act(() => { setSuperSimple(false); setCelebrationStyle("starfall"); });
   reported.mockClear();
+  // Skybreak is sold in the Market; most of these tests are someone who has it.
+  clearClientCache();
+  seedClientCache("/api/world/goods", { owned: ["unlock:skybreak"] });
 });
 afterEach(() => {
   cleanup();
@@ -31,6 +35,14 @@ afterEach(() => {
 });
 
 describe("the celebration picker", () => {
+  it("lets anyone look at Skybreak, and only its owner choose it", () => {
+    clearClientCache();
+    open();
+    fireEvent.click(choice(/^Skybreak/));
+    expect(getCelebrationStyle()).toBe("starfall");
+    expect(screen.getByRole("link", { name: "See Skybreak in the Market" })).toBeDefined();
+  });
+
   it("saves the chosen style on this device", () => {
     open();
     expect(choice(/^Starfall/).getAttribute("aria-checked")).toBe("true");

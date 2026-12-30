@@ -1,0 +1,92 @@
+/* Beside the Focus timer: the bottom left corner, above the phone's bars. Colours come from the theme's tokens. */
+.desk {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--mobile-bottom-nav-height, 0px) + env(safe-area-inset-bottom, 0px) + 4.5rem);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(14rem, 45vw);
+  pointer-events: none;
+}
+.desk > * {
+  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  .desk {
+    left: 20px;
+    bottom: 20px;
+  }
+}
+
+.pet {
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.candle {
+  display: grid;
+  gap: 4px;
+  font-family: var(--aloft-font-interface);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.light,
+.lit,
+.problem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  border: max(1px, var(--aloft-border-raised)) solid var(--aloft-border-color);
+  border-radius: var(--aloft-radius-control);
+}
+.light {
+  min-height: 36px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.light:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.light:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+.flame {
+  flex: 0 0 auto;
+  color: var(--accent-text);
+  transform-origin: 50% 90%;
+  animation: flicker 2.4s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  40% {
+    transform: scale(1.08) rotate(-3deg);
+  }
+  70% {
+    transform: scale(0.95) rotate(2deg);
+  }
+}
+@media (pointer: coarse) {
+  .light {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flame {
+    animation: none;
+  }
+}
+:global([data-focus-low-power="true"]) .flame {
+  animation: none;
+}

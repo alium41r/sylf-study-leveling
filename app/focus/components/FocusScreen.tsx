@@ -22,6 +22,8 @@ import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-sync";
 import { LOCAL_TIMER_CHANGED_EVENT, TIMER_FORCE_ENDED_EVENT } from "@/lib/active-study-session";
+import { FocusDesk } from "@/app/components/world/FocusDesk";
+import { DeskPet } from "@/app/components/world/DeskPet";
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
@@ -1565,6 +1567,7 @@ function FocusContent({
 
   if (isEnding) return (
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
+      <DeskPet mood="done" lowPower={lowPower} />
       <h1 className="text-2xl font-bold">Session ended</h1>
       <p className="text-text-muted">Saved on this device. Your progress will sync automatically.</p>
       <button type="button" className="mt-3 rounded-xl border border-border-subtle bg-bg-panel px-5 py-3 font-semibold text-accent-text" onClick={() => leaveAfterEnd()}>Return to Timer</button>
@@ -1764,6 +1767,10 @@ function FocusContent({
           <div className="absolute inset-0 z-20 pointer-events-none" data-focus-room-overlay="true">
             {roomOverlay}
           </div>
+        ) : null}
+        {/* The desk companion and candle. Not in a study room, whose corners belong to the room. */}
+        {!simple && !isRoomVariant ? (
+          <FocusDesk mood={phase === "done" ? "done" : isBreak || isPaused ? "awake" : "focus"} lowPower={lowPower} />
         ) : null}
         <FocusToolWindow />
         <InvisibleSylvie timerAlign={soloPlacement.align} scenic={!focusBg.isClassic} />

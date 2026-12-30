@@ -474,7 +474,7 @@ function CollectionContent() {
               {!searchOpen && currentLink && (
                 <span className={styles.open}>
                   <HubLink href={currentLink.href}>
-                    {current.action}
+                    {currentLink.label}
                     <ArrowUpRight size={14} aria-hidden="true" />
                   </HubLink>
                 </span>

@@ -129,9 +129,9 @@ describe("journal", () => {
 
 describe("conservation", () => {
   it("never mints materials across place, remove, undo and redo", () => {
-    const { grid, base, session } = open({ allowance: allowance({ studyMinutes: 0, level: 1, echoes: [] }) });
+    const { grid, base, session } = open({ allowance: allowance({ level: 1, echoes: [] }) });
     const random = rng(7);
-    const spend = () => balance(allowance({ studyMinutes: 0, level: 1, echoes: [] }), session.bill());
+    const spend = () => balance(allowance({ level: 1, echoes: [] }), session.bill());
     session.setBuild({ snap: 0.5 });
     for (let turn = 0; turn < 250; turn++) {
       const roll = random();
@@ -636,5 +636,86 @@ describe("speed", () => {
     // Generous limits: this guards against a slow path, not against a busy machine.
     expect(hover).toBeLessThan(10);
     expect(stroke).toBeLessThan(20);
+  });
+});
+
+describe("the mirror", () => {
+  const across = { mirror: { axis: "x" as const, at: -1 } };
+
+  it("builds both sides, prices both and undoes them together", () => {
+    const { grid, base, session } = open();
+    session.setBuild({ piece: "block", block: B.stone, snap: 0.5 });
+    session.hover(top(grid, 40, 40));
+    session.setBuild(across);
+    const { at } = session.ui.mirror!;
+    session.hover(top(grid, 30, 40));
+    const one = session.ui.hover!.cost.stone!;
+    click(session, top(grid, 30, 40));
+    const placed = [...grid.data.keys()].filter((i) => grid.data[i] !== base[i]);
+    expect(placed).toHaveLength(16);
+    expect(new Set(placed.map((i) => i % grid.nx)).size).toBe(4);
+    for (const i of placed) expect(grid.data[i - (i % grid.nx) + (at - (i % grid.nx))]).toBe(B.stone);
+    expect(one).toBe(2);
+    session.undo();
+    expect(same(grid.data, base)).toBe(true);
+  });
+
+  it("does a cell on the line once", () => {
+    const { grid, base, session } = open();
+    session.setBuild({ piece: "block", block: B.stone, snap: 0.5 });
+    session.setBuild({ mirror: { axis: "x", at: 60 } });
+    click(session, top(grid, 30, 40));
+    // Cells 30 and 31 answer 30 and 29, so the column on the line is shared.
+    expect([...grid.data.keys()].filter((i) => grid.data[i] !== base[i])).toHaveLength(12);
+  });
+
+  it("removes from both sides and refuses the lot when one side falls outside", () => {
+    const { grid, base, session, refused } = open();
+    session.setBuild({ piece: "block", block: B.stone, snap: 0.5, mirror: { axis: "x", at: 79 } });
+    click(session, top(grid, 30, 40));
+    session.setBuild({ action: "remove" });
+    click(session, top(grid, 48, 40));
+    expect(same(grid.data, base)).toBe(true);
+    session.setBuild({ action: "place", mirror: { axis: "x", at: 19 } });
+    click(session, top(grid, 40, 40));
+    expect(same(grid.data, base)).toBe(true);
+    expect(refused.at(-1)).toBe("The other side is outside your island");
+  });
+
+  it("sets its line with a click and leaves the ground tools alone", () => {
+    const { grid, session } = open();
+    session.setBuild(across);
+    session.setBuild({ placingMirror: true });
+    click(session, top(grid, 40, 40));
+    expect(session.ui.placingMirror).toBe(false);
+    expect(session.ui.mirror!.at).toBe(79);
+    expect(session.view().mirror.length).toBeGreaterThan(0);
+    session.setBuild({ category: "terrain" });
+    expect(session.view().mirror).toEqual([]);
+  });
+
+  it("turns a mirrored object to face the other way", () => {
+    const { grid, session } = open();
+    session.setBuild({ category: "objects", prop: "bench", rot: 1, mirror: { axis: "x", at: 79 } });
+    click(session, top(grid, 20, 40));
+    const benches = session.props().filter((prop) => prop.kind === "bench");
+    expect(benches.map((prop) => prop.rot).sort()).toEqual([1, 3]);
+  });
+});
+
+describe("the paint roller", () => {
+  it("changes the joined face of one block, showing the cost first", () => {
+    const { grid, session } = open();
+    session.setBuild({ piece: "block", block: B.stone, snap: 1 });
+    for (const x of [30, 34, 38]) click(session, top(grid, x, 40));
+    click(session, top(grid, 60, 40));
+    session.setBuild({ action: "paint", roller: true, block: B.plank });
+    session.hover(top(grid, 30, 40));
+    expect(session.ui.hover).toMatchObject({ ok: true });
+    expect(session.ui.hover!.cost.timber).toBeGreaterThan(0);
+    click(session, top(grid, 30, 40));
+    // Three blocks in a row share a top face of 48 cells. The one standing apart keeps its stone.
+    expect(count(grid.data, B.plank)).toBe(48);
+    expect(grid.data[indexOf(grid, 60, GROUND, 40)]).toBe(B.stone);
   });
 });

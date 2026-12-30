@@ -36,6 +36,8 @@ export interface AppearanceStore {
   /** Drops unsaved tweaks, returning to the theme as it was built or saved. */
   revert(): void;
   saveAs(name: string): SavedTheme | null;
+  /** Keeps a ready-made theme among the saved ones and wears it. False when there is no room for another. */
+  adopt(theme: SavedTheme): boolean;
   /** Writes current tweaks into the active saved theme. */
   updateSaved(): void;
   renameSaved(id: string, name: string): void;
@@ -125,6 +127,13 @@ export function createAppearanceStore(storage?: PreferenceStorage, storageKey: s
       commit({ ...preference, saved: [...preference.saved, theme], themeId: theme.id, overrides: {} });
       flush();
       return theme;
+    },
+    adopt({ id, name, baseId, axes }) {
+      const kept = preference.saved.some((t) => t.id === id);
+      if (!kept && preference.saved.length >= MAX_SAVED_THEMES) return false;
+      commit({ ...preference, saved: kept ? preference.saved : [...preference.saved, { id, name, baseId, axes }], themeId: id, overrides: {} });
+      flush();
+      return true;
     },
     updateSaved() {
       const axes = resolveAxes(preference);

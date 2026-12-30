@@ -7,6 +7,9 @@ import { useAloft, useLiveAxes } from "@/app/components/aloft/AloftProvider";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { Button, IconButton, Segmented, TextField } from "@/app/components/aloft/ui";
 import { ACCENT_SWATCHES, PRESET_ORDER, contrast, THEME_PRESETS, themeName, type PresetId } from "@/lib/aloft";
+import { useWorldGoods } from "@/app/components/world/useWorldGoods";
+import { WorldLock } from "@/app/components/world/WorldLock";
+import { MARKET_THEMES, SOLD_PRESETS } from "@/lib/aloft/market-themes";
 import { HubSheet } from "../../components/hub";
 import { GroupTiles } from "./GroupTiles";
 import { GROUP_LABELS, GROUP_ORDER, GroupControls, type GroupId } from "./StudioGroups";
@@ -42,6 +45,7 @@ export function ThemeStudio() {
 
   const slides: Slide[] = [
     ...PRESET_ORDER.map((id: PresetId) => ({ id, name: THEME_PRESETS[id].name, axes: THEME_PRESETS[id].axes })),
+    ...MARKET_THEMES.filter((theme) => !preference.saved.some((saved) => saved.id === theme.id)).map(({ id, name, axes }) => ({ id, name, axes })),
     ...preference.saved.map((theme) => ({ id: theme.id, name: theme.name, axes: theme.axes })),
   ];
   const activeIndex = Math.max(0, slides.findIndex((slide) => slide.id === preference.themeId));
@@ -55,6 +59,15 @@ export function ThemeStudio() {
   const current = slides[at];
   const isActive = current.id === preference.themeId;
   const savedCurrent = preference.saved.find((theme) => theme.id === current.id);
+  const { owns } = useWorldGoods();
+  const forSale = savedCurrent ? undefined : MARKET_THEMES.find((theme) => theme.id === current.id);
+  // Anyone may look. Choosing needs it to be theirs, unless they are already wearing it.
+  const sku = forSale?.sku ?? SOLD_PRESETS[current.id as PresetId];
+  const locked = !isActive && sku !== undefined && !owns(sku) ? sku : null;
+  const use = () => {
+    if (!forSale) store.selectTheme(current.id);
+    else if (!store.adopt(forSale)) setNotice({ message: "No room: remove a saved theme first", tone: "caution" });
+  };
 
   const [group, setGroup] = useState<GroupId | null>(null);
   const [naming, setNaming] = useState<NameSheet>(null);
@@ -108,8 +121,10 @@ export function ThemeStudio() {
               <Check size={16} aria-hidden="true" />
               Active
             </button>
+          ) : locked ? (
+            <WorldLock sku={locked} />
           ) : (
-            <Button variant="emphasis" className={styles.use} onClick={() => store.selectTheme(current.id)}>Use</Button>
+            <Button variant="emphasis" className={styles.use} onClick={use}>Use</Button>
           )}
           {!hideCustomise && isActive && dirty ? <IconButton label="Revert" icon={<RotateCcw size={16} aria-hidden="true" />} className={styles.big} onClick={() => store.revert()} /> : null}
           {!hideCustomise && isActive && dirty && onSaved ? <Button size="small" onClick={() => { store.updateSaved(); setNotice({ message: "Theme updated" }); }}>Update</Button> : null}

@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api-transport";
 import { getTimerSync } from "@/lib/timer-sync";
 import { invalidateClientCache, invalidateClientKeys } from "@/lib/client-data-cache";
 import { usePathname } from "next/navigation";
+import { collectCandle } from "./world/useWorldGoods";
 import { X } from "lucide-react";
 
 const DISMISSED_NOTICE_PREFIX = "sylf_timer_sync_dismissed:";
@@ -117,6 +118,8 @@ export default function TimerSyncWorker() {
       // left cached it replays the pre-session totals for up to two minutes.
       invalidateClientKeys(["/api/dashboard/bootstrap", `dashboard_bootstrap:${ownerId}`]);
       if (!refreshTimer) refreshTimer = setTimeout(() => { refreshTimer = undefined; void refreshStats(); }, 250);
+      // A burning candle from the Market is paid once the study has settled. It cannot fail the sync, and does nothing without one.
+      if (event?.endedAt) void collectCandle().then((xp) => { if (xp > 0) void refreshStats(); });
     });
     const wake = () => {
       if (!isVisible()) return;

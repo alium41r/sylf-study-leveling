@@ -653,6 +653,9 @@ function FloatingRestDayControl({
   const quotaLabel = `${status.weekUsage}/${status.weekQuota} floating rest days used this week`;
   const isQuotaExhausted = status.weekUsage >= status.weekQuota;
   const isActive = status.isFloatingRest;
+  // A day off bought in the Market buys one more rest day in a week that already has one, never two.
+  const passes = status.passes ?? 0;
+  const usesPass = isQuotaExhausted && status.weekUsage === status.weekQuota && passes > 0;
 
   let buttonLabel = "Designate Floating Rest Day";
   let disabled = false;
@@ -667,6 +670,8 @@ function FloatingRestDayControl({
     disabled = true;
     tone = "disabled";
     tooltip = "This date is already a fixed weekly rest day.";
+  } else if (usesPass) {
+    buttonLabel = "Rest This Day (Uses One Day Off)";
   } else if (isQuotaExhausted) {
     buttonLabel = "Weekly Rest Day Limit Reached";
     disabled = true;
@@ -708,7 +713,9 @@ function FloatingRestDayControl({
           <p className="text-xs text-text-muted">
             {isActive
               ? `Rescued by the auto-cascade: quests shifted off ${status.dateKey}.`
-              : isQuotaExhausted && !status.isFixedRest
+              : usesPass && !status.isFixedRest
+                ? `This week's rest day is taken. This uses one of your ${passes === 1 ? "1 day off" : `${passes} days off`}.`
+                : isQuotaExhausted && !status.isFixedRest
                 ? quotaLabel
                 : "Unplanned events, family dinners, or sickness — exempt from HP penalties and daily targets."}
           </p>

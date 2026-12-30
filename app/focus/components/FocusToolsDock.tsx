@@ -21,10 +21,13 @@ import {
   EyeOff,
   Layers,
   BatteryLow,
+  PawPrint,
   LibraryBig,
 } from "lucide-react";
 import FocusToolsLauncher from "./FocusToolsLauncher";
 import { MobileToolsTrigger } from "./MobileToolsTrigger";
+import { useWorldGoods } from "@/app/components/world/useWorldGoods";
+import { setDeskPetOn, useDeskPetOn } from "@/app/components/world/useDeskPetOn";
 import { setFocusLowPower, useFocusLowPowerPreference } from "@/lib/focus-low-power";
 
 interface DockItem {
@@ -150,6 +153,8 @@ export default function FocusToolsDock({
   } = useFocusTools();
 
   const user = useOptionalUser();
+  const hasDeskPet = useWorldGoods().owns("good:desk-pet");
+  const deskPetOn = useDeskPetOn();
   const DOCK_ITEMS = ALL_DOCK_ITEMS.filter((item) => !item.resourcesOnly || user?.resources === "approved");
 
   const acoustics = useAcoustics();
@@ -770,6 +775,25 @@ export default function FocusToolsDock({
                           {lowPower ? "SAVER: ON" : "SAVER: OFF"}
                         </span>
                       </button>
+
+                      {/* Desk companion (from the Market) */}
+                      {hasDeskPet && (
+                        <button
+                          onClick={(e) => {
+                            if (hasMovedRef.current || isDragging) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setDeskPetOn(!deskPetOn);
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          className="liquid-glass-dock-btn flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl transition-all duration-150 border text-[10px] font-bold font-sans uppercase tracking-wider hover:text-text-primary"
+                          aria-label="Desk companion"
+                          aria-pressed={deskPetOn}
+                        >
+                          <PawPrint className={`w-3.5 h-3.5 ${deskPetOn ? "" : "opacity-50"}`} />
+                          <span className="truncate">{deskPetOn ? "PET: ON" : "PET: OFF"}</span>
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 ) : (

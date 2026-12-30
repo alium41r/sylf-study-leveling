@@ -274,7 +274,7 @@ describe("jobs", () => {
 describe("ownership on save", () => {
   const prop = (kind: "sofa" | "bench", id = "p1") => ({ id, kind, x: -80, y: 0, z: 0, rot: 0 as const });
   const project = (blueprint: string) => ({ id: "j1", blueprint, cx: 10, cy: 70, cz: 10, rot: 0 as const, done: [] });
-  const wear = { head: "wear:hat-wool", neck: null, back: null };
+  const wear = { head: "wear:hat-wool", neck: null, back: null, glider: null, trail: null };
 
   it("refuses what is not owned", async () => {
     for (const [over, items] of [

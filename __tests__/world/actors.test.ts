@@ -233,10 +233,10 @@ describe("clothes", () => {
     const avatar = createAvatar({ ...DEFAULT_LOOK });
     avatar.update(1 / 60, still);
     const bare = meshesOf(avatar.group).length;
-    avatar.setWear({ head: "wear:hat-straw", neck: "wear:scarf-red", back: "wear:cape-dusk" });
+    avatar.setWear({ head: "wear:hat-straw", neck: "wear:scarf-red", back: "wear:cape-dusk", glider: null, trail: null });
     avatar.update(1 / 60, still);
     expect(meshesOf(avatar.group)).toHaveLength(bare + 3);
-    avatar.setWear({ head: "wear:scarf-red", neck: "wear:nothing", back: null });
+    avatar.setWear({ head: "wear:scarf-red", neck: "wear:nothing", back: null, glider: null, trail: null });
     expect(meshesOf(avatar.group)).toHaveLength(bare);
     avatar.dispose();
   });
@@ -245,7 +245,7 @@ describe("clothes", () => {
     for (const hairStyle of [0, 1, 2, 3] as const) {
       for (const head of ["wear:hat-wool", "wear:hat-cat", "wear:hat-straw", "wear:hood-keeper", "wear:hat-explorer", "wear:cap-scholar"]) {
         const avatar = createAvatar({ ...DEFAULT_LOOK, hairStyle });
-        avatar.setWear({ head, neck: null, back: null });
+        avatar.setWear({ head, neck: null, back: null, glider: null, trail: null });
         avatar.update(1 / 60, still);
         avatar.group.updateMatrixWorld(true);
         const hat = meshesOf(avatar.group).find((mesh) => mesh.name === head)!;
@@ -260,7 +260,7 @@ describe("clothes", () => {
   it("stays above the ground standing, running and sitting", () => {
     const avatar = createAvatar({ ...DEFAULT_LOOK });
     for (const back of ["wear:cape-plain", "wear:cape-night", "wear:lantern-belt", "wear:satchel", "wear:pack-books", "wear:wings-paper"]) {
-      avatar.setWear({ head: null, neck: null, back });
+      avatar.setWear({ head: null, neck: null, back, glider: null, trail: null });
       for (const motion of [still, { ...still, speed: 6 }, { ...still, sitting: true }, { ...still, sitting: true, pose: "floor" as const }]) {
         for (let frame = 0; frame < 90; frame++) avatar.update(1 / 60, motion);
         avatar.group.updateMatrixWorld(true);
@@ -422,11 +422,25 @@ describe("flight", () => {
         trail.update(1 / 60, state);
       }
       expect(trail.group.children).toHaveLength(1);
-      expect(mesh().count).toBeLessThan(60);
+      expect(mesh().count).toBe(110);
       expect(mesh().visible).toBe(true);
       expect(trail.group.position.lengthSq()).toBe(0);
       for (let frame = 0; frame < 300; frame++) trail.update(1 / 60, { ...state, moving: false });
       expect(mesh().visible).toBe(false);
+      // Half as many under reduced motion.
+      const shown = (reducedMotion: boolean) => {
+        at.x += 10;
+        for (let frame = 0; frame < 120; frame++) {
+          at.x += 0.02;
+          trail.update(1 / 60, { ...state, reducedMotion });
+        }
+        const array = mesh().instanceMatrix.array;
+        let count = 0;
+        for (let i = 0; i < 110; i++) if (array[i * 16] || array[i * 16 + 1] || array[i * 16 + 2]) count++;
+        return count;
+      };
+      const full = shown(false);
+      expect(shown(true)).toBeLessThan(full * 0.65);
       at.x = Number.NaN;
       trail.update(1 / 60, state);
       trail.update(Number.NaN, state);

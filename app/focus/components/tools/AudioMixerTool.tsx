@@ -36,6 +36,8 @@ import {
   Loader2,
 } from "lucide-react";
 
+import { WorldSoundList } from "./WorldSoundList";
+
 type MixerView = "soundscapes" | "custom" | "layers";
 
 export default function AudioMixerTool() {
@@ -284,6 +286,7 @@ export default function AudioMixerTool() {
       {/* ─── Content ─────────────────────────────────────────────── */}
       <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 pb-3">
         {viewMode === "soundscapes" ? (
+          <>
           <ul className="flex flex-col gap-0.5">
             {filteredTracks.map((track) => {
               const isCurrent = activeTrack?.id === track.id && !isCustomActive;
@@ -316,6 +319,13 @@ export default function AudioMixerTool() {
               );
             })}
           </ul>
+          <WorldSoundList
+            onStart={() => {
+              if (isPlaying) acoustics.pause();
+              if (customAudio.isPlaying) customAudio.pause();
+            }}
+          />
+          </>
         ) : viewMode === "custom" ? (
           <div className="flex flex-col gap-2 h-full">
             {/* Hidden file input for quick direct import */}

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { executionTransaction, coordinateExecution } from "@/lib/execution-coordination";
+import { countSupply } from "@/lib/world/server/stock";
 import { assertNoLinkedQuests } from "@/lib/planner/server/mutation-guards";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getWeeklyBounds } from "@/lib/game-engine";
@@ -193,9 +194,10 @@ export class StudyScheduleService {
     let isFloatingRest = false;
     let isFixedRest = false;
     let weekUsage = 0;
+    let passes = 0;
 
     try {
-      const [user, floating, weekRecords] = await Promise.all([
+      const [user, floating, weekRecords, held] = await Promise.all([
         client.user.findUnique({ where: { id: userId }, select: { restDays: true } }),
         client.floatingRestDay.findUnique({
           where: { userId_dateKey: { userId, dateKey } },
@@ -205,8 +207,10 @@ export class StudyScheduleService {
           where: { userId, weekKey },
           select: { dateKey: true },
         }),
+        countSupply(client, userId, "good:day-off"),
       ]);
 
+      passes = held;
       isFloatingRest = !!floating;
       isFixedRest = this.isRestDay(dateKey, user?.restDays || []);
       weekUsage = weekRecords.length;
@@ -219,7 +223,8 @@ export class StudyScheduleService {
       weekKey,
       weekUsage,
       weekQuota: FLOATING_REST_DAY_QUOTA,
-      canAdd: !isFixedRest && !isFloatingRest && weekUsage < FLOATING_REST_DAY_QUOTA,
+      passes,
+      canAdd: !isFixedRest && !isFloatingRest && (weekUsage < FLOATING_REST_DAY_QUOTA || (weekUsage === FLOATING_REST_DAY_QUOTA && passes > 0)),
     };
   }
 

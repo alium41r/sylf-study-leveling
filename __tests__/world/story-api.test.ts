@@ -96,6 +96,8 @@ beforeEach(() => {
     worldQuest: table(() => db.quest),
     studySession: table(() => db.session),
     quest: table(() => db.sylfQuest),
+    inventoryItem: table(() => []),
+    userInventory: table(() => []),
     $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => (strings.join("").includes("world_pay_atomic") ? [{ result: pay(values) }] : []),
     $transaction: async (work: (tx: unknown) => unknown) => work(mocks.prisma),
   });

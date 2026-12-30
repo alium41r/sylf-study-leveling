@@ -33,6 +33,7 @@ describe("Floating Rest Day Toggle API", () => {
     vi.spyOn(prisma, "$transaction").mockImplementation(async (cb: any) => cb(prisma));
     vi.spyOn(prisma.quest, "findMany").mockResolvedValue([]);
     vi.spyOn(prisma.floatingRestDay, "deleteMany").mockResolvedValue({ count: 1 });
+    vi.spyOn(prisma.inventoryItem, "findFirst").mockResolvedValue(null);
     vi.mocked(authServer.getSession).mockResolvedValue({ userId: 1 } as any);
     vi.mocked(auth.verifyToken).mockResolvedValue({ userId: 1 } as any);
   });
@@ -45,6 +46,7 @@ describe("Floating Rest Day Toggle API", () => {
       weekKey: "2026-W35",
       weekUsage: 0,
       weekQuota: 1,
+      passes: 0,
       canAdd: true,
     });
 
@@ -72,6 +74,7 @@ describe("Floating Rest Day Toggle API", () => {
       weekKey: "2026-W35",
       weekUsage: 0,
       weekQuota: 1,
+      passes: 0,
       canAdd: true,
     });
     vi.spyOn(StudyScheduleService, "cascadeQuestShifts").mockResolvedValue([
@@ -105,6 +108,7 @@ describe("Floating Rest Day Toggle API", () => {
       weekKey: "2026-W35",
       weekUsage: 1,
       weekQuota: 1,
+      passes: 0,
       canAdd: false,
     });
     const deleteSpy = vi.spyOn(prisma.floatingRestDay, "deleteMany").mockResolvedValue({ count: 1 });
@@ -131,6 +135,7 @@ describe("Floating Rest Day Toggle API", () => {
       weekKey: "2026-W35",
       weekUsage: 1,
       weekQuota: 1,
+      passes: 0,
       canAdd: false,
     });
 
@@ -153,6 +158,7 @@ describe("Floating Rest Day Toggle API", () => {
       weekKey: "2026-W34",
       weekUsage: 0,
       weekQuota: 1,
+      passes: 0,
       canAdd: false,
     });
 

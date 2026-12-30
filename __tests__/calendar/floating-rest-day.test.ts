@@ -7,6 +7,7 @@ describe("Floating Rest Day Engine (Service)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(prisma.floatingRestDay, "findUnique").mockResolvedValue(null);
+    vi.spyOn(prisma.inventoryItem, "findMany").mockResolvedValue([]);
   });
 
   describe("isUserRestDay — unified rest day resolver", () => {

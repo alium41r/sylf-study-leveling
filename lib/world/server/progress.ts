@@ -7,11 +7,13 @@ import type { Prisma } from "@prisma/client";
 import { TimezoneService } from "@/lib/timezone-service";
 import type { Bag, JobProgress, QuestProgress, TaskProgress, WorldDoc, WorldProgress } from "../contracts";
 import { allowance } from "../economy";
+import { SUPPLY_LIMITS } from "../market/goods";
 import { CHAPTERS } from "../story/chapters";
 import { JOBS } from "../story/jobs";
 import { allDone, deedsOf, tasksOf, type TaskFacts } from "../story/progress";
 import { SIDE_QUESTS } from "../story/sidequests";
 import type { StoryReward, StoryTask } from "../story/types";
+import { burningOf, NO_STOCK, readCandles, readStock } from "./stock";
 
 /** A day counts, and a quest counts, from this much study. */
 const COUNTED_SECONDS = 600;
@@ -43,8 +45,9 @@ export async function holdingsOf(tx: Prisma.TransactionClient, userId: number) {
     for (const id of ["earth", "timber", "stone", "lumen"] as const) bought[id] += row[id];
     if (row.kind === "PURCHASE") {
       if (row.sku.startsWith("material:")) boughtMaterial = true;
-      else if (!row.sku.startsWith("quest:")) owned.add(row.sku);
-    } else if (row.kind !== "DEPOSIT") {
+      // Side quests and supplies are bought but are not things kept: a supply is counted in the stock.
+      else if (!row.sku.startsWith("quest:") && !Object.hasOwn(SUPPLY_LIMITS, row.sku)) owned.add(row.sku);
+    } else if (row.kind !== "DEPOSIT" && row.kind !== "CANDLE") {
       for (const sku of rewardOf(row.sku)?.items ?? []) owned.add(sku);
     }
   }
@@ -106,7 +109,7 @@ const progressOfUser = (owner: Owner) => ({ sylph: owner.sylph, level: owner.lev
 
 /** For when the tables do not exist: a story not yet begun. */
 export const blankProgress = (owner: Owner): WorldProgress => ({
-  chapter: 1, startedAt: null, tasks: [], levelMet: true, ready: false, ...progressOfUser(owner), owned: [], quests: [], questsDone: [], job: null, jobsDone: 0,
+  chapter: 1, startedAt: null, tasks: [], levelMet: true, ready: false, ...progressOfUser(owner), owned: [], quests: [], questsDone: [], job: null, jobsDone: 0, stock: { ...NO_STOCK }, candle: null,
 });
 
 /** The scholar's progress and their materials, inside their own transaction. */
@@ -156,6 +159,8 @@ export async function readState(tx: Prisma.TransactionClient, userId: number, do
     questsDone: questRows.filter((quest) => quest.finishedAt).map((quest) => quest.quest),
     job,
     jobsDone,
+    stock: await readStock(tx, userId),
+    candle: burningOf(await readCandles(tx, userId, now), now),
   };
   return { progress, allowance: allowance({ level: user.level, echoes, bought: holdings.bought }) };
 }

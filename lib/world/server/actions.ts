@@ -5,7 +5,8 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import type { Bag, TaskProgress, WorldPaid, WorldProgress } from "../contracts";
-import { isOwned, itemOf, MAX_QUANTITY } from "../market/catalog";
+import { isOwned, itemOf, maxQuantityOf } from "../market/catalog";
+import { SUPPLY_LIMITS } from "../market/goods";
 import { CHAPTERS } from "../story/chapters";
 import { JOBS } from "../story/jobs";
 import { allDone, deedsOf, tasksOf } from "../story/progress";
@@ -13,6 +14,7 @@ import { SIDE_QUESTS } from "../story/sidequests";
 import { withOwner, WorldError } from "./db";
 import { countSince, currentJob, holdingsOf, readState, readUser, rewardOf } from "./progress";
 import { readIsland } from "./service";
+import { addSupply, countSupply } from "./stock";
 
 type State = { progress: WorldProgress; allowance: Bag };
 type Answer = State & { paid?: WorldPaid };
@@ -26,7 +28,7 @@ const tooPoor = () => new WorldError(409, "not-enough-sylph", "You do not have e
 const notReady = (tasks: readonly TaskProgress[]) =>
   new WorldError(409, "not-ready", "There is still something to do.", { missing: tasks.filter((task) => task.have < task.need) });
 
-const state = async (tx: Prisma.TransactionClient, userId: number): Promise<State> => readState(tx, userId, (await readIsland(tx, userId))?.doc ?? null);
+export const state = async (tx: Prisma.TransactionClient, userId: number): Promise<State> => readState(tx, userId, (await readIsland(tx, userId))?.doc ?? null);
 
 /** What world_pay_atomic answers, and keeps on the receipt. */
 interface Payment {
@@ -43,7 +45,7 @@ interface Payment {
 }
 interface Charge {
   key: string;
-  kind: "PURCHASE" | "CHAPTER" | "QUEST" | "JOB" | "DEPOSIT";
+  kind: "PURCHASE" | "CHAPTER" | "QUEST" | "JOB" | "DEPOSIT" | "CANDLE";
   sku: string;
   quantity?: number;
   /** Negative to spend. */
@@ -52,7 +54,7 @@ interface Charge {
   bag?: Partial<Bag>;
 }
 
-async function pay(tx: Prisma.TransactionClient, userId: number, { key, kind, sku, quantity = 1, sylph, xp = 0, bag = {} }: Charge): Promise<Payment> {
+export async function pay(tx: Prisma.TransactionClient, userId: number, { key, kind, sku, quantity = 1, sylph, xp = 0, bag = {} }: Charge): Promise<Payment> {
   try {
     const rows = await tx.$queryRaw<{ result: Payment }[]>`SELECT public.world_pay_atomic(${userId}::int, ${key}::text, ${kind}::text, ${sku}::text, ${quantity}::int, ${sylph}::int, ${xp}::int, ${bag.earth ?? 0}::int, ${bag.timber ?? 0}::int, ${bag.stone ?? 0}::int, ${bag.lumen ?? 0}::int) AS result`;
     return rows[0].result;
@@ -66,7 +68,7 @@ const receiptFor = (tx: Prisma.TransactionClient, userId: number, key: string) =
   tx.worldReceipt.findUnique({ where: { userId_key: { userId, key } }, select: { sku: true, quantity: true, result: true } });
 
 /** The same words for a payment just made and for the same one asked about again. */
-function paidOf(payment: Payment, sku: string): WorldPaid {
+export function paidOf(payment: Payment, sku: string): WorldPaid {
   const bag: Partial<Bag> = {};
   for (const id of ["earth", "timber", "stone", "lumen"] as const) if (payment[id]) bag[id] = payment[id];
   return {
@@ -89,7 +91,7 @@ export async function buy(userId: number, body: Record<string, unknown>): Promis
   if (typeof sku !== "string" || sku.length > 80 || typeof requestId !== "string" || !REQUEST_ID.test(requestId)) throw invalid();
   const item = itemOf(sku);
   if (!item) throw noSuchThing();
-  if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > (item.once ? 1 : MAX_QUANTITY)) throw invalid();
+  if (!Number.isInteger(quantity) || (quantity as number) < 1 || (quantity as number) > maxQuantityOf(item)) throw invalid();
   const count = quantity as number;
 
   return withOwner(userId, async (tx) => {
@@ -105,11 +107,16 @@ export async function buy(userId: number, body: Record<string, unknown>): Promis
 
     const user = await readUser(tx, userId);
     if (user.level < item.level) throw tooLow(item.level);
+    const { supply } = item.gives;
+    if (supply && (await countSupply(tx, userId, supply)) + count > SUPPLY_LIMITS[supply]) {
+      throw new WorldError(409, "full", `You can keep ${SUPPLY_LIMITS[supply]} of these at most.`, { limit: SUPPLY_LIMITS[supply] });
+    }
     const cost = item.price * count;
     if (user.sylph < cost) throw tooPoor();
     const bag: Partial<Bag> = {};
     for (const [id, amount] of Object.entries(item.gives.bag ?? {})) bag[id as keyof Bag] = (amount ?? 0) * count;
     const payment = await pay(tx, userId, { key, kind: "PURCHASE", sku, quantity: count, sylph: -cost, bag });
+    if (supply) await addSupply(tx, userId, supply, count);
     if (item.once) await tx.worldReceipt.update({ where: { userId_key: { userId, key } }, data: { result: { ...payment, requestId } } });
     if (item.group === "quests") await tx.worldQuest.create({ data: { userId, quest: sku.slice("quest:".length), startedAt: new Date() } });
     return state(tx, userId);

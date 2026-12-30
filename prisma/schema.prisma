@@ -2207,7 +2207,7 @@ model WorldReceipt {
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   key       String
-  kind      String // PURCHASE | CHAPTER | QUEST | JOB | DEPOSIT
+  kind      String // PURCHASE | CHAPTER | QUEST | JOB | DEPOSIT | CANDLE
   sku       String
   quantity  Int
   sylph     Int

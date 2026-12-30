@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
     worldProgress: { findUnique: vi.fn() },
     worldJob: { findFirst: vi.fn(), count: vi.fn() },
     worldQuest: { findMany: vi.fn() },
+    inventoryItem: { findMany: vi.fn() },
+    userInventory: { findMany: vi.fn() },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
   };
@@ -58,6 +60,8 @@ beforeEach(() => {
   db.worldIslandVersion.findMany.mockResolvedValue([]);
   db.worldReceipt.findMany.mockResolvedValue([]);
   db.worldQuest.findMany.mockResolvedValue([]);
+  db.inventoryItem.findMany.mockResolvedValue([]);
+  db.userInventory.findMany.mockResolvedValue([]);
   db.worldJob.count.mockResolvedValue(0);
 });
 

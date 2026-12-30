@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma";
 import type { WorldDoc, WorldLoad, WorldPlayer } from "../contracts";
 import { parseWorldDoc, type WorldVersionInfo } from "../doc";
 import { allowance, bill, overBudget } from "../economy";
-import { isOwned } from "../market/catalog";
+import { BLOCKS } from "../blocks";
+import { BLOCK_SETS, isOwned } from "../market/catalog";
 import { BLUEPRINTS } from "../gen/blueprints";
 import { forEachRun } from "../voxel/codec";
 import { isMissingTable, withOwner, WorldError, WorldUnavailableError } from "./db";
@@ -57,13 +58,13 @@ export async function loadWorld(userId: number): Promise<WorldLoad> {
 
 /**
  * Clothes, objects and designs in `next` that are not the owner's to add. What the saved copy already had may stay: the same
- * object or project by id, the same clothes and pet things by value.
+ * object or project by id, the same clothes and pet things by value, the same block in the same place.
  */
 function unowned(next: WorldDoc, saved: WorldDoc | null, owned: readonly string[]): string[] {
   const props = new Set(saved?.props.map((prop) => `${prop.id} ${prop.kind}`));
   const projects = new Set(saved?.projects.map((project) => `${project.id} ${project.blueprint}`));
   const wanted: string[] = [];
-  for (const slot of ["head", "neck", "back"] as const) {
+  for (const slot of ["head", "neck", "back", "glider", "trail"] as const) {
     const worn = next.wear[slot];
     if (worn && worn !== saved?.wear[slot]) wanted.push(worn);
   }
@@ -73,7 +74,34 @@ function unowned(next: WorldDoc, saved: WorldDoc | null, owned: readonly string[
     // A person's own designs are free to place; their objects are checked as they are set down.
     if (!projects.has(`${project.id} ${project.blueprint}`) && BLUEPRINTS.some((design) => design.id === project.blueprint)) wanted.push(`design:${project.blueprint}`);
   }
-  return [...new Set(wanted.filter((sku) => !isOwned(owned, sku)))];
+  return [...new Set([...wanted.filter((sku) => !isOwned(owned, sku)), ...newBlockSets(next.edits, saved?.edits, owned)])];
+}
+
+/** The Market's set for each block number that is sold in one. */
+const SET_OF: ReadonlyMap<number, string> = new Map(
+  Object.entries(BLOCK_SETS).flatMap(([sku, keys]) => keys.map((key) => [BLOCKS.find((entry) => entry?.key === key)!.id, sku] as const)),
+);
+
+/** Sets not owned that have a block where the saved island did not have that same block. */
+function newBlockSets(next: string, saved: string | undefined, owned: readonly string[]): string[] {
+  const before = new Map<number, [number, number][]>();
+  if (saved) {
+    forEachRun(saved, (start, length, block) => {
+      if (!SET_OF.has(block)) return;
+      const spans = before.get(block) ?? [];
+      const last = spans[spans.length - 1];
+      if (last && last[1] === start) last[1] = start + length;
+      else spans.push([start, start + length]);
+      before.set(block, spans);
+    });
+  }
+  const found = new Set<string>();
+  forEachRun(next, (start, length, block) => {
+    const sku = SET_OF.get(block);
+    if (!sku || owned.includes(sku) || found.has(sku)) return;
+    if (!before.get(block)?.some(([from, to]) => from <= start && start + length <= to)) found.add(sku);
+  });
+  return [...found];
 }
 
 /** Where the owner placed cells, as ordered half open index ranges. */

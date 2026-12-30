@@ -8,6 +8,8 @@ import {
   StudyScheduleService,
   FLOATING_REST_DAY_QUOTA,
 } from "@/lib/study-schedule-service";
+import { TimezoneService } from "@/lib/timezone-service";
+import { addSupply, takeSupply } from "@/lib/world/server/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,8 @@ export async function GET(req: NextRequest) {
  * Toggle semantics:
  *  - Existing floating rest day on `dateKey`  -> delete (toggle off) → 200
  *  - dateKey matches a FIXED rest day         -> 400 FIXED_REST_DAY (redundant)
- *  - weekly quota exhausted                   -> 400 WEEKLY_REST_DAY_LIMIT_REACHED
+ *  - weekly quota exhausted                   -> 400 WEEKLY_REST_DAY_LIMIT_REACHED, unless a day off from the Market is in
+ *    stock: it is used up and allows one extra day that week. Removing a day from such a week, today or later, gives it back.
  *  - otherwise                               -> atomically create the record AND
  *    run the quest-shifting cascade (Workstream B) → 200 with shifted quests
  */
@@ -79,15 +82,28 @@ export async function POST(req: NextRequest) {
       // Supported clients send desired state, making transport retries harmless.
       const wanted = enabled ?? !status.isFloatingRest;
       if (!wanted) {
-        await tx.floatingRestDay.deleteMany({ where: { userId, dateKey } });
-        return NextResponse.json({ action: "removed", dateKey, weekKey: status.weekKey,
+        const { count } = await tx.floatingRestDay.deleteMany({ where: { userId, dateKey } });
+        // Only a removal that took something away gives a pass back, so a retry cannot give it twice. A day that has
+        // already passed did its work, so its pass stays used.
+        let passReturned = false;
+        if (count && status.weekUsage > FLOATING_REST_DAY_QUOTA) {
+          const user = await tx.user.findUnique({ where: { id: userId }, select: { timezone: true } });
+          if (dateKey >= TimezoneService.getUserLocalDate(user?.timezone || "UTC", new Date())) {
+            await addSupply(tx, userId, "good:day-off", 1);
+            passReturned = true;
+          }
+        }
+        return NextResponse.json({ action: "removed", dateKey, weekKey: status.weekKey, passes: status.passes + Number(passReturned), passReturned,
           weekUsage: Math.max(0, status.weekUsage - Number(status.isFloatingRest)), weekQuota: FLOATING_REST_DAY_QUOTA, shiftedQuests: [] });
       }
       if (status.isFloatingRest) return NextResponse.json({ action: "added", dateKey, weekKey: status.weekKey,
-        weekUsage: status.weekUsage, weekQuota: FLOATING_REST_DAY_QUOTA, shiftedQuests: [] });
+        weekUsage: status.weekUsage, weekQuota: FLOATING_REST_DAY_QUOTA, passes: status.passes, shiftedQuests: [] });
       if (status.isFixedRest) return NextResponse.json({ error: "FIXED_REST_DAY", message: "This day is already a fixed rest day on your weekly schedule." }, { status: 400 });
-      if (status.weekUsage >= FLOATING_REST_DAY_QUOTA) return NextResponse.json({ error: "WEEKLY_REST_DAY_LIMIT_REACHED",
-        message: `You can only designate ${FLOATING_REST_DAY_QUOTA} floating rest day per week.` }, { status: 400 });
+      const usesPass = status.weekUsage >= FLOATING_REST_DAY_QUOTA;
+      if (usesPass && !(status.weekUsage === FLOATING_REST_DAY_QUOTA && await takeSupply(tx, userId, "good:day-off"))) {
+        return NextResponse.json({ error: "WEEKLY_REST_DAY_LIMIT_REACHED",
+          message: `You can only designate ${FLOATING_REST_DAY_QUOTA} floating rest day per week.` }, { status: 400 });
+      }
       const record = await tx.floatingRestDay.create({ data: { userId, dateKey, weekKey: status.weekKey } });
       const shifts = await StudyScheduleService.cascadeQuestShifts(userId, dateKey, { tx });
       // V2 placements remain sealed until a reviewed apply. The availability
@@ -95,7 +111,7 @@ export async function POST(req: NextRequest) {
       const affected = await tx.quest.findMany({ where: { userId, scheduledFor: dateKey, plannedMinutes: { not: null },
         remainingDisposition: "OPEN", status: { not: "COMPLETED" } }, select: { id: true } });
       return NextResponse.json({ action: "added", dateKey, weekKey: status.weekKey, weekUsage: status.weekUsage + 1,
-        weekQuota: FLOATING_REST_DAY_QUOTA, restDay: record, shiftedQuests: shifts,
+        weekQuota: FLOATING_REST_DAY_QUOTA, passes: status.passes - Number(usesPass), usedPass: usesPass, restDay: record, shiftedQuests: shifts,
         plannerReviewRequired: affected.length > 0, affectedPlannerQuestIds: affected.map(quest => quest.id) });
     });
   } catch (error) {

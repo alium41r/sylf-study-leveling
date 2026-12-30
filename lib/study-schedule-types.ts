@@ -33,6 +33,8 @@ export interface FloatingRestDayStatus {
   weekKey: string; // "YYYY-Www"
   weekUsage: number;
   weekQuota: number;
+  /** Days off in stock, bought in Sylf World. One allows a single extra rest day in a week. */
+  passes: number;
   canAdd: boolean;
 }
 

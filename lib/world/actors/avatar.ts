@@ -1,9 +1,10 @@
 /** The person in the world: 1.9 m, feet at the group's origin, facing -z. Moved entirely by springs and a stride clock. */
 import * as THREE from "three";
-import type { AvatarLook } from "../contracts";
+import type { AvatarLook, Wear, WearSlot } from "../contracts";
 import { createGlider } from "./glider";
 import { parseLook } from "./looks";
 import { Part, Spring, clamp, finite, lerp, seeded, voxelMaterial } from "./rig";
+import { type HairCover, type WearPiece, wearMaterial, wearPiece } from "./wear";
 
 export interface AvatarMotion {
   /** Horizontal metres per second. */
@@ -26,6 +27,8 @@ export interface AvatarMotion {
 export interface AvatarActor {
   group: THREE.Group;
   setLook(look: AvatarLook): void;
+  /** Puts on what `wear` names and takes off the rest. Unknown ids are nothing. */
+  setWear(wear: Wear): void;
   update(dt: number, motion: AvatarMotion): void;
   dispose(): void;
 }
@@ -82,10 +85,18 @@ function torsoPart(look: AvatarLook): Part {
   return p;
 }
 
-function headPart(look: AvatarLook): Part {
+function headPart(look: AvatarLook, cover: HairCover): Part {
   const { skin, hair } = look;
   const low = shade(hair, 0.9);
   const p = new Part(0, NECK_Y, 0);
+  // Under a hat or hood the hair stops where the cloth begins, so none of it pokes through.
+  const top = cover === "none" ? Infinity : 1.8;
+  const half = cover === "hood" ? 0.24 : Infinity;
+  // A hood closes down to its mantle, so long hair stops there.
+  const bottom = cover === "hood" ? 1.36 : -Infinity;
+  const lock = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, hex: number): void => {
+    if (y0 < top && y1 > bottom) p.box(Math.max(x0, -half), Math.max(y0, bottom), z0, Math.min(x1, half), Math.min(y1, top), Math.min(z1, cover === "hood" ? 0.25 : Infinity), hex);
+  };
   p.box(-0.08, 1.3, -0.075, 0.08, 1.4, 0.085, shade(skin, 0.86));
   p.box(-0.155, 1.372, -0.182, 0.155, 1.42, 0.15, skin);
   p.box(-0.19, 1.405, -0.19, 0.19, 1.79, 0.18, skin);
@@ -100,55 +111,57 @@ function headPart(look: AvatarLook): Part {
   }
   const style = look.hairStyle;
   if (style === 0 || style === 2) {
-    p.box(-0.185, 1.855, -0.175, 0.185, 1.9, 0.175, hair);
-    p.box(-0.22, 1.805, -0.21, 0.22, 1.86, 0.215, hair);
-    p.box(-0.238, 1.73, -0.205, 0.238, 1.81, 0.225, hair);
+    lock(-0.185, 1.855, -0.175, 0.185, 1.9, 0.175, hair);
+    lock(-0.22, 1.805, -0.21, 0.22, 1.86, 0.215, hair);
+    lock(-0.238, 1.73, -0.205, 0.238, 1.81, 0.225, hair);
     // Uneven fringe, heavier on the left as on the sheet.
     const fringe: [number, number, number][] = [[-0.24, -0.15, 1.6], [-0.15, -0.085, 1.65], [-0.085, -0.015, 1.69], [-0.015, 0.06, 1.638], [0.06, 0.135, 1.685], [0.135, 0.19, 1.645], [0.19, 0.24, 1.605]];
-    fringe.forEach(([a, b, y], i) => p.box(a, y, i % 2 ? -0.218 : -0.232, b, 1.775, -0.17, i % 2 ? low : hair));
+    fringe.forEach(([a, b, y], i) => lock(a, y, i % 2 ? -0.218 : -0.232, b, 1.775, -0.17, i % 2 ? low : hair));
     for (const s of [-1, 1]) {
       const x = (a: number, b: number): [number, number] => (s < 0 ? [-b, -a] : [a, b]);
-      const lock = x(0.182, 0.242);
-      p.box(lock[0], 1.575, -0.198, lock[1], 1.75, -0.075, low);
-      p.box(lock[0], 1.625, -0.085, lock[1], 1.75, 0.06, hair);
-      p.box(lock[0], 1.475, 0.055, lock[1], 1.75, 0.2, hair);
+      const side = x(0.182, 0.242);
+      lock(side[0], 1.575, -0.198, side[1], 1.75, -0.075, low);
+      lock(side[0], 1.625, -0.085, side[1], 1.75, 0.06, hair);
+      lock(side[0], 1.475, 0.055, side[1], 1.75, 0.2, hair);
       const puff = x(0.225, 0.25);
-      p.box(puff[0], 1.6, -0.01, puff[1], 1.74, 0.17, low);
+      lock(puff[0], 1.6, -0.01, puff[1], 1.74, 0.17, low);
     }
-    p.box(-0.232, 1.52, 0.155, 0.232, 1.79, 0.232, hair);
-    p.box(-0.2, 1.57, 0.215, 0.2, 1.77, 0.252, hair);
-    p.box(-0.185, 1.47, 0.14, 0.185, 1.53, 0.222, hair);
-    p.box(-0.125, 1.425, 0.13, 0.125, 1.48, 0.205, low);
+    lock(-0.232, 1.52, 0.155, 0.232, 1.79, 0.232, hair);
+    lock(-0.2, 1.57, 0.215, 0.2, 1.77, 0.252, hair);
+    lock(-0.185, 1.47, 0.14, 0.185, 1.53, 0.222, hair);
+    lock(-0.125, 1.425, 0.13, 0.125, 1.48, 0.205, low);
     if (style === 2) {
-      p.box(-0.228, 1.33, 0.155, 0.228, 1.53, 0.238, hair);
-      p.box(-0.2, 1.24, 0.16, 0.04, 1.34, 0.232, hair);
-      p.box(0.035, 1.27, 0.16, 0.2, 1.34, 0.228, low);
-      p.box(-0.15, 1.175, 0.165, -0.035, 1.25, 0.222, low);
-      p.box(0.06, 1.21, 0.165, 0.15, 1.28, 0.22, low);
+      lock(-0.228, 1.33, 0.155, 0.228, 1.53, 0.238, hair);
+      lock(-0.2, 1.24, 0.16, 0.04, 1.34, 0.232, hair);
+      lock(0.035, 1.27, 0.16, 0.2, 1.34, 0.228, low);
+      lock(-0.15, 1.175, 0.165, -0.035, 1.25, 0.222, low);
+      lock(0.06, 1.21, 0.165, 0.15, 1.28, 0.22, low);
       for (const s of [-1, 1]) {
         const x: [number, number] = s < 0 ? [-0.248, -0.185] : [0.185, 0.248];
-        p.box(x[0], 1.34, 0.015, x[1], 1.5, 0.17, low);
+        lock(x[0], 1.34, 0.015, x[1], 1.5, 0.17, low);
       }
     }
   } else {
     const crop = style === 1;
-    p.box(-0.165, 1.835, -0.16, 0.165, crop ? 1.868 : 1.885, 0.165, hair);
-    p.box(-0.205, 1.74, -0.205, 0.205, 1.84, 0.2, hair);
-    p.box(-0.21, 1.715, -0.21, -0.05, 1.76, -0.17, low);
-    p.box(0.02, 1.728, -0.208, 0.21, 1.76, -0.17, low);
+    lock(-0.165, 1.835, -0.16, 0.165, crop ? 1.868 : 1.885, 0.165, hair);
+    lock(-0.205, 1.74, -0.205, 0.205, 1.84, 0.2, hair);
+    lock(-0.21, 1.715, -0.21, -0.05, 1.76, -0.17, low);
+    lock(0.02, 1.728, -0.208, 0.21, 1.76, -0.17, low);
     for (const s of [-1, 1]) {
       const x = (a: number, b: number): [number, number] => (s < 0 ? [-b, -a] : [a, b]);
       const side = x(0.182, crop ? 0.208 : 0.218);
-      p.box(side[0], 1.63, -0.19, side[1], 1.75, -0.07, low);
-      p.box(side[0], 1.62, -0.07, side[1], 1.75, 0.06, hair);
-      p.box(side[0], 1.52, 0.055, side[1], 1.75, 0.19, hair);
+      lock(side[0], 1.63, -0.19, side[1], 1.75, -0.07, low);
+      lock(side[0], 1.62, -0.07, side[1], 1.75, 0.06, hair);
+      lock(side[0], 1.52, 0.055, side[1], 1.75, 0.19, hair);
     }
-    p.box(-0.2, crop ? 1.54 : 1.5, 0.16, 0.2, 1.79, 0.208, hair);
-    if (!crop) {
-      p.box(-0.075, 1.7, 0.2, 0.075, 1.82, 0.25, 0x8a5a3a);
-      p.box(-0.12, 1.69, 0.22, 0.12, 1.87, 0.31, hair);
-      p.box(-0.085, 1.72, 0.3, 0.085, 1.84, 0.35, low);
-      p.box(-0.08, 1.6, 0.2, 0.08, 1.7, 0.27, hair);
+    lock(-0.2, crop ? 1.54 : 1.5, 0.16, 0.2, 1.79, 0.208, hair);
+    // The tied knot sits lower under a hat, and is tucked away altogether inside a hood.
+    if (!crop && cover !== "hood") {
+      const drop = cover === "hat" ? 0.16 : 0;
+      p.box(-0.075, 1.7 - drop, 0.2, 0.075, 1.82 - drop, 0.25, 0x8a5a3a);
+      p.box(-0.12, 1.69 - drop, 0.22, 0.12, 1.87 - drop, 0.31, hair);
+      p.box(-0.085, 1.72 - drop, 0.3, 0.085, 1.84 - drop, 0.35, low);
+      p.box(-0.08, 1.6 - drop, 0.2, 0.08, 1.7 - drop, 0.27, hair);
     }
   }
   return p;
@@ -244,8 +257,9 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     return node;
   };
 
+  let cover: HairCover = "none";
   attach(torso, torsoPart);
-  attach(head, headPart);
+  const headMesh = attach(head, (look) => headPart(look, cover));
   const eyes = attach(head, eyesPart);
   eyes.position.set(0, EYE_Y - NECK_Y, 0);
   eyes.castShadow = false;
@@ -267,14 +281,51 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     return { side, offset: side < 0 ? 0 : 0.5, thigh, shin, foot };
   });
 
+  let safe = parseLook(initial);
   const setLook = (look: AvatarLook): void => {
-    const safe = parseLook(look);
+    safe = parseLook(look);
     meshes.forEach((mesh, i) => {
       mesh.geometry.dispose();
       mesh.geometry = builders[i](safe).geometry();
     });
   };
   setLook(initial);
+
+  const cloth = wearMaterial();
+  const worn = new Map<WearSlot, WearPiece>();
+  const shed = (piece: WearPiece): void => {
+    piece.mesh.geometry.dispose();
+    piece.mesh.removeFromParent();
+  };
+  const setWear = (wear: Wear): void => {
+    for (const slot of ["head", "neck", "back"] as const) {
+      const id = wear?.[slot] ?? null;
+      const old = worn.get(slot);
+      if (old && old.mesh.name === id) continue;
+      if (old) shed(old);
+      worn.delete(slot);
+      const piece = wearPiece(id, cloth);
+      if (!piece || piece.slot !== slot) {
+        piece?.mesh.geometry.dispose();
+        continue;
+      }
+      // The mesh already sits at its pivot in the standing avatar; take off the joint's own place.
+      if (slot === "head") {
+        piece.mesh.position.y -= NECK_Y;
+        head.add(piece.mesh);
+      } else {
+        piece.mesh.position.y -= HIP;
+        torso.add(piece.mesh);
+      }
+      worn.set(slot, piece);
+    }
+    const next = worn.get("head")?.cover ?? "none";
+    if (next !== cover) {
+      cover = next;
+      headMesh.geometry.dispose();
+      headMesh.geometry = headPart(safe, cover).geometry();
+    }
+  };
 
   const glider = createGlider(material);
   glider.object.position.set(0, 1.71 - HIP, -0.3);
@@ -472,6 +523,10 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     body.rotation.z = bank.to(clamp(finite(motion.turnRate) * speed * 0.013, -0.1, 0.1) * calm * (motion.grounded ? 1 : 1.6), 9, dt);
     body.scale.set(1 + squat * 0.22, 1 - squat * 0.26, 1 + squat * 0.22);
 
+    const flutter = (Math.sin(time * 9.5) * 0.05 + Math.sin(time * 5.3) * 0.03) * (0.3 * w + g) * calm;
+    const windward = clamp((0.16 * w + 0.3 * r * w) * calm + 0.45 * a + 0.95 * g + flutter - s, 0, 1);
+    worn.get("back")?.pose(windward, s);
+
     glider.update(dt, gliding);
 
     if ((blinkIn -= dt) < 0) {
@@ -485,9 +540,13 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
   return {
     group,
     setLook,
+    setWear,
     update,
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
+      for (const piece of worn.values()) shed(piece);
+      worn.clear();
+      cloth.dispose();
       glider.dispose();
       material.dispose();
       group.removeFromParent();

@@ -70,7 +70,7 @@ describe("props", () => {
   });
 
   it("lets people walk through small planting and collide with trunks only", () => {
-    for (const kind of ["bush", "bush-flower", "flowers", "grass-tuft", "rug", "lily", "torii", "arrival-anchor"] as const) expect(PROP_DEFS[kind].solid).toBeNull();
+    for (const kind of ["bush", "bush-flower", "flowers", "grass-tuft", "rug", "lily", "torii", "arrival-anchor", "pet-bed"] as const) expect(PROP_DEFS[kind].solid).toBeNull();
     for (const kind of ["cherry-large", "cherry-small", "tree-round", "tree-tall", "golden-tree"] as const) expect(PROP_DEFS[kind].solid!.hx * 2).toBeLessThan(size(kind).x / 3);
   });
 
@@ -127,6 +127,6 @@ describe("props", () => {
 
   it("keeps the authored landmarks out of the player's catalogue", () => {
     const authored = KINDS.filter((kind) => !PROP_DEFS[kind].cost);
-    expect(authored.sort()).toEqual(["arrival-anchor", "bookcase-tall-b", "bookcase-tall-c", "echo-stone", "golden-tree", "stall"]);
+    expect(authored.sort()).toEqual(["arrival-anchor", "bookcase-tall-b", "bookcase-tall-c", "echo-stone", "golden-tree", "locker-chest", "stall", "story-book", "story-lamp"]);
   });
 });

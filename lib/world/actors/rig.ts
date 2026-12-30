@@ -85,7 +85,8 @@ export class Part {
       face([at(0, s, 0, 1), at(1, s, 0, 1), at(1, s, 1, 1), at(0, s, 1, 1)]);
       face([at(0, 0, s, 2), at(1, 0, s, 2), at(1, 1, s, 2), at(0, 1, s, 2)]);
     }
-    for (const a of [0, 1]) {
+    // A sharp box needs no edges or corners, a quarter of the triangles.
+    for (const a of c > 0 ? [0, 1] : []) {
       for (const b of [0, 1]) {
         face([at(a, b, 0, 0), at(a, b, 1, 0), at(a, b, 1, 1), at(a, b, 0, 1)]);
         face([at(a, 0, b, 0), at(a, 1, b, 0), at(a, 1, b, 2), at(a, 0, b, 2)]);
@@ -113,4 +114,30 @@ export function partMesh(part: Part, material: THREE.Material): THREE.Mesh {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+/** Several parts as one draw. Vertices keep their order, so a caller knows which range came from which part. */
+export function joinGeometry(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const joined = new THREE.BufferGeometry();
+  for (const name of ["position", "normal", "color"]) {
+    const arrays = geometries.map((geometry) => geometry.getAttribute(name).array as Float32Array);
+    const all = new Float32Array(arrays.reduce((sum, array) => sum + array.length, 0));
+    arrays.reduce((at, array) => (all.set(array, at), at + array.length), 0);
+    joined.setAttribute(name, new THREE.BufferAttribute(all, 3));
+  }
+  for (const geometry of geometries) geometry.dispose();
+  joined.computeBoundingSphere();
+  return joined;
+}
+
+/** A second shape for the same vertices, to blend towards. `move` rewrites one point in place. */
+export function morphOf(geometry: THREE.BufferGeometry, move: (point: THREE.Vector3, index: number) => void): THREE.Float32BufferAttribute {
+  const from = geometry.getAttribute("position");
+  const to = new THREE.Float32BufferAttribute(new Float32Array(from.count * 3), 3);
+  const point = new THREE.Vector3();
+  for (let i = 0; i < from.count; i++) {
+    move(point.fromBufferAttribute(from, i), i);
+    to.setXYZ(i, point.x, point.y, point.z);
+  }
+  return to;
 }

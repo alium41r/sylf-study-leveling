@@ -3,7 +3,7 @@
  * a little behind their pace, wandering when they stop and floating where there is nothing to stand on.
  */
 import * as THREE from "three";
-import type { Vec3 } from "../contracts";
+import type { PetMode, Vec3 } from "../contracts";
 import { Part, Spring, clamp, finite, lerp, partMesh, seeded, voxelMaterial } from "./rig";
 
 export interface DragonInput {
@@ -14,12 +14,22 @@ export interface DragonInput {
   targetSitting: boolean;
   ground: (x: number, z: number, fromY: number) => number | null;
   reducedMotion: boolean;
+  /** Absent means follow. */
+  mode?: PetMode;
+  /** Where it was told to sit, or the middle of where it lives. */
+  spot?: Vec3;
+  /** How far from `spot` it roams at home, in metres. */
+  radius?: number;
+  bed?: Vec3 | null;
 }
+/** The pet's things, by catalogue id. */
+export interface PetWear { scarf?: string | null; bell?: string | null; ribbon?: string | null }
 export type DragonReaction = "greet" | "joy" | "curious" | "sleep";
 export interface DragonActor {
   group: THREE.Group;
   update(dt: number, input: DragonInput): void;
   react(kind: DragonReaction): void;
+  setWear(wear: PetWear): void;
   readonly position: THREE.Vector3;
   dispose(): void;
 }
@@ -31,6 +41,10 @@ const CREAM = 0xe9e2c2;
 const INK = 0x493a37;
 const LEG_LENGTH = 0.4;
 const BODY_Y = 0.45;
+/** The most it will step down on its own, in metres. */
+const DROP = 0.6;
+/** How high the cushion of a bed holds it. */
+const BED_LIFT = 0.1;
 
 function bodyPart(): Part {
   const p = new Part(0, BODY_Y, 0, 0.011);
@@ -114,6 +128,43 @@ function legPart(s: number, z: number): Part {
   return p;
 }
 
+/** Each of the pet's things, on the body or the head, written in the dragon's standing space. */
+const PET_WEAR: Record<string, { slot: keyof PetWear; on: "body" | "head"; build: (p: Part) => void }> = {
+  "pet:scarf-pet": {
+    slot: "scarf", on: "body",
+    build: (p) => {
+      // A neckerchief worn low and loose: round in front of the legs, its point hanging on the chest.
+      p.box(-0.35, 0.385, -0.475, 0.35, 0.49, -0.36, 0xc4483a);
+      p.box(-0.35, 0.4, -0.37, -0.3, 0.52, -0.2, 0xc4483a);
+      p.box(0.3, 0.4, -0.37, 0.35, 0.52, -0.2, 0xc4483a);
+      p.box(-0.355, 0.415, -0.482, 0.355, 0.44, -0.47, 0xe9b06a);
+      p.box(-0.25, 0.32, -0.46, 0.25, 0.39, -0.36, 0xc4483a);
+      p.box(-0.17, 0.255, -0.466, 0.17, 0.325, -0.36, 0xc4483a);
+      p.box(-0.09, 0.19, -0.472, 0.09, 0.26, -0.36, 0xc4483a);
+    },
+  },
+  "pet:bell": {
+    slot: "bell", on: "body",
+    build: (p) => {
+      p.box(-0.27, 0.47, -0.385, 0.27, 0.5, -0.35, 0x74492f);
+      p.box(-0.045, 0.45, -0.44, 0.045, 0.485, -0.37, 0xb98a35);
+      p.box(-0.07, 0.36, -0.455, 0.07, 0.455, -0.36, 0xf0c04e);
+      p.box(-0.082, 0.34, -0.462, 0.082, 0.372, -0.355, 0xd9a43c);
+      p.box(-0.018, 0.305, -0.425, 0.018, 0.345, -0.39, 0x74492f);
+    },
+  },
+  "pet:ribbon-pet": {
+    slot: "ribbon", on: "head",
+    build: (p) => {
+      p.box(-0.02, 1.265, -0.53, 0.05, 1.33, -0.46, 0xb04a62);
+      p.box(-0.15, 1.265, -0.525, -0.015, 1.36, -0.47, 0xe2708a);
+      p.box(0.045, 1.265, -0.525, 0.18, 1.36, -0.47, 0xe2708a);
+      p.box(-0.07, 1.26, -0.46, -0.02, 1.29, -0.34, 0xe2708a);
+      p.box(0.05, 1.26, -0.46, 0.1, 1.29, -0.34, 0xb04a62);
+    },
+  },
+};
+
 const TAIL: { pivot: [number, number]; boxes: [number, number, number, number, number, number, number][] }[] = [
   { pivot: [0.5, 0.34], boxes: [[-0.19, 0.38, 0.34, 0.19, 0.67, 0.52, TEAL], [-0.17, 0.3, 0.33, 0.17, 0.39, 0.5, CREAM]] },
   { pivot: [0.48, 0.51], boxes: [[-0.135, 0.39, 0.5, 0.135, 0.61, 0.66, TEAL], [-0.12, 0.33, 0.5, 0.12, 0.4, 0.64, CREAM]] },
@@ -191,6 +242,29 @@ export function createDragon(): DragonActor {
   group.add(puff);
   const matrix = new THREE.Matrix4();
 
+  const worn = new Map<keyof PetWear, THREE.Mesh>();
+  const shed = (slot: keyof PetWear): void => {
+    const mesh = worn.get(slot);
+    mesh?.geometry.dispose();
+    mesh?.removeFromParent();
+    worn.delete(slot);
+  };
+  const setWear = (wear: PetWear): void => {
+    for (const slot of ["scarf", "bell", "ribbon"] as const) {
+      const id = wear?.[slot] ?? "";
+      if (worn.get(slot)?.name === id && id) continue;
+      shed(slot);
+      const thing = Object.prototype.hasOwnProperty.call(PET_WEAR, id) ? PET_WEAR[id] : null;
+      if (!thing || thing.slot !== slot) continue;
+      const part = thing.on === "body" ? new Part(0, BODY_Y, 0, 0.006) : new Part(0, 0.66, -0.28, 0.006);
+      thing.build(part);
+      const mesh = partMesh(part, material);
+      mesh.name = id;
+      (thing.on === "body" ? body : head).add(mesh);
+      worn.set(slot, mesh);
+    }
+  };
+
   const random = seeded(23);
   const velocity = { x: 0, z: 0 };
   const heading = { x: 0, z: -1 };
@@ -223,6 +297,17 @@ export function createDragon(): DragonActor {
   let moodLength = 1;
   let puffLeft = 0;
 
+  // Its own day, when it is not following.
+  let lastMode: PetMode = "follow";
+  let chore: "walk" | "pause" | "nap" | "greet" = "pause";
+  let choreFor = 2;
+  const errand = { x: 0, z: 0 };
+  let toBed = false;
+  let greetIn = 0;
+  let settled = 0;
+  let stuck = 0;
+  let resting = 0;
+
   const react = (kind: DragonReaction): void => {
     mood = kind;
     moodLength = kind === "greet" ? 1.5 : kind === "joy" ? 1.6 : kind === "curious" ? 2.6 : 3600;
@@ -234,6 +319,137 @@ export function createDragon(): DragonActor {
     puffLeft = 0.6;
     appear.x = 0.05;
     appear.v = 0;
+  };
+
+  /** Whether it may put its paws there: ground, and no drop off the edge of things. */
+  const footing = (input: DragonInput, x: number, z: number, fromY: number): boolean => {
+    const under = input.ground(x, z, fromY + 1.2);
+    return under !== null && Number.isFinite(under) && fromY - under <= DROP;
+  };
+
+  interface Plan { goalX: number; goalZ: number; gait: number; sit: boolean; sleep: boolean; face: boolean; lift: number }
+  const plan: Plan = { goalX: 0, goalZ: 0, gait: 0, sit: false, sleep: false, face: false, lift: 0 };
+
+  /** What it wants to be doing while it lives by itself. Fills in `plan`. */
+  const ownDay = (dt: number, input: DragonInput, mode: "home" | "sit", spot: Vec3): void => {
+    const at = group.position;
+    const tx = input.target.x;
+    const tz = input.target.z;
+    const near = Math.hypot(at.x - tx, at.z - tz);
+    const beside = Math.abs(input.target.y - at.y) < 2.5;
+    plan.sit = plan.sleep = plan.face = false;
+    plan.lift = 0;
+    greetIn = Math.max(0, greetIn - dt);
+
+    if (mode === "sit") {
+      const off = Math.hypot(spot.x - at.x, spot.z - at.z);
+      plan.goalX = spot.x;
+      plan.goalZ = spot.z;
+      plan.gait = 2.6;
+      // A push from someone walking through it is not worth getting up for.
+      const there = off < (settled > 0 ? 0.7 : 0.2);
+      settled = there ? settled + dt : 0;
+      if (there) {
+        plan.goalX = at.x;
+        plan.goalZ = at.z;
+        const watching = beside && near < 6;
+        plan.sleep = settled > 40 && !(beside && near < 3);
+        plan.sit = !plan.sleep;
+        plan.face = watching && !plan.sleep;
+      }
+      return;
+    }
+
+    const radius = clamp(finite(input.radius ?? 4, 4), 1, 20);
+    const bed = input.bed ?? null;
+    choreFor -= dt;
+
+    if (chore !== "greet" && greetIn <= 0 && beside && near < 7 && near > 1.4) {
+      chore = "greet";
+      choreFor = 9;
+    }
+    if (chore === "greet") {
+      // Stand a step short of the person, on the side it came from.
+      const k = near > 0.01 ? 1.3 / near : 0;
+      plan.goalX = tx + (at.x - tx) * k;
+      plan.goalZ = tz + (at.z - tz) * k;
+      plan.gait = 3.4;
+      plan.face = true;
+      if (near < 1.7) {
+        greetIn = 90;
+        react("greet");
+        chore = "pause";
+        choreFor = 3.5;
+      } else if (near > 9 || choreFor <= 0 || stuck > 0.6) {
+        greetIn = 30;
+        chore = "pause";
+        choreFor = 1;
+      }
+      return;
+    }
+
+    if (chore === "walk") {
+      plan.goalX = errand.x;
+      plan.goalZ = errand.z;
+      plan.gait = 1.1;
+      const off = Math.hypot(errand.x - at.x, errand.z - at.z);
+      if (off < 0.2 || choreFor <= 0 || stuck > 0.6) {
+        if (toBed && off < 0.35) {
+          chore = "nap";
+          choreFor = 25 + random() * 30;
+        } else {
+          chore = "pause";
+          choreFor = 2 + random() * 4;
+          sniffLeft = random() < 0.55 ? 2.5 : 0;
+        }
+      }
+      return;
+    }
+
+    plan.goalX = at.x;
+    plan.goalZ = at.z;
+    plan.gait = 1.1;
+    if (chore === "nap") {
+      plan.sleep = true;
+      if (toBed && bed) {
+        plan.goalX = bed.x;
+        plan.goalZ = bed.z;
+        plan.lift = BED_LIFT;
+      }
+      if (choreFor <= 0) {
+        chore = "pause";
+        choreFor = 3;
+        toBed = false;
+      }
+      return;
+    }
+
+    // Pausing. Watch the person if they are close, and then pick the next thing to do.
+    plan.face = beside && near < 3.5;
+    plan.sit = plan.face;
+    if (choreFor > 0 || plan.face) return;
+    const roll = random();
+    toBed = bed !== null && roll < 0.25;
+    if (toBed && bed) {
+      errand.x = bed.x;
+      errand.z = bed.z;
+      chore = "walk";
+      choreFor = 20;
+    } else if (!bed && roll < 0.18) {
+      chore = "nap";
+      choreFor = 12 + random() * 14;
+    } else {
+      const angle = random() * Math.PI * 2;
+      const far = Math.sqrt(random()) * radius;
+      const x = spot.x + Math.cos(angle) * far;
+      const z = spot.z + Math.sin(angle) * far;
+      if (footing(input, x, z, at.y)) {
+        errand.x = x;
+        errand.z = z;
+        chore = "walk";
+        choreFor = 12;
+      } else choreFor = 0.3;
+    }
   };
 
   const update = (step: number, input: DragonInput): void => {
@@ -260,7 +476,33 @@ export function createDragon(): DragonActor {
       heading.z /= length;
     }
 
-    if (!placed || Math.hypot(at.x - tx, at.y - ty, at.z - tz) > 25) {
+    const spot = input.spot;
+    const mode: PetMode = input.mode && input.mode !== "follow" && spot && Number.isFinite(spot.x + spot.y + spot.z) ? input.mode : "follow";
+    if (mode !== lastMode) {
+      lastMode = mode;
+      chore = "pause";
+      choreFor = 1.5;
+      settled = 0;
+      toBed = false;
+      stuck = 0;
+      wanderAt.x = wanderAt.z = 0;
+      idleFor = 0;
+    }
+
+    if (mode !== "follow" && spot) {
+      // Too far to walk, or walled off for a while: it turns up at its place, never at the person's.
+      const away = Math.hypot(at.x - spot.x, at.z - spot.z);
+      if (!placed || away > 25 || Math.abs(at.y - spot.y) > 6 || (away > (input.radius ?? 4) + 2 && stuck > 2)) {
+        at.set(spot.x, spot.y, spot.z);
+        velocity.x = velocity.z = 0;
+        height.x = spot.y;
+        height.v = 0;
+        stuck = 0;
+        settled = 0;
+        if (placed) poof();
+        placed = true;
+      }
+    } else if (!placed || Math.hypot(at.x - tx, at.y - ty, at.z - tz) > 25) {
       at.set(tx - heading.z * 1.5 * side, ty, tz + heading.x * 1.5 * side);
       velocity.x = velocity.z = 0;
       height.x = ty;
@@ -269,62 +511,98 @@ export function createDragon(): DragonActor {
       placed = true;
     }
 
-    const flying = input.targetGliding;
+    const home = mode !== "follow";
+    const flying = !home && input.targetGliding;
     idleFor = moving || flying || Math.abs(tvy) > 1 ? 0 : idleFor + dt;
     if (mood) {
       moodFor -= dt;
       // Sleep ends the moment the person sets off.
-      if (moodFor <= 0 || (mood === "sleep" && (moving || flying))) mood = null;
+      if (moodFor <= 0 || (!home && mood === "sleep" && (moving || flying))) mood = null;
     }
 
-    // Which side to hold: whichever it is already on, so it never cuts across the person.
-    const across = (at.x - tx) * -heading.z + (at.z - tz) * heading.x;
-    if (Math.abs(across) > 0.7) side = across > 0 ? 1 : -1;
-    const beside = flying ? 1.7 : 1.45;
-    const lead = moving ? 0.25 : 0;
-    let goalX = tx - heading.z * beside * side + heading.x * lead;
-    let goalZ = tz + heading.x * beside * side + heading.z * lead;
-
-    const asleep = mood === "sleep" || (idleFor > (input.targetSitting ? 14 : 45) && mood === null);
-    const sitting = !asleep && !flying && !moving && (input.targetSitting || idleFor > 24 || mood === "greet" || mood === "curious");
-    if (moving || flying || idleFor < 3) {
-      wanderAt.x = 0;
-      wanderAt.z = 0;
-      wanderIn = 2;
-    } else if (!sitting && !asleep && (wanderIn -= dt) < 0) {
-      wanderIn = 4 + random() * 5;
-      wanderAt.x = (random() - 0.5) * 2.4;
-      wanderAt.z = (random() - 0.5) * 2.4;
-      sniffLeft = random() < 0.6 ? 2.5 : 0;
-    }
-    goalX += wanderAt.x;
-    goalZ += wanderAt.z;
-
-    let dx = goalX - at.x;
-    let dz = goalZ - at.z;
-    const gap = Math.hypot(dx, dz);
-    // Hysteresis, so small shuffles by the person do not set it twitching.
-    if (gap > (moving ? 0.25 : 0.75) || flying) chasing = true;
-    else if (gap < 0.15) chasing = false;
-    if (sitting || asleep) chasing = gap > 2.2;
+    let asleep = false;
+    let sitting = false;
     let wantX = 0;
     let wantZ = 0;
-    if (chasing) {
-      const wandering = !moving && !flying && gap < 2.5;
-      const top = wandering ? 1.1 : flying ? Math.max(12, targetSpeed * 1.4) : Math.max(8.5, targetSpeed * 1.3);
-      wantX = (moving ? tvx : 0) + dx * 2.4;
-      wantZ = (moving ? tvz : 0) + dz * 2.4;
-      const want = Math.hypot(wantX, wantZ);
-      if (want > top) {
-        wantX *= top / want;
-        wantZ *= top / want;
+    let dx = 0;
+    let dz = 0;
+    if (mode === "follow" || !spot) {
+      // Which side to hold: whichever it is already on, so it never cuts across the person.
+      const across = (at.x - tx) * -heading.z + (at.z - tz) * heading.x;
+      if (Math.abs(across) > 0.7) side = across > 0 ? 1 : -1;
+      const beside = flying ? 1.7 : 1.45;
+      const lead = moving ? 0.25 : 0;
+      let goalX = tx - heading.z * beside * side + heading.x * lead;
+      let goalZ = tz + heading.x * beside * side + heading.z * lead;
+
+      asleep = mood === "sleep" || (idleFor > (input.targetSitting ? 14 : 45) && mood === null);
+      sitting = !asleep && !flying && !moving && (input.targetSitting || idleFor > 24 || mood === "greet" || mood === "curious");
+      if (moving || flying || idleFor < 3) {
+        wanderAt.x = 0;
+        wanderAt.z = 0;
+        wanderIn = 2;
+      } else if (!sitting && !asleep && (wanderIn -= dt) < 0) {
+        wanderIn = 4 + random() * 5;
+        wanderAt.x = (random() - 0.5) * 2.4;
+        wanderAt.z = (random() - 0.5) * 2.4;
+        sniffLeft = random() < 0.6 ? 2.5 : 0;
+      }
+      goalX += wanderAt.x;
+      goalZ += wanderAt.z;
+
+      dx = goalX - at.x;
+      dz = goalZ - at.z;
+      const gap = Math.hypot(dx, dz);
+      // Hysteresis, so small shuffles by the person do not set it twitching.
+      if (gap > (moving ? 0.25 : 0.75) || flying) chasing = true;
+      else if (gap < 0.15) chasing = false;
+      if (sitting || asleep) chasing = gap > 2.2;
+      if (chasing) {
+        const wandering = !moving && !flying && gap < 2.5;
+        const top = wandering ? 1.1 : flying ? Math.max(12, targetSpeed * 1.4) : Math.max(8.5, targetSpeed * 1.3);
+        wantX = (moving ? tvx : 0) + dx * 2.4;
+        wantZ = (moving ? tvz : 0) + dz * 2.4;
+        const want = Math.hypot(wantX, wantZ);
+        if (want > top) {
+          wantX *= top / want;
+          wantZ *= top / want;
+        }
+      }
+    } else {
+      ownDay(dt, input, mode, spot);
+      asleep = mood === "sleep" || (plan.sleep && mood === null);
+      sitting = !asleep && (plan.sit || mood === "greet" || mood === "curious");
+      dx = plan.goalX - at.x;
+      dz = plan.goalZ - at.z;
+      const gap = Math.hypot(dx, dz);
+      if (gap > 0.2) chasing = true;
+      else if (gap < 0.08) chasing = false;
+      // It gets to its bed before it lies down.
+      const travelling = chasing && gap > (plan.sleep ? 0.25 : 0.7);
+      if (travelling) asleep = sitting = false;
+      if (chasing && !asleep && !sitting) {
+        const pace = Math.min(plan.gait, gap * 2.4);
+        wantX = (dx / gap) * pace;
+        wantZ = (dz / gap) * pace;
       }
     }
     const ease = 1 - Math.exp(-(flying ? 4 : 6) * dt);
     velocity.x += (wantX - velocity.x) * ease;
     velocity.z += (wantZ - velocity.z) * ease;
-    at.x += velocity.x * dt;
-    at.z += velocity.z * dt;
+    if (home) {
+      // Try each way on its own, so it slides along an edge instead of going over it.
+      const ahead = 0.3;
+      const nx = at.x + velocity.x * dt;
+      if (footing(input, nx + Math.sign(velocity.x) * ahead, at.z, at.y)) at.x = nx;
+      else velocity.x = 0;
+      const nz = at.z + velocity.z * dt;
+      if (footing(input, at.x, nz + Math.sign(velocity.z) * ahead, at.y)) at.z = nz;
+      else velocity.z = 0;
+      stuck = Math.hypot(wantX, wantZ) > 0.3 && Math.hypot(velocity.x, velocity.z) < 0.2 ? stuck + dt : Math.max(0, stuck - dt * 0.25);
+    } else {
+      at.x += velocity.x * dt;
+      at.z += velocity.z * dt;
+    }
 
     // Never inside the person.
     dx = at.x - tx;
@@ -332,15 +610,21 @@ export function createDragon(): DragonActor {
     const near = Math.hypot(dx, dz);
     if (near < 1 && Math.abs(at.y - ty) < 1.6) {
       const push = (1 - near) * Math.min(1, dt * 9);
-      at.x += (near > 0.01 ? dx / near : -heading.z * side) * push;
-      at.z += (near > 0.01 ? dz / near : heading.x * side) * push;
+      const px = at.x + (near > 0.01 ? dx / near : -heading.z * side) * push;
+      const pz = at.z + (near > 0.01 ? dz / near : heading.x * side) * push;
+      if (!home || footing(input, px, pz, at.y)) {
+        at.x = px;
+        at.z = pz;
+      }
     }
 
-    const ground = flying ? null : input.ground(at.x, at.z, Math.max(at.y, ty) + 1.2);
-    const standing = ground !== null && Number.isFinite(ground) && Math.abs(ground - ty) < 2.6;
-    const rest = standing ? (ground as number) : ty + (flying ? 0.25 : 0.35);
+    const ground = flying ? null : input.ground(at.x, at.z, (home ? at.y : Math.max(at.y, ty)) + 1.2);
+    const standing = ground !== null && Number.isFinite(ground) && (home || Math.abs(ground - ty) < 2.6);
+    resting = lerp(resting, home && asleep ? plan.lift : 0, 1 - Math.exp(-5 * dt));
+    // At home it keeps its height where the ground gives out; only a follower takes to the air.
+    const rest = standing ? (ground as number) + resting : home ? at.y : ty + (flying ? 0.25 : 0.35);
     const gapY = rest - at.y;
-    const floating = flying || !standing || Math.abs(gapY) > 1.3;
+    const floating = !home && (flying || !standing || Math.abs(gapY) > 1.3);
     height.to(rest, floating ? 4.5 : 22, dt);
     // A step up is climbed at once, so the paws never sink into it.
     if (standing && !floating && height.x < rest - 0.03) height.x = rest - 0.03;
@@ -349,8 +633,10 @@ export function createDragon(): DragonActor {
     const speed = Math.hypot(velocity.x, velocity.z);
     const aimX = speed > 0.5 ? velocity.x : tx - at.x;
     const aimZ = speed > 0.5 ? velocity.z : tz - at.z;
-    const resting = asleep || (speed <= 0.5 && !sitting && mood === null && idleFor > 3);
-    if (!resting) {
+    const keepFacing = home
+      ? asleep || (speed <= 0.5 && !plan.face && mood === null)
+      : asleep || (speed <= 0.5 && !sitting && mood === null && idleFor > 3);
+    if (!keepFacing) {
       const goalYaw = Math.atan2(-aimX, -aimZ);
       const turn = Math.atan2(Math.sin(goalYaw - yaw), Math.cos(goalYaw - yaw));
       yaw += turn * (1 - Math.exp(-(speed > 0.5 ? 9 : 4) * dt));
@@ -442,7 +728,8 @@ export function createDragon(): DragonActor {
     const dirZ = tz - at.z;
     const bearing = Math.atan2(-dirX, -dirZ) - yaw;
     const turned = Math.atan2(Math.sin(bearing), Math.cos(bearing));
-    const gaze = headYaw.to(c > 0.3 || speed > 0.5 || sniff ? 0 : clamp(turned, -0.8, 0.8), 6, dt);
+    const unseen = home && Math.hypot(dirX, dirZ) > 6;
+    const gaze = headYaw.to(c > 0.3 || speed > 0.5 || sniff || unseen ? 0 : clamp(turned, -0.8, 0.8), 6, dt);
     head.position.set(0, 0.66 - BODY_Y - 0.1 * down - 0.1 * c, -0.28 - 0.04 * down);
     head.rotation.set(
       -pitch * 0.85 - (0.38 + Math.sin(time * 9) * 0.05) * down - 0.12 * c + rock * 0.3 + (mood === "joy" ? 0.12 : 0) + breath * 0.012,
@@ -505,9 +792,11 @@ export function createDragon(): DragonActor {
     group,
     update,
     react,
+    setWear,
     position: group.position,
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
+      for (const slot of [...worn.keys()]) shed(slot);
       puffGeometry.dispose();
       puffMaterial.dispose();
       puff.dispose();

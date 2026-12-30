@@ -3,6 +3,7 @@ import type { PropDef, PropKind, VoxelGrid } from "../contracts";
 import { barrel, bed, bench, bookshelf, chair, crate, desk, fence, lanternPost, planter, pots, rug, signpost } from "./furniture";
 import { armchair, bookCart, bookcaseLow, bookcaseTall, bookcaseTallB, bookcaseTallC, carrel, floorCushion, floorLamp, globe, sofa, stool, tableLong, tableLow, tableRound, tableSmall } from "./library";
 import { arrivalAnchor, echoStone, fountain, pillar, stall, torii, well } from "./landmarks";
+import { keeperLamp, lockerChest, petBed, storyBook, storyLamp } from "./story";
 import { boulder, bush, bushFlower, flowers, grassTuft, lily, mossyRock } from "./plants";
 import { cherryLarge, cherrySmall, goldenTree, treeRound, treeTall } from "./trees";
 
@@ -64,6 +65,11 @@ const ENTRIES: Record<PropKind, Entry> = {
   "floor-lamp": furniture("Floor lamp", floorLamp, { timber: 2, lumen: 1 }, box(0.15, 1.7), { light: { y: 1.45, color: LAMP, radius: 4 } }),
   "book-cart": furniture("Book cart", bookCart, { timber: 5 }, box(0.48, 0.95, 0.23)),
   globe: furniture("Globe", globe, { timber: 2, stone: 1 }, box(0.25, 1)),
+  "pet-bed": furniture("Pet bed", petBed, { timber: 3, earth: 2 }, null),
+  "keeper-lamp": furniture("Keeper's lamp", keeperLamp, { timber: 4, lumen: 2 }, box(0.3, 1.18), { light: { y: 0.85, color: LAMP, radius: 5 } }),
+  "story-lamp": world("The lamp under the tree", storyLamp, null, box(0.43, 1.9), { light: { y: 1.4, color: LAMP, radius: 6 } }),
+  "story-book": world("The unwritten book", storyBook, null, box(0.37, 0.87, 0.31), { light: { y: 0.6, color: LAMP, radius: 2 } }),
+  "locker-chest": world("Locker chest", lockerChest, null, box(0.5, 0.75, 0.33)),
   // One box would close the passage, so a torii has no solid part.
   torii: world("Torii gate", torii, { timber: 30, stone: 4 }, null),
   well: world("Well", well, { stone: 16, timber: 8, earth: 4 }, box(0.9, 0.85)),

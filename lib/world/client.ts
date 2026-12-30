@@ -202,3 +202,4 @@ export const finishQuest = (quest: string) => act("/api/world/story", { action: 
 export const takeJob = (job: string) => act("/api/world/jobs", { action: "take", job });
 export const finishJob = (job: string) => act("/api/world/jobs", { action: "finish", job });
 export const leaveJob = (job: string) => act("/api/world/jobs", { action: "leave", job });
+export const lightCandle = () => act("/api/world/goods", { action: "light-candle" });

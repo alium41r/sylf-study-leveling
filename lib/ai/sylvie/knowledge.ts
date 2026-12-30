@@ -39,11 +39,11 @@ const ENTRY_DISCOVERY: Record<string, { terms: string[]; pages: string[] }> = {
   qst_planner_modes: { terms: ["planner modes", "exam planner", "roadmap", "mastery", "rebalancing", "rebalance", "preparedness"], pages: [] },
   qst_quick_plan: { terms: ["quick plan", "scope", "copilot", "plan designer", "coverage", "curriculum research"], pages: [] },
   eco_sylph: { terms: ["sylph", "currency", "ledger", "balance", "earnings", "spending"], pages: [] },
-  inv_shop: { terms: ["shop", "purchase", "buy", "listing", "price"], pages: ["/shop"] },
-  inv_equipment: { terms: ["equipment", "inventory", "items", "loadout", "equip", "unequip", "locker items"], pages: ["/inventory"] },
+  inv_shop: { terms: ["shop", "market", "purchase", "buy", "listing", "price"], pages: ["/shop", "/inventory"] },
+  inv_equipment: { terms: ["equipment", "inventory", "items", "loadout", "equip", "unequip", "locker items"], pages: [] },
   inv_collection: { terms: ["collection", "keepsakes", "owned items", "available styles"], pages: ["/settings/collection"] },
   inv_cosmetics: { terms: ["appearance", "accent", "canvas", "colors", "colours", "theme", "light mode", "dark mode", "app background"], pages: ["/settings/appearance"] },
-  inv_character: { terms: ["companion customizer", "character", "pedestal", "aura", "pixel studio", "pixel size", "artwork"], pages: ["/locker"] },
+  inv_character: { terms: ["companion customizer", "character", "pedestal", "aura", "pixel studio", "pixel size", "artwork", "avatar", "clothes"], pages: ["/locker"] },
   inv_profile: { terms: ["profile studio", "profile picture", "banner", "biography", "bio", "profile photo"], pages: ["/settings/profile", "/profile"] },
   inv_focus_backgrounds: { terms: ["focus background", "focus backgrounds", "background", "backgrounds", "personal gallery", "classic sylf", "anime framing", "cinematic landscape", "fantasy sanctum"], pages: ["/settings/focus-backgrounds"] },
   inv_audio: { terms: ["acoustics", "audio", "audio mixer", "soundscapes", "imported tracks", "music", "ambient"], pages: [] },
@@ -85,7 +85,7 @@ function hasTerm(text: string, term: string): boolean {
 
 const APP_NAME = /\b(?:sylf|sylvie)\b|\b(?:this|the|our) app\b/;
 const DISTINCT_APP_TERM = /\b(?:sylph|system hub|cognitive attributes|skill points|hunter ranks?|wks|streak quest|focus part(?:y|ies)|companion customizer|pixel studio|profile studio|planner modes|quick plan|plan designer|classic planner|acoustics|floating rest days?|fixed rest days?)\b/;
-const FEATURE = /\b(?:timer|planner|dashboard|archive|quest|quests|objectives|streak|streaks|rest days?|collection|locker|shop|appearance|achievements|backgrounds?|profile|subjects|calendar|inventory)\b/;
+const FEATURE = /\b(?:timer|planner|dashboard|archive|quest|quests|objectives|streak|streaks|rest days?|collection|locker|shop|market|appearance|achievements|backgrounds?|profile|subjects|calendar|inventory)\b/;
 const FEATURE_HELP = /\b(?:how|where)\b.*\b(?:use|work|works|open|find|change|start|pause|finish|create|edit|remove|delete|save|access|configure|claim|see)\b|\b(?:explain|help with)\b/;
 const GENERAL_TOPIC = /\b(?:in general|generally|in games?|in gaming|in windows|windows xp|javascript|css|python|programming|computer software)\b/;
 const FOLLOWUP = /\b(?:this|that|it|these|those|here|tell me more|explain further|what about)\b/;

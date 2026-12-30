@@ -28,7 +28,6 @@ import {
   SPACE_ORDER,
   destinationsFor,
   indexForKey,
-  spaceInDevelopment,
   spaceNeedsComputer,
   transitionDirection,
   type DestinationId,
@@ -198,7 +197,7 @@ export const DESTINATION_ICONS: Record<DestinationId, ReactNode> = {
   resources: <LibraryBig size={22} strokeWidth={1.8} aria-hidden="true" />,
   explore: <Mountain size={22} strokeWidth={1.8} aria-hidden="true" />,
   locker: svgIcon("M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"),
-  shop: svgIcon("M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"),
+  market: svgIcon("M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"),
 };
 
 /** Hover and keyboard-focus label for the rail's icon-only controls. */
@@ -842,8 +841,8 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
   );
 
   if (mobile) {
-    // The drawer is a small screen, where /world is explained rather than linked.
-    const viewedDestinations = destinationsFor(viewed.space, { isAdmin, resources }).filter((destination) => destination.id !== "explore");
+    // The drawer is a small screen, where Sylf World is explained rather than linked.
+    const viewedDestinations = spaceNeedsComputer(viewed.space) ? [] : destinationsFor(viewed.space, { isAdmin, resources });
     const viewedIndex = SPACE_ORDER.indexOf(viewed.space);
     const selectViewed = (space: SpaceId) => {
       if (space === viewed.space) return;
@@ -915,18 +914,6 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
                 <SpaceGlyph name={SPACE_GLYPH[id]} size={18} active={id === spaces.space} />
                 <span className="font-sans text-xs font-bold tracking-wide">{SPACE_LABELS[id]}</span>
                 {id === spaces.space ? <span className="sr-only"> (current)</span> : null}
-                {spaceInDevelopment(id) ? (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      data-space-soon
-                      className="absolute right-1 top-1 rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-tight tracking-wide text-[var(--text-secondary)]"
-                    >
-                      Soon
-                    </span>
-                    <span className="sr-only">, in development</span>
-                  </>
-                ) : null}
                 {spaceNeedsComputer(id) ? (
                   <span className="whitespace-nowrap font-sans text-[8px] font-semibold leading-none text-[var(--text-secondary)]">
                     On a computer
@@ -956,16 +943,14 @@ export default function Sidebar({ mobile = false, onCloseMobile }: SidebarProps)
             animate={{ opacity: 1, x: 0 }}
             transition={reduced ? { duration: 0.12 } : { opacity: { duration: 0.18 }, x: { type: "spring", stiffness: 210, damping: 32, mass: 1 } }}
           >
-            {spaceInDevelopment(viewed.space) || spaceNeedsComputer(viewed.space) ? (
-              <div data-space-in-development={spaceInDevelopment(viewed.space) || undefined} data-space-needs-computer={spaceNeedsComputer(viewed.space) || undefined} className="flex items-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] px-3 py-3 text-[var(--text-secondary)]">
+            {spaceNeedsComputer(viewed.space) ? (
+              <div data-space-needs-computer className="flex items-center gap-3 rounded-2xl border border-dashed border-[var(--border-subtle)] px-3 py-3 text-[var(--text-secondary)]">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center text-[var(--accent-text,var(--accent-primary))]">
                   <Mountain size={18} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-sans text-sm font-semibold tracking-wide text-[var(--text-primary)]">{spaceNeedsComputer(viewed.space) ? "On a computer" : "In development"}</span>
-                  <span className="block text-xs">
-                    {spaceNeedsComputer(viewed.space) ? "Open Sylf World on a computer to explore it." : "This space is still being built."}
-                  </span>
+                  <span className="block font-sans text-sm font-semibold tracking-wide text-[var(--text-primary)]">On a computer</span>
+                  <span className="block text-xs">Open Sylf World on a computer to explore it.</span>
                 </span>
               </div>
             ) : null}

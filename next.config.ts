@@ -78,6 +78,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/settings/archive", destination: "/dashboard", permanent: false },
       { source: "/settings/calendar", destination: "/calendar", permanent: false },
+      // The old Shop and Locker pages are places inside Sylf World now; old links keep working.
+      { source: "/shop/:path*", destination: "/world?open=market", permanent: false },
+      { source: "/inventory/:path*", destination: "/world?open=market", permanent: false },
+      { source: "/locker/:path*", destination: "/world?open=locker", permanent: false },
     ];
   },
   async rewrites() {

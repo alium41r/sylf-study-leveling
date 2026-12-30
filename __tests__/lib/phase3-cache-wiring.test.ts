@@ -75,7 +75,6 @@ import Sidebar from "@/app/components/Sidebar";
 import { SessionInviteToast } from "@/app/components/SessionInviteToast";
 import { useObjectivesBoard } from "@/app/goals/board/useObjectivesBoard";
 import QuestsPage from "@/app/quests/page";
-import { ShopScreen } from "@/app/shop/components/ShopScreen";
 import { RankingsSettingsScreen } from "@/app/settings/rankings/components/RankingsSettingsScreen";
 import { AchievementsSettingsScreen } from "@/app/settings/achievements/components/AchievementsSettingsScreen";
 import { ACHIEVEMENTS_CATALOG } from "@/lib/achievements-catalog";
@@ -469,49 +468,6 @@ describe("Phase 3 cache wiring", () => {
   it("redirects /quests on the server via next/navigation redirect", () => {
     QuestsPage();
     expect(navMocks.redirect).toHaveBeenCalledWith("/goals?tab=quests");
-  });
-
-  it("gates ShopScreen /api/shop fetch on !authLoading && user.id (never using shop:data:0)", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.includes("/api/pixel-creations")) {
-        return new Response(JSON.stringify({ creations: [] }), { status: 200 });
-      }
-      return new Response(JSON.stringify({ catalog: [], inventory: [] }), { status: 200 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    // While auth is loading and user is null -> must NOT fetch /api/shop
-    authState.mode = "controlled";
-    authState.user = null;
-    authState.isLoading = true;
-
-    const { rerender } = render(React.createElement(ShopScreen));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    const shopCallsBefore = fetchMock.mock.calls.filter(([u]) =>
-      String(u).includes("/api/shop")
-    );
-    expect(shopCallsBefore).toHaveLength(0);
-    expect(readCachedJSON("/api/shop", { storageKey: "shop:data:0" })).toBeNull();
-
-    // Once user resolves -> single fetch under shop:data:77
-    authState.user = { ...SAMPLE_STATS, id: 77 };
-    authState.isLoading = false;
-    rerender(React.createElement(ShopScreen));
-
-    await waitFor(() => {
-      const shopCallsAfter = fetchMock.mock.calls.filter(([u]) =>
-        String(u).includes("/api/shop")
-      );
-      expect(shopCallsAfter).toHaveLength(1);
-    });
-    expect(readCachedJSON("/api/shop", { storageKey: "shop:data:77" })).toEqual({
-      catalog: [],
-      inventory: [],
-    });
-    expect(readCachedJSON("/api/shop", { storageKey: "shop:data:0" })).toBeNull();
   });
 
   it("scopes rankings cache key by user.id and invalidates /api/user/rankings on achievement claim", async () => {

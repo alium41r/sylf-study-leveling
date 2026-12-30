@@ -16,20 +16,10 @@ import {
   resetMockApiInterception,
 } from "@/mobile/src/adapters/api/mock-api";
 
-// Sylf World's switch (lib/sylf-world.ts). These tests cover the Shop as it is with World on, which is what switching it
-// back on restores; "while Sylf World is switched off" covers the mobile client as it ships now.
-const world = vi.hoisted(() => ({ enabled: true }));
-vi.mock("@/lib/sylf-world", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/sylf-world")>()),
-  get WORLD_ENABLED() {
-    return world.enabled;
-  },
-}));
-
 // Use mobile navigation adapter for next/navigation
 vi.mock("next/navigation", async () => import("@/mobile/src/adapters/navigation/next-navigation"));
 
-// Mock AuthProvider so ShopScreen renders without full Next.js auth backend
+// Mock AuthProvider so screens render without full Next.js auth backend
 vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => ({
     user: {
@@ -57,9 +47,8 @@ vi.mock("@/app/components/AuthProvider", () => ({
   }),
 }));
 
-describe("Phase 1D-F: Canonical Shop & Inventory Alias Parity", () => {
+describe("Phase 1D-F: Shop & Inventory mock API", () => {
   beforeEach(() => {
-    world.enabled = true;
     window.location.hash = "";
     resetMockShopState();
     resetMockApiInterception();
@@ -68,79 +57,6 @@ describe("Phase 1D-F: Canonical Shop & Inventory Alias Parity", () => {
   afterEach(() => {
     resetMockApiInterception();
     vi.restoreAllMocks();
-  });
-
-  it("renders canonical ShopScreen when navigating to /shop", async () => {
-    window.location.hash = "#/shop";
-
-    render(
-      <NavigationProvider initialPath="/shop">
-        <MobileRouteOutlet />
-      </NavigationProvider>
-    );
-
-    // ShopScreen header contains "Shop" and category tabs
-    await waitFor(
-      () => {
-        expect(screen.getByRole("heading", { name: /^Shop|System Store$/i })).toBeDefined();
-        expect(screen.getByRole("button", { name: /hunter forms/i })).toBeDefined();
-        expect(screen.getByRole("button", { name: /pedestal cores/i })).toBeDefined();
-      },
-      { timeout: 4000 }
-    );
-  });
-
-  it("renders canonical ShopScreen when navigating to /inventory (canonical production alias)", async () => {
-    window.location.hash = "#/inventory";
-
-    render(
-      <NavigationProvider initialPath="/inventory">
-        <MobileRouteOutlet />
-      </NavigationProvider>
-    );
-
-    // In production, /inventory is an alias for ShopPage, so it renders ShopScreen
-    await waitFor(
-      () => {
-        expect(screen.getByRole("heading", { name: /^Shop|System Store$/i })).toBeDefined();
-        expect(screen.getByRole("button", { name: /hunter forms/i })).toBeDefined();
-      },
-      { timeout: 4000 }
-    );
-  });
-
-  it("intercepts deferred dynamic subroutes with clear 'not migrated' badge for /shop/item/1", async () => {
-    window.location.hash = "#/shop/item/1";
-
-    render(
-      <NavigationProvider initialPath="/shop/item/1">
-        <MobileRouteOutlet />
-      </NavigationProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("Shop Sub-Route")).toBeDefined();
-      expect(
-        screen.getByText("Dynamic route not yet migrated — deferred to Phase 1D Deferred Dynamic Route")
-      ).toBeDefined();
-    });
-  });
-
-  it("intercepts deferred dynamic subroutes with clear 'not migrated' badge for /inventory/items/42", async () => {
-    window.location.hash = "#/inventory/items/42";
-
-    render(
-      <NavigationProvider initialPath="/inventory/items/42">
-        <MobileRouteOutlet />
-      </NavigationProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText("Inventory Sub-Route")).toBeDefined();
-      expect(
-        screen.getByText("Dynamic route not yet migrated — deferred to Phase 1D Deferred Dynamic Route")
-      ).toBeDefined();
-    });
   });
 
   it("serves mock /api/shop catalog and user inventory when mock API is enabled", async () => {
@@ -315,31 +231,22 @@ describe("Phase 1D-F: Canonical Shop & Inventory Alias Parity", () => {
   });
 });
 
-describe("Mobile Sylf World routes while Sylf World is switched off", () => {
+describe("Mobile old Shop and Locker addresses", () => {
   beforeEach(() => {
-    world.enabled = false;
     window.location.hash = "";
   });
 
-  afterEach(() => {
-    world.enabled = true;
+  it.each(["/locker", "/shop", "/inventory", "/shop/item/1", "/locker/identity"])("shows the computer notice at %s", async (path) => {
+    window.location.hash = `#${path}`;
+    render(
+      <NavigationProvider initialPath={path}>
+        <MobileRouteOutlet />
+      </NavigationProvider>
+    );
+    expect(await screen.findByRole("heading", { name: "Sylf World", level: 1 })).toBeDefined();
+    expect(screen.getByText("On a computer")).toBeDefined();
+    expect(screen.queryByText(/Sub-Route/)).toBeNull();
   });
-
-  it.each(["/locker", "/shop", "/inventory", "/shop/item/1", "/locker/identity"])(
-    "shows the in-development screen at %s",
-    async (path) => {
-      window.location.hash = `#${path}`;
-      render(
-        <NavigationProvider initialPath={path}>
-          <MobileRouteOutlet />
-        </NavigationProvider>
-      );
-      expect(await screen.findByRole("heading", { name: "Sylf World", level: 1 })).toBeDefined();
-      expect(screen.getByText("In development")).toBeDefined();
-      expect(screen.queryByRole("button", { name: /hunter forms/i })).toBeNull();
-      expect(screen.queryByText(/Sub-Route/)).toBeNull();
-    }
-  );
 });
 
 describe("Mobile /world", () => {
@@ -352,6 +259,5 @@ describe("Mobile /world", () => {
     );
     expect(await screen.findByRole("heading", { name: "Sylf World", level: 1 })).toBeDefined();
     expect(screen.getByText("On a computer")).toBeDefined();
-    expect(screen.queryByText("In development")).toBeNull();
   });
 });

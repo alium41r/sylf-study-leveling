@@ -355,7 +355,7 @@ export const ARCHIVE_ENTRIES: ArchiveEntry[] = [
     ),
     heading("Where Sylph Goes"),
     list(
-      "Buy a currently listed item in the Shop when available.",
+      "Buy building materials, furniture, clothes, side quests and jobs in the Market in Sylf World.",
       "Invest in cognitive attributes through the profile’s investment controls.",
       "Review total spending in Collection; it includes all recorded negative ledger entries, not only shop purchases."
     ),
@@ -366,38 +366,25 @@ export const ARCHIVE_ENTRIES: ArchiveEntry[] = [
   entry(
     "inv_shop",
     "Economy & Shop",
-    "The Current Shop",
+    "The Market in Sylf World",
     ["inv_equipment", "eco_sylph", "inv_character"],
     p(
-      "The Shop uses the current published catalog. It can be empty while new assets are being prepared. Only a live listing establishes an item’s name, price, rarity, requirements, and effects."
+      "The Market is inside Sylf World, which opens on a computer. It replaced the old Shop. Sylph buys building materials, furniture, clothes, side quests and jobs there."
     ),
     p(
-      "New listings may appear as the catalog grows. Follow the current Shop rather than assuming that every item in a saved inventory is available to purchase again."
-    ),
-    heading("Before a Purchase"),
-    list(
-      "Check the listing’s actual Sylph price and Hunter Rank requirement.",
-      "Review the item description and any supported effect.",
-      "An acquired item belongs to your Locker inventory; a free character style remains a Studio choice."
+      "What the Market is selling, what each thing costs and what it asks of you are shown in the Market itself."
     )
   ),
   entry(
     "inv_equipment",
     "Economy & Shop",
-    "Locker Items & Equipment",
+    "Items From the Old Shop",
     ["inv_collection", "inv_shop", "inv_character"],
     p(
-      "Locker → Items shows your actual inventory and equipped loadout. An inventory record includes the item’s current name, description, rarity, quantity, and equipped state."
+      "Items bought in the old Shop are still saved to your account. System Hub → Collection lists them, with each item’s name, description, rarity, quantity and equipped state."
     ),
     p(
-      "Collection → Items & equipment presents the same ownership data as a ledger. It includes items you still own even when they are no longer offered in the current Shop."
-    ),
-    heading("Manage Your Loadout"),
-    list(
-      "Use the Locker to equip or unequip a supported item.",
-      "The current loadout groups armour, weapon, relic, and quickslot entries.",
-      "Compatibility follows the item’s actual category and slot.",
-      "A stored item is not automatically a usable consumable or a guaranteed visual overlay; follow the supported controls and listing."
+      "The old Locker’s equipment screen is gone, so those items can no longer be equipped or unequipped. The Locker inside Sylf World is for your avatar, clothes, pets, keepsakes and saved designs."
     )
   ),
   entry(
@@ -406,12 +393,11 @@ export const ARCHIVE_ENTRIES: ArchiveEntry[] = [
     "Reading Your Collection",
     ["inv_equipment", "inv_character", "inv_focus_backgrounds", "inv_audio"],
     p(
-      "System Hub → Collection gathers inventory, character styles, personal focus backgrounds, imported audio, profile keepsakes, and currency totals."
+      "System Hub → Collection gathers inventory, personal focus backgrounds, imported audio, profile keepsakes, and currency totals."
     ),
     heading("What the Counts Mean"),
     list(
       "Owned items: total positive inventory quantities. The item shelf also shows distinct entries and equipped entries.",
-      "Available styles: Companion Customizer options you currently meet the requirements for, separate from purchases.",
       "Personal images: backgrounds saved to your account’s personal gallery.",
       "Local tracks: imported audio present on this device.",
       "Recorded profile keepsakes: saved frame, title, and name-color acquisitions, excluding baseline defaults."
@@ -443,32 +429,22 @@ export const ARCHIVE_ENTRIES: ArchiveEntry[] = [
   entry(
     "inv_character",
     "Customization",
-    "The Companion Customizer",
+    "Your Avatar and the Locker",
     ["inv_profile", "inv_equipment", "sys_ranks"],
     p(
-      "Open Locker → Identity to enter Companion Customizer or Profile Studio. Companion Customizer selects the visual form, pedestal, and available aura for your study identity."
+      "The Locker is inside Sylf World, which opens on a computer. It is where your avatar, clothes, pets, keepsakes and saved designs live."
     ),
     p(
-      "Choose your own saved artwork. Pixel Studio creates and animates your artwork; the Customizer applies your artwork and Pixel Size. Profile Studio owns your photo, banner and bio."
-    ),
-    heading("Make a Selection"),
-    list(
-      "Choose a listed form, pedestal, or aura you meet the requirements for.",
-      "Preview the result and save through the Studio’s controls.",
-      "Collection shows which style is selected and which styles are available.",
-      "No Aura and unequipped defaults are settings, not additional acquisitions."
-    ),
-    p(
-      "Your character style is a visual choice. Its access requirements and selected state are shown in Companion Customizer and Collection."
+      "The old Companion Customizer and Pixel Studio are no longer offered. Drawings you saved there are kept on your account."
     )
   ),
   entry(
     "inv_profile",
     "Customization",
-    "Profile Studio & Identity",
+    "Your Profile & Identity",
     ["inv_character", "soc_privacy"],
     p(
-      "Profile Studio manages your profile picture, banner, biography, and supported account links. You can choose an image, adjust its framing, preview the profile, and save your changes."
+      "Open your profile from your avatar to change your picture, banner and account links, preview the result and save it. Social’s settings can also edit your biography."
     ),
     heading("A Profile of Your Own"),
     list(
@@ -506,10 +482,10 @@ export const ARCHIVE_ENTRIES: ArchiveEntry[] = [
     "Acoustics & Imported Audio",
     ["focus_tools", "inv_focus_backgrounds"],
     p(
-      "Locker → Acoustics brings soundscapes, ambient layers, and your own audio into your study environment. The Focus Audio Mixer gives you access during a session."
+      "The Audio Mixer in a focus session, and the audio tool on Canvas, bring soundscapes, ambient layers, and your own audio into your study environment."
     ),
     p(
-      "You can import supported audio files, rename them, play or pause, seek, loop, and adjust volume. Collection lists the imported tracks present on this device."
+      "You can import supported audio files, play or pause, seek, and adjust volume. System Hub → Collection → Audio is the library of imported tracks on this device: import, search, seek, restart, loop, rename, and delete them there."
     ),
     heading("A Local Listening Library"),
     list(

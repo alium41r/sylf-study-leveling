@@ -134,7 +134,7 @@ function OwnPixelCompanionCard({
       data-signal={signal.signalKind ?? "none"}
       data-density={resolution}
     >
-      <PixelCompanion emptyState={{ own: true, status: hasArtworkSelection && composition.base.id === 'pixel:empty' ? (library.loaded || library.error ? "Artwork unavailable" : "Loading artwork…") : undefined }} size="100%" resolution={resolution} composition={composition} displayBorder={user?.characterConfig?.displayBorder} pixelGap={user?.characterConfig?.pixelGap} content={{ state: signal.state, effect: signal.effect, reducedMotion: signal.reducedMotion, autoBlink: false, characterFill }} label="Your dashboard companion" onReady={publishProbe} onTeardown={clearProbe} />
+      <PixelCompanion emptyState={{ status: hasArtworkSelection && composition.base.id === 'pixel:empty' ? (library.loaded || library.error ? "Artwork unavailable" : "Loading artwork…") : undefined }} size="100%" resolution={resolution} composition={composition} displayBorder={user?.characterConfig?.displayBorder} pixelGap={user?.characterConfig?.pixelGap} content={{ state: signal.state, effect: signal.effect, reducedMotion: signal.reducedMotion, autoBlink: false, characterFill }} label="Your dashboard companion" onReady={publishProbe} onTeardown={clearProbe} />
 
       {/*
         Exposed only while a reaction is being reported, so the card is silent

@@ -6,15 +6,15 @@ import {
 } from "lucide-react";
 import { SylvieIcon } from "@/app/components/icons";
 import { paperSlug, parseResourcesPath } from "@/lib/resources/catalog";
-import { WORLD_ENABLED, isWorldGamePath, isWorldPath } from "@/lib/sylf-world";
-import { WorldInDevelopment } from "@/app/components/world/WorldInDevelopment";
+import { isWorldGamePath, isWorldPath } from "@/lib/sylf-world";
+import { WorldOnComputer } from "@/app/components/world/WorldOnComputer";
 
 // ============================================================================
 // Route-Level Lazy Loading
 // ============================================================================
 // Each canonical screen is wrapped in React.lazy() so that navigating to
 // /dashboard does NOT eagerly load the implementation code for Focus, Social,
-// Locker, System, etc. Vite splits each into a separate chunk.
+// System, etc. Vite splits each into a separate chunk.
 // ============================================================================
 
 const DashboardScreen = React.lazy(() =>
@@ -41,12 +41,6 @@ const SocialScreen = React.lazy(() =>
   }))
 );
 
-const LockerScreen = React.lazy(() =>
-  import("@/app/locker/components/LockerScreen").then((m) => ({
-    default: m.LockerScreen,
-  }))
-);
-
 const SystemScreen = React.lazy(() =>
   import("@/app/system/components/SystemScreen").then((m) => ({
     default: m.SystemScreen,
@@ -67,8 +61,6 @@ const ResourceReaderScreen = React.lazy(() => import("@/app/resources/components
 const MyLibraryScreen = React.lazy(() => import("@/app/resources/components/MyLibraryScreen"));
 const ResourcePaperScreen = React.lazy(() => import("@/app/resources/components/ResourcePaperScreen"));
 const CalendarScreen = React.lazy(() => import("@/app/calendar/components/CalendarScreen"));
-
-const ShopScreen = React.lazy(() => import("@/app/shop/components/ShopScreen"));
 
 const SettingsIndexController = React.lazy(() =>
   import("@/app/settings/components/SettingsIndexController").then((m) => ({
@@ -188,7 +180,6 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/focus": () => <FocusScreen />,
   "/timer": () => <TimerScreen />,
   "/social": () => <SocialScreen />,
-  "/locker": () => <LockerScreen />,
   "/system": () => <SystemScreen />,
   "/planner": () => <StudentPlannerScreen />,
   "/goals": () => <GoalsScreen />,
@@ -197,8 +188,6 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/notes": () => <NotesScreen />,
   "/resources": () => <ResourcesGate><ResourcesScreen /></ResourcesGate>,
   "/resources/library": () => <ResourcesGate><MyLibraryScreen /></ResourcesGate>,
-  "/shop": () => <ShopScreen />,
-  "/inventory": () => <ShopScreen />,
   "/settings": () => <SettingsIndexController />,
   "/settings/account": () => <AccountSettingsScreen />,
   "/settings/appearance": () => <AppearanceSettingsScreen />,
@@ -228,13 +217,10 @@ const DEFERRED_DYNAMIC_PREFIXES: { prefix: string; parentName: string; phase: st
   { prefix: "/focus/", parentName: "Focus Session", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/timer/subjects/", parentName: "Timer Subject", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/timer/", parentName: "Timer", phase: "Phase 1D Deferred Dynamic Route" },
-  { prefix: "/locker/", parentName: "Locker", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/system/", parentName: "System", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/goals/", parentName: "Objectives & Goals", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/quests/", parentName: "Quests", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/calendar/", parentName: "Calendar", phase: "Phase 1D Deferred Dynamic Route" },
-  { prefix: "/shop/", parentName: "Shop", phase: "Phase 1D Deferred Dynamic Route" },
-  { prefix: "/inventory/", parentName: "Inventory", phase: "Phase 1D Deferred Dynamic Route" },
   { prefix: "/settings/logout", parentName: "Logout", phase: "Phase 2 Mobile Auth" },
   { prefix: "/settings/", parentName: "Settings", phase: "Phase 1D Deferred Dynamic Route" },
 ];
@@ -339,13 +325,8 @@ function RouteLoadingSpinner() {
 export function MobileRouteOutlet() {
   const pathname = usePathname();
 
-  // 0. Sylf World (Locker, Shop) while it is switched off: the in-development screen, as the web's route layouts show.
-  if (!WORLD_ENABLED && isWorldPath(pathname)) return <WorldInDevelopment />;
-
-  // /world needs a computer. This client only says so and never imports the 3D code.
-  if (isWorldGamePath(pathname)) {
-    return <WorldInDevelopment tag="On a computer" text="Open Sylf World on a computer to explore it." />;
-  }
+  // Sylf World, its Market and Locker included, needs a computer. This client only says so and never imports the 3D code.
+  if (isWorldGamePath(pathname) || isWorldPath(pathname)) return <WorldOnComputer />;
 
   // 1. Exact-match migrated routes (canonical screens)
   const exactRenderer = MIGRATED_EXACT_ROUTES[pathname];

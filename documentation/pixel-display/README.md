@@ -1,9 +1,10 @@
 # Pixel Companion / Pixel Display
 
 **Current status:** the Pixel system is the sole in-app companion presentation.
-Dashboard, Studio Hub, Customizer, Pixel Studio, profiles, friends, Focus Parties,
-Shop, Items and Collection use the shared Pixel presenter. Users supply all character artwork; built-in Pixel characters and raster
-previews are retired. Empty displays invite creation or show a neutral placeholder.
+Profiles, friends and Focus Parties use the shared Pixel presenter. Users supply all character artwork; built-in Pixel
+characters and raster previews are retired. Empty displays show a neutral placeholder.
+The Shop, Locker, Customizer and Pixel Studio screens were removed with the move to Sylf World; saved drawings and
+their API remain, and no screen edits them today.
 The separate landing SVG illustration remains.
 
 Start with the [current contract](pixel-display-contract.md) and
@@ -27,8 +28,7 @@ its findings describe the pre-consolidation application.
 | Owner library subscriptions | [pixel-creations-client](../../lib/pixel-creations-client.ts) |
 | Artwork transactions/revisions | [pixel-creation-service](../../lib/pixel-creation-service.ts), [API](../../app/api/pixel-creations/route.ts) |
 | Authorized target-user descriptors | [pixel-companion-service](../../lib/pixel-companion-service.ts) |
-| Customizer and Hub | [identity](../../app/locker/components/identity/) |
-| Drawing/history/timeline/recovery | [Studio](../../app/locker/components/studio/) |
+| Density presets | [pixel-density](../../app/components/companion/pixel-density.ts) |
 | Database integration | [disposable harness](../../scripts/test/test-pixel-postgres.mjs) |
 | Regressions/boundaries | [Pixel tests](../../__tests__/pixel-display/), [dashboard tests](../../__tests__/dashboard/), `npm run typecheck:engine` |
 

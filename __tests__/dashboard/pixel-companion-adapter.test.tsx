@@ -444,8 +444,9 @@ describe("the card is a drop-in for the slot it replaces", () => {
     expect(card.getAttribute("data-state")).toBe("THINKING");
   });
 
-  it("makes the empty display actionable", () => {
+  it("shows an empty display without linking anywhere", () => {
     renderCard();
-    expect(screen.getByRole('link', { name: 'Create artwork in Pixel Studio' })).toHaveAttribute('href', '/locker?tab=identity&view=pixel-studio');
+    expect(screen.getByLabelText('No artwork')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 });

@@ -1,52 +1,29 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import LockerLayout from "@/app/locker/layout";
-import ShopLayout from "@/app/shop/layout";
-import InventoryLayout from "@/app/inventory/layout";
-import { WorldGate } from "@/app/components/world/WorldGate";
-import { WorldInDevelopment } from "@/app/components/world/WorldInDevelopment";
+import nextConfig from "@/next.config";
+import { WorldOnComputer } from "@/app/components/world/WorldOnComputer";
 
-// Sylf World's pages while World is switched off (lib/sylf-world.ts): every World address shows the in-development screen,
-// and the page itself is never rendered. The pages, their components and the APIs stay in the code.
+// The old Shop and Locker pages are places inside /world: their addresses lead there, and the mobile client says Sylf
+// World needs a computer.
 
 afterEach(cleanup);
 
-function expectPlaceholder() {
-  expect(screen.getByRole("heading", { name: "Sylf World", level: 1 })).toBeInTheDocument();
-  expect(screen.getByText("In development")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/dashboard");
-  expect(document.querySelector("[data-world-in-development]")).toBeInTheDocument();
-}
-
-describe("Sylf World routes while World is switched off", () => {
+describe("old Shop and Locker addresses", () => {
   it.each([
-    ["/locker", LockerLayout],
-    ["/shop", ShopLayout],
-    ["/inventory", InventoryLayout],
-  ])("%s shows the in-development screen instead of the page", (_path, Layout) => {
-    render(
-      <Layout>
-        <p>The real page</p>
-      </Layout>
-    );
-    expectPlaceholder();
-    expect(screen.queryByText("The real page")).toBeNull();
+    ["/shop/:path*", "/world?open=market"],
+    ["/inventory/:path*", "/world?open=market"],
+    ["/locker/:path*", "/world?open=locker"],
+  ])("%s leads to %s", async (source, destination) => {
+    const redirects = await nextConfig.redirects!();
+    expect(redirects).toContainEqual({ source, destination, permanent: false });
   });
+});
 
-  it("brings the page back when World is switched on", () => {
-    render(
-      <WorldGate enabled>
-        <p>The real page</p>
-      </WorldGate>
-    );
-    expect(screen.getByText("The real page")).toBeInTheDocument();
-    expect(document.querySelector("[data-world-in-development]")).toBeNull();
-  });
-
-  it("reuses the card with its own words", () => {
-    render(<WorldInDevelopment tag="On a computer" text="Open it there." />);
+describe("the computer notice", () => {
+  it("says Sylf World needs a computer and offers a way Home", () => {
+    render(<WorldOnComputer />);
+    expect(screen.getByRole("heading", { name: "Sylf World", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("On a computer")).toBeInTheDocument();
-    expect(screen.getByText("Open it there.")).toBeInTheDocument();
-    expect(screen.queryByText("In development")).toBeNull();
+    expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/dashboard");
   });
 });

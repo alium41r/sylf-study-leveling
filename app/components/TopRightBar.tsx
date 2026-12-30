@@ -33,7 +33,6 @@ export default function TopRightBar() {
   const [testAnimation, setTestAnimation] = useState(false);
   const prevStreakRef = useRef<number | null>(null);
   const testTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [isPixelStudioView, setIsPixelStudioView] = useState(false);
   const pathname = usePathname();
   // A PDF reader has fullscreen in its own bar (app/components/pdf-reader), like the routes in INLINE_HEADER_PREFIXES.
   const readerOpen = useReaderOpen();
@@ -65,11 +64,6 @@ export default function TopRightBar() {
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const syncStudioAttr = () => {
-      setIsPixelStudioView(
-        document.documentElement.getAttribute("data-pixel-studio") === "true"
-      );
-    };
     const syncTabHiddenAttr = () => {
       if (document.hidden || document.visibilityState === "hidden") {
         document.documentElement.setAttribute("data-tab-hidden", "true");
@@ -77,22 +71,15 @@ export default function TopRightBar() {
         document.documentElement.removeAttribute("data-tab-hidden");
       }
     };
-    syncStudioAttr();
     syncTabHiddenAttr();
-    const observer = new MutationObserver(syncStudioAttr);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-pixel-studio"],
-    });
     document.addEventListener("visibilitychange", syncTabHiddenAttr);
     return () => {
-      observer.disconnect();
       document.removeEventListener("visibilitychange", syncTabHiddenAttr);
       document.documentElement.removeAttribute("data-tab-hidden");
     };
   }, []);
 
-  if (!user || !pathname || pathname === "/" || isSettingsModalOpen || isPixelStudioView) {
+  if (!user || !pathname || pathname === "/" || isSettingsModalOpen) {
     return null;
   }
 

@@ -48,9 +48,6 @@ vi.mock("@/app/components/companion/TargetPixelCompanion", () => ({
   TargetPixelCompanion: () => <div data-testid="target-companion" />,
 }));
 
-vi.mock("@/app/components/companion/OwnCompanionPreview", () => ({
-  OwnCompanionPreview: () => <div data-testid="own-companion" />,
-}));
 
 vi.mock("@/app/components/ImmersiveModeButton", () => ({
   ImmersiveModeButton: () => null,

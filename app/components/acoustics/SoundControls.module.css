@@ -1,5 +1,5 @@
 /* ============================================================================
-   Sound controls — shared by the Locker's Acoustics tab and the Focus Timer's
+   Sound controls — shared by the custom audio library and the Focus Timer's
    sound tool so both surfaces read as one system.
    ----------------------------------------------------------------------------
    Colours come only from the appearance tokens in app/globals.css, so light and

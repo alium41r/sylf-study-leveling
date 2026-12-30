@@ -406,6 +406,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache, Config & Lean Sessions Regression Suit
         focusSessionMember: { count: vi.fn().mockResolvedValue(1) },
         userFocusBackground: { count: vi.fn().mockResolvedValue(2) },
         userInventory: { count: vi.fn().mockResolvedValue(5) },
+        worldReceipt: { findFirst: vi.fn().mockResolvedValue(null) },
         sylphLedger: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: -250 } }) },
       };
 
@@ -426,6 +427,18 @@ describe("Phase 2 DB, Pool, Proxy, Cache, Config & Lean Sessions Regression Suit
       });
     });
 
+    it("counts one thing kept from the World's Market as an item, in the same query", async () => {
+      const findFirst = vi.fn().mockResolvedValue({ id: 1 });
+      const none = { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) };
+      const facts = await readAchievementFacts(42, {
+        user: { findUnique: vi.fn().mockResolvedValue({}) }, quest: none, friendship: none, studySession: none, subject: none, plannerPlan: none,
+        focusSessionMember: none, userFocusBackground: none, userInventory: none,
+        sylphLedger: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }) }, worldReceipt: { findFirst },
+      } as never);
+      expect(facts?.items).toBe(1);
+      expect(findFirst.mock.calls[0][0].where).toEqual({ userId: 42, key: { startsWith: "own:" }, NOT: { key: { startsWith: "own:quest:" } } });
+    });
+
     it("returns null when SQL reports userExists: false or fallback user.findUnique returns null", async () => {
       const $queryRaw = vi.fn().mockResolvedValue([{ userExists: false }]);
       const findUnique = vi.fn();
@@ -442,6 +455,7 @@ describe("Phase 2 DB, Pool, Proxy, Cache, Config & Lean Sessions Regression Suit
         focusSessionMember: { count: vi.fn().mockResolvedValue(0) },
         userFocusBackground: { count: vi.fn().mockResolvedValue(0) },
         userInventory: { count: vi.fn().mockResolvedValue(0) },
+        worldReceipt: { findFirst: vi.fn().mockResolvedValue(null) },
         sylphLedger: { aggregate: vi.fn().mockResolvedValue({ _sum: { amount: null } }) },
       };
       expect(await readAchievementFacts(999, missingFallbackClient as never)).toBeNull();

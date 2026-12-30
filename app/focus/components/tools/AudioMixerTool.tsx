@@ -23,7 +23,7 @@ import {
   getFormatChip,
   PlaybackTimeDisplay,
   SeekBar,
-} from "@/app/locker/components/CustomAudioTab";
+} from "@/app/components/acoustics/CustomAudioLibrary";
 import {
   SkipForward,
   SkipBack,

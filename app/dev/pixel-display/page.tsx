@@ -22,5 +22,5 @@ export const metadata: Metadata = {
 
 export default function PixelDisplayDevPage() {
   if (process.env.NODE_ENV === "production") notFound();
-  redirect('/locker?tab=identity&view=pixel-studio');
+  redirect('/world?open=locker');
 }

@@ -60,7 +60,7 @@ import {
 } from "@/lib/pixel-display/content/asset";
 import { resolveEquippedCharacter } from "./pixel-modular-character";
 import { usePixelCreations, invalidatePixelCreations } from "@/lib/pixel-creations-client";
-import { resolutionForDensity } from "@/app/locker/components/identity/pixel-customizer-options";
+import { resolutionForDensity } from "@/app/components/companion/pixel-density";
 
 /**
  * How long an observed level-up is reflected in the companion.

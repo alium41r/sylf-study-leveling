@@ -7,7 +7,7 @@
  * no browser globals, so it is tested without a renderer.
  */
 
-import { WORLD_ENABLED, WORLD_GAME_ENABLED, WORLD_GAME_PATH, isWorldGamePath } from "./sylf-world";
+import { WORLD_GAME_PATH, isWorldGamePath } from "./sylf-world";
 
 export type SpaceId = "home" | "workspace" | "world";
 
@@ -32,7 +32,7 @@ export type DestinationId =
   | "resources"
   | "explore"
   | "locker"
-  | "shop";
+  | "market";
 
 export interface SpaceDestination {
   id: DestinationId;
@@ -64,8 +64,9 @@ export const SPACE_DESTINATIONS: Record<SpaceId, readonly SpaceDestination[]> = 
   ],
   world: [
     { id: "explore", space: "world", label: "World", href: WORLD_GAME_PATH, matches: [WORLD_GAME_PATH] },
-    { id: "locker", space: "world", label: "Locker", href: "/locker", matches: ["/locker"] },
-    { id: "shop", space: "world", label: "Shop", href: "/inventory", matches: ["/inventory", "/shop"] },
+    // The Market and Locker are places inside /world; the old addresses still belong to this Space.
+    { id: "market", space: "world", label: "Market", href: `${WORLD_GAME_PATH}?open=market`, matches: ["/shop", "/inventory"] },
+    { id: "locker", space: "world", label: "Locker", href: `${WORLD_GAME_PATH}?open=locker`, matches: ["/locker"] },
   ],
 };
 
@@ -111,35 +112,22 @@ export function spaceForPath(pathname: string | null | undefined): SpaceId {
   return "home";
 }
 
-/** Who is looking, and which parts of Sylf World are switched on (lib/sylf-world.ts): `world` the Locker and Shop, `game` /world. */
+/** Who is looking. */
 export interface DestinationOptions {
   isAdmin?: boolean;
   resources?: boolean;
-  world?: boolean;
-  game?: boolean;
 }
 
-/** The destinations a person can see in a Space. In Sylf World each page answers to its own switch. */
-export function destinationsFor(
-  space: SpaceId,
-  { isAdmin = false, resources = false, world = WORLD_ENABLED, game = WORLD_GAME_ENABLED }: DestinationOptions = {}
-): SpaceDestination[] {
+/** The destinations a person can see in a Space. */
+export function destinationsFor(space: SpaceId, { isAdmin = false, resources = false }: DestinationOptions = {}): SpaceDestination[] {
   return SPACE_DESTINATIONS[space].filter(
-    (destination) =>
-      (space !== "world" || (destination.id === "explore" ? game : world)) &&
-      (!destination.adminOnly || isAdmin) &&
-      (!destination.resourcesOnly || resources)
+    (destination) => (!destination.adminOnly || isAdmin) && (!destination.resourcesOnly || resources)
   );
 }
 
-/** A Space that is listed in the switcher but has nothing open yet: Sylf World while all of it is switched off. */
-export function spaceInDevelopment(space: SpaceId, world: boolean = WORLD_ENABLED, game: boolean = WORLD_GAME_ENABLED): boolean {
-  return space === "world" && !world && !game;
-}
-
-/** A Space whose only open page needs a computer, so small screens say so instead of linking to it. */
-export function spaceNeedsComputer(space: SpaceId, world: boolean = WORLD_ENABLED, game: boolean = WORLD_GAME_ENABLED): boolean {
-  return space === "world" && game && !world;
+/** A Space whose pages all need a computer, so small screens say so instead of linking to them. */
+export function spaceNeedsComputer(space: SpaceId): boolean {
+  return space === "world";
 }
 
 /** Routes that draw no Spaces navigation: the landing and sign-in flows, full-screen focus and /world, settings and parties. */
@@ -228,13 +216,9 @@ export function rememberPath(memory: SpacesMemory, pathname: string | null | und
   return { ...memory, [destination.space]: destination.id };
 }
 
-/**
- * Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. A Space
- * with nothing to show (Sylf World with all of it switched off) leads to the Locker, which shows the in-development screen.
- */
+/** Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. */
 export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: DestinationOptions = {}): string {
   const available = destinationsFor(space, options);
   const remembered = available.find((destination) => destination.id === memory[space]);
-  const placeholder = SPACE_DESTINATIONS[space].find((destination) => destination.id !== "explore")!;
-  return (remembered ?? available[0] ?? placeholder).href;
+  return (remembered ?? available[0]).href;
 }

@@ -25,6 +25,7 @@ describe("Achievements System - Progress & Reward Claiming", () => {
     vi.spyOn(prisma.focusSessionMember, "count").mockResolvedValue(0);
     vi.spyOn(prisma.userFocusBackground, "count").mockResolvedValue(0);
     vi.spyOn(prisma.userInventory, "count").mockResolvedValue(0);
+    vi.spyOn(prisma.worldReceipt, "findFirst").mockResolvedValue(null);
     vi.spyOn(prisma.sylphLedger, "aggregate").mockResolvedValue({
       _sum: { amount: 0 },
     } as never);

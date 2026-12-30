@@ -1,17 +1,9 @@
 "use client";
 
 /**
- * CustomAudioTab — Custom Audio section for the Acoustics experience.
- *
- * Provides:
- *   - Device audio import with system picker / SAF integration
- *   - Recently Added section for fast resumption
- *   - Full searchable library with duration & size metadata
- *   - Active track player with interactive scrubber, loop, volume memory, restart
- *   - Safe in-place rename and two-step delete confirmation (prevents accidental loss)
- *   - High-performance RAF time updates (no broad React context churn)
- *   - Keyboard accessibility & touch-friendly controls (larger targets on touch)
- *   - Shared sound controls (app/components/acoustics) on canonical Sylf theme tokens
+ * The sounds a person imports on this device: the library (import, search, play, seek, restart, loop, rename, delete)
+ * shown in System Hub → Collection → Audio, and the pieces the timer's audio mixer shares with it (SeekBar,
+ * PlaybackTimeDisplay and the format helpers).
  */
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
@@ -34,6 +26,8 @@ import {
   Loader2,
   FileAudio,
   Search,
+  Repeat,
+  RotateCcw,
 } from "lucide-react";
 
 // ─── Format helpers ────────────────────────────────────────────
@@ -178,9 +172,9 @@ export function SeekBar({
   );
 }
 
-// ─── Main Component ─────────────────────────────────────────────
+// ─── Library ─────────────────────────────────────────────
 
-export function CustomAudioTab() {
+export function CustomAudioLibrary() {
   const {
     library,
     activeTrackId,
@@ -192,6 +186,14 @@ export function CustomAudioTab() {
     togglePlay,
     renameTrack,
     removeTrack,
+    activeEntry,
+    duration,
+    loop,
+    seek,
+    restart,
+    toggleLoop,
+    subscribeToTime,
+    getCurrentTime,
   } = useCustomAudio();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -389,6 +391,46 @@ export function CustomAudioTab() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ─── Current track ──────────────────────────────────────── */}
+      {activeEntry && (
+        <div className={`${s.panel} p-3 flex flex-col gap-2`} role="group" aria-label="Current track">
+          <div className="flex items-center gap-1 min-w-0">
+            <span className={`${s.trackName} flex-1 min-w-0`} title={activeEntry.title}>
+              {activeEntry.title}
+            </span>
+            <button type="button" onClick={restart} className={s.iconBtn} aria-label="Restart track" title="Restart track">
+              <RotateCcw className="w-4 h-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={toggleLoop}
+              className={s.iconBtn}
+              aria-pressed={loop}
+              aria-label="Loop track"
+              title={loop ? "Loop on" : "Loop off"}
+            >
+              <Repeat className="w-4 h-4" aria-hidden />
+            </button>
+          </div>
+          <div className="flex items-center gap-3 min-w-0">
+            <SeekBar
+              subscribeToTime={subscribeToTime}
+              getCurrentTime={getCurrentTime}
+              duration={duration || activeEntry.duration}
+              onSeek={seek}
+            />
+            <span className="shrink-0">
+              <PlaybackTimeDisplay
+                subscribeToTime={subscribeToTime}
+                getCurrentTime={getCurrentTime}
+                duration={duration || activeEntry.duration}
+                isPlaying={isPlaying}
+              />
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* ─── Recently Added (Fast Access) ───────────────────────── */}
       {recentlyAdded.length > 0 && !searchQuery && (

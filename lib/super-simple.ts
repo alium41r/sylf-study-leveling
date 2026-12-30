@@ -30,7 +30,7 @@ export const SUPER_SIMPLE_BOOT_SCRIPT = `(function(){try{var v=localStorage.getI
 
 /**
  * The only destinations Super Simple shows in a Space's navigation. The three Spaces stay; Calendar, Resources, Locker
- * and Shop are hidden from navigation (their pages still work by URL).
+ * and Market are hidden from navigation (their pages still work by URL).
  */
 export const SIMPLE_DESTINATION_IDS: readonly DestinationId[] = ["today", "objectives", "timer", "social", "notes", "sylvie"];
 

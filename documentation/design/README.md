@@ -21,4 +21,4 @@ Source and design-reference artwork lives in [`assets/`](../../assets/README.md)
 
 ## Main page headings
 
-Sidebar destinations use a single short page heading: Dashboard, Timer, Social, Sylvie, Objectives, Calendar, Locker, and Shop. The admin-only background studio uses Studio. Omit decorative eyebrow text, greetings, protocol labels, and introductory taglines from these page headers. Keep functional controls, metrics, tab labels, and section content. Both Objectives tabs retain the Objectives page heading; Locker owns its page heading above the tabs, with the immersive Pixel Studio retaining its own toolbar.
+Sidebar destinations use a single short page heading: Dashboard, Timer, Social, Sylvie, Objectives, and Calendar. The admin-only background studio uses Studio. Omit decorative eyebrow text, greetings, protocol labels, and introductory taglines from these page headers. Keep functional controls, metrics, tab labels, and section content. Both Objectives tabs retain the Objectives page heading; Locker owns its page heading above the tabs, with the immersive Pixel Studio retaining its own toolbar.

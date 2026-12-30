@@ -1,3 +1,4 @@
+import { MARKET, type MarketGroup } from "@/lib/world/market/catalog";
 import { aiSignal } from "./telemetry";
 import { CALENDAR_READ_TOOLS, CALENDAR_MUTATION_TOOLS } from "./sylvie/calendar-contracts";
 import { generateGeminiContent } from "@/lib/ai/providers/gemini-dispatch";
@@ -25,7 +26,6 @@ import { isGoalColorToken, targetDateToUtc } from "@/lib/goal-theme";
 import { StudyScheduleService } from "@/lib/study-schedule-service";
 import { buildRelevantContext } from "@/lib/ai/context-engine";
 import { GEMINI_MODELS } from "@/lib/ai/config";
-import { SHOP_ITEMS } from "@/lib/shop-items";
 import { signConfirmationToken, verifyConfirmationToken } from "@/lib/ai/tool-confirmation";
 
 // ─── Destructive Mutation Handshake ───────────────────────────
@@ -1239,13 +1239,16 @@ async function executeGetAppState(userId: number) {
 }
 
 async function executeGetShopInventory() {
+  const goods: Partial<Record<MarketGroup, string[]>> = {};
+  for (const item of MARKET) {
+    (goods[item.group] ??= []).push(`${item.name}: ${item.price} Sylph, level ${item.level}`);
+  }
   return {
-    items: SHOP_ITEMS.map((item) => ({
-      key: item.itemKey,
-      name: item.name,
-      cost: item.price,
-      effect: item.description,
-    })),
+    market: "The Market inside Sylf World, which opens on a computer. It replaced the old Shop.",
+    currency: "Sylph",
+    goods,
+    jobs: "Jobs pay Sylph; they are not bought.",
+    ownership: "What the student already owns is shown in the Market itself.",
   };
 }
 

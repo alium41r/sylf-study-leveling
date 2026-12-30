@@ -36,8 +36,9 @@ const PAGES: Record<string, string> = {
   "/quests": "Objectives tasks",
   "/calendar": "Calendar",
   "/social": "Social",
-  "/locker": "Locker",
-  "/shop": "Shop",
+  "/world": "Sylf World",
+  "/locker": "Sylf World Locker",
+  "/shop": "Sylf World Market",
   "/settings": "Settings",
   "/settings/appearance": "Appearance",
   "/settings/history": "Study history",
@@ -45,7 +46,7 @@ const PAGES: Record<string, string> = {
   "/settings/account": "Account",
   "/settings/modes": "Study modes",
   "/settings/profile": "Profile",
-  "/inventory": "Inventory",
+  "/inventory": "Sylf World Market",
   "/settings/collection": "Collection",
   "/settings/achievements": "Achievements",
   "/settings/focus-backgrounds": "Focus backgrounds",
@@ -271,7 +272,7 @@ export function selectSylvieTools(
     names.add("getDailyPattern");
   }
   if (
-    /\b(shop|items for sale|prices?)\b/i.test(query) &&
+    /\b(shop|market|items for sale|prices?)\b/i.test(query) &&
     /\b(show|list|what|how much|cost|available)\b/i.test(query) &&
     /\b(items|prices?|stock|available|for sale|cost)\b/i.test(query) &&
     !/\bmy (?:inventory|items|purchases|equipment)\b/i.test(query)

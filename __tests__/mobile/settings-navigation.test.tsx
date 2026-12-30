@@ -238,19 +238,21 @@ describe("Phase 1D-G: Canonical Settings & System Hub Family Navigation", () => 
     }, { timeout: 3000 });
   });
 
-  it("redirects /settings/profile to /locker?tab=identity", async () => {
+  it("opens the profile over the Dashboard from /settings/profile", async () => {
     window.location.hash = "#/settings/profile";
 
     render(
       <NavigationProvider initialPath="/settings/profile">
-        <SettingsProvider>
-          <MobileRouteOutlet />
-        </SettingsProvider>
+        <ProfileModalProvider>
+          <SettingsProvider>
+            <MobileRouteOutlet />
+          </SettingsProvider>
+        </ProfileModalProvider>
       </NavigationProvider>
     );
 
     await waitFor(() => {
-      expect(window.location.hash).toBe("#/locker?tab=identity");
+      expect(window.location.hash).toBe("#/dashboard");
     }, { timeout: 3000 });
   });
 

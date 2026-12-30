@@ -65,9 +65,6 @@ vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => authState,
 }));
 
-vi.mock("@/app/components/companion/OwnCompanionPreview", () => ({
-  OwnCompanionPreview: () => <div data-testid="own-companion-preview" />,
-}));
 
 vi.mock("@/app/components/ImmersiveModeButton", () => ({
   ImmersiveModeButton: () => <button type="button">Immersive</button>,
@@ -84,7 +81,6 @@ import { useFocusBackground } from "@/app/focus/hooks/useFocusBackground";
 import * as FocusBackgroundClientModule from "@/lib/focus-background-client";
 import * as FocusBackgroundPreferenceModule from "@/lib/focus-background-preference";
 import StudentPlannerScreen from "@/app/components/planner/student/StudentPlannerScreen";
-import { ShopScreen } from "@/app/shop/components/ShopScreen";
 import { AiPlannerModal } from "@/app/components/AiPlannerModal";
 import { useDashboardData } from "@/app/hooks/useDashboardData";
 import GoalsScreen from "@/app/goals/components/GoalsScreen";
@@ -485,59 +481,7 @@ describe("Phase 6 Bug Fixes", () => {
     });
   });
 
-  describe("6. ShopScreen theme-adaptive rarity badges & AiPlannerModal overlay", () => {
-    it("renders Light/Dark/Custom adaptive rarity & lock badges without dark-only classes", async () => {
-      const items = (["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] as const).map(
-        (rarity, idx) => ({
-          id: idx + 1,
-          sku: `form_${rarity.toLowerCase()}`,
-          name: `${rarity} Armor`,
-          description: "Theme-adaptive test item",
-          category: "HUNTER_FORM",
-          slot: "NONE",
-          rarity,
-          rankRequirement: "RANK S",
-          costSylph: 100 * (idx + 1),
-          spriteLayer: "form_test",
-        })
-      );
-
-      vi.spyOn(global, "fetch").mockImplementation(async (input) => {
-        if (String(input).includes("/api/shop")) {
-          return new Response(
-            JSON.stringify({ catalog: items, inventory: [] }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
-          );
-        }
-        return new Response(JSON.stringify({}), { status: 200 });
-      });
-
-      render(<ShopScreen />);
-
-      for (const rarity of ["COMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC"] as const) {
-        const badge = await screen.findByText(rarity);
-        expect(badge.className).not.toMatch(
-          /\bbg-zinc-800\b|\btext-zinc-300\b|\bbg-zinc-900\/80\b/
-        );
-        if (rarity === "COMMON") {
-          expect(badge.className).toContain("bg-[var(--elevated)]");
-          expect(badge.className).toContain("text-[var(--ink)]");
-        } else {
-          expect(badge.className).toContain("dark:text-");
-          expect(badge.className).not.toMatch(/\btext-(blue|purple|amber|rose)-400\b/);
-        }
-      }
-
-      const lockBadges = screen.getAllByText(/Requires RANK S/i);
-      expect(lockBadges).toHaveLength(5);
-      for (const lockText of lockBadges) {
-        const lockBadge = lockText.closest("span");
-        expect(lockBadge?.className).not.toMatch(
-          /\bbg-zinc-900\/80\b|\bbg-(blue|purple|amber|rose)-950\/60\b/
-        );
-      }
-    });
-
+  describe("6. AiPlannerModal overlay", () => {
     it("AiPlannerModal uses bg-bg-overlay instead of hardcoded bg-black/70", () => {
       const { container } = render(
         <AiPlannerModal isOpen onClose={vi.fn()} />

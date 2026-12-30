@@ -22,23 +22,22 @@ import {
 import { SylphIcon } from "@/app/components/icons";
 import { useAuth } from "@/app/components/AuthProvider";
 import { CustomAudioContext } from "@/app/components/CustomAudioContext";
+import { CustomAudioLibrary } from "@/app/components/acoustics/CustomAudioLibrary";
 import { COSMETICS_CATALOG } from "@/lib/cosmetics-catalog";
 import {
-  characterStyles,
   ownedInventory,
   storedProfileCosmetics,
   type CollectionItem,
   type CollectionCosmetic,
 } from "@/lib/system-collection";
 import { useDeferredLoading } from "@/app/hooks/useDeferredLoading";
-import { WORLD_ENABLED, hidesWorldLink } from "@/lib/sylf-world";
 import Link from "next/link";
 import { Button, IconButton } from "@/app/components/aloft/ui";
 import { HubCard, HubChip, HubEmpty, HubLink, HubPage, HubSheet, HubState, Ring } from "../../components/hub";
 import { Art, CollectionSkeleton, TileButton, TileGrid, rarityLabel, rarityOf, type Tile } from "./collectionTiles";
 import styles from "./collection.module.css";
 
-type Section = "items" | "character" | "backgrounds" | "audio" | "profile" | "economy";
+type Section = "items" | "backgrounds" | "audio" | "profile" | "economy";
 interface Background {
   id: number;
   name: string;
@@ -62,20 +61,12 @@ interface Data {
 }
 const EMPTY: Data = { inventory: null, cosmetics: null, backgrounds: null, catalog: null, economy: null };
 const SECTIONS = [
-  { id: "items", title: "Items", icon: Package, href: "/locker?tab=items", action: "Locker" },
-  { id: "character", title: "Styles", icon: Sparkles, href: "/locker?tab=identity&view=customizer", action: "Customizer" },
+  { id: "items", title: "Items", icon: Package },
   { id: "backgrounds", title: "Backdrops", icon: ImageIcon, href: "/settings/focus-backgrounds", action: "Gallery" },
-  { id: "audio", title: "Audio", icon: Headphones, href: "/locker?tab=acoustics", action: "Acoustics" },
-  { id: "profile", title: "Keepsakes", icon: UserRound, href: "/locker?tab=identity", action: "Studio" },
+  { id: "audio", title: "Audio", icon: Headphones },
+  { id: "profile", title: "Keepsakes", icon: UserRound, href: "/settings/profile", action: "Profile" },
   { id: "economy", title: "Sylph", icon: SylphIcon, href: "/settings/stats", action: "Stats" },
 ] as const;
-
-/**
- * Items come from the Shop and the companion from the Locker's studio: both are Sylf World. While World is switched off
- * (lib/sylf-world.ts) their sections, counts and the links into the Locker are hidden; the rest of the collection stays.
- */
-const WORLD_SECTIONS: readonly Section[] = ["items", "character"];
-const visibleSections = (world: boolean) => SECTIONS.filter((item) => world || !WORLD_SECTIONS.includes(item.id));
 
 const FILTERS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "All", label: "All", icon: Layers },
@@ -95,9 +86,7 @@ export function CollectionSettingsScreen() {
 function CollectionContent() {
   const { user } = useAuth();
   const audio = useContext(CustomAudioContext);
-  const world = WORLD_ENABLED;
-  const sections = visibleSections(world);
-  const [section, setSection] = useState<Section>(sections[0].id);
+  const [section, setSection] = useState<Section>("items");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [itemFilter, setItemFilter] = useState("All");
@@ -151,19 +140,15 @@ function CollectionContent() {
 
   const inventory = useMemo(() => ownedInventory(data.inventory?.inventory || []), [data.inventory]);
   const profileCosmetics = useMemo(() => storedProfileCosmetics(data.cosmetics?.cosmetics || []), [data.cosmetics]);
-  const visualStyles = useMemo(
-    () => characterStyles(user?.level || 1, user?.hunterRank || "E", user?.characterConfig),
-    [user?.level, user?.hunterRank, user?.characterConfig]
-  );
   const personalBackgrounds = data.backgrounds?.backgrounds || [];
   const officialBackgrounds = (data.catalog?.categories || []).flatMap((category) => category.backgrounds || []);
   const tracks = audio?.library || [];
-  const current = sections.find((item) => item.id === section) ?? sections[0];
+  const current = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
   const search = query.trim().toLowerCase();
   const matches = (...values: (string | undefined)[]) => !search || values.some((value) => value?.toLowerCase().includes(search));
   const linkFor = (target: Section): Tile["link"] => {
     const entry = SECTIONS.find((item) => item.id === target);
-    return entry && !hidesWorldLink(entry.href, world) ? { href: entry.href, label: entry.action } : undefined;
+    return entry && "href" in entry ? { href: entry.href, label: entry.action } : undefined;
   };
 
   // ─── Tile builders (all from data this page already loads) ───
@@ -177,17 +162,6 @@ function CollectionContent() {
     chips: [entry.item.slot === "NONE" ? titleCase(entry.item.category) : titleCase(entry.item.slot)],
     detail: entry.item.description,
     link: linkFor("items"),
-  });
-  const styleTile = (style: (typeof visualStyles)[number]): Tile => ({
-    key: `style:${style.id}`,
-    name: style.label,
-    art: style.imagePath ? { kind: "image", src: style.imagePath } : { kind: "icon", icon: Sparkles },
-    rarity: style.rarity,
-    active: style.active,
-    locked: !style.available,
-    chips: [style.kind, ...(style.available ? [] : [`Lv ${style.requiredLevel || 1}`, style.requiredRank || "RANK E"])],
-    detail: style.description,
-    link: linkFor("character"),
   });
   const backgroundTile = (background: Background, personal: boolean): Tile => {
     const image = background.signedUrl || background.publicUrl;
@@ -264,37 +238,25 @@ function CollectionContent() {
         (itemFilter === "All" || (itemFilter === "Equipped" ? entry.isEquipped : entry.item.category === "CONSUMABLE"))
     )
     .map(itemTile);
-  const styleTiles = visualStyles.filter((style) => matches(style.label, style.kind, style.description)).map(styleTile);
   const personalTiles = personalBackgrounds.filter((background) => matches(background.name)).map((background) => backgroundTile(background, true));
   const officialTiles = officialBackgrounds.filter((background) => matches(background.name)).map((background) => backgroundTile(background, false));
-  const trackTiles = tracks.filter((track) => matches(track.title, track.originalFilename)).map(trackTile);
+  const trackTiles = tracks.map(trackTile);
 
-  // The "what you wear" hero: only things that are actually equipped/active, plus the next locked styles the page already knows.
+  // The "what you wear" hero: only things that are actually equipped or active.
   const showcase: Tile[] = [
-    ...(world ? inventory.filter((entry) => entry.isEquipped).map(itemTile) : []),
+    ...inventory.filter((entry) => entry.isEquipped).map(itemTile),
     ...keepsakeTiles.filter((tile) => tile.active),
-    ...(world ? visualStyles.filter((style) => style.active && style.available).map(styleTile) : []),
     ...trackTiles.filter((tile) => tile.active),
-    ...(world
-      ? visualStyles
-          .filter((style) => !style.available)
-          .sort((a, b) => (a.requiredLevel || 1) - (b.requiredLevel || 1))
-          .slice(0, 2)
-          .map(styleTile)
-      : []),
   ];
 
-  const stylesAvailable = visualStyles.filter((style) => style.available).length;
   const counts: Record<Section, number | null> = {
     items: data.inventory ? inventory.length : null,
-    character: stylesAvailable,
     backgrounds: data.backgrounds ? personalBackgrounds.length : null,
     audio: audio ? tracks.length : null,
     profile: data.cosmetics ? profileCosmetics.length : null,
     economy: data.economy?.currentBalance ?? null,
   };
   const rings: Partial<Record<Section, { value: number; max: number }>> = {
-    character: { value: stylesAvailable, max: visualStyles.length },
     ...(data.backgrounds ? { backgrounds: { value: data.backgrounds.quota.used, max: data.backgrounds.quota.max } } : {}),
   };
 
@@ -305,10 +267,10 @@ function CollectionContent() {
     setItemFilter("All");
   };
   const allFailed = !loading && errors.length >= 5;
-  const searchable = section !== "economy" && section !== "profile";
+  // The audio library brings its own search.
+  const searchable = section === "items" || section === "backgrounds";
   const emptyFiltered = Boolean(search) || itemFilter !== "All";
 
-  const audioLink = linkFor("audio");
   const canUpload = Boolean(data.backgrounds && !search && data.backgrounds.quota.used < data.backgrounds.quota.max);
   const uploadTile = (
     <Link className={styles.addTile} href="/settings/focus-backgrounds" aria-label="Upload">
@@ -326,8 +288,6 @@ function CollectionContent() {
         <HubEmpty icon={<Package size={28} />} title={emptyFiltered ? "No matches" : "No items yet"} />
       );
     }
-    if (section === "character")
-      return styleTiles.length ? <TileGrid tiles={styleTiles} onOpen={setOpen} /> : <HubEmpty icon={<Sparkles size={28} />} title="No matches" />;
     if (section === "backgrounds")
       return (
         <>
@@ -363,22 +323,11 @@ function CollectionContent() {
       );
     if (section === "audio")
       return (
-        <>
-          {audio?.error && (
-            <div className={styles.alert} role="alert">
-              <span>{audio.error}</span>
-            </div>
-          )}
-          {trackTiles.length ? (
-            <TileGrid tiles={trackTiles} onOpen={setOpen} />
-          ) : (
-            <HubEmpty
-              icon={<Headphones size={28} />}
-              title={search ? "No matches" : "No tracks yet"}
-              action={audioLink ? <HubLink href={audioLink.href}>Import</HubLink> : undefined}
-            />
-          )}
-        </>
+        <HubCard span={4} label="On this device">
+          <div className={styles.library}>
+            <CustomAudioLibrary />
+          </div>
+        </HubCard>
       );
     if (section === "profile")
       return (
@@ -445,7 +394,7 @@ function CollectionContent() {
             </HubCard>
           )}
           <nav className={styles.shelf} aria-label="Collection">
-            {sections.map(({ id, title, icon: Icon }) => {
+            {SECTIONS.map(({ id, title, icon: Icon }) => {
               const ring = rings[id];
               const count = counts[id];
               const icon = <Icon size={20} aria-hidden="true" />;
@@ -471,60 +420,62 @@ function CollectionContent() {
               );
             })}
           </nav>
-          <div className={styles.toolbar}>
-            {searchable &&
-              (searchOpen ? (
-                <label className={styles.searchField}>
-                  <Search size={18} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Search collection"
-                    value={query}
-                    autoFocus
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
+          {(searchable || currentLink) && (
+            <div className={styles.toolbar}>
+              {searchable &&
+                (searchOpen ? (
+                  <label className={styles.searchField}>
+                    <Search size={18} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Search collection"
+                      value={query}
+                      autoFocus
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                    <IconButton
+                      className={styles.tool}
+                      label="Close search"
+                      icon={<X size={18} aria-hidden="true" />}
+                      onClick={() => {
+                        setQuery("");
+                        setSearchOpen(false);
+                      }}
+                    />
+                  </label>
+                ) : (
                   <IconButton
                     className={styles.tool}
-                    label="Close search"
-                    icon={<X size={18} aria-hidden="true" />}
-                    onClick={() => {
-                      setQuery("");
-                      setSearchOpen(false);
-                    }}
-                  />
-                </label>
-              ) : (
-                <IconButton
-                  className={styles.tool}
-                  label="Search collection"
-                  icon={<Search size={18} aria-hidden="true" />}
-                  onClick={() => setSearchOpen(true)}
-                />
-              ))}
-            {section === "items" && !searchOpen && (
-              <div className={styles.chips} role="group" aria-label="Item filters">
-                {FILTERS.map(({ id, label, icon: Icon }) => (
-                  <IconButton
-                    key={id}
-                    className={styles.chipBtn}
-                    aria-pressed={itemFilter === id}
-                    label={label}
-                    icon={<Icon size={18} aria-hidden="true" />}
-                    onClick={() => setItemFilter(id)}
+                    label="Search collection"
+                    icon={<Search size={18} aria-hidden="true" />}
+                    onClick={() => setSearchOpen(true)}
                   />
                 ))}
-              </div>
-            )}
-            {!searchOpen && <span className={styles.spacer} />}
-            {!searchOpen && currentLink && (
-              <span className={styles.open}>
-                <HubLink href={currentLink.href}>
-                  {current.action}
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </HubLink>
-              </span>
-            )}
-          </div>
+              {section === "items" && !searchOpen && (
+                <div className={styles.chips} role="group" aria-label="Item filters">
+                  {FILTERS.map(({ id, label, icon: Icon }) => (
+                    <IconButton
+                      key={id}
+                      className={styles.chipBtn}
+                      aria-pressed={itemFilter === id}
+                      label={label}
+                      icon={<Icon size={18} aria-hidden="true" />}
+                      onClick={() => setItemFilter(id)}
+                    />
+                  ))}
+                </div>
+              )}
+              {!searchOpen && <span className={styles.spacer} />}
+              {!searchOpen && currentLink && (
+                <span className={styles.open}>
+                  <HubLink href={currentLink.href}>
+                    {current.action}
+                    <ArrowUpRight size={14} aria-hidden="true" />
+                  </HubLink>
+                </span>
+              )}
+            </div>
+          )}
           <section aria-label={current.title} aria-busy={loading} style={{ display: "contents" }}>
             {gallery}
           </section>

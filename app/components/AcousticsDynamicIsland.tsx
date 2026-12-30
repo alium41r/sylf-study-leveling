@@ -7,7 +7,7 @@ import { useAcoustics } from "./AcousticsContext";
 import { useCustomAudio } from "./CustomAudioContext";
 import { useFocusLowPower } from "@/lib/focus-low-power";
 import { useSettings } from "./SettingsContext";
-import { hidesWorldLink, isWorldGamePath } from "@/lib/sylf-world";
+import { isWorldGamePath } from "@/lib/sylf-world";
 import { useSuperSimple } from "@/app/components/super-simple";
 
 const STORAGE_KEY = "scholar_audio_controller_pos";
@@ -574,20 +574,6 @@ export function AcousticsDynamicIsland() {
                     className="flex items-center gap-1.5 shrink-0 ml-2"
                     onPointerDownCapture={(e) => e.stopPropagation()}
                   >
-                    {/* The Locker is part of Sylf World, which may be switched off (lib/sylf-world.ts). */}
-                    {!hidesWorldLink("/locker?tab=acoustics") && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsExpanded(false);
-                        router.push("/locker?tab=acoustics");
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-bg-abyss hover:bg-bg-shadow text-[11px] font-sans font-bold text-accent-text-light border border-border-subtle transition-all"
-                      title="Open Full Acoustics Studio"
-                    >
-                      Locker ↗
-                    </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => {

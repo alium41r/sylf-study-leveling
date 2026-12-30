@@ -26,49 +26,17 @@ import { CREATION_ALLOWED_SIZES,
   type PixelCreation } from "@/lib/pixel-display/content/asset";
 import { resolveEquippedCharacter } from "@/app/dashboard/pixel-modular-character";
 import { SylfCharacterContent } from "@/lib/pixel-display/content/sylf/character";
-import {
-  HISTORY_LIMIT,
-  addFrame,
-  colorAt,
-  createDraft,
-  creationToDraft,
-  deleteFrame,
-  draftToCreation,
-  duplicateFrame,
-  fillRegion,
-  moveFrame,
-  paintCell,
-  setFrameDuration,
-  slugify,
-  totalDurationMs,
-  usedColors,
-} from "@/app/locker/components/studio/pixel-studio-model";
-
 /**
  * ============================================================================
- * PHASE 8 — PIXEL STUDIO
+ * PIXEL CREATIONS
  * ============================================================================
- * Four claims:
+ * Saved drawings stay on the account after the editor was removed:
  *
  *   1. a drawing round-trips exactly, and a malformed one is refused;
- *   2. every editor operation is total and bounded;
- *   3. editor zoom is not part of the artwork;
- *   4. an animation plays through the real runtime and returns to zero work.
+ *   2. an animation plays through the real runtime and returns to zero work.
  */
 
 const LOOKUP = createAssetLookup(REFERENCE_ASSETS);
-
-/** Paints one cell into a draft's first frame, so tests draw something real. */
-function paintInto(
-  draft: ReturnType<typeof createDraft>,
-  point: { x: number; y: number },
-  value: number,
-) {
-  return {
-    ...draft,
-    frames: [paintCell(draft.frames[0], point, value, draft.grid, false)],
-  };
-}
 
 /** A creation at a supported grid, which is what the validator demands. */
 function supportedCreation(
@@ -103,7 +71,6 @@ describe("frames round-trip exactly", () => {
     const document = { ...supportedCreation(), palette, frames: [{ rows, durationMs: 240 }] };
     expect(validateCreation(document)).toEqual([]);
     expect(hasCreationPixels({ ...document, frames: [{ rows: ['f'.repeat(32), ...rows.slice(1)], durationMs: 240 }] })).toBe(true);
-    expect(draftToCreation(creationToDraft(document))).toEqual(document);
     const asset = creationToAsset(document)!;
     expect(validateAsset(asset)).toEqual([]);
     const display = createPixDisplay(32, 32);
@@ -392,199 +359,20 @@ describe("a valid creation becomes a valid asset", () => {
   });
 });
 
-// ─── The editor model ────────────────────────────────────────────────────────
-
-describe("every editor operation is total and bounded", () => {
-  it("creates a draft at a supported resolution", () => {
-    expect(createDraft(32).grid).toBe(32);
-    expect(createDraft(64).grid).toBe(64);
-    // An unsupported request falls back rather than producing an undrawable grid.
-    expect(createDraft(7).grid).toBe(48);
-  });
-
-  it("paints a cell and its mirror", () => {
-    const draft = createDraft(32);
-    const frame = paintCell(draft.frames[0], { x: 2, y: 0 }, 1, 32, true);
-    expect(frame.cells[0][2]).toBe(1);
-    expect(frame.cells[0][29]).toBe(1);
-  });
-
-  it("ignores a cell outside the grid rather than throwing", () => {
-    const draft = createDraft(32);
-    expect(() =>
-      paintCell(draft.frames[0], { x: -5, y: 900 }, 1, 32, true),
-    ).not.toThrow();
-    const frame = paintCell(draft.frames[0], { x: -5, y: 900 }, 1, 32, false);
-    expect(frame.cells.flat().every((value) => value === null)).toBe(true);
-  });
-
-  it("fills a bounded region and terminates", () => {
-    const draft = createDraft(32);
-    const filled = fillRegion(draft.frames[0], { x: 0, y: 0 }, 1, 32);
-    // The whole grid was transparent, so the fill covers it exactly once.
-    expect(filled.cells.flat().filter((v) => v === 1)).toHaveLength(32 * 32);
-  });
-
-  it("does not loop forever on a fill of an already-filled region", () => {
-    const draft = createDraft(32);
-    const once = fillRegion(draft.frames[0], { x: 0, y: 0 }, 1, 32);
-    const twice = fillRegion(once, { x: 0, y: 0 }, 1, 32);
-    // Filling with the colour already there is a no-op, not a walk.
-    expect(twice).toBe(once);
-  });
-
-  it("is a no-op when a fill starts outside the grid", () => {
-    const draft = createDraft(32);
-    expect(fillRegion(draft.frames[0], { x: 99, y: 99 }, 1, 32)).toBe(
-      draft.frames[0],
-    );
-  });
-
-  it("reports the colour under a cell, and nothing outside", () => {
-    const draft = createDraft(32);
-    const painted = paintCell(draft.frames[0], { x: 3, y: 3 }, 2, 32, false);
-    expect(colorAt(painted, { x: 3, y: 3 }, 32)).toBe(2);
-    expect(colorAt(painted, { x: 4, y: 3 }, 32)).toBeNull();
-    expect(colorAt(painted, { x: -1, y: 0 }, 32)).toBeNull();
-  });
-
-  it("bounds the frame count", () => {
-    let draft = createDraft(32);
-    for (let index = 0; index < MAX_CREATION_FRAMES + 10; index += 1) {
-      draft = addFrame(draft);
-      draft = duplicateFrame(draft, 0);
-    }
-    expect(draft.frames.length).toBe(MAX_CREATION_FRAMES);
-  });
-
-  it("always keeps at least one frame", () => {
-    let draft = createDraft(32);
-    draft = deleteFrame(draft, 0);
-    expect(draft.frames).toHaveLength(1);
-    draft = deleteFrame(draft, 0);
-    expect(draft.frames).toHaveLength(1);
-  });
-
-  it("moves frames without losing or duplicating one", () => {
-    let draft = createDraft(32);
-    draft = addFrame(draft);
-    draft = addFrame(draft);
-    const before = draft.frames.length;
-    const moved = moveFrame(draft, 0, 1);
-    expect(moved.frames).toHaveLength(before);
-    // Moving past either end is a no-op rather than a reorder.
-    expect(moveFrame(draft, 0, -1).frames).toEqual(draft.frames);
-    expect(moveFrame(draft, before - 1, 1).frames).toEqual(draft.frames);
-  });
-
-  it("clamps a frame duration into the supported band", () => {
-    const draft = createDraft(32);
-    expect(setFrameDuration(draft, 0, 5).frames[0].durationMs).toBe(MIN_FRAME_MS);
-    expect(setFrameDuration(draft, 0, 99_999).frames[0].durationMs).toBe(
-      MAX_FRAME_MS,
-    );
-  });
-
-  it("reports how long an animation runs", () => {
-    const draft = createDraft(32);
-    expect(totalDurationMs(draft)).toBe(draft.frames[0].durationMs);
-  });
-
-  it("reports which colours a drawing uses", () => {
-    const draft = createDraft(32);
-    expect(usedColors(draft)).toEqual([]);
-    const painted = {
-      ...draft,
-      frames: [paintCell(draft.frames[0], { x: 0, y: 0 }, 4, 32, false)],
-    };
-    expect(usedColors(painted)).toEqual([4]);
-  });
-});
-
-// ─── Zoom is not the artwork ─────────────────────────────────────────────────
-
-describe("editor zoom is not part of the document", () => {
-  it("has no zoom anywhere in the serialised creation", () => {
-    // The requirement in one assertion: zoom changes how large the workspace is
-    // drawn and must never reach the artwork.
-    const creation = draftToCreation(createDraft(48));
-    expect(JSON.stringify(creation)).not.toMatch(/zoom/i);
-  });
-
-  it("serialises identically whatever the editor was showing", () => {
-    // Zoom lives outside the draft entirely, so two drafts made at different
-    // zooms are the same document.
-    const a = createDraft(48);
-    const b = { ...a };
-    expect(draftToCreation(a)).toEqual(draftToCreation(b));
-  });
-
-  it("keeps the authored grid separate from the card size", () => {
-    // A 64-cell drawing, painted on a 48-cell display. The document records its
-    // own grid and says nothing about the display, which is what makes the same
-    // creation render at every density.
-    const draft = paintInto(createDraft(64), { x: 4, y: 4 }, 1);
-    const creation = draftToCreation(draft);
-    expect(creation.grid).toBe(64);
-
-    const display = createPixDisplay(48, 48);
-    const asset = creationToAsset(creation)!;
-    const result = paintComposition(display, {
-      base: asset,
-      baseState: undefined,
-      parts: [],
-    });
-    expect(result.totalCells).toBeGreaterThan(0);
-    expect(display.width).toBe(48);
-    expect(display.litCount()).toBeGreaterThan(0);
-  });
-});
-
 // ─── Round trip through storage ──────────────────────────────────────────────
 
 describe("a saved creation survives a round trip", () => {
-  it("reproduces the same pixels and frames", () => {
-    let draft = createDraft(32);
-    draft = {
-      ...draft,
-      frames: [
-        paintCell(draft.frames[0], { x: 5, y: 6 }, 1, 32, false),
-        paintCell(draft.frames[0], { x: 9, y: 2 }, 1, 32, false),
-      ],
-    };
-    draft = setFrameDuration(draft, 0, 300);
-    draft = setFrameDuration(draft, 1, 500);
-
-    const creation = draftToCreation(draft);
-    expect(validateCreation(creation)).toEqual([]);
-
-    // Through JSON, as the database and the network will carry it.
+  it("reproduces the same frames and timing through JSON", () => {
+    const creation = supportedCreation(32, 2);
     const roundTripped = JSON.parse(JSON.stringify(creation)) as PixelCreation;
     expect(validateCreation(roundTripped)).toEqual([]);
     expect(roundTripped).toEqual(creation);
-
-    const reopened = creationToDraft(roundTripped);
-    expect(reopened.frames.map((f) => f.durationMs)).toEqual([300, 500]);
-    expect(reopened.frames[0].cells[6][5]).toBe(1);
-    expect(reopened.frames[1].cells[2][9]).toBe(1);
-  });
-
-  it("generates a stable id from a name", () => {
-    expect(slugify("My Companion")).toBe("my-companion");
-    expect(slugify("  ???  ")).toBe("my-companion");
-    expect(slugify("Sparkle #2")).toBe("sparkle-2");
   });
 
   it("keeps a creation inside the payload bound", () => {
-    // The largest legitimate creation: 64 × 64, 32 frames.
-    let draft = createDraft(64);
-    for (let index = 1; index < MAX_CREATION_FRAMES; index += 1) {
-      draft = addFrame(draft);
-    }
-    const creation = draftToCreation(draft);
+    // The largest legitimate creation: 64 x 64, every frame.
+    const creation = supportedCreation(64, MAX_CREATION_FRAMES);
     expect(validateCreation(creation)).toEqual([]);
-    // The bound is a real ceiling, not a description of a normal drawing: the
-    // largest legitimate creation sits just under it.
     expect(JSON.stringify(creation).length).toBeLessThan(MAX_PAYLOAD_BYTES);
   });
 });
@@ -824,23 +612,5 @@ describe("an animation plays through the real runtime", () => {
     runtime.start();
     expect(content.getComposedAnimation()).toBeNull();
     expect(content.update({ elapsed: 0, delta: 16, frame: 1 })).toBe(false);
-  });
-});
-
-// ─── History bounds ──────────────────────────────────────────────────────────
-
-describe("history is bounded", () => {
-  it("has a fixed limit", () => {
-    expect(HISTORY_LIMIT).toBeGreaterThan(0);
-    expect(HISTORY_LIMIT).toBeLessThanOrEqual(100);
-  });
-
-  it("keeps snapshots independent, so undo cannot be wrong", () => {
-    // History holds documents rather than inverse operations, so stepping back
-    // cannot disagree with what it is undoing.
-    const draft = createDraft(32);
-    const painted = paintCell(draft.frames[0], { x: 1, y: 1 }, 1, 32, false);
-    expect(draft.frames[0].cells[1][1]).toBeNull();
-    expect(painted.cells[1][1]).toBe(1);
   });
 });

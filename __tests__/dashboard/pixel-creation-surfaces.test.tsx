@@ -2,26 +2,13 @@
  * ============================================================================
  * AUDIT REGRESSIONS — A SCHOLAR'S OWN DRAWING, EVERYWHERE IT IS SHOWN
  * ============================================================================
- * Pixel Studio added two seams that the Phase 8 suite could not see, because it
- * tested the Studio's own preview and the resolver separately, never the
- * surface a scholar actually looks at:
+ * The dashboard must draw a scholar's own saved drawing. Their creation list is cached in module scope, so a save has
+ * to invalidate it, or the drawing is replaced by the built-in companion for up to thirty seconds.
  *
- *   1. The Customizer and the Studio Hub preview resolve a configuration against
- *      the **built-in** catalogue only, so an equipped creation degraded to the
- *      base figure there while the dashboard drew the drawing. The customizer's
- *      own documentation says the preview "cannot disagree with what a scholar
- *      gets after saving".
- *   2. The signed-in scholar's creation list is cached in module scope and was
- *      never invalidated, so a creation saved and equipped in the same session
- *      could be missing from the dashboard's catalogue for up to thirty seconds
- *      — long enough for a scholar to see their drawing replaced by the built-in
- *      companion.
- *
- * Both are asserted from the rendered surface: the preview's framebuffer for the
- * first, the number of catalogue reads for the second.
+ * Asserted from the rendered surface and the number of catalogue reads.
  */
 
-import { cleanup, render, act, fireEvent } from "@testing-library/react";
+import { cleanup, render, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { createRecordingContext } from "@/__tests__/pixel-display/support/recording-renderer";
@@ -170,9 +157,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const { PixelCustomizer } = await import(
-  "@/app/locker/components/identity/PixelCustomizer"
-);
 const { PixelCompanionCard } = await import(
   "@/app/dashboard/components/PixelCompanionCard"
 );
@@ -189,8 +173,6 @@ const CONFIG = {
 } as never;
 
 function redCells(): number {
-  const preview = (window as unknown as { __pixelDisplays?: Map<string, { runtime: { tick(): void }; display: { snapshot(): number[] } }> }).__pixelDisplays?.get("Customizer preview");
-  if (preview) { preview.runtime.tick(); return preview.display.snapshot().filter(color => (color >>> 8) === 0xff0000).length; }
   const probe = globalThis.__pixelDashboard;
   if (!probe) return -1;
   probe.runtime.tick();
@@ -198,76 +180,7 @@ function redCells(): number {
   return snapshot.filter((color) => (color >>> 8) === 0xff0000).length;
 }
 
-describe("the customizer preview of an equipped creation", () => {
-  it("shows the scholar's drawing, not the built-in companion", async () => {
-    render(
-      (
-        <PixelCustomizer
-          characterConfig={CONFIG}
-          savedConfig={CONFIG}
-          user={{ hunterRank: "RANK E", level: 1 }}
-          onChange={() => {}}
-          onReset={() => {}}
-          onSave={() => {}}
-          onBack={() => {}}
-        />
-      ) as ReactNode as never,
-    );
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-    // The drawing arrives after the catalogue read resolves, so poll for it
-    // rather than sampling once.
-    await vi.waitFor(() => expect(redCells()).toBeGreaterThan(0));
-  });
-});
-
 describe("the dashboard catalogue after a save", () => {
-  it("selects future paint directly through hex, spectrum and recent colors without editing history", async () => {
-    const { PixelStudio } = await import("@/app/locker/components/studio/PixelStudio");
-    const view = render(<PixelStudio characterConfig={CONFIG} onEquip={() => {}} onBack={() => {}} />);
-    const hex = view.getByRole("textbox", { name: "Paint color hex" });
-    fireEvent.change(hex, { target: { value: "#F04A29" } }); fireEvent.blur(hex);
-    expect(view.queryByRole("button", { name: "Recent color #f04a29" })).toBeNull();
-    expect((view.getByLabelText("Paint color spectrum") as HTMLInputElement).value).toBe('#f04a29');
-    expect((view.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(view.queryByRole("button", { name: "Use color" })).toBeNull();
-    expect(view.queryByRole("button", { name: "Replace selected" })).toBeNull();
-    fireEvent.change(view.getByLabelText("Paint color spectrum"), { target: { value: '#2288dd' } });
-    expect(view.queryByRole("button", { name: "Recent color #2288dd" })).toBeNull();
-    expect((view.getByRole("textbox", { name: "Paint color hex" }) as HTMLInputElement).value).toBe('#2288dd');
-    expect((view.getByRole("button", { name: "Undo" }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(view.getByRole("checkbox", { name: "Show border" }));
-    const border = view.getByRole("textbox", { name: "Border color hex" });
-    fireEvent.change(border, { target: { value: "#FF7700" } }); fireEvent.blur(border);
-    expect(view.container.querySelector('[data-display-border="#ff7700"]')).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Undo" }));
-    expect(view.container.querySelector('[data-display-border="#ff7700"]')).toBeNull();
-  });
-  it("applies border and spacing with Save while leaving the equipped artwork selection alone", async () => {
-    const { PixelStudio } = await import("@/app/locker/components/studio/PixelStudio");
-    const onEquip = vi.fn();
-    const view = render(<PixelStudio characterConfig={CONFIG} onEquip={onEquip} onBack={() => {}} />);
-    fireEvent.click(view.getByRole("checkbox", { name: "Show border" }));
-    fireEvent.change(view.getByRole("slider", { name: "Pixel spacing" }), { target: { value: "20" } });
-    await act(async () => { fireEvent.click(view.getByRole("button", { name: /^Save$/ })); await Promise.resolve(); });
-    expect(onEquip).toHaveBeenCalledWith({ displayBorder: '#5ac9d1', pixelGap: 0.2 });
-    expect(onEquip.mock.calls[0][0]).not.toHaveProperty('outfit');
-  });
-  it("lets a duration be typed digit by digit and undoes the committed value as one edit", async () => {
-    const { PixelStudio } = await import("@/app/locker/components/studio/PixelStudio");
-    const view = render(<PixelStudio characterConfig={CONFIG} onEquip={() => {}} onBack={() => {}} />);
-    const input = view.getByRole("spinbutton") as HTMLInputElement;
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "1" } });
-    for (const digit of "200") fireEvent.change(input, { target: { value: input.value + digit } });
-    expect(input.value).toBe("1200");
-    fireEvent.blur(input);
-    expect(view.getByRole("button", { name: "Frame 1, 1200 milliseconds" })).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Undo" }));
-    expect((view.getByRole("spinbutton") as HTMLInputElement).value).toBe("240");
-  });
   it("keeps a legacy blank draft editable without resolving it as equipped artwork", async () => {
     stored = [{ ...STORED_CREATION, data: { ...creationDocument(), frames: [emptyFrame(48)] } }];
     const { usePixelCreations } = await import("@/lib/pixel-creations-client");
@@ -285,25 +198,13 @@ describe("the dashboard catalogue after a save", () => {
     await vi.waitFor(() => expect(listReads).toBe(1));
     first.unmount();
 
-    // The scholar's drawing is saved. The studio owns that write.
+    // The scholar's drawing is saved, and the write invalidates the list.
     stored = [STORED_CREATION];
-    const { PixelStudio } = await import("@/app/locker/components/studio/PixelStudio");
-    const studio = render(
-      (
-        <PixelStudio
-          characterConfig={CONFIG}
-          onEquip={() => {}}
-          onBack={() => {}}
-        />
-      ) as ReactNode as never,
-    );
-    const save = studio.getByRole("button", { name: /^Save$/ });
-    expect(save).not.toBeNull();
+    const { invalidatePixelCreations } = await import("@/lib/pixel-creations-client");
     await act(async () => {
-      (save as HTMLButtonElement).click();
+      invalidatePixelCreations(testOwner);
       await Promise.resolve();
     });
-    studio.unmount();
 
     // The scholar is now wearing it, and opens the dashboard again. Only reads
     // made from here on are counted, so a read by the studio itself cannot
@@ -316,9 +217,9 @@ describe("the dashboard catalogue after a save", () => {
       level: 1,
     };
     const second = render(<PixelCompanionCard size={110} /> as ReactNode as never);
-    // Save invalidation refreshes mounted subscribers; remount reuses that fresh list.
-    expect(listReads).toBe(0);
+    // The invalidated list is read again rather than served from the cache.
     await vi.waitFor(() => expect(redCells()).toBeGreaterThan(0));
+    expect(listReads).toBe(1);
     second.unmount();
   });
 });

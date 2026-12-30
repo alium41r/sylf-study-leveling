@@ -15,16 +15,6 @@ import {
   type CollectionItem,
 } from "@/lib/system-collection";
 
-// Sylf World's switch (lib/sylf-world.ts). "Current System collection" covers the collection as it is with World on, which
-// is what switching it back on restores; "Collection while Sylf World is switched off" covers it as it ships now.
-const world = vi.hoisted(() => ({ enabled: true }));
-vi.mock("@/lib/sylf-world", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/sylf-world")>()),
-  get WORLD_ENABLED() {
-    return world.enabled;
-  },
-}));
-
 vi.mock("@/app/components/AuthProvider", () => ({
   useAuth: () => ({
     user: {
@@ -39,20 +29,28 @@ vi.mock("@/app/components/AuthProvider", () => ({
 vi.mock("@/app/components/BackToSettings", () => ({
   default: () => <button>Back to System Hub</button>,
 }));
-vi.mock("@/app/components/CustomAudioContext", async () => ({
-  CustomAudioContext: (await import("react")).createContext({
-    library: [
-      {
-        id: "track",
-        title: "Rain study",
-        originalFilename: "rain.mp3",
-        sizeBytes: 1000000,
-        duration: 60,
-      },
-    ],
+vi.mock("@/app/components/CustomAudioContext", async () => {
+  const track = {
+    id: "track",
+    title: "Rain study",
+    originalFilename: "rain.mp3",
+    mimeType: "audio/mpeg",
+    sizeBytes: 1000000,
+    duration: 60,
+  };
+  const value = {
+    library: [track],
     activeTrackId: "track",
-  }),
-}));
+    activeEntry: track,
+    duration: 60,
+    subscribeToTime: () => () => {},
+    getCurrentTime: () => 0,
+  };
+  return {
+    CustomAudioContext: (await import("react")).createContext(value),
+    useCustomAudio: () => value,
+  };
+});
 
 const item = (
   id: number,
@@ -106,7 +104,6 @@ const responses: Record<string, unknown> = {
   },
 };
 beforeEach(() => {
-  world.enabled = true;
   vi.stubGlobal(
     "fetch",
     vi.fn(
@@ -133,28 +130,27 @@ describe("Current System collection", () => {
     expect(within(sheet).getByRole("heading", { name: "Item 1" })).toBeVisible();
     expect(within(sheet).getByText("From the live inventory")).toBeVisible();
     expect(within(sheet).getByText("×2")).toBeVisible();
-    expect(within(sheet).getByRole("link", { name: /Locker/ })).toHaveAttribute("href", "/locker?tab=items");
+    // Old Shop items are kept and listed; there is no screen left to manage them on.
+    expect(within(sheet).queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "System library" })).not.toBeInTheDocument();
   });
-  it("distinguishes available styles, saved personal images, official availability and local audio", async () => {
+  it("distinguishes saved personal images, official availability and local audio", async () => {
     render(<CollectionSettingsScreen />);
     await screen.findAllByRole("button", { name: /^Item 1,/ });
     const shelf = screen.getByRole("navigation", { name: "Collection" });
-    fireEvent.click(within(shelf).getByRole("button", { name: /^Styles/ }));
-    expect(within(shelf).getByRole("button", { name: /^Styles/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getAllByRole("button", { name: /^Meadow,.*equipped/ }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole("button", { name: /^Scholar/ })).not.toBeInTheDocument();
+    expect(within(shelf).queryByRole("button", { name: /^Styles/ })).not.toBeInTheDocument();
     fireEvent.click(within(shelf).getByRole("button", { name: /^Backdrops/ }));
     expect(screen.getByRole("button", { name: "My study space" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Sanctum" }));
     expect(within(document.querySelector("dialog") as HTMLElement).getByText("Shared")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Close Sanctum" }));
     fireEvent.click(within(shelf).getByRole("button", { name: /^Audio/ }));
-    expect(screen.getAllByRole("button", { name: /^Rain study/ }).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Search collection" }));
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search collection" }), { target: { value: "zzz" } });
-    expect(screen.queryByRole("button", { name: /^Rain study/, hidden: false })).toBeNull();
-    expect(screen.getByRole("heading", { name: "No matches" })).toBeVisible();
+    const library = within(screen.getByRole("region", { name: "My audio" }));
+    for (const name of ["Rename Rain study", "Remove Rain study", "Restart track", "Loop track", "Play Rain study"])
+      expect(library.getByRole("button", { name })).toBeVisible();
+    expect(library.getByRole("button", { name: /import/i })).toBeVisible();
+    // The library has its own search; the hub's is not offered beside it.
+    expect(screen.queryByRole("button", { name: "Search collection" })).not.toBeInTheDocument();
   });
   it("surfaces failed sources without reporting them as empty owned collections", async () => {
     vi.stubGlobal(
@@ -194,28 +190,15 @@ describe("Current System collection", () => {
   });
 });
 
-describe("Collection while Sylf World is switched off", () => {
-  beforeEach(() => {
-    world.enabled = false;
-  });
-
-  it("leaves out Shop items, the companion and every link into the Locker", async () => {
+describe("Collection links", () => {
+  it("leads keepsakes to the profile editor and nothing into the old Locker", async () => {
     render(<CollectionSettingsScreen />);
     const shelf = await screen.findByRole("navigation", { name: "Collection" });
-    expect(within(shelf).getAllByRole("button").map((button) => button.querySelector("span:nth-of-type(1)")?.parentElement?.textContent?.match(/[A-Za-z]+/)?.[0])).toEqual([
-      "Backdrops",
-      "Audio",
-      "Keepsakes",
-      "Sylph",
-    ]);
-    expect(screen.queryByRole("button", { name: /^Item 1/ })).not.toBeInTheDocument();
-    // Opens on the first section still shown, with its own link.
-    expect(within(shelf).getByRole("button", { name: /^Backdrops/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("link", { name: /Gallery/ })).toHaveAttribute("href", "/settings/focus-backgrounds");
-    for (const name of [/^Audio/, /^Keepsakes/]) {
+    fireEvent.click(within(shelf).getByRole("button", { name: /^Keepsakes/ }));
+    expect(screen.getByRole("link", { name: /Profile/ })).toHaveAttribute("href", "/settings/profile");
+    for (const name of [/^Items/, /^Audio/, /^Keepsakes/]) {
       fireEvent.click(within(shelf).getByRole("button", { name }));
-      expect(screen.queryByRole("link", { name: /Acoustics|Studio|Locker/ })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href^="/locker"]')).toBeNull();
     }
-    expect(document.querySelector('a[href^="/locker"]')).toBeNull();
   });
 });

@@ -8,6 +8,10 @@ Implementation evidence: consolidation report.
 
 ## Current product contract
 
+**The editing screens are gone.** The Shop, Locker, Customizer and Pixel Studio screens were removed when the Market and
+Locker moved into Sylf World. What this document says about those screens is history; the display engine, the asset
+contract, saved drawings and their API are unchanged. Empty displays show “No artwork” with no create action.
+
 ### Four independent quantities
 
 - **Authored grid** is immutable document geometry: 32, 40, 48 or 64 square cells.

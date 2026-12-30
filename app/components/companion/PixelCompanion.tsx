@@ -5,7 +5,7 @@ import { usePrefersReducedMotion } from '@/lib/pixel-display/react/usePixRuntime
 import { creationToAsset, createAssetLookup, REFERENCE_ASSETS, type ModularComposition, type PixelCreation } from '@/lib/pixel-display/content/asset';
 import type { SylfContentOptions } from '@/lib/pixel-display/content';
 import { resolveEquippedCharacter, type EquippedConfig } from '@/app/dashboard/pixel-modular-character';
-import { resolutionForDensity } from '@/app/locker/components/identity/pixel-customizer-options';
+import { resolutionForDensity } from '@/app/components/companion/pixel-density';
 import styles from '@/app/dashboard/components/PixelCompanionCard.module.css';
 import { normalizeDisplayBorder, normalizePixelGap } from '@/lib/pixel-display-style';
 import { PixelArtworkPlaceholder, type PixelArtworkPlaceholderProps } from './PixelArtworkPlaceholder';

@@ -59,7 +59,7 @@ Make a surface Super-Simple-aware with the smallest tool that works:
 ## Navigation
 
 - The three Spaces stay, with the same top-left Spaces switcher (desktop rail and mobile popover) and Alt+1/2/3 shortcuts as normal mode. Each Space's rail keeps only `SIMPLE_DESTINATION_IDS` = **Today, Objectives, Timer, Social, Notes, Sylvie**: Home shows Today, Objectives, Timer, Social; Workspace shows Notes, Sylvie; Sylf World behaves as in normal mode. [`simpleDestinationsFor(space)`](../../lib/super-simple.ts) is `destinationsFor` filtered by that list, so admin, resources and world gating still apply.
-- Calendar, Resources, Locker and Shop leave navigation but still open by URL. Their pages are not removed.
+- Calendar, Resources, Locker and Market leave navigation but still open by URL (Locker and Market are places inside `/world`).
 - Mobile: the top bar keeps the Space button and the full-screen toggle; streak and rank line are hidden. The Spaces popover keeps Settings (System Hub) and Logout, without Alerts or the companion switch. On the Social route, where the top bar is not drawn, the bottom nav also gets a Settings tab (`showSettingsTab`).
 - The full-screen (immersive) button stays available in Super Simple: top-right bar, mobile top bar, Focus, Focus party, Sylvie, Planner, Social chat and Notes.
 - Desktop: the rail foot keeps the System Hub button. The notification bell is hidden.

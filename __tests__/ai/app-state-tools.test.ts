@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { executeChatTool } from "../../lib/ai/chat-tool-executor";
 import { prisma } from "../../lib/prisma";
-import { SHOP_ITEMS } from "../../lib/shop-items";
 
 vi.mock("../../lib/prisma", () => ({
   prisma: {
@@ -178,15 +177,12 @@ describe("Phase 3D: App-State Tools", () => {
   });
 
   describe("getShopInventoryTool", () => {
-    it("returns shop inventory", async () => {
+    it("describes the Sylf World Market rather than the old shop catalogue", async () => {
       const res = await executeChatTool("getShopInventory", {}, userId);
-      expect(res.items).toBeDefined();
-      expect(Array.isArray(res.items)).toBe(true);
-      expect(res.items.length).toBe(SHOP_ITEMS.length);
-      if (res.items.length > 0) {
-        expect(res.items[0]).toHaveProperty("name");
-        expect(res.items[0]).toHaveProperty("cost");
-      }
+      expect(res.market).toContain("Sylf World");
+      expect(Object.keys(res.goods)).toEqual(["materials", "designs", "furniture", "clothes", "pet", "quests"]);
+      expect(res.goods.materials).toContainEqual(expect.stringMatching(/^Earth: \d+ Sylph, level 1$/));
+      expect(res.items).toBeUndefined();
     });
   });
 });

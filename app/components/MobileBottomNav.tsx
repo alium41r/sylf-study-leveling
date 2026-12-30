@@ -6,7 +6,6 @@ import { Mountain } from "lucide-react";
 import {
   SPACE_LABELS,
   destinationsFor,
-  spaceInDevelopment,
   spaceNeedsComputer,
   type SpaceDestination,
   type SpaceId,
@@ -48,12 +47,10 @@ export default function MobileBottomNav({
   const { simple } = useSuperSimple();
   const { openSettings } = useSettings();
   const socialUnread = useSocialUnreadIndicator(userId);
-  // /world needs a computer, so this bar explains it instead of linking to it.
-  const destinations = (simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources })).filter(
-    (destination) => destination.id !== "explore"
-  );
+  // Sylf World needs a computer, so this bar explains it instead of linking to any of its pages.
+  const destinations = (simple ? simpleDestinationsFor(space, { isAdmin, resources }) : destinationsFor(space, { isAdmin, resources }));
   const needsComputer = spaceNeedsComputer(space);
-  const note = needsComputer ? "Sylf World is on a computer" : spaceInDevelopment(space) ? `${SPACE_LABELS[space]} — In development` : null;
+  const note = needsComputer ? "Sylf World is on a computer" : null;
 
   return (
     <nav

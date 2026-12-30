@@ -19,6 +19,7 @@ vi.mock("@/lib/prisma", () => ({
     userFocusBackground: { count: vi.fn() },
     userInventory: { count: vi.fn() },
     sylphLedger: { aggregate: vi.fn() },
+    worldReceipt: { findFirst: vi.fn() },
     userAchievement: { findMany: vi.fn(), findUnique: vi.fn() },
     systemMessage: { create: vi.fn() },
     $queryRawUnsafe: vi.fn(),

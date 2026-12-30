@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Shared sound controls for the Locker's Acoustics tab and the Focus Timer's
+ * Shared sound controls for the custom audio library and the Focus Timer's
  * sound tool. These are presentational only: every value and handler comes
  * from the Acoustics and CustomAudio contexts through the caller, so there is
  * no second audio state here.

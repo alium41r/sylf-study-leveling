@@ -246,7 +246,7 @@ export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
     "Exploration",
     "items",
     "First Acquisition",
-    "Own an item in your Locker inventory.",
+    "Own an item in your inventory.",
     1,
     "Common",
     50,

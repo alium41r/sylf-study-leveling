@@ -429,7 +429,7 @@ describe("the dashboard consumes the display through an adapter only", () => {
     }
   });
 
-  it("keeps the set of dual-vocabulary modules to the six that must be", () => {
+  it("keeps the set of dual-vocabulary modules to the ones that must be", () => {
     // A module that imports both an application module and the Pixel Display
     // content layer knows both vocabularies. The architecture confines that to
     // the boundary, and every module allowed to do it is listed here with its
@@ -442,10 +442,7 @@ describe("the dashboard consumes the display through an adapter only", () => {
     //                          it cannot be handed a hand-made composition
     //   the card               receives a resolved composition and passes it to
     //                          the display; it interprets nothing
-    //   pixel-customizer-options  turns catalogues into scholar-facing choices
-    //   the Locker hub         previews the draft the Identity tab holds
-    //   Pixel Studio           previews the drawing being made, through the same
-    //                          resolver, so the preview cannot lie
+    //   the companion views  resolve a saved drawing for display
     //
     // Every one of them *resolves or presents*; none of them rasterises.
     const both: string[] = [];
@@ -469,13 +466,7 @@ describe("the dashboard consumes the display through an adapter only", () => {
       [
         relative(ROOT, ADAPTER),
         "app/dashboard/components/PixelCompanionCard.tsx",
-        "app/locker/components/identity/PixelCustomizer.tsx",
-        "app/components/companion/OwnCompanionPreview.tsx",
         "app/components/companion/PixelCompanion.tsx",
-        "app/locker/components/identity/pixel-customizer-options.ts",
-        // Pixel Studio resolves an in-progress drawing for its previews, so it
-        // must show exactly what saving would produce.
-        "app/locker/components/studio/PixelStudio.tsx",
       ].sort(),
     );
   });

@@ -299,7 +299,6 @@ describe("ImmersiveModeProvider & ImmersiveModeButton integration", () => {
     mockPathname = "/dashboard";
     fullscreenElementValue = null;
     delete typedWin.__SYLF_MOBILE_PLATFORM__;
-    document.documentElement.removeAttribute("data-pixel-studio");
 
     Object.defineProperty(document, "fullscreenEnabled", {
       configurable: true,
@@ -500,18 +499,6 @@ describe("ImmersiveModeProvider & ImmersiveModeButton integration", () => {
 
     // On /system (Sylvie & Planner), TopRightBar yields to the inline workspace header button
     mockPathname = "/system";
-    rerender(
-      <ImmersiveModeProvider>
-        <TopRightBar />
-      </ImmersiveModeProvider>
-    );
-    expect(screen.queryByTestId("immersive-mode-btn-top-bar")).not.toBeInTheDocument();
-
-    // On /locker when PixelStudio is active (data-pixel-studio="true"), TopRightBar yields to PixelStudio's header
-    mockPathname = "/locker";
-    await act(async () => {
-      document.documentElement.setAttribute("data-pixel-studio", "true");
-    });
     rerender(
       <ImmersiveModeProvider>
         <TopRightBar />

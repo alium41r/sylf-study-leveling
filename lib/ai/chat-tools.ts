@@ -505,11 +505,11 @@ export const getAppStateTool = {
 
 /**
  * Tool: getShopInventory
- * Look up items available in the shop.
+ * What the Market in Sylf World sells, and where it is.
  */
 export const getShopInventoryTool = {
   name: "getShopInventory",
-  description: "Retrieve a list of items available in the shop, including their prices and effects. Use this to suggest rewards the user can buy with their Sylph.",
+  description: "Where Sylph is spent: the Market inside Sylf World (the old Shop is gone). Returns what the Market sells, with prices and level requirements; ownership is shown there, not here.",
   parameters: {
     type: "object",
     properties: {},

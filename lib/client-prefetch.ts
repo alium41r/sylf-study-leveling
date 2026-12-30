@@ -145,16 +145,6 @@ export function prefetchRouteData(
         staleMs: 120_000,
       });
       break;
-    case "/inventory":
-    case "/shop":
-      if (ownerId) {
-        scheduleIdlePrefetch(`route:/shop:${ownerId}`, "/api/shop", {
-          ttlMs: 30_000,
-          staleMs: 300_000,
-          storageKey: `shop:data:${ownerId}`,
-        });
-      }
-      break;
     case "/social":
       scheduleIdlePrefetch(`route:/social:friends${ownerSuffix}`, "/api/friends", {
         ttlMs: 15_000,

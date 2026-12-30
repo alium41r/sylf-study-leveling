@@ -27,7 +27,6 @@ import {
   destinationForPath,
   showsSpacesNavigation,
   spaceForPath,
-  spaceInDevelopment,
   spaceNeedsComputer,
   type SpaceId,
 } from "../../lib/spaces-navigation";
@@ -495,7 +494,6 @@ function MobileSpaceSwitcherPopover({
               >
                 {SPACE_ORDER.map((id) => {
                   const selected = id === activeSpace;
-                  const soon = spaceInDevelopment(id);
                   return (
                     <button
                       key={id}
@@ -518,11 +516,6 @@ function MobileSpaceSwitcherPopover({
                       <span className="font-sans text-[11px] font-bold tracking-wide truncate max-w-full">
                         {SPACE_LABELS[id]}
                       </span>
-                      {soon ? (
-                        <span className="rounded-full border border-[var(--border-subtle)] px-1 py-px font-sans text-[8px] font-semibold leading-none text-text-muted">
-                          Soon
-                        </span>
-                      ) : null}
                       {spaceNeedsComputer(id) ? (
                         <span className="whitespace-nowrap font-sans text-[8px] font-semibold leading-none text-text-muted">
                           On a computer

@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 
 /** Review surface for the same canonical component used on the landing page. */
 export default function CompanionPrototype() {
-  redirect('/locker?tab=identity&view=pixel-studio');
+  redirect('/world?open=locker');
 }
